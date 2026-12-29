@@ -130,6 +130,60 @@
     }
   },
   "searchSourceNoResultsHint": "Try other keywords, or choose another place.",
+  "searchEverywhereLine": "Library and {count, plural, =1{1 music source} other{{count} music sources}}",
+  "@searchEverywhereLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchEverywhereAsk": "Search for “{query}” everywhere",
+  "@searchEverywhereAsk": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "searchEverywhereNoResults": "Nothing found for “{query}” anywhere.",
+  "@searchEverywhereNoResults": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "searchEverywhereSearching": "Searching",
+  "searchEverywhereNothing": "Nothing found.",
+  "searchEverywhereHidden": "Some sources didn't answer. Turn off “With results” to see them.",
+  "searchOnlyResults": "With results",
+  "searchPlaceNoAnswer": "No answer",
+  "searchPlaceNothing": "No results",
+  "searchPlaceRetry": "Retry {source}",
+  "@searchPlaceRetry": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "searchMorePlaces": "Show {count, plural, =1{1 more source} other{{count} more sources}}",
+  "@searchMorePlaces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchPlacesFailed": "{count, plural, =1{1 source didn't answer} other{{count} sources didn't answer}}",
+  "@searchPlacesFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "searchNoResults": "Nothing found for “{query}”.",
   "@searchNoResults": {
     "placeholders": {

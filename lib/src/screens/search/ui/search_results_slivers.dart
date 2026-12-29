@@ -144,19 +144,30 @@ class SearchResults {
     );
   }
 
-  /// [onUsed]: a result was played or opened.
+  /// [onUsed]: a result was played or opened. [top] scrolls above the
+  /// results; with it, a query that found nothing shows [top] alone.
   Widget body(
     BuildContext context,
     WidgetRef ref, {
     required ScrollController controller,
     required ValueChanged<SearchKind> onKind,
     required VoidCallback onUsed,
+    Widget? top,
   }) {
     final l10n = AppLocalizations.of(context);
     final ids = _songs.value;
+    final head = top == null
+        ? null
+        : Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: libraryGutter(context),
+              vertical: KSpace.x2,
+            ),
+            child: top,
+          );
     if (ids == null) {
-      return Center(
-        child: _Failed(
+      final failed = Center(
+        child: SearchFailedNote(
           message: l10n.searchFailed,
           onRetry: () {
             ref.invalidate(librarySearchSongsProvider(query));
@@ -165,6 +176,17 @@ class SearchResults {
           },
         ),
       );
+      return head == null
+          ? failed
+          : Column(
+              children: [
+                head,
+                Expanded(child: failed),
+              ],
+            );
+    }
+    if (ids.isEmpty && head != null) {
+      return SingleChildScrollView(controller: controller, child: head);
     }
     if (ids.isEmpty) {
       final quoted = query.characters.length > _quotedRunes
@@ -193,102 +215,109 @@ class SearchResults {
       key: ValueKey((query, kind)),
       controller: controller,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      slivers: switch (kind) {
-        SearchKind.all => [
-          SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
-            sliver: SliverToBoxAdapter(
-              child: KSeeAllTitle(
-                text: '${l10n.libraryTabSongs} ${ids.length}',
-                onSeeAll: () => onKind(SearchKind.songs),
-                seeAllTooltip: l10n.libraryShelfSeeAll,
-                seeAllLabel: l10n.onlineSeeAllOf(l10n.libraryTabSongs),
-              ),
-            ),
-          ),
-          songs(limit: _allSongRows),
-          _shelf(
-            context,
-            l10n,
-            _albums,
-            name: l10n.libraryTabAlbums,
-            failedText: l10n.searchAlbumsFailed,
-            cardKind: HomeCardKind.album,
-            onSeeAll: () => onKind(SearchKind.albums),
-            onRetry: () => _retryAlbums(ref),
-            card: (a) => AlbumCard(album: a, onOpened: onUsed),
-          ),
-          _shelf(
-            context,
-            l10n,
-            _artists,
-            name: l10n.libraryTabArtists,
-            failedText: l10n.searchArtistsFailed,
-            cardKind: HomeCardKind.artist,
-            onSeeAll: () => onKind(SearchKind.artists),
-            onRetry: () => _retryArtists(ref),
-            card: (a) => ArtistCard(artist: a, onOpened: onUsed),
-          ),
-          const SelectionInsetSliver(),
-        ],
-        SearchKind.songs => [
-          SliverToBoxAdapter(
-            child: PlayCountBar(
-              label: l10n.librarySongCount(ids.length),
-              onPlay: () {
-                onUsed();
-                unawaited(playAll(ref, context, ids, playContext));
-              },
-              onShuffle: () {
-                onUsed();
-                unawaited(shuffleAll(ref, context, ids, playContext));
-              },
-            ),
-          ),
-          songs(),
-          const SelectionInsetSliver(),
-        ],
-        SearchKind.albums => [
-          if (_albums.failed)
-            SliverToBoxAdapter(
-              child: _Failed(
-                message: l10n.searchAlbumsFailed,
-                onRetry: () => _retryAlbums(ref),
-              ),
-            )
-          else
-            AlbumGrid(
-              albums: _albums.rows ?? const [],
-              onOpened: onUsed,
+      slivers: [
+        if (head != null) SliverToBoxAdapter(child: head),
+        ...switch (kind) {
+          SearchKind.all => [
+            SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
+              sliver: SliverToBoxAdapter(
+                child: KSeeAllTitle(
+                  text: '${l10n.libraryTabSongs} ${ids.length}',
+                  onSeeAll: () => onKind(SearchKind.songs),
+                  seeAllTooltip: l10n.libraryShelfSeeAll,
+                  seeAllLabel: l10n.onlineSeeAllOf(l10n.libraryTabSongs),
+                ),
+              ),
             ),
-          ?_capped(context, _albums, l10n.searchAlbumsCapped),
-          const SelectionInsetSliver(),
-        ],
-        SearchKind.artists => [
-          if (_artists.failed)
+            songs(limit: _allSongRows),
+            _shelf(
+              context,
+              l10n,
+              _albums,
+              name: l10n.libraryTabAlbums,
+              failedText: l10n.searchAlbumsFailed,
+              cardKind: HomeCardKind.album,
+              onSeeAll: () => onKind(SearchKind.albums),
+              onRetry: () => _retryAlbums(ref),
+              card: (a) => AlbumCard(album: a, onOpened: onUsed),
+            ),
+            _shelf(
+              context,
+              l10n,
+              _artists,
+              name: l10n.libraryTabArtists,
+              failedText: l10n.searchArtistsFailed,
+              cardKind: HomeCardKind.artist,
+              onSeeAll: () => onKind(SearchKind.artists),
+              onRetry: () => _retryArtists(ref),
+              card: (a) => ArtistCard(artist: a, onOpened: onUsed),
+            ),
+            const SelectionInsetSliver(),
+          ],
+          SearchKind.songs => [
             SliverToBoxAdapter(
-              child: _Failed(
-                message: l10n.searchArtistsFailed,
-                onRetry: () => _retryArtists(ref),
+              child: PlayCountBar(
+                label: l10n.librarySongCount(ids.length),
+                onPlay: () {
+                  onUsed();
+                  unawaited(playAll(ref, context, ids, playContext));
+                },
+                onShuffle: () {
+                  onUsed();
+                  unawaited(shuffleAll(ref, context, ids, playContext));
+                },
               ),
-            )
-          else
-            KCollectionGrid(
-              itemCount: _artists.rows?.length ?? 0,
-              mobileMinTileWidth: 100,
-              desktopMinTileWidth: 160,
-              footerExtent: KGridCard.footerExtent(
-                MediaQuery.textScalerOf(context),
-              ),
-              padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
-              itemBuilder: (context, i) =>
-                  ArtistCard(artist: _artists.rows![i], onOpened: onUsed),
             ),
-          ?_capped(context, _artists, l10n.searchArtistsCapped),
-          const SelectionInsetSliver(),
-        ],
-      },
+            songs(),
+            const SelectionInsetSliver(),
+          ],
+          SearchKind.albums => [
+            if (_albums.failed)
+              SliverToBoxAdapter(
+                child: SearchFailedNote(
+                  message: l10n.searchAlbumsFailed,
+                  onRetry: () => _retryAlbums(ref),
+                ),
+              )
+            else
+              AlbumGrid(
+                albums: _albums.rows ?? const [],
+                onOpened: onUsed,
+                padding: EdgeInsets.symmetric(
+                  horizontal: libraryGutter(context),
+                ),
+              ),
+            ?_capped(context, _albums, l10n.searchAlbumsCapped),
+            const SelectionInsetSliver(),
+          ],
+          SearchKind.artists => [
+            if (_artists.failed)
+              SliverToBoxAdapter(
+                child: SearchFailedNote(
+                  message: l10n.searchArtistsFailed,
+                  onRetry: () => _retryArtists(ref),
+                ),
+              )
+            else
+              KCollectionGrid(
+                itemCount: _artists.rows?.length ?? 0,
+                mobileMinTileWidth: 100,
+                desktopMinTileWidth: 160,
+                footerExtent: KGridCard.footerExtent(
+                  MediaQuery.textScalerOf(context),
+                ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: libraryGutter(context),
+                ),
+                itemBuilder: (context, i) =>
+                    ArtistCard(artist: _artists.rows![i], onOpened: onUsed),
+              ),
+            ?_capped(context, _artists, l10n.searchArtistsCapped),
+            const SelectionInsetSliver(),
+          ],
+        },
+      ],
     );
   }
 
@@ -315,7 +344,7 @@ class SearchResults {
   }) {
     if (cards.failed) {
       return SliverToBoxAdapter(
-        child: _Failed(message: failedText, onRetry: onRetry),
+        child: SearchFailedNote(message: failedText, onRetry: onRetry),
       );
     }
     if (cards.total == 0) return const SliverToBoxAdapter();
@@ -364,8 +393,12 @@ class SearchResults {
 }
 
 /// [message] and "Try again".
-class _Failed extends StatelessWidget {
-  const _Failed({required this.message, required this.onRetry});
+class SearchFailedNote extends StatelessWidget {
+  const SearchFailedNote({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
 
   final String message;
   final VoidCallback onRetry;

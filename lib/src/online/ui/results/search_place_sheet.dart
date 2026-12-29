@@ -39,6 +39,17 @@ class _Places extends ConsumerWidget {
           subtitle: Text(line),
           onTap: () => Navigator.of(context).pop(place),
         );
+    Widget tile(IconData icon) => ExcludeSemantics(
+      child: Container(
+        width: _markSize,
+        height: _markSize,
+        decoration: BoxDecoration(
+          color: scheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(_markSize / 4),
+        ),
+        child: Icon(icon, color: scheme.onSecondaryContainer),
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -74,22 +85,16 @@ class _Places extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (sources.isNotEmpty)
+                  row(
+                    const AllPlaces(),
+                    tile(KIcons.online),
+                    l10n.searchAll,
+                    l10n.searchEverywhereLine(sources.length),
+                  ),
                 row(
                   const LibraryPlace(),
-                  ExcludeSemantics(
-                    child: Container(
-                      width: _markSize,
-                      height: _markSize,
-                      decoration: BoxDecoration(
-                        color: scheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(_markSize / 4),
-                      ),
-                      child: Icon(
-                        KIcons.library,
-                        color: scheme.onSecondaryContainer,
-                      ),
-                    ),
-                  ),
+                  tile(KIcons.library),
                   l10n.navLibrary,
                   l10n.searchPlaceLibraryLine,
                 ),

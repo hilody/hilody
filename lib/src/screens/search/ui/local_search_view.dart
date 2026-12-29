@@ -16,6 +16,7 @@ import '../../../library/ui/selection/selection_inset.dart';
 import '../../../library/ui/songs/song_tile.dart';
 import '../../../online/domain/link/link_text.dart';
 import '../../../online/domain/results/search_place.dart';
+import '../../../online/state/results/everywhere_provider.dart';
 import '../../../online/state/results/search_place_setting.dart';
 import '../../../online/state/search/online_search_controller.dart';
 import '../../../online/state/search/online_search_state.dart' as online;
@@ -34,6 +35,7 @@ import '../../../online/ui/search/online_search_header.dart';
 import '../../../online/ui/search/open_results.dart';
 import '../../../online/ui/search/results_body.dart';
 import '../state/search_focus.dart';
+import 'everywhere_results.dart';
 import 'search_history_record.dart';
 import 'search_results_slivers.dart';
 
@@ -44,8 +46,9 @@ const _debounceDelay = Duration(milliseconds: 150);
 /// recent searches; while a new query is read the old body stays.
 ///
 /// With a source that can play installed, the field ends in the button of the
-/// place searched. The library is searched as the user types; a source only
-/// gets a text that was sent ([_sent]).
+/// place searched: every place (the default), the library or one source. The
+/// library is searched as the user types; a source only gets a text that was
+/// sent ([_sent]).
 class LocalSearchView extends ConsumerStatefulWidget {
   const LocalSearchView({super.key});
 
@@ -77,11 +80,14 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
   /// The place the fields above and below belong to.
   SearchPlace? _place;
 
-  /// The text sent to the source, empty once the field differs from it.
+  /// The text sent to the sources, empty once the field differs from it.
   String _sent = '';
 
   /// The chosen chip of the source's results; null = "Tất cả".
   ResultChip? _chip;
+
+  /// The results of every place are on screen.
+  bool _everywhere = false;
 
   bool get _atSource => ref.read(activeSearchPlaceProvider) is PluginPlace;
 
@@ -118,7 +124,12 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     _debounce?.cancel();
     if (_atSource) {
       setState(() => _leaveSent(text));
-    } else if (text.trim().isEmpty) {
+      return;
+    }
+    if (ref.read(activeSearchPlaceProvider) is AllPlaces) {
+      setState(() => _leaveSent(text));
+    }
+    if (text.trim().isEmpty) {
       _apply('');
     } else {
       _debounce = Timer(_debounceDelay, () => _apply(text));
@@ -166,6 +177,10 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
 
   void _submit(String q) {
     final place = ref.read(activeSearchPlaceProvider);
+    if (place is AllPlaces) {
+      _submitEverywhere(q);
+      return;
+    }
     if (place is! PluginPlace) {
       recordSearch(ref, q);
       _apply(q);
@@ -191,6 +206,31 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     });
   }
 
+  void _submitEverywhere(String q) {
+    final query = q.trim();
+    // A link is never sent to every source: with one it has its page there.
+    if (isPastedLinkText(q)) {
+      final sources = ref.read(playingSourcesProvider).value ?? const [];
+      if (sources.length == 1) {
+        unawaited(openResults(context, ref, sources.single.installId, q));
+      } else {
+        _apply(q);
+      }
+      return;
+    }
+    if (query.isEmpty) return;
+    recordSearch(ref, q);
+    // Sent again: what failed tries again.
+    if (query == _sent) {
+      final search = ref.read(everywhereProvider(query).notifier);
+      for (final p in ref.read(everywhereProvider(query)).places) {
+        if (p.state == PlaceState.failed) search.retry(p.place);
+      }
+    }
+    _apply(q);
+    setState(() => _sent = query);
+  }
+
   Future<void> _choosePlace() async {
     _field.unfocus();
     final place = await showSearchPlaceSheet(context);
@@ -201,7 +241,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       _chip = null;
     });
     if (_text.text.trim().isEmpty) return;
-    if (place is PluginPlace) {
+    if (place is PluginPlace || place is AllPlaces) {
       _submit(_text.text);
     } else {
       _apply(_text.text);
@@ -310,12 +350,13 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     final rows = _rowNodes;
     final at = rows.indexWhere((n) => _rowOf(n) == row);
     if (at < 0) return KeyEventResult.ignored;
-    bool isLine(Widget? w) => w is SongTile || w is OnlineCardRow;
+    bool isLine(Widget? w) =>
+        w is SongTile || w is OnlineCardRow || w is AskRow;
     // A list builds rows above the focused one, so nothing built above means
-    // the top. A song row knows its place.
-    final atTop = row is SongTile
-        ? row.index == 0
-        : rows[at].rect.top <= rows.first.rect.top;
+    // the top. A song row of a library list also knows its place.
+    final atTop =
+        rows[at].rect.top <= rows.first.rect.top &&
+        (row is! SongTile || _everywhere || row.index == 0);
     if (up && atTop) {
       _field.requestFocus();
       return KeyEventResult.handled;
@@ -355,6 +396,8 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     final searchKey = source == null || text.isEmpty || text != _sent
         ? null
         : (installId: source.installId, query: text);
+    final everywhere = place is AllPlaces && text.isNotEmpty && text == _sent;
+    _everywhere = everywhere;
     final unfiltered = searchKey == null
         ? null
         : ref.watch(onlineSourceSearchProvider(searchKey));
@@ -369,7 +412,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       _shown = _query;
       _kind = SearchKind.all;
     }
-    final results = source != null || _shown.isEmpty
+    final results = source != null || everywhere || _shown.isEmpty
         ? null
         : SearchResults.watch(ref, query: _shown, kind: _kind);
     if (results != null) _kind = results.kind;
@@ -379,8 +422,33 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     final emptyLibrary =
         ref.watch(songCountProvider(const SongScope.all())).value == 0;
 
+    // Typed and not sent yet: the library answers, under the row that sends.
+    // Not for a link that no single source would get.
+    final askAll =
+        place is AllPlaces &&
+            text.isNotEmpty &&
+            (!isPastedLinkText(text) || sources.length == 1)
+        ? AskRow(query: text, onTap: () => _submit(_text.text))
+        : null;
     final Widget body;
-    if (source != null && searchKey != null) {
+    if (everywhere) {
+      body = EverywhereResults(
+        key: ValueKey(text),
+        query: text,
+        names: {for (final s in sources) s.installId: s.name},
+        controller: _scroll,
+        onChipTap: _field.unfocus,
+      );
+    } else if (askAll != null && results == null) {
+      body = Align(
+        alignment: Alignment.topCenter,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          padding: EdgeInsets.all(desktop ? gutter : KSpace.x4),
+          child: askAll,
+        ),
+      );
+    } else if (source != null && searchKey != null) {
       body = ResultsBody(
         key: ValueKey(searchKey),
         searchKey: searchKey,
@@ -404,7 +472,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         ),
       );
     } else if (results == null) {
-      body = emptyLibrary && source == null
+      body = emptyLibrary && source == null && place is! AllPlaces
           ? KEmpty(
               aboveDock: true,
               icon: KIcons.search,
@@ -442,6 +510,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         controller: _scroll,
         onKind: _choose,
         onUsed: () => recordSearch(ref, _shown),
+        top: askAll,
       );
     }
 
@@ -474,7 +543,11 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                     ? null
                     : SearchPlaceButton(
                         place: place,
-                        name: source?.name ?? l10n.navLibrary,
+                        name:
+                            source?.name ??
+                            (place is AllPlaces
+                                ? l10n.searchAll
+                                : l10n.navLibrary),
                         onPressed: _choosePlace,
                       ),
               ),

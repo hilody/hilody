@@ -201,6 +201,73 @@ class AppLocalizationsEn extends AppLocalizations {
       'Try other keywords, or choose another place.';
 
   @override
+  String searchEverywhereLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count music sources',
+      one: '1 music source',
+    );
+    return 'Library and $_temp0';
+  }
+
+  @override
+  String searchEverywhereAsk(String query) {
+    return 'Search for “$query” everywhere';
+  }
+
+  @override
+  String searchEverywhereNoResults(String query) {
+    return 'Nothing found for “$query” anywhere.';
+  }
+
+  @override
+  String get searchEverywhereSearching => 'Searching';
+
+  @override
+  String get searchEverywhereNothing => 'Nothing found.';
+
+  @override
+  String get searchEverywhereHidden =>
+      'Some sources didn\'t answer. Turn off “With results” to see them.';
+
+  @override
+  String get searchOnlyResults => 'With results';
+
+  @override
+  String get searchPlaceNoAnswer => 'No answer';
+
+  @override
+  String get searchPlaceNothing => 'No results';
+
+  @override
+  String searchPlaceRetry(String source) {
+    return 'Retry $source';
+  }
+
+  @override
+  String searchMorePlaces(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more sources',
+      one: '1 more source',
+    );
+    return 'Show $_temp0';
+  }
+
+  @override
+  String searchPlacesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sources didn\'t answer',
+      one: '1 source didn\'t answer',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String searchNoResults(String query) {
     return 'Nothing found for “$query”.';
   }

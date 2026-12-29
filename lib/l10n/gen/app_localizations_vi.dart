@@ -198,6 +198,55 @@ class AppLocalizationsVi extends AppLocalizations {
       'Thử từ khoá khác, hoặc chọn nơi tìm khác.';
 
   @override
+  String searchEverywhereLine(int count) {
+    return 'Thư viện và $count nguồn nhạc';
+  }
+
+  @override
+  String searchEverywhereAsk(String query) {
+    return 'Tìm “$query” ở mọi nơi';
+  }
+
+  @override
+  String searchEverywhereNoResults(String query) {
+    return 'Không tìm thấy “$query” ở nơi nào.';
+  }
+
+  @override
+  String get searchEverywhereSearching => 'Đang tìm';
+
+  @override
+  String get searchEverywhereNothing => 'Không có kết quả nào.';
+
+  @override
+  String get searchEverywhereHidden =>
+      'Có nguồn không trả lời. Bỏ chọn “Có kết quả” để xem.';
+
+  @override
+  String get searchOnlyResults => 'Có kết quả';
+
+  @override
+  String get searchPlaceNoAnswer => 'Không trả lời';
+
+  @override
+  String get searchPlaceNothing => 'Không có kết quả';
+
+  @override
+  String searchPlaceRetry(String source) {
+    return 'Thử lại $source';
+  }
+
+  @override
+  String searchMorePlaces(int count) {
+    return 'Xem thêm $count nguồn';
+  }
+
+  @override
+  String searchPlacesFailed(int count) {
+    return '$count nguồn không trả lời';
+  }
+
+  @override
   String searchNoResults(String query) {
     return 'Không tìm thấy “$query”.';
   }
