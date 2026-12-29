@@ -15848,6 +15848,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Kiểm tra server đang chạy và máy này cùng mạng với nó.';
 
   @override
+  String cloudNoAnswerTitle(String source) {
+    return '$source chưa trả lời.';
+  }
+
+  @override
+  String get cloudNoAnswerMessage => 'App sẽ tự thử lại.';
+
+  @override
   String cloudServerBusyTitle(String account) {
     return '$account đang bận';
   }

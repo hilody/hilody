@@ -166,6 +166,15 @@
     }
   },
   "cloudAccountUnreachableMessage": "Make sure the server is running and on the same network as this device.",
+  "cloudNoAnswerTitle": "{source} hasn't answered.",
+  "@cloudNoAnswerTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudNoAnswerMessage": "The app will try again.",
   "cloudServerBusyTitle": "{account} is busy",
   "@cloudServerBusyTitle": {
     "placeholders": {
