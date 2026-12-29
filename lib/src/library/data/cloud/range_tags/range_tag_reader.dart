@@ -286,7 +286,8 @@ final class RangeTagReader<T> {
 
   /// Fetches a few at once the pictures [FolderCoverPass.visit] would fetch one
   /// by one, asking [small] first when given. A key without a value is filled;
-  /// a value is that file's failure, for its turn. A failure of the source is thrown once every read has ended.
+  /// a value is that file's failure, for its turn. A failure of the source is
+  /// thrown once every read has ended.
   Future<Map<String, (Object, StackTrace)?>> _fetchPictures(
     Iterable<({RemoteEntry entry, File file, EmbeddedPicture? picture})> ready,
     CancelToken cancel,
