@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/domain/search/library_search.dart';
 import 'package:hilody/src/library/state/library_search_provider.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/results/result_kind.dart';
@@ -135,7 +136,8 @@ class World {
               : Stream.value([for (final id in library) TrackId(id)]),
         ),
         librarySearchAlbumCardsProvider.overrideWith(
-          (ref, key) => albumsFail
+          (ref, key) =>
+              albumsFail || allAlbumsFail && key.limit > librarySearchShelfLimit
               ? Stream.error(StateError('albums'))
               : Stream.value([
                   for (final id in albums.take(key.limit)) albumSummary(id),
@@ -153,6 +155,9 @@ class World {
   final WidgetTester tester;
   bool libraryFails;
   bool albumsFail;
+
+  /// Only the read of every album fails, not the shelf's.
+  bool allAlbumsFail = false;
   final runner = FakePluginRunner();
   final asked = <String>[];
   final _gates = <String, Completer<RunOutcome>>{};
@@ -604,6 +609,17 @@ void main() {
     await w.wait();
     expect(w.view.places.first.state, PlaceState.done);
     expect(w.rows(), ['a:1', 'L1']);
+    await w.end();
+  });
+
+  testWidgets('a shelf is not passed off as every album', (tester) async {
+    final w = World(tester, [], albums: ['1'])..allAlbumsFail = true;
+    await w.open();
+    expect(w.view.places.single.state, PlaceState.done);
+    w.search.select(ResultKind.albums);
+    await w.wait();
+    expect(w.view.places.single.state, PlaceState.failed);
+    expect(w.rows(ResultKind.albums), ['A1']);
     await w.end();
   });
 
