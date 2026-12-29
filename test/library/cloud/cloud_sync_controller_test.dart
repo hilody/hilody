@@ -1168,6 +1168,24 @@ void main() {
     },
   );
 
+  test('the log of a failed sync carries the status it has', () async {
+    await setup(Fixture());
+    final logs = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(logs.add);
+    addTearDown(sub.cancel);
+    sync.reportError(
+      uid,
+      const SourceError(SourceErrorKind.unreachable, statusCode: 503),
+    );
+    expect(
+      [
+        for (final record in logs)
+          if (record.level >= Level.WARNING) record.message,
+      ],
+      [startsWith('cloud sync failed: unreachable 503, was ')],
+    );
+  });
+
   test(
     'background sync skips absent account rows without marking them failed',
     () async {
