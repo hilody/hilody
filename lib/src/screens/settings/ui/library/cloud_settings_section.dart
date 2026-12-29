@@ -19,8 +19,7 @@ class _SectionState extends ConsumerState<CloudSettingsSection> {
   @override
   Widget build(BuildContext context) {
     final used = {
-      for (final a in ref.watch(cloudAccountsProvider).value ?? const [])
-        a.kind,
+      ...?ref.watch(cloudAccountsProvider).value?.map((a) => a.kind),
     };
     // The sources these settings act on: they scan, and have an account.
     final names = [
