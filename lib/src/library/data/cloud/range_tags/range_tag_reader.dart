@@ -148,22 +148,33 @@ final class RangeTagReader<T> {
     throw const SourceError(SourceErrorKind.protocol);
   }
 
-  Future<Uint8List?> _fetchCover(String locator, CancelToken cancel) =>
-      _send(() async {
-        final result = await source.fetchCover(locator, cancel: cancel);
-        switch (result) {
-          case Ok(:final value):
-            bytesRead += value?.length ?? 0;
-            return value;
-          case Err(:final error):
-            throw error;
-        }
-      });
+  /// [small]: the source's own picture of a song, asked in the scan's turn.
+  Future<Uint8List?> _fetchCover(
+    String locator,
+    CancelToken cancel, {
+    bool small = false,
+  }) => _send(() async {
+    final result = await switch (source) {
+      final ThumbnailProvider thumbs when small => thumbs.fetchCover(
+        locator,
+        priority: SourcePriority.scan,
+        cancel: cancel,
+      ),
+      _ => source.fetchCover(locator, cancel: cancel),
+    };
+    switch (result) {
+      case Ok(:final value):
+        bytesRead += value?.length ?? 0;
+        return value;
+      case Err(:final error):
+        throw error;
+    }
+  });
 
   /// Null when the source has no small picture of the file.
   Future<Uint8List?> _askSmall(String locator, CancelToken cancel) async {
     try {
-      return await _fetchCover(locator, cancel);
+      return await _fetchCover(locator, cancel, small: true);
     } on SourceError catch (e) {
       if (!_perFile(e)) rethrow;
       // Anything else is the answer for this file.

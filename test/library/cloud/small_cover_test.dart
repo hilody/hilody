@@ -26,6 +26,7 @@ class _Songs extends Fixture implements RangeReadProvider {
   /// The locator of every read past the head, and of every `fetchCover`.
   final pictureReads = <String>[];
   final asked = <String>[];
+  final priorities = <SourcePriority>[];
   var heads = 0;
   bool hasSmall = true;
   final errors = <String, SourceError>{};
@@ -77,6 +78,7 @@ class _Songs extends Fixture implements RangeReadProvider {
     required CancelToken cancel,
   }) async {
     asked.add(locator);
+    priorities.add(priority);
     if (errors[locator] case final error?) return Err(error);
     return Ok(
       hasSmall ? Uint8List.fromList([int.parse(locator.split('.')[0])]) : null,
@@ -147,6 +149,7 @@ void main() {
     await start(_Thumbs());
     await scan();
     expect(f.asked, ['0.flac', '1.flac']);
+    expect(f.priorities, [SourcePriority.scan, SourcePriority.scan]);
     expect(f.pictureReads, isEmpty);
     expect(await covers(), [
       ('small0', cloudCoverDeferred),
