@@ -297,9 +297,12 @@ tiles, top result, menus).
   `everywhereScopeProvider` narrows the places: `search.scope` (`pinned`, only
   while a place that can be searched is pinned) keeps the library and the
   pinned ones; a chosen `CloudPlace` is that account alone, without the
-  library. Each scope keeps its own order and nothing asked is asked again.
-  The same query sent again (`resubmit`) orders every list anew from the
-  answers there are and asks what failed; the retry of a line keeps the order.
+  library. Each scope keeps its own order and nothing answered is asked again;
+  a run of a place that left the scope is cancelled and frees its turn. While
+  the pins cannot be matched yet (lists still read), "pinned" stays narrow.
+  The same query sent again (`resubmit`) asks what failed. Only if a place has
+  answered since "Tất cả" locked, the lists are ordered anew (`sorts` sends the
+  view to the top); otherwise no row moves. The retry of a line keeps the order.
 - **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`):** sub-pages leave
   post-frame (`OnlineLeaveAfterFrame`) if removed, Free-locked, or params
   invalid once `onlinePageCanLeave` holds (visible, top route of enclosing
