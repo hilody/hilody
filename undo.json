@@ -1,0 +1,226 @@
+{
+ "1": [
+  [
+   "lib/src/online/state/cloud/cloud_account_search.dart",
+   "    if (view == CloudBrowseView.folder) _surface = CloudSearchSurface.folder;\n",
+   "",
+   ""
+  ],
+  [
+   "lib/src/online/state/cloud/cloud_account_search.dart",
+   "if (live == null || blocked)",
+   "if (live == null)",
+   ""
+  ],
+  [
+   "lib/src/online/state/cloud/cloud_account_search.dart",
+   "? life.hold()",
+   "? life.release()",
+   ""
+  ],
+  [
+   "lib/src/online/state/cloud/cloud_account_search.dart",
+   "ref.watch(cloudAccountRunnerProvider(key.uid))",
+   "ref.watch(accountBrowseRunnerProvider(key.kind))",
+   ""
+  ],
+  [
+   "lib/src/library/state/cloud/browse/cloud_browse_cover_providers.dart",
+   "ref.watch(cloudAccountRunnerProvider(arg.uid)),",
+   "ref.watch(accountBrowseRunnerProvider(arg.kind)),",
+   ""
+  ],
+  [
+   "lib/src/online/domain/results/search_place.dart",
+   "AllPlaces() when playingIds.isNotEmpty || cloudUids.isNotEmpty => stored,",
+   "AllPlaces() when playingIds.isNotEmpty => stored,",
+   ""
+  ],
+  [
+   "lib/src/online/state/results/play_hits.dart",
+   "priorityIndex: holdsTapped",
+   "priorityIndex: !holdsTapped",
+   ""
+  ],
+  [
+   "lib/src/online/state/results/play_hits.dart",
+   "        if (holdsTapped) return OnlinePlayResult.failed;\n",
+   "",
+   ""
+  ]
+ ],
+ "2": [
+  [
+   "lib/src/online/state/results/everywhere_clouds.dart",
+   "      if (library && running >= everywhereMaxCloudRuns) continue;\n      final sub",
+   "      final sub",
+   ""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_clouds.dart",
+   "if (seen.add(hit.key.id)) hit,",
+   "hit,",
+   ""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_clouds.dart",
+   "isLocalFilter ? files.map(_unlisted) : files",
+   "files",
+   ""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_clouds.dart",
+   "ResultKind.albums || ResultKind.artists => _isLibrary(uid),",
+   "ResultKind.albums || ResultKind.artists => true,",
+   ""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_clouds.dart",
+   "SourceErrorKind.authUnsupported => OnlineFailureKind.authFailed,",
+   "SourceErrorKind.authUnsupported => OnlineFailureKind.server,",
+   ""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   "          _clouds.ask(accountUid);\n        } else if",
+   "        } else if",
+   ""
+  ],
+  [
+   "lib/src/online/state/results/search_cloud_accounts.dart",
+   "if (kinds.isEmpty) return const [];",
+   "",
+   ""
+  ]
+ ],
+ "3": [
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   "    _clouds.pump();\n",
+   "",
+   ""
+  ],
+  [
+   "lib/src/library/state/cloud/browse/cloud_browse_cover_providers.dart",
+   "      if (!live) return null;\n",
+   "",
+   ""
+  ]
+ ],
+ "4": [
+  [
+   "lib/src/online/state/results/search_cloud_accounts.dart",
+   "if (!ref.watch(pluginStreamingUnlockedProvider)) return const [];",
+   "",
+   ""
+  ],
+  [
+   "lib/src/screens/search/ui/local_search_view.dart",
+   "sources.isEmpty && clouds.isEmpty",
+   "sources.isEmpty",
+   ""
+  ],
+  [
+   "lib/src/library/state/cloud/browse/cloud_browse_cover_providers.dart",
+   "  ref.onDispose(cancel.cancel);\n  return cache.fetchWithRunner(",
+   "  return cache.fetchWithRunner(",
+   ""
+  ],
+  [
+   "lib/src/library/state/cloud/browse/cloud_browse_services.dart",
+   "    listed: ref.watch(folderListedProvider),\n",
+   "",
+   ""
+  ],
+  [
+   "lib/src/library/data/cloud/browse/browse_track_writer.dart",
+   "        if (item.listedCover &&\n            item.coverLocator == null &&\n            item.serverTags?.coverRef == null)\n          item.locator,",
+   "        if (item.coverLocator == null &&\n            item.serverTags?.coverRef == null)\n          item.locator,",
+   ""
+  ]
+ ],
+ "5": [
+  [
+   "lib/src/online/state/cloud/cloud_account_search.dart",
+   "        if (life.interrupted != SearchLoad.none) cancelRun();\n",
+   "",
+   ""
+  ],
+  [
+   "lib/src/online/state/cloud/cloud_account_search.dart",
+   "!ref.read(cloudBrowseAuthProvider).isNeedsLogin(key.uid)",
+   "false",
+   ""
+  ],
+  [
+   "lib/src/library/state/cloud/browse/cloud_browse_services.dart",
+   "          ref.invalidate(cloudStorageProvider(uid));\n          runner.dispose();\n          ref.invalidateSelf();\n",
+   "          ref.invalidate(cloudStorageProvider(uid));\n",
+   ""
+  ],
+  [
+   "lib/src/online/state/results/play_hits.dart",
+   "await keepViewedCloudAccount(ref.read, uid);",
+   "",
+   ""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "_cloudBand(p, pageFailure, clouds[accountUid]!.account.name),",
+   "const SliverToBoxAdapter(),",
+   ""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   " && _accountsKnown",
+   "",
+   ""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_slivers.dart",
+   "anyAccount: true,\n                played: view.trackOf(hit),",
+   "anyAccount: false,\n                played: view.trackOf(hit),",
+   ""
+  ]
+ ],
+ "6": [
+  [
+   "lib/src/online/state/cloud/cloud_account_search.dart",
+   "      if (load == SearchLoad.first) unawaited(refresh(key.query));\n",
+   "",
+   ""
+  ],
+  [
+   "lib/src/online/state/cloud/cloud_account_search.dart",
+   "      if (load == SearchLoad.next) unawaited(restartPage());\n",
+   "",
+   ""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "onAction: needsLogin ? null : () => _search.retry(p.place),",
+   "onAction: needsLogin ? null : () {},",
+   ""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_slivers.dart",
+   "album: album,\n        anyAccount: true,",
+   "album: album,\n        anyAccount: false,",
+   ""
+  ]
+ ],
+ "7": [
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   "            _clouds.pageFailure(accountUid) != null) {\n          _clouds.ask(accountUid);\n",
+   "            _clouds.pageFailure(accountUid) != null) {\n",
+   ""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_slivers.dart",
+   "artist: artist,\n        anyAccount: true,",
+   "artist: artist,\n        anyAccount: false,",
+   ""
+  ]
+ ]
+}
