@@ -15,6 +15,7 @@ import '../../../library/domain/search/library_search.dart';
 import '../../../library/state/library_search_provider.dart';
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../../media/domain/play_context.dart';
+import '../../../online/domain/failure/online_failure.dart';
 import '../../../online/domain/results/result_kind.dart';
 import '../../../online/domain/results/result_order.dart';
 import '../../../online/domain/results/search_hit.dart';
@@ -159,6 +160,30 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     });
   }
 
+  /// The next page of a cloud account that failed, as the strip of a source. A
+  /// refused sign-in has no retry: it is renewed on the Cloud page.
+  Widget _cloudBand(PlaceStatus p, OnlineFailure failure, String name) {
+    final l10n = AppLocalizations.of(context);
+    final needsLogin = failure.kind == OnlineFailureKind.authFailed;
+    final offline = failure.kind == OnlineFailureKind.network;
+    return SliverPadding(
+      padding: const EdgeInsets.all(KSpace.x4),
+      sliver: SliverToBoxAdapter(
+        child: KInlineNotice(
+          tone: KInlineNoticeTone.error,
+          icon: offline ? onlineOfflineIcon : onlineErrorIcon,
+          message: needsLogin
+              ? '$name: ${l10n.cloudLogin}'
+              : offline
+              ? l10n.onlineOfflineTitle
+              : l10n.onlineServerDownTitle(name),
+          actionLabel: needsLogin ? null : l10n.onlineRetry,
+          onAction: needsLogin ? null : () => _search.retry(p.place),
+        ),
+      ),
+    );
+  }
+
   Widget _chips(EverywhereView view, double gutter) {
     final l10n = AppLocalizations.of(context);
     final kind = view.kind;
@@ -286,6 +311,14 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
               ),
             ),
           ),
+      for (final p in sources)
+        if (p
+            case PlaceStatus(
+              place: CloudPlace(:final accountUid),
+              :final pageFailure?,
+            )
+            when clouds.containsKey(accountUid))
+          _cloudBand(p, pageFailure, clouds[accountUid]!.account.name),
     ];
     // A part nothing has filled yet holds its place while a place is still
     // asked, so one that answers late does not push in above the others.
