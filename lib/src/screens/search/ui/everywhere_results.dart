@@ -258,6 +258,10 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     final sources = view.places.skip(1).toList();
     final scope = ref.watch(everywhereScopeProvider);
     final oneAccount = scope.account != null;
+    // A failed account has nothing to narrow.
+    final chips =
+        !oneAccount ||
+        !sources.any((p) => p.state == PlaceState.failed || p.retrying);
 
     void retryAll() {
       for (final p in view.places) {
@@ -302,7 +306,7 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _chips(view, libraryGutter(context)),
+            if (chips) _chips(view, libraryGutter(context)),
             Expanded(
               child: KEmpty(
                 aboveDock: true,
@@ -469,7 +473,7 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _chips(view, gutter),
+        if (chips) _chips(view, gutter),
         // A source whose settings were just filled in is asked again, also
         // while its line is hidden.
         for (final p in sources)

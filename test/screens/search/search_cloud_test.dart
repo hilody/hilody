@@ -296,6 +296,8 @@ void main() {
         retries ? findsOneWidget : findsNothing,
       );
       expect(find.text('Không có kết quả nào.'), findsNothing);
+      // Nothing to narrow.
+      expect(find.byType(KChip), findsNothing);
 
       await tester.tap(find.text('Có kết quả'));
       await tester.pumpAndSettle();
@@ -312,6 +314,7 @@ void main() {
     await _send(h);
     expect(find.text('Không có mạng.'), findsOneWidget);
     expect(find.text('Không trả lời'), findsNothing);
+    expect(find.byType(KChip), findsNothing);
     await h.end();
   });
 
