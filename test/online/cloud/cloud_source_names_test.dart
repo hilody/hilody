@@ -1,6 +1,9 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody_server_ui/hilody_server_ui.dart';
 
 /// The only places that may name a source of the app: where it is written,
 /// where it is registered, and the stored values of the database.
@@ -41,6 +44,36 @@ void main() {
       }
     }
     expect(found, isEmpty, reason: found.join('\n'));
+  });
+
+  // Their words come with the form of each source, so the app keeps none.
+  test('no text of the app names a cloud source', () {
+    final files = Directory('lib/l10n/parts')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.arb'))
+        .toList();
+    expect(files.length, greaterThan(20), reason: 'wrong folder');
+    final names = RegExp(
+      'subsonic|webdav|navidrome|nextcloud|synology',
+      caseSensitive: false,
+    );
+    final found = [
+      for (final file in files)
+        for (final line in file.readAsLinesSync())
+          if (names.hasMatch(line)) '${file.path}: ${line.trim()}',
+    ];
+    expect(found, isEmpty, reason: found.join('\n'));
+  });
+
+  // The band of a refused login tells the user which button of the form to press.
+  test('the login hint names the button of the form', () {
+    for (final language in ['vi', 'en']) {
+      expect(
+        lookupAppLocalizations(Locale(language)).cloudLoginHint,
+        contains(ServerStrings(vietnamese: language == 'vi').checkSave),
+      );
+    }
   });
 
   test('the fake sources use only what an extension has', () {
