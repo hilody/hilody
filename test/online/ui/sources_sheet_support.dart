@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -148,7 +149,12 @@ Map<String, PluginManifest?> _manifests(List<TestSource> sources) => {
 
 List<PluginRow> _rowsOf(List<TestSource> sources) => [
   for (final s in sources)
-    pageRow(name: s.name, kind: 'streaming').copyWith(installId: s.id),
+    pageRow(name: s.name, kind: 'streaming').copyWith(
+      installId: s.id,
+      manifestJson: jsonEncode(
+        streamingManifest(script: {for (final k in s.scripts) k: '$k.js'}),
+      ),
+    ),
 ];
 
 /// Pumps a page with a button that opens the sheet, over [sources].

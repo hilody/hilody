@@ -7,10 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../media/domain/remote_covers.dart';
 import '../../../media/state/remote_covers_provider.dart';
 import '../edit/song_lookup_sources.dart';
+import 'source_mark.dart';
 
 const _size = 56.0;
-const _badge = 18.0;
-const _ring = 2.0;
 
 /// The picture of a source's result: a 56 cover with the source's icon on its
 /// corner, or the icon alone in the box when there is no picture to show.
@@ -112,20 +111,7 @@ class _SongSourceCoverState extends ConsumerState<SongSourceCover> {
           ),
         ),
       ),
-      PositionedDirectional(
-        end: -KSpace.x1,
-        bottom: -KSpace.x1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(_badge / 4 + _ring),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(_ring),
-            child: _avatar(_badge),
-          ),
-        ),
-      ),
+      SourceCornerBadge(builder: _avatar),
     ],
   );
 }

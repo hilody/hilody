@@ -232,6 +232,15 @@
   "onlineSourcesPin": "Ghim lên đầu",
   "onlineSourcesUnpin": "Bỏ ghim",
   "onlineSourcesLockedHint": "Cần Hilody Pro",
+  "onlineSourcesViewOnly": "chỉ xem",
+  "onlineSourcesFreeLineViewOnly": "Bản Free dùng {limit} nguồn nhạc, không tính nguồn chỉ xem. Pro không giới hạn.",
+  "@onlineSourcesFreeLineViewOnly": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "onlineSourcesFreeLine": "Bản Free dùng {limit} nguồn nhạc. Pro không giới hạn.",
   "@onlineSourcesFreeLine": {
     "placeholders": {

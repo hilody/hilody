@@ -11397,6 +11397,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'When you search for a song\'s info, its title and artist are sent to the plugin\'s service. Your music files and music list stay on your device.';
 
   @override
+  String get pluginsPkgViewOnlySends =>
+      'Song titles and artists are sent to your installed playing sources when you play.';
+
+  @override
   String get pluginsPkgFacts => 'Static facts';
 
   @override
@@ -11645,7 +11649,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsReasonKindChange =>
-      'This package is another kind of plugin than the installed one, so it can’t be used. Remove the plugin, then install the new one.';
+      'This package is another kind of plugin than the installed one, or no longer plays music like it, so it can’t be used. Remove the plugin, then install the new one.';
 
   @override
   String pluginsReasonOtherOrigin(String source) {
@@ -11740,6 +11744,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsUpdateReasonProblems => 'the new package is not valid';
+
+  @override
+  String get pluginsUpdateReasonKind =>
+      'the new version is another kind or no longer plays music; remove the plugin, then install it';
 
   @override
   String get pluginsUpdateReasonGone => 'the plugin or its repository is gone';
@@ -11903,6 +11911,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsPageAbilities => 'What this plugin does';
+
+  @override
+  String get pluginsAbilityViewOnly => 'View only';
 
   @override
   String get pluginsAbilitySearchMusic => 'Search music';
@@ -16298,6 +16309,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineSourcesLockedHint => 'Needs Hilody Pro';
+
+  @override
+  String get onlineSourcesViewOnly => 'view only';
+
+  @override
+  String onlineSourcesFreeLineViewOnly(int limit) {
+    return 'The Free version uses $limit music sources, not counting view-only ones. Pro has no limit.';
+  }
 
   @override
   String onlineSourcesFreeLine(int limit) {

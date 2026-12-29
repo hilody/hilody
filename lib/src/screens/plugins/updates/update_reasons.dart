@@ -18,8 +18,8 @@ String updateReason(AppLocalizations l10n, InstallResult result) {
       InstallFailure.hasProblems ||
       InstallFailure.catalogMismatch ||
       InstallFailure.otherOrigin ||
-      InstallFailure.kindChange ||
       InstallFailure.needsNewerApp => l10n.pluginsUpdateReasonProblems,
+      InstallFailure.kindChange => l10n.pluginsUpdateReasonKind,
       InstallFailure.pluginGone ||
       InstallFailure.repoRemoved ||
       InstallFailure.entryGone => l10n.pluginsUpdateReasonGone,

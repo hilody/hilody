@@ -9,10 +9,14 @@ class SourceEntry {
     required this.name,
     this.capabilities,
     this.broken = false,
+    this.playsMusic = true,
   });
 
   final String installId;
   final String name;
+
+  /// False for a view-only source, which takes no Free slot.
+  final bool playsMusic;
 
   /// Null when the manifest does not parse.
   final OnlineCapabilities? capabilities;
@@ -31,6 +35,7 @@ class SourceRowData {
     required this.usedAt,
     required this.isCurrent,
     required this.broken,
+    this.playsMusic = true,
   });
 
   final String installId;
@@ -40,6 +45,9 @@ class SourceRowData {
   final bool pinned;
   final DateTime? usedAt;
   final bool isCurrent;
+
+  /// False for a view-only source.
+  final bool playsMusic;
 
   /// The manifest does not parse or the package folder is missing.
   final bool broken;
@@ -78,7 +86,10 @@ OnlineSourcesView buildSourceList({
   final ids = [for (final e in entries) e.installId];
   final locked = lockedStreamingIds(
     unlocked: unlocked,
-    liveStreamingIds: ids,
+    liveStreamingIds: [
+      for (final e in entries)
+        if (e.playsMusic) e.installId,
+    ],
     missingIds: missing,
     recent: recent,
   );
@@ -132,7 +143,35 @@ OnlineSourcesView buildSourceList({
               : DateTime.fromMillisecondsSinceEpoch(prefs.usedAtMs[id]!),
           isCurrent: id == currentId,
           broken: entryOf[id]!.broken || missing.contains(id),
+          playsMusic: entryOf[id]!.playsMusic,
         ),
     ],
   );
+}
+
+/// The rows that can play a song now (not view only, locked or broken), in the
+/// order to try them: the [recent] ones first (newest first), then by last
+/// use, then by [installOrder] (oldest first). Pins do not change it.
+List<SourceRowData> playingSourceRows(
+  Iterable<SourceRowData> rows, {
+  required List<String> installOrder,
+  List<String> recent = const [],
+}) {
+  int rank(String id) {
+    final i = recent.indexOf(id);
+    return i < 0 ? recent.length : i;
+  }
+
+  int used(SourceRowData r) => r.usedAt?.millisecondsSinceEpoch ?? -1;
+  return [
+    for (final r in rows)
+      if (r.playsMusic && !r.locked && !r.broken) r,
+  ]..sort((a, b) {
+    var by = rank(a.installId).compareTo(rank(b.installId));
+    if (by == 0) by = used(b).compareTo(used(a));
+    if (by != 0) return by;
+    return installOrder
+        .indexOf(a.installId)
+        .compareTo(installOrder.indexOf(b.installId));
+  });
 }

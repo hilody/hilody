@@ -7,7 +7,8 @@ import '../data/install/held_packages.dart';
 import '../data/install/plugin_actions.dart';
 import '../data/install/plugin_activity.dart';
 import '../data/install/remover.dart';
-import '../data/store/plugin_row_types.dart' show PluginOrigin;
+import '../data/store/plugin_row_types.dart'
+    show PluginOrigin, PluginRowView;
 import '../domain/install/held_package.dart';
 import '../domain/install/install_result.dart';
 import '../domain/install/prepare_result.dart';
@@ -36,6 +37,7 @@ class RemovePreview {
     required this.version,
     required this.kind,
     this.fromRepository = false,
+    this.viewOnly = false,
   });
 
   final String installId;
@@ -51,6 +53,9 @@ class RemovePreview {
   /// Installed from a repository: installing it again gives the same id, so
   /// the songs of a music source play again. False for a file or a link.
   final bool fromRepository;
+
+  /// A view-only music source: it has no songs.
+  final bool viewOnly;
 }
 
 /// How an in-place update ended; [version] is the new version after a write.
@@ -146,7 +151,7 @@ class _ServiceInstallOps implements InstallOps {
 
   @override
   Future<bool> streamingBlocked(HeldPackage held) async {
-    if (held.package.manifest.kind != PluginKind.streaming) return false;
+    if (!held.package.manifest.playsMusic) return false;
     if (held.review is! InstallReview) return false;
     return !await _actions.gate.streamingInstallAllowed(held.installId);
   }
@@ -192,6 +197,7 @@ class _ServiceInstallOps implements InstallOps {
       version: row.version,
       kind: summary.kind,
       fromRepository: row.origin == PluginOrigin.repo.wire,
+      viewOnly: row.isViewOnly,
     );
   }
 

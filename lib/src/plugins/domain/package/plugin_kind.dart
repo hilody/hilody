@@ -3,7 +3,7 @@ enum PluginKind {
   lyrics('lyrics', ['search', 'lyrics']),
   translate('translate', ['translate']),
   aiTranslate('ai-translate', ['translate']),
-  streaming('streaming', ['search', 'stream']),
+  streaming('streaming', ['search']),
   metadata('metadata', ['song']),
   aiChat('ai-chat', ['chat']);
 

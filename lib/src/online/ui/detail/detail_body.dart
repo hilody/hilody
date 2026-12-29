@@ -81,7 +81,7 @@ class _DetailBodyState extends ConsumerState<DetailBody>
     // track that has one, as the song menu does.
     final radioSeed = cards.where((c) => c.duration != null).firstOrNull;
     final canRadio =
-        (ref.watch(onlineCapabilitiesProvider(installId))?.related ?? false) &&
+        (ref.watch(onlineCapabilitiesProvider(installId))?.radio ?? false) &&
         radioSeed != null;
     // The link rows exist only for a link that may be copied: without them a
     // page with no track would open an empty ⋮.

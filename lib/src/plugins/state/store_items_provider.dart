@@ -97,7 +97,7 @@ List<StoreItem> buildStoreItems(
   final byId = {for (final row in live) row.installId: row};
   final streaming = [
     for (final row in live)
-      if (row.pluginKind == PluginKind.streaming) row.installId,
+      if (row.takesMusicSlot) row.installId,
   ];
   final locked = lockedStreamingIds(
     unlocked: unlocked,
@@ -124,6 +124,7 @@ List<StoreItem> buildStoreItems(
               : entry.needsNewerApp
               ? StoreItemState.needsNewerApp
               : entry.kind == PluginKind.streaming &&
+                    !entry.features.contains(browseOnlyFeature) &&
                     !streamingInstallAllowed(
                       unlocked: unlocked,
                       installId: id,

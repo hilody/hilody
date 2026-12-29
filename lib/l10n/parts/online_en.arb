@@ -232,6 +232,15 @@
   "onlineSourcesPin": "Pin to top",
   "onlineSourcesUnpin": "Unpin",
   "onlineSourcesLockedHint": "Needs Hilody Pro",
+  "onlineSourcesViewOnly": "view only",
+  "onlineSourcesFreeLineViewOnly": "The Free version uses {limit} music sources, not counting view-only ones. Pro has no limit.",
+  "@onlineSourcesFreeLineViewOnly": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "onlineSourcesFreeLine": "The Free version uses {limit} music sources. Pro has no limit.",
   "@onlineSourcesFreeLine": {
     "placeholders": {

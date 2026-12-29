@@ -62,8 +62,8 @@ class StreamingGate {
     );
   }
 
-  /// The live streaming plugins, oldest first, and the ones whose package
-  /// folder is missing.
+  /// The live playing sources, oldest first, and the streaming plugins whose
+  /// package folder is missing.
   Future<(List<String>, Set<String>)> _streamingState() async {
     final stamp = _activity?.stamp;
     final live = <String>[];
@@ -71,7 +71,8 @@ class StreamingGate {
     final seen = <String, RestoreAction?>{};
     for (final row in await _rows.live()) {
       if (row.pluginKind != PluginKind.streaming) continue;
-      live.add(row.installId);
+      // A view-only source takes no slot, but its folder is still reported.
+      if (row.takesMusicSlot) live.add(row.installId);
       final there = await _files.exists(row);
       if (!there) missing.add(row.installId);
       seen[row.installId] = there ? null : restoreActionOf(row);

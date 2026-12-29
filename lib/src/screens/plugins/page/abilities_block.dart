@@ -48,13 +48,15 @@ class AbilitiesBlock extends StatelessWidget {
             glyph,
             l10n.pluginsKindStreaming,
             [
-              l10n.pluginsAbilitySearchMusic,
+              can.plays
+                  ? l10n.pluginsAbilitySearchMusic
+                  : l10n.pluginsAbilityViewOnly,
               if (can.home) l10n.pluginsAbilityDiscover,
               if (can.genre) l10n.onlineSourcesCapGenre,
               if (can.album) l10n.onlineKindAlbum,
               if (can.playlist) l10n.onlineKindPlaylist,
               if (can.artist) l10n.onlineKindArtist,
-              if (can.related) l10n.pluginsAbilityRadio,
+              if (can.radio) l10n.pluginsAbilityRadio,
               if (opensLinks) l10n.onlineOpenLink,
             ],
           ),

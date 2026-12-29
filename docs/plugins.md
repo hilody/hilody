@@ -385,6 +385,23 @@ deleting a folder never bypasses the cap). `StreamingGate` enforces this on
 every streaming write (install, revive, update, repair, restore); existing slot
 holders may still update or repair.
 
+Only **playing** sources count. A streaming plugin without `script.stream` is
+view only: it takes no slot, is never locked, and installs at any count. An
+update that adds `stream` passes the gate like a new install. Every caller of
+the rule filters with the plugin row getter `takesMusicSlot`
+(`watchStreaming` answers the same in SQL, the sources list through
+`SourceEntry.playsMusic`); a stored manifest that cannot be read still counts.
+The store knows an entry is view only from its `browse-only` feature.
+An update that drops `stream` from a playing source is refused
+(`InstallFailure.kindChange`), so its saved songs keep playing; the user removes
+the plugin to install the new package. A row whose manifest cannot be read can
+still be replaced.
+
+Screens for a view-only source: the sources sheet adds "view only" to its row
+and to the Free line; the plugin page says "View only" instead of "Search
+music", without radio or track cache; the install screen says song titles and
+artists are sent to the playing sources; removal does not say songs are kept.
+
 `remoteSourcesProvider` (`lib/src/plugins/state/remote_sources_provider.dart`,
 app-lifetime `Provider<RemoteSources>`) evaluates `stateOf(RemoteTrackInfo?)`
 (`available`, `removed`, `locked`) from `PluginRows.watchStreaming()`, Pro
