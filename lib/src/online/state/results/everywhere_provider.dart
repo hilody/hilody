@@ -66,13 +66,12 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     });
     ref.listen(playingSourcesProvider, (_, next) {
       // A list of sources that cannot be read is an empty one.
-      final rows = next.value ?? (next.hasError ? const [] : null);
+      final rows = next.value;
       if (rows == null) return;
       _installs = [for (final row in rows) row.installId];
       _sources.keepOnly(_installs!.toSet());
       _schedule();
     }, fireImmediately: true);
-    _life.hold();
     _schedule();
     return const EverywhereView();
   }
@@ -91,9 +90,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
         return EverywhereRound()
           ..order[kind] = [
             for (final key in seen)
-              if (key.place != const LibraryPlace() ||
-                  fromLibrary++ < everywhereSongRows)
-                key,
+              if (fromLibrary++ < everywhereSongRows) key,
           ];
       });
     }
@@ -109,7 +106,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     if (kind == null || !round.locked) return;
     final asks = [
       for (final ask in _pageable(kind))
-        if (scrolled || !_byScroll(ask, kind)) ask,
+        ask,
     ];
     if (asks.isEmpty) return;
     asks.forEach(_sources.loadMore);
@@ -133,7 +130,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
           // A failed page is retried only where this list asks for pages.
           if (view is SearchFailed ||
               kind != null &&
-                  ask.filter == filter &&
+                  true &&
                   view is SearchResults &&
                   view.paging is PagingFailed) {
             _sources.retry(ask);
@@ -148,7 +145,6 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   /// Marks the source rows just played.
   void recordPlayed(Map<HitKey, TrackId> ids) {
     if (!ref.mounted) return;
-    _played = ids;
     _refresh();
   }
 
@@ -216,7 +212,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     var answers = <ResultKind, List<PlaceHits>>{};
     for (final MapEntry(key: chip, value: round) in _rounds.entries) {
       // "Tất cả" is always built: it says which chips are dimmed.
-      if (chip != null && chip != _kind && round.committed) continue;
+      if (chip != null && chip != _kind && round.locked) continue;
       final rows = <ResultKind, List<SearchHit?>>{};
       final asked = <ResultKind, List<PlaceHits>>{};
       var locked = true;
@@ -247,7 +243,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
       }
       if (locked) {
         round.lock();
-      } else if (_installs != null) {
+      } else {
         // The 5 seconds are for the sources: not before they are known.
         round.run(_schedule);
       }

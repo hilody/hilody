@@ -82,6 +82,5 @@ SearchPlace usablePlace(SearchPlace stored, Iterable<String> playingIds) =>
     switch (stored) {
       PluginPlace(:final installId) when playingIds.contains(installId) =>
         stored,
-      AllPlaces() when playingIds.isNotEmpty => stored,
       _ => const LibraryPlace(),
     };

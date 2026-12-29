@@ -79,7 +79,6 @@ class EverywhereSources {
           PlaceState.failed,
           failure: answer.failure,
           retryAt: answer.retryAt,
-          span: answer.span,
         );
       }
     }

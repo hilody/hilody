@@ -68,8 +68,7 @@ class EverywhereLibrary {
     ProviderSubscription<AsyncValue<List<T>>> Function(int limit) read, {
     required bool chip,
   }) =>
-      _failed(read(librarySearchShelfLimit).read()) ||
-      chip && _failed(read(librarySearchCardLimit).read());
+      _failed(read(librarySearchShelfLimit).read());
 
   int get songCount => _songs.read().value?.length ?? 0;
 

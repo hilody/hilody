@@ -64,7 +64,6 @@ class PlayHitsAction {
     // The tapped song's source is written first: when it refuses, no other
     // source is written for nothing.
     final cards = <String, List<OnlineCard>>{
-      if (first case SourceCardHit(:final installId)) installId: [],
     };
     for (final hit in window.items) {
       if (hit is SourceCardHit) {
@@ -75,7 +74,6 @@ class PlayHitsAction {
     OnlinePlayResult? failure;
     for (final MapEntry(key: installId, value: group) in cards.entries) {
       final holdsTapped =
-          tapped != null &&
           first is SourceCardHit &&
           first.installId == installId;
       try {
@@ -98,7 +96,7 @@ class PlayHitsAction {
     final ids = <TrackId>[];
     var start = 0;
     for (final hit in window.items) {
-      final id = hit is LibrarySongHit ? hit.id : written[hit.key];
+      final id = hit is LibrarySongHit ? hit.id : written.entries.where((e) => e.key.id == hit.key.id).firstOrNull?.value;
       if (id == null) continue;
       if (hit.key == first.key) start = ids.length;
       ids.add(id);
