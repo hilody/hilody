@@ -175,6 +175,17 @@ void main() {
     expect(f.asked, hasLength(1));
   });
 
+  test('a fault of the server is not taken for "no picture"', () async {
+    await readSong();
+    f.error = const SourceError(SourceErrorKind.unreachable, statusCode: 503);
+    await coverPass();
+    expect((await row()).coverScanVersion, cloudCoverVersion);
+    f.error = null;
+    await coverPass();
+    expect(f.asked, ['song.mp3', 'song.mp3']);
+    expect((await row()).coverKey, isNotNull);
+  });
+
   test('one pass asks for a bounded number of songs', () async {
     f.picture = null;
     await readSong(maxListedCoversPerPass + 1);
