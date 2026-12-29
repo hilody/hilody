@@ -355,6 +355,7 @@ void main() {
       onlineSourceSearchProvider((installId: 's6', query: 'q')),
       (_, _) {},
     );
+    await w.wait();
     await w.answer('s6', page(songs: ['1'], filters: ['track']));
     expect(kept.read(), isA<SearchResults>());
     await w.open();
