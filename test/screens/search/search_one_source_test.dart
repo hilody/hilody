@@ -260,6 +260,59 @@ void main() {
     await h.end();
   });
 
+  const refused =
+      'YouTube không nhận đăng nhập hoặc khoá đã lưu. Mở trang plugin để sửa.';
+  for (final (name, answer, line, retries, action)
+      in <(String, RunOutcome, String, bool, String?)>[
+        ('busy', const RunBusy(), 'YouTube đang bận.', true, null),
+        (
+          'insecure',
+          const RunScriptError(
+            RunErrorKind.network,
+            'm',
+            fetchFailure: FetchFailureInfo(kind: FetchFailureKind.tls),
+          ),
+          'Không tạo được kết nối bảo mật tới YouTube.',
+          true,
+          null,
+        ),
+        (
+          'refused sign-in',
+          const RunScriptError(RunErrorKind.auth, 'm'),
+          refused,
+          false,
+          null,
+        ),
+        (
+          'unreadable data',
+          const RunUnavailable(RunUnavailableReason.noScript),
+          'YouTube trả về dữ liệu không đọc được',
+          false,
+          'Kiểm tra cập nhật',
+        ),
+      ]) {
+    testWidgets('a failed source says why: $name', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final (h, _) = await pumpSourceSearch(tester, answer: answer);
+      await h.type('shivers');
+      await _enter(h);
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('Không trả lời'), findsNothing);
+      expect(
+        byIconButton('Thử lại YouTube'),
+        retries ? findsOneWidget : findsNothing,
+      );
+      if (action != null) expect(find.text(action), findsOneWidget);
+      // A screen reader hears the line when it appears.
+      expect(
+        tester.getSemantics(find.text('YouTube').last),
+        isSemantics(isLiveRegion: true),
+      );
+      semantics.dispose();
+      await h.end();
+    });
+  }
+
   testWidgets('sent again, a new order starts at the top', (tester) async {
     final (h, runner) = await pumpSourceSearch(tester, place: 'all');
     runner.answer(

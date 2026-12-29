@@ -124,7 +124,7 @@ void main() {
     final h = await _pump(tester, {
       'c': (_) async => libraryAnswer('c', ['Cloud Song']),
       'd': (_) async => const Err(SourceError(SourceErrorKind.authFailed)),
-      'e': (_) async => const Err(SourceError(SourceErrorKind.protocol)),
+      'e': (_) async => const Err(SourceError(SourceErrorKind.unreachable)),
     });
     expect(byIconButton('Nơi tìm: Tất cả'), findsOneWidget);
     await _send(h);
@@ -158,6 +158,11 @@ void main() {
       isTrue,
     );
     expect(find.text('Cần đăng nhập lại'), findsOneWidget);
+    // A failed line carries the account's own mark.
+    expect(
+      find.byWidgetPredicate((w) => w is SourceMark && w.id == 'd'),
+      findsOneWidget,
+    );
     expect(byIconButton('Thử lại d'), findsNothing);
     expect(find.text('Không trả lời'), findsOneWidget);
     expect(byIconButton('Thử lại e'), findsOneWidget);
@@ -273,7 +278,9 @@ void main() {
   });
 
   for (final (kind, line, retries) in [
-    (SourceErrorKind.protocol, 'Không trả lời', true),
+    (SourceErrorKind.unreachable, 'Không trả lời', true),
+    (SourceErrorKind.protocol, 'd trả về dữ liệu không đọc được', true),
+    (SourceErrorKind.rateLimited, 'Máy chủ báo quá nhiều yêu cầu (429)', true),
     (SourceErrorKind.authFailed, 'Cần đăng nhập lại', false),
   ]) {
     testWidgets('one account failed by ${kind.name} is its line alone', (

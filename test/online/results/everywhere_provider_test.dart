@@ -605,7 +605,10 @@ void main() {
       'alone', (tester) async {
     final w = World(tester, [], clouds: [cloudAccount('c'), cloudAccount('d')]);
     await w.open();
-    await w.answerCloud('c', const Err(SourceError(SourceErrorKind.protocol)));
+    await w.answerCloud(
+      'c',
+      const Err(SourceError(SourceErrorKind.unreachable)),
+    );
     await w.answerCloud('d', libraryAnswer('d', ['1']));
     expect(w.cloudStatus('c').state, PlaceState.failed);
     expect(w.cloudStatus('c').failure?.kind, OnlineFailureKind.server);

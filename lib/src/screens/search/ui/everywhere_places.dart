@@ -43,6 +43,7 @@ class EverywherePlaces extends ConsumerStatefulWidget {
     required this.clouds,
     required this.onRetry,
     this.scope,
+    this.announceFailure = false,
   });
 
   /// The sources, then the cloud accounts; none before the answers are in.
@@ -53,6 +54,10 @@ class EverywherePlaces extends ConsumerStatefulWidget {
 
   /// The choice of the places asked, at the start of the line of "Có kết quả".
   final Widget? scope;
+
+  /// A screen reader is told of a failed line as it appears; false where the
+  /// owner announces the failures itself.
+  final bool announceFailure;
 
   @override
   ConsumerState<EverywherePlaces> createState() => _EverywherePlacesState();
@@ -203,34 +208,46 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
   Widget? _lineOf(BuildContext context, PlaceStatus p) => switch (p.place) {
     PluginPlace(:final installId) => _line(context, p, installId),
     CloudPlace(:final accountUid) => switch (widget.clouds[accountUid]) {
-      final cloud? => _cloudLine(context, p, cloud.account.name),
+      final cloud? => _cloudLine(context, p, accountUid, cloud.account.name),
       null => null,
     },
     AllPlaces() || LibraryPlace() => null,
   };
 
   /// An account that must sign in again says so and has no retry: that is
-  /// done on the Cloud page.
-  Widget _cloudLine(BuildContext context, PlaceStatus p, String name) {
+  /// done on the Cloud page. "Không trả lời" is only for no answer.
+  Widget _cloudLine(
+    BuildContext context,
+    PlaceStatus p,
+    String uid,
+    String name,
+  ) {
     final l10n = AppLocalizations.of(context);
-    final needsLogin = p.failure?.kind == OnlineFailureKind.authFailed;
+    final kind = p.failure?.kind;
+    final needsLogin = kind == OnlineFailureKind.authFailed;
     final failed = p.state == PlaceState.failed || p.retrying;
     return _row(
       context,
       p,
       name: name,
-      mark: KSourceAvatar(label: name, size: _markSize),
-      line: needsLogin
-          ? l10n.cloudLogin
-          : failed
-          ? l10n.searchPlaceNoAnswer
-          : l10n.searchPlaceNothing,
+      mark: SourceMark.cloud(uid, size: _markSize),
+      line: !failed
+          ? l10n.searchPlaceNothing
+          : switch (kind) {
+              OnlineFailureKind.authFailed => l10n.cloudLogin,
+              OnlineFailureKind.rateLimited => l10n.onlineRateLimitedNoTime,
+              OnlineFailureKind.invalidOutput => l10n.onlineInvalidDataTitle(
+                name,
+              ),
+              _ => l10n.searchPlaceNoAnswer,
+            },
       retry: failed && !needsLogin || p.retrying,
     );
   }
 
-  /// A source that needs a setting or is paused says so in the words and with
-  /// the action of its own page; another failure only that it did not answer.
+  /// A source that needs a setting, is paused or sends unreadable data says so
+  /// in the words and with the action of its own page. A busy, insecure or
+  /// refusing one is named as that; the rest did not answer.
   Widget _line(BuildContext context, PlaceStatus p, String installId) {
     final l10n = AppLocalizations.of(context);
     final name = widget.names[installId] ?? '';
@@ -239,18 +256,29 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
     final style = failure == null ? null : failureStyleOf(failure.kind);
     final strip =
         style == OnlineFailureStyle.needsConfig ||
-        style == OnlineFailureStyle.rateLimited;
+        style == OnlineFailureStyle.rateLimited ||
+        style == OnlineFailureStyle.invalid;
+    // Refused credentials, not an empty field: the strip alone does not say.
+    final refused =
+        failure?.kind == OnlineFailureKind.authFailed ||
+        failure?.kind == OnlineFailureKind.authRequired;
     // A strip has a retry of its own.
     final row = _row(
       context,
       p,
       name: name,
       mark: SourceMark.plugin(installId, name, size: _markSize),
-      line: strip
+      line: refused
+          ? l10n.onlineAuthRefusedMessage(name)
+          : strip
           ? null
-          : failed
-          ? l10n.searchPlaceNoAnswer
-          : l10n.searchPlaceNothing,
+          : !failed
+          ? l10n.searchPlaceNothing
+          : switch (style) {
+              OnlineFailureStyle.busy => l10n.onlineBusyTitle(name),
+              OnlineFailureStyle.insecure => l10n.onlineInsecureTitle(name),
+              _ => l10n.searchPlaceNoAnswer,
+            },
       retry: failed && !strip || p.retrying,
     );
     if (!strip) return row;
@@ -316,18 +344,25 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
               ],
             ),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, style: theme.textTheme.titleSmall),
-                  if (line != null)
-                    Text(
-                      line,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: failed ? scheme.error : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
+              child: MergeSemantics(
+                child: Semantics(
+                  liveRegion: widget.announceFailure && failed,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: theme.textTheme.titleSmall),
+                      if (line != null)
+                        Text(
+                          line,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: failed
+                                ? scheme.error
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
             // The same button spins while the place is asked again, so it

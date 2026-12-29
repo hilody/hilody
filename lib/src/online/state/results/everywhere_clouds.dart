@@ -29,10 +29,10 @@ OnlineFailure _failureOf(SourceError? error) =>
       SourceErrorKind.authUnsupported => OnlineFailureKind.authFailed,
       SourceErrorKind.rateLimited => OnlineFailureKind.rateLimited,
       SourceErrorKind.timeout => OnlineFailureKind.timeout,
-      SourceErrorKind.unreachable ||
       SourceErrorKind.notThisProtocol ||
+      SourceErrorKind.protocol => OnlineFailureKind.invalidOutput,
+      SourceErrorKind.unreachable ||
       SourceErrorKind.notFound ||
-      SourceErrorKind.protocol ||
       SourceErrorKind.cancelled => OnlineFailureKind.server,
     }, retryAfter: error?.retryAfter);
 

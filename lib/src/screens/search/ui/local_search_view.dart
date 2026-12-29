@@ -683,6 +683,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       ],
       names: {key.installId: name},
       clouds: const {},
+      announceFailure: true,
       onRetry: (_) =>
           ref.read(onlineSourceSearchProvider(key).notifier).retry(),
     );
