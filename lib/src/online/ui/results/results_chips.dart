@@ -31,6 +31,7 @@ class ResultsChips extends StatefulWidget {
     required this.chip,
     required this.sourceName,
     required this.onChip,
+    this.allKinds = false,
   });
 
   /// The unfiltered answer the chips are read from.
@@ -38,6 +39,9 @@ class ResultsChips extends StatefulWidget {
   final ResultChip? chip;
   final String sourceName;
   final ValueChanged<ResultChip?> onChip;
+
+  /// Every kind has its chip, dimmed when the source has nothing for it.
+  final bool allKinds;
 
   @override
   State<ResultsChips> createState() => _ResultsChipsState();
@@ -84,27 +88,35 @@ class _ResultsChipsState extends State<ResultsChips> {
     final gap = FormFactor.of(context) == FormFactor.desktop
         ? KSpace.x1 + 2
         : KSpace.x2;
-    Widget chip(ResultChip? value, String title) {
+    Widget chip(ResultChip? value, String title, {bool enabled = true}) {
       final selected = widget.chip == value;
       return KChip(
         key: selected ? _chosen : null,
         selected: selected,
+        enabled: enabled,
         label: Text(title),
         onTap: () => widget.onChip(value),
       );
     }
 
+    final found = resultChips(widget.results);
     final chips = [
       chip(null, l10n.onlineFilterAll),
-      for (final c in resultChips(widget.results))
-        chip(
-          c,
-          c.kind == null
-              ? widget.results.filters
-                    .firstWhere((f) => f.input == c.input)
-                    .title
-              : resultKindTitle(l10n, c.kind!),
-        ),
+      if (widget.allKinds)
+        for (final kind in ResultKind.values)
+          chip(
+            (kind: kind, input: null),
+            resultKindTitle(l10n, kind),
+            enabled: found.contains((kind: kind, input: null)),
+          ),
+      for (final c in found)
+        if (c.kind == null)
+          chip(
+            c,
+            widget.results.filters.firstWhere((f) => f.input == c.input).title,
+          )
+        else if (!widget.allKinds)
+          chip(c, resultKindTitle(l10n, c.kind!)),
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: KSpace.x3),

@@ -28,6 +28,7 @@ class OnlineSearchHeader extends StatefulWidget {
     this.fieldLabel,
     this.autofocus = true,
     this.onEditingComplete,
+    this.trailing,
   });
 
   final TextEditingController controller;
@@ -52,6 +53,9 @@ class OnlineSearchHeader extends StatefulWidget {
 
   /// Null: Enter drops the focus (the keyboard closes).
   final VoidCallback? onEditingComplete;
+
+  /// One more button at the end of the row, after the ×.
+  final Widget? trailing;
 
   @override
   State<OnlineSearchHeader> createState() => _OnlineSearchHeaderState();
@@ -184,6 +188,7 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
                   ),
                 Expanded(child: field),
                 ?clear,
+                ?widget.trailing,
               ],
             ),
           ),
@@ -217,6 +222,7 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
                   const SizedBox(width: KSpace.x3),
                   Expanded(child: field),
                   ?clear,
+                  ?widget.trailing,
                   const SizedBox(width: KSpace.x1),
                 ],
               ),

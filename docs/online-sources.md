@@ -258,6 +258,11 @@ tiles, top result, menus).
   plugin). Interim `ScaffoldMessenger` handles Free-locked taps. The filter
   field (six rows or more) sits at the foot of the sheet, above the system bar
   and the keyboard; on a low window the header and chips scroll to make room.
+- **Results outside the Online tab:** the Search screen shows one source with
+  `ResultsBody(onSearchScreen: true)`: no "Kết quả cho" heading, the owner
+  draws the chips, "offline" and "nothing found" name the places instead, and a
+  plugin that is gone leaves no page (the place falls back to the library).
+  Album, artist and playlist cards push their `/online/source/…` page.
 - **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`):** sub-pages leave
   post-frame (`OnlineLeaveAfterFrame`) if removed, Free-locked, or params
   invalid once `onlinePageCanLeave` holds (visible, top route of enclosing

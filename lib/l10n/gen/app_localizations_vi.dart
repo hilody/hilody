@@ -166,6 +166,38 @@ class AppLocalizationsVi extends AppLocalizations {
   String get searchAll => 'Tất cả';
 
   @override
+  String get searchPlaceTitle => 'Tìm ở đâu';
+
+  @override
+  String searchPlaceButton(String name) {
+    return 'Nơi tìm: $name';
+  }
+
+  @override
+  String get searchPlaceLibraryLine => 'Nhạc trong máy và nhạc đã thêm';
+
+  @override
+  String get searchPlaceSourceLine => 'Bài hát, album, nghệ sĩ, playlist';
+
+  @override
+  String searchPlaceAsk(String query, String source) {
+    return 'Tìm “$query” trên $source';
+  }
+
+  @override
+  String get searchSourceOfflineMessage =>
+      'Chọn Thư viện để tìm nhạc trong máy.';
+
+  @override
+  String searchSourceNoResults(String query, String source) {
+    return 'Không tìm thấy “$query” trên $source.';
+  }
+
+  @override
+  String get searchSourceNoResultsHint =>
+      'Thử từ khoá khác, hoặc chọn nơi tìm khác.';
+
+  @override
   String searchNoResults(String query) {
     return 'Không tìm thấy “$query”.';
   }

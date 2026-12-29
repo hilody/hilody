@@ -95,6 +95,41 @@
   "searchFieldHint": "Search songs, albums, artists",
   "searchFieldLabel": "Search your music",
   "searchAll": "All",
+  "searchPlaceTitle": "Search in",
+  "searchPlaceButton": "Searching in: {name}",
+  "@searchPlaceButton": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "searchPlaceLibraryLine": "Music on this device and music you added",
+  "searchPlaceSourceLine": "Songs, albums, artists, playlists",
+  "searchPlaceAsk": "Search for “{query}” on {source}",
+  "@searchPlaceAsk": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "searchSourceOfflineMessage": "Choose Library to search the music on this device.",
+  "searchSourceNoResults": "Nothing found for “{query}” on {source}.",
+  "@searchSourceNoResults": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "searchSourceNoResultsHint": "Try other keywords, or choose another place.",
   "searchNoResults": "Nothing found for “{query}”.",
   "@searchNoResults": {
     "placeholders": {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
@@ -12,6 +13,7 @@ import 'package:hilody/src/library/state/scan/library_counts_provider.dart';
 import 'package:hilody/src/library/state/search_history/search_history_provider.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/domain/settings_store.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -132,6 +134,8 @@ Future<SearchHost> pumpSearch(
   double width = 1280,
   int songs = 3,
   String location = '/search',
+  List<Override> overrides = const [],
+  SettingsStore? settings,
 }) async {
   tester.platformDispatcher.localesTestValue = const [Locale('vi')];
   addTearDown(tester.platformDispatcher.clearLocalesTestValue);
@@ -141,12 +145,14 @@ Future<SearchHost> pumpSearch(
     tester,
     width: width,
     playback: playback,
+    settings: settings,
     overrides: [
       librarySearchProvider.overrideWithValue(search),
       browseRefreshIntervalProvider.overrideWithValue(Duration.zero),
       libraryOverviewProvider.overrideWith(
         (ref) async => (tracks: songs, albums: 1, artists: 1),
       ),
+      ...overrides,
     ],
   );
   final db = container.read(appDatabaseProvider);

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/state/library_search_provider.dart';
+import 'package:hilody/src/library/ui/collections/album_tile.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/online/ui/rows/query_row.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
@@ -191,6 +192,29 @@ void main() {
           ?.query,
       'two',
     );
+    await h.end();
+  });
+
+  testWidgets('↓ reaches a card of a scrolled grid, ↑ returns to the field', (
+    tester,
+  ) async {
+    final h = await pumpSearch(tester);
+    h.search.albumCount = 60;
+    await h.type('song');
+    await tester.tap(find.widgetWithText(KChip, 'Album 60'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(AlbumCard).first, const Offset(0, -1500));
+    await tester.pumpAndSettle();
+    h.fieldFocus.requestFocus();
+    await tester.pump();
+    String? card() => FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<AlbumCard>()
+        ?.album
+        .title;
+    await _key(h, LogicalKeyboardKey.arrowDown);
+    expect(card(), 'Album song');
+    await _key(h, LogicalKeyboardKey.arrowUp);
+    expect(h.fieldFocus.hasFocus, isTrue);
     await h.end();
   });
 
