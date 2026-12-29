@@ -28,6 +28,7 @@ class PlaceStatus {
     this.retryAt,
     this.span,
     this.pageFailure,
+    this.retrying = false,
   });
 
   final SearchPlace place;
@@ -42,8 +43,12 @@ class PlaceStatus {
   /// Length of the pause when it began, to draw the wait.
   final Duration? span;
 
-  /// The next page of this place failed: the rows it has stay.
+  /// A later run of this place failed, a next page or the chip's filter: the
+  /// rows it has stay.
   final OnlineFailure? pageFailure;
+
+  /// A failed source being asked again; [failure] is still the old one.
+  final bool retrying;
 }
 
 /// What the search of every place shows for one chip.
@@ -57,6 +62,7 @@ class EverywhereView {
     this.byScroll = false,
     this.librarySongCount = 0,
     this.played = const {},
+    this.locked = false,
   });
 
   /// The chosen chip; null = "Tất cả".
@@ -78,6 +84,10 @@ class EverywhereView {
 
   /// Some of those pages only come when the user scrolls.
   final bool byScroll;
+
+  /// Every source answered "Tất cả" or its wait is over: what failed or
+  /// found nothing may be said.
+  final bool locked;
 
   /// Library songs that match, listed or not.
   final int librarySongCount;

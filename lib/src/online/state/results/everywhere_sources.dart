@@ -70,21 +70,31 @@ class EverywhereSources {
     required bool pages,
   }) {
     final place = PluginPlace(installId);
-    final narrowed = (installId: installId, filter: filter);
-    for (final ask in [(installId: installId, filter: null), narrowed]) {
-      final answer = view(ask);
-      if (answer is SearchFailed && !queued(ask)) {
-        return PlaceStatus(
-          place,
-          PlaceState.failed,
-          failure: answer.failure,
-          retryAt: answer.retryAt,
-          span: answer.span,
-        );
-      }
+    final general = (installId: installId, filter: null);
+    final first = view(general);
+    if (first is SearchFailed && !queued(general)) {
+      return PlaceStatus(
+        place,
+        PlaceState.failed,
+        failure: first.failure,
+        retryAt: first.retryAt,
+        span: first.span,
+      );
     }
-    final paged = view(narrowed);
-    final paging = pages && paged is SearchResults ? paged.paging : null;
+    final narrowed = (installId: installId, filter: filter);
+    final answer = view(narrowed);
+    // The filter alone failed: what was seen stays, so the failure goes under
+    // the list, not with the sources that did not answer.
+    if (answer is SearchFailed && !queued(narrowed)) {
+      return PlaceStatus(
+        place,
+        settled == PlaceState.running ? settled : PlaceState.done,
+        pageFailure: answer.failure,
+        retryAt: answer.retryAt,
+        span: answer.span,
+      );
+    }
+    final paging = pages && answer is SearchResults ? answer.paging : null;
     return PlaceStatus(
       place,
       settled,

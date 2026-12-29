@@ -366,6 +366,46 @@ void main() {
     await w.end();
   });
 
+  testWidgets('a failed filter goes under the list, not to the places', (
+    tester,
+  ) async {
+    final w = World(tester, ['a']);
+    await w.open();
+    await w.answer('a', page(filters: ['album']));
+    w.search.select(ResultKind.albums);
+    await w.wait();
+    await w.answer('a/album', failed);
+    expect(w.status('a').state, PlaceState.done);
+    expect(w.status('a').pageFailure, isNotNull);
+    w.search.retry(const PluginPlace('a'));
+    await w.wait();
+    expect(w.status('a').pageFailure, isNull);
+    expect(w.asked.last, 'q/a/album');
+    await w.answer('a/album', page(albums: ['1']));
+    expect(w.rows(ResultKind.albums), ['a:1']);
+    await w.end();
+  });
+
+  testWidgets('the answers are in when all came or the wait is over', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b']);
+    await w.open();
+    await w.answer('a', failed);
+    expect(w.view.locked, isFalse);
+    await w.wait(const Duration(seconds: 6));
+    expect(w.view.locked, isTrue);
+    w.search.retry(const PluginPlace('a'));
+    await w.wait();
+    expect(w.view.locked, isTrue);
+    expect(w.status('a').retrying, isTrue);
+    expect(w.status('a').failure, isNotNull);
+    await w.answer('a', failed);
+    expect(w.status('a').retrying, isFalse);
+    expect(w.status('a').state, PlaceState.failed);
+    await w.end();
+  });
+
   testWidgets('a failed library leaves the sources on screen', (tester) async {
     final w = World(tester, ['a'], libraryFails: true);
     await w.open();

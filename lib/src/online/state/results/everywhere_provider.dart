@@ -40,6 +40,9 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   Map<HitKey, TrackId> _played = const {};
   bool _scheduled = false;
 
+  /// Sources being asked again, as they were when they had failed.
+  final _retrying = <String, PlaceStatus>{};
+
   @override
   EverywhereView build() {
     _library = EverywhereLibrary(ref, query, _schedule)..open();
@@ -130,6 +133,16 @@ class EverywhereSearch extends Notifier<EverywhereView> {
           (installId: installId, filter: filter),
         }) {
           final view = _sources.view(ask);
+          if (ask.filter == null && view is SearchFailed) {
+            _retrying[installId] = PlaceStatus(
+              place,
+              PlaceState.running,
+              failure: view.failure,
+              retryAt: view.retryAt,
+              span: view.span,
+              retrying: true,
+            );
+          }
           // A failed page is retried only where this list asks for pages.
           if (view is SearchFailed ||
               kind != null &&
@@ -211,6 +224,9 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   void _refresh() {
     if (!ref.mounted || !_life.visible) return;
     _sources.pump(_wanted().toList());
+    _retrying.removeWhere(
+      (id, _) => !_sources.busy((installId: id, filter: null)),
+    );
     final installs = _installs ?? const <String>[];
     var parts = <ResultKind, List<SearchHit?>>{};
     var answers = <ResultKind, List<PlaceHits>>{};
@@ -281,19 +297,21 @@ class EverywhereSearch extends Notifier<EverywhereView> {
           _library.failed(kind) ? PlaceState.failed : settled(0),
         ),
         for (final (i, id) in installs.indexed)
-          _sources.status(
-            id,
-            kind == null ? null : _sources.filterOf(id, kind),
-            settled(i + 1),
-            // "Tất cả" has no next pages, so none of its own can fail.
-            pages: kind != null,
-          ),
+          _retrying[id] ??
+              _sources.status(
+                id,
+                kind == null ? null : _sources.filterOf(id, kind),
+                settled(i + 1),
+                // "Tất cả" has no next pages, so none of its own can fail.
+                pages: kind != null,
+              ),
       ],
       kinds: _kinds(installs),
       canLoadMore: pageable.isNotEmpty && _rounds[kind]!.locked,
       byScroll: pageable.any((ask) => _byScroll(ask, kind!)),
       librarySongCount: _library.songCount,
       played: _played,
+      locked: _rounds[null]!.locked,
     );
   }
 
