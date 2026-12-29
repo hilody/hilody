@@ -35,8 +35,7 @@ class _NearEndListenerState extends State<NearEndListener> {
   /// The list below, read again after a rebuild.
   ScrollableState? _list;
 
-  /// Where the scroll under way began, and whether it has called yet.
-  double? _from;
+  /// Whether the scroll under way has called (only with [byScroll]).
   bool _asked = false;
 
   bool get _quiet => widget.stalled || widget.byScroll;
@@ -60,19 +59,17 @@ class _NearEndListenerState extends State<NearEndListener> {
     return false;
   }
 
-  /// [byScroll]: a drag calls as it starts near the end; any scroll that
-  /// comes to rest further on and near the end calls then, unless it has.
+  /// [byScroll]: the first move towards the end that is near it calls. The
+  /// direction is read from the move itself: a wheel notch reports its start
+  /// at the position it has already reached.
   bool _onUserScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical) return false;
-    if (n is ScrollStartNotification) {
-      _from = n.metrics.pixels;
-    } else if (n is UserScrollNotification) {
-      if (n.direction == ScrollDirection.reverse) _ask(n.metrics);
-    } else if (n is ScrollEndNotification) {
-      final from = _from;
-      if (from != null && n.metrics.pixels > from) _ask(n.metrics);
-      _from = null;
+    if (n is ScrollEndNotification) {
       _asked = false;
+    } else if (n is ScrollUpdateNotification && (n.scrollDelta ?? 0) > 0 ||
+        // A list too short to move, or already at its end.
+        n is OverscrollNotification && n.overscroll > 0) {
+      _ask(n.metrics);
     }
     return false;
   }

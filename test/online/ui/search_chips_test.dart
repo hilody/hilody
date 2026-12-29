@@ -366,7 +366,11 @@ void main() {
     controller.jumpTo(controller.position.maxScrollExtent - 900);
     await tester.pumpAndSettle();
     expect(page.search.loads, loads);
-    Focus.of(tester.element(find.byType(OnlineCardRow).last)).requestFocus();
+    final inRow = find.descendant(
+      of: find.byType(OnlineCardRow).last,
+      matching: find.byType(Text),
+    );
+    Focus.of(tester.element(inRow.first)).requestFocus();
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
     await expectOneMore();
@@ -378,19 +382,24 @@ void main() {
     await _tap(tester, 'Bài hát');
     final list = find.byType(CustomScrollView);
     final position = tester.widget<CustomScrollView>(list).controller!.position;
+    // Moving near the end asks once; that page arrives before the finger.
     position.jumpTo(position.maxScrollExtent - 300);
     await tester.pumpAndSettle();
-    expect(page.search.loads, 0);
+    expect(page.search.loads, 1);
+    page.search.emit(_noFilterView(rows: 30));
+    await tester.pumpAndSettle();
     final finger = await tester.startGesture(tester.getCenter(list));
+    // The first move only wins the gesture, it scrolls nothing.
+    await finger.moveBy(const Offset(0, -30));
     await finger.moveBy(const Offset(0, -60));
     await tester.pump();
-    expect(page.search.loads, 1);
+    expect(page.search.loads, 2);
     page.search.emit(_noFilterView(rows: 30));
     await tester.pump();
     await finger.moveBy(const Offset(0, -60));
     await finger.up();
     await tester.pumpAndSettle();
-    expect(page.search.loads, 1);
+    expect(page.search.loads, 2);
   });
 
   testWidgets('the songs chip plays the rows on screen', (tester) async {
