@@ -84,6 +84,8 @@ class _SourceList extends Notifier<AsyncValue<List<SourceRowData>>> {
 
   @override
   AsyncValue<List<SourceRowData>> build() => first;
+
+  void show(AsyncValue<List<SourceRowData>> list) => state = list;
 }
 
 final _listProvider =
@@ -194,7 +196,7 @@ class World {
   ];
 
   Future<void> sources(AsyncValue<List<SourceRowData>> list) async {
-    container.read(_listProvider.notifier).state = list;
+    container.read(_listProvider.notifier).show(list);
     await wait();
   }
 
