@@ -35,6 +35,7 @@ import '../../../online/ui/search/online_search_header.dart';
 import '../../../online/ui/search/open_results.dart';
 import '../../../online/ui/search/results_body.dart';
 import '../state/search_focus.dart';
+import 'everywhere_places.dart';
 import 'everywhere_results.dart';
 import 'search_history_record.dart';
 import 'search_results_slivers.dart';
@@ -289,6 +290,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
           widget is AlbumCard ||
           widget is ArtistCard ||
           widget is AskRow ||
+          widget is EverywhereLine ||
           widget is OnlineCardRow ||
           widget is OnlineCardTile ||
           widget is OnlineTopResultCard) {
@@ -351,7 +353,10 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     final at = rows.indexWhere((n) => _rowOf(n) == row);
     if (at < 0) return KeyEventResult.ignored;
     bool isLine(Widget? w) =>
-        w is SongTile || w is OnlineCardRow || w is AskRow;
+        w is SongTile ||
+        w is OnlineCardRow ||
+        w is AskRow ||
+        w is EverywhereLine;
     // A list builds rows above the focused one, so nothing built above means
     // the top. A song row of a library list also knows its place.
     final atTop =

@@ -15,13 +15,16 @@ import '../../../online/domain/results/search_hit.dart';
 import '../../../online/domain/results/search_place.dart';
 import '../../../online/state/results/everywhere_provider.dart';
 import '../../../online/state/results/play_hits.dart';
+import '../../../online/state/results/search_place_setting.dart';
 import '../../../online/ui/results/results_chips.dart' show resultKindTitle;
 import '../../../online/ui/source/tab_play_bar.dart';
 import '../../../online/ui/states/failure_style.dart';
+import '../../../online/ui/search/config_watch.dart';
 import '../../../online/ui/states/first_page_states.dart' show fillSliver;
 import '../../../online/ui/states/near_end_listener.dart';
 import '../../../online/ui/states/online_failure_band.dart';
 import '../../../online/ui/states/online_icons.dart';
+import 'everywhere_places.dart';
 import 'everywhere_slivers.dart';
 import 'search_results_slivers.dart' show SearchFailedNote;
 
@@ -184,7 +187,12 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
           KEmpty(
             announce: true,
             icon: KIcons.search,
-            message: l10n.searchEverywhereNothing,
+            title: l10n.searchEverywhereNothing,
+            message:
+                ref.watch(searchOnlyResultsProvider) &&
+                    sources.any((p) => p.state == PlaceState.failed)
+                ? l10n.searchEverywhereHidden
+                : null,
           ),
         ),
       ];
@@ -279,6 +287,17 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
             ],
           ),
         ),
+        // A source whose settings were just filled in is asked again, also
+        // while its line is hidden.
+        for (final p in sources)
+          if (p.place case PluginPlace(:final installId))
+            ConfigWatch(
+              key: ValueKey(installId),
+              installId: installId,
+              identity: widget.query,
+              onFixed: () => _search.retry(p.place),
+              child: const SizedBox.shrink(),
+            ),
         Expanded(
           child: NearEndListener(
             byScroll: view.byScroll,
@@ -300,6 +319,13 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
                       onRetry: () => _search.retry(library.place),
                     ),
                   ),
+                SliverToBoxAdapter(
+                  child: EverywherePlaces(
+                    places: sources,
+                    names: widget.names,
+                    onRetry: _search.retry,
+                  ),
+                ),
                 ...content,
                 const SelectionInsetSliver(),
               ],
