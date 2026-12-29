@@ -25,11 +25,11 @@ import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/online/state/source/cloud_kind_setting.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_form_page.dart';
-import 'package:hilody/src/online/ui/cloud/accounts/account_form_states.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_status_band.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/shell/state/nav_history.dart';
+import 'package:hilody_server_ui/hilody_server_ui.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -411,22 +411,6 @@ void main() {
     });
   }
 
-  test('HTTP warning excludes private addresses and loopback', () {
-    for (final host in [
-      '192.168.1.1',
-      '10.0.0.2',
-      '172.30.0.1',
-      '100.64.2.1',
-      '127.0.0.1',
-      'nas.local',
-      '[::1]',
-      'https://music.example.org',
-    ]) {
-      expect(warnHttp(parseServer(host)), false, reason: host);
-    }
-    expect(warnHttp(parseServer('100.128.1.2')), true);
-    expect(parseServer('ftp://example.org'), isNull);
-  });
   testWidgets(
     'empty list opens add, invalid address stays inline, credentials select new account',
     (t) async {
@@ -1369,6 +1353,7 @@ void main() {
         '/first-run',
         extra: CloudAccountFormPage(
           kind: subsonicKind,
+          server: ServerKind.subsonic,
           setupPath: '/first-run',
         ),
       );

@@ -1,7 +1,7 @@
 import 'package:hilody_source_api/hilody_source_api.dart' show CloudSource;
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:flutter/widgets.dart' show IconData;
 import 'package:go_router/go_router.dart';
+import 'package:hilody_server_ui/hilody_server_ui.dart';
 import 'package:hilody_webdav/hilody_webdav.dart';
 import 'package:hilody_subsonic/hilody_subsonic.dart';
 
@@ -54,48 +54,24 @@ class OnlineExtension implements HilodyExtension {
           ],
         ),
       )
-      ..addCloudSource(
-        _cloudEntry(
-          const SubsonicSource(),
-          shortName: 'Subsonic',
-          icon: KIcons.musicServer,
-          name: (l) => l.onlineSourcesCloudSubsonic,
-          hint: (l) => l.onlineSourcesCloudSubsonicDesc,
-          emptyText: (l) => l.cloudEmptySubsonicDesc,
-        ),
-      )
-      ..addCloudSource(
-        _cloudEntry(
-          const WebDavSource(),
-          shortName: 'WebDAV',
-          icon: KIcons.cloud,
-          name: (l) => l.onlineSourcesCloudWebdav,
-          hint: (l) => l.onlineSourcesCloudWebdavDesc,
-          emptyText: (l) => l.cloudEmptyWebdavDesc,
-        ),
-      );
+      ..addCloudSource(_cloudEntry(const SubsonicSource(), ServerKind.subsonic))
+      ..addCloudSource(_cloudEntry(const WebDavSource(), ServerKind.webDav));
   }
 }
 
-CloudSourceEntry _cloudEntry(
-  CloudSource source, {
-  required String shortName,
-  required IconData icon,
-  required String Function(AppLocalizations l) name,
-  required String Function(AppLocalizations l) hint,
-  required String Function(AppLocalizations l) emptyText,
-}) {
+CloudSourceEntry _cloudEntry(CloudSource source, ServerKind server) {
   // The account page takes the entry it belongs to.
   late final CloudSourceEntry entry;
   return entry = CloudSourceEntry(
     source: source,
-    name: (c) => name(AppLocalizations.of(c)),
-    shortName: (_) => shortName,
-    icon: icon,
-    hint: (c) => hint(AppLocalizations.of(c)),
-    emptyText: (c) => emptyText(AppLocalizations.of(c)),
+    name: server.name,
+    shortName: (_) => server.shortName,
+    icon: server.icon,
+    hint: server.hint,
+    emptyText: server.emptyText,
     accountPage: (_, {uid, prefill, setupPath}) => CloudAccountFormPage(
       kind: CloudKind(entry),
+      server: server,
       uid: uid,
       prefill: prefill as AccountPrefill?,
       setupPath: setupPath,
