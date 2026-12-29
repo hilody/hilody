@@ -1,0 +1,83 @@
+import '../../../media/domain/track_id.dart';
+import '../../domain/failure/online_failure.dart';
+import '../../domain/results/result_kind.dart';
+import '../../domain/results/search_hit.dart';
+import '../../domain/results/search_place.dart';
+
+/// Where one place stands for the list on screen.
+enum PlaceState {
+  /// Being asked, or waiting for its turn.
+  running,
+  done,
+
+  /// It answered and has nothing.
+  empty,
+  failed,
+}
+
+class PlaceStatus {
+  const PlaceStatus(
+    this.place,
+    this.state, {
+    this.failure,
+    this.retryAt,
+    this.pageFailure,
+  });
+
+  final SearchPlace place;
+  final PlaceState state;
+
+  /// Why [state] is failed; null for the library.
+  final OnlineFailure? failure;
+
+  /// A retry before this does nothing.
+  final DateTime? retryAt;
+
+  /// The next page of this place failed: the rows it has stay.
+  final OnlineFailure? pageFailure;
+}
+
+/// What the search of every place shows for one chip.
+class EverywhereView {
+  const EverywhereView({
+    this.kind,
+    this.parts = const {},
+    this.places = const [],
+    this.kinds = const {},
+    this.canLoadMore = false,
+    this.byScroll = false,
+    this.librarySongCount = 0,
+    this.played = const {},
+  });
+
+  /// The chosen chip; null = "Tất cả".
+  final ResultKind? kind;
+
+  /// Rows of each kind, a null row being a grey one. "Tất cả" has every kind
+  /// (a list may be empty), a chip only its own. Nothing is cut here but the
+  /// library songs (200): "Tất cả" shows the first rows it wants.
+  final Map<ResultKind, List<SearchHit?>> parts;
+
+  /// The library first, then the sources in their order.
+  final List<PlaceStatus> places;
+
+  /// The kinds some place has or may still have: the other chips are dimmed.
+  final Set<ResultKind> kinds;
+
+  /// A chip has places with a next page and nothing is being waited for.
+  final bool canLoadMore;
+
+  /// Some of those pages only come when the user scrolls.
+  final bool byScroll;
+
+  /// Library songs that match, listed or not.
+  final int librarySongCount;
+
+  /// Track ids of the source rows last played from here.
+  final Map<HitKey, TrackId> played;
+
+  /// The library track behind [hit], for the "playing" mark; null when the
+  /// row has not been played.
+  TrackId? trackOf(SearchHit hit) =>
+      hit is LibrarySongHit ? hit.id : played[hit.key];
+}

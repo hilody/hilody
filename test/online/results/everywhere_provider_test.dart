@@ -1,0 +1,373 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/state/library_search_provider.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/domain/results/result_kind.dart';
+import 'package:hilody/src/online/domain/results/search_hit.dart';
+import 'package:hilody/src/online/domain/results/search_place.dart';
+import 'package:hilody/src/online/domain/source/source_list.dart';
+import 'package:hilody/src/online/state/results/everywhere_provider.dart';
+import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+
+import '../../lyrics/support/fake_plugin_runner.dart';
+import '../search/search_test_support.dart' show containerOver;
+
+/// A `search` answer: songs, a shelf of albums, the source's own filters.
+RunOk page({
+  List<String> songs = const [],
+  List<String> albums = const [],
+  List<String> filters = const [],
+  String? next,
+}) => RunOk(
+  jsonEncode({
+    'sections': [
+      if (songs.isNotEmpty)
+        {
+          'layout': 'list',
+          'items': [
+            for (final id in songs) {'id': id, 'title': 'Song $id'},
+          ],
+        },
+      if (albums.isNotEmpty)
+        {
+          'layout': 'shelf',
+          'title': 'Albums',
+          'items': [
+            for (final id in albums)
+              {'id': id, 'title': 'Album $id', 'kind': 'album'},
+          ],
+        },
+    ],
+    'filters': [
+      for (final kind in filters) {'title': kind, 'input': kind, 'kind': kind},
+    ],
+    'next': ?next,
+  }),
+);
+
+const failed = RunScriptError(RunErrorKind.server, 'm');
+
+SourceRowData source(String id) => SourceRowData(
+  installId: id,
+  name: id,
+  capabilities: null,
+  locked: false,
+  pinned: false,
+  usedAt: null,
+  isCurrent: false,
+  broken: false,
+);
+
+/// The sources answer when the test says so. An ask is `id`, `id/filter` or
+/// `id/filter/next`, after the query.
+class World {
+  World(
+    this.tester,
+    List<String> sources, {
+    List<int> library = const [1],
+    bool libraryFails = false,
+  }) {
+    for (final id in sources) {
+      runner.on(id, 'search', (request, _) {
+        final input = request.input as Map;
+        final ask = [
+          input['query'],
+          id,
+          if (input['filter'] != null || input['next'] != null)
+            input['filter'] ?? '',
+          if (input['next'] != null) input['next'],
+        ].join('/');
+        asked.add(ask);
+        return (_gates[ask] ??= Completer<RunOutcome>()).future;
+      });
+    }
+    container = containerOver(
+      runner,
+      overrides: [
+        playingSourcesProvider.overrideWithValue(
+          AsyncData([for (final id in sources) source(id)]),
+        ),
+        librarySearchSongsProvider.overrideWith(
+          (ref, query) => libraryFails
+              ? Stream.error(StateError('songs'))
+              : Stream.value([for (final id in library) TrackId(id)]),
+        ),
+        librarySearchAlbumCardsProvider.overrideWith(
+          (ref, key) => Stream.value(const []),
+        ),
+        librarySearchArtistCardsProvider.overrideWith(
+          (ref, key) => Stream.value(const []),
+        ),
+      ],
+    );
+  }
+
+  final WidgetTester tester;
+  final runner = FakePluginRunner();
+  final asked = <String>[];
+  final _gates = <String, Completer<RunOutcome>>{};
+  late final ProviderContainer container;
+  String query = 'q';
+  late ProviderSubscription<EverywhereView> sub;
+
+  Future<void> open([String? text]) async {
+    query = text ?? query;
+    sub = container.listen(everywhereProvider(query), (_, _) {});
+    await wait();
+  }
+
+  EverywhereView get view => sub.read();
+
+  EverywhereSearch get search =>
+      container.read(everywhereProvider(query).notifier);
+
+  Future<void> wait([Duration time = Duration.zero]) async {
+    await tester.pump(time);
+    await tester.pump();
+  }
+
+  Future<void> answer(String ask, RunOutcome outcome) async {
+    final gate = _gates.remove('$query/$ask') ?? Completer<RunOutcome>();
+    gate.complete(outcome);
+    await wait();
+  }
+
+  List<String> rows([ResultKind kind = ResultKind.songs]) => [
+    for (final hit in view.parts[kind] ?? const <SearchHit?>[])
+      switch (hit) {
+        null => '-',
+        LibrarySongHit(:final id) => 'L${id.value}',
+        SourceCardHit(:final installId, :final card) => '$installId:${card.id}',
+        _ => '?',
+      },
+  ];
+
+  PlaceStatus status(String id) =>
+      view.places.firstWhere((p) => p.place == PluginPlace(id));
+
+  Future<void> end() async {
+    container.dispose();
+    await tester.pump(const Duration(minutes: 10));
+  }
+}
+
+void main() {
+  testWidgets('both sources are asked at once and the library shows first', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b'], library: [1, 2]);
+    await w.open();
+    expect(w.asked, ['q/a', 'q/b']);
+    expect(w.runner.maxInFlight, 2);
+    expect(w.rows(), ['L1', '-', '-', 'L2', '-', '-']);
+    expect(w.status('a').state, PlaceState.running);
+    await w.end();
+  });
+
+  testWidgets('a source after 5 seconds joins the end and moves nothing', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b'], library: [1, 2]);
+    await w.open();
+    await w.answer('b', page(songs: ['1']));
+    await w.wait(const Duration(seconds: 4));
+    expect(w.rows(), contains('-'));
+    await w.wait(const Duration(seconds: 2));
+    expect(w.rows(), ['L1', 'b:1', 'L2']);
+    await w.answer('a', page(songs: ['1']));
+    expect(w.rows(), ['L1', 'b:1', 'L2', 'a:1']);
+    await w.end();
+  });
+
+  testWidgets('a chip asks each filter once, a late one goes to the end', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b']);
+    await w.open();
+    await w.answer('a', page(songs: ['1'], albums: ['al'], filters: ['album']));
+    await w.answer('b', page(albums: ['al']));
+    w.search.select(ResultKind.albums);
+    await w.wait();
+    expect(w.asked, ['q/a', 'q/b', 'q/a/album']);
+    expect(w.rows(ResultKind.albums).take(2), ['a:al', 'b:al']);
+    await w.wait(const Duration(seconds: 7));
+    await w.answer('a/album', page(albums: ['al', 'al9']));
+    expect(w.rows(ResultKind.albums), ['a:al', 'b:al', 'a:al9']);
+    w.search.select(null);
+    await w.wait();
+    w.search.select(ResultKind.albums);
+    await w.wait();
+    expect(w.asked, hasLength(3));
+    await w.end();
+  });
+
+  testWidgets('a retry asks only the failed source; it joins the end', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b']);
+    await w.open();
+    await w.answer('a', failed);
+    await w.answer('b', page(songs: ['1', '2']));
+    expect(w.status('a').state, PlaceState.failed);
+    expect(w.status('a').failure, isNotNull);
+    expect(w.status('b').state, PlaceState.done);
+    expect(w.rows(), ['L1', 'b:1', 'b:2']);
+    w.search.retry(const PluginPlace('a'));
+    await w.wait();
+    expect(w.asked, ['q/a', 'q/b', 'q/a']);
+    expect(w.status('a').state, PlaceState.running);
+    await w.answer('a', page(songs: ['1']));
+    expect(w.rows(), ['L1', 'b:1', 'b:2', 'a:1']);
+    await w.end();
+  });
+
+  testWidgets('a failed library leaves the sources on screen', (tester) async {
+    final w = World(tester, ['a'], libraryFails: true);
+    await w.open();
+    await w.answer('a', page(songs: ['1']));
+    expect(w.view.places.first.state, PlaceState.failed);
+    expect(w.rows(), ['a:1']);
+    await w.end();
+  });
+
+  testWidgets('a new query cancels the old runs and takes none of them', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b']);
+    await w.open('old');
+    w.sub.close();
+    await w.open('new');
+    expect(
+      [for (final r in w.runner.cancelled) (r.input as Map)['query']],
+      ['old', 'old'],
+    );
+    w.query = 'old';
+    await w.answer('a', page(songs: ['stale']));
+    w.query = 'new';
+    await w.answer('a', page(songs: ['1']));
+    await w.answer('b', page(songs: ['1']));
+    expect(w.rows(), ['L1', 'a:1', 'b:1']);
+    await w.end();
+  });
+
+  testWidgets('never more than 6 runs: searches, filters and next pages', (
+    tester,
+  ) async {
+    final ids = [for (var i = 0; i < 10; i++) 's$i'];
+    final w = World(tester, ids);
+    await w.open();
+    expect(w.asked, hasLength(everywhereMaxRuns));
+    for (final id in ids) {
+      await w.answer(id, page(songs: ['1'], filters: ['track']));
+    }
+    expect(w.asked, hasLength(10));
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    expect(w.asked, hasLength(16));
+    for (final id in ids) {
+      await w.answer('$id/track', page(songs: ['1'], next: 'n'));
+    }
+    expect(w.asked, hasLength(20));
+    w.search.loadMore();
+    await w.wait();
+    expect(w.asked, hasLength(26));
+    for (final id in ids) {
+      await w.answer('$id/track/n', page(songs: ['2']));
+    }
+    expect(w.asked, hasLength(30));
+    expect(w.runner.maxInFlight, everywhereMaxRuns);
+    await w.end();
+  });
+
+  testWidgets('time away does not count towards the 5 seconds', (tester) async {
+    final w = World(tester, ['a']);
+    await w.open();
+    await w.wait(const Duration(seconds: 2));
+    w.sub.pause();
+    await w.wait(const Duration(minutes: 1));
+    expect(w.runner.cancelled, hasLength(1));
+    w.sub.resume();
+    await w.wait();
+    expect(w.asked, hasLength(2));
+    await w.wait(const Duration(milliseconds: 2800));
+    expect(w.rows(), contains('-'));
+    await w.wait(const Duration(milliseconds: 400));
+    expect(w.rows(), ['L1']);
+    await w.end();
+  });
+
+  testWidgets('back within 5 minutes: same order, nothing asked again', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b']);
+    await w.open();
+    await w.answer('b', page(songs: ['1']));
+    await w.wait(const Duration(seconds: 6));
+    await w.answer('a', page(songs: ['1']));
+    expect(w.rows(), ['L1', 'b:1', 'a:1']);
+    w.sub.close();
+    await w.wait(const Duration(minutes: 4));
+    await w.open();
+    expect(w.rows(), ['L1', 'b:1', 'a:1']);
+    expect(w.asked, hasLength(2));
+    w.sub.close();
+    await w.wait(const Duration(minutes: 6));
+    await w.open();
+    expect(w.asked, hasLength(4));
+    await w.end();
+  });
+
+  testWidgets('the end of a chip pages every source that has more', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b', 'c']);
+    await w.open();
+    for (final id in ['a', 'b', 'c']) {
+      await w.answer(id, page(songs: ['1'], filters: ['track']));
+    }
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    await w.answer('a/track', page(songs: ['1'], next: 'n'));
+    await w.answer('b/track', page(songs: ['1'], next: 'n'));
+    await w.answer('c/track', page(songs: ['1']));
+    expect(w.view.canLoadMore, isTrue);
+    expect(w.view.byScroll, isFalse);
+    w.asked.clear();
+    w.search.loadMore();
+    await w.wait();
+    expect(w.asked, ['q/a/track/n', 'q/b/track/n']);
+    // One round at a time.
+    w.search.loadMore(scrolled: true);
+    await w.wait();
+    expect(w.asked, hasLength(2));
+    await w.answer('a/track/n', failed);
+    await w.answer('b/track/n', page(songs: ['2']));
+    expect(w.rows(), ['L1', 'a:1', 'b:1', 'c:1', 'b:2']);
+    expect(w.status('a').pageFailure, isNotNull);
+    expect(w.status('a').state, PlaceState.done);
+    await w.end();
+  });
+
+  testWidgets('a source without the filter pages only on a scroll', (
+    tester,
+  ) async {
+    final w = World(tester, ['a']);
+    await w.open();
+    await w.answer('a', page(songs: ['1'], next: 'n'));
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    expect(w.view.byScroll, isTrue);
+    w.search.loadMore();
+    await w.wait();
+    expect(w.asked, ['q/a']);
+    w.search.loadMore(scrolled: true);
+    await w.wait();
+    await w.answer('a//n', page(songs: ['2']));
+    expect(w.rows(), ['L1', 'a:1', 'a:2']);
+    await w.end();
+  });
+}

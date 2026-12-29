@@ -263,6 +263,12 @@ tiles, top result, menus).
   draws the chips, "offline" and "nothing found" name the places instead, and a
   plugin that is gone leaves no page (the place falls back to the library).
   Album, artist and playlist cards push their `/online/source/…` page.
+- **Every place at once (no screen yet):** `everywhereProvider(query)` joins the
+  library's search reads and each playing source's `OnlineSearchController`,
+  at most `everywhereMaxRuns` (6) under way. `orderHits` interleaves one result
+  per place; the order locks when all answered or after 5 s of being on screen,
+  late results join the end, and the lists live as long as a kept search.
+  `PlayHitsAction` plays such a mixed list.
 - **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`):** sub-pages leave
   post-frame (`OnlineLeaveAfterFrame`) if removed, Free-locked, or params
   invalid once `onlinePageCanLeave` holds (visible, top route of enclosing
