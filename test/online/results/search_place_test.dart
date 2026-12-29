@@ -50,13 +50,16 @@ void main() {
       return c;
     }
 
-    expect(open().read(searchPlaceProvider), const LibraryPlace());
+    expect(open().read(searchPlaceProvider), const AllPlaces());
     await open()
         .read(searchPlaceProvider.notifier)
         .set(const PluginPlace('yt'));
     expect(store.read('search.place'), 'plugin:yt');
     expect(open().read(searchPlaceProvider), const PluginPlace('yt'));
     await store.write('search.place', 7);
+    expect(open().read(searchPlaceProvider), const AllPlaces());
+    // A string it does not know is read, as the library.
+    await store.write('search.place', 'nonsense');
     expect(open().read(searchPlaceProvider), const LibraryPlace());
   });
 }
