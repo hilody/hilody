@@ -117,7 +117,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
   void _changed(String text) {
     _debounce?.cancel();
     if (_atSource) {
-      setState(() => _leaveSent(text));
+      _submit(text);
     } else if (text.trim().isEmpty) {
       _apply('');
     } else {
