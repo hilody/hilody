@@ -3,6 +3,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import '../../../library/state/cloud/browse/browse_track_writer_provider.dart';
+import '../../../library/state/cloud/browse/viewed_cloud_account.dart';
 import '../../../library/state/play/play_requests.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_id.dart';
@@ -157,8 +158,11 @@ final playHitsActionProvider = Provider<PlayHitsAction>(
     requests: ref.read(playRequestsProvider.notifier),
     commands: ref.watch(playbackCommandsProvider),
     // Read at the first cloud song: a list without one needs no writer.
-    ensureCloud: (uid, items, {priorityIndex}) => ref
-        .read(browseTrackWriterProvider)
-        .ensureTrack(uid, items, priorityIndex: priorityIndex),
+    ensureCloud: (uid, items, {priorityIndex}) async {
+      await keepViewedCloudAccount(ref.read, uid);
+      return ref
+          .read(browseTrackWriterProvider)
+          .ensureTrack(uid, items, priorityIndex: priorityIndex);
+    },
   ),
 );

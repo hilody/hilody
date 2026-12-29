@@ -105,6 +105,10 @@ Future<void> openCloudSongMenu(
   return presentMenuPage(
     context,
     (container, root) async {
+      // Outside its account's page: nothing picked here may move that page.
+      if (anyAccount) {
+        unawaited(keepViewedCloudAccount(container.read, accountUid));
+      }
       final runner = MenuActionRunner(container, root);
       final l10n = AppLocalizations.of(root);
       // Before the first await: it holds [root] for later.
