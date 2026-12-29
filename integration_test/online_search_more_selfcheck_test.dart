@@ -19,6 +19,7 @@ import 'package:hilody/src/online/state/search/page_merge.dart';
 import 'package:hilody/src/online/ui/results/results_chips.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/online/ui/rows/online_top_result_card.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,13 +28,15 @@ import '../test/online/ui/online_ui_support.dart';
 import '../test/online/ui/results_test_support.dart';
 import 'support/online_search_shots.dart';
 
-/// Self-check of the search chips, pasting a link and Radio on the top result
+/// Self-check of the search chips, pasting a link and radio from the top result
 /// (plan U3b, 2026-12-06): a YouTube-shaped scripted answer (filters, a top
 /// result, songs cut to 5 rows with `›`), the chips (rows, card grid), `›`
 /// picking the Songs chip, a pasted link that opens a song or a playlist card, a
 /// link no source can open, and a catastrophic link pattern that must end as
 /// "no match" within 6 s. Mobile 412 x 915 and desktop 1280 x 800,
 /// light and dark, as `<shell>/<step>-<light|dark>.png`.
+///
+/// Radio is under the card's ⋮ › Nâng cao.
 ///
 /// Searches are scripted (`FakeSearch`, one per chip); the link pipeline is
 /// the real one (real isolate matcher), only `resolve` is faked. Assertions
@@ -61,7 +64,7 @@ void main() {
   for (final shell in const [mobileShell, desktopShell]) {
     for (final b in const [Brightness.light, Brightness.dark]) {
       final tag = '${shell.name} ${modeName(b)}';
-      testWidgets('chips, › and Radio, $tag', (tester) async {
+      testWidgets('chips, › and radio, $tag', (tester) async {
         await _chipsAndRadio(tester, shell, b);
       });
       testWidgets('pasted links, $tag', (tester) async {
@@ -195,7 +198,7 @@ Future<void> _chipsAndRadio(
       .set(const OnlineCapabilities(related: true));
   await fitWindow(tester, shell);
 
-  // Default answer: chips, top result with Radio, the list cut to 5 + ›.
+  // Default answer: chips, top result with its ⋮, the list cut to 5 + ›.
   // The songs filter is the songs chip; the two others stay the source's own.
   for (final chip in ['Tất cả', 'Bài hát', 'Playlists', 'Channels']) {
     expect(_chip(chip), findsOneWidget, reason: chip);
@@ -203,13 +206,21 @@ Future<void> _chipsAndRadio(
   expect(find.text('Songs & Videos'), findsNothing);
   _expectChip(tester, 'Tất cả', on: true);
   _expectChip(tester, 'Playlists', on: false);
-  expect(find.bySemanticsLabel('Radio'), findsOneWidget);
+  final more = find.descendant(
+    of: find.byType(OnlineTopResultCard),
+    matching: find.bySemanticsLabel('Tùy chọn khác'),
+  );
+  expect(more, findsOneWidget);
   expect(find.byType(OnlineCardRow), findsNWidgets(5));
   expect(iconButton(KIcons.chevronRight), findsOneWidget);
   await snap('chips-all-top-radio');
 
-  await tester.tap(find.bySemanticsLabel('Radio'));
-  await tester.pump();
+  await tester.tap(more);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Nâng cao'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Phát radio từ bài này'));
+  await tester.pumpAndSettle();
   expect(radio.seeds, ['top']);
 
   // › picks the songs chip; its rows are all there.
