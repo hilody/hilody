@@ -56,6 +56,9 @@ class PluginPageData {
   /// Null for a kind this app does not know.
   PluginKind? get kind => row.pluginKind;
 
+  /// A music source with no song to keep.
+  bool get viewOnly => row.isViewOnly;
+
   /// Where the package came from; null for a row that names no known origin.
   PluginOrigin? get origin => row.originKind;
 }

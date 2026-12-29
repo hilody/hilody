@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/leave_page.dart';
-import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/plugin_page_location.dart';
 import '../../../plugins/state/alerts_provider.dart';
 import '../../../plugins/state/install_ops.dart';
@@ -174,9 +173,7 @@ class _PluginPageState extends ConsumerState<PluginPage> {
         installId: widget.installId,
         kind: data.kind,
         webPage: data.manifest?.webPage,
-        viewOnly:
-            data.kind == PluginKind.streaming &&
-            data.manifest?.playsMusic == false,
+        viewOnly: data.viewOnly,
       ),
     ];
   }
