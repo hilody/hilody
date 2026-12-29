@@ -327,7 +327,12 @@ void main() {
       });
       final db = h.container.read(appDatabaseProvider);
       for (final uid in ['c', 'd']) {
-        await addSource(db, kind: 'subsonic', uid: uid, name: uid);
+        // An account is its source and its mount: without both nothing plays.
+        await addMount(
+          db,
+          await addSource(db, kind: 'subsonic', uid: uid, name: uid),
+          root: 'https://example.test',
+        );
       }
       String? viewed() =>
           h.container.read(viewedCloudAccountUidProvider('subsonic'));
@@ -353,7 +358,14 @@ void main() {
 
       await tester.tap(find.text('$other-track'));
       await tester.pumpAndSettle();
-      expect(h.playback.calls, hasLength(1));
+      final played = await db
+          .customSelect(
+            'SELECT s.uid AS account, t.locator FROM tracks t '
+            'JOIN sources s ON s.id = t.source_id WHERE t.id = '
+            '${h.playback.calls.single.tracks.single.value}',
+          )
+          .getSingle();
+      expect(played.data, {'account': other, 'locator': '$other-track'});
       await h.end();
     },
   );
