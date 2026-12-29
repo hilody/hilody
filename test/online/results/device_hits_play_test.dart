@@ -20,6 +20,7 @@ import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../library/cloud/fixture.dart';
+import '../../support/async_settle.dart';
 import '../../support/cloud_account_search_support.dart';
 import '../../support/cloud_kinds.dart';
 import '../../support/fake_cover_importer.dart';
@@ -121,6 +122,7 @@ void main() {
       expect(source.asked, isEmpty);
       await source.db.customStatement('DELETE FROM tracks');
       expect(await play(true), OnlinePlayResult.played);
+      await until(() => source.asked.isNotEmpty);
       expect(source.asked, ['song.mp3']);
     },
   );

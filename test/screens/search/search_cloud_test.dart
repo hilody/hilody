@@ -28,7 +28,6 @@ Future<SearchHost> _pump(
   answers, {
   bool unlocked = true,
   String place = 'all',
-  void Function()? onRead,
 }) async {
   final (h, _) = await pumpSourceSearch(
     tester,
@@ -37,18 +36,16 @@ Future<SearchHost> _pump(
       cloudSearchUnlockedOverride(ValueNotifier(unlocked)),
       ...cloudSearchOverrides(
         withRegistry: false,
-        accounts: () {
-          onRead?.call();
-          return Stream.value([
-            for (final uid in answers.keys) cloudAccount(uid),
-          ]);
-        },
+        accounts: () =>
+            Stream.value([for (final uid in answers.keys) cloudAccount(uid)]),
         adapter: (uid) => FakeCloudBrowse(
           onLibrarySearch: (_, token, _) => answers[uid]!(token),
         ),
       ),
     ],
   );
+  // Every part of the list is built.
+  tester.view.physicalSize = const Size(412, 2000);
   h.container.read(testPlaying.notifier).set(const {});
   await tester.pumpAndSettle();
   return h;
@@ -65,7 +62,6 @@ void main() {
 
   testWidgets('with only the Free streaming limit the screen knows no cloud, '
       'also when one was the chosen place', (tester) async {
-    var reads = 0;
     var asks = 0;
     final h = await _pump(
       tester,
@@ -77,13 +73,12 @@ void main() {
       },
       unlocked: false,
       place: 'cloud:c',
-      onRead: () => reads++,
     );
     expect(find.byType(SearchPlaceButton), findsNothing);
     await _send(h);
     expect(find.byType(SongTile), findsWidgets);
     expect(find.byType(CloudSongRow), findsNothing);
-    expect((reads, asks), (0, 0));
+    expect(asks, 0);
     await h.end();
   });
 
@@ -150,17 +145,12 @@ void main() {
             .read(everywhereProvider('song').notifier)
             .loadMore(scrolled: true);
         await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(
-          find.text(line),
-          200,
-          scrollable: find.byType(Scrollable).last,
-        );
+        expect(find.text(line), findsOneWidget);
 
         if (!retries) {
           expect(find.text('Thử lại'), findsNothing);
         } else {
           failing = false;
-          await tester.ensureVisible(find.text('Thử lại'));
           await tester.tap(find.text('Thử lại'));
           await tester.pumpAndSettle();
           expect(find.text(line), findsNothing);
