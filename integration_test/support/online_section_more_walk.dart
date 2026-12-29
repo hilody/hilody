@@ -144,12 +144,14 @@ Future<void> walkSearchMore(
   expect(seeAllOf(playlists), findsNothing);
   expect(cardTitled('RapCaviar'), findsWidgets);
   await shot('search-chip-playlists');
-  await tester.tap(
-    find.descendant(
-      of: find.byType(ResultsChips),
-      matching: find.text(l10n.onlineFilterAll),
-    ),
+  final all = find.descendant(
+    of: find.byType(ResultsChips),
+    matching: find.text(l10n.onlineFilterAll),
   );
+  // The row centres the chosen chip: a narrow one has "Tất cả" off its edge.
+  await tester.ensureVisible(all);
+  await pumpFor(tester, 300);
+  await tester.tap(all);
   await pumpFor(tester, 700);
   await scrollUntilFound(tester, seeAllOf(artists));
   await tester.tap(seeAllOf(artists));
