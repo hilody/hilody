@@ -39,8 +39,9 @@ class PlayHitsAction {
   /// [rows] are the rows on screen (grey ones and other kinds are skipped),
   /// [tapped] the row the queue starts at; null = the first. The queue is at
   /// most 200 songs around it, written source by source; a source that cannot
-  /// be written is left out, unless it holds [tapped]. [onPlayed] gets the
-  /// track ids of the source rows once the player has taken them.
+  /// be written is left out, unless it holds [tapped]; with no song left the
+  /// result says why. [onPlayed] gets the track ids of the source rows once
+  /// the player has taken them.
   Future<OnlinePlayResult> play(
     List<SearchHit?> rows, {
     SearchHit? tapped,
@@ -60,15 +61,23 @@ class PlayHitsAction {
     final request = requests.begin();
     final window = playWindow(songs, at);
     final first = window.items[window.index];
-    final cards = <String, List<OnlineCard>>{};
+    // The tapped song's source is written first: when it refuses, no other
+    // source is written for nothing.
+    final cards = <String, List<OnlineCard>>{
+      if (first case SourceCardHit(:final installId)) installId: [],
+    };
     for (final hit in window.items) {
       if (hit is SourceCardHit) {
         (cards[hit.installId] ??= []).add(hit.card);
       }
     }
     final written = <HitKey, TrackId>{};
+    OnlinePlayResult? failure;
     for (final MapEntry(key: installId, value: group) in cards.entries) {
-      final holdsFirst = first is SourceCardHit && first.installId == installId;
+      final holdsTapped =
+          tapped != null &&
+          first is SourceCardHit &&
+          first.installId == installId;
       try {
         final ids = await writer.upsertCards(installId, group);
         for (var i = 0; i < ids.length; i++) {
@@ -76,10 +85,12 @@ class PlayHitsAction {
         }
       } on OnlineWriteRefused {
         _log.warning('play refused, ${group.length} cards');
-        if (holdsFirst) return OnlinePlayResult.refused;
+        failure ??= OnlinePlayResult.refused;
+        if (holdsTapped) return OnlinePlayResult.refused;
       } on Object catch (e) {
         _log.warning('play failed: ${e.runtimeType}, ${group.length} cards');
-        if (holdsFirst) return OnlinePlayResult.failed;
+        failure ??= OnlinePlayResult.failed;
+        if (holdsTapped) return OnlinePlayResult.failed;
       }
     }
     // A newer tap (here or in the library) owns the player now.
@@ -92,6 +103,8 @@ class PlayHitsAction {
       if (hit.key == first.key) start = ids.length;
       ids.add(id);
     }
+    // Not `declined`: the player was not asked, so it has said nothing.
+    if (ids.isEmpty) return failure ?? OnlinePlayResult.failed;
     try {
       final started = await playIds(
         commands,

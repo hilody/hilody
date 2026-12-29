@@ -84,6 +84,47 @@ void main() {
     expect(plays(), isEmpty);
   });
 
+  test('with nothing tapped, a broken first source is only left out', () async {
+    final result = await action.play([
+      card('gone', '1'),
+      card(a, 'x'),
+    ], context: _context);
+    expect(result, OnlinePlayResult.played);
+    expect(plays().single.tracks, hasLength(1));
+    expect(plays().single.startIndex, isNull);
+  });
+
+  test('when no source can be written it says so', () async {
+    final result = await action.play([
+      card('gone', '1'),
+      card('gone too', '1'),
+    ], context: _context);
+    expect(result, OnlinePlayResult.refused);
+    expect(plays(), isEmpty);
+  });
+
+  test('a refused tapped source writes no other source', () async {
+    await action.play(
+      [card(a, 'x'), card('gone', '1')],
+      tapped: card('gone', '1'),
+      context: _context,
+    );
+    final rows = await db.customSelect('SELECT id FROM tracks').get();
+    expect(rows, isEmpty);
+  });
+
+  test('a list the player refuses leaves no mark', () async {
+    commands.playAccepted = false;
+    var marked = false;
+    final result = await action.play(
+      [library, card(a, 'x')],
+      context: _context,
+      onPlayed: (_) => marked = true,
+    );
+    expect(result, OnlinePlayResult.declined);
+    expect(marked, isFalse);
+  });
+
   test('at most 200 songs around the tapped one', () async {
     final songs = [for (var i = 0; i < 250; i++) LibrarySongHit(TrackId(i))];
     await action.play(songs, tapped: songs[220], context: _context);
