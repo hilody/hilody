@@ -258,7 +258,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
       places: [
         PlaceStatus(
           const LibraryPlace(),
-          _library.failed ? PlaceState.failed : settled(0),
+          _library.failed(kind) ? PlaceState.failed : settled(0),
         ),
         for (final (i, id) in installs.indexed)
           _sources.status(

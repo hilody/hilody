@@ -47,9 +47,29 @@ class EverywhereLibrary {
   static bool _pending(AsyncValue<Object?> v) =>
       !v.hasValue && !v.hasError || v.hasError && v.isLoading;
 
-  static bool _failed(AsyncValue<Object?> v) => v.hasError && !v.isLoading;
+  /// An error over rows already read keeps them.
+  static bool _failed(AsyncValue<Object?> v) =>
+      !v.hasValue && v.hasError && !v.isLoading;
 
-  bool get failed => _failed(_songs.read());
+  /// Whether a read the chip [chip] shows has failed; null = "Tất cả".
+  bool failed(ResultKind? chip) => chip == null
+      ? ResultKind.values.any((kind) => _failedOf(kind, chip: false))
+      : _failedOf(chip, chip: true);
+
+  bool _failedOf(ResultKind kind, {required bool chip}) => switch (kind) {
+    ResultKind.songs => _failed(_songs.read()),
+    ResultKind.albums => _cardsFailed(_albumCards, chip: chip),
+    ResultKind.artists => _cardsFailed(_artistCards, chip: chip),
+    ResultKind.playlists => false,
+  };
+
+  /// A chip needs all cards: the shelf is not passed off as the whole list.
+  bool _cardsFailed<T>(
+    ProviderSubscription<AsyncValue<List<T>>> Function(int limit) read, {
+    required bool chip,
+  }) =>
+      _failed(read(librarySearchShelfLimit).read()) ||
+      chip && _failed(read(librarySearchCardLimit).read());
 
   int get songCount => _songs.read().value?.length ?? 0;
 

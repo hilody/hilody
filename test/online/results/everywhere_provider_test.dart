@@ -318,6 +318,27 @@ void main() {
     await w.end();
   });
 
+  testWidgets('a failed read of albums is a failure, and a retry reads again', (
+    tester,
+  ) async {
+    final w = World(tester, ['a'], albums: ['1'])..albumsFail = true;
+    await w.open();
+    await w.answer('a', page(songs: ['1']));
+    expect(w.view.places.first.state, PlaceState.failed);
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    expect(w.view.places.first.state, PlaceState.done);
+    w.search.select(ResultKind.albums);
+    await w.wait();
+    expect(w.view.places.first.state, PlaceState.failed);
+    w.albumsFail = false;
+    w.search.retry(const LibraryPlace());
+    await w.wait();
+    expect(w.view.places.first.state, PlaceState.done);
+    expect(w.rows(ResultKind.albums), ['A1']);
+    await w.end();
+  });
+
   testWidgets('a new query cancels the old runs and takes none of them', (
     tester,
   ) async {
