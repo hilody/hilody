@@ -207,6 +207,16 @@ void main() {
     expect((await covers())[0], ('small0', cloudCoverDeferred));
   });
 
+  test('a saved song whose question is unanswered waits for a play', () async {
+    await start(_Thumbs(), songs: 1);
+    await f.db.customStatement(
+      "UPDATE tracks SET status='remote', in_library=1",
+    );
+    f.errors['0.flac'] = const SourceError(SourceErrorKind.timeout);
+    await scan();
+    expect(await covers(), [(null, cloudCoverDeferred)]);
+  });
+
   test('a rate limit of the question ends the pass', () async {
     await start(_Thumbs(), songs: 1);
     f.errors['0.flac'] = const SourceError(SourceErrorKind.rateLimited);
