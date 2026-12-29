@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/online/state/source/online_sources_provider.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
@@ -84,9 +83,9 @@ void main() {
         addTearDown(c.listen(p, (_, _) {}).close);
       }
       // The view-only source was used last: it must hold no slot.
-      await c
-          .read(streamingSlotPreferenceNotifierProvider.notifier)
-          .set([id('view')]);
+      await c.read(streamingSlotPreferenceNotifierProvider.notifier).set([
+        id('view'),
+      ]);
       await w.scan();
       await until(
         () =>
@@ -179,13 +178,10 @@ void main() {
           manifest: streamingManifest(),
           extra: {'src/stream.js': 'x'},
         );
-        final repo = await h.addRepo(
-          {
-            'a': {'type': 'streaming', 'version': 1},
-            'b': {'type': 'streaming', 'version': 1},
-          },
-          zip: playing,
-        );
+        final repo = await h.addRepo({
+          'a': {'type': 'streaming', 'version': 1},
+          'b': {'type': 'streaming', 'version': 1},
+        }, zip: playing);
         await h.installFromRepo(repo, 'a');
         await h.installFromRepo(repo, 'b');
         const viewUrl = 'https://view.example.com/plugins.json';
@@ -212,10 +208,7 @@ void main() {
 
         await h.setCatalog(viewRepo, entry(2), url: viewUrl);
         h.zips['https://cdn.example.com/view/plugin.zip'] = validZip(
-          manifest: manifest(2, {
-            'search': 'search.js',
-            'stream': 'stream.js',
-          }),
+          manifest: manifest(2, {'search': 'search.js', 'stream': 'stream.js'}),
           extra: {'src/stream.js': 'x'},
         );
         final update = await h.actions.updater.update(view);
