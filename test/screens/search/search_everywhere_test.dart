@@ -938,6 +938,41 @@ void main() {
     await h.end();
   });
 
+  testWidgets('songs that end above the scroll move no shelf', (tester) async {
+    final late = Completer<RunOutcome>();
+    final (h, runner) = await _pump(
+      tester,
+      songs: 0,
+      yt: const RunOk(
+        '{"sections": [{"layout": "shelf", "title": "P", '
+        '"items": [{"id": "m", "title": "Mix 0", "kind": "playlist"}]}]}',
+      ),
+    );
+    runner.on(audius, 'search', (_, _) => late.future);
+    h.search.albumCount = 1;
+    await h.type('song');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    expect(find.byType(SongRowPlaceholder), findsWidgets);
+    final list = find.byType(CustomScrollView);
+    final albums = find.byType(KShelf).first;
+    final length = tester.getTopLeft(albums).dy - tester.getTopLeft(list).dy;
+    tester.view.physicalSize = const Size(412, 420);
+    await tester.pump();
+    // The top of the view is in the last grey song.
+    tester.widget<CustomScrollView>(list).controller!.jumpTo(length - 40);
+    await tester.pump();
+    final top = tester.getTopLeft(albums).dy;
+    late.complete(sourceAnswer(rows: 1, title: 'Galway'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(SongRowPlaceholder, skipOffstage: false), findsNothing);
+    expect(tester.getTopLeft(albums).dy, moreOrLessEquals(top));
+    await h.end();
+  });
+
   testWidgets('a next page asked keeps the line of an empty source', (
     tester,
   ) async {
@@ -1017,6 +1052,28 @@ void main() {
     final card = FocusManager.instance.primaryFocus?.context
         ?.findAncestorWidgetOfExactType<AlbumCard>();
     expect(card?.album.title, 'Album song');
+
+    // Scrolled sideways: the card it goes to is on screen.
+    final cards = find
+        .descendant(
+          of: find.byType(KShelf).first,
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    tester.state<ScrollableState>(cards).position.jumpTo(300);
+    await tester.pump();
+    Focus.of(
+      tester.element(find.descendant(of: more, matching: find.byType(Icon))),
+    ).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    final focus = FocusManager.instance.primaryFocus!;
+    expect(
+      focus.context?.findAncestorWidgetOfExactType<AlbumCard>(),
+      isNotNull,
+    );
+    expect(focus.rect.left, greaterThanOrEqualTo(tester.getTopLeft(cards).dx));
     await h.end();
   });
 

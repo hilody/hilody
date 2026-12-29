@@ -333,8 +333,8 @@ class SteadySliver extends SingleChildRenderObjectWidget {
 
   final String content;
 
-  /// Rows only come and go at its end: while some of it is still under the top
-  /// of the view, those stay put and nothing has to be made up for.
+  /// Rows only come and go at its end: while what stays of it still reaches
+  /// the top of the view, nothing has to be made up for.
   final bool growsAtEnd;
 
   @override
@@ -371,7 +371,7 @@ class _RenderSteadySliver extends RenderProxySliver {
     if (!_changed) return;
     _changed = false;
     if (last == null || last == extent || scrolled <= 0) return;
-    if (_growsAtEnd && scrolled < last && extent > 0) return;
+    if (_growsAtEnd && scrolled < math.min(last, extent)) return;
     geometry = SliverGeometry(
       scrollOffsetCorrection: math.max(extent - last, -scrolled),
     );

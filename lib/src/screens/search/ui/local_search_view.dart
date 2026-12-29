@@ -360,6 +360,13 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                 .firstOrNull;
       if (first != null) {
         _focusRow(first);
+        // A shelf scrolled sideways has cards built left of its edge.
+        unawaited(
+          Scrollable.ensureVisible(
+            first.context!,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          ),
+        );
         return KeyEventResult.handled;
       }
     }
