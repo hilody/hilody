@@ -1,1 +1,62 @@
-{}
+{
+ "1": [
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "final view = ref.watch(everywhereProvider(widget.query));",
+   "ref.listen(everywhereProvider(widget.query).select((v) => v.sorts), (_, _) {});\n    final view = ref.watch(everywhereProvider(widget.query));",
+   "a page over the screen cancels; signed in while"
+  ],
+  [
+   "lib/src/screens/search/ui/local_search_view.dart",
+   "atTop: !_scroll.hasClients || _scroll.offset <= 0",
+   "atTop: true",
+   "scrolled before Enter"
+  ],
+  [
+   "lib/src/online/state/results/everywhere_clouds.dart",
+   "(error?.statusCode ?? 0) >= 500",
+   "false",
+   "a cloud answer 5xx"
+  ],
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   "keepOrder();\n      _life.cancelled();",
+   "_life.cancelled();",
+   "once the screen was left"
+  ]
+ ],
+ "2": [
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "                  _search.keepOrder();\n",
+   "",
+   "scrolled after it"
+  ],
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   "keepOrder();\n      _schedule();",
+   "_schedule();",
+   "once the scope was changed"
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "final reason = cloudFailureReason(l10n, failure.kind, name);",
+   "const String? reason = null;",
+   "a next page failed by"
+  ]
+ ],
+ "3": [
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "onPointerDown: (_) => _search.keepOrder(),",
+   "",
+   "touched after it"
+  ],
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   "keepOrder();\n    _kind = kind;",
+   "_kind = kind;",
+   "once the chip was changed"
+  ]
+ ]
+}
