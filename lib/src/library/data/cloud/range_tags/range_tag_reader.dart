@@ -12,7 +12,8 @@ import '../../../domain/cloud/range_tags/tag_budget.dart';
 import 'folder_cover_pass.dart';
 import 'range_mirror.dart';
 
-bool _serverError(SourceError error) {
+/// The server failed, on one file or on all: it says nothing about the file.
+bool serverError(SourceError error) {
   final status = error.statusCode;
   return status != null && status >= 500 && status < 600;
 }
@@ -21,7 +22,7 @@ bool fileScoped(SourceError error) =>
     error.kind == SourceErrorKind.notFound ||
     error.kind == SourceErrorKind.protocol ||
     error.statusCode == 403 ||
-    _serverError(error);
+    serverError(error);
 
 enum RangeTagFailure implements Exception {
   budget,
@@ -187,7 +188,7 @@ final class RangeTagReader<T> {
           failures[path] = error.kind == SourceErrorKind.notFound
               ? RangeTagFailure.notFound
               : RangeTagFailure.source;
-          if (_serverError(error)) {
+          if (serverError(error)) {
             serverFailures++;
             // A whole batch failed. Use the controller's source backoff.
             if (serverFailures == batchSize) {
