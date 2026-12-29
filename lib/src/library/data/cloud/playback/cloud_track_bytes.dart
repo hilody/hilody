@@ -333,6 +333,8 @@ class CloudTrackBytes implements TrackBytes {
       _ when isOffline?.call() ?? false => const TrackBytesRefused(
         TrackBytesFailure.offline,
       ),
+      // A number with this kind is of the connection or the account.
+      SourceErrorKind.unreachable => _unreachable,
       // Any other 4xx is about this one request, so it must not read as a
       // server that does not answer.
       _ when status == 410 => const TrackBytesRefused(TrackBytesFailure.gone),

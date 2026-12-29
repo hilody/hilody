@@ -648,6 +648,15 @@ void main() {
       expect(sessions.lent, 0);
     });
 
+    test('an unreachable source is no refusal, whatever its number', () async {
+      for (final status in [401, 404, 429, 503]) {
+        keeper.answer = (_) async =>
+            Err(SourceError(SourceErrorKind.unreachable, statusCode: status));
+        final refused = await open('$status.flac');
+        expect(refused.kind, TrackBytesFailure.unreachable, reason: '$status');
+      }
+    });
+
     test('a failed question keeps nothing and may be asked again', () async {
       keeper.answer = (_) async =>
           const Err(SourceError(SourceErrorKind.protocol));
