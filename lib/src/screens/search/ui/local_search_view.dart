@@ -344,6 +344,25 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       return KeyEventResult.ignored;
     }
     final focus = FocusManager.instance.primaryFocus;
+    // ↓ from the `›` of a shelf goes to its first card, not the one under it.
+    final from = focus?.context;
+    if (!up && from?.findAncestorWidgetOfExactType<KSeeAllTitle>() != null) {
+      final shelf = from!.findAncestorWidgetOfExactType<KShelf>();
+      final first = shelf == null
+          ? null
+          : _rowNodes
+                .where(
+                  (n) => identical(
+                    n.context?.findAncestorWidgetOfExactType<KShelf>(),
+                    shelf,
+                  ),
+                )
+                .firstOrNull;
+      if (first != null) {
+        _focusRow(first);
+        return KeyEventResult.handled;
+      }
+    }
     final row = focus == null ? null : _rowOf(focus);
     if (row == null || row is QueryRow) return KeyEventResult.ignored;
     final rows = _rowNodes;
@@ -560,33 +579,51 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                 child: Focus(
                   focusNode: _rows,
                   onKeyEvent: _onRowKey,
-                  child: Column(
+                  // The top scrolls when a low window with the keyboard up
+                  // has no room for it.
+                  child: CustomMultiChildLayout(
+                    delegate: _TopThenRest(),
                     children: [
-                      // Above the chips of the library, which come and go as
-                      // the text changes: the row must not move under a
-                      // finger.
-                      if (askAll != null)
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: desktop ? gutter : KSpace.x4,
-                            vertical: KSpace.x2,
+                      LayoutId(
+                        id: _Part.top,
+                        child: SingleChildScrollView(
+                          child: Column(
+                            children: [
+                              // Above the chips of the library, which come
+                              // and go as the text changes: the row must not
+                              // move under a finger.
+                              if (askAll != null)
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: desktop ? gutter : KSpace.x4,
+                                    vertical: KSpace.x2,
+                                  ),
+                                  child: askAll,
+                                ),
+                              ?results?.chips(context, onKind: _choose),
+                              if (source != null &&
+                                  unfiltered is online.SearchResults)
+                                Container(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  padding: const EdgeInsets.only(
+                                    top: KSpace.x2,
+                                  ),
+                                  child: ResultsChips(
+                                    results: unfiltered,
+                                    chip: _chip,
+                                    sourceName: source.name,
+                                    onChip: _chooseChip,
+                                    allKinds: true,
+                                  ),
+                                ),
+                            ],
                           ),
-                          child: askAll,
                         ),
-                      ?results?.chips(context, onKind: _choose),
-                      if (source != null && unfiltered is online.SearchResults)
-                        Container(
-                          alignment: AlignmentDirectional.centerStart,
-                          padding: const EdgeInsets.only(top: KSpace.x2),
-                          child: ResultsChips(
-                            results: unfiltered,
-                            chip: _chip,
-                            sourceName: source.name,
-                            onChip: _chooseChip,
-                            allKinds: true,
-                          ),
-                        ),
-                      Expanded(child: body),
+                      ),
+                      LayoutId(
+                        id: _Part.rest,
+                        child: KScrollInkSurface(child: body),
+                      ),
                     ],
                   ),
                 ),
@@ -607,4 +644,27 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     _field.unfocus();
     setState(() => _kind = kind);
   }
+}
+
+enum _Part { top, rest }
+
+/// The top takes its own height, up to all of it; the rest what is left.
+class _TopThenRest extends MultiChildLayoutDelegate {
+  @override
+  void performLayout(Size size) {
+    final top = layoutChild(_Part.top, BoxConstraints.loose(size));
+    positionChild(_Part.top, Offset((size.width - top.width) / 2, 0));
+    final left = size.height - top.height;
+    final rest = layoutChild(
+      _Part.rest,
+      BoxConstraints(maxWidth: size.width, minHeight: left, maxHeight: left),
+    );
+    positionChild(
+      _Part.rest,
+      Offset((size.width - rest.width) / 2, top.height),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_TopThenRest oldDelegate) => false;
 }
