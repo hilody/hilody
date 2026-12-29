@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/state/search/online_search_controller.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/ui/rows/online_top_result_card.dart';
 import 'package:hilody/src/online/ui/rows/online_top_result_text.dart';
@@ -16,13 +17,14 @@ import 'online_rows_search_cards.dart';
 import 'online_rows_shots.dart';
 
 /// Opens the results page of the scripted search in [view] with [results]
-/// shown as the answer.
+/// shown as the answer; [filtered] is what any chip's filter answers.
 Future<void> openSearchResults(
   WidgetTester tester,
   RowsView view,
   Brightness brightness,
-  SearchResults results,
-) async {
+  SearchResults results, {
+  SearchResults? filtered,
+}) async {
   await tester.pumpWidget(const SizedBox());
   final h = await pumpOnline(
     tester,
@@ -30,7 +32,13 @@ Future<void> openSearchResults(
     width: view.size?.width ?? 412,
     brightness: brightness,
     search: FakeSearch(results, searchKey),
-    overrides: resultsOverrides(FakePlay()),
+    overrides: [
+      ...resultsOverrides(FakePlay()),
+      if (filtered != null)
+        onlineFilteredSearchProvider.overrideWith2(
+          (k) => FakeSearch(filtered, k.search, k.filter),
+        ),
+    ],
   );
   h.container
       .read(testCapabilities.notifier)
@@ -47,6 +55,31 @@ SearchResults _oneKind({required bool grid}) => SearchResults(
   grid: grid,
 );
 
+const _ownFilter = 'Radio';
+
+/// Opens the source's own filter, the one view that draws every kind of card
+/// in one list or grid ("Tất cả" groups them by kind).
+Future<void> _openOwnFilter(
+  WidgetTester tester,
+  RowsView view,
+  Brightness brightness, {
+  required bool grid,
+}) async {
+  await openSearchResults(
+    tester,
+    view,
+    brightness,
+    const SearchResults(
+      sections: [],
+      filters: [PageFilter(title: _ownFilter, input: 'radio')],
+      rowsLoaded: 0,
+    ),
+    filtered: _oneKind(grid: grid),
+  );
+  await tester.tap(find.text(_ownFilter));
+  await tester.pumpAndSettle();
+}
+
 /// The one-kind answer drawn as rows: line 2 and 3 of every kind of card.
 Future<void> searchListStates(
   WidgetTester tester,
@@ -54,7 +87,7 @@ Future<void> searchListStates(
   Brightness brightness,
   RowsShots shot,
 ) async {
-  await openSearchResults(tester, view, brightness, _oneKind(grid: false));
+  await _openOwnFilter(tester, view, brightness, grid: false);
   final unknown = viL10n.libraryInfoUnknownArtist;
   await waitUntil(
     tester,
@@ -103,7 +136,7 @@ Future<void> searchGridStates(
   Brightness brightness,
   RowsShots shot,
 ) async {
-  await openSearchResults(tester, view, brightness, _oneKind(grid: true));
+  await _openOwnFilter(tester, view, brightness, grid: true);
   final unknown = viL10n.libraryInfoUnknownArtist;
   await waitUntil(
     tester,

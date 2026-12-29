@@ -6,25 +6,21 @@ import '../../../library/ui/collections/album_tile.dart'
     show albumCardMaxWidth, albumCardSpacing;
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_list_key.dart' show OnlineListKey;
-import '../../state/search/online_search_state.dart';
 import '../rows/online_card_open.dart' show PlayCard, onlineCardKey;
 import '../rows/online_card_lines.dart' show onlineCardFooterExtent;
 import '../rows/online_card_tile.dart';
 import '../rows/online_card_row.dart';
 
-/// The rows of a one-kind answer (one filter chosen): a card grid when its
-/// first page held no track, song rows otherwise. No title, no play bar.
-List<Widget> oneKindSlivers(
+/// The cards of one chip: a card grid ([grid]) or song rows. No title.
+List<Widget> cardListSlivers(
   BuildContext context,
-  SearchResults results, {
+  List<OnlineCard> cards, {
+  required bool grid,
   required OnlineListKey listKey,
   required PlayCard onPlay,
 }) {
-  final List<OnlineCard> cards = results.sections.isEmpty
-      ? const <OnlineCard>[]
-      : results.sections.first.cards;
   final scaler = MediaQuery.textScalerOf(context);
-  if (results.grid) {
+  if (grid) {
     final footer = onlineCardFooterExtent(scaler, cards);
     return [
       SliverPadding(

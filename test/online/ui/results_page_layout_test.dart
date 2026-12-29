@@ -1,18 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
-import 'package:hilody/src/online/state/search/online_search_controller.dart'
-    show onlineSourceSearchProvider;
 import 'package:hilody/src/online/state/search/online_search_state.dart';
-import 'package:hilody/src/online/state/see_all/see_all_ref.dart';
-import 'package:hilody/src/online/ui/search/online_locations.dart';
-import 'package:hilody/src/online/ui/see_all/online_see_all_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../packages/hilody_ui/test/support/finders.dart'
     show byIconButton;
-import 'online_ui_support.dart';
 import 'results_test_support.dart';
 
 import 'results_page_support.dart';
@@ -44,47 +38,14 @@ void main() {
     await openResults(tester, shelf, width: 1280);
     expect(byIconButton('Cuộn lùi'), findsNothing);
     expect(byIconButton('Cuộn tới'), findsNothing);
-    expect(byIconButton('Xem tất cả'), findsOneWidget);
+    expect(byIconButton('Chỉ playlist'), findsOneWidget);
   });
 
   testWidgets('a mobile search shelf has no arrows, only ›', (tester) async {
     await openResults(tester, resultsOf());
     expect(byIconButton('Cuộn tới'), findsNothing);
-    expect(byIconButton('Xem tất cả'), findsOneWidget);
+    expect(byIconButton('Chỉ album'), findsOneWidget);
   });
-
-  testWidgets('a shelf › opens its loaded cards in a Xem tất cả page', (
-    tester,
-  ) async {
-    await openResults(tester, resultsOf());
-    await tester.tap(byIconButton('Xem tất cả'));
-    await tester.pumpAndSettle();
-    expect(find.text('Hết danh sách'), findsOneWidget);
-    expect(find.text("Today's Top Hits"), findsOneWidget);
-    expect(find.text('After Hours'), findsOneWidget);
-    expect(find.text('Dua Lipa'), findsOneWidget);
-  });
-
-  testWidgets(
-    'a search see-all link with no live search starts none and leaves',
-    (tester) async {
-      final h = await pumpOnline(
-        tester,
-        location: OnlineLocations.seeAll(
-          sourceId,
-          const SearchSeeAll(resultsQuery, 2),
-        ),
-        overrides: resultsOverrides(FakePlay()),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
-        h.container.exists(onlineSourceSearchProvider(searchKey)),
-        isFalse,
-      );
-      expect(find.byType(OnlineSeeAllPage), findsNothing);
-    },
-  );
 
   testWidgets('mobile content uses the whole width', (tester) async {
     await openResults(tester, resultsOf());

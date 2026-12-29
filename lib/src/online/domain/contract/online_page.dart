@@ -6,11 +6,13 @@ import 'script_call.dart';
 enum SectionLayout { top, list, shelf }
 
 /// A filter the plugin offers; [input] is handed back to `search` as given.
+/// [kind]: the one kind of card it returns, when the plugin says so.
 class PageFilter {
-  const PageFilter({required this.title, required this.input});
+  const PageFilter({required this.title, required this.input, this.kind});
 
   final String title;
   final String input;
+  final OnlineCardKind? kind;
 }
 
 class PageSection {

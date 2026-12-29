@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/data/contract/page_reader.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 
@@ -214,6 +215,26 @@ void main() {
       ],
     });
     expect(many.page.filters, hasLength(20));
+  });
+
+  test('a filter kind is read; an unknown one is dropped, not the filter', () {
+    final r = read({
+      'items': [c(1)],
+      'filters': [
+        {'title': 'a', 'input': 'a', 'kind': 'artist'},
+        {'title': 'b', 'input': 'b', 'kind': 'radio'},
+        {'title': 'c', 'input': 'c', 'kind': 7},
+        {'title': 'd', 'input': 'd'},
+      ],
+    });
+    expect(r.page.filters.map((f) => f.input), ['a', 'b', 'c', 'd']);
+    expect(r.page.filters.map((f) => f.kind), [
+      OnlineCardKind.artist,
+      null,
+      null,
+      null,
+    ]);
+    expect(r.notes, ['filter #2: unknown kind', 'filter #3: unknown kind']);
   });
 
   test('next: loop, empty and oversize read as none', () {

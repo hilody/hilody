@@ -1,6 +1,7 @@
 import '../../domain/contract/contract_limits.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
+import '../../domain/results/result_kind.dart' as results;
 import 'online_search_state.dart';
 
 const maxSearchPages = 50;
@@ -17,9 +18,7 @@ List<PageFilter> _filtersOf(OnlinePage page) => [
 ].take(maxFilters).toList();
 
 /// The state after the first page: empty sections dropped. The last `list`
-/// section is the one later pages extend; with none, `next` is ignored. A
-/// paging section that a filter shows in full (its `moreFilter` is a filter
-/// input) is cut on screen, so it does not page.
+/// section is the one later pages extend; with none, `next` is ignored.
 ///
 /// With [oneKind] (the answer of one filter) every section, shelves too, is
 /// flattened into one untitled list without repeated cards.
@@ -32,14 +31,13 @@ SearchResults firstResults(OnlinePage page, {bool oneKind = false}) {
   if (oneKind) return _oneKindResults(sections, page, filters);
   final paging = sections.lastIndexWhere((s) => s.layout == SectionLayout.list);
   final rows = _rows(sections);
-  final cut =
-      paging >= 0 && filters.any((f) => f.input == sections[paging].moreFilter);
   return SearchResults(
     sections: sections,
     pagingSection: paging < 0 ? null : paging,
-    next: paging < 0 || cut || rows >= maxSearchRows ? null : page.next,
+    next: paging < 0 || rows >= maxSearchRows ? null : page.next,
     rowsLoaded: rows,
     filters: filters,
+    kindFilters: results.kindFilters(page),
   );
 }
 
@@ -84,6 +82,7 @@ SearchResults mergePage(SearchResults current, OnlinePage page) {
       pagesLoaded: current.pagesLoaded,
       rowsLoaded: current.rowsLoaded,
       filters: current.filters,
+      kindFilters: current.kindFilters,
     );
   }
   final seen = <(OnlineCardKind, String)>{
@@ -117,6 +116,7 @@ SearchResults mergePage(SearchResults current, OnlinePage page) {
     pagesLoaded: pages,
     rowsLoaded: rows,
     filters: current.filters,
+    kindFilters: current.kindFilters,
     oneKind: current.oneKind,
     grid: current.grid,
   );

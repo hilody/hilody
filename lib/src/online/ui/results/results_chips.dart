@@ -4,11 +4,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
-import '../../domain/contract/online_page.dart';
+import '../../domain/results/result_kind.dart';
+import '../../state/search/online_search_state.dart';
+import 'result_chip.dart';
 
-/// The plugin's filter chips under the "Kết quả cho" heading. The first chip
-/// ("Tất cả") is the unfiltered answer; [chip] is the chosen filter input,
-/// null for that first chip. Choosing one calls [onChip] with its input.
+/// The app's name of a kind, on its chip and over its part of "Tất cả".
+String resultKindTitle(AppLocalizations l10n, ResultKind kind) =>
+    switch (kind) {
+      ResultKind.songs => l10n.libraryTabSongs,
+      ResultKind.albums => l10n.libraryTabAlbums,
+      ResultKind.artists => l10n.libraryTabArtists,
+      ResultKind.playlists => l10n.navPlaylists,
+    };
+
+/// The chips under the "Kết quả cho" heading: "Tất cả", the kinds under the
+/// app's names, then the source's own filters under its names. [chip] is the
+/// chosen one, null for "Tất cả". Choosing one calls [onChip].
 ///
 /// One line that starts at the heading's left edge and scrolls sideways when
 /// the chips do not fit (the gutter is its scroll padding, so on a phone the
@@ -16,16 +27,17 @@ import '../../domain/contract/online_page.dart';
 class ResultsChips extends StatefulWidget {
   const ResultsChips({
     super.key,
-    required this.filters,
+    required this.results,
     required this.chip,
     required this.sourceName,
     required this.onChip,
   });
 
-  final List<PageFilter> filters;
-  final String? chip;
+  /// The unfiltered answer the chips are read from.
+  final SearchResults results;
+  final ResultChip? chip;
   final String sourceName;
-  final ValueChanged<String?> onChip;
+  final ValueChanged<ResultChip?> onChip;
 
   @override
   State<ResultsChips> createState() => _ResultsChipsState();
@@ -72,19 +84,27 @@ class _ResultsChipsState extends State<ResultsChips> {
     final gap = FormFactor.of(context) == FormFactor.desktop
         ? KSpace.x1 + 2
         : KSpace.x2;
-    Widget chip(String? input, String title) {
-      final selected = widget.chip == input;
+    Widget chip(ResultChip? value, String title) {
+      final selected = widget.chip == value;
       return KChip(
         key: selected ? _chosen : null,
         selected: selected,
         label: Text(title),
-        onTap: () => widget.onChip(input),
+        onTap: () => widget.onChip(value),
       );
     }
 
     final chips = [
       chip(null, l10n.onlineFilterAll),
-      for (final f in widget.filters) chip(f.input, f.title),
+      for (final c in resultChips(widget.results))
+        chip(
+          c,
+          c.kind == null
+              ? widget.results.filters
+                    .firstWhere((f) => f.input == c.input)
+                    .title
+              : resultKindTitle(l10n, c.kind!),
+        ),
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: KSpace.x3),

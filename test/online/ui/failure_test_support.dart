@@ -45,6 +45,14 @@ Future<(OnlineHarness, FakeSearch)> openResults(
     configMissing: missing,
     overrides: resultsOverrides(FakePlay()),
   );
+  // A plugin that is gone has already left the page.
+  if (view case SearchResults(paging: PagingFailed(:final failure))
+      when failure.kind != OnlineFailureKind.pluginMissing) {
+    await tester.tap(find.text('Bài hát').first);
+    // Not pumpAndSettle: the countdown of a 429 never settles.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
   return (h, search);
 }
 
@@ -62,9 +70,11 @@ PagingFailed pagingFailed(
   List<String> fields = const [],
 }) => PagingFailed(OnlineFailure(kind, fieldTitles: fields), retryAt, span);
 
-/// Rows are on the page and one page after them failed.
+/// Rows are on the page and one page after them failed. "Tất cả" never pages,
+/// so [openResults] shows such a view on its songs chip.
 SearchResults resultsWithFailedPage(PagingFailed paging) =>
-    resultsOf(next: 'p2', paging: paging);
+    // Enough rows that the strip on top and the footer are never both in view.
+    resultsOf(rows: 10, next: 'p2', paging: paging);
 
 /// The ⧉ action of a needs-config strip, by its screen-reader name.
 Finder get pluginSettings => find.bySemanticsLabel('Mở cài đặt plugin');

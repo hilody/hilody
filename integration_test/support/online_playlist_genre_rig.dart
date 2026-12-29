@@ -114,6 +114,9 @@ Future<PgRig> openPgRig(
         (ref, id) => ref.watch(testConfigStatus),
       ),
       pluginRunnerProvider.overrideWithValue(script.runner),
+      // The real Free gate needs the plugin services; without them `search` is
+      // refused as locked and never runs.
+      onlineStreamingLocksProvider.overrideWithValue(() async => <String>{}),
       // No isolate: it needs the real event loop the widget binding owns.
       onlineBrowseClientProvider.overrideWith(
         (ref) => OnlineBrowseClient(
