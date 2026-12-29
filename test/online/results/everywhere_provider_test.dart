@@ -103,6 +103,7 @@ class World {
     List<String> albums = const [],
     this.libraryFails = false,
     this.albumsFail = false,
+    bool artistsFail = false,
     AsyncValue<List<SourceRowData>>? list,
   }) {
     for (final id in sources) {
@@ -141,7 +142,9 @@ class World {
                 ]),
         ),
         librarySearchArtistCardsProvider.overrideWith(
-          (ref, key) => Stream.value(const []),
+          (ref, key) => artistsFail
+              ? Stream.error(StateError('artists'))
+              : Stream.value(const []),
         ),
       ],
     );
@@ -486,6 +489,137 @@ void main() {
     );
     expect(w.status('a').retryAt, isNotNull);
     expect(w.status('a').span, const Duration(seconds: 30));
+    await w.end();
+  });
+
+  testWidgets('next pages are a round of their own, late ones last', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b']);
+    await w.open();
+    for (final id in ['a', 'b']) {
+      await w.answer(id, page(songs: ['1'], filters: ['track']));
+    }
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    for (final id in ['a', 'b']) {
+      await w.answer('$id/track', page(songs: ['1'], next: 'n'));
+    }
+    w.search.loadMore();
+    await w.wait();
+    await w.answer('b/track/n', page(songs: ['2'], next: 'm'));
+    expect(w.rows(), ['L1', 'a:1', 'b:1', '-', 'b:2', '-']);
+    // Not before this round has locked.
+    w.asked.clear();
+    w.search.loadMore(scrolled: true);
+    await w.wait();
+    expect(w.asked, isEmpty);
+    await w.answer('a/track/n', page(songs: ['2'], next: 'm'));
+    expect(w.rows(), ['L1', 'a:1', 'b:1', 'a:2', 'b:2']);
+
+    w.search.loadMore();
+    await w.wait();
+    await w.answer('b/track/m', page(songs: ['3']));
+    await w.wait(const Duration(seconds: 6));
+    await w.answer('a/track/m', page(songs: ['3']));
+    expect(w.rows().skip(5), ['b:3', 'a:3']);
+    await w.end();
+  });
+
+  testWidgets('a chip keeps the order "Tất cả" locked', (tester) async {
+    final w = World(tester, ['a', 'b'], library: [1, 2]);
+    await w.open();
+    await w.answer('b', page(songs: ['1']));
+    await w.wait(const Duration(seconds: 6));
+    await w.answer('a', page(songs: ['1']));
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    expect(w.rows(), ['L1', 'b:1', 'L2', 'a:1']);
+    await w.end();
+  });
+
+  testWidgets('which source answers first does not change the list', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b'], library: [1, 2]);
+    final answers = {
+      'a': page(songs: ['1', '2', '3']),
+      'b': page(songs: ['1']),
+    };
+    for (final (query, order) in [
+      ('first', ['a', 'b']),
+      ('second', ['b', 'a']),
+    ]) {
+      await w.open(query);
+      for (final id in order) {
+        await w.answer(id, answers[id]!);
+      }
+      expect(w.rows(), ['L1', 'a:1', 'b:1', 'L2', 'a:2', 'a:3']);
+      w.sub.close();
+    }
+    await w.end();
+  });
+
+  testWidgets('the mark follows the source when two use one id', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b']);
+    await w.open();
+    await w.answer('a', page(songs: ['x']));
+    await w.answer('b', page(songs: ['x']));
+    final rows = w.view.parts[ResultKind.songs]!.nonNulls.toList();
+    expect(
+      [for (final hit in rows) w.view.trackOf(hit)],
+      [const TrackId(1), null, null],
+    );
+    w.search.recordPlayed({
+      rows[1].key: const TrackId(7),
+      rows[2].key: const TrackId(8),
+    });
+    expect(
+      [for (final hit in rows) w.view.trackOf(hit)],
+      const [TrackId(1), TrackId(7), TrackId(8)],
+    );
+    await w.end();
+  });
+
+  testWidgets('of two failed sources a retry asks one', (tester) async {
+    final w = World(tester, ['a', 'b']);
+    await w.open();
+    await w.answer('a', failed);
+    await w.answer('b', failed);
+    w.search.retry(const PluginPlace('a'));
+    await w.wait();
+    expect(w.asked, ['q/a', 'q/b', 'q/a']);
+    expect(w.status('b').state, PlaceState.failed);
+    await w.end();
+  });
+
+  testWidgets('a retried library joins the end', (tester) async {
+    final w = World(tester, ['a'], libraryFails: true);
+    await w.open();
+    await w.answer('a', page(songs: ['1']));
+    w.libraryFails = false;
+    w.search.retry(const LibraryPlace());
+    await w.wait();
+    expect(w.view.places.first.state, PlaceState.done);
+    expect(w.rows(), ['a:1', 'L1']);
+    await w.end();
+  });
+
+  testWidgets('a failed read of artists is a failure', (tester) async {
+    final w = World(tester, [], artistsFail: true);
+    await w.open();
+    expect(w.view.places.single.state, PlaceState.failed);
+    await w.end();
+  });
+
+  testWidgets('the kinds some place has or may have', (tester) async {
+    final w = World(tester, ['a']);
+    await w.open();
+    expect(w.view.kinds, ResultKind.values.toSet());
+    await w.answer('a', page(songs: ['1'], filters: ['artist']));
+    expect(w.view.kinds, {ResultKind.songs, ResultKind.artists});
     await w.end();
   });
 
