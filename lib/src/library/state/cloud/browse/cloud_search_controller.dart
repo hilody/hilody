@@ -145,6 +145,41 @@ base class CloudSearchController extends Notifier<CloudSearchState> {
   FolderBrowseService get folderService =>
       ref.read(folderBrowseServiceProvider(kind));
 
+  /// Cancels what runs and leaves [state] as it is: for a search off screen,
+  /// which may not change it there.
+  @protected
+  void cancelRun() => _cancelPendingAndInFlight();
+
+  /// Asks again for the next page that [cancelRun] cut off.
+  @protected
+  Future<void> restartPage() {
+    switch (state) {
+      case CloudSearchLibraryResults(
+        :final query,
+        :final result,
+        loadingMoreSongs: true,
+      ):
+        state = CloudSearchLibraryResults(query: query, result: result);
+      case CloudSearchFolderResults(
+        :final query,
+        :final folders,
+        :final files,
+        :final nextPageToken,
+        loadingMore: true,
+      ):
+        state = CloudSearchFolderResults(
+          query: query,
+          folders: folders,
+          files: files,
+          isLocalFilter: false,
+          nextPageToken: nextPageToken,
+        );
+      case _:
+        return Future.value();
+    }
+    return loadMore();
+  }
+
   @override
   CloudSearchState build() {
     _disposed = false;

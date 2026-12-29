@@ -6,6 +6,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import '../../../extension/state/extension_providers.dart';
 import '../../../library/data/cloud/browse/folder_browse_service.dart';
 import '../../../library/data/cloud/browse/library_browse_service.dart';
+import '../../../library/state/cloud/browse/cloud_browse_lookup.dart';
 import '../../../library/state/cloud/browse/cloud_browse_services.dart';
 import '../../../library/state/cloud/browse/cloud_search_controller.dart';
 import '../../../library/state/cloud/cloud_accounts_providers.dart';
@@ -17,7 +18,8 @@ typedef CloudAccountSearchKey = ({String kind, String uid, String query});
 /// the Cloud page on a runner and services of this account, without the
 /// debounce: the query was sent. A source of folders that cannot search its
 /// server is searched on the device and asks it nothing. Results are kept 5
-/// minutes.
+/// minutes. Off screen the run under way is cancelled, and asked again on
+/// return; so is a refused sign-in that was renewed meanwhile.
 ///
 // Here and not under `library/`: it keeps results with [SearchLifecycle].
 final class CloudAccountSearch extends CloudSearchController {
@@ -65,20 +67,48 @@ final class CloudAccountSearch extends CloudSearchController {
     final life = SearchLifecycle(() => ref.keepAlive());
     ref
       ..onDispose(life.dispose)
-      ..onCancel(life.cancelled)
-      ..onResume(life.resumed);
+      ..onCancel(() {
+        life.cancelled();
+        if (life.interrupted != SearchLoad.none) cancelRun();
+      })
+      ..onResume(() => _resume(life));
     super.build();
     // A failure or a spinner is never kept.
     listenSelf((_, next) {
+      life.inFlight = switch (next) {
+        CloudSearchLoading() => SearchLoad.first,
+        CloudSearchLibraryResults(loadingMoreSongs: true) ||
+        CloudSearchFolderResults(loadingMore: true) => SearchLoad.next,
+        _ => SearchLoad.none,
+      };
       next is CloudSearchLibraryResults || next is CloudSearchFolderResults
           ? life.hold()
           : life.release();
     });
     if (_uid == null) return const CloudSearchIdle();
+    life.inFlight = SearchLoad.first;
     scheduleMicrotask(() {
-      if (ref.mounted) unawaited(refresh(key.query));
+      // Left before it started: [_resume] starts it.
+      if (ref.mounted && life.visible) unawaited(refresh(key.query));
     });
     return CloudSearchLoading(key.query);
+  }
+
+  void _resume(SearchLifecycle life) {
+    final load = life.resumed();
+    scheduleMicrotask(() {
+      if (!ref.mounted) return;
+      if (!life.visible) return life.keepInterrupted(load);
+      if (load == SearchLoad.first) unawaited(refresh(key.query));
+      if (load == SearchLoad.next) unawaited(restartPage());
+      if (state
+          case CloudSearchFailure(
+            error: SourceError(kind: SourceErrorKind.authFailed),
+          )
+          when !ref.read(cloudBrowseAuthProvider).isNeedsLogin(key.uid)) {
+        unawaited(refresh(key.query));
+      }
+    });
   }
 }
 

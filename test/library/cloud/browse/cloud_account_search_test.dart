@@ -8,6 +8,7 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_account_prefs.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_browse_services.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.dart';
 import 'package:hilody/src/library/state/cloud/browse/folder_session_entries.dart';
 import 'package:hilody/src/library/state/cloud/browse/viewed_cloud_account.dart';
@@ -281,6 +282,67 @@ void main() {
     sub.close();
     await pumpEventQueue();
     expect(token!.isCancelled, isTrue);
+  });
+
+  test('a sign-in renewed while away is asked again on return', () async {
+    final needsLogin = <String>{};
+    var asks = 0;
+    final container = containerOf(
+      needsLogin: needsLogin,
+      adapters: {
+        'a': FakeCloudBrowse(
+          onLibrarySearch: (_, _, _) async => ++asks == 1
+              ? const Err(SourceError(SourceErrorKind.authFailed))
+              : libraryAnswer('a', ['1']),
+        ),
+      },
+    );
+    final sub = await search(container, _key('a'));
+    expect(sub.read(), isA<CloudSearchFailure>());
+
+    // Back without having signed in: nothing is asked.
+    sub.pause();
+    await pumpEventQueue();
+    sub.resume();
+    await pumpEventQueue();
+    expect(sub.read(), isA<CloudSearchFailure>());
+
+    sub.pause();
+    await pumpEventQueue();
+    needsLogin.clear();
+    sub.resume();
+    await pumpEventQueue();
+    expect(_songs(sub.read()), ['1']);
+    expect(asks, 2);
+  });
+
+  test('songs of a folder listed on the Cloud page are found by the search of '
+      'its account', () async {
+    final sourceId = await addSource(db, kind: 'webdav', uid: 'f', name: 'F');
+    await addMount(db, sourceId, root: 'https://f.example/music');
+    await db
+        .into(db.tracks)
+        .insert(
+          TracksCompanion.insert(
+            uid: 'quen',
+            sourceId: sourceId,
+            locator: 'Pop/Quen.mp3',
+            relPath: 'Pop/Quen.mp3',
+            title: 'Quen',
+            titleSearch: const Value('quen'),
+            inLibrary: const Value(0),
+            addedAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final container = containerOf(
+      accounts: [cloudAccount('f', 'webdav')],
+      adapters: {'f': FakeCloudBrowse()},
+    );
+    container.read(folderListedProvider).add(('f', 'Pop'));
+
+    final sub = await search(container, _key('f', 'webdav'));
+    expect(_songs(sub.read()), ['Pop/Quen.mp3']);
   });
 
   test('a locked source is not asked', () async {
