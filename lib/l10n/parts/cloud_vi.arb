@@ -57,7 +57,14 @@
   "cloudVia": "Đã trong Thư viện (từ {name})",
   "cloudAll": "Đã trong Thư viện (cả tài khoản)",
   "cloudFolderAdded": "Đã thêm “{name}” vào Thư viện · đang liệt kê tệp",
-  "cloudSkipped": "Chưa thêm thư mục nào vào Thư viện · vẫn duyệt được ở trang WebDAV",
+  "cloudSkipped": "Chưa thêm thư mục nào vào Thư viện · vẫn duyệt được ở trang {kind}",
+  "@cloudSkipped": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
   "cloudHint": "Áp dụng cho mọi tài khoản WebDAV. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.",
   "cloudMobile": "Dùng dữ liệu di động",
   "cloudMobileHint": "Khi tắt, đọc tag và quét lại toàn bộ tự động chờ Wi-Fi.",

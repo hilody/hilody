@@ -16953,8 +16953,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get cloudSkipped =>
-      'No folders added to the library · browse them on the WebDAV page';
+  String cloudSkipped(String kind) {
+    return 'No folders added to the library · browse them on the $kind page';
+  }
 
   @override
   String get cloudHint =>

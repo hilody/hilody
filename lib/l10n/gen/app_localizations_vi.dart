@@ -15658,8 +15658,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get cloudSkipped =>
-      'Chưa thêm thư mục nào vào Thư viện · vẫn duyệt được ở trang WebDAV';
+  String cloudSkipped(String kind) {
+    return 'Chưa thêm thư mục nào vào Thư viện · vẫn duyệt được ở trang $kind';
+  }
 
   @override
   String get cloudHint =>

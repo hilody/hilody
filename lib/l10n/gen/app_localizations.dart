@@ -23533,8 +23533,8 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSkipped.
   ///
   /// In en, this message translates to:
-  /// **'No folders added to the library · browse them on the WebDAV page'**
-  String get cloudSkipped;
+  /// **'No folders added to the library · browse them on the {kind} page'**
+  String cloudSkipped(String kind);
 
   /// No description provided for @cloudHint.
   ///

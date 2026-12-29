@@ -12987,7 +12987,14 @@
   "cloudVia": "Already in library (via {name})",
   "cloudAll": "Already in library (whole account)",
   "cloudFolderAdded": "Added “{name}” to library · listing files",
-  "cloudSkipped": "No folders added to the library · browse them on the WebDAV page",
+  "cloudSkipped": "No folders added to the library · browse them on the {kind} page",
+  "@cloudSkipped": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
   "cloudHint": "Applies to all WebDAV accounts. Add and edit accounts under Online › Cloud.",
   "cloudMobile": "Use mobile data",
   "cloudMobileHint": "When off, tag reading and automatic rescans wait for Wi-Fi.",
