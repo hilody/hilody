@@ -10,11 +10,29 @@ import '../../../library/state/library_search_provider.dart';
 import '../../../library/domain/browse/song_scope.dart';
 import '../../../library/state/browse/song_list_providers.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../library/ui/collections/album_tile.dart' show AlbumCard;
+import '../../../library/ui/collections/artist_tile.dart' show ArtistCard;
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../../library/ui/songs/song_tile.dart';
+import '../../../online/domain/link/link_text.dart';
+import '../../../online/domain/results/search_place.dart';
+import '../../../online/state/results/search_place_setting.dart';
+import '../../../online/state/search/online_search_controller.dart';
+import '../../../online/state/search/online_search_state.dart' as online;
+import '../../../online/state/source/playing_sources_provider.dart';
 import '../../../online/ui/online_root/recent_search_list.dart';
+import '../../../online/ui/results/ask_row.dart';
+import '../../../online/ui/results/result_chip.dart';
+import '../../../online/ui/results/results_chips.dart';
+import '../../../online/ui/results/search_place_button.dart';
+import '../../../online/ui/results/search_place_sheet.dart';
+import '../../../online/ui/rows/online_card_row.dart';
+import '../../../online/ui/rows/online_card_tile.dart';
+import '../../../online/ui/rows/online_top_result_card.dart';
 import '../../../online/ui/rows/query_row.dart';
 import '../../../online/ui/search/online_search_header.dart';
+import '../../../online/ui/search/open_results.dart';
+import '../../../online/ui/search/results_body.dart';
 import '../state/search_focus.dart';
 import 'search_history_record.dart';
 import 'search_results_slivers.dart';
@@ -24,6 +42,10 @@ const _debounceDelay = Duration(milliseconds: 150);
 
 /// The search screen: field, filter chips and results. Nothing typed shows the
 /// recent searches; while a new query is read the old body stays.
+///
+/// With a source that can play installed, the field ends in the button of the
+/// place searched. The library is searched as the user types; a source only
+/// gets a text that was sent ([_sent]).
 class LocalSearchView extends ConsumerStatefulWidget {
   const LocalSearchView({super.key});
 
@@ -52,6 +74,17 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
   String _shown = '';
   SearchKind _kind = SearchKind.all;
 
+  /// The place the fields above and below belong to.
+  SearchPlace? _place;
+
+  /// The text sent to the source, empty once the field differs from it.
+  String _sent = '';
+
+  /// The chosen chip of the source's results; null = "Tất cả".
+  ResultChip? _chip;
+
+  bool get _atSource => ref.read(activeSearchPlaceProvider) is PluginPlace;
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -62,9 +95,30 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     super.dispose();
   }
 
+  /// Starts over in [place]: nothing of the old one stays on screen.
+  void _enter(SearchPlace place) {
+    if (place == _place) return;
+    _place = place;
+    _debounce?.cancel();
+    _sent = '';
+    _chip = null;
+    _shown = '';
+    _kind = SearchKind.all;
+    _query = place is PluginPlace ? '' : _text.text.trim();
+  }
+
+  /// The field holds [text] now: an answer for another text gives way.
+  void _leaveSent(String text) {
+    if (text.trim() == _sent) return;
+    _sent = '';
+    _chip = null;
+  }
+
   void _changed(String text) {
     _debounce?.cancel();
-    if (text.trim().isEmpty) {
+    if (_atSource) {
+      setState(() => _leaveSent(text));
+    } else if (text.trim().isEmpty) {
       _apply('');
     } else {
       _debounce = Timer(_debounceDelay, () => _apply(text));
@@ -103,6 +157,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     // Drops the query still being read: its results are not for this text.
     _apply('');
     _setText(q);
+    _leaveSent(q);
     _field.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _announceFill();
@@ -110,8 +165,46 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
   }
 
   void _submit(String q) {
+    final place = ref.read(activeSearchPlaceProvider);
+    if (place is! PluginPlace) {
+      recordSearch(ref, q);
+      _apply(q);
+      return;
+    }
+    // A pasted link is not a search: its own page, and never kept.
+    if (isPastedLinkText(q)) {
+      unawaited(openResults(context, ref, place.installId, q));
+      return;
+    }
     recordSearch(ref, q);
-    _apply(q);
+    final query = q.trim();
+    // Sent again: a failed search tries again (one that answered is kept).
+    // While `_sent` holds, the page watches that search.
+    if (query == _sent) {
+      final key = (installId: place.installId, query: query);
+      ref.read(onlineSourceSearchProvider(key).notifier).retry();
+    }
+    setState(() {
+      if (query != _sent) _chip = null;
+      _sent = query;
+    });
+  }
+
+  Future<void> _choosePlace() async {
+    _field.unfocus();
+    final place = await showSearchPlaceSheet(context);
+    if (!mounted || place == null) return;
+    chooseSearchPlace(ref, place);
+    setState(() {
+      _enter(place);
+      _chip = null;
+    });
+    if (_text.text.trim().isEmpty) return;
+    if (place is PluginPlace) {
+      _submit(_text.text);
+    } else {
+      _apply(_text.text);
+    }
   }
 
   void _openRecent(String q) {
@@ -145,11 +238,32 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     }
   }
 
-  static Widget? _rowOf(FocusNode node) =>
-      node.context?.findAncestorWidgetOfExactType<QueryRow>() ??
-      node.context?.findAncestorWidgetOfExactType<SongTile>();
+  /// The row or card [node] belongs to.
+  static Widget? _rowOf(FocusNode node) {
+    Widget? row;
+    node.context?.visitAncestorElements((e) {
+      final widget = e.widget;
+      if (widget is QueryRow ||
+          widget is SongTile ||
+          widget is AlbumCard ||
+          widget is ArtistCard ||
+          widget is AskRow ||
+          widget is OnlineCardRow ||
+          widget is OnlineCardTile ||
+          widget is OnlineTopResultCard) {
+        row = widget;
+      }
+      return row == null;
+    });
+    return row;
+  }
 
-  List<FocusNode> get _rowNodes => rowFocusNodes(_rows, _rowOf);
+  /// Top to bottom, and left to right along a line of cards.
+  List<FocusNode> get _rowNodes => rowFocusNodes(_rows, _rowOf)
+    ..sort((a, b) {
+      final top = a.rect.top.compareTo(b.rect.top);
+      return top != 0 ? top : a.rect.left.compareTo(b.rect.left);
+    });
 
   void _focusRow(FocusNode node, {bool up = false}) {
     node.requestFocus();
@@ -180,7 +294,9 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     return first != null;
   }
 
-  /// ↑ ↓ on a song row (a history row handles its own).
+  /// ↑ ↓ on a result (a history row handles its own). Song rows are stepped
+  /// one by one, past their buttons; from the top of the results ↑ goes back
+  /// to the field.
   KeyEventResult _onRowKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final up = event.logicalKey == LogicalKeyboardKey.arrowUp;
@@ -189,14 +305,23 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     }
     final focus = FocusManager.instance.primaryFocus;
     final row = focus == null ? null : _rowOf(focus);
-    if (row is! SongTile) return KeyEventResult.ignored;
-    if (up && row.index == 0) {
+    if (row == null || row is QueryRow) return KeyEventResult.ignored;
+    final rows = _rowNodes;
+    final at = rows.indexWhere((n) => _rowOf(n) == row);
+    if (at < 0) return KeyEventResult.ignored;
+    bool isLine(Widget? w) => w is SongTile || w is OnlineCardRow;
+    // A list builds rows above the focused one, so nothing built above means
+    // the top. A song row knows its place.
+    final atTop = row is SongTile
+        ? row.index == 0
+        : rows[at].rect.top <= rows.first.rect.top;
+    if (up && atTop) {
       _field.requestFocus();
       return KeyEventResult.handled;
     }
-    final rows = _rowNodes;
-    final next = rows.indexWhere((n) => _rowOf(n) == row) + (up ? -1 : 1);
-    if (next >= 0 && next < rows.length) {
+    if (!isLine(row)) return KeyEventResult.ignored;
+    final next = at + (up ? -1 : 1);
+    if (next >= 0 && next < rows.length && isLine(_rowOf(rows[next]))) {
       _focusRow(rows[next], up: up);
     } else {
       // Past the last song: the shelves.
@@ -219,6 +344,20 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       WidgetsBinding.instance.ensureVisualUpdate();
     });
 
+    final place = ref.watch(activeSearchPlaceProvider);
+    _enter(place);
+    final sources = ref.watch(playingSourcesProvider).value ?? const [];
+    final source = place is PluginPlace
+        ? sources.where((s) => s.installId == place.installId).firstOrNull
+        : null;
+    final text = _text.text.trim();
+    final searchKey = source == null || text.isEmpty || text != _sent
+        ? null
+        : (installId: source.installId, query: text);
+    final unfiltered = searchKey == null
+        ? null
+        : ref.watch(onlineSourceSearchProvider(searchKey));
+
     final fresh = _query.isEmpty
         ? null
         : ref.watch(librarySearchSongsProvider(_query));
@@ -229,7 +368,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       _shown = _query;
       _kind = SearchKind.all;
     }
-    final results = _shown.isEmpty
+    final results = source != null || _shown.isEmpty
         ? null
         : SearchResults.watch(ref, query: _shown, kind: _kind);
     if (results != null) _kind = results.kind;
@@ -240,8 +379,31 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         ref.watch(songCountProvider(const SongScope.all())).value == 0;
 
     final Widget body;
-    if (results == null) {
-      body = emptyLibrary
+    if (source != null && searchKey != null) {
+      body = ResultsBody(
+        key: ValueKey(searchKey),
+        searchKey: searchKey,
+        sourceName: source.name,
+        chip: _chip,
+        onChip: _chooseChip,
+        controller: _scroll,
+        onSearchScreen: true,
+      );
+    } else if (source != null && text.isNotEmpty) {
+      body = Align(
+        alignment: Alignment.topCenter,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          padding: EdgeInsets.all(desktop ? gutter : KSpace.x4),
+          child: AskRow(
+            query: text,
+            sourceName: source.name,
+            onTap: () => _submit(_text.text),
+          ),
+        ),
+      );
+    } else if (results == null) {
+      body = emptyLibrary && source == null
           ? KEmpty(
               aboveDock: true,
               icon: KIcons.search,
@@ -305,9 +467,27 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                 onEditingComplete: desktop ? _text.clearComposing : null,
                 onEscapeWhenEmpty: _leave,
                 onArrowDown: _focusFirstRow,
+                trailing: sources.isEmpty
+                    ? null
+                    : SearchPlaceButton(
+                        place: place,
+                        name: source?.name ?? l10n.navLibrary,
+                        onPressed: _choosePlace,
+                      ),
               ),
             ),
             ?results?.chips(context, onKind: _choose),
+            if (source != null && unfiltered is online.SearchResults)
+              Padding(
+                padding: const EdgeInsets.only(top: KSpace.x2),
+                child: ResultsChips(
+                  results: unfiltered,
+                  chip: _chip,
+                  sourceName: source.name,
+                  onChip: _chooseChip,
+                  allKinds: true,
+                ),
+              ),
             Expanded(
               // Before a page or a menu opens: the route gives the focus back
               // on return, and it must not be the field (no keyboard).
@@ -324,6 +504,11 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         ),
       ),
     );
+  }
+
+  void _chooseChip(ResultChip? chip) {
+    _field.unfocus();
+    setState(() => _chip = chip);
   }
 
   void _choose(SearchKind kind) {

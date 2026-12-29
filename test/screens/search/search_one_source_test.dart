@@ -1,0 +1,201 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/ui/detail/detail_page.dart';
+import 'package:hilody/src/online/ui/results/ask_row.dart';
+import 'package:hilody/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../settings/ai/ai_skills_host.dart' show loadAppFont;
+import 'search_source_support.dart';
+import 'search_test_support.dart';
+
+const _typed = 'ed sheeran perfect x';
+
+Future<void> _enter(SearchHost h) async {
+  // Mobile drops the focus after a send.
+  await h.tester.showKeyboard(h.field);
+  await h.tester.testTextInput.receiveAction(TextInputAction.search);
+  await h.tester.pumpAndSettle();
+}
+
+KChip _chip(WidgetTester t, String label) =>
+    t.widget<KChip>(find.widgetWithText(KChip, label));
+
+void main() {
+  setUpAll(loadAppFont);
+
+  testWidgets('typing sends nothing; Enter sends once', (tester) async {
+    final (h, runner) = await pumpSourceSearch(tester);
+    for (var i = 1; i <= _typed.length; i++) {
+      await h.type(_typed.substring(0, i));
+    }
+    expect(runner.calls, isEmpty);
+    expect(find.text('Tìm “$_typed” trên YouTube'), findsOneWidget);
+    expect(h.search.calls, isEmpty);
+
+    await _enter(h);
+    expect(runner.callsOf(youtube, 'search'), 1);
+    expect(find.text('Shivers 0'), findsOneWidget);
+    expect(find.byType(AskRow), findsNothing);
+    expect(h.history, [_typed]);
+    // No heading of the results page here.
+    expect(find.textContaining('Kết quả cho'), findsNothing);
+
+    // Another text: the old results give way, and nothing is sent.
+    await h.type('$_typed y');
+    expect(find.byType(AskRow), findsOneWidget);
+    expect(find.text('Shivers 0'), findsNothing);
+    await h.type(_typed);
+    expect(find.byType(AskRow), findsOneWidget);
+    expect(runner.calls, hasLength(1));
+
+    // The row sends too.
+    await h.type('galway girl');
+    await tester.tap(find.byType(AskRow));
+    await tester.pumpAndSettle();
+    expect(runner.callsOf(youtube, 'search'), 2);
+    await h.end();
+  });
+
+  testWidgets('a recent search is sent at once', (tester) async {
+    final (h, runner) = await pumpSourceSearch(tester, songs: 0);
+    await h.type('shivers');
+    await _enter(h);
+    await h.type('');
+    await tester.tap(find.text('shivers'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnlineCardRow), findsWidgets);
+    expect(runner.calls, hasLength(1));
+    await h.end();
+  });
+
+  testWidgets('kinds the source lacks are dimmed; a chip keeps what was seen', (
+    tester,
+  ) async {
+    final (h, runner) = await pumpSourceSearch(tester);
+    await h.type('divide');
+    await _enter(h);
+    expect(_chip(tester, 'Bài hát').enabled, isTrue);
+    expect(_chip(tester, 'Album').enabled, isTrue);
+    expect(_chip(tester, 'Nghệ sĩ').enabled, isFalse);
+    expect(_chip(tester, 'Playlist').enabled, isFalse);
+
+    await tester.tap(find.widgetWithText(KChip, 'Album'));
+    await tester.pumpAndSettle();
+    expect((runner.calls.last.input! as Map)['filter'], 'albums');
+    expect(find.text('Divide 0'), findsOneWidget);
+    expect(find.text('Shivers 0'), findsNothing);
+    await h.end();
+  });
+
+  testWidgets('offline and nothing found point back to the places', (
+    tester,
+  ) async {
+    final (h, runner) = await pumpSourceSearch(
+      tester,
+      answer: const RunScriptError(RunErrorKind.network, 'm'),
+    );
+    await h.type('shivers');
+    await _enter(h);
+    expect(find.text('Không có mạng.'), findsOneWidget);
+    expect(find.text('Chọn Thư viện để tìm nhạc trong máy.'), findsOneWidget);
+
+    runner.answer(youtube, 'search', const RunOk('{"items": []}'));
+    // Enter on the same text tries the failed search again.
+    await _enter(h);
+    expect(find.text('Không tìm thấy “shivers” trên YouTube.'), findsOneWidget);
+    expect(
+      find.text('Thử từ khoá khác, hoặc chọn nơi tìm khác.'),
+      findsOneWidget,
+    );
+    await h.end();
+  });
+
+  testWidgets('Back from an album keeps the scroll, the chip and no keyboard', (
+    tester,
+  ) async {
+    final (h, runner) = await pumpSourceSearch(
+      tester,
+      answer: sourceAnswer(albums: 30),
+    );
+    await h.type('shivers');
+    await _enter(h);
+    await tester.tap(find.widgetWithText(KChip, 'Album'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('Divide 0'), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.text('Divide 0').hitTestable(), findsNothing);
+    final album = find.byType(OnlineCardTile).hitTestable().first;
+    final title = tester.widget<OnlineCardTile>(album).card.title;
+    final top = tester.getTopLeft(find.text(title)).dy;
+    final runs = runner.calls.length;
+
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnlineDetailPage), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(OnlineDetailPage), findsNothing);
+    expect(tester.getTopLeft(find.text(title)).dy, top);
+    expect(_chip(tester, 'Album').selected, isTrue);
+    expect(h.fieldFocus.hasFocus, isFalse);
+    expect(runner.calls.skip(runs).where((c) => c.script == 'search'), isEmpty);
+    await h.end();
+  });
+
+  testWidgets('a late answer never shows under another place', (tester) async {
+    final held = Completer<RunOutcome>();
+    final (h, runner) = await pumpSourceSearch(tester);
+    runner.on(youtube, 'search', (_, _) => held.future);
+    await h.type('song');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    // The grey frame of a search under way never settles.
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Nơi tìm: YouTube'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.widgetWithText(SelectionRow, 'Thư viện'));
+    await tester.pumpAndSettle();
+    held.complete(sourceAnswer());
+    await tester.pumpAndSettle();
+    expect(find.text('Song 1'), findsOneWidget);
+    expect(find.text('Shivers 0'), findsNothing);
+    await h.end();
+  });
+
+  testWidgets('desktop: ↓ reaches a source row or card, ↑ returns', (
+    tester,
+  ) async {
+    final (h, _) = await pumpSourceSearch(
+      tester,
+      width: 1280,
+      answer: sourceAnswer(rows: 30),
+    );
+    await h.type('shivers');
+    await _enter(h);
+    Future<void> key(LogicalKeyboardKey k) async {
+      await tester.sendKeyEvent(k);
+      await tester.pumpAndSettle();
+    }
+
+    String? row() => FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<OnlineCardRow>()
+        ?.card
+        .title;
+    await key(LogicalKeyboardKey.arrowDown);
+    expect(row(), 'Shivers 0');
+    await key(LogicalKeyboardKey.arrowDown);
+    expect(row(), 'Shivers 1');
+    await key(LogicalKeyboardKey.arrowUp);
+    await key(LogicalKeyboardKey.arrowUp);
+    expect(h.fieldFocus.hasFocus, isTrue);
+    await h.end();
+  });
+}
