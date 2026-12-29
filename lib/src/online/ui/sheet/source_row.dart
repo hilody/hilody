@@ -44,7 +44,13 @@ class SourceRow extends ConsumerWidget {
     final needs = missing == null || missing.isEmpty
         ? null
         : missing.first.title;
-    final line = _line(l10n, needs);
+    var line = _line(l10n, needs);
+    if (!row.playsMusic && !line.problem) {
+      line = (
+        text: [?line.text, l10n.onlineSourcesViewOnly].join(' · '),
+        problem: false,
+      );
+    }
     final locked = row.locked;
     return SelectionRow(
       key: ValueKey(row.installId),

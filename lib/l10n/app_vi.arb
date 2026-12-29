@@ -7774,6 +7774,7 @@
   "pluginsPkgFromLink": "Từ đường dẫn",
   "pluginsPkgConsentInstall": "Plugin tự chọn nơi gửi dữ liệu. Chỉ cài plugin bạn tin.",
   "pluginsPkgMetadataSends": "Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới dịch vụ của plugin. Tệp nhạc và danh sách nhạc ở lại trong máy.",
+  "pluginsPkgViewOnlySends": "Tên bài và nghệ sĩ được gửi tới các nguồn phát đã cài khi bạn phát.",
   "pluginsPkgFacts": "Dữ kiện tĩnh",
   "pluginsPkgFactsUpdate": "Dữ kiện tĩnh · so với bản đang cài",
   "pluginsPkgAskAi": "Hỏi AI về plugin này",
@@ -8210,6 +8211,7 @@
   "pluginsRemoveKeepSongInfo": "Thông tin đã điền và lưu vào bài",
   "pluginsPageConnection": "Kết nối",
   "pluginsPageAbilities": "Plugin này làm được",
+  "pluginsAbilityViewOnly": "Chỉ xem",
   "pluginsAbilitySearchMusic": "Tìm nhạc",
   "pluginsAbilityDiscover": "Trang khám phá",
   "pluginsAbilityRadio": "Radio",
@@ -12048,6 +12050,15 @@
   "onlineSourcesPin": "Ghim lên đầu",
   "onlineSourcesUnpin": "Bỏ ghim",
   "onlineSourcesLockedHint": "Cần Hilody Pro",
+  "onlineSourcesViewOnly": "chỉ xem",
+  "onlineSourcesFreeLineViewOnly": "Bản Free dùng {limit} nguồn nhạc, không tính nguồn chỉ xem. Pro không giới hạn.",
+  "@onlineSourcesFreeLineViewOnly": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "onlineSourcesFreeLine": "Bản Free dùng {limit} nguồn nhạc. Pro không giới hạn.",
   "@onlineSourcesFreeLine": {
     "placeholders": {

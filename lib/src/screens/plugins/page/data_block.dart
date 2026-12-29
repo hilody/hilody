@@ -35,11 +35,15 @@ class DataBlock extends ConsumerWidget {
     required this.installId,
     required this.kind,
     this.webPage,
+    this.viewOnly = false,
   });
 
   final String installId;
   final PluginKind? kind;
   final Uri? webPage;
+
+  /// A music source without `stream`.
+  final bool viewOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -113,7 +117,8 @@ class DataBlock extends ConsumerWidget {
               run: ref.read(pluginDataOpsProvider).clearSavedLyrics,
             ),
           ),
-        if (kind == PluginKind.streaming)
+        // A view-only source has no tracks to cache.
+        if (kind == PluginKind.streaming && !viewOnly)
           SoonRow(
             icon: KIcons.musicFile,
             title: Text(l10n.pluginsPageTrackCache),

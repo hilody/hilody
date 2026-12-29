@@ -207,6 +207,9 @@ extension PluginRowView on PluginRow {
     }
   }
 
+  /// A music source without `stream`: it has no song to keep.
+  bool get isViewOnly => pluginKind == PluginKind.streaming && !takesMusicSlot;
+
   /// The install source; null only for a row the CHECKs would have refused.
   PluginSource? get source => switch (originKind) {
     PluginOrigin.repo when repoUrl != null && repoSlug != null =>

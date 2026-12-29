@@ -92,6 +92,27 @@ void main() {
       .pluginsPageBrokenTitle;
 
   group('states', () {
+    testWidgets('a view-only source says so and takes no Free slot', (
+      tester,
+    ) async {
+      const charts = TestSource('id-charts', 'Charts', scripts: ['search']);
+      final env = await pumpSheet(
+        tester,
+        sources: [charts, audius, youtube],
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      expect(find.textContaining('· chỉ xem'), findsOneWidget);
+      expect(find.text('Pro'), findsNothing);
+      expect(
+        find.text(
+          'Bản Free dùng 2 nguồn nhạc, không tính nguồn chỉ xem. '
+          'Pro không giới hạn.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('Free with one source: in use, footer, no pin, N = 1', (
       tester,
     ) async {

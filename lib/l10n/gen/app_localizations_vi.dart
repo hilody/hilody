@@ -10516,6 +10516,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới dịch vụ của plugin. Tệp nhạc và danh sách nhạc ở lại trong máy.';
 
   @override
+  String get pluginsPkgViewOnlySends =>
+      'Tên bài và nghệ sĩ được gửi tới các nguồn phát đã cài khi bạn phát.';
+
+  @override
   String get pluginsPkgFacts => 'Dữ kiện tĩnh';
 
   @override
@@ -11000,6 +11004,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsPageAbilities => 'Plugin này làm được';
+
+  @override
+  String get pluginsAbilityViewOnly => 'Chỉ xem';
 
   @override
   String get pluginsAbilitySearchMusic => 'Tìm nhạc';
@@ -15031,6 +15038,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineSourcesLockedHint => 'Cần Hilody Pro';
+
+  @override
+  String get onlineSourcesViewOnly => 'chỉ xem';
+
+  @override
+  String onlineSourcesFreeLineViewOnly(int limit) {
+    return 'Bản Free dùng $limit nguồn nhạc, không tính nguồn chỉ xem. Pro không giới hạn.';
+  }
 
   @override
   String onlineSourcesFreeLine(int limit) {

@@ -393,6 +393,11 @@ the rule filters with the plugin row getter `takesMusicSlot`
 `SourceEntry.playsMusic`); a stored manifest that cannot be read still counts.
 The store knows an entry is view only from its `browse-only` feature.
 
+Screens for a view-only source: the sources sheet adds "view only" to its row
+and to the Free line; the plugin page says "View only" instead of "Search
+music", without radio or track cache; the install screen says song titles and
+artists are sent to the playing sources; removal does not say songs are kept.
+
 `remoteSourcesProvider` (`lib/src/plugins/state/remote_sources_provider.dart`,
 app-lifetime `Provider<RemoteSources>`) evaluates `stateOf(RemoteTrackInfo?)`
 (`available`, `removed`, `locked`) from `PluginRows.watchStreaming()`, Pro
