@@ -49,7 +49,9 @@ List<Widget> overviewSlivers(
     seeAllOnly: only,
   );
   return [
-    for (final top in overview.top) ...section(top),
+    // The app's own title, not the source's: it reads like the parts below.
+    for (final top in overview.top)
+      ...section(PageSection(layout: SectionLayout.top, cards: top.cards)),
     for (final MapEntry(key: kind, value: cards) in overview.parts.entries)
       ...() {
         final title = resultKindTitle(l10n, kind);

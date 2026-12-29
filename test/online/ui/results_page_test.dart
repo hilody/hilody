@@ -26,7 +26,13 @@ void main() {
     tester.view.physicalSize = const Size(412, 4000);
     await tester.pumpAndSettle();
     final order = [
-      for (final t in ['Top result', 'Bài hát', 'Album', 'Nghệ sĩ', 'Playlist'])
+      for (final t in [
+        'Kết quả hàng đầu',
+        'Bài hát',
+        'Album',
+        'Nghệ sĩ',
+        'Playlist',
+      ])
         // The chip of the same name comes first in the tree.
         tester.getTopLeft(find.text(t).last).dy,
     ];

@@ -269,7 +269,8 @@ void main() {
     final page = await _open(tester, _defaultView());
     await _tap(tester, 'Playlist');
     await _tap(tester, 'Tất cả');
-    expect(find.text('Top result'), findsOneWidget);
+    expect(find.text('Kết quả hàng đầu'), findsOneWidget);
+    expect(find.text('Top result'), findsNothing);
     expect(find.byType(OnlineCardRow), findsWidgets);
     expect((page.search.loads, page.search.retries), (0, 0));
     final filtered = page.fakes['playlists']!;
@@ -464,7 +465,7 @@ void main() {
     expect(find.byType(OnlineCardRow), findsNothing);
     // One-kind view: no section title.
     expect(find.text('Songs'), findsNothing);
-    expect(find.text('Top result'), findsNothing);
+    expect(find.text('Kết quả hàng đầu'), findsNothing);
   });
 
   testWidgets('chips stay while a chip loads, fails or has no result', (
@@ -672,7 +673,7 @@ void main() {
     final chipLeft = tester.getTopLeft(
       find.ancestor(of: find.text('Tất cả'), matching: find.byType(KChip)),
     );
-    expect(chipLeft.dx, tester.getTopLeft(find.textContaining('Kết quả')).dx);
+    expect(chipLeft.dx, tester.getTopLeft(find.textContaining('Kết quả cho')).dx);
   });
 
   testWidgets('choosing an off-screen chip reveals it and keeps the page '
