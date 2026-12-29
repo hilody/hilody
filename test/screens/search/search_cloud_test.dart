@@ -208,8 +208,14 @@ void main() {
   });
 
   for (final (kind, line, retries) in [
-    (SourceErrorKind.protocol, 'Không kết nối được c.', true),
+    (SourceErrorKind.unreachable, 'Không kết nối được c.', true),
     (SourceErrorKind.authFailed, 'c: Cần đăng nhập lại', false),
+    (
+      SourceErrorKind.rateLimited,
+      'c: Máy chủ báo quá nhiều yêu cầu (429)',
+      true,
+    ),
+    (SourceErrorKind.notThisProtocol, 'c trả về dữ liệu không đọc được', true),
   ]) {
     testWidgets(
       'a next page failed by ${kind.name} is a strip under the list',

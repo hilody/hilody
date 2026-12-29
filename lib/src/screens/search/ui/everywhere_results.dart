@@ -168,17 +168,21 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     final l10n = AppLocalizations.of(context);
     final needsLogin = failure.kind == OnlineFailureKind.authFailed;
     final offline = failure.kind == OnlineFailureKind.network;
+    final reason = cloudFailureReason(l10n, failure.kind, name);
     return SliverPadding(
       padding: const EdgeInsets.all(KSpace.x4),
       sliver: SliverToBoxAdapter(
         child: KInlineNotice(
           tone: KInlineNoticeTone.error,
           icon: offline ? onlineOfflineIcon : onlineErrorIcon,
-          message: needsLogin
-              ? '$name: ${l10n.cloudLogin}'
-              : offline
+          message: offline
               ? l10n.onlineOfflineTitle
-              : l10n.onlineServerDownTitle(name),
+              : reason == null
+              ? l10n.onlineServerDownTitle(name)
+              // The reason for unreadable data names the account itself.
+              : failure.kind == OnlineFailureKind.invalidOutput
+              ? reason
+              : '$name: $reason',
           actionLabel: needsLogin ? null : l10n.onlineRetry,
           onAction: needsLogin ? null : () => _search.retry(p.place),
         ),

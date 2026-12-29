@@ -21,6 +21,19 @@ const _shownPlaces = 3;
 
 const _markSize = 32.0;
 
+/// Why an account failed, in the words of its line; null when it only did not
+/// answer.
+String? cloudFailureReason(
+  AppLocalizations l10n,
+  OnlineFailureKind? kind,
+  String name,
+) => switch (kind) {
+  OnlineFailureKind.authFailed => l10n.cloudLogin,
+  OnlineFailureKind.rateLimited => l10n.onlineRateLimitedNoTime,
+  OnlineFailureKind.invalidOutput => l10n.onlineInvalidDataTitle(name),
+  _ => null,
+};
+
 /// One line the ↑ ↓ keys stop at, above the results of every place.
 class EverywhereLine extends StatelessWidget {
   const EverywhereLine({super.key, required this.child});
@@ -233,14 +246,7 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
       mark: SourceMark.cloud(uid, size: _markSize),
       line: !failed
           ? l10n.searchPlaceNothing
-          : switch (kind) {
-              OnlineFailureKind.authFailed => l10n.cloudLogin,
-              OnlineFailureKind.rateLimited => l10n.onlineRateLimitedNoTime,
-              OnlineFailureKind.invalidOutput => l10n.onlineInvalidDataTitle(
-                name,
-              ),
-              _ => l10n.searchPlaceNoAnswer,
-            },
+          : cloudFailureReason(l10n, kind, name) ?? l10n.searchPlaceNoAnswer,
       retry: failed && !needsLogin || p.retrying,
     );
   }
