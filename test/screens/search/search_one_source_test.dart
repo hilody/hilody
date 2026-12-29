@@ -313,7 +313,7 @@ void main() {
     });
   }
 
-  testWidgets('sent again, a list scrolled away stays where it is', (
+  testWidgets('sent again, no row of a list scrolled away moves', (
     tester,
   ) async {
     final (h, runner) = await pumpSourceSearch(tester, place: 'all');
@@ -329,12 +329,14 @@ void main() {
     final position = tester.widget<CustomScrollView>(list).controller!;
     await tester.drag(list, const Offset(0, -200));
     await tester.pumpAndSettle();
-    final offset = position.offset;
-    expect(offset, greaterThan(0));
+    expect(position.offset, greaterThan(0));
+    final top = tester.getTopLeft(find.text('Song 1')).dy;
 
     runner.answer(youtube, 'search', sourceAnswer());
     await _enter(h);
-    expect(position.offset, offset);
+    // The line of the failed source above it has gone.
+    expect(find.text('Không trả lời'), findsNothing);
+    expect(tester.getTopLeft(find.text('Song 1')).dy, top);
     await h.end();
   });
 
