@@ -66,7 +66,12 @@ class SourceRow extends ConsumerWidget {
       title: Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: line.text == null
           ? null
-          : Text(line.text!, maxLines: 1, overflow: TextOverflow.ellipsis),
+          : Text(
+              line.text!,
+              // "In use · view only" wraps rather than lose its end.
+              maxLines: row.isCurrent && !row.playsMusic ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+            ),
       problem: line.problem,
       proLabel: locked ? l10n.proBadge : null,
       hint: locked ? l10n.onlineSourcesLockedHint : null,

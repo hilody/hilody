@@ -144,35 +144,35 @@ void main() {
       expect(find.text('Chỉ xem · Dùng hôm nay'), findsOneWidget);
     });
 
-    testWidgets('view only still shows on a narrow phone at 200 % text', (
-      tester,
-    ) async {
-      const charts = TestSource(
-        'id-charts',
-        'Charts',
-        scripts: ['search', 'home', 'genre', 'resolve'],
-      );
-      final env = await pumpSheet(
-        tester,
-        sources: [audius, charts],
-        preferred: audius.id,
-        width: 360,
-        textScale: 2,
-      );
-      await env.open(tester);
-      final line = tester.renderObject<RenderParagraph>(
-        find.textContaining('Chỉ xem · '),
-      );
-      final boxes = line.getBoxesForSelection(
+    for (final inUse in [false, true]) {
+      testWidgets('view only still shows on a narrow phone at 200 % text, '
+          'in use: $inUse', (tester) async {
+        const charts = TestSource(
+          'id-charts',
+          'Charts',
+          scripts: ['search', 'home', 'genre', 'resolve'],
+        );
+        final env = await pumpSheet(
+          tester,
+          sources: [audius, charts],
+          preferred: inUse ? charts.id : audius.id,
+          width: 360,
+          textScale: 2,
+        );
+        await env.open(tester);
+        final text = inUse ? 'Đang dùng · chỉ xem' : 'Chỉ xem';
+        final line = tester.renderObject<RenderParagraph>(
+          find.textContaining(text),
+        );
         // Its last letter: a cut line has no box for it.
-        const TextSelection(
-          baseOffset: 'Chỉ xem'.length - 1,
-          extentOffset: 'Chỉ xem'.length,
-        ),
-      );
-      expect(boxes, isNotEmpty);
-      expect(boxes.last.right, lessThanOrEqualTo(line.size.width));
-    });
+        final boxes = line.getBoxesForSelection(
+          TextSelection(baseOffset: text.length - 1, extentOffset: text.length),
+        );
+        expect(boxes, isNotEmpty);
+        expect(boxes.last.right, lessThanOrEqualTo(line.size.width));
+        expect(boxes.last.bottom, lessThanOrEqualTo(line.size.height));
+      });
+    }
 
     testWidgets('Free with one source: in use, footer, no pin, N = 1', (
       tester,
