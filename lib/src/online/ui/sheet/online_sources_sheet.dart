@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,45 +83,27 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
         : (view == null ? null : rows.length);
     final empty = view != null && rows.isEmpty;
     final filter = rows.length >= _filterFrom || _query.text.isNotEmpty;
-    final fieldHeight = KFilterField.heightFor(
-      MediaQuery.textScalerOf(context),
-    );
     // The keyboard is already off this height (the scaffold resizes), and the
     // system bar too (the side sheet's safe area).
-    return LayoutBuilder(
-      builder: (context, box) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // On a low window the head scrolls, so the field stays on screen
-          // with about one row of the list above it.
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: math.max(
-                0,
-                box.maxHeight -
-                    fieldHeight -
-                    (filter ? fieldHeight + KSpace.x2 + KSpace.x4 : 0),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: KStripOverList(
+            strip: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SourcesSheetHeader(
+                  count: count,
+                  onStore: _actions.openStore,
+                  onClose: _actions.close,
+                ),
+                _chips(l10n),
+              ],
             ),
-            child: SingleChildScrollView(
-              primary: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SourcesSheetHeader(
-                    count: count,
-                    onStore: _actions.openStore,
-                    onClose: _actions.close,
-                  ),
-                  _chips(l10n),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
             // Its own group: rows scrolled out of view lie below the field's
             // place and would otherwise come after it in the Tab order.
-            child: FocusTraversalGroup(
+            list: FocusTraversalGroup(
               child: empty && _chip == _Chip.music
                   ? SourcesSheetEmpty(onAdd: _actions.openStore)
                   : SingleChildScrollView(
@@ -132,25 +112,25 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
                     ),
             ),
           ),
-          if (filter)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KSpace.x4,
-                KSpace.x2,
-                KSpace.x4,
-                KSpace.x4,
-              ),
-              child: KFilterField(
-                controller: _query,
-                hint: l10n.onlineSourcesFilterHint,
-                persistent: true,
-                autofocus: false,
-                onClose: () {},
-                onChanged: (_) => setState(() {}),
-              ),
+        ),
+        if (filter)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.x4,
+              KSpace.x2,
+              KSpace.x4,
+              KSpace.x4,
             ),
-        ],
-      ),
+            child: KFilterField(
+              controller: _query,
+              hint: l10n.onlineSourcesFilterHint,
+              persistent: true,
+              autofocus: false,
+              onClose: () {},
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+      ],
     );
   }
 
