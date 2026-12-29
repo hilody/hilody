@@ -66,6 +66,13 @@ void main() {
     expect(p.pins, ['a']);
   });
 
+  test('pins of cloud kinds are kept, next to the old pins of sources', () {
+    final stored = OnlineSourcePrefs.decode({
+      'pins': ['a', 'gone'],
+    }).togglePin(cloudPinId('subsonic'));
+    expect(stored.prunedTo({'a'}).pins, ['a', 'cloud:subsonic']);
+  });
+
   test('equal values compare equal and collections are unmodifiable', () {
     final a = const OnlineSourcePrefs().pick(to: 'a', now: now);
     final b = const OnlineSourcePrefs().pick(to: 'a', now: now);

@@ -102,6 +102,8 @@ class EverywhereClouds {
 
   List<String> get uids => [..._accounts.keys];
 
+  String kindOf(String uid) => _accounts[uid]!.kind;
+
   CloudSearchState? _view(String uid) => _open[uid]?.read();
 
   bool _isLibrary(String uid) =>
@@ -170,14 +172,14 @@ class EverywhereClouds {
   /// A next page, or the failed run again, when it has a turn.
   void ask(String uid) => _waiting.add(uid);
 
-  /// Starts what may start: first the accounts not yet asked, then the waiting
-  /// pages and retries.
-  void pump() {
+  /// Starts what may start: first the [wanted] accounts not yet asked, then
+  /// the waiting pages and retries.
+  void pump(bool Function(String uid) wanted) {
     var running = _open.keys
         .where((uid) => _isLibrary(uid) && _loading(_view(uid)))
         .length;
     for (final uid in _accounts.keys) {
-      if (_open.containsKey(uid)) continue;
+      if (_open.containsKey(uid) || !wanted(uid)) continue;
       final library = _isLibrary(uid);
       if (library && running >= everywhereMaxCloudRuns) continue;
       final sub = _open[uid] = _ref.listen(

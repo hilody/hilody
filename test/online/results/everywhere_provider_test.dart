@@ -22,6 +22,7 @@ import 'package:hilody/src/online/state/results/everywhere_provider.dart';
 import 'package:hilody/src/online/state/search/online_search_controller.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/testing.dart';
@@ -308,6 +309,78 @@ class World {
 }
 
 void main() {
+  testWidgets('"Đã ghim" asks the pinned source alone; each scope keeps its '
+      'order and nothing is asked twice', (tester) async {
+    final w = World(
+      tester,
+      ['a', 'b'],
+      library: [1],
+      clouds: [cloudAccount('c')],
+    );
+    final settings = w.container.read(settingsStoreProvider);
+    await settings.write('online.sources', {
+      'used': <String, int>{},
+      'pins': ['b'],
+    });
+    await settings.write('search.scope', 'pinned');
+    await w.open();
+    expect(w.asked, ['q/b']);
+    expect(w.cloudAsked, isEmpty);
+    await w.answer('b', page(songs: ['1']));
+    expect(w.rows(), ['L1', 'b:1']);
+    expect(
+      [for (final p in w.view.places) p.place],
+      const [LibraryPlace(), PluginPlace('b')],
+    );
+
+    await settings.write('search.scope', 'all');
+    await w.wait();
+    expect(w.asked, ['q/b', 'q/a']);
+    expect(w.cloudAsked, ['c']);
+    await w.answer('a', page(songs: ['1']));
+    await w.answerCloud('c', libraryAnswer('c', ['1']));
+    expect(w.rows(), ['L1', 'a:1', 'b:1', 'c:1']);
+
+    await settings.write('search.scope', 'pinned');
+    await w.wait();
+    expect(w.rows(), ['L1', 'b:1']);
+    expect(w.asked, ['q/b', 'q/a']);
+    expect(w.cloudAsked, ['c']);
+    await w.end();
+  });
+
+  testWidgets('a pinned cloud kind is all of its accounts', (tester) async {
+    final w = World(tester, ['a'], clouds: [cloudAccount('c')]);
+    final settings = w.container.read(settingsStoreProvider);
+    await settings.write('online.sources', {
+      'used': <String, int>{},
+      'pins': ['cloud:subsonic'],
+    });
+    await settings.write('search.scope', 'pinned');
+    await w.open();
+    expect(w.asked, isEmpty);
+    expect(w.cloudAsked, ['c']);
+    await w.end();
+  });
+
+  testWidgets('one chosen account is the only place asked', (tester) async {
+    final w = World(
+      tester,
+      ['a'],
+      library: [1],
+      clouds: [cloudAccount('c'), cloudAccount('d')],
+    );
+    await w.container
+        .read(settingsStoreProvider)
+        .write('search.place', 'cloud:d');
+    await w.open();
+    expect(w.asked, isEmpty);
+    expect(w.cloudAsked, ['d']);
+    await w.answerCloud('d', libraryAnswer('d', ['1']));
+    expect(w.rows(), ['d:1']);
+    await w.end();
+  });
+
   testWidgets('sent again, the lists get a new order from the answers there '
       'are', (tester) async {
     final w = World(tester, ['a', 'b'], library: [1]);

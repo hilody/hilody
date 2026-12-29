@@ -7,6 +7,7 @@ import '../../domain/results/result_kind.dart';
 import '../../domain/results/result_order.dart';
 import '../../domain/results/search_hit.dart';
 import '../../domain/results/search_place.dart';
+import '../../domain/source/source_prefs.dart';
 import '../search/online_search_state.dart';
 import '../search/search_lifecycle.dart';
 import '../source/playing_sources_provider.dart';
@@ -16,17 +17,23 @@ import 'everywhere_round.dart';
 import 'everywhere_sources.dart';
 import 'everywhere_view.dart';
 import 'search_cloud_accounts.dart';
+import 'search_scope.dart';
 
 export 'everywhere_clouds.dart' show everywhereMaxCloudRuns;
 export 'everywhere_round.dart' show everywhereWait;
 export 'everywhere_sources.dart' show everywhereMaxRuns;
 export 'everywhere_view.dart';
+export 'search_scope.dart' show EverywhereScope;
 
 /// One query searched in every place at once: the library, the sources, then
 /// the cloud accounts. The places answer through the
 /// providers they already have; this joins them, locks the order of each
 /// chip's list and keeps it as long as a search is kept (5 minutes). Off
 /// screen, the runs under way are cancelled and the clocks stand still.
+///
+/// An [EverywhereScope] narrows the places: the pinned ones, or one cloud
+/// account. Each scope keeps its own order; what was asked in one is not asked
+/// again in another.
 class EverywhereSearch extends Notifier<EverywhereView> {
   EverywhereSearch(this.query);
 
@@ -42,8 +49,10 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   /// Whether the cloud accounts are known.
   bool _accountsKnown = false;
 
-  /// One round per chip opened; the null chip is "Tất cả".
-  final _rounds = <ResultKind?, EverywhereRound>{};
+  /// One round per scope and chip opened; the null chip is "Tất cả".
+  final _rounds = <(EverywhereScope, ResultKind?), EverywhereRound>{};
+  EverywhereScope _scope = (pinned: false, account: null);
+  Set<String> _pins = const {};
   ResultKind? _kind;
   Map<HitKey, TrackId> _played = const {};
   bool _scheduled = false;
@@ -57,9 +66,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     _sources = EverywhereSources(ref, query, _schedule);
     _clouds = EverywhereClouds(ref, query, _schedule);
     _accountsKnown = false;
-    _rounds
-      ..clear()
-      ..[null] = EverywhereRound();
+    _rounds.clear();
     ref.onDispose(() {
       _life.dispose();
       _stopClocks();
@@ -77,6 +84,14 @@ class EverywhereSearch extends Notifier<EverywhereView> {
         _refresh();
       });
     });
+    ref.listen(everywhereScopeProvider, (_, next) {
+      _scope = next;
+      _schedule();
+    }, fireImmediately: true);
+    ref.listen(searchPinsProvider, (_, next) {
+      _pins = next;
+      _schedule();
+    }, fireImmediately: true);
     ref.listen(playingSourcesProvider, (_, next) {
       // A list of sources that cannot be read is an empty one.
       final rows = next.value ?? (next.hasError ? const [] : null);
@@ -104,18 +119,34 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     return const EverywhereView();
   }
 
-  /// Shows the chip [kind] (null = "Tất cả"). A chip opened for the first
-  /// time starts with what "Tất cả" showed of that kind, but no more than
-  /// [everywhereSongRows] rows of the library: its shelf is long, and results
-  /// of the sources must not end up below all of it.
-  void select(ResultKind? kind) {
-    if (kind == _kind) return;
-    _kind = kind;
-    if (kind != null) {
-      _rounds.putIfAbsent(kind, () {
-        final seen = _rounds[null]!.visible[kind] ?? const <HitKey>[];
+  bool get _asksLibrary => _scope.account == null;
+
+  List<String> get _scopedInstalls => [
+    if (_scope.account == null)
+      for (final id in _installs ?? const <String>[])
+        if (!_scope.pinned || _pins.contains(id)) id,
+  ];
+
+  bool _asksAccount(String uid) => _scope.account != null
+      ? uid == _scope.account
+      : !_scope.pinned || _pins.contains(cloudPinId(_clouds.kindOf(uid)));
+
+  List<String> get _scopedAccounts => [
+    for (final uid in _clouds.uids)
+      if (_asksAccount(uid)) uid,
+  ];
+
+  /// The round of the chip [kind] in the scope shown. A chip opened for the
+  /// first time starts with what "Tất cả" showed of that kind, but no more
+  /// than [everywhereSongRows] rows of the library: its shelf is long, and
+  /// results of the sources must not end up below all of it.
+  EverywhereRound _round(ResultKind? kind) =>
+      _rounds.putIfAbsent((_scope, kind), () {
+        final round = EverywhereRound();
+        if (kind == null) return round;
+        final seen = _round(null).visible[kind] ?? const <HitKey>[];
         var fromLibrary = 0;
-        return EverywhereRound()
+        return round
           ..order[kind] = [
             for (final key in seen)
               if (key.place != const LibraryPlace() ||
@@ -123,7 +154,11 @@ class EverywhereSearch extends Notifier<EverywhereView> {
                 key,
           ];
       });
-    }
+
+  /// Shows the chip [kind] (null = "Tất cả").
+  void select(ResultKind? kind) {
+    if (kind == _kind) return;
+    _kind = kind;
     _refresh();
   }
 
@@ -132,7 +167,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   /// general search are left alone.
   void loadMore({bool scrolled = false}) {
     final kind = _kind;
-    final round = _rounds[kind]!;
+    final round = _round(kind);
     if (kind == null || !round.locked) return;
     final asks = [
       for (final ask in _pageable(kind))
@@ -199,7 +234,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
         return;
     }
     // In a chip, a new wait: grey rows at the end say it is being asked.
-    if (_kind != null) _rounds[_kind]!.restart();
+    if (_kind != null) _round(_kind).restart();
     _refresh();
   }
 
@@ -212,9 +247,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
       if (p.state == PlaceState.failed) retry(p.place);
     }
     _stopClocks();
-    _rounds
-      ..clear()
-      ..[null] = EverywhereRound();
+    _rounds.clear();
     _refresh();
   }
 
@@ -242,11 +275,11 @@ class EverywhereSearch extends Notifier<EverywhereView> {
 
   /// The general search of every source, then the filters of the chips opened.
   Iterable<SourceAsk> _wanted() sync* {
-    final installs = _installs ?? const [];
+    final installs = _scopedInstalls;
     for (final id in installs) {
       yield (installId: id, filter: null);
     }
-    for (final kind in _rounds.keys.nonNulls) {
+    for (final kind in {for (final (_, kind) in _rounds.keys) ?kind}) {
       for (final id in installs) {
         final filter = _sources.filterOf(id, kind);
         if (filter != null) yield (installId: id, filter: filter);
@@ -256,7 +289,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
 
   /// The asks of [kind] that have a next page ready to be asked.
   Iterable<SourceAsk> _pageable(ResultKind kind) sync* {
-    for (final id in _installs ?? const <String>[]) {
+    for (final id in _scopedInstalls) {
       final ask = (installId: id, filter: _sources.filterOf(id, kind));
       final view = _sources.view(ask);
       if (view is SearchResults &&
@@ -281,15 +314,18 @@ class EverywhereSearch extends Notifier<EverywhereView> {
 
   /// The accounts with a next page of [kind] ready to be asked.
   Iterable<String> _cloudPageable(ResultKind kind) => kind == ResultKind.songs
-      ? _clouds.uids.where(_clouds.pageable)
+      ? _scopedAccounts.where(_clouds.pageable)
       : const [];
 
   /// Starts what may start and builds the view. Off screen it does nothing:
   /// [build]'s resume callback comes back here.
   void _refresh() {
     if (!ref.mounted || !_life.visible) return;
+    // "Tất cả" first: the chips start from what it shows.
+    _round(null);
+    _round(_kind);
     _sources.pump(_wanted().toList());
-    _clouds.pump();
+    _clouds.pump(_asksAccount);
     _retrying.removeWhere(
       (place, _) => switch (place) {
         PluginPlace(:final installId) => !_sources.busy((
@@ -300,19 +336,23 @@ class EverywhereSearch extends Notifier<EverywhereView> {
         _ => true,
       },
     );
-    final installs = _installs ?? const <String>[];
-    final accounts = _clouds.uids;
-    final known = _installs != null && _accountsKnown;
+    final installs = _scopedInstalls;
+    final accounts = _scopedAccounts;
+    final known =
+        (_installs != null || _scope.account != null) && _accountsKnown;
     var parts = <ResultKind, List<SearchHit?>>{};
     var answers = <ResultKind, List<PlaceHits>>{};
-    for (final MapEntry(key: chip, value: round) in _rounds.entries) {
+    for (final MapEntry(key: (scope, chip), value: round) in _rounds.entries) {
+      if (scope != _scope) continue;
       // "Tất cả" is always built: it says which chips are dimmed.
       if (chip != null && chip != _kind && round.committed) continue;
       final rows = <ResultKind, List<SearchHit?>>{};
       final asked = <ResultKind, List<PlaceHits>>{};
       var locked = true;
       for (final kind in chip == null ? ResultKind.values : [chip]) {
-        final library = _library.hits(kind, chip: chip != null);
+        final library = _asksLibrary
+            ? _library.hits(kind, chip: chip != null)
+            : (hits: const <SearchHit>[], pending: false);
         final places = asked[kind] = [
           // Nothing locks before the places are known.
           (hits: library.hits, pending: library.pending || !known),
@@ -373,7 +413,9 @@ class EverywhereSearch extends Notifier<EverywhereView> {
       places: [
         PlaceStatus(
           const LibraryPlace(),
-          _library.failed(kind) ? PlaceState.failed : settled(0),
+          _asksLibrary && _library.failed(kind)
+              ? PlaceState.failed
+              : settled(0),
         ),
         for (final (i, id) in installs.indexed)
           _retrying[PluginPlace(id)] ??
@@ -394,30 +436,29 @@ class EverywhereSearch extends Notifier<EverywhereView> {
                 pages: kind == ResultKind.songs,
               ),
       ],
-      kinds: _kinds(installs),
+      kinds: _kinds(installs, accounts),
       canLoadMore:
-          (pageable.isNotEmpty || cloudPages.isNotEmpty) &&
-          _rounds[kind]!.locked,
+          (pageable.isNotEmpty || cloudPages.isNotEmpty) && _round(kind).locked,
       byScroll:
           pageable.any((ask) => _byScroll(ask, kind!)) ||
           cloudPages.any(_clouds.stalled),
-      librarySongCount: _library.songCount,
+      librarySongCount: _asksLibrary ? _library.songCount : 0,
       played: _played,
-      locked: _rounds[null]!.locked,
+      locked: _round(null).locked,
     );
   }
 
   /// From "Tất cả": a chip must not dim the others.
-  Set<ResultKind> _kinds(List<String> installs) => {
+  Set<ResultKind> _kinds(List<String> installs, List<String> accounts) => {
     for (final kind in ResultKind.values)
-      if (_rounds[null]!.visible[kind]!.isNotEmpty ||
-          _library.hits(kind, chip: false).pending ||
+      if (_round(null).visible[kind]!.isNotEmpty ||
+          _asksLibrary && _library.hits(kind, chip: false).pending ||
           installs.any(
             (id) =>
                 _sources.busy((installId: id, filter: null)) ||
                 _sources.filterOf(id, kind) != null,
           ) ||
-          _clouds.uids.any((uid) => _clouds.mayHave(uid, kind)))
+          accounts.any((uid) => _clouds.mayHave(uid, kind)))
         kind,
   };
 }
