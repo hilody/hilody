@@ -95,6 +95,10 @@ void main() {
       _manifest(PluginKind.streaming, scripts: ['search', 'stream', 'resolve']),
       ['Music source: Search music'],
     ),
+    'a view-only music source offers no radio': (
+      _manifest(PluginKind.streaming, scripts: ['search', 'home', 'related']),
+      ['Music source: View only · Discover page'],
+    ),
     'lyrics': (_manifest(PluginKind.lyrics), ['Lyrics: Find lyrics']),
     'lyrics by word and transliterated': (
       _manifest(

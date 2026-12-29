@@ -5,10 +5,12 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/online/state/source/online_sources_provider.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
@@ -137,6 +139,34 @@ void main() {
       expect(states['new-play'], StoreItemState.locked);
       expect(states['new-view'], StoreItemState.notInstalled);
       expect(states['future'], StoreItemState.needsNewerApp);
+    });
+
+    test('a view-only package is not blocked and keeps no songs', () async {
+      w = SourceWorld();
+      final rows = [
+        for (final (n, slug) in ['a', 'b', 'view'].indexed)
+          await w.install(
+            testInstallId(n + 1),
+            source: PluginSource.repo(_url, slug),
+            script: slug == 'view' ? _viewOnly : null,
+          ),
+      ];
+      final view = rows.last;
+      final ops = w.container.read(installOpsProvider);
+      HeldPackage held(Map<String, Object?> manifest) => HeldPackage(
+        token: 't',
+        package: packageOf(manifest, {'src/stream.js': 'x'}),
+        installId: testInstallId(4),
+        source: const FileHeldSource('a.zip'),
+        review: const InstallReview(),
+        snapshot: null,
+      );
+      expect(await ops.streamingBlocked(held(streamingManifest())), isTrue);
+      expect(
+        await ops.streamingBlocked(held(streamingManifest(script: _viewOnly))),
+        isFalse,
+      );
+      expect((await ops.removePreview(view.installId))!.viewOnly, isTrue);
     });
 
     test('the SQL answer is the row answer for every stored text', () async {

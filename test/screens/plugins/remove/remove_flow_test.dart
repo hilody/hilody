@@ -212,6 +212,27 @@ void main() {
         );
       });
 
+      testWidgets('a view-only source has no song to keep', (tester) async {
+        final ops = FakeInstallOps()
+          ..preview = const RemovePreview(
+            installId: 'id-demo',
+            name: 'Demo',
+            author: 'someone',
+            version: 3,
+            kind: PluginKind.streaming,
+            viewOnly: true,
+          );
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          overrides: [_manifest(lyricsScript: false)],
+          onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(find.text('Remove Demo?'), findsOneWidget);
+        expect(find.text('Kept'), findsNothing);
+      });
+
       testWidgets('a music source from a file or a link promises no replay', (
         tester,
       ) async {

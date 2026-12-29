@@ -25,6 +25,7 @@ Future<SettingsHarness> _pump(
   Size size = narrowWindow,
   bool lyricsScript = false,
   bool statusLoading = false,
+  String? manifestJson,
 }) async {
   tester.view.devicePixelRatio = 1;
   final fixture = StoreFixture();
@@ -35,7 +36,11 @@ Future<SettingsHarness> _pump(
     size: Size(size.width, 2400),
     overrides: [
       ...pageOverrides(
-        AsyncData(pageData(row: pageRow(kind: kind))),
+        AsyncData(
+          pageData(
+            row: pageRow(kind: kind).copyWith(manifestJson: manifestJson),
+          ),
+        ),
         ops: FakeInstallOps(),
       ),
       ...run.overrides,
@@ -195,6 +200,17 @@ void main() {
           expect(run.ops.storageCleared, fails ? isEmpty : ['id-demo']);
         });
       }
+
+      testWidgets('a view-only source has no track cache row', (tester) async {
+        await _pump(
+          tester,
+          run: RunState(),
+          size: size,
+          kind: 'streaming',
+          manifestJson: '{"script":{"search":"s.js"}}',
+        );
+        expect(find.text('Track and cover cache'), findsNothing);
+      });
 
       testWidgets('no saved lyrics: "None yet", Clear dimmed', (tester) async {
         await _pump(tester, run: RunState(), size: size);

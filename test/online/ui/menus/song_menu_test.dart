@@ -120,6 +120,21 @@ void main() {
     expect(radio.starts, ['$_cardId@Audius']);
   });
 
+  testWidgets('a view-only source offers no radio', (tester) async {
+    final rig = MenuRig(
+      capabilities: const OnlineCapabilities(
+        plays: false,
+        artist: true,
+        related: true,
+      ),
+    );
+    await rig.pump(tester, _row(_song()));
+    await _openMore(tester);
+    await tester.tap(find.text(_en.libraryMenuAdvanced));
+    await settleMenu(tester);
+    expect(find.text(_en.onlineStartRadio), findsNothing);
+  });
+
   testWidgets('a failed radio says playback could not start', (tester) async {
     final radio = _FakeRadio()..result = OnlinePlayResult.failed;
     final rig = MenuRig(capabilities: _withRelated);
