@@ -74,6 +74,7 @@ class EverywhereSources {
           PlaceState.failed,
           failure: answer.failure,
           retryAt: answer.retryAt,
+          span: answer.span,
         );
       }
     }
@@ -84,6 +85,7 @@ class EverywhereSources {
       settled,
       pageFailure: paging is PagingFailed ? paging.failure : null,
       retryAt: paging is PagingFailed ? paging.retryAt : null,
+      span: paging is PagingFailed ? paging.span : null,
     );
   }
 

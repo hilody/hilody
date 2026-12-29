@@ -26,6 +26,7 @@ class PlaceStatus {
     this.state, {
     this.failure,
     this.retryAt,
+    this.span,
     this.pageFailure,
   });
 
@@ -37,6 +38,9 @@ class PlaceStatus {
 
   /// A retry before this does nothing.
   final DateTime? retryAt;
+
+  /// Length of the pause when it began, to draw the wait.
+  final Duration? span;
 
   /// The next page of this place failed: the rows it has stay.
   final OnlineFailure? pageFailure;

@@ -473,6 +473,22 @@ void main() {
     await w.end();
   });
 
+  testWidgets('a rate limited place says how long to wait', (tester) async {
+    final w = World(tester, ['a']);
+    await w.open();
+    await w.answer(
+      'a',
+      const RunScriptError(
+        RunErrorKind.rateLimited,
+        'm',
+        retryAfter: Duration(seconds: 30),
+      ),
+    );
+    expect(w.status('a').retryAt, isNotNull);
+    expect(w.status('a').span, const Duration(seconds: 30));
+    await w.end();
+  });
+
   testWidgets('a new query cancels the old runs and takes none of them', (
     tester,
   ) async {
