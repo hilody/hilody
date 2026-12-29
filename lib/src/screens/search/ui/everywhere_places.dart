@@ -8,10 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../library/ui/covers/source_mark.dart';
+import '../../../online/domain/failure/online_failure.dart';
 import '../../../online/domain/results/search_place.dart';
 import '../../../online/state/results/everywhere_provider.dart';
 import '../../../online/state/results/search_place_setting.dart';
-import '../../../online/domain/failure/online_failure.dart';
 import '../../../online/ui/states/failure_style.dart';
 import '../../../online/ui/states/online_failure_band.dart';
 import 'everywhere_slivers.dart' show SearchCloudAccount;
@@ -32,8 +32,9 @@ class EverywhereLine extends StatelessWidget {
 }
 
 /// "Có kết quả" and, while it is off, one card for the sources and cloud
-/// accounts that failed or found nothing. The library is never in the card. A sliver: when an answer
-/// changes the card's height under a scrolled list, the rows seen stay put.
+/// accounts that failed or found nothing. The library is never in the card. A
+/// sliver: when an answer changes the card's height under a scrolled list, the
+/// rows seen stay put.
 class EverywherePlaces extends ConsumerStatefulWidget {
   const EverywherePlaces({
     super.key,
