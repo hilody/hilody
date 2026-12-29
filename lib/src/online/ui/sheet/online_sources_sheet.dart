@@ -42,7 +42,7 @@ class _SheetFrame extends StatelessWidget {
   Widget build(BuildContext context) => ScaffoldMessenger(
     child: Scaffold(
       backgroundColor: Colors.transparent,
-      body: KEscForward(from: context, child: const _SheetBody()),
+      body: const _SheetBody(),
     ),
   );
 }
@@ -89,7 +89,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: KStripOverList(
+          child: _Undo(
             strip: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -103,7 +103,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
             ),
             // Its own group: rows scrolled out of view lie below the field's
             // place and would otherwise come after it in the Tab order.
-            list: FocusTraversalGroup(
+            list: KeyedSubtree(
               child: empty && _chip == _Chip.music
                   ? SourcesSheetEmpty(onAdd: _actions.openStore)
                   : SingleChildScrollView(
@@ -230,5 +230,16 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
       style: Theme.of(context).textTheme.bodySmall
           ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
+  );
+}
+
+class _Undo extends StatelessWidget {
+  const _Undo({required this.strip, required this.list});
+  final Widget strip;
+  final Widget list;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [strip, Expanded(child: list)],
   );
 }
