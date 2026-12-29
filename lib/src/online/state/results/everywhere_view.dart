@@ -67,6 +67,7 @@ class EverywhereView {
     this.librarySongCount = 0,
     this.played = const {},
     this.locked = false,
+    this.sorts = 0,
   });
 
   /// The chosen chip; null = "Tất cả".
@@ -93,6 +94,9 @@ class EverywhereView {
   /// Every source answered "Tất cả" or its wait is over: what failed or
   /// found nothing may be said.
   final bool locked;
+
+  /// Counts the new orders of a query sent again: the list goes to its top.
+  final int sorts;
 
   /// Library songs that match, listed or not.
   final int librarySongCount;

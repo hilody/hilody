@@ -377,29 +377,6 @@ void main() {
     await w.end();
   });
 
-  testWidgets('one chosen account is the only place asked', (tester) async {
-    final w = World(
-      tester,
-      ['a'],
-      library: [1],
-      clouds: [cloudAccount('c'), cloudAccount('d')],
-    );
-    await w.container
-        .read(settingsStoreProvider)
-        .write('search.place', 'cloud:d');
-    await w.open();
-    expect(w.asked, isEmpty);
-    expect(w.cloudAsked, ['d']);
-    await w.answerCloud('d', libraryAnswer('d', ['1']));
-    expect(w.rows(), ['d:1']);
-    // Removed while searched: nothing else is asked in its place.
-    await w.accounts([cloudAccount('c')]);
-    expect(w.rows(), isEmpty);
-    expect(w.asked, isEmpty);
-    expect(w.cloudAsked, ['d']);
-    await w.end();
-  });
-
   testWidgets('an account chosen while others hang is asked at once', (
     tester,
   ) async {
@@ -490,6 +467,49 @@ void main() {
     await w.end();
   });
 
+  testWidgets('sent again with nothing new, no row moves', (tester) async {
+    final w = World(tester, ['a', 'b'], library: [1]);
+    await w.open();
+    await w.answer('a', failed);
+    await w.answer('b', page(songs: ['1']));
+    for (var i = 0; i < 2; i++) {
+      w.search.resubmit();
+      await w.wait();
+      expect(w.rows(), ['L1', 'b:1']);
+      expect(w.view.locked, isTrue);
+      expect(w.status('a').retrying, isTrue);
+      await w.answer('a', failed);
+      expect(w.rows(), ['L1', 'b:1']);
+      expect(w.status('a').state, PlaceState.failed);
+    }
+    expect(w.asked, ['q/a', 'q/b', 'q/a', 'q/a']);
+    expect(w.view.sorts, 0);
+    await w.end();
+  });
+
+  testWidgets('one chosen account is the only place asked', (tester) async {
+    final w = World(
+      tester,
+      ['a'],
+      library: [1],
+      clouds: [cloudAccount('c'), cloudAccount('d')],
+    );
+    await w.container
+        .read(settingsStoreProvider)
+        .write('search.place', 'cloud:d');
+    await w.open();
+    expect(w.asked, isEmpty);
+    expect(w.cloudAsked, ['d']);
+    await w.answerCloud('d', libraryAnswer('d', ['1']));
+    expect(w.rows(), ['d:1']);
+    // Removed while searched: nothing else is asked in its place.
+    await w.accounts([cloudAccount('c')]);
+    expect(w.rows(), isEmpty);
+    expect(w.asked, isEmpty);
+    expect(w.cloudAsked, ['d']);
+    await w.end();
+  });
+
   testWidgets('sent again, the lists get a new order from the answers there '
       'are', (tester) async {
     final w = World(tester, ['a', 'b'], library: [1]);
@@ -522,6 +542,7 @@ void main() {
     expect(w.asked, ['q/a', 'q/b', 'q/a']);
     await w.answer('a', page(songs: ['1']));
     expect(w.rows(), ['L1', 'a:1', 'b:1']);
+    expect(w.view.sorts, 1);
     await w.end();
   });
 

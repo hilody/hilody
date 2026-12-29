@@ -4,6 +4,7 @@ import 'package:clock/clock.dart';
 
 import '../../domain/results/result_kind.dart';
 import '../../domain/results/search_hit.dart';
+import '../../domain/results/search_place.dart';
 
 /// How long a list waits for slow places before its order locks.
 const everywhereWait = Duration(seconds: 5);
@@ -18,6 +19,9 @@ class EverywhereRound {
   final visible = <ResultKind, List<HitKey>>{};
 
   bool locked = false;
+
+  /// The places that had results when "Tất cả" first locked.
+  Set<SearchPlace>? answered;
 
   /// A build has written [order] since the lock: nothing to redo while the
   /// chip is not shown.

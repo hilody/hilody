@@ -57,6 +57,10 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   Map<HitKey, TrackId> _played = const {};
   bool _scheduled = false;
 
+  /// The scope sent again: its lists get a new order once nothing is awaited.
+  EverywhereScope? _resort;
+  int _sorts = 0;
+
   /// Places being asked again, as they were when they had failed.
   final _retrying = <SearchPlace, PlaceStatus>{};
 
@@ -67,6 +71,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     _clouds = EverywhereClouds(ref, query, _schedule);
     _accountsKnown = false;
     _rounds.clear();
+    _resort = null;
     ref.onDispose(() {
       _life.dispose();
       _stopClocks();
@@ -158,6 +163,8 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   /// Shows the chip [kind] (null = "Tất cả").
   void select(ResultKind? kind) {
     if (kind == _kind) return;
+    // The order of what the user turned to stays.
+    _resort = null;
     _kind = kind;
     _refresh();
   }
@@ -238,16 +245,16 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     _refresh();
   }
 
-  /// The same query sent again: what failed is asked again and every list gets
-  /// a new order from the answers there are, so a place retried earlier is no
-  /// longer behind the others. [retry] keeps the order.
+  /// The same query sent again: what failed is asked again. Only when a place
+  /// has answered since the order of "Tất cả" locked, a new order is made from
+  /// the answers there are, so that place is no longer behind the others.
+  /// Otherwise no row moves. [retry] keeps the order.
   void resubmit() {
     select(null);
     for (final p in state.places) {
       if (p.state == PlaceState.failed) retry(p.place);
     }
-    _stopClocks();
-    _rounds.clear();
+    _resort = _scope;
     _refresh();
   }
 
@@ -382,6 +389,9 @@ class EverywhereSearch extends Notifier<EverywhereView> {
       }
       if (locked) {
         round.lock();
+        if (chip == null) {
+          round.answered ??= _answered(asked.values, installs, accounts);
+        }
       } else if (known) {
         // The 5 seconds are for the other places: not before they are known.
         round.run(_schedule);
@@ -448,7 +458,41 @@ class EverywhereSearch extends Notifier<EverywhereView> {
       librarySongCount: _asksLibrary ? _library.songCount : 0,
       played: _played,
       locked: _round(null).locked,
+      sorts: _sorts,
     );
+    _sortAgain(_answered(answers.values, installs, accounts));
+  }
+
+  /// The places with results in [kinds], the lists of each place in turn.
+  Set<SearchPlace> _answered(
+    Iterable<List<PlaceHits>> kinds,
+    List<String> installs,
+    List<String> accounts,
+  ) {
+    final places = [
+      const LibraryPlace(),
+      for (final id in installs) PluginPlace(id),
+      for (final uid in accounts) CloudPlace(uid),
+    ];
+    return {
+      for (final (i, place) in places.indexed)
+        if (kinds.any((lists) => lists[i].hits.isNotEmpty)) place,
+    };
+  }
+
+  /// The new order [resubmit] asked for, once every place has answered.
+  void _sortAgain(Set<SearchPlace> answered) {
+    if (_resort != _scope) return;
+    if (state.places.any((p) => p.state == PlaceState.running || p.retrying)) {
+      return;
+    }
+    _resort = null;
+    final ordered = _round(null).answered;
+    if (ordered == null || ordered.containsAll(answered)) return;
+    _stopClocks();
+    _rounds.clear();
+    _sorts++;
+    _refresh();
   }
 
   /// From "Tất cả": a chip must not dim the others.

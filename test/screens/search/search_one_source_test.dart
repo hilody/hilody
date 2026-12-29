@@ -260,6 +260,28 @@ void main() {
     await h.end();
   });
 
+  testWidgets('sent again, a new order starts at the top', (tester) async {
+    final (h, runner) = await pumpSourceSearch(tester, place: 'all');
+    runner.answer(
+      youtube,
+      'search',
+      const RunScriptError(RunErrorKind.server, 'm'),
+    );
+    tester.view.physicalSize = const Size(412, 500);
+    await h.type('song');
+    await _enter(h);
+    final list = find.byType(CustomScrollView).last;
+    final position = tester.widget<CustomScrollView>(list).controller!;
+    await tester.drag(list, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(position.offset, greaterThan(0));
+
+    runner.answer(youtube, 'search', sourceAnswer());
+    await _enter(h);
+    expect(position.offset, 0);
+    await h.end();
+  });
+
   testWidgets('the library alone has no "Có kết quả"', (tester) async {
     final (h, _) = await pumpSourceSearch(tester, place: 'library');
     await h.type('song');
