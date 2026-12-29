@@ -101,12 +101,17 @@ final class CloudAccountSearch extends CloudSearchController {
       if (!life.visible) return life.keepInterrupted(load);
       if (load == SearchLoad.first) unawaited(refresh(key.query));
       if (load == SearchLoad.next) unawaited(restartPage());
-      if (state
-          case CloudSearchFailure(
-            error: SourceError(kind: SourceErrorKind.authFailed),
-          )
-          when !ref.read(cloudBrowseAuthProvider).isNeedsLogin(key.uid)) {
-        unawaited(refresh(key.query));
+      if (ref.read(cloudBrowseAuthProvider).isNeedsLogin(key.uid)) return;
+      const refused = SourceErrorKind.authFailed;
+      switch (state) {
+        case CloudSearchFailure(error: SourceError(kind: refused)):
+          unawaited(refresh(key.query));
+        case CloudSearchLibraryResults(
+              loadMoreError: SourceError(kind: refused),
+            ) ||
+            CloudSearchFolderResults(loadMoreError: SourceError(kind: refused)):
+          unawaited(loadMore());
+        default:
       }
     });
   }

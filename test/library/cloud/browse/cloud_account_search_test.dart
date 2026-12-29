@@ -316,6 +316,47 @@ void main() {
     expect(asks, 2);
   });
 
+  test(
+    'a next page refused before a new sign-in is asked again on return',
+    () async {
+      final needsLogin = <String>{};
+      var pages = 0;
+      final container = containerOf(
+        needsLogin: needsLogin,
+        adapters: {
+          'a': FakeCloudBrowse(
+            onLibrarySearch: (_, token, _) async {
+              if (token == null) return libraryAnswer('a', ['1'], next: 'n');
+              return ++pages == 1
+                  ? const Err(SourceError(SourceErrorKind.authFailed))
+                  : libraryAnswer('a', ['2']);
+            },
+          ),
+        },
+      );
+      final sub = await search(container, _key('a'));
+      await container
+          .read(cloudAccountSearchProvider(_key('a')).notifier)
+          .loadMore();
+      await pumpEventQueue();
+      expect(_songs(sub.read()), ['1']);
+
+      // Back without having signed in: the server is not asked.
+      sub.pause();
+      await pumpEventQueue();
+      sub.resume();
+      await pumpEventQueue();
+      expect(pages, 1);
+
+      sub.pause();
+      await pumpEventQueue();
+      needsLogin.clear();
+      sub.resume();
+      await pumpEventQueue();
+      expect(_songs(sub.read()), ['1', '2']);
+    },
+  );
+
   test('songs of a folder listed on the Cloud page are found by the search of '
       'its account', () async {
     final sourceId = await addSource(db, kind: 'webdav', uid: 'f', name: 'F');
