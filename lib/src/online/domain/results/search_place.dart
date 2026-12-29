@@ -60,9 +60,13 @@ final class CloudPlace extends SearchPlace {
 }
 
 /// The place to use for the [stored] one: a source that can play now is
-/// itself, everything else (gone, locked, broken, not searchable yet) is the
-/// library. The stored value stays.
+/// itself, and so is "every place" while there is such a source. Everything
+/// else (gone, locked, broken, not searchable yet) is the library. The stored
+/// value stays.
 SearchPlace usablePlace(SearchPlace stored, Iterable<String> playingIds) =>
-    stored is PluginPlace && playingIds.contains(stored.installId)
-    ? stored
-    : const LibraryPlace();
+    switch (stored) {
+      PluginPlace(:final installId) when playingIds.contains(installId) =>
+        stored,
+      AllPlaces() when playingIds.isNotEmpty => stored,
+      _ => const LibraryPlace(),
+    };

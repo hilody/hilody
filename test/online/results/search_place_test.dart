@@ -26,17 +26,18 @@ void main() {
       usablePlace(const PluginPlace('yt'), ['au', 'yt']),
       const PluginPlace('yt'),
     );
-    for (final place in const [
-      PluginPlace('gone'),
-      AllPlaces(),
-      CloudPlace('acc'),
-    ]) {
+    for (final place in const [PluginPlace('gone'), CloudPlace('acc')]) {
       expect(
         usablePlace(place, ['yt']),
         const LibraryPlace(),
         reason: '$place',
       );
     }
+  });
+
+  test('every place holds only while a source can play', () {
+    expect(usablePlace(const AllPlaces(), ['yt']), const AllPlaces());
+    expect(usablePlace(const AllPlaces(), const []), const LibraryPlace());
   });
 
   test('the setting stores the choice and survives a bad value', () async {
