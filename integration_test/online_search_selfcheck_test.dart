@@ -34,6 +34,7 @@ import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:hilody/src/online/ui/search/online_results_page.dart';
 import 'package:hilody/src/playback/domain/playback_commands.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 import 'package:hilody/src/plugins/domain/catalog/repo_url.dart';
@@ -58,6 +59,7 @@ import '../test/online/ui/online_ui_support.dart';
 import '../test/online/ui/results_test_support.dart';
 import '../test/plugins/data/store_test_support.dart';
 import '../test/support/app_harness.dart';
+import '../test/support/memory_settings_store.dart';
 import 'support/harness.dart';
 import 'support/online_search_shots.dart';
 
@@ -659,6 +661,8 @@ Future<void> _measure(int rows) async {
       ]);
     final container = ProviderContainer(
       overrides: [
+        // The search watches the source's web session, which is a setting.
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         streamingRunClientProvider.overrideWithValue(
           StreamingRunClient(runner, run: <R>(f) async => f()),
         ),
