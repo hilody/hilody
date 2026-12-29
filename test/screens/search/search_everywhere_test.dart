@@ -490,11 +490,18 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     final late = Completer<RunOutcome>();
-    final (h, runner) = await _pump(tester, au: _down);
-    runner.on(youtube, 'search', (_, _) => late.future);
+    final failing = Completer<RunOutcome>();
+    final (h, runner) = await _pump(tester);
+    runner
+      ..on(youtube, 'search', (_, _) => late.future)
+      ..on(audius, 'search', (_, _) => failing.future);
     tester.takeAnnouncements();
     await h.type('song');
     await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    // The page is built again while a source is still asked.
+    failing.complete(_down);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     late.complete(sourceAnswer());
@@ -985,7 +992,7 @@ void main() {
       (_, _) => asked++ == 0
           ? Future.value(
               const RunOk(
-                '{"sections": [{"layout": "shelf", "title": "Albums", '
+                '{"sections": [{"layout": "list", "title": "Albums", '
                 '"items": [{"id": "x", "title": "X", "kind": "album"}]}], '
                 '"next": "n"}',
               ),
