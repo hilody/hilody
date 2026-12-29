@@ -354,6 +354,8 @@ trio). Readers always use stored columns and never recompute keys. Changing
     keep the first 200 keys plus the total; cards are read per limit (20 on a
     shelf, 200 in the grid). A query with a Han, Kana or Hangul letter is
     matched as substrings, since the index takes a run of them as one word.
+  - `TrackLookupQuery` (`trackLookupProvider`): `visibleOf`/`playableOf` in
+    900-id chunks (under SQLite's 999 limit).
 - **Search screen places (`screens/search/`):** with a source that can play
   (`playingSourcesProvider`), the field ends in a button naming the place
   searched; its sheet lists the library and those sources. Without one the
@@ -365,8 +367,6 @@ trio). Readers always use stored columns and never recompute keys. Changing
   opens the link page instead. One source's results are the online results
   body (`ResultsBody(onSearchScreen: true)`, same `SearchKey` as the Online
   page): every kind has a chip, dimmed when the source has none.
-  - `TrackLookupQuery` (`trackLookupProvider`): `visibleOf`/`playableOf` in
-    900-id chunks (under SQLite's 999 limit).
 - **Search history (`search_history.dart`):** `searchHistoryProvider`
   (`library.searchHistory`) keeps `maxSearchHistory` (20) trimmed entries
   (`<= maxRecordedQueryRunes`, 500 runes), deduped by folded diacritics +

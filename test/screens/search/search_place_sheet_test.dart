@@ -1,12 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../support/icon_button_finders.dart';
 import '../settings/ai/ai_skills_host.dart' show loadAppFont;
 import 'search_source_support.dart';
 import 'search_test_support.dart';
 
 Future<void> _open(SearchHost h, String place) async {
-  await h.tester.tap(find.byTooltip('Nơi tìm: $place'));
+  await h.tester.tap(byIconButton('Nơi tìm: $place'));
   await h.tester.pumpAndSettle();
 }
 
@@ -17,9 +18,10 @@ void main() {
 
   testWidgets('no source that can play: no button', (tester) async {
     final (h, _) = await pumpSourceSearch(tester, place: null);
+    expect(byIconButton('Nơi tìm: Thư viện'), findsOneWidget);
     h.container.read(testPlaying.notifier).set(const {});
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Nơi tìm: Thư viện'), findsNothing);
+    expect(byIconButton('Nơi tìm: Thư viện'), findsNothing);
     await h.end();
   });
 
@@ -57,13 +59,13 @@ void main() {
   ) async {
     final settings = await storedPlace('plugin:$audius');
     final (h, runner) = await pumpSourceSearch(tester, settings: settings);
-    expect(find.byTooltip('Nơi tìm: Audius'), findsOneWidget);
+    expect(byIconButton('Nơi tìm: Audius'), findsOneWidget);
     await h.type('song');
     expect(find.text('Song 1'), findsNothing);
 
     h.container.read(testPlaying.notifier).set(const {youtube: 'YouTube'});
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Nơi tìm: Thư viện'), findsOneWidget);
+    expect(byIconButton('Nơi tìm: Thư viện'), findsOneWidget);
     expect(find.text('Song 1'), findsOneWidget);
     expect(runner.calls, isEmpty);
     expect(settings.read('search.place'), 'plugin:$audius');

@@ -10,6 +10,7 @@ import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/icon_button_finders.dart';
 import '../settings/ai/ai_skills_host.dart' show loadAppFont;
 import 'search_source_support.dart';
 import 'search_test_support.dart';
@@ -62,6 +63,17 @@ void main() {
     await h.end();
   });
 
+  testWidgets('Enter in an empty field sends nothing', (tester) async {
+    final (h, runner) = await pumpSourceSearch(tester);
+    expect(find.text('Tìm trên YouTube.'), findsOneWidget);
+    await _enter(h);
+    await h.type('  ');
+    await _enter(h);
+    expect(runner.calls, isEmpty);
+    expect(h.history, isEmpty);
+    await h.end();
+  });
+
   testWidgets('a recent search is sent at once', (tester) async {
     final (h, runner) = await pumpSourceSearch(tester, songs: 0);
     await h.type('shivers');
@@ -98,7 +110,11 @@ void main() {
   ) async {
     final (h, runner) = await pumpSourceSearch(
       tester,
-      answer: const RunScriptError(RunErrorKind.network, 'm'),
+      answer: const RunScriptError(
+        RunErrorKind.network,
+        'm',
+        fetchFailure: FetchFailureInfo(kind: FetchFailureKind.network),
+      ),
     );
     await h.type('shivers');
     await _enter(h);
@@ -158,7 +174,7 @@ void main() {
     // The grey frame of a search under way never settles.
     await tester.pump();
 
-    await tester.tap(find.byTooltip('Nơi tìm: YouTube'));
+    await tester.tap(byIconButton('Nơi tìm: YouTube'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.widgetWithText(SelectionRow, 'Thư viện'));

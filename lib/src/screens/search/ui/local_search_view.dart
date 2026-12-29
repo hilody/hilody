@@ -176,8 +176,9 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       unawaited(openResults(context, ref, place.installId, q));
       return;
     }
-    recordSearch(ref, q);
     final query = q.trim();
+    if (query.isEmpty) return;
+    recordSearch(ref, q);
     // Sent again: a failed search tries again (one that answered is kept).
     // While `_sent` holds, the page watches that search.
     if (query == _sent) {
@@ -422,9 +423,9 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                   ),
                   sliver: SliverToBoxAdapter(
                     child: RecentSearchList(
-                      sourceName: '',
+                      sourceName: source?.name ?? '',
                       emptyIcon: KIcons.search,
-                      emptyMessage: l10n.emptySearch,
+                      emptyMessage: source == null ? l10n.emptySearch : null,
                       onOpen: _openRecent,
                       onFill: _fill,
                       onLeaveRows: _field.requestFocus,
@@ -459,7 +460,9 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                 focusNode: _field,
                 title: l10n.navSearch,
                 placeholder: l10n.searchFieldHint,
-                fieldLabel: l10n.searchFieldLabel,
+                fieldLabel: source == null
+                    ? l10n.searchFieldLabel
+                    : l10n.onlineSearchPlaceholder(source.name),
                 onBack: desktop ? null : _back,
                 onChanged: _changed,
                 onSubmitted: _submit,
