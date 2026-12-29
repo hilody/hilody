@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
@@ -18,9 +17,6 @@ const _more = 'Đang tải thêm…';
 
 Finder get _headerTitle =>
     find.descendant(of: find.byType(PageHeader), matching: find.text(_title));
-
-double _y(WidgetTester tester, String text) =>
-    tester.getTopLeft(find.text(text)).dy;
 
 void main() {
   testWidgets('parts follow the app order under the top result', (
