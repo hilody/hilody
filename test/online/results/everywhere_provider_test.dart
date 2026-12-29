@@ -76,6 +76,21 @@ AlbumSummary albumSummary(String key) => AlbumSummary(
   addedAt: 0,
 );
 
+/// The playing sources, changed by the test.
+class _SourceList extends Notifier<AsyncValue<List<SourceRowData>>> {
+  _SourceList(this.first);
+
+  final AsyncValue<List<SourceRowData>> first;
+
+  @override
+  AsyncValue<List<SourceRowData>> build() => first;
+}
+
+final _listProvider =
+    NotifierProvider<_SourceList, AsyncValue<List<SourceRowData>>>(
+      () => _SourceList(const AsyncData([])),
+    );
+
 /// The sources answer when the test says so. An ask is `id`, `id/filter` or
 /// `id/filter/next`, after the query.
 class World {
@@ -86,6 +101,7 @@ class World {
     List<String> albums = const [],
     this.libraryFails = false,
     this.albumsFail = false,
+    AsyncValue<List<SourceRowData>>? list,
   }) {
     for (final id in sources) {
       runner.on(id, 'search', (request, _) {
@@ -104,9 +120,12 @@ class World {
     container = containerOver(
       runner,
       overrides: [
-        playingSourcesProvider.overrideWithValue(
-          AsyncData([for (final id in sources) source(id)]),
+        _listProvider.overrideWith(
+          () => _SourceList(
+            list ?? AsyncData([for (final id in sources) source(id)]),
+          ),
         ),
+        playingSourcesProvider.overrideWith((ref) => ref.watch(_listProvider)),
         librarySearchSongsProvider.overrideWith(
           (ref, query) => libraryFails
               ? Stream.error(StateError('songs'))
@@ -173,6 +192,11 @@ class World {
         _ => '?',
       },
   ];
+
+  Future<void> sources(AsyncValue<List<SourceRowData>> list) async {
+    container.read(_listProvider.notifier).state = list;
+    await wait();
+  }
 
   PlaceStatus status(String id) =>
       view.places.firstWhere((p) => p.place == PluginPlace(id));
@@ -384,6 +408,39 @@ void main() {
     w.search.select(ResultKind.songs);
     await w.wait();
     expect(w.rows(), ['b:9', 'a:8']);
+    await w.end();
+  });
+
+  testWidgets('nothing locks before the sources are known', (tester) async {
+    final w = World(tester, ['a'], list: const AsyncLoading());
+    await w.open();
+    await w.wait(const Duration(seconds: 6));
+    await w.sources(AsyncData([source('a')]));
+    expect(w.rows(), ['L1', '-', '-', '-', '-', '-']);
+    await w.end();
+  });
+
+  testWidgets('sources that cannot be listed leave the library done', (
+    tester,
+  ) async {
+    final w = World(
+      tester,
+      [],
+      list: AsyncError(StateError('list'), StackTrace.empty),
+    );
+    await w.open();
+    expect(w.view.places.single.state, PlaceState.done);
+    await w.end();
+  });
+
+  testWidgets('a source removed while asked is dropped', (tester) async {
+    final w = World(tester, ['a', 'b']);
+    await w.open();
+    await w.sources(AsyncData([source('b')]));
+    expect(w.runner.cancelled, hasLength(1));
+    await w.answer('b', page(songs: ['1']));
+    expect(w.rows(), ['L1', 'b:1']);
+    expect(w.view.places, hasLength(2));
     await w.end();
   });
 

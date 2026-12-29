@@ -65,7 +65,8 @@ class EverywhereSearch extends Notifier<EverywhereView> {
       });
     });
     ref.listen(playingSourcesProvider, (_, next) {
-      final rows = next.value;
+      // A list of sources that cannot be read is an empty one.
+      final rows = next.value ?? (next.hasError ? const [] : null);
       if (rows == null) return;
       _installs = [for (final row in rows) row.installId];
       _sources.keepOnly(_installs!.toSet());
@@ -233,7 +234,12 @@ class EverywhereSearch extends Notifier<EverywhereView> {
         rows[kind] = shown;
         locked = locked && list.locked;
       }
-      locked ? round.lock() : round.run(_schedule);
+      if (locked) {
+        round.lock();
+      } else if (_installs != null) {
+        // The 5 seconds are for the sources: not before they are known.
+        round.run(_schedule);
+      }
       round.committed = locked;
       if (chip == _kind) {
         parts = rows;
