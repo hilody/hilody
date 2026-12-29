@@ -80,6 +80,7 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
       for (final p in widget.places)
         if (p.state == PlaceState.failed ||
             p.state == PlaceState.empty ||
+            p.nothingYet ||
             p.retrying)
           p,
     ];
@@ -129,7 +130,7 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
         ),
         if (!only && listed.isNotEmpty)
           Padding(
-            padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x3),
+            padding: EdgeInsets.fromLTRB(gutter, KSpace.x2, gutter, KSpace.x3),
             child: Material(
               color: theme.colorScheme.surfaceContainerHigh,
               borderRadius: KRadius.lg,
@@ -174,7 +175,7 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
           ),
       ],
     );
-    return _SteadySliver(
+    return SteadySliver(
       // What the answers put in the card. A tap of the user is left out: what
       // it opens belongs where the eye is.
       content: [
@@ -182,7 +183,7 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
           if (p.place case PluginPlace(:final installId))
             '$installId ${p.retrying} ${p.failure?.kind}',
       ].join('\n'),
-      child: column,
+      child: SliverToBoxAdapter(child: column),
     );
   }
 
@@ -219,11 +220,7 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
                   PositionedDirectional(
                     end: -KSpace.x1,
                     bottom: -KSpace.x1,
-                    child: Icon(
-                      KIcons.errorCircle,
-                      size: KIconSize.xs,
-                      color: scheme.error,
-                    ),
+                    child: const _FailedMark(),
                   ),
               ],
             ),
@@ -251,7 +248,7 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
                 icon: p.retrying ? null : KIcons.refresh,
                 tooltip: l10n.searchPlaceRetry(name),
                 semanticLabel: p.retrying
-                    ? l10n.searchEverywhereSearching
+                    ? '$name, ${l10n.searchEverywhereSearching}'
                     : null,
                 onPressed: p.retrying ? () {} : () => widget.onRetry(p.place),
                 child: p.retrying ? const KSpinner() : null,
@@ -287,28 +284,75 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
   }
 }
 
-/// A box in a scroll view that keeps what is below it where it is when its
-/// height changes together with [content] and the list is scrolled.
-class _SteadySliver extends SingleChildRenderObjectWidget {
-  const _SteadySliver({required this.content, super.child});
+/// A solid error circle with its "!", set off from the icon under it by a
+/// ring of the card's colour.
+class _FailedMark extends StatelessWidget {
+  const _FailedMark();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        shape: BoxShape.circle,
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Behind the "!" cut out of the glyph.
+          SizedBox.square(
+            dimension: KIconSize.xs / 2,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.onError,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Icon(
+            KIcons.errorCircleFilled,
+            size: KIconSize.xs,
+            color: scheme.error,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A sliver that keeps what is below it where it is when its length changes
+/// together with [content] and the list is scrolled.
+class SteadySliver extends SingleChildRenderObjectWidget {
+  const SteadySliver({
+    super.key,
+    required this.content,
+    this.growsAtEnd = false,
+    super.child,
+  });
 
   final String content;
 
-  @override
-  _RenderSteadySliver createRenderObject(BuildContext context) =>
-      _RenderSteadySliver(content);
+  /// Rows only come and go at its end: while some of it is still under the top
+  /// of the view, those stay put and nothing has to be made up for.
+  final bool growsAtEnd;
 
   @override
-  void updateRenderObject(BuildContext context, _RenderSteadySliver box) =>
-      box.content = content;
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSteadySliver(content, growsAtEnd);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderSteadySliver).content = content;
 }
 
-class _RenderSteadySliver extends RenderSliverToBoxAdapter {
-  _RenderSteadySliver(this._content);
+class _RenderSteadySliver extends RenderProxySliver {
+  _RenderSteadySliver(this._content, this._growsAtEnd);
 
+  final bool _growsAtEnd;
   String _content;
   bool _changed = false;
-  double? _height;
+  double? _extent;
 
   set content(String value) {
     if (value == _content) return;
@@ -320,15 +364,16 @@ class _RenderSteadySliver extends RenderSliverToBoxAdapter {
   @override
   void performLayout() {
     super.performLayout();
-    final height = child!.size.height;
-    final last = _height;
-    _height = height;
+    final extent = geometry!.scrollExtent;
+    final last = _extent;
+    _extent = extent;
     final scrolled = constraints.scrollOffset;
     if (!_changed) return;
     _changed = false;
-    if (last == null || last == height || scrolled <= 0) return;
+    if (last == null || last == extent || scrolled <= 0) return;
+    if (_growsAtEnd && scrolled < last && extent > 0) return;
     geometry = SliverGeometry(
-      scrollOffsetCorrection: math.max(height - last, -scrolled),
+      scrollOffsetCorrection: math.max(extent - last, -scrolled),
     );
   }
 }

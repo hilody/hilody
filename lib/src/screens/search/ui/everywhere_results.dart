@@ -154,6 +154,32 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     });
   }
 
+  Widget _chips(EverywhereView view, double gutter) {
+    final l10n = AppLocalizations.of(context);
+    final kind = view.kind;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: gutter, vertical: KSpace.x2),
+      child: KChipLine(
+        alignStart: true,
+        revealIndex: kind == null ? 0 : kind.index + 1,
+        children: [
+          KChip(
+            label: Text(l10n.searchAll),
+            selected: kind == null,
+            onTap: () => _choose(null),
+          ),
+          for (final k in ResultKind.values)
+            KChip(
+              label: Text(resultKindTitle(l10n, k)),
+              selected: kind == k,
+              enabled: kind == k || view.kinds.contains(k),
+              onTap: () => _choose(k),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -192,13 +218,23 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
                 p.failure != null &&
                 failureStyleOf(p.failure!.kind) == OnlineFailureStyle.offline,
           )) {
-        return KEmpty(
-          aboveDock: true,
-          announce: true,
-          icon: onlineOfflineIcon,
-          title: l10n.onlineOfflineTitle,
-          message: l10n.searchSourceOfflineMessage,
-          actions: [KErrorAction(label: l10n.onlineRetry, onPressed: retryAll)],
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _chips(view, libraryGutter(context)),
+            Expanded(
+              child: KEmpty(
+                aboveDock: true,
+                announce: true,
+                icon: onlineOfflineIcon,
+                title: l10n.onlineOfflineTitle,
+                message: l10n.searchSourceOfflineMessage,
+                actions: [
+                  KErrorAction(label: l10n.onlineRetry, onPressed: retryAll),
+                ],
+              ),
+            ),
+          ],
         );
       }
     }
@@ -238,8 +274,12 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     ];
     // A part nothing has filled yet holds its place while a place is still
     // asked, so one that answers late does not push in above the others.
+    // A source asked again does not count once something is shown.
+    final waiting =
+        empty ||
+        view.places.any((p) => p.state == PlaceState.running && !p.retrying);
     List<SearchHit?> held(ResultKind part, List<SearchHit?> hits) =>
-        hits.isEmpty && running
+        hits.isEmpty && running && waiting
         ? List.filled(
             kind == null && part == ResultKind.songs
                 ? everywhereSongRows
@@ -269,25 +309,42 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
       ];
     } else if (kind == null) {
       content = [
+        // Every part stays in the list, empty or not, so that one which
+        // leaves or arrives above the rows seen can be made up for.
         for (final MapEntry(key: part, value: found) in view.parts.entries)
-          if (held(part, found) case final hits when hits.isNotEmpty)
-            if (part == ResultKind.songs) ...[
-              SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: gutter),
-                sliver: SliverToBoxAdapter(
-                  child: KSeeAllTitle(
-                    text: resultKindTitle(l10n, part),
-                    onSeeAll: () => _choose(part),
-                    seeAllTooltip: l10n.libraryShelfSeeAll,
-                    seeAllLabel: l10n.onlineSeeAllOf(
-                      resultKindTitle(l10n, part),
+          if (held(part, found) case final hits)
+            SteadySliver(
+              key: ValueKey(part),
+              content: '${hits.length}',
+              growsAtEnd: true,
+              child: hits.isEmpty
+                  ? const SliverToBoxAdapter()
+                  : part != ResultKind.songs
+                  ? rows.shelf(
+                      context,
+                      part,
+                      hits,
+                      onSeeAll: () => _choose(part),
+                    )
+                  : SliverMainAxisGroup(
+                      slivers: [
+                        SliverPadding(
+                          padding: EdgeInsets.symmetric(horizontal: gutter),
+                          sliver: SliverToBoxAdapter(
+                            child: KSeeAllTitle(
+                              text: resultKindTitle(l10n, part),
+                              onSeeAll: () => _choose(part),
+                              seeAllTooltip: l10n.libraryShelfSeeAll,
+                              seeAllLabel: l10n.onlineSeeAllOf(
+                                resultKindTitle(l10n, part),
+                              ),
+                            ),
+                          ),
+                        ),
+                        rows.songs(context, hits),
+                      ],
                     ),
-                  ),
-                ),
-              ),
-              rows.songs(context, hits),
-            ] else
-              rows.shelf(context, part, hits, onSeeAll: () => _choose(part)),
+            ),
       ];
     } else {
       final hits = held(kind, view.parts[kind] ?? const []);
@@ -315,30 +372,7 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: gutter,
-            vertical: KSpace.x2,
-          ),
-          child: KChipLine(
-            alignStart: true,
-            revealIndex: kind == null ? 0 : kind.index + 1,
-            children: [
-              KChip(
-                label: Text(l10n.searchAll),
-                selected: kind == null,
-                onTap: () => _choose(null),
-              ),
-              for (final k in ResultKind.values)
-                KChip(
-                  label: Text(resultKindTitle(l10n, k)),
-                  selected: kind == k,
-                  enabled: kind == k || view.kinds.contains(k),
-                  onTap: () => _choose(k),
-                ),
-            ],
-          ),
-        ),
+        _chips(view, gutter),
         // A source whose settings were just filled in is asked again, also
         // while its line is hidden.
         for (final p in sources)
@@ -351,34 +385,37 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
               child: const SizedBox.shrink(),
             ),
         Expanded(
-          child: NearEndListener(
-            byScroll: view.byScroll,
-            // "Tất cả" has no next page; the provider knows.
-            onNearEnd: () => _search.loadMore(scrolled: view.byScroll),
-            child: CustomScrollView(
-              // A new chip starts at the top.
-              key: ValueKey(kind),
-              controller: widget.controller,
-              physics: view.byScroll
-                  ? const AlwaysScrollableScrollPhysics()
-                  : null,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                if (library.state == PlaceState.failed)
-                  SliverToBoxAdapter(
-                    child: SearchFailedNote(
-                      message: l10n.searchFailed,
-                      onRetry: () => _search.retry(library.place),
+          child: KScrollInkSurface(
+            child: NearEndListener(
+              byScroll: view.byScroll,
+              // "Tất cả" has no next page; the provider knows.
+              onNearEnd: () => _search.loadMore(scrolled: view.byScroll),
+              child: CustomScrollView(
+                // A new chip starts at the top.
+                key: ValueKey(kind),
+                controller: widget.controller,
+                physics: view.byScroll
+                    ? const AlwaysScrollableScrollPhysics()
+                    : null,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  if (library.state == PlaceState.failed)
+                    SliverToBoxAdapter(
+                      child: SearchFailedNote(
+                        message: l10n.searchFailed,
+                        onRetry: () => _search.retry(library.place),
+                      ),
                     ),
+                  EverywherePlaces(
+                    places: view.locked ? sources : const [],
+                    names: widget.names,
+                    onRetry: _search.retry,
                   ),
-                EverywherePlaces(
-                  places: view.locked ? sources : const [],
-                  names: widget.names,
-                  onRetry: _search.retry,
-                ),
-                ...content,
-                const SelectionInsetSliver(),
-              ],
+                  ...content,
+                  const SelectionInsetSliver(),
+                ],
+              ),
             ),
           ),
         ),

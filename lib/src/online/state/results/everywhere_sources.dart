@@ -67,6 +67,7 @@ class EverywhereSources {
     String installId,
     String? filter,
     PlaceState settled, {
+    required bool found,
     required bool pages,
   }) {
     final place = PluginPlace(installId);
@@ -98,6 +99,9 @@ class EverywhereSources {
     return PlaceStatus(
       place,
       settled,
+      // Answered, so what is still awaited is a next page.
+      nothingYet:
+          settled == PlaceState.running && !found && answer is SearchResults,
       pageFailure: paging is PagingFailed ? paging.failure : null,
       retryAt: paging is PagingFailed ? paging.retryAt : null,
       span: paging is PagingFailed ? paging.span : null,

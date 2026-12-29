@@ -29,6 +29,7 @@ class PlaceStatus {
     this.span,
     this.pageFailure,
     this.retrying = false,
+    this.nothingYet = false,
   });
 
   final SearchPlace place;
@@ -49,6 +50,9 @@ class PlaceStatus {
 
   /// A failed source being asked again; [failure] is still the old one.
   final bool retrying;
+
+  /// It has nothing and only its next page is being asked.
+  final bool nothingYet;
 }
 
 /// What the search of every place shows for one chip.

@@ -73,6 +73,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
       if (rows == null) return;
       _installs = [for (final row in rows) row.installId];
       _sources.keepOnly(_installs!.toSet());
+      _retrying.removeWhere((id, _) => !_installs!.contains(id));
       _schedule();
     }, fireImmediately: true);
     _life.hold();
@@ -155,6 +156,8 @@ class EverywhereSearch extends Notifier<EverywhereView> {
       case AllPlaces() || CloudPlace():
         return;
     }
+    // In a chip, a new wait: grey rows at the end say it is being asked.
+    if (_kind != null) _rounds[_kind]!.restart();
     _refresh();
   }
 
@@ -302,6 +305,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
                 id,
                 kind == null ? null : _sources.filterOf(id, kind),
                 settled(i + 1),
+                found: found(i + 1),
                 // "Tất cả" has no next pages, so none of its own can fail.
                 pages: kind != null,
               ),
