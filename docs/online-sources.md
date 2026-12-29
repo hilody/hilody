@@ -255,7 +255,9 @@ tiles, top result, menus).
   `SheetActions.pickCloud` sets `online.cloudKind` (leaves
   `plugins.streamingSlot` untouched); `SheetActions.pick` clears
   `online.cloudKind` (keeps `plugins.streamingSlot` when returning to current
-  plugin). Interim `ScaffoldMessenger` handles Free-locked taps.
+  plugin). Interim `ScaffoldMessenger` handles Free-locked taps. The filter
+  field (six rows or more) sits at the foot of the sheet, above the system bar
+  and the keyboard; on a low window the header and chips scroll to make room.
 - **Results outside the Online tab:** the Search screen shows one source with
   `ResultsBody(onSearchScreen: true)`: no "Kết quả cho" heading, the owner
   draws the chips, "offline" and "nothing found" name the places instead, and a

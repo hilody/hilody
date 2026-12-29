@@ -35,10 +35,6 @@ Future<SourcesSheetResult> showOnlineSourcesSheet(BuildContext context) async {
 
 /// Its own messenger and a transparent scaffold, so a toast is drawn inside
 /// the sheet, above the scrim, not on the page below.
-///
-/// A [Scaffold] answers Esc (`DismissIntent`) itself with a disabled drawer
-/// action, which would swallow the key before the sheet's own handler; the
-/// action below it sends Esc back to the sheet's route.
 class _SheetFrame extends StatelessWidget {
   const _SheetFrame();
 
@@ -46,17 +42,7 @@ class _SheetFrame extends StatelessWidget {
   Widget build(BuildContext context) => ScaffoldMessenger(
     child: Scaffold(
       backgroundColor: Colors.transparent,
-      body: Actions(
-        actions: {
-          DismissIntent: CallbackAction<DismissIntent>(
-            onInvoke: (_) {
-              Navigator.of(context).maybePop();
-              return null;
-            },
-          ),
-        },
-        child: const _SheetBody(),
-      ),
+      body: KEscForward(from: context, child: const _SheetBody()),
     ),
   );
 }
@@ -96,21 +82,44 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
         ? cloudRowCount(ref.read(extensionRegistryProvider))
         : (view == null ? null : rows.length);
     final empty = view != null && rows.isEmpty;
+    final filter = rows.length >= _filterFrom || _query.text.isNotEmpty;
+    // The keyboard is already off this height (the scaffold resizes), and the
+    // system bar too (the side sheet's safe area).
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SourcesSheetHeader(
-          count: count,
-          onStore: _actions.openStore,
-          onClose: _actions.close,
+        Expanded(
+          child: KStripOverList(
+            strip: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SourcesSheetHeader(
+                  count: count,
+                  onStore: _actions.openStore,
+                  onClose: _actions.close,
+                ),
+                _chips(l10n),
+              ],
+            ),
+            // Its own group: rows scrolled out of view lie below the field's
+            // place and would otherwise come after it in the Tab order.
+            list: FocusTraversalGroup(
+              child: empty && _chip == _Chip.music
+                  ? SourcesSheetEmpty(onAdd: _actions.openStore)
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.only(bottom: KSpace.x4),
+                      child: _list(l10n, view),
+                    ),
+            ),
+          ),
         ),
-        if (rows.length >= _filterFrom || _query.text.isNotEmpty)
+        if (filter)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               KSpace.x4,
-              0,
-              KSpace.x4,
               KSpace.x2,
+              KSpace.x4,
+              KSpace.x4,
             ),
             child: KFilterField(
               controller: _query,
@@ -121,15 +130,6 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
               onChanged: (_) => setState(() {}),
             ),
           ),
-        _chips(l10n),
-        Expanded(
-          child: empty && _chip == _Chip.music
-              ? SourcesSheetEmpty(onAdd: _actions.openStore)
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: KSpace.x4),
-                  child: _list(l10n, view),
-                ),
-        ),
       ],
     );
   }
