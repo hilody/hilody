@@ -137,9 +137,9 @@ class EverywhereRows {
     final scaler = MediaQuery.textScalerOf(context);
     return math.max(
       KGridCard.footerExtent(scaler, filled: kind == ResultKind.albums),
+      // One card stands for all: a list of cards holds one kind.
       onlineCardFooterExtent(scaler, [
-        for (final hit in hits)
-          if (hit is SourceCardHit) hit.card,
+        for (final hit in hits.whereType<SourceCardHit>().take(1)) hit.card,
       ]),
     );
   }

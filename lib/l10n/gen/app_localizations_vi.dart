@@ -264,6 +264,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get searchArtistsFailed => 'Không tìm được nghệ sĩ';
 
   @override
+  String searchSongsCapped(int shown, int total) {
+    return 'Đang hiện $shown bài đầu trong $total bài của Thư viện. Thêm từ để thu hẹp kết quả.';
+  }
+
+  @override
   String searchAlbumsCapped(int shown, int total) {
     return 'Đang hiện $shown album đầu trong $total album. Thêm từ để thu hẹp kết quả.';
   }

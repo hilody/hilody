@@ -8,9 +8,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../library/domain/search/library_search.dart';
+import '../../../library/state/library_search_provider.dart';
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../online/domain/results/result_kind.dart';
+import '../../../online/domain/results/result_order.dart';
 import '../../../online/domain/results/search_hit.dart';
 import '../../../online/domain/results/search_place.dart';
 import '../../../online/state/results/everywhere_provider.dart';
@@ -90,13 +93,45 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     }
   }
 
+  /// The library gives at most [librarySearchCardLimit] rows of a kind: the
+  /// sentence of the Library's own search when more match.
+  Widget? _capped(BuildContext context, ResultKind kind, int songs) {
+    final l10n = AppLocalizations.of(context);
+    final (total, text) = switch (kind) {
+      ResultKind.songs => (songs, l10n.searchSongsCapped),
+      ResultKind.albums => (
+        ref.watch(librarySearchAlbumsProvider(widget.query)).value?.total ?? 0,
+        l10n.searchAlbumsCapped,
+      ),
+      ResultKind.artists => (
+        ref.watch(librarySearchArtistsProvider(widget.query)).value?.total ?? 0,
+        l10n.searchArtistsCapped,
+      ),
+      ResultKind.playlists => (0, null),
+    };
+    if (text == null || total <= librarySearchCardLimit) return null;
+    final theme = Theme.of(context);
+    return SliverPadding(
+      padding: const EdgeInsets.all(KSpace.x4),
+      sliver: SliverToBoxAdapter(
+        child: Text(
+          text(librarySearchCardLimit, total),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
   /// "Searching" once, then the number of sources that failed once.
   void _announce(List<PlaceStatus> places) {
     final l10n = AppLocalizations.of(context);
     final running = places.any((p) => p.state == PlaceState.running);
     final failed = places
         .skip(1)
-        .where((p) => p.state == PlaceState.failed)
+        .where((p) => p.state == PlaceState.failed || p.pageFailure != null)
         .length;
     String? message;
     if (running && !_saidSearching) {
@@ -179,27 +214,63 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     );
     final gutter = libraryGutter(context);
 
+    // A later run that failed: under the list, "Có kết quả" or not.
+    final bands = <Widget>[
+      for (final p in sources)
+        if (p case PlaceStatus(
+          place: PluginPlace(:final installId),
+          :final pageFailure?,
+        ))
+          SliverPadding(
+            padding: const EdgeInsets.all(KSpace.x4),
+            sliver: SliverToBoxAdapter(
+              child: OnlineFailureBand(
+                compact: true,
+                failure: pageFailure,
+                retryAt: p.retryAt,
+                span: p.span,
+                installId: installId,
+                sourceName: widget.names[installId] ?? '',
+                onRetry: () => _search.retry(p.place),
+              ),
+            ),
+          ),
+    ];
+    // A part nothing has filled yet holds its place while a place is still
+    // asked, so one that answers late does not push in above the others.
+    List<SearchHit?> held(ResultKind part, List<SearchHit?> hits) =>
+        hits.isEmpty && running
+        ? List.filled(
+            kind == null && part == ResultKind.songs
+                ? everywhereSongRows
+                : skeletonsPerPlace,
+            null,
+          )
+        : hits;
+
     final List<Widget> content;
     if (empty && !running) {
+      final nothing = KEmpty(
+        announce: true,
+        icon: KIcons.search,
+        title: l10n.searchEverywhereNothing,
+        message:
+            ref.watch(searchOnlyResultsProvider) &&
+                sources.any((p) => p.state == PlaceState.failed)
+            ? l10n.searchEverywhereHidden
+            : null,
+      );
       content = [
-        fillSliver(
-          context,
-          KEmpty(
-            announce: true,
-            icon: KIcons.search,
-            title: l10n.searchEverywhereNothing,
-            message:
-                ref.watch(searchOnlyResultsProvider) &&
-                    sources.any((p) => p.state == PlaceState.failed)
-                ? l10n.searchEverywhereHidden
-                : null,
-          ),
-        ),
+        // A strip below a filled screen would be out of sight.
+        bands.isEmpty
+            ? fillSliver(context, nothing)
+            : SliverToBoxAdapter(child: nothing),
+        ...bands,
       ];
     } else if (kind == null) {
       content = [
-        for (final MapEntry(key: part, value: hits) in view.parts.entries)
-          if (hits.isNotEmpty)
+        for (final MapEntry(key: part, value: found) in view.parts.entries)
+          if (held(part, found) case final hits when hits.isNotEmpty)
             if (part == ResultKind.songs) ...[
               SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: gutter),
@@ -219,7 +290,7 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
               rows.shelf(context, part, hits, onSeeAll: () => _choose(part)),
       ];
     } else {
-      final hits = view.parts[kind] ?? const <SearchHit?>[];
+      final hits = held(kind, view.parts[kind] ?? const []);
       final count = hits.nonNulls.length;
       content = [
         if (kind == ResultKind.songs) ...[
@@ -236,25 +307,8 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
           rows.songs(context, hits),
         ] else
           rows.grid(context, kind, hits),
-        for (final p in sources)
-          if (p case PlaceStatus(
-            place: PluginPlace(:final installId),
-            :final pageFailure?,
-          ))
-            SliverPadding(
-              padding: const EdgeInsets.all(KSpace.x4),
-              sliver: SliverToBoxAdapter(
-                child: OnlineFailureBand(
-                  compact: true,
-                  failure: pageFailure,
-                  retryAt: p.retryAt,
-                  span: p.span,
-                  installId: installId,
-                  sourceName: widget.names[installId] ?? '',
-                  onRetry: () => _search.retry(p.place),
-                ),
-              ),
-            ),
+        ?_capped(context, kind, view.librarySongCount),
+        ...bands,
       ];
     }
 
@@ -267,8 +321,6 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
             vertical: KSpace.x2,
           ),
           child: KChipLine(
-            // A new chip is brought into view.
-            key: ValueKey(kind),
             alignStart: true,
             revealIndex: kind == null ? 0 : kind.index + 1,
             children: [
@@ -319,12 +371,10 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
                       onRetry: () => _search.retry(library.place),
                     ),
                   ),
-                SliverToBoxAdapter(
-                  child: EverywherePlaces(
-                    places: sources,
-                    names: widget.names,
-                    onRetry: _search.retry,
-                  ),
+                EverywherePlaces(
+                  places: view.locked ? sources : const [],
+                  names: widget.names,
+                  onRetry: _search.retry,
                 ),
                 ...content,
                 const SelectionInsetSliver(),

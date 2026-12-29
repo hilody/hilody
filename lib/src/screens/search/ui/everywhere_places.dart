@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,7 +30,8 @@ class EverywhereLine extends StatelessWidget {
 }
 
 /// "Có kết quả" and, while it is off, one card for the sources that failed or
-/// found nothing. The library is never in the card.
+/// found nothing. The library is never in the card. A sliver: when an answer
+/// changes the card's height under a scrolled list, the rows seen stay put.
 class EverywherePlaces extends ConsumerStatefulWidget {
   const EverywherePlaces({
     super.key,
@@ -36,7 +40,7 @@ class EverywherePlaces extends ConsumerStatefulWidget {
     required this.onRetry,
   });
 
-  /// The sources, in their order.
+  /// The sources, in their order; none before the answers are in.
   final List<PlaceStatus> places;
   final Map<String, String> names;
   final void Function(SearchPlace place) onRetry;
@@ -48,6 +52,25 @@ class EverywherePlaces extends ConsumerStatefulWidget {
 class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
   bool _all = false;
 
+  /// Takes the focus of "Xem thêm", which leaves when it is used.
+  final _revealed = FocusNode(
+    debugLabel: 'first revealed search place',
+    skipTraversal: true,
+  );
+
+  void _showAll() {
+    setState(() => _all = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _revealed.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _revealed.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -55,12 +78,15 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
     final theme = Theme.of(context);
     final listed = [
       for (final p in widget.places)
-        if (p.state == PlaceState.failed || p.state == PlaceState.empty) p,
+        if (p.state == PlaceState.failed ||
+            p.state == PlaceState.empty ||
+            p.retrying)
+          p,
     ];
     final shown = _all ? listed : listed.take(_shownPlaces).toList();
     final more = listed.length - shown.length;
     final gutter = libraryGutter(context);
-    return Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
@@ -111,17 +137,22 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final p in shown)
+                  for (final (i, p) in shown.indexed)
                     if (p.place case PluginPlace(:final installId))
                       EverywhereLine(
                         key: ValueKey(installId),
-                        child: _line(context, p, installId),
+                        child: i == _shownPlaces
+                            ? Focus(
+                                focusNode: _revealed,
+                                child: _line(context, p, installId),
+                              )
+                            : _line(context, p, installId),
                       ),
                   if (more > 0)
                     EverywhereLine(
                       child: KPressable(
                         radius: KRadius.lg,
-                        onTap: () => setState(() => _all = true),
+                        onTap: _showAll,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(
                             minHeight: KLayout.minTarget,
@@ -143,6 +174,16 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
           ),
       ],
     );
+    return _SteadySliver(
+      // What the answers put in the card. A tap of the user is left out: what
+      // it opens belongs where the eye is.
+      content: [
+        for (final p in listed)
+          if (p.place case PluginPlace(:final installId))
+            '$installId ${p.retrying} ${p.failure?.kind}',
+      ].join('\n'),
+      child: column,
+    );
   }
 
   /// A source that needs a setting or is paused says so in the words and with
@@ -153,7 +194,7 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
     final scheme = theme.colorScheme;
     final name = widget.names[installId] ?? '';
     final failure = p.failure;
-    final failed = p.state == PlaceState.failed;
+    final failed = p.state == PlaceState.failed || p.retrying;
     final style = failure == null ? null : failureStyleOf(failure.kind);
     final strip =
         style == OnlineFailureStyle.needsConfig ||
@@ -203,11 +244,17 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
                 ],
               ),
             ),
-            if (failed && !strip)
+            // The same button spins while the source is asked again, so it
+            // keeps the focus; a strip has a retry of its own.
+            if (failed && !strip || p.retrying)
               KIconButton(
-                icon: KIcons.refresh,
+                icon: p.retrying ? null : KIcons.refresh,
                 tooltip: l10n.searchPlaceRetry(name),
-                onPressed: () => widget.onRetry(p.place),
+                semanticLabel: p.retrying
+                    ? l10n.searchEverywhereSearching
+                    : null,
+                onPressed: p.retrying ? () {} : () => widget.onRetry(p.place),
+                child: p.retrying ? const KSpinner() : null,
               ),
           ],
         ),
@@ -236,6 +283,52 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A box in a scroll view that keeps what is below it where it is when its
+/// height changes together with [content] and the list is scrolled.
+class _SteadySliver extends SingleChildRenderObjectWidget {
+  const _SteadySliver({required this.content, super.child});
+
+  final String content;
+
+  @override
+  _RenderSteadySliver createRenderObject(BuildContext context) =>
+      _RenderSteadySliver(content);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSteadySliver box) =>
+      box.content = content;
+}
+
+class _RenderSteadySliver extends RenderSliverToBoxAdapter {
+  _RenderSteadySliver(this._content);
+
+  String _content;
+  bool _changed = false;
+  double? _height;
+
+  set content(String value) {
+    if (value == _content) return;
+    _content = value;
+    _changed = true;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = child!.size.height;
+    final last = _height;
+    _height = height;
+    final scrolled = constraints.scrollOffset;
+    if (!_changed) return;
+    _changed = false;
+    if (last == null || last == height || scrolled <= 0) return;
+    geometry = SliverGeometry(
+      scrollOffsetCorrection: math.max(height - last, -scrolled),
     );
   }
 }

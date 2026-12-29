@@ -128,6 +128,8 @@
   "searchFailed": "Couldn't search",
   "searchAlbumsFailed": "Couldn't search albums",
   "searchArtistsFailed": "Couldn't search artists",
+  "searchSongsCapped": "Showing the first {shown} of {total} songs in the library. Add a word to narrow the results.",
+  "@searchSongsCapped": {"placeholders": {"shown": {"type": "int"}, "total": {"type": "int"}}},
   "searchAlbumsCapped": "Showing the first {shown} of {total} albums. Add a word to narrow the results.",
   "@searchAlbumsCapped": {"placeholders": {"shown": {"type": "int"}, "total": {"type": "int"}}},
   "searchArtistsCapped": "Showing the first {shown} of {total} artists. Add a word to narrow the results.",

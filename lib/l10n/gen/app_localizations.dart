@@ -524,6 +524,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t search artists'**
   String get searchArtistsFailed;
 
+  /// No description provided for @searchSongsCapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the first {shown} of {total} songs in the library. Add a word to narrow the results.'**
+  String searchSongsCapped(int shown, int total);
+
   /// No description provided for @searchAlbumsCapped.
   ///
   /// In en, this message translates to:

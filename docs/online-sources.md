@@ -268,7 +268,10 @@ tiles, top result, menus).
   at most `everywhereMaxRuns` (6) under way. `orderHits` interleaves one result
   per place; the order locks when all answered or after 5 s of being on screen,
   late results join the end, and the lists live as long as a kept search (a
-  page only covered, not closed, keeps them longer).
+  page only covered, not closed, keeps them longer). `EverywhereView.locked`
+  says the answers are in. A failed general search is the place's failure (with
+  `retrying` while asked again); a failed filter or next page is its
+  `pageFailure`.
   "Tất cả" lists `everywhereSongRows` (6) songs, a place still asked holding
   all its turns among them; elsewhere it holds 2 grey rows. A chip starts with
   what "Tất cả" showed of its kind, but at most 6 rows of the library, so

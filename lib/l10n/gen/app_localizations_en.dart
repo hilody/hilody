@@ -285,6 +285,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchArtistsFailed => 'Couldn\'t search artists';
 
   @override
+  String searchSongsCapped(int shown, int total) {
+    return 'Showing the first $shown of $total songs in the library. Add a word to narrow the results.';
+  }
+
+  @override
   String searchAlbumsCapped(int shown, int total) {
     return 'Showing the first $shown of $total albums. Add a word to narrow the results.';
   }
