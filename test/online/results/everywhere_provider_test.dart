@@ -648,6 +648,26 @@ void main() {
     await w.end();
   });
 
+  for (final (error, kind) in [
+    for (final status in [500, 502, 503, 504])
+      (SourceError.fromStatus(status), OnlineFailureKind.server),
+    (SourceError.fromStatus(429), OnlineFailureKind.rateLimited),
+    (
+      const SourceError(SourceErrorKind.notThisProtocol, statusCode: 200),
+      OnlineFailureKind.invalidOutput,
+    ),
+  ]) {
+    testWidgets('a cloud answer ${error.statusCode} is ${kind.name}', (
+      tester,
+    ) async {
+      final w = World(tester, [], clouds: [cloudAccount('c')]);
+      await w.open();
+      await w.answerCloud('c', Err(error));
+      expect(w.cloudStatus('c').failure?.kind, kind);
+      await w.end();
+    });
+  }
+
   testWidgets('one failed account keeps the others, and its retry asks it '
       'alone', (tester) async {
     final w = World(tester, [], clouds: [cloudAccount('c'), cloudAccount('d')]);

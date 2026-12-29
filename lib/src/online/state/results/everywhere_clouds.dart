@@ -21,8 +21,12 @@ import 'everywhere_view.dart';
 // shortcut: a source of folders that searches its server starts at once too.
 const everywhereMaxCloudRuns = 3;
 
+/// A 5xx is a server, or the proxy before it, that is down or busy: it did not
+/// answer, whatever kind the source gave it.
 OnlineFailure _failureOf(SourceError? error) =>
-    OnlineFailure(switch (error?.kind) {
+    OnlineFailure(switch ((error?.statusCode ?? 0) >= 500
+    ? SourceErrorKind.unreachable
+    : error?.kind) {
       // No error is the state of a device that is offline.
       null || SourceErrorKind.offline => OnlineFailureKind.network,
       SourceErrorKind.authFailed ||
