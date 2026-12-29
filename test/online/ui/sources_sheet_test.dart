@@ -832,4 +832,30 @@ void main() {
       });
     }
   });
+
+  testWidgets('a cloud kind is pinned from its row, with Pro only', (
+    tester,
+  ) async {
+    final env = await pumpSheet(
+      tester,
+      sources: [audius],
+      preferred: audius.id,
+      store: prefs(pins: [audius.id]),
+    );
+    await env.open(tester);
+    await tester.tap(find.widgetWithText(KChip, 'Đám mây'));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('cloud-kind-subsonic'));
+    Finder pin(IconData icon) =>
+        find.descendant(of: row, matching: find.byIcon(icon));
+    expect(pin(KIcons.pin), findsNothing);
+    await env.setUnlocked(tester, true);
+    await tester.pumpAndSettle();
+    await tester.tap(pin(KIcons.pin));
+    await tester.pumpAndSettle();
+    expect((prefsOf(env)! as Map)['pins'], [audius.id, 'cloud:subsonic']);
+    await tester.tap(pin(KIcons.pinFilled));
+    await tester.pumpAndSettle();
+    expect((prefsOf(env)! as Map)['pins'], [audius.id]);
+  });
 }

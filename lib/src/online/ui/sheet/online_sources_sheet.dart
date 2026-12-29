@@ -167,6 +167,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
         empty: _none(l10n.onlineSourcesCloudNoMatch(q)),
         onPickKind: _actions.pickCloud,
         onOpen: _actions.openCloudPage,
+        onPin: _actions.togglePin,
       );
     }
     if (view == null) return const SizedBox.shrink();

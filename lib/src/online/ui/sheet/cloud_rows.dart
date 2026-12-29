@@ -8,7 +8,9 @@ import '../../../extension/state/extension_registry.dart';
 import '../../../foundation/text/text_fold.dart';
 import '../../../library/state/cloud/cloud_accounts_providers.dart';
 import '../../../plugins/state/plugin_actions_provider.dart';
+import '../../domain/source/source_prefs.dart';
 import '../../state/source/cloud_kind_setting.dart';
+import '../../state/source/online_source_prefs_provider.dart';
 import '../cloud/accounts/unsupported_accounts.dart';
 import '../cloud/cloud_kinds.dart';
 import '../cloud/cloud_routes.dart';
@@ -48,6 +50,7 @@ class CloudRows extends ConsumerWidget {
     required this.empty,
     required this.onPickKind,
     required this.onOpen,
+    required this.onPin,
   });
 
   final String folded;
@@ -60,11 +63,15 @@ class CloudRows extends ConsumerWidget {
   /// Opens a page, by its location.
   final ValueChanged<String> onOpen;
 
+  /// Pins or unpins an entry of the pins, with Pro.
+  final ValueChanged<String> onPin;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final unlocked = ref.watch(pluginStreamingUnlockedProvider);
     final activeKind = ref.watch(cloudKindSettingProvider);
+    final pins = ref.watch(onlineSourcePrefsProvider.select((p) => p.pins));
     final accounts = ref.watch(cloudAccountsProvider).value ?? const [];
     final counts = <String, int>{};
     for (final account in accounts) {
@@ -93,6 +100,7 @@ class CloudRows extends ConsumerWidget {
             kind: CloudKind(e),
             activeKind: activeKind,
             count: counts[e.source.kind] ?? 0,
+            pinned: unlocked ? pins.contains(cloudPinId(e.source.kind)) : null,
           ),
         for (final c in soon) _soonRow(l10n, c, unlocked),
         if (showUnsupported) ...[
@@ -140,6 +148,8 @@ class CloudRows extends ConsumerWidget {
     required CloudKind kind,
     required String? activeKind,
     required int count,
+    // Null without Pro: there is no pin.
+    required bool? pinned,
   }) {
     final l10n = AppLocalizations.of(context);
     final selected = activeKind == kind.name;
@@ -160,6 +170,16 @@ class CloudRows extends ConsumerWidget {
       ),
       subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: () => onPickKind(kind),
+      actions: [
+        if (pinned != null)
+          SelectionRowAction(
+            icon: KIcons.pin,
+            selectedIcon: KIcons.pinFilled,
+            toggled: pinned,
+            tooltip: pinned ? l10n.onlineSourcesUnpin : l10n.onlineSourcesPin,
+            onPressed: () => onPin(cloudPinId(kind.name)),
+          ),
+      ],
     );
   }
 
