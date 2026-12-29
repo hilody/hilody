@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
@@ -310,6 +312,83 @@ void main() {
     expect(page.fakes, isEmpty);
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(page.search.loads, 1);
+  });
+
+  testWidgets('a kind without a filter pages once for each scroll to the end, '
+      'however it is made', (tester) async {
+    final page = await _open(tester, _noFilterView(rows: 30));
+    await _tap(tester, 'Bài hát');
+    final list = find.byType(CustomScrollView);
+    final controller = tester.widget<CustomScrollView>(list).controller!;
+    var loads = 0;
+    // The page asked for arrives, adding nothing.
+    Future<void> arrive() async {
+      page.search.emit(_noFilterView(rows: 30));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> expectOneMore() async {
+      await tester.pumpAndSettle();
+      expect(page.search.loads, ++loads);
+    }
+
+    // One long drag from the top.
+    await tester.drag(list, const Offset(0, -5000));
+    await expectOneMore();
+    expect(find.text('Đang tải thêm…'), findsOneWidget);
+    await arrive();
+    tester.view.physicalSize = const Size(412, 900);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(412, 800);
+    await tester.pumpAndSettle();
+    expect(page.search.loads, loads);
+
+    // A wheel, coming down from above and then turned again at the end.
+    final mouse = TestPointer(2, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(list));
+    Future<void> wheel(double dy) async {
+      await tester.sendEventToBinding(mouse.scroll(Offset(0, dy)));
+      await tester.pumpAndSettle();
+    }
+
+    await wheel(-2000);
+    expect(page.search.loads, loads);
+    await wheel(5000);
+    await expectOneMore();
+    await arrive();
+    await wheel(100);
+    await expectOneMore();
+    await arrive();
+
+    // A page key.
+    controller.jumpTo(controller.position.maxScrollExtent - 900);
+    await tester.pumpAndSettle();
+    expect(page.search.loads, loads);
+    Focus.of(tester.element(find.byType(OnlineCardRow).last)).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await expectOneMore();
+  });
+
+  testWidgets('a page that lands while the finger is down starts no second '
+      'one', (tester) async {
+    final page = await _open(tester, _noFilterView(rows: 30));
+    await _tap(tester, 'Bài hát');
+    final list = find.byType(CustomScrollView);
+    final position = tester.widget<CustomScrollView>(list).controller!.position;
+    position.jumpTo(position.maxScrollExtent - 300);
+    await tester.pumpAndSettle();
+    expect(page.search.loads, 0);
+    final finger = await tester.startGesture(tester.getCenter(list));
+    await finger.moveBy(const Offset(0, -60));
+    await tester.pump();
+    expect(page.search.loads, 1);
+    page.search.emit(_noFilterView(rows: 30));
+    await tester.pump();
+    await finger.moveBy(const Offset(0, -60));
+    await finger.up();
     await tester.pumpAndSettle();
     expect(page.search.loads, 1);
   });

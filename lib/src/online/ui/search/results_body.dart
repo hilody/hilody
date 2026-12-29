@@ -166,7 +166,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
       // Ignored while a page loads or failed; pages that stop adding rows end
       // the paging.
       child: NearEndListener(
-        stalled: byScroll,
+        byScroll: byScroll,
         onNearEnd: () {
           // "Tất cả" shows a fixed cut of each kind: nothing to page.
           if (chip != null) ref.read(_provider.notifier).loadMore();
