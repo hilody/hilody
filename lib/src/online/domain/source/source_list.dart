@@ -9,10 +9,14 @@ class SourceEntry {
     required this.name,
     this.capabilities,
     this.broken = false,
+    this.playsMusic = true,
   });
 
   final String installId;
   final String name;
+
+  /// False for a view-only source, which takes no Free slot.
+  final bool playsMusic;
 
   /// Null when the manifest does not parse.
   final OnlineCapabilities? capabilities;
@@ -31,6 +35,7 @@ class SourceRowData {
     required this.usedAt,
     required this.isCurrent,
     required this.broken,
+    this.playsMusic = true,
   });
 
   final String installId;
@@ -40,6 +45,9 @@ class SourceRowData {
   final bool pinned;
   final DateTime? usedAt;
   final bool isCurrent;
+
+  /// False for a view-only source.
+  final bool playsMusic;
 
   /// The manifest does not parse or the package folder is missing.
   final bool broken;
@@ -78,7 +86,10 @@ OnlineSourcesView buildSourceList({
   final ids = [for (final e in entries) e.installId];
   final locked = lockedStreamingIds(
     unlocked: unlocked,
-    liveStreamingIds: ids,
+    liveStreamingIds: [
+      for (final e in entries)
+        if (e.playsMusic) e.installId,
+    ],
     missingIds: missing,
     recent: recent,
   );
@@ -132,6 +143,7 @@ OnlineSourcesView buildSourceList({
               : DateTime.fromMillisecondsSinceEpoch(prefs.usedAtMs[id]!),
           isCurrent: id == currentId,
           broken: entryOf[id]!.broken || missing.contains(id),
+          playsMusic: entryOf[id]!.playsMusic,
         ),
     ],
   );

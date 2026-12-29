@@ -11,7 +11,10 @@ export '../skins/catalog_skin_entry.dart';
 /// Format features of a package this app can handle, as a catalog entry's
 /// `features` names them. An entry naming another one is listed as needing a
 /// newer app.
-const supportedPluginFeatures = <String>{};
+const supportedPluginFeatures = <String>{browseOnlyFeature};
+
+/// A music source without a `stream` script: older apps refuse its manifest.
+const browseOnlyFeature = 'browse-only';
 
 /// Most feature names one entry may list, and the longest name.
 const maxEntryFeatures = 8;

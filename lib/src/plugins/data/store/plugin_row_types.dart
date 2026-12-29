@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../database/tables.dart';
 import '../../domain/package/plugin_kind.dart';
 import '../../domain/package/plugin_package.dart';
@@ -152,10 +154,14 @@ class StreamingPluginRow {
     required this.origin,
     required this.installedAt,
     required this.removedAt,
+    this.playsMusic = true,
   });
 
   final String installId;
   final String name;
+
+  /// False for a view-only source ([PluginRowView.takesMusicSlot]).
+  final bool playsMusic;
 
   /// The `plugins.origin` wire name.
   final String origin;
@@ -181,6 +187,25 @@ extension PluginRowView on PluginRow {
 
   /// The kind, or null for a value this app does not know.
   PluginKind? get pluginKind => PluginKind.fromWire(kind);
+
+  /// Whether this row is a music source that can play: only those count for
+  /// the Free rule. A stored manifest that cannot be read still counts; only a
+  /// readable `script` map without `stream` does not. `watchStreaming` answers
+  /// the same in SQL.
+  bool get takesMusicSlot {
+    if (pluginKind != PluginKind.streaming) return false;
+    try {
+      final json = jsonDecode(
+        manifestJson.startsWith('\uFEFF')
+            ? manifestJson.substring(1)
+            : manifestJson,
+      );
+      final scripts = json is Map ? json['script'] : null;
+      return scripts is! Map || scripts['stream'] != null;
+    } on FormatException {
+      return true;
+    }
+  }
 
   /// The install source; null only for a row the CHECKs would have refused.
   PluginSource? get source => switch (originKind) {

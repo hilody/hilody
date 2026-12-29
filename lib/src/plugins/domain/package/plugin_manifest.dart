@@ -106,6 +106,11 @@ class PluginManifest {
   /// Config fields in manifest order.
   final List<ConfigField> config;
 
+  /// A music source that can play: a streaming plugin without a `stream`
+  /// script is view only.
+  bool get playsMusic =>
+      kind == PluginKind.streaming && scripts.containsKey('stream');
+
   /// Every file name `scripts` points at, each once.
   Set<String> get scriptFiles => scripts.values.toSet();
 }

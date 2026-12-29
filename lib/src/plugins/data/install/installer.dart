@@ -4,7 +4,6 @@ import '../../../database/tables.dart';
 import '../../domain/install/held_package.dart';
 import '../../domain/install/install_result.dart';
 import '../../domain/install/install_rules.dart';
-import '../../domain/package/plugin_kind.dart';
 import '../run/run_gate.dart';
 import '../store/plugin_row_types.dart';
 import '../store/plugin_rows.dart';
@@ -115,7 +114,8 @@ class PluginInstaller {
     );
     final mode = decision.mode;
     if (mode == null) return InstallRefused(decision.failure!);
-    if (held.package.manifest.kind == PluginKind.streaming &&
+    // An update that adds `stream` passes the gate like a new install.
+    if (held.package.manifest.playsMusic &&
         !await _gate.streamingInstallAllowed(held.installId)) {
       return const InstallRefused(InstallFailure.proRequired);
     }

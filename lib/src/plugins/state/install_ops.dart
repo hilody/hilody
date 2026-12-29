@@ -146,7 +146,7 @@ class _ServiceInstallOps implements InstallOps {
 
   @override
   Future<bool> streamingBlocked(HeldPackage held) async {
-    if (held.package.manifest.kind != PluginKind.streaming) return false;
+    if (!held.package.manifest.playsMusic) return false;
     if (held.review is! InstallReview) return false;
     return !await _actions.gate.streamingInstallAllowed(held.installId);
   }

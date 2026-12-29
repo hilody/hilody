@@ -193,6 +193,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
                     usedAt: r.usedAt,
                     isCurrent: false,
                     broken: r.broken,
+                    playsMusic: r.playsMusic,
                   )
                 : r,
             unlocked: view.unlocked,

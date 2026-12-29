@@ -61,7 +61,7 @@ final pluginAlertsProvider = Provider<AsyncValue<PluginAlerts>>((ref) {
   final byId = <String, Set<PluginAlert>>{};
   final streamingIds = [
     for (final row in live.requireValue)
-      if (row.pluginKind == PluginKind.streaming) row.installId,
+      if (row.takesMusicSlot) row.installId,
   ];
   final locked = lockedStreamingIds(
     unlocked: unlocked,

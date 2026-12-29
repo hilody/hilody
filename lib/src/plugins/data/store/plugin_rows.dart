@@ -51,11 +51,26 @@ class PluginRows {
 
   /// Every streaming plugin, tombstones included (a removal keeps the row),
   /// oldest install first like [watchLive]; only the columns of
-  /// [StreamingPluginRow], so no manifest is read or parsed.
+  /// [StreamingPluginRow], so no manifest is read or parsed in Dart.
   Stream<List<StreamingPluginRow>> watchStreaming() {
     final t = _db.plugins;
+    // [PluginRowView.takesMusicSlot] in SQL (char 65279 is a byte order mark).
+    const text = 'ltrim(manifest_json, char(65279))';
+    const playsMusic = CustomExpression<bool>(
+      'CASE WHEN json_valid($text) THEN '
+      "NOT coalesce(json_type($text, '\$.script') = 'object', 0) "
+      "OR json_extract($text, '\$.script.stream') IS NOT NULL "
+      'ELSE 1 END',
+    );
     final query = _db.selectOnly(t)
-      ..addColumns([t.installId, t.name, t.origin, t.installedAt, t.removedAt])
+      ..addColumns([
+        t.installId,
+        t.name,
+        t.origin,
+        t.installedAt,
+        t.removedAt,
+        playsMusic,
+      ])
       ..where(t.kind.equals(PluginKind.streaming.wire))
       ..orderBy([
         OrderingTerm.asc(t.installedAt),
@@ -70,6 +85,7 @@ class PluginRows {
             origin: r.read(t.origin)!,
             installedAt: r.read(t.installedAt)!,
             removedAt: r.read(t.removedAt),
+            playsMusic: r.read(playsMusic)!,
           ),
       ],
     );

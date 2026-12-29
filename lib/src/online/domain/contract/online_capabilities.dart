@@ -1,7 +1,8 @@
-/// What a streaming plugin offers beyond `search` and `stream`, which every
-/// streaming manifest must have.
+/// What a streaming plugin offers beyond `search`, which every streaming
+/// manifest must have.
 class OnlineCapabilities {
   const OnlineCapabilities({
+    this.plays = true,
     this.autocomplete = false,
     this.home = false,
     this.genre = false,
@@ -15,6 +16,7 @@ class OnlineCapabilities {
   factory OnlineCapabilities.fromScripts(Iterable<String> scriptKeys) {
     final keys = scriptKeys.toSet();
     return OnlineCapabilities(
+      plays: keys.contains('stream'),
       autocomplete: keys.contains('autocomplete'),
       home: keys.contains('home'),
       genre: keys.contains('genre'),
@@ -26,6 +28,8 @@ class OnlineCapabilities {
     );
   }
 
+  /// It has `stream`; false is a view-only source.
+  final bool plays;
   final bool autocomplete;
   final bool home;
   final bool genre;
