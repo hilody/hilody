@@ -103,6 +103,9 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   also carry a `skins` array (see [skins.md](skins.md)). `canonicalRepoUrl`
   lower-cases scheme/host, strips default port/fragment/bare `/` for repo
   identity.
+- **Entries left out.** A plugin entry that breaks a rule (a reserved host
+  name such as `*.example` included) is not stored or listed; a fetch logs how
+  many were left out.
 - **Skills (`skills/catalog_skill_parser.dart`).** The root `skills` array is
   optional; `data` is always required (`[]` for a repository of skills only). A
   wrong type or more than 500 entries drops only this section. A bad entry or a
@@ -172,10 +175,19 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   removed mid-fetch is not written back. Removing a repository deletes only its
   row; installed plugins keep `repo_url` / `repo_slug` and stop getting updates
   (`InstallFailure.repoRemoved`).
+- **Refreshing by hand (`RepoRefreshFlow`, `screens/store_frame/`).** The three
+  stores and the Repositories page (⟳, pull-to-refresh on mobile, a row's Retry)
+  share one flow: one run at a time, a "Refreshing N repositories…" row, then a
+  SnackBar from the per-repository results. With no repository the Repositories
+  page only reloads the suggested list: no row, no SnackBar.
 - **Suggested repositories (`SuggestedRepoList`, `suggestedReposProvider`).**
-  A list read from `suggestedReposUrl` (at most 64 KiB, 20 usable entries, only
-  public `https` addresses): the kept copy in the cache folder or the three
-  built-in entries first, then the network's. `contains` names what a
+  The app names no address itself: the build passes `HILODY_SUGGESTED_REPOS`
+  (`tool/build_config.json`, `--dart-define-from-file`); without a usable
+  `https` one nothing is suggested or requested. The list (at most 64 KiB, 20
+  usable entries, only public `https` addresses) is the kept copy in the cache
+  folder first, then the network's; it is loaded again when a page that shows it
+  opens and by a refresh of all repositories. A failed load keeps the list shown.
+  `contains` names what a
   repository holds (`plugin`, `skin`, `skill`); unknown words are skipped and an
   entry with none is dropped. Each store suggests only its own kind, the
   Repositories page all of them. An entry is hidden once its
@@ -222,6 +234,14 @@ uses `ref.read` once so container rebuilds never create a second write queue.
   `InstallSnapshot`; install re-checks `sameAs`, `sameOrigin`, kind rules
   (`translate` <-> `ai-translate` only), and version order under the plugin's
   exclusive `RunGate` lease.
+- **A package that differs from its entry.** `HeldPackages` and
+  `SkinHeldPackages` refresh the repository and take the package once more
+  before reporting it; the checks are the same both times. They do this at most
+  once per repository in 5 minutes (`RetryGate`, shared by both); a refresh the
+  user asks for always runs. Every request sends
+  `Cache-Control: no-cache`. GitHub Raw ignores it, and a query too (it keeps a
+  file 5 minutes), so right after a publish the difference can still show until
+  that passes. Skills have no package download yet.
 - **Updates, repair, and restore.** An update the user asks for (a row, the
   plugin page, "update all") installs whatever passes the package checks: there
   is no review step and nothing updates on its own. A tap on an update row opens

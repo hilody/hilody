@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../plugins/domain/install/repo_results.dart';
-import '../plugins/common/plugin_labels.dart';
 import '../settings/ui/settings_scaffold.dart';
+import 'repo_refresh_flow.dart';
 
 /// Shared page frame for catalog stores (Kho plugin, Cửa hàng skin, and
 /// future stores):
@@ -142,10 +142,8 @@ class StoreFrame extends StatefulWidget {
   State<StoreFrame> createState() => _StoreFrameState();
 }
 
-class _StoreFrameState extends State<StoreFrame> {
+class _StoreFrameState extends State<StoreFrame> with RepoRefreshFlow {
   final _filterKey = GlobalKey();
-  int? _refreshingCount;
-  Future<void>? _refreshFuture;
 
   Future<void> _onPullRefresh() {
     unawaited(_runRefreshAll());
@@ -155,13 +153,13 @@ class _StoreFrameState extends State<StoreFrame> {
   Future<void> _runRefreshAll() {
     final run = widget.onRefreshAll;
     if (run == null) return Future<void>.value();
-    return _runRefresh(count: widget.repoCount, run: run);
+    return runRefresh(count: widget.repoCount, run: run);
   }
 
   Future<void> _runRefreshRepo(int repoId) {
     final run = widget.onRefreshRepo;
     if (run == null) return Future<void>.value();
-    return _runRefresh(
+    return runRefresh(
       count: 1,
       run: () async {
         final result = await run(repoId);
@@ -170,39 +168,9 @@ class _StoreFrameState extends State<StoreFrame> {
     );
   }
 
-  Future<void> _runRefresh({
-    required int count,
-    required Future<List<RepoRefreshResult>> Function() run,
-  }) {
-    final existing = _refreshFuture;
-    if (existing != null) return existing;
-    final future = _executeRefresh(count: count, run: run);
-    _refreshFuture = future;
-    return future;
-  }
-
-  Future<void> _executeRefresh({
-    required int count,
-    required Future<List<RepoRefreshResult>> Function() run,
-  }) async {
-    setState(() => _refreshingCount = count);
-    final List<RepoRefreshResult> results;
-    try {
-      results = await run();
-    } finally {
-      _refreshFuture = null;
-      if (mounted) setState(() => _refreshingCount = null);
-    }
-    if (!mounted) return;
-    final message = _refreshSnackBar(results);
-    if (message != null) showAppSnackBar(context, message);
-  }
-
-  String? _refreshSnackBar(List<RepoRefreshResult> results) {
-    if (results.isEmpty) return null;
-    final ok = results.where((r) => r.error == null).length;
+  @override
+  String? refreshResultMessage(int ok, {required bool offline}) {
     if (ok > 0) return widget.refreshedMessage?.call(ok);
-    final offline = results.every((r) => isNetworkFailure(r.error?.name));
     return offline ? widget.refreshOfflineMessage : widget.refreshFailedMessage;
   }
 
@@ -213,10 +181,6 @@ class _StoreFrameState extends State<StoreFrame> {
       triggerRefreshAll: () => unawaited(_runRefreshAll()),
       triggerRefreshRepo: (id) => unawaited(_runRefreshRepo(id)),
     );
-    final refreshingCount = _refreshingCount;
-    final refreshingText = refreshingCount == null
-        ? null
-        : widget.refreshingMessage?.call(refreshingCount);
     return SettingsScaffold.slivers(
       title: widget.title,
       parentPath: widget.parentPath,
@@ -225,16 +189,7 @@ class _StoreFrameState extends State<StoreFrame> {
       pinnedBelowHeader: widget.showSearch ? _searchField() : null,
       onRefresh: widget.onRefreshAll == null ? null : _onPullRefresh,
       slivers: [
-        if (refreshingText != null)
-          SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                KStoreRefreshingRow(message: refreshingText),
-                const KGap(KSpace.x3),
-              ],
-            ),
-          ),
+        ?refreshingSliver(widget.refreshingMessage),
         if (banner != null)
           SliverToBoxAdapter(
             child: Column(

@@ -15,6 +15,7 @@ import '../../domain/package/package_problem.dart';
 import '../../domain/package/package_reader.dart';
 import '../../domain/package/plugin_package.dart';
 import '../repos/catalog_cache.dart';
+import '../repos/repo_refresher.dart';
 import '../store/plugin_repo_rows.dart';
 import '../store/plugin_rows.dart';
 import 'held_package_builder.dart';
@@ -49,10 +50,12 @@ class HeldPackages {
     required this._repoRows,
     required this._catalogs,
     this.refreshRepo,
+    RetryGate? retryGate,
     HeldTokenStore<HeldPackage>? tokens,
     Future<Result<PluginPackage, PackageProblem>> Function(Uint8List)? reader,
     Duration scriptTimeout = scriptCheckTimeout,
-  }) : _tokens = tokens ?? HeldTokenStore() {
+  }) : _retryGate = retryGate ?? RetryGate(),
+       _tokens = tokens ?? HeldTokenStore() {
     _builder = HeldPackageBuilder(
       checker: checker,
       rows: rows,
@@ -65,10 +68,11 @@ class HeldPackages {
   final PackageSources _sources;
   final PluginRepoRows _repoRows;
   final CatalogCache _catalogs;
+  final RetryGate _retryGate;
   final HeldTokenStore<HeldPackage> _tokens;
   late final HeldPackageBuilder _builder;
 
-  /// Refreshes one repository's catalog (for [refreshAndRetry]).
+  /// Refreshes one repository's catalog, for a package that differs from it.
   final Future<Object?> Function(int repoId)? refreshRepo;
 
   /// The held package under [token], released: null when it is unknown,
@@ -80,8 +84,21 @@ class HeldPackages {
   /// Drops the package under [token]; the screen calls it when it closes.
   void discard(String token) => _tokens.discard(token);
 
+  /// A package that differs from its entry is tried once more from a freshly
+  /// loaded list: right after a repository changed, the server may still give
+  /// the old copy of one of the two.
   PrepareOperation prepareFromRepo(int repoId, String slug) =>
-      _operation((cancel, emit) => _fromRepo(repoId, slug, cancel, emit));
+      _operation((cancel, emit) async {
+        final first = await _fromRepo(repoId, slug, cancel, emit);
+        if (refreshRepo != null &&
+            first is Ok<HeldPackage, PrepareFailure> &&
+            _differsFromList(first.value) &&
+            !cancel.isCancelled &&
+            _retryGate.claim(repoId)) {
+          return _fromFreshList(first.value, repoId, slug, cancel, emit);
+        }
+        return first;
+      });
 
   PrepareOperation prepareFromFile(PickedDocument doc) => _operation((
     cancel,
@@ -124,14 +141,32 @@ class HeldPackages {
     return _operation((cancel, emit) async {
       final repoId = source.repoId;
       if (repoId == null) return const Err(EntryGone());
-      _tokens.discard(held.token);
-      try {
-        await refreshRepo?.call(repoId);
-      } on Object catch (error) {
-        _log.warning('Refresh before retry failed: ${error.runtimeType}');
-      }
-      return _fromRepo(repoId, source.slug, cancel, emit);
+      return _fromFreshList(held, repoId, source.slug, cancel, emit);
     });
+  }
+
+  bool _differsFromList(HeldPackage held) => switch (held.review) {
+    ProblemsReview(:final problems) => problems.any((p) => p is CatalogDiffers),
+    _ => false,
+  };
+
+  Future<Result<HeldPackage, PrepareFailure>> _fromFreshList(
+    HeldPackage stale,
+    int repoId,
+    String slug,
+    CancelToken cancel,
+    _Emit emit,
+  ) async {
+    _tokens.discard(stale.token);
+    // Still a download for the reader: the run stays cancellable.
+    emit(const PrepareProgress(PrepareStage.downloading));
+    try {
+      await refreshRepo?.call(repoId);
+    } on Object catch (error) {
+      _log.warning('Refresh before retry failed: ${error.runtimeType}');
+    }
+    if (cancel.isCancelled) return const Err(PrepareCancelled());
+    return _fromRepo(repoId, slug, cancel, emit);
   }
 
   PrepareOperation _operation(

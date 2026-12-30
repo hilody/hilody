@@ -10,6 +10,7 @@ import '../../data/install/remover.dart';
 import '../../data/skins/skin_actions.dart';
 import '../../data/skins/skin_activity.dart';
 import '../../data/skins/skin_held_packages.dart';
+import '../../domain/catalog/suggested_repo.dart';
 import '../../domain/install/prepare_result.dart';
 import '../../domain/install/repo_results.dart';
 import '../../domain/net/address_rules.dart';
@@ -27,15 +28,10 @@ export '../../data/skins/skin_activity.dart'
 
 final _log = Logger('skin_store_ops');
 
-/// Official Hilody skins catalog URL offered in the empty skin store and in
-/// the empty Repositories page when opened from the skin store (D3).
-const String hilodySkinsRepoUrl =
-    'https://raw.githubusercontent.com/hilody/hilody-skins/main/skins.json';
-
-/// True when [repoUrl] points to the official Hilody skins repository (whose
+/// True when [repoUrl] points to one of Hilody's own repositories (whose skin
 /// cards and Preview panel omit the "Từ {repo}" attribution).
 bool isHilodySkinRepo(String? repoUrl) =>
-    repoUrl != null && repoUrl.trim().toLowerCase() == hilodySkinsRepoUrl;
+    repoUrl != null && isHilodyRepoUrl(repoUrl.trim().toLowerCase());
 
 /// Maps a repository refresh [RepoError] to the matching [PrepareFailure] kind
 /// (mirroring `catalog_fetch.dart`'s `FetchFailure -> RepoError` mapping).

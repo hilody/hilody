@@ -22,8 +22,6 @@ import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
 import 'package:hilody/src/playback/state/seek_skin_random_provider.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_id.dart';
-import 'package:hilody/src/plugins/state/skins/skin_ops.dart'
-    show hilodySkinsRepoUrl, isHilodySkinRepo;
 import 'package:hilody/src/plugins/state/skins/skin_store_filter.dart';
 import 'package:hilody/src/plugins/state/skins/skin_store_providers.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
@@ -46,6 +44,10 @@ import 'support/harness.dart';
 import 'support/skin_selfcheck_support.dart';
 
 const _p = 'SKINSTORE-CHECK';
+
+/// The skins entry of the published suggested list.
+const _skinsRepo =
+    'https://raw.githubusercontent.com/hilody/hilody-plugins/main/skins/skins.json';
 
 /// Self-check of Cửa hàng skin (Skin Store) and Xem thử (Skin Preview):
 /// 1. Online mode (requires an empty repository list): adds the official Hilody
@@ -226,7 +228,7 @@ void main() {
           what: 'RepositoriesPage from skins',
         );
         await settle();
-        final suggestion = find.byKey(const ValueKey(hilodySkinsRepoUrl));
+        final suggestion = find.byKey(const ValueKey(_skinsRepo));
         await app.pumpUntil(
           () => suggestion.evaluate().isNotEmpty,
           what: 'the Hilody skin suggestion on RepositoriesPage',
@@ -242,14 +244,12 @@ void main() {
             await app.pumpUntil(() {
               final views = container.read(repoViewsProvider).value;
               return views != null &&
-                  views.any(
-                    (r) => isHilodySkinRepo(r.url) && r.errorKind == null,
-                  );
+                  views.any((r) => r.url == _skinsRepo && r.errorKind == null);
             }, what: 'Hilody skins repo added via suggestion row');
             return container
                 .read(repoViewsProvider)
                 .requireValue
-                .firstWhere((r) => isHilodySkinRepo(r.url));
+                .firstWhere((r) => r.url == _skinsRepo);
           },
         );
         addedRepoIds.add(added.id);

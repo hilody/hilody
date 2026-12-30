@@ -9,7 +9,6 @@ import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
 import 'package:hilody/src/plugins/state/store_filter.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
-import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
 import 'package:hilody/src/screens/plugins/store/store_actions.dart';
@@ -19,6 +18,7 @@ import 'package:material_ui/material_ui.dart'
     show CustomScrollView, RefreshIndicator, RefreshProgressIndicator;
 
 import '../../../support/icon_button_finders.dart';
+import '../../../support/suggested_repos.dart';
 import '../support/plugin_fixtures.dart';
 import '../support/run_fixtures.dart';
 
@@ -446,7 +446,7 @@ void main() {
               if (live.isNotEmpty)
                 itemOf('f', StoreItemState.installed, name: 'Mine'),
             ],
-            suggestions: builtInSuggestedRepos,
+            suggestions: testSuggestedRepos,
           ),
         );
         expect(find.byType(RepoSuggestionRow), findsOneWidget);

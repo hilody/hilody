@@ -40,6 +40,7 @@ import 'package:material_ui/material_ui.dart'
 import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
+import '../../support/suggested_repos.dart';
 import 'support/skin_store_fixtures.dart';
 
 const _hilodyRepo = RepoView(

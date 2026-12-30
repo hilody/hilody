@@ -327,9 +327,10 @@ standing still; a code skin's ground does the same.
 
 Repositories share one catalog JSON (`plugin_repos.catalog_json`) that may carry
 `data` (plugins) and/or `skins` (`catalog_skin_entry.dart`,
-`catalog_skin_parser.dart`). The official skins repository is
-`hilodySkinsRepoUrl` (`lib/src/plugins/state/skins/skin_ops.dart`), suggested on
-the empty Skin Store and the Repositories page (`RepoSuggestions`).
+`catalog_skin_parser.dart`). Hilody's skins repository is the `skins/` folder of
+`hilody-plugins` and comes from the suggested list (see [plugins](plugins.md)); a
+skin of any address of Hilody
+(`isHilodyRepoUrl`) shows no "From {repo}" line.
 
 Each `skins[]` entry declares `id`, `version`, `schema`, `name`, `author`,
 `description`, `parts` (1–8 names matching `skinPartNamePattern`; this build
@@ -477,7 +478,7 @@ Code: `lib/src/screens/skins/preview/skin_preview_frame.dart`,
   (`test/screens/skins/preview/skin_preview_render_tool_test.dart`) writing
   `<out>/<id>/seekbar-light.png` and `seekbar-dark.png`. Exits non-zero without
   writing PNGs when a skin fails validation or decoding. WebP conversion belongs
-  to `hilody-skins`.
+  to the `skins/` folder of `hilody-plugins`.
 - **Lyrics pictures (`LyricsPreviewFrame`):** the same size, a still line of the
   sample between its neighbours, no user settings; exported as
   `preview/lyrics-{light,dark}.png` by the button and written beside the seek

@@ -18,7 +18,6 @@ import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_preview_archive.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
-import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_export_flow.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
@@ -43,6 +42,7 @@ import 'package:material_ui/material_ui.dart'
         Widget;
 
 import '../../../support/async_settle.dart';
+import '../../../support/suggested_repos.dart';
 import '../support/skin_store_fixtures.dart';
 
 const _hilodyRepo = RepoView(

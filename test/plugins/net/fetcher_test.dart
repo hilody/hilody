@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/data/net/fetcher.dart';
 import 'package:hilody/src/plugins/data/net/pinned_http.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
 import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 
@@ -81,6 +81,16 @@ void main() {
   Uri local(String path) => Uri.parse('http://127.0.0.1:${plain.port}$path');
   Uri pub(String path) =>
       Uri.parse('https://repo.example.test:${tls.port}$path');
+
+  test('every request asks for no cached copy', () async {
+    String? sent;
+    plain.handler = (r) async {
+      sent = r.headers.value(HttpHeaders.cacheControlHeader);
+      await body(r, 'x');
+    };
+    success(await fetcher().get(local('/a'), NetPolicy.link));
+    expect(sent, 'no-cache');
+  });
 
   group('dictionary', () {
     late File file;

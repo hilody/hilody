@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
@@ -9,6 +10,7 @@ import 'package:hilody/src/plugins/data/store/plugin_repo_rows.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
+import 'package:logging/logging.dart';
 
 import '../../database/support/test_db.dart';
 import 'services_test_support.dart';
@@ -105,6 +107,32 @@ void main() {
       final result = await refresher.refresh(id);
       expect(result!.error, RepoError.notACatalog);
       expect(await slugsOf(id), ['old']);
+    });
+
+    test('an entry with a reserved host is left out and logged', () async {
+      final id = await addRepo('a.example.com');
+      final logged = <String>[];
+      final sub = Logger.root.onRecord.listen((r) => logged.add(r.message));
+      addTearDown(sub.cancel);
+      final good = jsonDecode(utf8.decode(catalogBytes(['good']))) as Map;
+      final bad = jsonDecode(
+        utf8.decode(
+          catalogBytes(
+            ['bad'],
+            over: {
+              'hosts': ['*.example'],
+              'type': 'streaming',
+            },
+          ),
+        ),
+      ) as Map;
+      (good['data'] as List).addAll(bad['data'] as List);
+      fetcher.answer = (_) async => served(utf8.encode(jsonEncode(good)));
+
+      await refresher.refresh(id);
+
+      expect(await slugsOf(id), ['good']);
+      expect(logged, contains('Catalog: 1 invalid entries left out'));
     });
 
     test('a repository that is not stored gives null', () async {

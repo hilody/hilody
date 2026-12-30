@@ -69,6 +69,9 @@ git push --force origin <commit>:refs/heads/ci-build/android   # android-all, li
   own ~1.6 GB SDK copy until the base branch has one; watch the 10 GB repo
   cache limit.
 
+Every app build passes `--dart-define-from-file=tool/build_config.json` (the
+address of the suggested repositories); a build without it suggests nothing.
+
 ## Android release signing
 
 In `android/app/build.gradle.kts`, release builds use the debug key unless

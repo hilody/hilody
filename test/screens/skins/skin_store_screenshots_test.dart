@@ -9,13 +9,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
-import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
-import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
 
 import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
+import '../../support/suggested_repos.dart';
 import 'support/skin_store_fixtures.dart';
 
 const _shotsDir = String.fromEnvironment('SKIN_SHOTS_DIR');
@@ -201,7 +200,7 @@ void main() {
     testWidgets('$shell: empty store screenshot', (tester) async {
       final previews = await _samplePreviews(tester);
       final fixture = SkinStoreFixture(
-        suggestions: builtInSuggestedRepos,
+        suggestions: testSuggestedRepos,
         repos: const [],
         items: _richItems().where((i) => i.installed != null).toList(),
         previewBytes: previews,
