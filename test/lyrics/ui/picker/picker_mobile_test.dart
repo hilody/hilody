@@ -386,8 +386,9 @@ void main() {
     expect(position.pixels, greaterThan(0), reason: 'drag from the field');
 
     for (var i = 0; i < 60; i++) {
-      if (find.textContaining('Song r19').hitTestable().evaluate().isNotEmpty)
+      if (find.textContaining('Song r19').hitTestable().evaluate().isNotEmpty) {
         break;
+      }
       await tester.dragFrom(
         Offset(window.center.dx, window.bottom - 4),
         Offset(0, -(window.height - 8)),
