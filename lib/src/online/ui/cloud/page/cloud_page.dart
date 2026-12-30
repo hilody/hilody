@@ -232,11 +232,14 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     );
     final page = CloudPageHeader(
       kind: kind,
-      hold: (
-        label: AppLocalizations.of(context)
-            .onlineSourcesSwitchAccount(kind.shortTitle(context)),
-        run: openAccounts,
-      ),
+      // A locked page offers managing the accounts only, not switching.
+      hold: watchCloudLocked(ref, kind.name)
+          ? null
+          : (
+              label: AppLocalizations.of(context)
+                  .onlineSourcesSwitchAccount(kind.shortTitle(context)),
+              run: openAccounts,
+            ),
       onSources: widget.onSources,
       sourcesFocus: widget.sourcesFocus,
       child: CloudLockGate(
