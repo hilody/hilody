@@ -103,6 +103,9 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   also carry a `skins` array (see [skins.md](skins.md)). `canonicalRepoUrl`
   lower-cases scheme/host, strips default port/fragment/bare `/` for repo
   identity.
+- **Entries left out.** A plugin entry that breaks a rule (a reserved host
+  name such as `*.example` included) is not stored or listed; a fetch logs how
+  many were left out.
 - **Skills (`skills/catalog_skill_parser.dart`).** The root `skills` array is
   optional; `data` is always required (`[]` for a repository of skills only). A
   wrong type or more than 500 entries drops only this section. A bad entry or a
