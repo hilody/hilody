@@ -296,6 +296,9 @@ void main() {
         expect(find.text('Coming soon'), findsNWidgets(2));
         expect(find.text('Groq Whisper'), findsOneWidget);
         for (final title in ['Create lyrics from audio…', 'Save lyrics…']) {
+          await tester.ensureVisible(find.text(title));
+          await tester.pumpAndSettle();
+          expect(find.text(title).hitTestable(), findsOneWidget);
           await tester.tap(find.text(title));
           await tester.pumpAndSettle();
           expect(find.byType(LyricsForTrackBody), findsOneWidget);

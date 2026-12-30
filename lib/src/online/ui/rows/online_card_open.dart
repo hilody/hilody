@@ -118,17 +118,15 @@ class OnlineCardActions extends ConsumerWidget {
       open = ({required viaKeyboard}) =>
           openSongMenuOf(context, card, listKey, viaKeyboard: viaKeyboard);
     } else {
-      final page = onlineCardPage(
-        card,
-        installId,
-        ref.watch(onlineCapabilitiesProvider(installId)),
-      );
+      final capabilities = ref.watch(onlineCapabilitiesProvider(installId));
+      final page = onlineCardPage(card, installId, capabilities);
       onTap = page == null
           ? null
           : () => context.push<void>(page, extra: onlineCardHint(card));
       final url = card.webUrl;
       // Watched only for a card without a page: the link is all it can offer.
       final linkOnly =
+          capabilities != null &&
           page == null &&
           url != null &&
           (ref.watch(copyableLinkProvider((installId, url))).value ?? false);

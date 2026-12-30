@@ -265,7 +265,7 @@ void main() {
     }
   }
 
-  // Content between the old 60 % and the limit is shown whole.
+  // Content up to and including the 75 % limit is shown whole.
   for (final height in [873 * .65, 873 * .75]) {
     testWidgets('content of $height dp is shown whole', (t) async {
       await _open(t, SizedBox(height: height - 32));
