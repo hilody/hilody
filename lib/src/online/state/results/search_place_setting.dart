@@ -7,6 +7,7 @@ import '../../../platform/domain/setting.dart';
 import '../../../platform/state/settings_providers.dart';
 import '../../domain/results/search_place.dart';
 import '../source/playing_sources_provider.dart';
+import 'search_cloud_accounts.dart';
 
 final _log = Logger('search.place');
 
@@ -26,9 +27,12 @@ final searchPlaceProvider = settingNotifierProvider(searchPlaceSetting);
 /// The place the Search screen uses now (see [usablePlace]).
 final activeSearchPlaceProvider = Provider<SearchPlace>((ref) {
   final playing = ref.watch(playingSourcesProvider).value ?? const [];
-  return usablePlace(ref.watch(searchPlaceProvider), [
-    for (final row in playing) row.installId,
-  ]);
+  final clouds = ref.watch(searchCloudAccountsProvider) ?? const [];
+  return usablePlace(
+    ref.watch(searchPlaceProvider),
+    [for (final row in playing) row.installId],
+    cloudUids: [for (final account in clouds) account.uid],
+  );
 });
 
 /// Stores [place]; a failed write is logged and the choice holds for now.

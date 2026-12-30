@@ -212,6 +212,27 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get searchEverywhereAllKinds => 'Library, music sources and cloud';
+
+  @override
+  String get searchEverywhereCloudLine => 'Library and cloud';
+
+  @override
+  String get searchPlaceKinds => 'Source type';
+
+  @override
+  String get searchPlaceResults => 'Results';
+
+  @override
+  String get searchPlaceFilterHint => 'Find a source';
+
+  @override
+  String get searchPlacePinned => 'Pinned';
+
+  @override
+  String get searchScopeLabel => 'Sources to search';
+
+  @override
   String searchEverywhereAsk(String query) {
     return 'Search for “$query” everywhere';
   }
@@ -229,7 +250,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchEverywhereHidden =>
-      'Some sources didn\'t answer. Turn off “With results” to see them.';
+      'Some sources have a problem. Turn off “With results” to see them.';
 
   @override
   String get searchOnlyResults => 'With results';

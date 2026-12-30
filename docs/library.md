@@ -357,12 +357,17 @@ trio). Readers always use stored columns and never recompute keys. Changing
   - `TrackLookupQuery` (`trackLookupProvider`): `visibleOf`/`playableOf` in
     900-id chunks (under SQLite's 999 limit).
 - **Search screen places (`screens/search/`):** with a source that can play
-  (`playingSourcesProvider`), the field ends in a button naming the place
-  searched; its sheet lists "Tất cả", the library and those sources. Without
-  one the screen is the library search alone. The choice is `search.place`
+  (`playingSourcesProvider`) or a cloud account to search
+  (`searchCloudAccountsProvider`), the field ends in a button naming the place
+  searched; its sheet lists "Tất cả", the library and those sources. With more
+  than the Free limit of streaming plugins it also has pin marks to look at and a
+  field at its foot that filters both kinds, and, once there is a cloud account,
+  the buttons [Nguồn nhạc | Đám mây] (one row per account). Without
+  either the screen is the library search alone. The choice is `search.place`
   (`SearchPlace`, `online/`), "Tất cả" until one is chosen; a stored place that
   cannot be used now is the library and stays stored. The library is searched
-  as the user types. A source gets a text only on Enter, a tap on the "Tìm …"
+  as the user types, but not under one account. A source or an account gets a
+  text only on Enter, a tap on the "Tìm …"
   row, a pick in the sheet or a recent search; a changed text puts that row
   back. A pasted link opens the link page of the chosen source, or of the only
   one; it is never sent to several. One source's results are the online results
@@ -376,9 +381,18 @@ trio). Readers always use stored columns and never recompute keys. Changing
   that failed or found nothing. The card shows once the answers are in; a
   source asked again keeps its line with a spinner, and a change of the card
   under a scrolled list moves no row. A filter or a next page that failed is a
-  strip under the list, "Có kết quả" or not. A part with nothing yet keeps grey
+  strip under the list, "Có kết quả" or not (a cloud account that must sign in
+  again has no retry there). A failed line names a busy, insecure, refusing or
+  unreadable place as that; "Không trả lời" is for no answer. Settings, pause
+  and unreadable data come with the strip of the source's page and its action. A part with nothing yet keeps grey
   rows while a source is still asked. A source locked meanwhile leaves the
-  list. A library kind cut at 200 says how many match. The "Tìm …" row stays
+  list. A library kind cut at 200 says how many match. The same frame is the
+  search of one cloud account: no library, no source mark, a failed account is
+  its line alone, without the chips, and nothing found names it. On "Tất cả" a cloud song or album
+  carries the icon of its source (`SourceMark.cloud`), and an artist names the
+  account first. With Pro, [Đã ghim | Tất cả] shares the line of "Có kết quả"
+  ("Đã ghim" dimmed with nothing pinned); one source has "Có kết quả" alone and
+  the library neither. The "Tìm …" row stays
   above the library's chips. Offline with no library result, and nothing
   found anywhere, are one message for the page.
 - **Search history (`search_history.dart`):** `searchHistoryProvider`

@@ -9,6 +9,7 @@ import 'package:hilody/src/online/domain/results/search_hit.dart';
 import 'package:hilody/src/online/state/results/play_hits.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../database/support/test_db.dart';
 import '../../plugins/data/store_test_support.dart';
@@ -21,6 +22,9 @@ void main() {
   late AppDatabase db;
   late FakePlaybackCommands commands;
   late PlayHitsAction action;
+  // Cloud writes: the account and songs of each, and the accounts that fail.
+  late List<String> ensured;
+  late Set<String> broken;
   final a = testInstallId();
   final b = testInstallId(2);
 
@@ -45,7 +49,18 @@ void main() {
       writer: OnlineTrackWriter(db, rows, configOf(db, rows), storageOf(db)),
       requests: c.read(playRequestsProvider.notifier),
       commands: commands,
+      ensureCloud: (uid, items, {priorityIndex}) async {
+        if (broken.contains(uid)) throw StateError('account');
+        ensured.add(
+          '$uid:${items.map((i) => i.locator).join(',')}@$priorityIndex',
+        );
+        return [
+          for (final item in items) TrackId(8000 + int.parse(item.locator)),
+        ];
+      },
     );
+    ensured = [];
+    broken = {};
   });
 
   List<PlayTracksCall> plays() => commands.calls.cast<PlayTracksCall>();
@@ -141,6 +156,57 @@ void main() {
     expect(play.tracks, hasLength(200));
     expect(play.tracks[play.startIndex!], const TrackId(220));
   });
+
+  CloudSongHit cloud(String uid, String locator) => CloudSongHit(
+    uid,
+    CloudSongItem(accountUid: uid, locator: locator, relPath: locator),
+  );
+
+  test(
+    'cloud songs are written once per account and keep their places',
+    () async {
+      Map<HitKey, TrackId>? marks;
+      final result = await action.play(
+        [cloud('c', '1'), library, cloud('d', '2'), cloud('c', '3')],
+        tapped: cloud('c', '3'),
+        context: _context,
+        onPlayed: (ids) => marks = ids,
+      );
+      expect(result, OnlinePlayResult.played);
+      expect(ensured, ['c:1,3@1', 'd:2@null']);
+      expect(plays().single.tracks, const [
+        TrackId(8001),
+        TrackId(9000),
+        TrackId(8002),
+        TrackId(8003),
+      ]);
+      expect(plays().single.startIndex, 3);
+      expect(marks![cloud('d', '2').key], const TrackId(8002));
+    },
+  );
+
+  test(
+    'a broken account is left out, unless it holds the tapped song',
+    () async {
+      broken = {'c'};
+      final rows = [cloud('c', '1'), library, cloud('d', '2')];
+      expect(
+        await action.play(rows, tapped: rows[2], context: _context),
+        OnlinePlayResult.played,
+      );
+      expect(plays().single.tracks, const [TrackId(9000), TrackId(8002)]);
+      expect(plays().single.startIndex, 1);
+
+      ensured = [];
+      commands.calls.clear();
+      expect(
+        await action.play(rows, tapped: rows[0], context: _context),
+        OnlinePlayResult.failed,
+      );
+      expect(plays(), isEmpty);
+      expect(ensured, isEmpty);
+    },
+  );
 
   test('the newest tap wins', () async {
     final rows = [card(a, 'x'), card(a, 'y')];

@@ -109,8 +109,17 @@ class EverywhereSources {
   }
 
   /// Starts what may start: first the [wanted] asks not yet open, then the
-  /// waiting pages and retries.
-  void pump(Iterable<SourceAsk> wanted) {
+  /// waiting pages and retries. A run of a source no longer [searched] is
+  /// cancelled and frees its turn; what was answered stays.
+  void pump(Iterable<SourceAsk> wanted, {required Set<String> searched}) {
+    _waiting.removeWhere((ask, _) => !searched.contains(ask.installId));
+    _open.removeWhere((ask, sub) {
+      if (searched.contains(ask.installId) || !_loading(sub.read())) {
+        return false;
+      }
+      sub.close();
+      return true;
+    });
     var running = _open.values.where((s) => _loading(s.read())).length;
     for (final ask in wanted) {
       if (_open.containsKey(ask)) continue;

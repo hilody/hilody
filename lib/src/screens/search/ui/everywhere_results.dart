@@ -7,18 +7,26 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../extension/state/extension_providers.dart';
+import '../../../library/state/cloud/cloud_account_states_impl.dart'
+    show CloudAccountView;
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../library/domain/search/library_search.dart';
 import '../../../library/state/library_search_provider.dart';
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../../media/domain/play_context.dart';
+import '../../../online/domain/failure/online_failure.dart';
 import '../../../online/domain/results/result_kind.dart';
 import '../../../online/domain/results/result_order.dart';
 import '../../../online/domain/results/search_hit.dart';
 import '../../../online/domain/results/search_place.dart';
 import '../../../online/state/results/everywhere_provider.dart';
 import '../../../online/state/results/play_hits.dart';
+import '../../../online/state/results/search_cloud_accounts.dart';
 import '../../../online/state/results/search_place_setting.dart';
+import '../../../online/state/results/search_scope.dart';
+import '../../../plugins/state/plugin_actions_provider.dart';
+import '../../../online/ui/cloud/cloud_kinds.dart';
 import '../../../online/ui/results/results_chips.dart' show resultKindTitle;
 import '../../../online/ui/source/tab_play_bar.dart';
 import '../../../online/ui/states/failure_style.dart';
@@ -154,6 +162,59 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     });
   }
 
+  /// The next page of a cloud account that failed, as the strip of a source. A
+  /// refused sign-in has no retry: it is renewed on the Cloud page.
+  Widget _cloudBand(PlaceStatus p, OnlineFailure failure, String name) {
+    final l10n = AppLocalizations.of(context);
+    final needsLogin = failure.kind == OnlineFailureKind.authFailed;
+    final offline = failure.kind == OnlineFailureKind.network;
+    final reason = cloudFailureReason(l10n, failure.kind, name);
+    return SliverPadding(
+      padding: const EdgeInsets.all(KSpace.x4),
+      sliver: SliverToBoxAdapter(
+        child: KInlineNotice(
+          tone: KInlineNoticeTone.error,
+          icon: offline ? onlineOfflineIcon : onlineErrorIcon,
+          message: offline
+              ? l10n.onlineOfflineTitle
+              : reason == null
+              ? l10n.onlineServerDownTitle(name)
+              // The reason for unreadable data names the account itself.
+              : failure.kind == OnlineFailureKind.invalidOutput
+              ? reason
+              : '$name: $reason',
+          actionLabel: needsLogin ? null : l10n.onlineRetry,
+          onAction: needsLogin ? null : () => _search.retry(p.place),
+        ),
+      ),
+    );
+  }
+
+  /// [Đã ghim | Tất cả]; with nothing pinned "Đã ghim" is dimmed.
+  Widget _scope(BuildContext context, {required bool pinned}) {
+    final l10n = AppLocalizations.of(context);
+    final segments = [
+      KSegment(
+        value: true,
+        label: l10n.searchPlacePinned,
+        enabled: ref.watch(searchHasPinnedPlaceProvider) ?? true,
+      ),
+      KSegment(value: false, label: l10n.searchAll),
+    ];
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: KSegmented.compactWidthOf(context, segments),
+      ),
+      child: KSegmented<bool>(
+        compact: true,
+        semanticLabel: l10n.searchScopeLabel,
+        segments: segments,
+        value: pinned,
+        onChanged: (value) => setSearchPinnedOnly(ref, value),
+      ),
+    );
+  }
+
   Widget _chips(EverywhereView view, double gutter) {
     final l10n = AppLocalizations.of(context);
     final kind = view.kind;
@@ -193,6 +254,12 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     final empty = view.parts.values.every((rows) => rows.isEmpty);
     final library = view.places.first;
     final sources = view.places.skip(1).toList();
+    final scope = ref.watch(everywhereScopeProvider);
+    final oneAccount = scope.account != null;
+    // A failed account has nothing to narrow.
+    final chips =
+        !oneAccount ||
+        !sources.any((p) => p.state == PlaceState.failed || p.retrying);
 
     void retryAll() {
       for (final p in view.places) {
@@ -200,13 +267,29 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
       }
     }
 
+    final clouds = <String, SearchCloudAccount>{
+      for (final account
+          in ref.watch(searchCloudAccountsProvider) ??
+              const <CloudAccountView>[])
+        if (cloudKindOf(ref.watch(extensionRegistryProvider), account.kind)
+            case final cloud?)
+          account.uid: (kind: cloud, account: account),
+    };
+
     if (kind == null && empty) {
-      if (view.places.every((p) => p.state == PlaceState.empty)) {
+      // Not with "Đã ghim": the way back to every place must stay.
+      if (!scope.pinned &&
+          view.places.every((p) => p.state == PlaceState.empty)) {
         return KEmpty(
           aboveDock: true,
           announce: true,
           icon: KIcons.search,
-          title: l10n.searchEverywhereNoResults(widget.query),
+          title: oneAccount
+              ? l10n.searchSourceNoResults(
+                  widget.query,
+                  clouds[scope.account]?.account.name ?? '',
+                )
+              : l10n.searchEverywhereNoResults(widget.query),
           message: l10n.searchSourceNoResultsHint,
         );
       }
@@ -221,7 +304,7 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _chips(view, libraryGutter(context)),
+            if (chips) _chips(view, libraryGutter(context)),
             Expanded(
               child: KEmpty(
                 aboveDock: true,
@@ -243,6 +326,8 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
       view: view,
       query: widget.query,
       names: widget.names,
+      clouds: clouds,
+      marked: !oneAccount,
       playContext: PlayContext(PlayContextKind.queue, label: l10n.navSearch),
       onPlay: (hit) => unawaited(
         _play(view.parts[ResultKind.songs] ?? const [], tapped: hit),
@@ -271,6 +356,14 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
               ),
             ),
           ),
+      for (final p in sources)
+        if (p
+            case PlaceStatus(
+              place: CloudPlace(:final accountUid),
+              :final pageFailure?,
+            )
+            when clouds.containsKey(accountUid))
+          _cloudBand(p, pageFailure, clouds[accountUid]!.account.name),
     ];
     // A part nothing has filled yet holds its place while a place is still
     // asked, so one that answers late does not push in above the others.
@@ -288,15 +381,21 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
           )
         : hits;
 
+    final only = ref.watch(searchOnlyResultsProvider);
     final List<Widget> content;
-    if (empty && !running) {
+    if (empty &&
+        !running &&
+        oneAccount &&
+        !only &&
+        sources.any((p) => p.state == PlaceState.failed)) {
+      // Its line above says it already.
+      content = bands;
+    } else if (empty && !running) {
       final nothing = KEmpty(
         announce: true,
         icon: KIcons.search,
         title: l10n.searchEverywhereNothing,
-        message:
-            ref.watch(searchOnlyResultsProvider) &&
-                sources.any((p) => p.state == PlaceState.failed)
+        message: only && sources.any((p) => p.state == PlaceState.failed)
             ? l10n.searchEverywhereHidden
             : null,
       );
@@ -372,7 +471,7 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _chips(view, gutter),
+        if (chips) _chips(view, gutter),
         // A source whose settings were just filled in is asked again, also
         // while its line is hidden.
         for (final p in sources)
@@ -386,35 +485,54 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
             ),
         Expanded(
           child: KScrollInkSurface(
-            child: NearEndListener(
-              byScroll: view.byScroll,
-              // "Tất cả" has no next page; the provider knows.
-              onNearEnd: () => _search.loadMore(scrolled: view.byScroll),
-              child: CustomScrollView(
-                // A new chip starts at the top.
-                key: ValueKey(kind),
-                controller: widget.controller,
-                physics: view.byScroll
-                    ? const AlwaysScrollableScrollPhysics()
-                    : null,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  if (library.state == PlaceState.failed)
-                    SliverToBoxAdapter(
-                      child: SearchFailedNote(
-                        message: l10n.searchFailed,
-                        onRetry: () => _search.retry(library.place),
+            // A touch or a scroll: no new order under the user's eyes.
+            child: Listener(
+              onPointerDown: (_) => _search.keepOrder(),
+              onPointerSignal: (_) => _search.keepOrder(),
+              child: NotificationListener<ScrollUpdateNotification>(
+                onNotification: (_) {
+                  _search.keepOrder();
+                  return false;
+                },
+                child: NearEndListener(
+                  byScroll: view.byScroll,
+                  // "Tất cả" has no next page; the provider knows.
+                  onNearEnd: () => _search.loadMore(scrolled: view.byScroll),
+                  child: CustomScrollView(
+                    // A new chip or a new order starts at the top. Not by a
+                    // `ref.listen`: it would keep the search running while the
+                    // screen is covered.
+                    key: ValueKey((kind, view.sorts)),
+                    controller: widget.controller,
+                    physics: view.byScroll
+                        ? const AlwaysScrollableScrollPhysics()
+                        : null,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    slivers: [
+                      if (library.state == PlaceState.failed)
+                        SliverToBoxAdapter(
+                          child: SearchFailedNote(
+                            message: l10n.searchFailed,
+                            onRetry: () => _search.retry(library.place),
+                          ),
+                        ),
+                      EverywherePlaces(
+                        places: view.locked ? sources : const [],
+                        names: widget.names,
+                        clouds: clouds,
+                        onRetry: _search.retry,
+                        scope:
+                            !oneAccount &&
+                                ref.watch(pluginStreamingUnlockedProvider)
+                            ? _scope(context, pinned: scope.pinned)
+                            : null,
                       ),
-                    ),
-                  EverywherePlaces(
-                    places: view.locked ? sources : const [],
-                    names: widget.names,
-                    onRetry: _search.retry,
+                      ...content,
+                      const SelectionInsetSliver(),
+                    ],
                   ),
-                  ...content,
-                  const SelectionInsetSliver(),
-                ],
+                ),
               ),
             ),
           ),

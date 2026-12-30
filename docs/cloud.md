@@ -716,12 +716,28 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
 - **`AccountBrowseRunner` (`account_browse_runner.dart`):** interactive browse
   (`SourcePriority.interactive`, 10 s `defaultTimeout`) for
-  `viewedCloudAccountUidProvider(kind)` (sole caller of `setViewedAccount`).
+  `viewedCloudAccountUidProvider(kind)`; `cloudAccountRunnerProvider(uid)` is
+  fixed to one account. Nothing else calls `setViewedAccount`.
   Monotonic account generation blocks `A -> B -> A` resurrection;
   `checkBeforeDispatch` rechecks cancel, gen, `needsLogin`, offline; 401 ->
   `reportAuthFailed`. `OneShotStorageLookup` resolves `cloudStorageProvider(uid)`
   without Riverpod retries (10 s cap for background callers). `touch(uid)` runs on
   content open (detail or non-root folder page 1).
+- **Search of another account:** `cloudAccountSearchProvider((kind, uid,
+  query))` (`lib/src/online/state/cloud/cloud_account_search.dart`) is
+  `CloudSearchController` on `cloudAccountRunnerProvider(uid)` and services of
+  its own, so the viewed account does not move. No debounce, kept 5 minutes. A
+  source of folders without `supportsServerSearch` is searched on the device
+  only and asked nothing; `folderListedProvider` shares the folders listed with
+  the Cloud page. Locked source or removed account: idle.
+  `cloudAccountCoverProvider` draws such a row (`CloudCover.anyAccount`), in the
+  same `browseCoverCacheProvider`. Off screen the run under way is cancelled and
+  asked again on return, as is a refused sign-in (the whole search or a next
+  page) renewed meanwhile. An edited
+  account gets a new `cloudAccountRunnerProvider`, so its results and pictures
+  are read again. Before a song is played from the search,
+  `keepViewedCloudAccount` saves the viewed account when none was chosen, or the
+  Cloud page would move to the account used last.
 - **Controllers, lifetimes, caches:** page, detail (`cloudAlbumDetailProvider`,
   `cloudArtistDetailProvider`, `cloudPlaylistDetailProvider`), folder, cover
   (`cloudBrowseCoverProvider`, `cloudLocalCoverKeyProvider` via

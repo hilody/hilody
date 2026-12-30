@@ -31,8 +31,13 @@ class SearchPlaceButton extends StatelessWidget {
         name,
         size: KIconSize.md,
       ),
+      CloudPlace(:final accountUid) => SourceMark.cloud(
+        accountUid,
+        size: KIconSize.md,
+        bare: true,
+      ),
       AllPlaces() => const Icon(KIcons.online),
-      LibraryPlace() || CloudPlace() => const Icon(KIcons.library),
+      LibraryPlace() => const Icon(KIcons.library),
     },
   );
 }

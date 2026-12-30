@@ -98,12 +98,17 @@ Future<void> openCloudSongMenu(
   required CloudSongItem song,
   String? ownAlbumId,
   String? ownArtistId,
+  bool anyAccount = false,
   bool viaKeyboard = false,
 }) {
   final watch = MenuFavoriteWatch();
   return presentMenuPage(
     context,
     (container, root) async {
+      // Outside its account's page: nothing picked here may move that page.
+      if (anyAccount) {
+        unawaited(keepViewedCloudAccount(container.read, accountUid));
+      }
       final runner = MenuActionRunner(container, root);
       final l10n = AppLocalizations.of(root);
       // Before the first await: it holds [root] for later.
@@ -219,6 +224,7 @@ Future<void> openCloudSongMenu(
               ? (_, side) => CloudCover(
                   kind: kind,
                   accountUid: accountUid,
+                  anyAccount: anyAccount,
                   coverRef: coverRef,
                   placeholderSeed: song.locator,
                   dimension: side,

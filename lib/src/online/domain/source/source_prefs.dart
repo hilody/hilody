@@ -1,5 +1,11 @@
 import 'package:collection/collection.dart';
 
+const _cloudPinPrefix = 'cloud:';
+
+/// The entry of [OnlineSourcePrefs.pins] for a kind of cloud source: every
+/// account of it counts as pinned.
+String cloudPinId(String kind) => '$_cloudPinPrefix$kind';
+
 /// What the user did with the online sources: when each source was last in
 /// use and which ones are pinned. The source picked last is not here: it is
 /// the plugins setting `plugins.streamingSlot`, which also orders the Free
@@ -32,7 +38,7 @@ class OnlineSourcePrefs {
   /// the current source.
   final Map<String, int> usedAtMs;
 
-  /// Pinned install ids, in pin order. Honoured only with Pro.
+  /// Pinned install ids and [cloudPinId]s, in pin order. Honoured only with Pro.
   final List<String> pins;
 
   /// Throws [FormatException] for a value of the wrong shape (the setting
@@ -82,7 +88,7 @@ class OnlineSourcePrefs {
         : [...pins, id],
   );
 
-  /// Drops `used` and `pins` of ids outside [installed].
+  /// Drops `used` and `pins` of ids outside [installed]; cloud pins stay.
   OnlineSourcePrefs prunedTo(Set<String> installed) {
     final used = {
       for (final e in usedAtMs.entries)
@@ -90,7 +96,7 @@ class OnlineSourcePrefs {
     };
     final kept = [
       for (final p in pins)
-        if (installed.contains(p)) p,
+        if (installed.contains(p) || p.startsWith(_cloudPinPrefix)) p,
     ];
     if (used.length == usedAtMs.length && kept.length == pins.length) {
       return this;

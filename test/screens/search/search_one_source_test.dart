@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/state/results/search_place_setting.dart';
 import 'package:hilody/src/online/ui/detail/detail_page.dart';
 import 'package:hilody/src/online/ui/results/ask_row.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
@@ -125,6 +126,8 @@ void main() {
     // Enter on the same text tries the failed search again.
     await _enter(h);
     expect(find.text('Không tìm thấy “shivers” trên YouTube.'), findsOneWidget);
+    // One message is the whole page.
+    expect(find.text('Có kết quả'), findsNothing);
     expect(
       find.text('Thử từ khoá khác, hoặc chọn nơi tìm khác.'),
       findsOneWidget,
@@ -210,13 +213,139 @@ void main() {
         ?.findAncestorWidgetOfExactType<OnlineCardRow>()
         ?.card
         .title;
+    await key(LogicalKeyboardKey.arrowDown); // "Có kết quả"
+    expect(row(), isNull);
     await key(LogicalKeyboardKey.arrowDown);
     expect(row(), 'Shivers 0');
     await key(LogicalKeyboardKey.arrowDown);
     expect(row(), 'Shivers 1');
     await key(LogicalKeyboardKey.arrowUp);
     await key(LogicalKeyboardKey.arrowUp);
+    await key(LogicalKeyboardKey.arrowUp);
     expect(h.fieldFocus.hasFocus, isTrue);
+    await h.end();
+  });
+
+  testWidgets('"Có kết quả" swaps the line of a failed source for one message, '
+      'and is the choice of every place', (tester) async {
+    final (h, runner) = await pumpSourceSearch(
+      tester,
+      answer: const RunScriptError(RunErrorKind.server, 'm'),
+    );
+    await h.type('shivers');
+    await _enter(h);
+    const hidden = 'Có nguồn gặp lỗi. Bỏ chọn “Có kết quả” để xem.';
+    expect(find.text('Không trả lời'), findsOneWidget);
+    expect(byIconButton('Thử lại YouTube'), findsOneWidget);
+    expect(find.text(hidden), findsNothing);
+    expect(find.text('Đã ghim'), findsNothing);
+
+    await tester.tap(find.text('Có kết quả'));
+    await tester.pumpAndSettle();
+    expect(find.text('Không trả lời'), findsNothing);
+    expect(find.text('Không có kết quả nào.'), findsOneWidget);
+    expect(find.text(hidden), findsOneWidget);
+    expect(h.container.read(searchOnlyResultsProvider), isTrue);
+    expect(runner.calls, hasLength(1));
+
+    await tester.tap(find.text('Có kết quả'));
+    await tester.pumpAndSettle();
+    runner.answer(youtube, 'search', sourceAnswer());
+    await tester.tap(byIconButton('Thử lại YouTube'));
+    await tester.pumpAndSettle();
+    expect(find.text('Không trả lời'), findsNothing);
+    expect(find.text('Shivers 0'), findsOneWidget);
+    expect(find.text('Có kết quả'), findsOneWidget);
+    expect(runner.calls, hasLength(2));
+    await h.end();
+  });
+
+  const refused =
+      'YouTube không nhận đăng nhập hoặc khoá đã lưu. Mở trang plugin để sửa.';
+  for (final (name, answer, line, retries, action)
+      in <(String, RunOutcome, String, bool, String?)>[
+        ('busy', const RunBusy(), 'YouTube đang bận.', true, null),
+        (
+          'insecure',
+          const RunScriptError(
+            RunErrorKind.network,
+            'm',
+            fetchFailure: FetchFailureInfo(kind: FetchFailureKind.tls),
+          ),
+          'Không tạo được kết nối bảo mật tới YouTube.',
+          true,
+          null,
+        ),
+        (
+          'refused sign-in',
+          const RunScriptError(RunErrorKind.auth, 'm'),
+          refused,
+          false,
+          null,
+        ),
+        (
+          'unreadable data',
+          const RunUnavailable(RunUnavailableReason.noScript),
+          'YouTube trả về dữ liệu không đọc được',
+          false,
+          'Kiểm tra cập nhật',
+        ),
+      ]) {
+    testWidgets('a failed source says why: $name', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final (h, _) = await pumpSourceSearch(tester, answer: answer);
+      await h.type('shivers');
+      await _enter(h);
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('Không trả lời'), findsNothing);
+      expect(
+        byIconButton('Thử lại YouTube'),
+        retries ? findsOneWidget : findsNothing,
+      );
+      if (action != null) expect(find.text(action), findsOneWidget);
+      // A screen reader hears the line when it appears.
+      expect(
+        tester.getSemantics(find.text('YouTube').last),
+        isSemantics(isLiveRegion: true),
+      );
+      semantics.dispose();
+      await h.end();
+    });
+  }
+
+  testWidgets('sent again, no row of a list scrolled away moves', (
+    tester,
+  ) async {
+    final (h, runner) = await pumpSourceSearch(tester, place: 'all');
+    runner.answer(
+      youtube,
+      'search',
+      const RunScriptError(RunErrorKind.server, 'm'),
+    );
+    tester.view.physicalSize = const Size(412, 500);
+    await h.type('song');
+    await _enter(h);
+    final list = find.byType(CustomScrollView).last;
+    final position = tester.widget<CustomScrollView>(list).controller!;
+    await tester.drag(list, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(position.offset, greaterThan(0));
+    final top = tester.getTopLeft(find.text('Song 1')).dy;
+
+    runner.answer(youtube, 'search', sourceAnswer());
+    await _enter(h);
+    // The line of the failed source above it has gone.
+    expect(find.text('Không trả lời'), findsNothing);
+    expect(tester.getTopLeft(find.text('Song 1')).dy, top);
+    await h.end();
+  });
+
+  testWidgets('the library alone has no "Có kết quả"', (tester) async {
+    final (h, _) = await pumpSourceSearch(tester, place: 'library');
+    await h.type('song');
+    await _enter(h);
+    expect(find.text('Song 1'), findsOneWidget);
+    expect(find.text('Có kết quả'), findsNothing);
     await h.end();
   });
 }

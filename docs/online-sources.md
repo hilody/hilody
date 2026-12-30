@@ -136,6 +136,8 @@ search, covers, links and a `lyrics` script work as for any source.
 
 **Sources state and prefs (`online/domain/source/`, `online/state/source/`).**
 Setting `online.sources` stores `{used: {installId: epochMs}, pins: [installId]}`.
+`pins` also holds `cloud:<kind>` (`cloudPinId`), the pin of a cloud row of the
+sheet (Pro), which stands for every account of the kind; `prunedTo` keeps it.
 `OnlineSourcePrefsNotifier.pick(from, to, now)` updates `used` and writes
 `plugins.streamingSlot` (`[to, from, ...rest]`, max 8); under Free it refuses
 locked/unlisted sources without writing. Current source (`currentOnlineSourceProvider`)
@@ -261,7 +263,9 @@ tiles, top result, menus).
 - **Results outside the Online tab:** for one source the Search screen uses
   `ResultsBody(onSearchScreen: true)`: no "Kết quả cho" heading, the owner
   draws the chips, "offline" and "nothing found" name the places instead, and a
-  plugin that is gone leaves no page (the place falls back to the library).
+  plugin that is gone leaves no page (the place falls back to the library). Its
+  `lead` is "Có kết quả" with the line of a failed source, and `failedBody`
+  stands for the failure views (not for "offline").
   Album, artist and playlist cards push their `/online/source/…` page.
 - **Every place at once:** `everywhereProvider(query)` joins the
   library's search reads and each playing source's `OnlineSearchController`,
@@ -280,6 +284,28 @@ tiles, top result, menus).
   `docs/library.md`) passes each row its own playing mark (`trackOf`), since
   two sources may use one card id, and asks a source again when its settings
   change (`ConfigWatch`).
+  Cloud accounts follow the sources, one place each (`CloudPlace(uid)`), only
+  for a source that is registered and not locked
+  and only while `pluginStreamingUnlockedProvider` holds
+  (`searchCloudAccountsProvider`); see `docs/cloud.md`. They take no turn of a
+  source: of the library accounts at most `everywhereMaxCloudRuns` (3) ask their
+  servers at once, folder accounts start at once. Only songs have next pages. A
+  source of folders gives songs only. A song found on the device has
+  `listedCover` off, so neither its row, its menu nor writing it asks the server
+  for a picture; playing it does what playing it on the Cloud page does. A failed
+  next page is a strip under the list. The ⋮ of an album card is absent there.
+  `everywhereScopeProvider` narrows the places: `search.scope` (`pinned`, only
+  while a place that can be searched is pinned) keeps the library and the
+  pinned ones; a chosen `CloudPlace` is that account alone, without the
+  library. Each scope keeps its own order and nothing answered is asked again;
+  a run of a place that left the scope is cancelled and frees its turn. While
+  the pins cannot be matched yet (lists still read), "pinned" stays narrow.
+  The same query sent again (`resubmit`) asks what failed. Only if a place has
+  answered since "Tất cả" locked, the lists are ordered anew (a new `sorts`
+  starts a new view at its top); otherwise no row moves. It waits until every
+  place has answered and is dropped (`keepOrder`) when the list is not at its
+  top, is touched or scrolled, or the chip, the scope or the screen is left.
+  The retry of a line keeps the order.
 - **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`):** sub-pages leave
   post-frame (`OnlineLeaveAfterFrame`) if removed, Free-locked, or params
   invalid once `onlinePageCanLeave` holds (visible, top route of enclosing

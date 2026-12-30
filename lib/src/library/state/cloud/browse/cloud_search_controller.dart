@@ -1,10 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show protected, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
+import '../../../data/cloud/browse/folder_browse_service.dart';
+import '../../../data/cloud/browse/library_browse_service.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import '../../../domain/cloud/browse/browse_search_filter.dart';
 import 'cloud_browse_lookup.dart';
@@ -108,7 +110,7 @@ final class CloudSearchFailure extends CloudSearchState {
 
 /// Auto-disposed search controller with 300 ms debounce and cancellation of
 /// in-flight calls on every new query, account switch, or dispose.
-final class CloudSearchController extends Notifier<CloudSearchState> {
+base class CloudSearchController extends Notifier<CloudSearchState> {
   CloudSearchController(this.kind, this.surface);
 
   static const Duration debounceDuration = Duration(milliseconds: 300);
@@ -126,11 +128,62 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
   @visibleForTesting
   bool get hasPendingDebounceTimer => _debounceTimer?.isActive ?? false;
 
+  /// The account searched, null when there is none; called by [build], so
+  /// what it watches rebuilds the search.
+  @protected
+  String? watchAccount() {
+    final uid = ref.watch(viewedCloudAccountUidProvider(kind));
+    ref.watch(accountBrowseRunnerProvider(kind));
+    return uid;
+  }
+
+  @protected
+  LibraryBrowseService get libraryService =>
+      ref.read(libraryBrowseServiceProvider(kind));
+
+  @protected
+  FolderBrowseService get folderService =>
+      ref.read(folderBrowseServiceProvider(kind));
+
+  /// Cancels what runs and leaves [state] as it is: for a search off screen,
+  /// which may not change it there.
+  @protected
+  void cancelRun() => _cancelPendingAndInFlight();
+
+  /// Asks again for the next page that [cancelRun] cut off.
+  @protected
+  Future<void> restartPage() {
+    switch (state) {
+      case CloudSearchLibraryResults(
+        :final query,
+        :final result,
+        loadingMoreSongs: true,
+      ):
+        state = CloudSearchLibraryResults(query: query, result: result);
+      case CloudSearchFolderResults(
+        :final query,
+        :final folders,
+        :final files,
+        :final nextPageToken,
+        loadingMore: true,
+      ):
+        state = CloudSearchFolderResults(
+          query: query,
+          folders: folders,
+          files: files,
+          isLocalFilter: false,
+          nextPageToken: nextPageToken,
+        );
+      case _:
+        return Future.value();
+    }
+    return loadMore();
+  }
+
   @override
   CloudSearchState build() {
     _disposed = false;
-    _accountUid = ref.watch(viewedCloudAccountUidProvider(kind));
-    ref.watch(accountBrowseRunnerProvider(kind));
+    _accountUid = watchAccount();
     void Function()? removeSessionListener;
     if (surface == CloudSearchSurface.folder) {
       removeSessionListener = ref
@@ -251,7 +304,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
       ):
         final nextToken = result.songs.nextPageToken;
         if (nextToken == null || loadingMoreSongs) return;
-        final service = ref.read(libraryBrowseServiceProvider(kind));
+        final service = libraryService;
         final gen = ++_requestGen;
         final token = _startToken();
         state = CloudSearchLibraryResults(
@@ -322,7 +375,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
         :final loadingMore,
       ):
         if (isLocalFilter || nextPageToken == null || loadingMore) return;
-        final service = ref.read(folderBrowseServiceProvider(kind));
+        final service = folderService;
         final gen = ++_requestGen;
         final token = _startToken();
         state = CloudSearchFolderResults(
@@ -421,7 +474,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
     try {
       switch (surface) {
         case CloudSearchSurface.library:
-          final service = ref.read(libraryBrowseServiceProvider(kind));
+          final service = libraryService;
           final (
             result: response,
             asked: _,
@@ -450,7 +503,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
               state = CloudSearchFailure(query, error);
           }
         case CloudSearchSurface.folder:
-          final service = ref.read(folderBrowseServiceProvider(kind));
+          final service = folderService;
           final session = ref.read(folderSessionEntriesProvider);
           var snapVersion = session.versionOf(uid);
           final (

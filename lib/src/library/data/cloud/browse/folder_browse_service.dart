@@ -59,7 +59,8 @@ final class FolderBrowseService {
     required this._touch,
     this._songsDirectlyInFolder = false,
     this._rootIsLibrary = false,
-  }) {
+    Set<(String, String)>? listed,
+  }) : _listed = listed ?? {} {
     _removeCacheListener = _cache.addRemovalListener(
       cacheKind,
       _onCacheEntryRemoved,
@@ -99,11 +100,11 @@ final class FolderBrowseService {
   /// there.
   final _fromLibrary = <(String, String)>{};
 
-  /// Folders the source has listed for this service: proof that the account
-  /// can see the songs `tracks` knows in them, so search finds those too.
+  /// Folders the source has listed: proof that the account can see the songs
+  /// `tracks` knows in them, so search finds those too.
   // shortcut: not kept across a restart; store it if search has to find unsaved
   // songs before their folder is opened again.
-  final _listed = <(String, String)>{};
+  final Set<(String, String)> _listed;
 
   /// Whether [folderId] is listed from the Library and not by the source.
   bool listsFromLibrary(String uid, String folderId) =>

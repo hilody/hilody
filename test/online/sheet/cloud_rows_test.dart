@@ -270,6 +270,7 @@ void main() {
               empty: const SizedBox.shrink(),
               onPickKind: (kind) => picked.add(kind.name),
               onOpen: (_) {},
+              onPin: (_) {},
             ),
           ),
         ),

@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
+import 'package:logging/logging.dart';
 
 import '../cloud_account_prefs_provider.dart';
 import '../cloud_account_states_impl.dart';
@@ -18,6 +20,31 @@ final viewedCloudAccountUidProvider = Provider.family<String?, String>((
   if (kindUids.isEmpty) return null;
   return ref.watch(cloudAccountPrefsProvider).viewing(kind, kindUids);
 }, isAutoDispose: true);
+
+final _log = Logger('cloud.viewed');
+
+/// Before something of [uid] is used away from the Cloud page: saves the
+/// account that page shows as the chosen one of its kind. With none saved it
+/// shows the account used last, and would move to [uid].
+Future<void> keepViewedCloudAccount(
+  T Function<T>(ProviderListenable<T> provider) read,
+  String uid,
+) async {
+  try {
+    final kind = read(cloudAccountsProvider).value
+        ?.where((a) => a.uid == uid)
+        .firstOrNull
+        ?.kind;
+    if (kind == null || read(cloudAccountPrefsProvider).view[kind] != null) {
+      return;
+    }
+    final viewed = read(viewedCloudAccountUidProvider(kind));
+    if (viewed == null) return;
+    await read(cloudAccountPrefsProvider.notifier).select(kind, viewed);
+  } on Object catch (e) {
+    _log.warning('viewed account not saved: ${e.runtimeType}');
+  }
+}
 
 /// Currently viewed [CloudAccountView] for [kind], or null when none is live.
 final viewedCloudAccountProvider = Provider.family<CloudAccountView?, String>((

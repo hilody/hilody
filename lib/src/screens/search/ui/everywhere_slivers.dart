@@ -5,6 +5,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/state/cloud/cloud_account_states_impl.dart'
+    show CloudAccountView;
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../library/ui/collections/album_tile.dart';
 import '../../../library/ui/collections/artist_tile.dart';
@@ -16,6 +18,11 @@ import '../../../online/domain/results/result_kind.dart';
 import '../../../online/domain/results/search_hit.dart';
 import '../../../online/state/results/everywhere_view.dart';
 import '../../../online/state/search/online_play.dart' show SearchListKey;
+import '../../../online/ui/cloud/cloud_kinds.dart';
+import '../../../online/ui/cloud/folder/folder_cloud_row.dart'
+    show cloudSongForBrowsedFile;
+import '../../../online/ui/cloud/library/cloud_song_row.dart';
+import '../../../online/ui/cloud/library/library_card_grid.dart';
 import '../../../online/ui/results/results_chips.dart' show resultKindTitle;
 import '../../../online/ui/rows/online_card_lines.dart'
     show onlineCardFooterExtent;
@@ -24,14 +31,19 @@ import '../../../online/ui/rows/online_card_tile.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/track_info_providers.dart';
 
+/// A cloud account that is searched, with its source.
+typedef SearchCloudAccount = ({CloudKind kind, CloudAccountView account});
+
 /// What the rows of the search of every place need besides their own hit.
 class EverywhereRows {
   const EverywhereRows({
     required this.view,
     required this.query,
     required this.names,
+    required this.clouds,
     required this.playContext,
     required this.onPlay,
+    required this.marked,
   });
 
   final EverywhereView view;
@@ -39,6 +51,12 @@ class EverywhereRows {
 
   /// Source name of each install.
   final Map<String, String> names;
+
+  /// Several places are listed: a cloud result says its account.
+  final bool marked;
+
+  /// The cloud accounts searched, by uid.
+  final Map<String, SearchCloudAccount> clouds;
   final PlayContext playContext;
 
   /// A tap on the song [SearchHit].
@@ -94,6 +112,22 @@ class EverywhereRows {
                 );
               },
             ),
+            CloudSongHit(:final accountUid, :final song, :final file)
+                when clouds.containsKey(accountUid) =>
+              CloudSongRow(
+                key: ValueKey(hit.key),
+                kind: clouds[accountUid]!.kind,
+                accountUid: accountUid,
+                accountName: clouds[accountUid]!.account.name,
+                listKey: 'cloud:search-all:$accountUid:$query',
+                song: file == null ? song : cloudSongForBrowsedFile(file),
+                localCoverKey: file?.coverKey,
+                showAlbum: file == null,
+                anyAccount: true,
+                marked: marked,
+                played: view.trackOf(hit),
+                onPlay: () => onPlay(hit),
+              ),
             _ => const SongRowPlaceholder(),
           };
         }),
@@ -125,6 +159,26 @@ class EverywhereRows {
       mark: names[installId],
       placeName: names[installId],
     ),
+    CloudAlbumHit(:final accountUid, :final album)
+        when clouds.containsKey(accountUid) =>
+      CloudAlbumTile(
+        key: ValueKey(hit.key),
+        kind: clouds[accountUid]!.kind,
+        account: clouds[accountUid]!.account,
+        album: album,
+        anyAccount: true,
+        marked: marked,
+      ),
+    CloudArtistHit(:final accountUid, :final artist)
+        when clouds.containsKey(accountUid) =>
+      CloudArtistTile(
+        key: ValueKey(hit.key),
+        kind: clouds[accountUid]!.kind,
+        account: clouds[accountUid]!.account,
+        artist: artist,
+        anyAccount: true,
+        marked: marked,
+      ),
     _ => KShelfSkeletonTile(
       kind: kind == ResultKind.artists
           ? KShelfSkeletonKind.artist
@@ -136,7 +190,9 @@ class EverywhereRows {
   double _footer(BuildContext context, ResultKind kind, List<SearchHit?> hits) {
     final scaler = MediaQuery.textScalerOf(context);
     return math.max(
-      KGridCard.footerExtent(scaler, filled: kind == ResultKind.albums),
+      // A grey playlist is a filled card too, and the height must not change
+      // when the grey cards leave.
+      KGridCard.footerExtent(scaler, filled: kind != ResultKind.artists),
       // One card stands for all: a list of cards holds one kind.
       onlineCardFooterExtent(scaler, [
         for (final hit in hits.whereType<SourceCardHit>().take(1)) hit.card,

@@ -74,14 +74,17 @@ final class CloudPlace extends SearchPlace {
   int get hashCode => accountUid.hashCode;
 }
 
-/// The place to use for the [stored] one: a source that can play now is
-/// itself, and so is "every place" while there is such a source. Everything
-/// else (gone, locked, broken, not searchable yet) is the library. The stored
-/// value stays.
-SearchPlace usablePlace(SearchPlace stored, Iterable<String> playingIds) =>
-    switch (stored) {
-      PluginPlace(:final installId) when playingIds.contains(installId) =>
-        stored,
-      AllPlaces() when playingIds.isNotEmpty => stored,
-      _ => const LibraryPlace(),
-    };
+/// The place to use for the [stored] one: a source that can play now or a
+/// cloud account that can be searched is itself, and so is "every place" while
+/// there is one of either. Everything else (gone, locked, broken) is the
+/// library. The stored value stays.
+SearchPlace usablePlace(
+  SearchPlace stored,
+  Iterable<String> playingIds, {
+  Iterable<String> cloudUids = const [],
+}) => switch (stored) {
+  PluginPlace(:final installId) when playingIds.contains(installId) => stored,
+  CloudPlace(:final accountUid) when cloudUids.contains(accountUid) => stored,
+  AllPlaces() when playingIds.isNotEmpty || cloudUids.isNotEmpty => stored,
+  _ => const LibraryPlace(),
+};

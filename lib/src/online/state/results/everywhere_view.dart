@@ -67,6 +67,7 @@ class EverywhereView {
     this.librarySongCount = 0,
     this.played = const {},
     this.locked = false,
+    this.sorts = 0,
   });
 
   /// The chosen chip; null = "Tất cả".
@@ -77,7 +78,8 @@ class EverywhereView {
   /// only its own, whole (the library gives at most 200 of a kind).
   final Map<ResultKind, List<SearchHit?>> parts;
 
-  /// The library first, then the sources in their order.
+  /// The library first, then the sources, then the cloud accounts, each in
+  /// their order.
   final List<PlaceStatus> places;
 
   /// The kinds some place has or may still have: the other chips are dimmed.
@@ -92,6 +94,9 @@ class EverywhereView {
   /// Every source answered "Tất cả" or its wait is over: what failed or
   /// found nothing may be said.
   final bool locked;
+
+  /// Counts the new orders of a query sent again: the list goes to its top.
+  final int sorts;
 
   /// Library songs that match, listed or not.
   final int librarySongCount;

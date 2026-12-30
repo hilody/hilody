@@ -17,6 +17,7 @@ import '../../../library/ui/songs/song_tile.dart';
 import '../../../online/domain/link/link_text.dart';
 import '../../../online/domain/results/search_place.dart';
 import '../../../online/state/results/everywhere_provider.dart';
+import '../../../online/state/results/search_cloud_accounts.dart';
 import '../../../online/state/results/search_place_setting.dart';
 import '../../../online/state/search/online_search_controller.dart';
 import '../../../online/state/search/online_search_state.dart' as online;
@@ -46,10 +47,10 @@ const _debounceDelay = Duration(milliseconds: 150);
 /// The search screen: field, filter chips and results. Nothing typed shows the
 /// recent searches; while a new query is read the old body stays.
 ///
-/// With a source that can play installed, the field ends in the button of the
-/// place searched: every place (the default), the library or one source. The
-/// library is searched as the user types; a source only gets a text that was
-/// sent ([_sent]).
+/// With a source that can play or a cloud account to search, the field ends in
+/// the button of the place searched: every place (the default), the library,
+/// one source or one cloud account. The library is searched as the user types;
+/// a source or an account only gets a text that was sent ([_sent]).
 class LocalSearchView extends ConsumerStatefulWidget {
   const LocalSearchView({super.key});
 
@@ -87,7 +88,9 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
   /// The chosen chip of the source's results; null = "Tất cả".
   ResultChip? _chip;
 
-  bool get _atSource => ref.read(activeSearchPlaceProvider) is PluginPlace;
+  /// Whether [place] is one source or account: nothing is shown as typed.
+  static bool _isRemote(SearchPlace? place) =>
+      place is PluginPlace || place is CloudPlace;
 
   @override
   void dispose() {
@@ -108,7 +111,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     _chip = null;
     _shown = '';
     _kind = SearchKind.all;
-    _query = place is PluginPlace ? '' : _text.text.trim();
+    _query = _isRemote(place) ? '' : _text.text.trim();
   }
 
   /// The field holds [text] now: an answer for another text gives way.
@@ -120,7 +123,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
 
   void _changed(String text) {
     _debounce?.cancel();
-    if (_atSource) {
+    if (_isRemote(ref.read(activeSearchPlaceProvider))) {
       setState(() => _leaveSent(text));
       return;
     }
@@ -175,7 +178,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
 
   void _submit(String q) {
     final place = ref.read(activeSearchPlaceProvider);
-    if (place is AllPlaces) {
+    if (place is AllPlaces || place is CloudPlace) {
       _submitEverywhere(q);
       return;
     }
@@ -211,22 +214,20 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       final sources = ref.read(playingSourcesProvider).value ?? const [];
       if (sources.length == 1) {
         unawaited(openResults(context, ref, sources.single.installId, q));
-      } else {
+      } else if (ref.read(activeSearchPlaceProvider) is AllPlaces) {
         _apply(q);
       }
       return;
     }
     if (query.isEmpty) return;
     recordSearch(ref, q);
+    final search = ref.read(everywhereProvider(query).notifier);
     // A search starts on "Tất cả", also one whose results are still kept.
-    final search = ref.read(everywhereProvider(query).notifier)..select(null);
-    // Sent again: what failed tries again.
-    if (query == _sent) {
-      for (final p in ref.read(everywhereProvider(query)).places) {
-        if (p.state == PlaceState.failed) search.retry(p.place);
-      }
-    }
-    _apply(q);
+    query == _sent
+        ? search.resubmit(atTop: !_scroll.hasClients || _scroll.offset <= 0)
+        : search.select(null);
+    // One account never shows the library.
+    if (ref.read(activeSearchPlaceProvider) is AllPlaces) _apply(q);
     setState(() => _sent = query);
   }
 
@@ -240,10 +241,10 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       _chip = null;
     });
     if (_text.text.trim().isEmpty) return;
-    if (place is PluginPlace || place is AllPlaces) {
-      _submit(_text.text);
-    } else {
+    if (place is LibraryPlace) {
       _apply(_text.text);
+    } else {
+      _submit(_text.text);
     }
   }
 
@@ -417,6 +418,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     final place = ref.watch(activeSearchPlaceProvider);
     _enter(place);
     final sources = ref.watch(playingSourcesProvider).value ?? const [];
+    final clouds = ref.watch(searchCloudAccountsProvider) ?? const [];
     final source = place is PluginPlace
         ? sources.where((s) => s.installId == place.installId).firstOrNull
         : null;
@@ -424,7 +426,15 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     final searchKey = source == null || text.isEmpty || text != _sent
         ? null
         : (installId: source.installId, query: text);
-    final everywhere = place is AllPlaces && text.isNotEmpty && text == _sent;
+    final account = place is CloudPlace
+        ? clouds.where((a) => a.uid == place.accountUid).firstOrNull
+        : null;
+    final everywhere =
+        (place is AllPlaces || account != null) &&
+        text.isNotEmpty &&
+        text == _sent;
+    // The one source or account searched.
+    final remoteName = source?.name ?? account?.name;
     final unfiltered = searchKey == null
         ? null
         : ref.watch(onlineSourceSearchProvider(searchKey));
@@ -439,7 +449,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       _shown = _query;
       _kind = SearchKind.all;
     }
-    final results = source != null || everywhere || _shown.isEmpty
+    final results = remoteName != null || everywhere || _shown.isEmpty
         ? null
         : SearchResults.watch(ref, query: _shown, kind: _kind);
     if (results != null) _kind = results.kind;
@@ -466,7 +476,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     final Widget body;
     if (everywhere) {
       body = EverywhereResults(
-        key: ValueKey(text),
+        key: ValueKey((place.encode(), text)),
         query: text,
         names: {for (final s in sources) s.installId: s.name},
         controller: _scroll,
@@ -483,8 +493,21 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         onChip: _chooseChip,
         controller: _scroll,
         onSearchScreen: true,
+        lead: _sourceLine(searchKey, source.name, unfiltered!),
+        failedBody: ref.watch(searchOnlyResultsProvider)
+            ? KEmpty(
+                announce: true,
+                icon: KIcons.search,
+                title: l10n.searchEverywhereNothing,
+                message: l10n.searchEverywhereHidden,
+              )
+            : const SizedBox.shrink(),
       );
-    } else if (source != null && text.isNotEmpty) {
+    } else if (remoteName != null &&
+        text.isNotEmpty &&
+        // A link has its page at a source: under an account, only the single
+        // one can be named.
+        (account == null || !link || sources.length == 1)) {
       body = Align(
         alignment: Alignment.topCenter,
         child: SingleChildScrollView(
@@ -492,13 +515,15 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
           padding: EdgeInsets.all(desktop ? gutter : KSpace.x4),
           child: AskRow(
             query: text,
-            sourceName: source.name,
+            sourceName: account != null && link
+                ? sources.single.name
+                : remoteName,
             onTap: () => _submit(_text.text),
           ),
         ),
       );
     } else if (results == null) {
-      body = emptyLibrary && source == null && place is! AllPlaces
+      body = emptyLibrary && remoteName == null && place is! AllPlaces
           ? KEmpty(
               aboveDock: true,
               icon: KIcons.search,
@@ -517,9 +542,11 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                   ),
                   sliver: SliverToBoxAdapter(
                     child: RecentSearchList(
-                      sourceName: source?.name ?? '',
+                      sourceName: remoteName ?? '',
                       emptyIcon: KIcons.search,
-                      emptyMessage: source == null ? l10n.emptySearch : null,
+                      emptyMessage: remoteName == null
+                          ? l10n.emptySearch
+                          : null,
                       onOpen: _openRecent,
                       onFill: _fill,
                       onLeaveRows: _field.requestFocus,
@@ -555,9 +582,9 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                 focusNode: _field,
                 title: l10n.navSearch,
                 placeholder: l10n.searchFieldHint,
-                fieldLabel: source == null
+                fieldLabel: remoteName == null
                     ? l10n.searchFieldLabel
-                    : l10n.onlineSearchPlaceholder(source.name),
+                    : l10n.onlineSearchPlaceholder(remoteName),
                 onBack: desktop ? null : _back,
                 onChanged: _changed,
                 onSubmitted: _submit,
@@ -565,12 +592,12 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                 onEditingComplete: desktop ? _text.clearComposing : null,
                 onEscapeWhenEmpty: _leave,
                 onArrowDown: _focusFirstRow,
-                trailing: sources.isEmpty
+                trailing: sources.isEmpty && clouds.isEmpty
                     ? null
                     : SearchPlaceButton(
                         place: place,
                         name:
-                            source?.name ??
+                            remoteName ??
                             (place is AllPlaces
                                 ? l10n.searchAll
                                 : l10n.navLibrary),
@@ -639,6 +666,28 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
           ],
         ),
       ),
+    );
+  }
+
+  /// "Có kết quả" and the line of the source when it failed, as for every
+  /// place.
+  Widget _sourceLine(SearchKey key, String name, online.OnlineSearchView view) {
+    final failed = view is online.SearchFailed ? view : null;
+    return EverywherePlaces(
+      places: [
+        PlaceStatus(
+          PluginPlace(key.installId),
+          failed == null ? PlaceState.done : PlaceState.failed,
+          failure: failed?.failure,
+          retryAt: failed?.retryAt,
+          span: failed?.span,
+        ),
+      ],
+      names: {key.installId: name},
+      clouds: const {},
+      announceFailure: true,
+      onRetry: (_) =>
+          ref.read(onlineSourceSearchProvider(key).notifier).retry(),
     );
   }
 

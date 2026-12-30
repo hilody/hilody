@@ -38,6 +38,8 @@ class ResultsBody extends ConsumerStatefulWidget {
     required this.onChip,
     this.controller,
     this.onSearchScreen = false,
+    this.lead,
+    this.failedBody,
   });
 
   final SearchKey searchKey;
@@ -57,6 +59,13 @@ class ResultsBody extends ConsumerStatefulWidget {
   /// chips, "offline" and "nothing found" point back to the places, and a
   /// plugin that is gone leaves no page.
   final bool onSearchScreen;
+
+  /// A sliver above everything, left out where the page is one message.
+  final Widget? lead;
+
+  /// Stands for the failure views of a failed first search when the owner
+  /// says the failure itself (in [lead]). No network stays a page message.
+  final Widget? failedBody;
 
   @override
   ConsumerState<ResultsBody> createState() => _ResultsBodyState();
@@ -176,6 +185,12 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     final placeState = widget.onSearchScreen && cards.isEmpty
         ? _placeState(context, view)
         : null;
+    final failedBody = switch (unfiltered) {
+      SearchFailed(:final failure)
+          when failureStyleOf(failure.kind) != OnlineFailureStyle.offline =>
+        widget.failedBody,
+      _ => null,
+    };
     // A kind the source has no filter for pages the general search, one page
     // for each scroll of the user: its rows may never reach the end. So does a
     // filter that answers other kinds too, whose pages may add nothing here.
@@ -203,6 +218,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
           // A short list must still take the scroll that asks for more.
           physics: byScroll ? const AlwaysScrollableScrollPhysics() : null,
           slivers: [
+            if (placeState == null) ?widget.lead,
             if (heading) resultsHeadingSliver(context, widget.searchKey.query),
             if (heading && seen != null && resultChips(seen).isNotEmpty)
               SliverToBoxAdapter(
@@ -215,6 +231,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
               ),
             ...switch (chip) {
               _ when placeState != null => [fillSliver(context, placeState)],
+              _ when failedBody != null => [fillSliver(context, failedBody)],
               null when results != null => [
                 ...overviewSlivers(
                   context,

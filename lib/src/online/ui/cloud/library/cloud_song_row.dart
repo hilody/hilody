@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../foundation/format/duration_clock.dart';
+import '../../../../library/ui/covers/source_mark.dart';
 import '../../../../library/ui/menus/more_button.dart';
+import '../../../../media/domain/track_id.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/play_mark_for.dart';
 import '../../../../playback/ui/track_block.dart';
@@ -35,7 +37,20 @@ class CloudSongRow extends ConsumerWidget {
     this.ownAlbumId,
     this.ownArtistId,
     this.localCoverKey,
+    this.anyAccount = false,
+    this.marked = false,
+    this.played,
   });
+
+  /// The row is outside the page of its account (see [CloudCover.anyAccount]).
+  final bool anyAccount;
+
+  /// The cover carries the account's source and a screen reader hears the
+  /// account's name: the row is in a list of several places.
+  final bool marked;
+
+  /// The track last played from this row, when the list keeps it itself.
+  final TrackId? played;
 
   final CloudKind kind;
   final String accountUid;
@@ -53,9 +68,11 @@ class CloudSongRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final playedId = ref.watch(
-      cloudPlayedIdsProvider(listKey).select((m) => m[song.locator]),
-    );
+    final playedId =
+        played ??
+        ref.watch(
+          cloudPlayedIdsProvider(listKey).select((m) => m[song.locator]),
+        );
     final playing =
         playedId != null && ref.watch(isCurrentTrackProvider(playedId));
     final duration = cloudSongDuration(song);
@@ -72,10 +89,25 @@ class CloudSongRow extends ConsumerWidget {
         song: song,
         ownAlbumId: ownAlbumId,
         ownArtistId: ownArtistId,
+        anyAccount: anyAccount,
         viaKeyboard: viaKeyboard,
       ),
     );
     final stopped = watchStoppedBlock(ref, l10n, current: playing);
+    final Widget cover = CloudCover(
+      kind: kind,
+      accountUid: accountUid,
+      anyAccount: anyAccount,
+      coverRef: tags?.coverRef,
+      placeholderSeed: song.locator,
+      dimension: KMediaCard.coverSize,
+      radius: KMediaCard.coverRadius,
+      trackLocators: [song.locator],
+      fileLocator: song.listedCover ? song.locator : null,
+      localCoverKey: localCoverKey,
+      albumTitle: album,
+      albumArtist: albumArtist,
+    );
     return KContextRegion(
       onOpen: (at) => openMenu(viaKeyboard: at == null),
       child: remoteSongInfoShortcut(
@@ -88,21 +120,24 @@ class CloudSongRow extends ConsumerWidget {
               stopped?.line ??
               (showAlbum && album != null && album.isNotEmpty ? album : null),
           line3Strong: stopped != null,
-          semanticsNote: rowSemanticsNote(l10n, stopped, null),
+          semanticsNote: rowSemanticsNote(
+            l10n,
+            stopped,
+            marked ? l10n.libraryRowSourceNote(accountName) : null,
+          ),
           leading: TrackRowCover(
-            picture: CloudCover(
-              kind: kind,
-              accountUid: accountUid,
-              coverRef: tags?.coverRef,
-              placeholderSeed: song.locator,
-              dimension: KMediaCard.coverSize,
-              radius: KMediaCard.coverRadius,
-              trackLocators: [song.locator],
-              fileLocator: song.listedCover ? song.locator : null,
-              localCoverKey: localCoverKey,
-              albumTitle: album,
-              albumArtist: albumArtist,
-            ),
+            picture: marked
+                ? Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      cover,
+                      SourceCornerBadge(
+                        builder: (size) =>
+                            SourceMark.cloud(accountUid, size: size),
+                      ),
+                    ],
+                  )
+                : cover,
             current: playing,
             mark: stopped == null,
           ),
