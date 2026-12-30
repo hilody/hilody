@@ -6,7 +6,7 @@ import '../../domain/conversation/parts.dart';
 
 /// Formats the user-visible "what was sent" line for a source tool call from
 /// its stored [SentPart]. Never shows raw plugin ids, genre/tab blobs, or
-/// next-page tokens (S13).
+/// next-page tokens.
 String sentLineText(
   AppLocalizations l10n,
   SentPart sent, {

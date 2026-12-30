@@ -72,8 +72,8 @@ Future<List<AiMessageRow>> _turnRows(
 /// their done, confirm and error parts (a tool row left with nothing is
 /// deleted), so the turn's item usage (`TurnItemUsage` counts done parts, and
 /// retry or restart never reset it) and its "what the AI changed" cards
-/// survive. Before discarding raw [SentPart] details and empty tool cards
-/// under S11, the turn's aggregate source usage and rate-limit history are
+/// survive. Before discarding raw [SentPart] details and empty tool cards,
+/// the turn's aggregate source usage and rate-limit history are
 /// folded into a [SourceUsagePart] on the user row (only the latest turn's
 /// user row is read for caps, and a new user send starts a new turn with no
 /// summary). If adding or updating [SourceUsagePart] on the user row would

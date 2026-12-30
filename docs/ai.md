@@ -1,4 +1,4 @@
-# AI chat engine
+# AI chat
 
 Read when modifying the AI chat domain model, settings, the engine contract,
 tool ports, message input, conversation store, or crash recovery. Covers

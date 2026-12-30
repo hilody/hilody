@@ -426,9 +426,9 @@ class SentPart extends AiPart {
 }
 
 /// Aggregate source-tool usage preserved on a flattened turn's user message
-/// when flattening discards its tool rows (and their [SentPart] details under
-/// S11), so `Retry` after provider cleanup never resets the per-turn /
-/// per-source caps or rate-limit history. Never sent to the model or drawn.
+/// when flattening discards its tool rows (and their [SentPart] details), so
+/// `Retry` after provider cleanup never resets the per-turn / per-source caps
+/// or rate-limit history. Never sent to the model or drawn.
 class SourceUsagePart extends AiPart {
   const SourceUsagePart({
     this.sourceRuns = 0,
