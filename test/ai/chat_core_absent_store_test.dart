@@ -24,6 +24,7 @@ import '../screens/plugins/support/install_fixtures.dart';
 import '../screens/plugins/support/page_fixtures.dart';
 import '../screens/plugins/support/plugin_fixtures.dart';
 import '../support/icon_button_finders.dart';
+import '../support/suggested_repos.dart';
 import 'support/chat_core_absent.dart';
 
 const _url = 'https://repo.example.com/plugins.json';
@@ -76,7 +77,7 @@ void main() {
       overrides: [
         _noChatPlugins,
         suggestedReposProvider.overrideWith(
-          (ref) => Stream<List<SuggestedRepo>>.value(builtInSuggestedRepos),
+          (ref) => Stream<List<SuggestedRepo>>.value(testSuggestedRepos),
         ),
         repoViewsProvider.overrideWithValue(const AsyncData([])),
         installedPluginsProvider.overrideWith((ref) => Stream.value(const [])),
