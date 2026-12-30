@@ -105,6 +105,45 @@ void main() {
     expect(find.byType(KIconButton), findsOneWidget);
   });
 
+  testWidgets('a card that leaves takes its timer with it', (tester) async {
+    final now = DateTime(2030);
+    await _pump(
+      tester,
+      (color) => SourceStatusCard(
+        color: color,
+        now: () => now,
+        lines: [
+          _source(
+            1,
+            onRetry: () {},
+            retryAt: now.add(const Duration(seconds: 30)),
+          ),
+        ],
+      ),
+    );
+    // The test itself fails when a timer outlives the tree.
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a retry time given to a shown card is waited for too', (
+    tester,
+  ) async {
+    var now = DateTime(2030);
+    final due = now.add(const Duration(seconds: 30));
+    SourceStatusCard card(Color color, {DateTime? retryAt}) => SourceStatusCard(
+      color: color,
+      now: () => now,
+      lines: [_source(1, onRetry: () {}, retryAt: retryAt)],
+    );
+    await _pump(tester, (color) => card(color));
+    expect(find.byType(KIconButton), findsOneWidget);
+    await _pump(tester, (color) => card(color, retryAt: due));
+    expect(find.byType(KIconButton), findsNothing);
+    now = due;
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.byType(KIconButton), findsOneWidget);
+  });
+
   testWidgets('a source asked again spins and is not asked twice', (
     tester,
   ) async {
