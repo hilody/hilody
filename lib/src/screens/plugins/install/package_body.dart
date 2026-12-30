@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/domain/install/held_package.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
+import '../../../plugins/state/chat_plugins_usable_provider.dart';
 import '../../settings/ui/soon_row.dart';
 import 'package_controller.dart';
 import 'package_band.dart';
@@ -105,18 +107,19 @@ class PackageBody extends StatelessWidget {
 }
 
 /// The two parts that come later (static facts, ask the AI), shown dimmed.
-class _SoonRows extends StatelessWidget {
+class _SoonRows extends ConsumerWidget {
   const _SoonRows({required this.facts, required this.ask});
 
   final String facts;
   final String ask;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       children: [
         SoonRow(icon: KIcons.stats, title: Text(facts)),
-        SoonRow(icon: KIcons.ai, title: Text(ask)),
+        if (ref.watch(chatPluginsUsableProvider))
+          SoonRow(icon: KIcons.ai, title: Text(ask)),
       ],
     );
   }

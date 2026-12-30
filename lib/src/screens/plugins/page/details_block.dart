@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../platform/state/web_view_provider.dart';
 import '../../../plugins/domain/run/web_session.dart';
+import '../../../plugins/state/chat_plugins_usable_provider.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
 import '../../../plugins/state/web_session_provider.dart';
 import '../../settings/ui/soon_row.dart';
@@ -42,7 +43,8 @@ class DetailsBlock extends ConsumerWidget {
       hintTitle: l10n.pluginsPageDescription,
       children: [
         SoonRow(icon: KIcons.stats, title: Text(l10n.pluginsPkgFacts)),
-        SoonRow(icon: KIcons.ai, title: Text(l10n.pluginsPkgAskAi)),
+        if (ref.watch(chatPluginsUsableProvider))
+          SoonRow(icon: KIcons.ai, title: Text(l10n.pluginsPkgAskAi)),
         if (webPage != null)
           // The row's own context: it is gone when the plugin was removed.
           Builder(
