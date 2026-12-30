@@ -181,6 +181,8 @@ list-like extension points (sorted stably by ascending `order` where ordered):
 - `l10nDelegates`
 - `appStartHooks`: run after the first frame, once per `ProviderScope`
   (`appStartHooksProvider`, called by `HilodyApp`)
+- `overrides`: provider overrides of the root scope (`addOverride`; one per
+  provider)
 - `licenseService` (at most one extension may set it; defaults to `FreeLicenseService`)
 - `localCopies`, `localCopiesUi` (each set once; null by default)
 

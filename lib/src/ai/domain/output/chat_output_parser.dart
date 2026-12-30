@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../conversation/parts.dart';
 import '../text/text_sanitizer.dart';
+import 'chat_outcome.dart';
 
 /// Calls the app accepts from one reply, per round and per turn (chat
 /// contract, App guarantees).
@@ -77,17 +78,6 @@ class ChatRoundOutput {
   final String? providerJson;
   final int? inputTokens;
   final int? outputTokens;
-}
-
-/// What a limit counted by the caller was about.
-enum ChatLimitKind { callsPerTurn, itemsRemoved, itemsAdded }
-
-/// The reply asked for more than one turn may do. Its own card, never a
-/// retryable error: asking again would ask for the same.
-class ChatLimitExceeded {
-  const ChatLimitExceeded(this.kind);
-
-  final ChatLimitKind kind;
 }
 
 /// The loop's item counter (removed at most 50, added at most 200 per turn):

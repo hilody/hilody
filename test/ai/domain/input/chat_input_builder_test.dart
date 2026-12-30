@@ -8,6 +8,7 @@ import 'package:hilody/src/ai/domain/input/byte_budget.dart';
 import 'package:hilody/src/ai/domain/input/chat_input_builder.dart';
 import 'package:hilody/src/ai/domain/input/history_turns.dart';
 import 'package:hilody/src/ai/domain/input/tool_selection.dart';
+import 'package:hilody/src/ai/domain/loop/loop_ports.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';

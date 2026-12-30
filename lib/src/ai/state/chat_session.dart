@@ -15,16 +15,18 @@ import '../../plugins/data/store/plugin_row_types.dart';
 import '../data/chat_turn_runner.dart';
 import '../data/conversation_store.dart';
 import '../data/loop_store_adapter.dart';
+import '../domain/chat_core.dart';
 import '../domain/loop/card_results.dart' show internalErrorView;
-import '../domain/loop/loop_driver.dart';
+import '../domain/loop/driver_results.dart';
+import '../domain/loop/loop_ports.dart';
 import '../domain/loop/loop_state.dart';
-import '../domain/loop/stop_debt.dart';
 import '../domain/output/chat_readiness.dart';
 import '../domain/permission.dart';
 import '../domain/variables/title_rule.dart';
 import 'ai_conversation_store_provider.dart';
 import 'ai_settings_providers.dart';
 import 'chat_attachments.dart';
+import 'chat_core_provider.dart';
 import 'chat_providers.dart';
 import 'chat_send.dart';
 import 'chat_session_env.dart';
@@ -42,11 +44,12 @@ final _log = Logger('ai.chat');
 /// The one entry of the chat UI: opens conversations and runs their turns.
 ///
 /// Kept alive, so a turn goes on while the user leaves the chat screen. One
-/// `LoopDriver` runs the open conversation; opening, deleting or switching
+/// `ChatDriver` runs the open conversation; opening, deleting or switching
 /// plugin first stops the turn and waits for it to end. Every dependency is
 /// read when it is needed, never kept.
 class ChatSessionController extends Notifier<ChatSessionState> {
-  LoopDriver? _driver;
+  ChatCore? _core;
+  ChatDriver? _driver;
   StreamSubscription<TurnState>? _stateSub;
   StreamSubscription<({int messageId, String text})>? _liveSub;
   final _live = StreamController<({int messageId, String text})>.broadcast();
@@ -60,6 +63,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
 
   @override
   ChatSessionState build() {
+    _core = ref.read(chatCoreProvider);
     _stopDebt = ref.read(aiStopDebtProvider);
     _stopDebt.addListener(_syncSessionState);
     ref.onDispose(() {
@@ -67,6 +71,8 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       unawaited(_closeDriver(notify: false));
       unawaited(_live.close());
     });
+    // Without an engine nothing of the chat is read or written.
+    if (_core == null) return const ChatSessionState();
     // A plugin that was removed or installed again leaves provider blobs
     // that no later request may send: flatten those turns.
     ref.listen(installedPluginsProvider, (_, next) {
@@ -144,6 +150,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Future<void> rename(int id, String title) async {
     final clean = title.trim();
     if (clean.isEmpty) return;
+    _requireCore();
     await _store.rename(id, clean);
   }
 
@@ -209,36 +216,25 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       if (readiness is! ChatReady) return SendBlocked(readiness);
 
       final skill = await readSkillFor(ref, id, choices[id]);
-      final settings = await _env.settings();
-      final prepared = await prepareMessage(
-        text: text,
-        chips: attached,
-        env: _env.toolEnv,
-        scopes: ref.read(chipScopeProvider),
-        groupEnabled: settings.groupEnabled,
-        varBypass: ref.read(aiVarBypassProvider),
-        shortVersion: shortVersion,
-        skill: skill,
+      final prepared = await _requireCore().prepare(
+        PrepareRequest(
+          text: text,
+          chips: attached,
+          skill: skill,
+          conversation: conversation,
+          store: LoopStoreAdapter(_store),
+          env: _env,
+          scopes: ref.read(chipScopeProvider),
+          maxPartsBytes: _store.limits.partsJsonBytes,
+          varBypass: ref.read(aiVarBypassProvider),
+          shortVersion: shortVersion,
+        ),
       );
       final owner = skill == null
           ? null
           : SkillOwner(conversationId: id, skillId: skill.id, name: skill.name);
       if (prepared.failure != null) {
         return withSkillOwner(prepared.failure!, owner);
-      }
-      if (owner != null) {
-        final plugin = await _env.plugin(conversation);
-        if (plugin != null &&
-            await skillTooLarge(
-              store: _store,
-              conversation: conversation,
-              plugin: plugin,
-              settings: settings,
-              registry: _env.registry,
-              parts: prepared.parts,
-            )) {
-          return SendSkillTooLarge(owner);
-        }
       }
 
       final first = !await _store.hasUserMessage(id);
@@ -390,7 +386,14 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   /// Handlers a task registers (the driver subscriptions) can fire while that
   /// task still runs (e.g. during `driver.inspect()`); a handler that calls
   /// this must hop to a zone outside the task first.
-  Future<T> _exclusive<T>(Future<T> Function() op) => _queue.run(op);
+  Future<T> _exclusive<T>(Future<T> Function() op) => _queue.run(() {
+    _requireCore();
+    return op();
+  });
+
+  /// Throws [StateError] in a build without a chat engine.
+  ChatCore _requireCore() =>
+      _core ?? (throw StateError('This build has no chat engine'));
 
   Future<int> _openNew() async {
     final row = await defaultChatRow(ref);
@@ -442,7 +445,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       }
     }
     final needsRecovery = !_recoveredConversations.contains(id);
-    final driver = LoopDriver(
+    final driver = _requireCore().driver(
       conversationId: id,
       store: LoopStoreAdapter(ref.read(aiConversationStoreProvider)),
       runner: ChatTurnRunner(
@@ -462,11 +465,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       onInternalError: (e, s) =>
           _log.warning('chat loop failure: ${e.runtimeType}', e, s),
     );
-    if (needsRecovery) {
-      await driver.recoverAfterRestart();
-    } else if (_stopDebt.hasDebt(id)) {
-      await driver.settlePendingStop();
-    }
+    await driver.recover();
     if (!ref.mounted) {
       await driver.dispose();
       return;

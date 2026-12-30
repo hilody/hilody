@@ -2,11 +2,10 @@ import '../conversation/ai_conversation.dart';
 import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
 import '../input/history_turns.dart';
-import '../settings/tool_groups.dart';
 import '../tools/item_caps.dart';
 import '../tools/tool_env.dart';
+import 'loop_actions.dart';
 import 'loop_ports.dart';
-import 'loop_state.dart';
 
 /// The conversation as one loop step read it.
 class LoopSnapshot {
@@ -109,9 +108,9 @@ class LoopContext {
   Future<SourceRefs> sourceRefs() async =>
       SourceRefs.fromParts(await store.sentParts(conversationId));
 
-  /// Whether [call] names a registered online-sources tool.
+  /// Whether [call] names a registered tool that reads outside data.
   bool isSourceCall(ToolCallPart call) =>
-      env.registry.byName(call.name)?.group == AiToolGroup.onlineSources;
+      env.registry.byName(call.name)?.readsOutside ?? false;
 
   /// The stored message of [cardId] in the latest turn, if any.
   AiMessage? cardById(LoopSnapshot snap, int cardId) {

@@ -58,7 +58,8 @@ default); every `encode` throws `ArgumentError` on limit violations.
 ## Tools, privacy groups, and adapter workarounds
 
 `aiToolRegistryProvider` (`lib/src/ai/state/chat_providers.dart`) registers
-**18 built-in tools** via `AiToolRegistry([readToolProvider, sourceToolProvider, writeToolProvider])`
+**18 built-in tools** from the chat engine's `toolProviders` (`chatCoreProvider`;
+`readToolProvider`, `sourceToolProvider`, `writeToolProvider`)
 across 12 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`,
 all exposed in AI Settings).
 A disabled group hides its tools from the model and causes `mayExecute` to
@@ -233,7 +234,8 @@ the error and stack trace while storing `'tool failed'`.
       crash reporting.
     - **Insert-at-read and expiry:** Results cap `songs + collections <= limit`
       and pre-budget all sections against `toolResultMaxBytes` (16 KiB) with
-      worst-case id/handle widths before calling
+      worst-case id/handle widths (the port asks `SourceCallCtx.pickRows` how
+      many rows fit) before calling
       `OnlineTrackWriter.insertMissingCards` so only kept songs are inserted
       (0-song pages do not insert; existing Library rows are untouched with no
       table notifications; `home` returns tabs + first tab's non-lazy sections
@@ -244,7 +246,8 @@ the error and stack trace while storing `'tool failed'`.
     - **Residual injection & account risk:** Remote titles, artist names, and
       collection names are untrusted third-party text. Although handles prevent
       forged plugin ids, `description` is dropped, `query` is shown in full on
-      the card, and per-turn caps (8 total / 4 per source, stop after rate
+      the card, and per-turn caps (8 total / 4 per source, counting only runs
+      that name a source; stop after rate
       limit) bound outbound calls, and in `auto` mode destructive writes
       (`play_tracks`, `remove_from_queue`, `remove_from_playlist`;
       `AiTool.destructive`) require confirmation after a source read in the
@@ -590,7 +593,12 @@ mixed library; a tool with required arguments has to declare them there.
      `approvedHash == null`, and in `AiPermission.auto` when `tool.destructive`
      and `turnReadSources` (any stored `SentPart` with `state != nothing` or
      flattened `SourceUsagePart` with runs > 0, checked by `turnReadSources` in
-     `item_caps.dart`) and `approvedHash == null` (`ExecRefusal.notApproved`);
+     `item_caps.dart`) and `approvedHash == null` (`ExecRefusal.notApproved`).
+     A tool with `AiTool.readsOutside` (by default every tool that is not
+     built in, and the `onlineSources` group) counts as such a read: one that
+     ran and reported nothing is stored as `SentPart(started)`, except a
+     built-in source tool, which records every send itself; one that reports
+     `ToolSent.nothing` is trusted;
   3. `tool.group` is enabled now;
   4. `RoundBinding(installId, installGeneration, model)` still matches the
      conversation's live binding (blocks calls across plugin reinstall/switch or

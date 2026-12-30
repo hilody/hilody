@@ -11,6 +11,7 @@ import 'card_results.dart';
 import 'loop_context.dart';
 import 'loop_ports.dart';
 import 'may_execute.dart';
+import 'round_halt.dart';
 
 /// How a [ToolBatch] run ended.
 enum BatchEnd {
@@ -348,7 +349,7 @@ class ToolBatch {
           card,
           call,
           errorResult(call, text),
-          sent: tool.group == AiToolGroup.onlineSources
+          sent: tool.readsOutside
               ? SentPart(callId: call.id, state: SentState.nothing)
               : null,
         ),
@@ -444,14 +445,22 @@ class ToolBatch {
                 capRunsAtPrior: startRefused,
               );
       }
-      if (startRefused) {
-        return SentPart(callId: call.id, state: SentState.nothing);
+      if (!startRefused && finalPart != null) return finalPart;
+      if (tool.readsOutside) {
+        // A built-in source tool records every send itself. Any other tool
+        // ran here and said nothing, so it may have read outside data.
+        return SentPart(
+          callId: call.id,
+          state:
+              tool.source == ToolSource.builtin &&
+                  tool.group == AiToolGroup.onlineSources
+              ? SentState.nothing
+              : SentState.started,
+        );
       }
-      if (finalPart != null) return finalPart;
-      if (tool.group == AiToolGroup.onlineSources) {
-        return SentPart(callId: call.id, state: SentState.nothing);
-      }
-      return null;
+      return startRefused
+          ? SentPart(callId: call.id, state: SentState.nothing)
+          : null;
     }
 
     final env = ctx.env.toolEnv.copyWith(

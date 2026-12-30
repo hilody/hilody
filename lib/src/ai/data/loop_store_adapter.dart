@@ -1,7 +1,6 @@
 import '../domain/conversation/ai_conversation.dart';
 import '../domain/conversation/ai_message.dart';
 import '../domain/conversation/parts.dart';
-import '../domain/input/history_turns.dart';
 import '../domain/loop/loop_ports.dart';
 import 'conversation_store.dart';
 

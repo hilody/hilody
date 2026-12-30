@@ -134,7 +134,7 @@ class _ToolCardState extends ConsumerState<ToolCard> {
           isError: isError,
         );
     final wrapSummary = !running && isSource && isError;
-    final showSentLine = sent != null && toolName != 'list_sources';
+    final showSentLine = isSource && sent != null && toolName != 'list_sources';
 
     final instant = MediaQuery.disableAnimationsOf(context);
     final mobile = FormFactor.of(context) == FormFactor.mobile;

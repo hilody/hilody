@@ -9,6 +9,7 @@ import 'package:hilody/src/ai/domain/tools/read_tools.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/domain/tools/write_tools.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
+import 'package:hilody/src/ai/ui/cards/sent_line.dart';
 
 import 'card_harness.dart';
 
@@ -161,6 +162,24 @@ void main() {
       expectNoButtons();
     },
   );
+
+  testWidgets('a tool that is not a source tool shows no sent line', (
+    tester,
+  ) async {
+    final call = writeCall('web_lookup', const {});
+    final row = toolRow(
+      2,
+      state: AiMessageState.unknown,
+      parts: [
+        call,
+        SentPart(callId: call.id, state: SentState.started),
+      ],
+    );
+    await pumpCard(tester, row, messages: [userRow(1), row]);
+
+    expect(find.byType(SentLine), findsNothing);
+    expectNoButtons();
+  });
 
   testWidgets(
     'restart-recovered source read shows read-closed body, Có thể đã gửi line, and no queue advice',

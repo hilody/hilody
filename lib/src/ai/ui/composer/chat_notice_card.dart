@@ -7,10 +7,8 @@ import '../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../../plugins/domain/plugin_page_location.dart';
 import '../../domain/settings/tool_groups.dart';
+import '../../domain/variables/fill_issue.dart';
 import '../../domain/variables/variable_catalog.dart';
-import '../../domain/variables/variable_values.dart'
-    show nothingPlaying, playingSongUnavailable, queueShortEntries;
-import '../../domain/variables/variable_filler.dart';
 import '../../state/chat_send.dart';
 import '../../state/chat_view/composer_inputs.dart';
 import '../../state/chat_view/composer_view.dart';

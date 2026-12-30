@@ -19,16 +19,13 @@ import '../domain/loop/detached_writes.dart';
 import '../domain/loop/stop_debt.dart';
 import '../domain/output/chat_readiness.dart';
 import '../domain/tools/ai_tool_registry.dart';
-import '../domain/tools/read_tools.dart';
-import '../domain/tools/source_tools.dart';
-import '../domain/tools/write_tools.dart';
-import '../domain/variables/chip_resolver.dart';
+import '../domain/variables/chip_scope.dart';
+import 'chat_core_provider.dart';
 
-/// The tools the assistant knows: the read tools, source tools, and write
-/// tools.
+/// The tools the assistant knows, as the chat engine provides them.
 final aiToolRegistryProvider = Provider<AiToolRegistry>(
   (ref) =>
-      AiToolRegistry([readToolProvider, sourceToolProvider, writeToolProvider]),
+      AiToolRegistry(ref.watch(chatCoreProvider)?.toolProviders ?? const []),
 );
 
 /// App-run tracker of timed-out write futures still pending past their grace
