@@ -358,6 +358,50 @@ void main() {
       ]);
     });
 
+    /// Makes a refresh store an entry that matches the zip.
+    void refreshBringsMatchingEntry(List<int> refreshed) {
+      refreshHook = (repoId) async {
+        refreshed.add(repoId);
+        final fresh = okCatalog(
+          catalogJson([
+            entryJson({
+              'hosts': ['music.example.com'],
+              'path': _zipUrl,
+            }),
+          ]),
+        );
+        await repoRows.saveCatalog(
+          repoId,
+          name: 'Kho',
+          catalogJson: encodeCatalog(fresh),
+          addressKind: AddressKind.public,
+          now: 2,
+        );
+        return null;
+      };
+    }
+
+    test('a package that differs is tried once from a fresh list', () async {
+      final id = await addRepo(over: {'version': 4});
+      final refreshed = <int>[];
+      refreshBringsMatchingEntry(refreshed);
+      final result = await ok(held.prepareFromRepo(id, 'netease'));
+      expect(result.review, isA<InstallReview>());
+      expect(refreshed, [id]);
+      expect(fetcher.calls, hasLength(2));
+    });
+
+    test('a package that still differs is shown after one retry', () async {
+      final id = await addRepo(over: {'version': 4});
+      var refreshed = 0;
+      refreshHook = (_) async => refreshed++;
+      final result = await ok(held.prepareFromRepo(id, 'netease'));
+      expect(problemsOf(result).single, isA<CatalogDiffers>());
+      expect(refreshed, 1);
+      expect(fetcher.calls, hasLength(2));
+      expect(held.peek(result.token), isNotNull);
+    });
+
     test(
       'refreshAndRetry re-reads the fresh entry and drops the old token',
       () async {

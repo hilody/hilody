@@ -97,6 +97,7 @@ final skinServicesProvider = Provider<SkinServices>((ref) {
     queue: queue,
     sweeper: sweeper,
     held: SkinHeldPackages(
+      refreshRepo: pluginServices.refresher.refresh,
       sources: PackageSources(
         fetcher: fetcher,
         guard: pluginServices.guard,

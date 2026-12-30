@@ -43,6 +43,7 @@ class SkinHeldPackages {
     required this._rows,
     required this._repoRows,
     required this._catalogs,
+    this.refreshRepo,
     HeldTokenStore<HeldSkinPackage>? tokens,
     Future<Result<SkinPackage, PackageProblem>> Function(Uint8List)? reader,
   }) : _tokens = tokens ?? HeldTokenStore(),
@@ -56,23 +57,45 @@ class SkinHeldPackages {
   final HeldTokenStore<HeldSkinPackage> _tokens;
   final Future<Result<SkinPackage, PackageProblem>> Function(Uint8List) _reader;
 
+  /// Refreshes one repository's catalog, for a package that differs from it.
+  final Future<Object?> Function(int repoId)? refreshRepo;
+
   HeldSkinPackage? take(String token) => _tokens.take(token);
   HeldSkinPackage? peek(String token) => _tokens.peek(token);
   void discard(String token) => _tokens.discard(token);
 
+  /// A package that differs from its entry is tried once more from a freshly
+  /// loaded list: right after a repository changed, the server may still give
+  /// the old copy of one of the two.
   SkinPrepareOperation prepareFromRepo(
     int repoId,
     String skinId, {
     SkinRowGeneration? expectedGeneration,
-  }) => _operation(
-    (cancel, emit) => _fromRepo(
+  }) => _operation((cancel, emit) async {
+    Future<Result<HeldSkinPackage, PrepareFailure>> attempt() => _fromRepo(
       repoId,
       skinId,
       cancel,
       emit,
       expectedGeneration: expectedGeneration,
-    ),
-  );
+    );
+    final first = await attempt();
+    final refresh = refreshRepo;
+    if (refresh == null ||
+        first is! Ok<HeldSkinPackage, PrepareFailure> ||
+        !first.value.problems.any((p) => p is SkinCatalogDiffers) ||
+        cancel.isCancelled) {
+      return first;
+    }
+    _tokens.discard(first.value.token);
+    try {
+      await refresh(repoId);
+    } on Object catch (error) {
+      _log.warning('Refresh before retry failed: ${error.runtimeType}');
+    }
+    if (cancel.isCancelled) return const Err(PrepareCancelled());
+    return attempt();
+  });
 
   SkinPrepareOperation prepareFromFile(
     PickedDocument doc, {

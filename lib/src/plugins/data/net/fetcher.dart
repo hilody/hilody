@@ -199,9 +199,12 @@ class HttpFetcher {
       if (!shape.isAllowed) throw FetchFailure.blocked(shape.problem!);
       call.ensureActive();
       final request = await call.client.getUrl(url);
+      // A list and its packages change together: a proxy or CDN that honours
+      // this hands out no old copy. GitHub Raw does not (it keeps 5 minutes).
       request
         ..followRedirects = false
-        ..persistentConnection = false;
+        ..persistentConnection = false
+        ..headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
       final response = await request.close();
       call.ensureActive();
       final status = response.statusCode;

@@ -327,6 +327,33 @@ void main() {
   });
 
   group('install, update, repair, remove, file, Free limit', () {
+    test('a package that differs is tried once from a fresh list', () async {
+      final zip = _skinZip(id: 'neon', version: 1, thumbPng: _realPng1x1);
+      final repoId = await saveRepo([
+        skinEntry(id: 'neon', version: 2, zip: zip),
+      ]);
+      var refreshed = 0;
+      final retrying = SkinHeldPackages(
+        sources: PackageSources(fetcher: fetcher, guard: guard, picker: picker),
+        decoder: decoder,
+        rows: rows,
+        repoRows: repoRows,
+        catalogs: catalogs,
+        tokens: tokens,
+        reader: (b) async => readSkinPackage(b),
+        refreshRepo: (_) async {
+          refreshed++;
+          await saveRepo([skinEntry(id: 'neon', version: 1, zip: zip)]);
+          return null;
+        },
+      );
+
+      final result = await retrying.prepareFromRepo(repoId, 'neon').result;
+
+      expect((result as Ok<HeldSkinPackage, dynamic>).value.problems, isEmpty);
+      expect(refreshed, 1);
+    });
+
     test('installs from repo, updates on newer version, repairs on matching sha, refuses older or mismatched sha', () async {
       final v1 = _skinZip(id: 'neon', version: 1, thumbPng: _realPng1x1);
       final v1Alt = _skinZip(

@@ -82,6 +82,16 @@ void main() {
   Uri pub(String path) =>
       Uri.parse('https://repo.example.test:${tls.port}$path');
 
+  test('every request asks for no cached copy', () async {
+    String? sent;
+    plain.handler = (r) async {
+      sent = r.headers.value(HttpHeaders.cacheControlHeader);
+      await body(r, 'x');
+    };
+    success(await fetcher().get(local('/a'), NetPolicy.link));
+    expect(sent, 'no-cache');
+  });
+
   group('dictionary', () {
     late File file;
     setUp(() async {

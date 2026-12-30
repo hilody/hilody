@@ -226,6 +226,12 @@ uses `ref.read` once so container rebuilds never create a second write queue.
   `InstallSnapshot`; install re-checks `sameAs`, `sameOrigin`, kind rules
   (`translate` <-> `ai-translate` only), and version order under the plugin's
   exclusive `RunGate` lease.
+- **A package that differs from its entry.** `HeldPackages` and
+  `SkinHeldPackages` refresh the repository and take the package once more
+  before reporting it; the checks are the same both times. Every request sends
+  `Cache-Control: no-cache`. GitHub Raw ignores it, and a query too (it keeps a
+  file 5 minutes), so right after a publish the difference can still show until
+  that passes. Skills have no package download yet.
 - **Updates, repair, and restore.** An update the user asks for (a row, the
   plugin page, "update all") installs whatever passes the package checks: there
   is no review step and nothing updates on its own. A tap on an update row opens
