@@ -72,6 +72,7 @@ void queueTagResult(
     final duration = answer.fields?.durationMs;
     if (deps.skipShorterThanMs > 0 &&
         duration != null &&
+        duration > 0 &&
         duration < deps.skipShorterThanMs) {
       deps.shortMemo.remember(folder.sourceId, file, duration);
       dropShort(report, candidates, stored);
