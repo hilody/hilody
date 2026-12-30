@@ -576,6 +576,26 @@ void main() {
     },
   );
 
+  testWidgets('the artists tab waits as round cards', (tester) async {
+    final artists =
+        Completer<Result<BrowsePage<CloudArtistCard>, SourceError>>();
+    final browse = _FakeLibraryBrowse(
+      onNewest: (_) async => const Ok(BrowsePage(items: [])),
+      onArtists: (_) => artists.future,
+    );
+    await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+    await tester.tap(find.text('Nghệ sĩ'));
+    await tester.pumpAndSettle();
+    final grey = tester
+        .widgetList<KShelfSkeletonTile>(find.byType(KShelfSkeletonTile))
+        .map((t) => t.kind);
+    expect(grey, hasLength(6));
+    expect(grey.toSet(), {KShelfSkeletonKind.artist});
+    // The read has a time limit: answer it.
+    artists.complete(const Ok(BrowsePage(items: [])));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('playlist cards show song count and open detail route on tap', (
     tester,
   ) async {

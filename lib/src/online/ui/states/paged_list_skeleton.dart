@@ -9,12 +9,20 @@ import '../../../library/ui/collections/album_tile.dart'
 
 /// What a more page draws while its first page loads, under the header: a
 /// bar line and eight rows, or six grey tiles when the section showed cards
-/// as a grid ([grid]). No spinner. A screen reader hears one "Đang tải".
+/// as a grid ([grid]), round ones when those are artists ([artists]). No
+/// spinner. A screen reader hears one "Đang tải".
 /// A whole body (it scrolls, so pull-to-refresh still works).
 class PagedListSkeleton extends StatelessWidget {
-  const PagedListSkeleton({super.key, required this.grid});
+  const PagedListSkeleton({
+    super.key,
+    required this.grid,
+    this.artists = false,
+  });
 
   final bool grid;
+
+  /// The grid holds artist cards. Ignored without [grid].
+  final bool artists;
 
   static const int rows = 8;
   static const int tiles = 6;
@@ -76,27 +84,32 @@ class PagedListSkeleton extends StatelessWidget {
             MediaQuery.textScalerOf(context),
           ),
           padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
-          itemBuilder: (_, _) => Column(
-            key: tileKey,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh,
-                    borderRadius: KMediaCard.coverRadius,
-                  ),
+          itemBuilder: (_, _) => artists
+              ? const KShelfSkeletonTile(
+                  key: tileKey,
+                  kind: KShelfSkeletonKind.artist,
+                )
+              : Column(
+                  key: tileKey,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AspectRatio(
+                      aspectRatio: 1,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh,
+                          borderRadius: KMediaCard.coverRadius,
+                        ),
+                      ),
+                    ),
+                    const KGap(KSpace.x2),
+                    KSkeletonLine(
+                      fontSize: 14,
+                      widthFactor: 0.8,
+                      color: scheme.surfaceContainerHighest,
+                    ),
+                  ],
                 ),
-              ),
-              const KGap(KSpace.x2),
-              KSkeletonLine(
-                fontSize: 14,
-                widthFactor: 0.8,
-                color: scheme.surfaceContainerHighest,
-              ),
-            ],
-          ),
         ),
       ),
     ];
