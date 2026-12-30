@@ -200,16 +200,18 @@ void _test(String name, Future<void> Function(WidgetTester) body) =>
     });
 
 void main() {
-  testWidgets('a minimised page comes back for its own plugin only', (
-    tester,
-  ) async {
+  _test('a minimised page comes back for its own plugin only', (tester) async {
     final rig = await _Rig.pump(tester);
     await rig.open(_album);
-    await tester.binding.handlePopRoute();
-    await _settle(tester);
+    await rig.minimise();
+
     expect(rig.host.showExisting('another'), isFalse);
+    await _settle(tester);
+    expect(_page, findsNothing);
+
     expect(rig.host.showExisting(sourceId), isTrue);
     await _settle(tester);
+    expect(_page, findsOneWidget);
     expect(rig.web.views, hasLength(1));
   });
 
