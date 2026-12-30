@@ -188,9 +188,12 @@ void main() {
     expect(d.rootSuspect, isFalse);
   });
 
-  test('hidden rows are never candidates (not in the stored rows)', () {
-    // The stored-row query returns present and missing rows only.
-    final d = _diff(SourceListing(files: [_f('a.mp3')]), [_row(1, 'a.mp3')]);
+  test('hidden rows absent from the listing are not missing candidates', () {
+    // Supply a hidden row directly since the stored-row query excludes it.
+    final d = _diff(SourceListing(files: [_f('a.mp3')]), [
+      _row(1, 'a.mp3'),
+      _row(2, 'hidden.mp3', status: 'hidden'),
+    ]);
     expect(d.missingCandidates, isEmpty);
   });
 
