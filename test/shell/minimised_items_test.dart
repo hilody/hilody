@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
@@ -305,19 +307,25 @@ void main() {
       'to report', () async {
     final t = await ChatHarness.create();
     addTearDown(t.dispose);
-    t.engine.rounds.add(
-      const ScriptedRound(
-        events: ['{"t":"text","d":"Par"}'],
-        untilCancelled: true,
-      ),
-    );
+    final turn = Completer<void>();
+    t.standIn
+      ..onSend = (driver) {
+        driver.emit(TurnState.streaming);
+        return turn.future;
+      }
+      ..onStop = (driver) async {
+        // Owed while it is being saved, like every Stop.
+        final debt = driver.env.stopDebt;
+        final token = debt.mark(driver.conversationId);
+        debt.clear(driver.conversationId, token: token);
+        driver.emit(TurnState.idle);
+        turn.complete();
+      };
     final c = t.container;
     c.listen(minimisedItemsProvider, (_, _) {});
     final place = c.read(chatPlaceProvider.notifier)..opened();
-    final live = <String>[];
-    t.session.liveText.listen((e) => live.add(e.text));
     final sent = await t.session.send('go') as SendSent;
-    await until(() => live.isNotEmpty);
+    await pumpEventQueue();
 
     final stopped = t.session.stop();
     place.left();

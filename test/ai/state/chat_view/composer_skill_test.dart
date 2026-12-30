@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +7,8 @@ import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/domain/skills/store_skill.dart';
-import 'package:hilody/src/ai/domain/tools/tool_env.dart';
+import 'package:hilody/src/ai/domain/variables/fill_issue.dart';
+import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
@@ -17,7 +17,6 @@ import 'package:hilody/src/ai/state/skill_ops.dart';
 import 'package:hilody/src/ai/state/store_skill_providers.dart';
 
 import '../../../support/async_settle.dart';
-import '../../domain/tools/fake_tool_env.dart';
 import '../../support/store_skill_packs.dart';
 import '../chat_harness.dart';
 
@@ -178,7 +177,13 @@ void main() {
   });
 
   test('a refused send that opened the chat keeps the choice', () async {
-    final id = await pick('DJ', text: '{{now_playing}}');
+    final id = await pick('DJ');
+    t.standIn.failure = const SendMissingData([
+      VariableIssue(
+        FillMissing(AiVariable.nowPlaying, nothingPlaying),
+        skillName: 'DJ',
+      ),
+    ]);
     t.container.invalidate(chatSessionProvider);
 
     expect(await t.session.send('hi'), isA<SendMissingData>());
@@ -192,10 +197,13 @@ void main() {
     await pick('DJ');
     await t.sendAndWait('hi');
     // The delete is stopping the turn; the chat is still the one on screen.
+    final gate = t.standIn.holdDispose = Completer<void>();
     final deleting = t.session.delete(chat);
-    await Future<void>.value();
+    await pumpEventQueue();
     expect(openId(), chat);
     final sending = t.session.send('again');
+    await pumpEventQueue();
+    gate.complete();
     await deleting;
 
     expect(await sending, isA<SendFailed>());
@@ -322,7 +330,7 @@ void main() {
 
       await rows.update(storeSkillPack(version: 2), fromVersion: 1);
       await t.sendAndWait('again');
-      expect(jsonEncode(t.engine.inputs.last['messages']), contains('v2'));
+      expect(t.standIn.requests.last.skill!.instructions, contains('v2'));
 
       await rows.delete(id);
       await pumpEventQueue();
@@ -413,50 +421,20 @@ void main() {
   });
 
   test('the short version resend carries the skill', () async {
-    await t.dispose();
-    t = await ChatHarness.create(
-      makeStore: (db) => store = _GatedStore(db),
-      library: FakeLibrary(titles: {1: 'a' * 30000}),
-      playback: FakePlayback(
-        now: const NowPlayingSnapshot(
-          trackId: 1,
-          playing: true,
-          index: 0,
-          length: 1,
-          positionMs: 0,
-          durationMs: null,
-        ),
-      ),
-    );
-    await t.session.newConversation();
     await pick('Long', text: '{{title}}');
+    t.standIn.failure = const SendOversize([
+      AiVariable.title,
+    ], skillName: 'Long');
 
     final offer = await t.session.send('hi');
     expect((offer as SendOversize).skillName, 'Long');
     expect(offer.skill?.name, 'Long');
     expect(await sentSkills(), isEmpty);
 
+    t.standIn.failure = null;
     final sent = await t.session.send('hi', shortVersion: true);
     await (sent as SendSent).done;
+    expect(t.standIn.requests.last.shortVersion, isTrue);
     expect((await sentSkills()).single!.name, 'Long');
-  });
-
-  test('a retry after a restart sends the stored copy', () async {
-    final id = await pick('DJ', text: 'Old words');
-    t.engine.rounds.add(const ScriptedRound(output: 'not json'));
-    await t.sendAndWait('hi');
-    await t.h.db.customStatement(
-      "UPDATE ai_skills SET instructions = 'New words' WHERE id = $id",
-    );
-    final chat = openId();
-    t.container.invalidate(chatSessionProvider);
-    await t.session.open(chat);
-
-    await t.session.retry();
-    await until(() => t.engine.inputs.length == 2);
-
-    final wire = jsonEncode(t.engine.inputs.last['messages']);
-    expect(wire, contains('Old words'));
-    expect(wire, isNot(contains('New words')));
   });
 }

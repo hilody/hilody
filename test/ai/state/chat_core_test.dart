@@ -95,9 +95,7 @@ void main() {
   });
 
   test('without an engine no chat is created, deleted or renamed', () async {
-    final t = await ChatHarness.create(
-      overrides: [chatCoreProvider.overrideWithValue(null)],
-    );
+    final t = await ChatHarness.create(withoutEngine: true);
     addTearDown(t.dispose);
     final kept = await t.store.create(
       title: 'kept',

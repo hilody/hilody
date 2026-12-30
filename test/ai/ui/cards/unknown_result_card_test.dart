@@ -5,12 +5,11 @@ import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
-import 'package:hilody/src/ai/domain/tools/read_tools.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
-import 'package:hilody/src/ai/domain/tools/write_tools.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
 import 'package:hilody/src/ai/ui/cards/sent_line.dart';
 
+import '../../support/stand_in_tools.dart';
 import 'card_harness.dart';
 
 class _ProWriteTool extends AiTool {
@@ -144,8 +143,7 @@ void main() {
         extra: [
           aiToolRegistryProvider.overrideWithValue(
             AiToolRegistry([
-              readToolProvider,
-              writeToolProvider,
+              standInToolProvider,
               const BuiltinToolProvider([_ProWriteTool()]),
             ]),
           ),

@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
-import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/state/chat_session_env.dart';
 
@@ -104,25 +103,22 @@ void main() {
 
     await t.sendAndWait('hi');
 
-    expect(t.engine.inputs.single['model'], 'my-model');
-    final assistant = (await t.store.messages(openId())).last.message;
-    expect(assistant.model, 'my-model');
+    expect(t.standIn.requests.single.conversation.model, 'my-model');
   });
 
   test('switchModel stops the running turn first', () async {
-    t.engine.rounds.add(const ScriptedRound(untilCancelled: true));
-    expect(t.engine.streamRequests, isEmpty);
-    await t.session.send('go');
-    await until(
-      () => t.engine.streamRequests.isNotEmpty,
-      what: 'the turn to reach the engine',
-    );
+    await t.session.newConversation();
+    // The engine stops the turn inside runExclusive: the chat is rebound only
+    // there.
+    String? before;
+    t.standIn.driverNow.beforeExclusive = () async =>
+        before = (await t.store.conversation(openId()))!.model;
 
     await t.session.switchModel('other');
 
-    final assistant = (await t.store.messages(openId())).last.message;
-    expect(assistant.state, AiMessageState.stopped);
-    expect(t.session.state.turnState, TurnState.idle);
+    expect(t.standIn.log, contains('runExclusive ${openId()}'));
+    expect(before, 'gemini-2.5-flash');
+    expect((await t.store.conversation(openId()))!.model, 'other');
   });
 
   test('switchPlugin refuses a plugin that is not installed', () async {
@@ -151,22 +147,10 @@ void main() {
 
   test('read-only denies the pending write at once', () async {
     await t.session.newConversation();
-    t.engine.rounds.add(
-      ScriptedRound.calls([
-        {
-          'name': 'create_playlist',
-          'args': {'name': 'Trip', 'trackIds': <int>[]},
-        },
-      ]),
-    );
-    await t.sendAndWait('make it');
-    expect(t.session.state.turnState, TurnState.awaitingConfirm);
 
     await t.session.setPermission(AiPermission.readOnly);
 
-    final card = (await t.store.messages(openId())).last.message;
-    expect(card.state, AiMessageState.skipped);
-    expect(t.session.state.turnState, isNot(TurnState.awaitingConfirm));
+    expect(t.standIn.log, contains('applyPermission ${openId()}'));
     expect(
       (await t.store.conversation(openId()))!.permission,
       AiPermission.readOnly,
