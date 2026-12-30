@@ -124,6 +124,9 @@ void main() {
     ('Hello Adele', 'Adele', 'Hello (Adele)', 'Adele', 0, _main),
     ('Adele - Hello', 'Adele', 'Hello', 'Adele', 0, _main),
     ('Hello - Adele', 'Adele', 'Hello', 'Adele', 0, _main),
+    ('Palette IU (아이유)', 'IU (아이유)', 'Palette', 'IU', 0, _main),
+    ('Dynamite BTS', 'BTS', 'Dynamite', 'BTS (방탄소년단)', 0, _main),
+    ('恋愛 千石撫子 (CV:花澤香菜)', '千石撫子 (CV:花澤香菜)', '恋愛', '千石撫子', 0, _main),
   ];
 
   for (final (text, song, title, artist, delta, group) in cases) {

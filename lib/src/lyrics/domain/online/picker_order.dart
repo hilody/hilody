@@ -17,9 +17,17 @@ final _note = RegExp(
   r'|「[^「」]*」|『[^『』]*』',
 );
 
+/// Every name in [artist] and [artists]; "IU (아이유)" is known by each of its
+/// two names and by both together.
 Set<String> _names(String? artist, List<String> artists) => {
-  for (final name in artistNameKeys(artist, artists))
-    if (!isUnknownArtist(name)) name,
+  for (final a in [?artist, ...artists])
+    for (final form in [
+      a,
+      a.replaceAll(_note, ' '),
+      for (final m in _note.allMatches(a)) m[0]!.substring(1, m[0]!.length - 1),
+    ])
+      for (final name in artistNameKeys(form, const []))
+        if (!isUnknownArtist(name)) name,
 };
 
 /// [text] (normalised) without the last whole-word occurrence of each name,
