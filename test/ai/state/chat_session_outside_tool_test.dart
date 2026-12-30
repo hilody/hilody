@@ -15,7 +15,7 @@ import 'chat_harness.dart';
 
 /// A tool the app did not build, which never says what it read.
 class _OutsideTool extends AiTool {
-  _OutsideTool(this.onCall);
+  _OutsideTool(this.onCall, {this.group = AiToolGroup.librarySearch});
 
   final Future<ToolOutcome> Function(ToolEnv env) onCall;
 
@@ -24,7 +24,7 @@ class _OutsideTool extends AiTool {
   @override
   String get description => 'Looks something up.';
   @override
-  AiToolGroup get group => AiToolGroup.librarySearch;
+  final AiToolGroup group;
   @override
   ToolSource get source => ToolSource.plugin;
   @override
@@ -87,6 +87,50 @@ void main() {
       },
     );
   }
+
+  test(
+    'an outside tool of the source group that reports nothing has read',
+    () async {
+      final t = await start(
+        _OutsideTool(
+          (_) async => const ToolOutcome.ok('{}'),
+          group: AiToolGroup.onlineSources,
+        ),
+      );
+      script(t, const {});
+
+      await t.sendAndWait('go');
+
+      expect(t.session.state.turnState, TurnState.awaitingConfirm);
+      expect(t.playbackWrite.plays, isEmpty);
+      final sent = (await cards(t)).first.parts.whereType<SentPart>().single;
+      expect(sent.state, SentState.started);
+    },
+  );
+
+  test('a destructive write in the round of an outside tool asks', () async {
+    final t = await start(
+      _OutsideTool((_) async => const ToolOutcome.ok('{}')),
+    );
+    t.engine.rounds.addAll([
+      ScriptedRound.calls([
+        {'id': 'c1', 'name': 'web_lookup', 'args': <String, Object?>{}},
+        {
+          'id': 'c2',
+          'name': 'play_tracks',
+          'args': {
+            'trackIds': [1],
+          },
+        },
+      ]),
+      ScriptedRound.reply('done'),
+    ]);
+
+    await t.sendAndWait('go');
+
+    expect(t.session.state.turnState, TurnState.awaitingConfirm);
+    expect(t.playbackWrite.plays, isEmpty);
+  });
 
   test('an outside tool that never ran asks for nothing', () async {
     final t = await start(

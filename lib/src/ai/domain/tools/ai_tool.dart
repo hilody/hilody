@@ -186,9 +186,13 @@ abstract class AiTool {
   bool get destructive => false;
 
   /// Whether what this tool returns comes from outside the app. After such a
-  /// call, a destructive write of the same turn asks even in Auto mode. A
-  /// source tool records itself what it sent; any other such tool counts as
-  /// having read outside data once it ran.
+  /// call, a destructive write of the same turn asks even in Auto mode. By
+  /// default true for a tool the app did not build and for the online source
+  /// group: a built-in tool of another group that reads outside data has to
+  /// override this. What a tool reports as sent is trusted: one that ran and
+  /// answers [ToolSent.nothing] counts as having read nothing; one that
+  /// reports nothing counts as having read, except a built-in source tool,
+  /// which records every send itself.
   bool get readsOutside =>
       source != ToolSource.builtin || group == AiToolGroup.onlineSources;
 

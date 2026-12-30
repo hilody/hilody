@@ -447,11 +447,13 @@ class ToolBatch {
       }
       if (!startRefused && finalPart != null) return finalPart;
       if (tool.readsOutside) {
-        // A source tool records every send itself. Any other tool ran here
-        // and said nothing, so it may have read outside data.
+        // A built-in source tool records every send itself. Any other tool
+        // ran here and said nothing, so it may have read outside data.
         return SentPart(
           callId: call.id,
-          state: tool.group == AiToolGroup.onlineSources
+          state:
+              tool.source == ToolSource.builtin &&
+                  tool.group == AiToolGroup.onlineSources
               ? SentState.nothing
               : SentState.started,
         );
