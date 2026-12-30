@@ -446,6 +446,27 @@ void main() {
         tagged('t', fields: const TagFields(title: 't', durationMs: 5000));
 
     test(
+      'keeps unknown durations and skips positive short durations',
+      () async {
+        reader.byName['unknown.mp3'] = tagged(
+          'Unknown',
+          fields: const TagFields(title: 'Unknown', durationMs: 0),
+        );
+        reader.byName['clip.mp3'] = shortRead();
+        final result = await run(
+          _listing([listed('unknown.mp3'), listed('clip.mp3')]),
+          deps: passDeps(db, reader, skipShorterThanMs: 30000),
+        );
+        expect(
+          await maybeTrackAt(db, folder.sourceId, 'unknown.mp3'),
+          isNotNull,
+        );
+        expect(await maybeTrackAt(db, folder.sourceId, 'clip.mp3'), isNull);
+        expect(result.report.filteredOut, 1);
+      },
+    );
+
+    test(
       'a short file is not stored and not read again in the session',
       () async {
         final memo = ShortFileMemo();
