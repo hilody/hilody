@@ -95,6 +95,14 @@ class KMenuPanelState extends State<KMenuPanel> {
       menuRowIdsUnique(page),
       'Two menu rows share a sub-page and title: give them a KMenuRow.key.',
     );
+    // The route adds a 24 dp gap on top of the system inset. Reclaim
+    // vertical padding around long lists without shrinking tap targets.
+    final compact =
+        kHostIsSheet(context) &&
+        !page.legacyBar &&
+        page.actions.isNotEmpty &&
+        page.groups.expand((g) => g).length >= 4 &&
+        MediaQuery.textScalerOf(context).scale(16) <= 16;
     Widget body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,13 +116,19 @@ class KMenuPanelState extends State<KMenuPanel> {
           )
         else if (page.header != null)
           Padding(
-            padding: const EdgeInsets.symmetric(
+            padding: EdgeInsets.symmetric(
               horizontal: KSpace.x4,
-              vertical: KSpace.x2,
+              vertical: compact ? KSpace.x1 : KSpace.x2,
             ),
-            child: KMenuHeader(page: page, onTap: widget.onHeader),
+            child: KMenuHeader(
+              page: page,
+              onTap: widget.onHeader,
+              onActivate: widget.onActivate,
+              onStay: widget.onStay,
+              onRunOver: widget.onRunOver,
+            ),
           ),
-        Flexible(child: _body(page)),
+        Flexible(child: _body(page, compact)),
       ],
     );
     // A header button or a self-loading action says what went wrong while the
@@ -133,6 +147,10 @@ class KMenuPanelState extends State<KMenuPanel> {
         if (page.actions.isNotEmpty)
           KMenuActionBar(
             onToggle: widget.onStay,
+            onOpen: widget.onOpen,
+            openRowId: widget.openRowId,
+            onAttachRowNode: widget.onAttachRowNode,
+            onDetachRowNode: widget.onDetachRowNode,
             onRunOver: widget.onRunOver,
             onNotice: (message) =>
                 KSheetToastHost.show(_noticeKey.currentContext!, message),
@@ -168,7 +186,7 @@ class KMenuPanelState extends State<KMenuPanel> {
     );
   }
 
-  Widget _body(KMenuPage page) {
+  Widget _body(KMenuPage page, bool compact) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final mobile = kHostIsSheet(context);
@@ -194,7 +212,10 @@ class KMenuPanelState extends State<KMenuPanel> {
     ];
     var first = widget.autofocus;
     var count = 0;
-    var openRowFound = false;
+    final oneLine = compact && page.groups.expand((g) => g).length >= 5;
+    var openRowFound = page.actions.any(
+      (a) => a.opens != null && menuRowId(a.opens!) == widget.openRowId,
+    );
     for (final card in _mergeCards(page.groups)) {
       if (count > 0) items.add(const KGap(KSpace.x2));
       final children = <Widget>[];
@@ -227,6 +248,7 @@ class KMenuPanelState extends State<KMenuPanel> {
           children.add(
             KMenuRowTile(
               row: row,
+              oneLine: oneLine,
               autofocus: first && row.active,
               open: !mobile && isOpen,
               onActivate: widget.onActivate,
@@ -280,9 +302,9 @@ class KMenuPanelState extends State<KMenuPanel> {
       child: ListView.builder(
         controller: _scroll,
         shrinkWrap: count <= _lazyFrom,
-        padding: const EdgeInsets.symmetric(
+        padding: EdgeInsets.symmetric(
           horizontal: KSpace.x3,
-          vertical: KSpace.x1,
+          vertical: compact ? 0 : KSpace.x1,
         ),
         itemCount: items.length,
         itemBuilder: (_, i) => items[i],

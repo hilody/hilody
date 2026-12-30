@@ -9,7 +9,9 @@ import '../../tokens/k_layout.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../app_snack_bar.dart';
+import '../k_focus_ring.dart';
 import '../k_focus_ink_well.dart';
+import 'k_menu_row.dart';
 import '../k_gap.dart';
 import '../k_row_edges.dart';
 import '../k_spinner.dart';
@@ -29,6 +31,11 @@ class KMenuAction {
     required this.label,
     required this.tooltip,
     this.onPressed,
+    this.onStay,
+    this.opens,
+    this.liveLabel,
+    this.liveTooltip,
+    this.active,
     this.onRunOver,
     this.onLoad,
     this.busyLabel,
@@ -40,17 +47,27 @@ class KMenuAction {
     this.onTooltip,
     this.closesOnTap,
   }) : assert(
-         onPressed != null ||
+         opens != null ||
+             onStay != null ||
+             onPressed != null ||
              onRunOver != null ||
              onLoad != null ||
              disabledReason != null,
-         'provide onPressed, onRunOver, onLoad, or disabledReason',
+         'provide opens, onStay, onPressed, onRunOver, onLoad, or disabledReason',
        ),
        assert(
          onLoad == null || (busyLabel != null && loadFailedLabel != null),
          'a loading action says what it is doing and what failed',
        );
 
+  /// The row replaced by this tile, including the page it opens.
+  final KMenuRow? opens;
+
+  /// Header only. Runs instead of onPressed while the menu stays open.
+  final void Function(BuildContext menu)? onStay;
+  final ValueListenable<String>? liveLabel;
+  final ValueListenable<String>? liveTooltip;
+  final ValueListenable<bool>? active;
   final IconData icon;
 
   /// Short label of one or two words.
@@ -84,6 +101,40 @@ class KMenuAction {
   /// before running [onPressed] (e.g. un-favoriting an online song opens a
   /// confirmation dialog).
   final bool Function()? closesOnTap;
+
+  String get name {
+    final title =
+        liveTooltip?.value ??
+        (on?.value == true ? onTooltip ?? tooltip : tooltip);
+    return disabledReason == null ? title : '$title, $disabledReason';
+  }
+
+  VoidCallback? handler({
+    required ValueChanged<VoidCallback> onActivate,
+    ValueChanged<VoidCallback>? onToggle,
+    ValueChanged<Future<bool> Function()>? onRunOver,
+    BuildContext? menu,
+    VoidCallback? load,
+    ValueChanged<KMenuRow>? onOpen,
+  }) {
+    if (disabledReason != null) return null;
+    if (opens case final row?) {
+      return row.active && onOpen != null ? () => onOpen(row) : null;
+    }
+    if (onLoad != null) return load;
+    if (this.onRunOver case final run?) {
+      return onRunOver == null
+          ? () => unawaited(_runOverFallback(run))
+          : () => onRunOver(run);
+    }
+    if ((on == null && onStay == null) || (closesOnTap?.call() ?? false)) {
+      return onPressed == null ? null : () => onActivate(onPressed!);
+    }
+    final effect = menu != null && onStay != null
+        ? () => onStay!(menu)
+        : onPressed;
+    return effect == null || onToggle == null ? effect : () => onToggle(effect);
+  }
 }
 
 /// Fixed slots. The menu owns [onActivate] so all non-toggle controls share
@@ -96,8 +147,16 @@ class KMenuActionBar extends StatefulWidget {
     this.onToggle,
     this.onRunOver,
     this.onNotice,
+    this.onOpen,
+    this.openRowId,
+    this.onAttachRowNode,
+    this.onDetachRowNode,
   });
 
+  final ValueChanged<KMenuRow>? onOpen;
+  final Object? openRowId;
+  final void Function(Object, MenuRowFocusNode)? onAttachRowNode,
+      onDetachRowNode;
   final List<KMenuAction> actions;
   final ValueChanged<VoidCallback> onActivate;
   final ValueChanged<VoidCallback>? onToggle;
@@ -111,6 +170,45 @@ class KMenuActionBar extends StatefulWidget {
 }
 
 class _KMenuActionBarState extends State<KMenuActionBar> {
+  final _nodes = <Object, MenuRowFocusNode>{};
+
+  void _syncNodes() {
+    final ids = {
+      for (final a in widget.actions)
+        if (a.opens != null) menuRowId(a.opens!),
+    };
+    for (final id in _nodes.keys.toSet().difference(ids)) {
+      final node = _nodes.remove(id)!;
+      widget.onDetachRowNode?.call(id, node);
+      node.dispose();
+    }
+    for (final id in ids.difference(_nodes.keys.toSet())) {
+      final node = _nodes[id] = MenuRowFocusNode();
+      widget.onAttachRowNode?.call(id, node);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncNodes();
+  }
+
+  @override
+  void didUpdateWidget(KMenuActionBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncNodes();
+  }
+
+  @override
+  void dispose() {
+    _nodes.forEach((id, node) {
+      widget.onDetachRowNode?.call(id, node);
+      node.dispose();
+    });
+    super.dispose();
+  }
+
   /// The slots whose [KMenuAction.onLoad] is running.
   final _busy = <int>{};
 
@@ -152,33 +250,27 @@ class _KMenuActionBarState extends State<KMenuActionBar> {
     final height = mobile ? KLayout.minTarget : KLayout.minTargetDesktop;
     Widget tile(int slot, KMenuAction action, bool? selected) {
       final busy = _busy.contains(slot);
-      final active = selected == true;
-      final label = active ? action.onLabel ?? action.label : action.label;
-      final tooltip = active
-          ? action.onTooltip ?? action.tooltip
-          : action.tooltip;
-      final reason = action.disabledReason;
-      final name = reason != null
-          ? '$tooltip, $reason'
-          : busy
-          ? '$tooltip, ${action.busyLabel}'
-          : tooltip;
-      final closes = selected == null || (action.closesOnTap?.call() ?? false);
-      final VoidCallback? tap = reason != null || busy
+      final active = selected == true || action.active?.value == true;
+      final live = action.liveLabel?.value;
+      final label = live != null && live.isNotEmpty
+          ? live
+          : selected == true
+          ? action.onLabel ?? action.label
+          : action.label;
+      final name = busy ? '${action.name}, ${action.busyLabel}' : action.name;
+      final tap = busy
           ? null
-          : action.onLoad != null
-          ? () => unawaited(_load(slot, action))
-          : action.onRunOver != null
-          ? (onRunOver == null
-                ? () => unawaited(_runOverFallback(action.onRunOver!))
-                : () => onRunOver(action.onRunOver!))
-          : action.onPressed == null
-          ? null
-          : closes
-          ? () => onActivate(action.onPressed!)
-          : onToggle == null
-          ? action.onPressed
-          : () => onToggle(action.onPressed!);
+          : action.handler(
+              onActivate: onActivate,
+              onToggle: onToggle,
+              onRunOver: onRunOver,
+              onOpen: widget.onOpen,
+              load: () => unawaited(_load(slot, action)),
+            );
+      final id = action.opens == null ? null : menuRowId(action.opens!);
+      final node = _nodes[id];
+      node?.openTile = tap;
+      final open = id != null && id == widget.openRowId;
       return Tooltip(
         message: name,
         excludeFromSemantics: true,
@@ -189,17 +281,20 @@ class _KMenuActionBarState extends State<KMenuActionBar> {
           button: true,
           enabled: tap != null,
           selected: selected,
+          expanded: id == null ? null : open,
           onTap: tap,
           child: Opacity(
             opacity: tap == null && !busy ? .5 : 1,
             child: Material(
-              color: mobile
+              color: open && !mobile
+                  ? scheme.secondaryContainer
+                  : mobile
                   ? scheme.surfaceContainerHigh
                   : scheme.surfaceContainerLowest,
               borderRadius: KRadius.md,
               clipBehavior: Clip.antiAlias,
-              child: KFocusInkWell(
-                borderRadius: KRadius.md,
+              child: _TileFocus(
+                node: node,
                 onTap: tap,
                 child: Container(
                   constraints: BoxConstraints(minHeight: height + KSpace.x3),
@@ -244,6 +339,20 @@ class _KMenuActionBarState extends State<KMenuActionBar> {
       );
     }
 
+    Widget slot(int i, KMenuAction action) {
+      final live = <Listenable>[
+        ?action.on,
+        ?action.active,
+        ?action.liveLabel,
+        ?action.liveTooltip,
+      ];
+      if (live.isEmpty) return tile(i, action, null);
+      return ListenableBuilder(
+        listenable: Listenable.merge(live),
+        builder: (_, _) => tile(i, action, action.on?.value),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: KSpace.x3,
@@ -255,14 +364,7 @@ class _KMenuActionBarState extends State<KMenuActionBar> {
           children: [
             for (final (i, action) in actions.indexed) ...[
               if (i > 0) const KGap(KSpace.x2),
-              Expanded(
-                child: action.on == null
-                    ? tile(i, action, null)
-                    : ValueListenableBuilder<bool>(
-                        valueListenable: action.on!,
-                        builder: (_, value, _) => tile(i, action, value),
-                      ),
-              ),
+              Expanded(child: slot(i, action)),
             ],
           ],
         ),
@@ -288,4 +390,39 @@ void _report(Object error, StackTrace stack, String context) {
       context: ErrorDescription(context),
     ),
   );
+}
+
+class _TileFocus extends StatelessWidget {
+  const _TileFocus({
+    required this.node,
+    required this.onTap,
+    required this.child,
+  });
+  final MenuRowFocusNode? node;
+  final VoidCallback? onTap;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final focus = node;
+    if (focus == null)
+      return KFocusInkWell(
+        borderRadius: KRadius.md,
+        onTap: onTap,
+        child: child,
+      );
+    return ListenableBuilder(
+      listenable: focus,
+      builder: (_, child) => KFocusRing(
+        focused: focus.hasPrimaryFocus,
+        radius: KRadius.md,
+        child: child!,
+      ),
+      child: InkWell(
+        focusNode: focus,
+        borderRadius: KRadius.md,
+        onTap: onTap,
+        child: child,
+      ),
+    );
+  }
 }

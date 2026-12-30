@@ -545,6 +545,11 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     if (key == LogicalKeyboardKey.arrowRight) {
       final focused = FocusManager.instance.primaryFocus;
       if (focused is! MenuRowFocusNode) return KeyEventResult.ignored;
+      if (focused.openTile case final open?) {
+        _keyboard = true;
+        open();
+        return KeyEventResult.handled;
+      }
       final source = focused.context;
       final tile = source?.findAncestorWidgetOfExactType<KMenuRowTile>();
       if (tile != null && tile.row.active && tile.row.opens != null) {
@@ -564,7 +569,10 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       (n) => n.canRequestFocus,
     );
     if (rows.isEmpty) return KeyEventResult.ignored;
-    (down ? rows.first : rows.last).requestFocus();
+    final opener = rows.where((n) => n.openTile != null);
+    final body = rows.where((n) => n.openTile == null);
+    (down ? body.firstOrNull ?? rows.first : opener.lastOrNull ?? rows.last)
+        .requestFocus();
     return KeyEventResult.handled;
   }
 

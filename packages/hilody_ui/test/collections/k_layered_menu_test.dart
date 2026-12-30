@@ -116,6 +116,7 @@ Future<void> _open(WidgetTester tester) async {
 }
 
 void main() {
+  _tileTests();
   for (final (name, brightness, scale) in hostVariants) {
     for (final (shell, size) in [
       ('mobile', const Size(400, 800)),
@@ -1179,4 +1180,243 @@ void main() {
       expect(find.text('Deep'), findsNothing);
     });
   });
+}
+
+void _tileTests() {
+  for (final desktop in [true, false]) {
+    testWidgets('advanced tile anchors a persistent child, desktop=$desktop', (
+      tester,
+    ) async {
+      useWindow(tester, Size(desktop ? 1300 : 393, 800));
+      var runs = 0;
+      final row = KMenuRow(
+        title: 'Advanced',
+        opens: KMenuPage(
+          title: 'More',
+          groups: [
+            [KMenuRow(title: 'Deep', onTap: () => runs++)],
+          ],
+        ),
+      );
+      final action = KMenuAction(
+        icon: KIcons.advanced,
+        label: 'Advanced',
+        tooltip: 'Advanced',
+        opens: row,
+      );
+      expect(
+        menuRowIdsUnique(
+          KMenuPage(
+            groups: [
+              [row],
+            ],
+            actions: [action],
+          ),
+        ),
+        isFalse,
+      );
+      await tester.pumpWidget(
+        host(
+          _opener(
+            KMenuPage(
+              header: const Text('Header'),
+              groups: const [
+                [KMenuRow(title: 'Play')],
+              ],
+              actions: [action],
+            ),
+          ),
+        ),
+      );
+      await _open(tester);
+      Future<void> openChild() async {
+        await tester.tap(find.text('Advanced'));
+        await tester.pumpAndSettle();
+        expect(find.text('Deep').hitTestable(), findsOneWidget);
+      }
+
+      Future<void> key(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      if (desktop) {
+        await key(LogicalKeyboardKey.arrowUp);
+        final node = FocusManager.instance.primaryFocus!;
+        expect(node, isA<MenuRowFocusNode>());
+        await key(LogicalKeyboardKey.arrowRight);
+        final rect = tester.getRect(find.text('Deep'));
+        expect(
+          rect.left,
+          greaterThan(tester.getRect(find.text('Advanced')).right),
+        );
+        expect(rect.right, lessThan(1300));
+        expect(rect.bottom, lessThan(800));
+        await key(LogicalKeyboardKey.arrowLeft);
+        expect(FocusManager.instance.primaryFocus, same(node));
+        await key(LogicalKeyboardKey.arrowRight);
+        expect(find.text('Deep'), findsOneWidget);
+        await key(LogicalKeyboardKey.escape);
+        expect(FocusManager.instance.primaryFocus, same(node));
+      } else {
+        await openChild();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('Deep'), findsNothing);
+        await openChild();
+        await tester.fling(find.text('Deep'), const Offset(0, 350), 1200);
+        await tester.pumpAndSettle();
+        expect(find.text('Deep'), findsNothing);
+      }
+      await openChild();
+      tester.view.physicalSize = Size(desktop ? 393 : 1300, 800);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deep'));
+      await tester.pumpAndSettle();
+      expect(runs, 1);
+      expect(find.text('Header'), findsNothing);
+      expect(find.text('Deep'), findsNothing);
+    });
+  }
+  for (final info in [true, false]) {
+    testWidgets('independent live header button with info=$info', (
+      tester,
+    ) async {
+      final on = ValueNotifier(false);
+      var calls = 0;
+      var closed = false;
+      await tester.pumpWidget(
+        host(
+          _opener(
+            KMenuPage(
+              header: const Text('Header'),
+              onHeaderTap: info ? (_) => calls++ : null,
+              headerAction: KMenuAction(
+                icon: KIcons.heart,
+                onIcon: KIcons.heartFilled,
+                label: 'Like',
+                tooltip: 'Like',
+                onTooltip: 'Unlike',
+                on: on,
+                closesOnTap: () => on.value,
+                onStay: (menu) {
+                  KSheetToastHost.show(menu, 'Added');
+                  on.value = true;
+                },
+                onPressed: () {
+                  closed = !ModalRoute.of(tester.element(find.text('Header')))!
+                      .isCurrent;
+                },
+              ),
+              groups: const [
+                [KMenuRow(title: 'Play'), KMenuRow(title: 'Shuffle')],
+              ],
+            ),
+          ),
+        ),
+      );
+      await _open(tester);
+      if (info) {
+        expect(
+          tester.getSemantics(find.text('Header')).id,
+          isNot(tester.getSemantics(find.bySemanticsLabel('Like')).id),
+        );
+      }
+      await tester.tap(find.bySemanticsLabel('Like'));
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+      expect(find.text('Added').hitTestable(), findsOneWidget);
+      expect(find.text('Header'), findsOneWidget);
+      if (info) {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+        expect(calls, 1);
+      }
+      await tester.tap(find.bySemanticsLabel('Unlike'));
+      await tester.pumpAndSettle();
+      expect(closed, isTrue);
+      expect(find.text('Header'), findsNothing);
+    });
+  }
+  for (final (count, scale) in [(4, 1.0), (5, 1.0), (5, 2.0)]) {
+    testWidgets('sheet with $count rows at $scale keeps tiles visible', (
+      tester,
+    ) async {
+      useWindow(tester, Size(scale > 1 ? 360 : 393, 660));
+      tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+      tester.view.padding = const FakeViewPadding(bottom: 24);
+      final label = ValueNotifier('');
+      final active = ValueNotifier(false);
+      final long = ValueNotifier('A long album name and a very long path ' * 3);
+      await tester.pumpWidget(
+        host(
+          _opener(
+            KMenuPage(
+              header: const SizedBox(height: 64),
+              headerAction: const KMenuAction(
+                icon: KIcons.heart,
+                label: 'Like',
+                tooltip: 'Like',
+                disabledReason: 'Empty',
+              ),
+              groups: [
+                [
+                  for (var i = 0; i < count; i++)
+                    KMenuRow(
+                      key: i,
+                      title: 'Title',
+                      liveTitle: i == 0 && count == 5 ? long : null,
+                      subtitle: count == 4 ? 'One\nTwo' : long.value,
+                      liveSubtitle: i == 0 && count == 5 ? long : null,
+                      icon: KIcons.play,
+                    ),
+                ],
+              ],
+              actions: [
+                for (var i = 0; i < 4; i++)
+                  KMenuAction(
+                    icon: KIcons.play,
+                    label: 'Sleep timer',
+                    tooltip: 'Sleep',
+                    onPressed: () {},
+                    liveLabel: i == 0 ? label : null,
+                    active: active,
+                  ),
+              ],
+            ),
+          ),
+          textScale: scale,
+        ),
+      );
+      await _open(tester);
+      expect(find.bySemanticsLabel('Like, Empty'), findsOneWidget);
+      expect(find.text('Sleep timer'), findsNWidgets(scale == 1 ? 4 : 0));
+      label.value = '23:41';
+      active.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('23:41').hitTestable(), findsOneWidget);
+      final timerIcon = find
+          .descendant(
+            of: find.byType(KMenuActionBar),
+            matching: find.byType(Icon),
+          )
+          .first;
+      expect(
+        tester.widget<Icon>(timerIcon).color,
+        Theme.of(tester.element(timerIcon)).colorScheme.primary,
+      );
+      final scroll = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      expect(scroll.maxScrollExtent, scale == 1 ? equals(0) : greaterThan(0));
+      for (final t in tester.widgetList<Text>(
+        find.text(count == 4 ? 'One\nTwo' : long.value),
+      )) {
+        expect(t.maxLines, count == 5 && scale == 1 ? 1 : null);
+        if (t.maxLines == 1) expect(t.overflow, TextOverflow.ellipsis);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

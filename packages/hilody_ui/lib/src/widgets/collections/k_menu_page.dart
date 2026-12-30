@@ -157,6 +157,8 @@ class KMenuPage {
   const KMenuPage({
     this.title,
     this.header,
+    this.headerAction,
+    this.legacyBar = false,
     required this.groups,
     this.footer = const [],
     this.actions = const [],
@@ -168,6 +170,10 @@ class KMenuPage {
 
   final String? title;
   final Widget? header;
+  final KMenuAction? headerAction;
+
+  /// Retain wrapping and insets for menus with the old footer slots.
+  final bool legacyBar;
   final List<List<KMenuRow>> groups;
   final List<KMenuButton> footer;
 

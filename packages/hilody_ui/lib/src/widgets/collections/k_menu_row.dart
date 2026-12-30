@@ -33,11 +33,18 @@ bool menuRowIdsUnique(KMenuPage page) {
       if (!ids.add(menuRowId(row))) return false;
     }
   }
+  for (final a in page.actions) {
+    if (a.opens case final row?) {
+      if (!ids.add(menuRowId(row))) return false;
+    }
+  }
   return true;
 }
 
 /// Distinguishes a row's main target from nested buttons and chips.
-class MenuRowFocusNode extends FocusNode {}
+class MenuRowFocusNode extends FocusNode {
+  VoidCallback? openTile;
+}
 
 /// Row widget: icon, texts, badges, trailing button, chips.
 class KMenuRowTile extends StatefulWidget {
@@ -52,6 +59,7 @@ class KMenuRowTile extends StatefulWidget {
     this.onAttachNode,
     this.onDetachNode,
     this.open = false,
+    this.oneLine = false,
   });
 
   final KMenuRow row;
@@ -60,6 +68,7 @@ class KMenuRowTile extends StatefulWidget {
   final void Function(VoidCallback effect) onActivate;
   final bool autofocus;
   final bool open;
+  final bool oneLine;
   final VoidCallback? onOpen;
   final ValueChanged<VoidCallback>? onStay;
   final ValueChanged<Future<bool> Function()>? onRunOver;
@@ -114,22 +123,28 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
   }
 
   /// A line of the row: follows [live] when set, else shows [fixed].
+  Text _label(String text, TextStyle? style) => Text(
+    text,
+    style: style,
+    maxLines: widget.oneLine ? 1 : null,
+    overflow: widget.oneLine ? TextOverflow.ellipsis : null,
+  );
   Widget _text(ValueListenable<String>? live, String fixed, TextStyle? style) {
-    if (live == null) return Text(fixed, style: style);
+    if (live == null) return _label(fixed, style);
     return ValueListenableBuilder<String>(
       valueListenable: live,
-      builder: (_, text, _) => Text(text, style: style),
+      builder: (_, text, _) => _label(text, style),
     );
   }
 
   /// The second line: like [_text], but a live value that is empty takes no
   /// line.
   Widget _line(ValueListenable<String>? live, String fixed, TextStyle? style) {
-    if (live == null) return Text(fixed, style: style);
+    if (live == null) return _label(fixed, style);
     return ValueListenableBuilder<String>(
       valueListenable: live,
       builder: (_, text, _) =>
-          text.isEmpty ? const SizedBox.shrink() : Text(text, style: style),
+          text.isEmpty ? const SizedBox.shrink() : _label(text, style),
     );
   }
 
