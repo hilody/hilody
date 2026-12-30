@@ -6,6 +6,7 @@ import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
+import 'package:hilody/src/ai/domain/loop/driver_results.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
@@ -136,6 +137,10 @@ void main() {
     expect(t.standIn.log, isNot(contains('send ${openId()}')));
     expect(t.container.read(chatAttachmentsProvider).attached, [chip]);
     expect(await t.store.latestSeq(openId()), 0);
+    expect(
+      t.standIn.requests.single.maxPartsBytes,
+      t.store.limits.partsJsonBytes,
+    );
   });
 
   test('an accepted send clears the attached chips', () async {
@@ -416,9 +421,56 @@ void main() {
     expect(seen, states);
   });
 
+  test('the answers to a card reach the engine and come back', () async {
+    await start();
+    await t.session.newConversation();
+    t.standIn.answer = CardAnswer.accepted;
+
+    expect(
+      await t.session.allow('c1', shownTrackIds: [1, 2]),
+      CardAnswer.accepted,
+    );
+    expect(await t.session.deny('c2'), CardAnswer.accepted);
+
+    expect(
+      [for (final a in t.standIn.answers) (a.command, a.callId)],
+      [('allow', 'c1'), ('deny', 'c2')],
+    );
+    expect(t.standIn.answers.first.shownTrackIds, [1, 2]);
+  });
+
+  test('a reopened chat shows what the engine finds in it', () async {
+    await start();
+    t.standIn.onInspect = (driver) async =>
+        driver.emit(TurnState.awaitingConfirm);
+
+    await t.session.newConversation();
+    await pumpEventQueue();
+
+    expect(t.session.state.turnState, TurnState.awaitingConfirm);
+  });
+
+  test('opening a chat closes what a crash left streaming', () async {
+    await start();
+    final chat = (await t.store.create(
+      title: 'c',
+      permission: AiPermission.ask,
+    )).id;
+    await addUser(t.store, chat);
+    final reply = await addStreaming(t.store, chat, install: t.installId);
+
+    expect(await t.session.open(chat), isTrue);
+
+    final row = (await transcript()).singleWhere((m) => m.id == reply);
+    expect(row.state, isNot(AiMessageState.streaming));
+  });
+
   test('a failed recovery stays pending until a reopening writes it', () async {
     await start();
-    t.standIn.onRecover = (driver) async => driver.lastView = internalErrorView;
+    t.standIn.onRecover = (driver) async {
+      driver.turnState = TurnState.error;
+      driver.lastView = internalErrorView;
+    };
     final a = await t.session.newConversation();
     final b = (await t.store.create(
       title: 'b',
@@ -431,6 +483,9 @@ void main() {
 
     expect(t.session.state.recoveryPending, isTrue);
     expect(t.session.state.liveSaveFailed, isTrue);
+    // Recovery reports nothing on the streams: read from the driver.
+    expect(t.session.state.turnState, TurnState.error);
+    expect(t.session.state.lastView, same(internalErrorView));
     await reopen();
     expect(t.session.state.recoveryPending, isTrue);
 

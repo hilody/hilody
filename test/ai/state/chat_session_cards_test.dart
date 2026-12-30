@@ -23,6 +23,18 @@ void main() {
     expect(t.standIn.log, contains('applyPermission ${openId()}'));
   });
 
+  test('switching the chat or the model stops no turn', () async {
+    // A Stop would deny the cards that wait; a switch must leave them.
+    final first = await t.session.newConversation();
+    await t.sendAndWait('go');
+
+    await t.session.switchModel('other-model');
+    expect(await t.session.newConversation(), isNot(first));
+    expect(await t.session.open(first), isTrue);
+
+    expect(t.standIn.log, isNot(contains(startsWith('stop '))));
+  });
+
   group('chips of a send', () {
     const a = ChipPart(kind: ChipKind.genre, ref: 'pop', label: 'Pop');
     const b = ChipPart(kind: ChipKind.genre, ref: 'rock', label: 'Rock');
