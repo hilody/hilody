@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
@@ -14,6 +15,7 @@ import 'package:hilody/src/screens/settings/ui/ai/skill_editor_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../ai/support/stand_in_tools.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 import '../support/settings_host.dart';
@@ -31,6 +33,10 @@ bool _saveOn(WidgetTester tester) =>
         .widget<KModalButton>(find.widgetWithText(KModalButton, 'Save'))
         .onPressed !=
     null;
+
+final _standInTools = aiToolRegistryProvider.overrideWithValue(
+  AiToolRegistry(const [standInToolProvider]),
+);
 
 String _top(SettingsHarness h) =>
     h.router.routerDelegate.currentConfiguration.last.matchedLocation;
@@ -53,6 +59,7 @@ Future<SettingsHarness> _open(
     store: store,
     overrides: [
       ...db.overrides,
+      _standInTools,
       if (ops != null)
         skillOpsProvider.overrideWith(
           (ref) => ops(SkillOps(ref.watch(aiSkillStoreProvider))),
@@ -277,7 +284,7 @@ void main() {
     tester,
   ) async {
     final db = SkillDb();
-    final registry = ProviderContainer();
+    final registry = ProviderContainer(overrides: [_standInTools]);
     final all = registry.read(aiToolRegistryProvider).all.toList();
     registry.dispose();
     final group = AiToolGroup.values.firstWhere(
@@ -880,7 +887,7 @@ void main() {
 
   testWidgets('tick, dash, what a tool does, and the banner', (tester) async {
     final db = SkillDb();
-    final registry = ProviderContainer();
+    final registry = ProviderContainer(overrides: [_standInTools]);
     final all = registry.read(aiToolRegistryProvider).all.toList();
     registry.dispose();
     final group = AiToolGroup.values.firstWhere(
