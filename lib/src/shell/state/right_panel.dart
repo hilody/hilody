@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ai/state/chat_core_provider.dart';
 import '../../platform/domain/setting.dart';
 import '../../platform/state/settings_providers.dart';
 
@@ -27,12 +28,20 @@ final rightPanelSettingProvider = settingNotifierProvider(rightPanelSetting);
 
 /// Opens and closes the right panel and remembers the state.
 class RightPanel extends Notifier<RightPanelKind> {
+  /// A remembered chat panel shows closed without a chat engine; the saved
+  /// value is left as it is.
   @override
-  RightPanelKind build() => ref.read(rightPanelSettingProvider);
+  RightPanelKind build() {
+    final saved = ref.read(rightPanelSettingProvider);
+    return _canShow(saved) ? saved : RightPanelKind.closed;
+  }
 
-  /// Shows [kind].
+  bool _canShow(RightPanelKind kind) =>
+      kind != RightPanelKind.chat || ref.read(chatCoreProvider) != null;
+
+  /// Shows [kind]; nothing for the chat without a chat engine.
   void show(RightPanelKind kind) {
-    if (state == kind) return;
+    if (state == kind || !_canShow(kind)) return;
     state = kind;
     unawaited(ref.read(rightPanelSettingProvider.notifier).set(kind));
   }

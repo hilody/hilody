@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
@@ -11,11 +12,14 @@ import 'package:hilody/src/library/ui/menus/selection_menu.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';
 import 'package:hilody/src/library/ui/playlists/menu/playlist_menu_spec.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/shell/state/right_panel.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../library/playlists/support/playlist_fixtures.dart';
 import '../library/ui/menus/menu_fixtures.dart';
 import '../support/app_harness.dart';
+import '../support/memory_settings_store.dart';
 import 'support/chat_core_absent.dart';
 
 void main() {
@@ -27,6 +31,55 @@ void main() {
         overrides: withoutChatEngine(),
       );
       expect(container.read(askAiEntryProvider), isNull);
+    });
+  }
+
+  for (final MapEntry(key: shell, value: width) in shellWidths.entries) {
+    testWidgets('$shell: no chat button and no minimised chat', (tester) async {
+      await pumpHilodyApp(tester, width: width, overrides: withoutChatEngine());
+      expect(find.byIcon(KIcons.ai), findsNothing);
+    });
+  }
+
+  testWidgets('Ctrl+J and Ctrl+Shift+O are left unhandled', (tester) async {
+    final container = await pumpHilodyApp(
+      tester,
+      overrides: withoutChatEngine(),
+    );
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    final j = await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    final o = await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    expect((j, o), (false, false));
+    expect(container.read(rightPanelProvider), RightPanelKind.closed);
+  });
+
+  for (final MapEntry(key: shell, value: width) in shellWidths.entries) {
+    testWidgets('$shell: a right panel saved on the chat shows closed and '
+        'stays saved', (tester) async {
+      final settings = MemorySettingsStore();
+      await settings.write(rightPanelSetting.key, 'chat');
+      final container = await pumpHilodyApp(
+        tester,
+        width: width,
+        settings: settings,
+        overrides: withoutChatEngine(),
+      );
+      expect(container.read(rightPanelProvider), RightPanelKind.closed);
+
+      container.read(rightPanelProvider.notifier)
+        ..show(RightPanelKind.chat)
+        ..toggle(RightPanelKind.chat)
+        ..close();
+      await tester.pumpAndSettle();
+
+      expect(container.read(rightPanelProvider), RightPanelKind.closed);
+      expect(settings.read(rightPanelSetting.key), 'chat');
     });
   }
 

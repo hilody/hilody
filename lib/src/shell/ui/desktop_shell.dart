@@ -13,6 +13,7 @@ import '../../playback/state/playback_providers.dart';
 import '../../playback/state/player_ready.dart';
 import '../../playback/state/volume_controls.dart';
 import '../state/nav_history.dart';
+import '../../ai/state/chat_core_provider.dart';
 import '../../ai/state/chat_view/chat_view_state.dart';
 import '../state/right_panel.dart';
 import '../../playback/state/now_playing_panel.dart';
@@ -191,17 +192,19 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
   /// Ctrl+Shift+Q toggles the queue panel, Ctrl+J the chat, Ctrl+Shift+O
   /// opens the chat on a new conversation. All work while Now Playing is open:
-  /// the panel stays usable.
+  /// the panel stays usable. Without a chat engine the chat keys are left to
+  /// whoever else wants them.
   bool _onPanelKey(LogicalKeyboardKey key) {
     final shift = HardwareKeyboard.instance.isShiftPressed;
+    final hasChat = ref.read(chatCoreProvider) != null;
     final RightPanelKind kind;
-    if (key == LogicalKeyboardKey.keyO && shift) {
+    if (key == LogicalKeyboardKey.keyO && shift && hasChat) {
       ref.read(rightPanelProvider.notifier).show(RightPanelKind.chat);
       unawaited(ref.read(chatViewProvider.notifier).startNewConversation());
       return true;
     } else if (key == LogicalKeyboardKey.keyQ && shift) {
       kind = RightPanelKind.queue;
-    } else if (key == LogicalKeyboardKey.keyJ && !shift) {
+    } else if (key == LogicalKeyboardKey.keyJ && !shift && hasChat) {
       kind = RightPanelKind.chat;
     } else {
       return false;

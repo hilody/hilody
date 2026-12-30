@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../ai/state/chat_core_provider.dart';
 import '../../extension/state/extension_providers.dart';
 import '../../library/domain/scan_status.dart';
 import '../../library/state/scan_providers.dart';
@@ -103,12 +104,13 @@ class DesktopTopBar extends ConsumerWidget {
                 selected: panel == RightPanelKind.queue,
                 onPressed: () => toggle(RightPanelKind.queue),
               ),
-              _BarButton(
-                icon: KIcons.ai,
-                tooltip: '${l10n.appAiChat} (Ctrl+J)',
-                selected: panel == RightPanelKind.chat,
-                onPressed: () => toggle(RightPanelKind.chat),
-              ),
+              if (ref.watch(chatCoreProvider) != null)
+                _BarButton(
+                  icon: KIcons.ai,
+                  tooltip: '${l10n.appAiChat} (Ctrl+J)',
+                  selected: panel == RightPanelKind.chat,
+                  onPressed: () => toggle(RightPanelKind.chat),
+                ),
               for (final action in actions) action.builder(context),
               const SizedBox(width: KSpace.x2),
             ],
