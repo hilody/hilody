@@ -312,6 +312,41 @@ void main() {
       expect(find.text('Refreshed 1 repository.'), findsOneWidget);
     });
 
+    testWidgets('Try again on a second row during a run is not lost', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final ops = FakeStoreOps()..refreshGate = gate.future;
+      final fixture = StoreFixture(
+        ops: ops,
+        repos: const [
+          RepoView(
+            id: 1,
+            name: 'One',
+            url: 'https://one.example.org/plugins.json',
+            pluginCount: 0,
+            errorKind: 'network',
+          ),
+          RepoView(
+            id: 2,
+            name: 'Two',
+            url: 'https://two.example.org/plugins.json',
+            pluginCount: 0,
+            errorKind: 'network',
+          ),
+        ],
+      );
+      await pumpPlugins(tester, fixture, location: _path);
+      await tester.tap(find.text('Try again').first);
+      await tester.pump();
+      await tester.tap(find.text('Try again').last);
+      await tester.pump();
+      expect(ops.refreshed, [1, 2]);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Refreshed 1 repository.'), findsOneWidget);
+    });
+
     testWidgets('no repository: the pull and the button only load the '
         'suggestions, with no row and no message', (tester) async {
       final gate = Completer<void>();

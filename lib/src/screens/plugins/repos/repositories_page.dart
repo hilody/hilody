@@ -48,14 +48,13 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage>
     runRefresh(count: count, run: ref.read(storeOpsProvider).refreshAll),
   );
 
-  void _refreshRepo(int id) => unawaited(
-    runRefresh(
-      count: 1,
-      run: () async => <RepoRefreshResult>[
-        ?await ref.read(storeOpsProvider).refresh(id),
-      ],
-    ),
-  );
+  void _refreshRepo(int id) {
+    // Asked for here: a retry that joins a run still fetches its own list.
+    final result = ref.read(storeOpsProvider).refresh(id);
+    unawaited(
+      runRefresh(count: 1, run: () async => <RepoRefreshResult>[?await result]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
