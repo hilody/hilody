@@ -10,7 +10,7 @@ import 'package:hilody/src/online/state/search/online_search_controller.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/state/search/page_merge.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
-import 'package:hilody/src/online/ui/states/shelf_skeleton_row.dart';
+import 'package:hilody/src/online/ui/states/results_skeleton.dart';
 import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:hilody/src/online/ui/results/results_chips.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,6 +55,17 @@ SearchResults _defaultView({List<PageFilter> filters = _filters}) =>
         next: 'n1',
       ),
     );
+
+/// Only songs so far, with a filter for albums and one for artists.
+SearchResults _songsOnlyView() => firstResults(
+  OnlinePage(
+    filters: const [
+      PageFilter(title: 'Al', input: 'al', kind: OnlineCardKind.album),
+      PageFilter(title: 'Ar', input: 'ar', kind: OnlineCardKind.artist),
+    ],
+    sections: [PageSection(layout: SectionLayout.list, cards: songs(3))],
+  ),
+);
 
 OnlineCard _playlist(String id, String title) =>
     OnlineCard(kind: OnlineCardKind.playlist, id: id, title: title);
@@ -273,7 +284,7 @@ void main() {
     // At once, with the filter still loading under it.
     expect(page.fakes['playlists']!.state, isA<SearchLoading>());
     expect(find.text("Today's Top Hits"), findsOneWidget);
-    expect(find.byType(ShelfSkeletonRow), findsOneWidget);
+    expect(find.byType(KShelfSkeletonTile), findsNWidgets(3));
     page.fakes['playlists']!.emit(
       firstResults(
         OnlinePage(
@@ -288,12 +299,33 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ShelfSkeletonRow), findsNothing);
+    expect(find.byType(KShelfSkeletonTile), findsNothing);
     final titles = tester
         .widgetList<OnlineCardTile>(find.byType(OnlineCardTile))
         .map((t) => t.card.title);
     expect(titles, ["Today's Top Hits", 'Mint']);
   });
+
+  for (final (chip, kind) in [
+    ('Nghệ sĩ', KShelfSkeletonKind.artist),
+    ('Album', KShelfSkeletonKind.album),
+  ]) {
+    testWidgets('$chip with nothing seen waits as a grid of its own cards', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _open(tester, _songsOnlyView());
+      await _tap(tester, chip);
+      final grey = tester
+          .widgetList<KShelfSkeletonTile>(find.byType(KShelfSkeletonTile))
+          .map((t) => t.kind);
+      expect(grey, isNotEmpty);
+      expect(grey.toSet(), {kind});
+      expect(find.byType(ResultsSkeleton), findsNothing);
+      expect(find.bySemanticsLabel('Đang tải'), findsOneWidget);
+      semantics.dispose();
+    });
+  }
 
   testWidgets('back on Tất cả nothing changed and nothing runs again', (
     tester,

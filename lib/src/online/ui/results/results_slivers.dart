@@ -16,12 +16,12 @@ import '../source/tab_play_bar.dart';
 import '../states/first_page_states.dart';
 import '../states/no_results_view.dart';
 import '../states/online_failure_band.dart';
-import '../states/shelf_skeleton_row.dart';
 import 'card_list_slivers.dart';
 import 'results_chips.dart' show resultKindTitle;
 
-/// Rows of the grey frame under seen songs while their filter loads.
-const _waitingRows = 3;
+/// Grey rows or cards of a kind that loads: under those already seen, and on a
+/// page that has none.
+const _waitingMore = 3, _waitingFirst = 6;
 
 /// "Tất cả": the source's top result, then one part per kind. A part's `›`
 /// picks its chip ([onKind]). Nothing here pages.
@@ -99,7 +99,10 @@ List<Widget> kindSlivers(
   required VoidCallback onShuffle,
   required VoidCallback onRetry,
 }) {
-  if (cards.isEmpty) {
+  final songs = kind == ResultKind.songs;
+  final loading = view is SearchLoading;
+  final waiting = cards.isEmpty ? _waitingFirst : _waitingMore;
+  if (cards.isEmpty && !loading) {
     // An answer with cards of other kinds only is no result for this one.
     if (view is SearchResults) {
       return [
@@ -122,7 +125,6 @@ List<Widget> kindSlivers(
       chipChosen: true,
     );
   }
-  final songs = kind == ResultKind.songs;
   return [
     if (view is SearchResults && pagingBandOnTop(view))
       pagingBandSliver(
@@ -132,7 +134,7 @@ List<Widget> kindSlivers(
         sourceName: sourceName,
         onRetry: onRetry,
       ),
-    if (songs)
+    if (songs && cards.isNotEmpty)
       SliverToBoxAdapter(
         child: TabPlayBar(
           count: cards.length,
@@ -151,9 +153,13 @@ List<Widget> kindSlivers(
       grid: !songs,
       listKey: SearchListKey(searchKey),
       onPlay: onPlay,
+      kind: kind,
+      waiting: loading ? waiting : 0,
     ),
     ...switch (view) {
-      SearchLoading() => [SliverToBoxAdapter(child: _Waiting(rows: songs))],
+      SearchLoading() when songs => [
+        SliverToBoxAdapter(child: _WaitingSongs(rows: waiting)),
+      ],
       SearchFailed(:final failure, :final retryAt, :final span) => [
         SliverPadding(
           padding: const EdgeInsets.all(KSpace.x4),
@@ -232,22 +238,20 @@ List<Widget> ownFilterSlivers(
   ];
 }
 
-class _Waiting extends StatelessWidget {
-  const _Waiting({required this.rows});
+class _WaitingSongs extends StatelessWidget {
+  const _WaitingSongs({required this.rows});
 
-  final bool rows;
+  final int rows;
 
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
     label: AppLocalizations.of(context).onlineLoading,
     child: ExcludeSemantics(
-      child: rows
-          ? KMediaCardSkeletonList(
-              rowCount: _waitingRows,
-              horizontalPadding: libraryRowGutter(context),
-            )
-          : const ShelfSkeletonRow(),
+      child: KMediaCardSkeletonList(
+        rowCount: rows,
+        horizontalPadding: libraryRowGutter(context),
+      ),
     ),
   );
 }
