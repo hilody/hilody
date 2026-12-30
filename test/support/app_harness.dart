@@ -95,6 +95,7 @@ Future<ProviderContainer> pumpHilodyApp(
       // No page may start the download of the suggestions.
       suggestedReposProvider.overrideWith((ref) => Stream.value(const [])),
       firstRunRequired ?? firstRunRequiredProvider.overrideWithValue(false),
+      ...registry.overrides,
       ...overrides,
     ],
   );

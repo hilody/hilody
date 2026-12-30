@@ -1,0 +1,93 @@
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/hilody_bootstrap.dart';
+import 'package:hilody/src/ai/domain/chat_core.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
+import 'package:hilody/src/fonts/data/font_registrar.dart';
+
+import '../../database/support/test_db.dart';
+import '../../support/app_harness.dart';
+import '../../support/memory_settings_store.dart';
+import '../../support/test_app_paths.dart';
+
+class _Core implements ChatCore {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      invocation.memberName == #toolProviders
+      ? const <Never>[]
+      : super.noSuchMethod(invocation);
+}
+
+/// Registers [core] as the app's chat engine.
+class _CoreExtension implements HilodyExtension {
+  _CoreExtension(this.core);
+
+  final ChatCore? core;
+
+  @override
+  String get id => 'test-chat-core';
+
+  @override
+  void register(ExtensionRegistry registry) =>
+      registry.addOverride(chatCoreProvider.overrideWithValue(core));
+}
+
+void main() {
+  testWidgets('the app harness uses the engine an extension registers', (
+    tester,
+  ) async {
+    final core = _Core();
+    final container = await pumpHilodyApp(
+      tester,
+      extensions: [...builtInExtensions, _CoreExtension(core)],
+    );
+    expect(container.read(chatCoreProvider), same(core));
+  });
+
+  testWidgets('the app root uses the engine an extension registers', (
+    tester,
+  ) async {
+    final core = _Core();
+    final db = openTestDb();
+    addTearDown(() => tester.runAsync(db.close));
+    final dir = await tester.runAsync(
+      () => Directory.systemTemp.createTemp('chat-core-'),
+    );
+    addTearDown(() => tester.runAsync(() => dir!.delete(recursive: true)));
+    late WidgetRef capturedRef;
+
+    await tester.pumpWidget(
+      buildHilodyRoot(
+        started: BootstrapResult(
+          nativeVersions: 'test',
+          paths: TestAppPaths.single(dir!),
+          settings: MemorySettingsStore(),
+          deviceId: 'test-device',
+          database: db,
+          registry: ExtensionRegistry()..install([_CoreExtension(core)]),
+        ),
+        fontRegistrar: FontRegistrar(),
+        resolveWindowMode: () async => false,
+        edgeToEdge: false,
+        child: Consumer(
+          builder: (_, ref, _) {
+            capturedRef = ref;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    try {
+      await tester.pump();
+      expect(capturedRef.read(chatCoreProvider), same(core));
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  });
+}

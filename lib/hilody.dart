@@ -652,6 +652,7 @@ Widget buildHilodyRoot({
       tagSplitPageOverride,
       onlineWebPageOverride,
       installedSkinSeekStylesOverride,
+      ...started.registry.overrides,
       ...overrides,
     ],
     child: Consumer(
