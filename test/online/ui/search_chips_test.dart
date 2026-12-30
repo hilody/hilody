@@ -286,13 +286,20 @@ void main() {
     expect(page.fakes['playlists']!.state, isA<SearchLoading>());
     expect(find.text("Today's Top Hits"), findsOneWidget);
     expect(find.byType(KShelfSkeletonTile), findsNWidgets(3));
+    // The seen card and the last grey one, which is on the next row.
+    final seen = tester.getRect(find.byType(OnlineCardTile));
+    final below = tester.getRect(find.byType(KShelfSkeletonTile).last);
+    expect(below.top, greaterThan(seen.bottom));
     page.fakes['playlists']!.emit(
       firstResults(
         OnlinePage(
           sections: [
             PageSection(
               layout: SectionLayout.list,
-              cards: [_playlist('new', 'Mint'), playlistCard],
+              cards: [
+                for (final id in ['a', 'b', 'c']) _playlist(id, 'Mint $id'),
+                playlistCard,
+              ],
             ),
           ],
         ),
@@ -304,7 +311,10 @@ void main() {
     final titles = tester
         .widgetList<OnlineCardTile>(find.byType(OnlineCardTile))
         .map((t) => t.card.title);
-    expect(titles, ["Today's Top Hits", 'Mint']);
+    expect(titles, ["Today's Top Hits", 'Mint a', 'Mint b', 'Mint c']);
+    // No card changes height or moves when the grey ones leave.
+    expect(tester.getRect(find.byType(OnlineCardTile).first), seen);
+    expect(tester.getRect(find.byType(OnlineCardTile).last), below);
   });
 
   for (final (chip, kind) in [
