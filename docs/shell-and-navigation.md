@@ -32,7 +32,7 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
 - **First-run redirect:** while `firstRunRequiredProvider`
   (`lib/src/screens/first_run/state/first_run_gate.dart`, true when
   `setupDoneProvider` is false) holds, all locations redirect to `/welcome`;
-  when false, `/welcome` redirects to `/`.
+  when false, `/welcome` redirects to the first tab.
 - **Flush and exit:** owned by `HilodyApp`'s `AppLifecycleListener` and
   `lib/src/router/state/app_flush.dart`; see
   [ARCHITECTURE.md#flush-and-exit](../ARCHITECTURE.md#flush-and-exit).

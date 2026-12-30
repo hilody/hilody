@@ -50,19 +50,20 @@ fn write_atomic(dest: &Path, data: &[u8]) -> io::Result<()> {
         .parent()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder"))?;
     fs::create_dir_all(shard)?;
-    let temp = shard.join(temp_name());
+    write_atomic_with_temp(dest, &shard.join(temp_name()), data)
+}
+
+fn write_atomic_with_temp(dest: &Path, temp: &Path, data: &[u8]) -> io::Result<()> {
+    // Only clean up a file we created. Another writer may own this name.
+    let mut file = OpenOptions::new().write(true).create_new(true).open(temp)?;
     let result = (|| {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temp)?;
         file.write_all(data)?;
         file.sync_data()?;
         drop(file);
-        fs::rename(&temp, dest)
+        fs::rename(temp, dest)
     })();
     if result.is_err() {
-        let _ = fs::remove_file(&temp);
+        let _ = fs::remove_file(temp);
     }
     result
 }
@@ -161,6 +162,31 @@ mod tests {
         assert!(!both_exist(&dir, "../evil"));
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_temp_name_collision_preserves_the_other_writers_file() {
+        let dir = temp_dir("collision");
+        let temp = dir.join(temp_name());
+        fs::write(&temp, b"original").unwrap();
+        let dest = dir.join("cover.jpg");
+        let err = write_atomic_with_temp(&dest, &temp, b"new").unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&temp).unwrap(), b"original");
+        assert!(!dest.try_exists().unwrap());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_failed_rename_removes_the_new_temp_file() {
+        let dir = temp_dir("rename");
+        let temp = dir.join(temp_name());
+        let dest = dir.join("cover.jpg");
+        fs::create_dir(&dest).unwrap();
+        assert!(write_atomic_with_temp(&dest, &temp, b"new").is_err());
+        assert!(!temp.try_exists().unwrap());
+        assert!(dest.is_dir());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

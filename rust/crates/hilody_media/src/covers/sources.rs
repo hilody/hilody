@@ -384,7 +384,14 @@ mod tests {
     #[test]
     fn no_listing_no_candidates() {
         assert!(sidecar_candidates(Path::new("/m/a/x.mp3"), &ImageListing::new()).is_empty());
-        assert!(sidecar_candidates(Path::new("x.mp3"), &listing(&["cover.jpg"])).len() <= 1);
+    }
+
+    #[test]
+    fn a_bare_audio_filename_keeps_the_cover_path_relative() {
+        assert_eq!(
+            sidecar_candidates(Path::new("x.mp3"), &listing(&["cover.jpg"])),
+            [PathBuf::from("cover.jpg")]
+        );
     }
 
     fn png(width: u32, height: u32) -> Vec<u8> {

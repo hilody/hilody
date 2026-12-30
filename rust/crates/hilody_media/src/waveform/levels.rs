@@ -37,10 +37,10 @@ impl Slot {
 /// Collects the loudness of a stream of interleaved samples.
 pub struct LevelAccumulator {
     slots: Vec<Slot>,
-    /// Frames each slot covers now; starts at 10 ms and doubles on a fold.
+    /// Frames each slot covers now; starts at 10 ms rounded down and doubles on a fold.
     window_frames: u64,
-    /// Frames the first window had, to tell a clip too short to draw.
-    first_window_frames: u64,
+    /// Minimum whole frames needed to reach 10 ms.
+    min_frames: u64,
     /// Frames pushed so far.
     frames: u64,
 }
@@ -54,11 +54,11 @@ impl LevelAccumulator {
     /// Like [`new`](Self::new) with `slot_count` slots (even, at least 2), so
     /// a folded run can be compared with an unfolded one.
     pub fn with_slots(sample_rate: u32, slot_count: usize) -> Self {
-        let window = (u64::from(sample_rate) / 100).max(1);
+        let rate = u64::from(sample_rate);
         Self {
             slots: vec![Slot::default(); slot_count.max(2) & !1],
-            window_frames: window,
-            first_window_frames: window,
+            window_frames: (rate / 100).max(1),
+            min_frames: rate.div_ceil(100).max(1),
             frames: 0,
         }
     }
@@ -112,7 +112,7 @@ impl LevelAccumulator {
     /// square-rooted so quiet parts stay visible, then scaled to 0..=255.
     /// Silence gives all zeros.
     pub fn finish(&self) -> (Vec<u8>, u64) {
-        if self.frames < self.first_window_frames {
+        if self.frames < self.min_frames {
             return (Vec::new(), self.frames);
         }
         let used = self.frames.div_ceil(self.window_frames) as usize;

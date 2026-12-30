@@ -111,8 +111,8 @@ Future<CoverBatchOutcome> applyCoverResults(
         out.noCover++;
         updates.add(
           _Update(
-            'UPDATE tracks SET cover_key = NULL, cover_scan_version = ? '
-            'WHERE id = ?',
+            'UPDATE tracks SET cover_key = NULL, cover_scan_version = ?, '
+            'cover_error = NULL WHERE id = ?',
             [Variable.withInt(coverPassVersion), Variable.withInt(r.trackId)],
           ),
         );
