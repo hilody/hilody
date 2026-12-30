@@ -61,24 +61,20 @@ void main() {
       store.hold = Completer<void>();
       final switching = t.session.switchModel('other-model');
       await store.reached.future;
+      expect(t.standIn.driverNow.exclusive, isTrue);
 
       final during = await t.session.send('too early');
 
       expect(during, isA<SendBusy>());
-      expect(t.engine.inputs, isEmpty);
       expect(await t.store.latestSeq(openId()), 0);
 
       store.hold!.complete();
       await switching;
       await t.sendAndWait('now');
 
-      expect(t.engine.inputs.single['model'], 'other-model');
+      expect(t.standIn.requests.last.conversation.model, 'other-model');
       final rows = await t.store.messages(openId());
-      expect(rows.map((m) => m.message.role), [
-        AiMessageRole.user,
-        AiMessageRole.assistant,
-      ]);
-      expect(rows.last.message.state, AiMessageState.complete);
+      expect(rows.map((m) => m.message.role), [AiMessageRole.user]);
     },
   );
 
@@ -100,11 +96,11 @@ void main() {
       store.hold = Completer<void>();
       final switching = t.session.switchPlugin(otherId);
       await store.reached.future;
+      expect(t.standIn.driverNow.exclusive, isTrue);
 
       final during = await t.session.send('too early');
 
       expect(during, isA<SendBusy>());
-      expect(t.engine.inputs, isEmpty);
 
       store.hold!.complete();
       expect(await switching, isTrue);
@@ -112,10 +108,7 @@ void main() {
 
       final conversation = (await t.store.conversation(openId()))!;
       expect(conversation.installId, otherId);
-      final rows = await t.store.messages(openId());
-      expect(rows.last.message.role, AiMessageRole.assistant);
-      expect(rows.last.message.installId, otherId);
-      expect(rows.last.message.state, AiMessageState.complete);
+      expect(t.standIn.requests.last.conversation.installId, otherId);
     },
   );
 

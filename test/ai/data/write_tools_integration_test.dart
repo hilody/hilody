@@ -1,11 +1,7 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/tool_env_impl.dart';
 import 'package:hilody/src/ai/data/tool_env_write.dart';
-import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
-import 'package:hilody/src/ai/domain/tools/write_tools.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/library_overview_query.dart';
 import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
@@ -21,8 +17,6 @@ import '../../playback/support/controller_harness.dart';
 import '../domain/tools/fake_tool_env.dart';
 
 void main() {
-  final registry = AiToolRegistry([writeToolProvider]);
-
   group('playlists on a real store', () {
     late AppDatabase db;
     late int source;
@@ -68,13 +62,7 @@ void main() {
         tracks: [for (final id in ids) TrackId(id)],
       );
       final detail = (await store.loadPlaylist(uid))!;
-      final playlistId = detail.summary.id;
       final entryIds = [for (final e in detail.entries) e.id];
-      final args = {'playlistId': playlistId, 'entryIds': entryIds};
-      final tool = registry.byName('remove_from_playlist')!;
-
-      final card = await tool.describe(args, env);
-      expect(card!.tracks, hasLength(5));
 
       // The user removes two entries while the card waits.
       await store.removeEntriesNow(uid, [
@@ -82,12 +70,12 @@ void main() {
         detail.entries[1].uid,
       ]);
 
-      final o = await tool.run(args, env);
-      expect(o.isError, isFalse, reason: o.text);
-      expect(o.done!.removed.map((t) => t.trackId), ids.sublist(2));
-      final r = jsonDecode(o.text) as Map<String, Object?>;
-      expect(r['removed'], 3);
-      expect(r['notInPlaylist'], entryIds.sublist(0, 2));
+      final done = (await env.playlistsWrite.removeEntries(
+        detail.summary.id,
+        entryIds,
+      ))!;
+      expect(done.removed.map((e) => e.trackId), ids.sublist(2));
+      expect(done.removed.map((e) => e.entryId), entryIds.sublist(2));
       expect((await store.loadPlaylist(uid))!.entries, isEmpty);
     });
 
@@ -95,48 +83,48 @@ void main() {
       final t = await track('Queued');
       await addPlaylist(db, kind: 'queue', uid: 'q1', name: 'Saved queue');
       final saved = (await db.select(db.playlists).get()).single;
-      final o = await registry.byName('remove_from_playlist')!.run({
-        'playlistId': saved.id,
-        'entryIds': [t],
-      }, env);
-      expect(o.isError, isTrue);
-      expect(o.text, contains('not found'));
+      expect(await env.playlistsWrite.removeEntries(saved.id, [t]), isNull);
     });
 
     test('add to Favorites before any favorite exists', () async {
       final a = await track('Fav A');
       final b = await track('Fav B');
       final hidden = await track('Fav hidden', status: 'hidden');
-      final o = await registry.byName('add_to_playlist')!.run({
-        'playlistId': favoritesPlaylistId,
-        'trackIds': [a, b, hidden],
-      }, env);
-      expect(o.isError, isFalse, reason: o.text);
-      expect(o.done!.added.map((t) => t.trackId), [a, b]);
-      expect(o.done!.absent, [hidden]);
+      final savable = await env.library.savableOf([a, b, hidden]);
+      expect(savable.absent, [hidden]);
+      final first = (await env.playlistsWrite.add(favoritesPlaylistId, [
+        a,
+        b,
+      ]))!;
+      expect(first.addedTrackIds, [a, b]);
       final favorites = (await store.loadPlaylist(
         (await store.resolvePlaylistIds([favoritesPlaylistId])).values.single,
       ))!;
       expect(favorites.entries.map((e) => e.info.id.value), [a, b]);
 
       // A second call finds both already there.
-      final again = await registry.byName('add_to_playlist')!.run({
-        'playlistId': favoritesPlaylistId,
-        'trackIds': [a, b],
-      }, env);
-      expect(again.done!.added, isEmpty);
-      expect((jsonDecode(again.text) as Map)['alreadyThere'], 2);
+      final again = (await env.playlistsWrite.add(favoritesPlaylistId, [
+        a,
+        b,
+      ]))!;
+      expect(again.addedTrackIds, isEmpty);
+      expect(again.skipped, 2);
+
+      // One song held, one new: only the new one is reported as added.
+      final c = await track('Fav C');
+      final partly = (await env.playlistsWrite.add(favoritesPlaylistId, [
+        a,
+        c,
+      ]))!;
+      expect(partly.addedTrackIds, [c]);
+      expect(partly.skipped, 1);
     });
 
     test('create_playlist returns the id list_playlists shows', () async {
       final a = await track('Created');
-      final o = await registry.byName('create_playlist')!.run({
-        'name': 'Fresh',
-        'trackIds': [a],
-      }, env);
-      final id = (jsonDecode(o.text) as Map)['playlistId'] as int;
+      final made = await env.playlistsWrite.create('Fresh', [a]);
       final writable = await store.listWritable();
-      expect(writable.singleWhere((p) => p.name == 'Fresh').id, id);
+      expect(writable.singleWhere((p) => p.name == 'Fresh').id, made.id);
     });
 
     test(
@@ -175,23 +163,14 @@ void main() {
           tracks: [TrackId(local)],
         );
         final playlistId = (await store.loadPlaylist(uid))!.summary.id;
-        final addTool = registry.byName('add_to_playlist')!;
 
-        final preview = await addTool.describe({
-          'playlistId': playlistId,
-          'trackIds': [remote, excluded],
-        }, env);
-        expect(preview!.refusal, isNull);
-        expect(preview.tracks.map((t) => t.trackId), [remote]);
-        expect(preview.newToLibrary, 1);
+        final savable = await env.library.savableOf([remote, excluded]);
+        expect(savable.visible.map((t) => t.id), [remote]);
+        expect(savable.absent, [excluded]);
+        expect(savable.newToLibrary, 1);
 
-        final o = await addTool.run({
-          'playlistId': playlistId,
-          'trackIds': [remote, excluded],
-        }, env);
-        expect(o.isError, isFalse, reason: o.text);
-        expect(o.done!.added.map((t) => t.trackId), [remote]);
-        expect(o.done!.absent, [excluded]);
+        final added = (await env.playlistsWrite.add(playlistId, [remote]))!;
+        expect(added.addedTrackIds, [remote]);
 
         final afterRow = await (db.select(
           db.tracks,
@@ -202,11 +181,8 @@ void main() {
         expect(afterCount, beforeCount + 1);
 
         // Excluded local id alone is refused.
-        final refused = await addTool.run({
-          'playlistId': playlistId,
-          'trackIds': [excluded],
-        }, env);
-        expect(refused.isError, isTrue);
+        final refused = await env.library.savableOf([excluded]);
+        expect(refused.visible, isEmpty);
       },
     );
 
@@ -239,37 +215,15 @@ void main() {
       final token = await h.c.remove({items[5].entryId});
       expect(token, isNotNull);
 
-      final env = fakeEnv(
-        library: FakeLibrary(trackCount: 1 << 30),
-        playback: FakePlayback(
-          q: QueueSnapshot(
-            items: [
-              for (final i in items)
-                QueueEntryRef(entryId: i.entryId, trackId: i.trackId.value),
-            ],
-          ),
-        ),
+      final port = PlaybackWritePortImpl(
+        playTracks: h.c.playTracksForTool,
+        playNext: h.c.playNext,
+        enqueue: h.c.enqueue,
+        removeQueueEntries: h.c.removeEntriesForTool,
+        queueIsEmpty: () => h.c.queueState.items.isEmpty,
       );
-      final wired = ToolEnv(
-        library: env.library,
-        playback: env.playback,
-        lyrics: env.lyrics,
-        history: env.history,
-        playlists: env.playlists,
-        playbackWrite: PlaybackWritePortImpl(
-          playTracks: h.c.playTracksForTool,
-          playNext: h.c.playNext,
-          enqueue: h.c.enqueue,
-          removeQueueEntries: h.c.removeEntriesForTool,
-          queueIsEmpty: () => h.c.queueState.items.isEmpty,
-        ),
-        playlistsWrite: FakePlaylistsWrite(),
-        sources: FakeSources(),
-      );
-      final o = await registry.byName('remove_from_queue')!.run({
-        'entryIds': [items[2].entryId],
-      }, wired);
-      expect(o.done!.removed.single.trackId, items[2].trackId.value);
+      final removed = await port.removeEntries([items[2].entryId]);
+      expect(removed.single.trackId, items[2].trackId.value);
       await h.settle();
 
       // The user's own undo still brings their entry back.

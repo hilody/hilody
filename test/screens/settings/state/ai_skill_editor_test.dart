@@ -13,6 +13,7 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/screens/settings/state/ai_skill_editor.dart';
 
+import '../../../ai/support/stand_in_tools.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/memory_settings_store.dart';
 
@@ -29,6 +30,9 @@ void main() {
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        aiToolRegistryProvider.overrideWithValue(
+          AiToolRegistry(const [standInToolProvider]),
+        ),
       ],
     );
   });

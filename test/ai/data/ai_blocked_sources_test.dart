@@ -1,18 +1,10 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
-import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
-import 'package:hilody/src/ai/domain/hilody_chat_core.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
-import 'package:hilody/src/ai/domain/variables/chip_ref.dart';
-import 'package:hilody/src/ai/domain/variables/chip_resolver.dart';
-import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
-import 'package:hilody/src/ai/domain/variables/variable_values.dart';
+import 'package:hilody/src/ai/domain/variables/chip_scope.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
-import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/tool_env_provider.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
@@ -20,7 +12,6 @@ import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/state/track_search_provider.dart';
-import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
@@ -35,17 +26,8 @@ import '../../library/search/search_test_support.dart';
 import '../../support/memory_settings_store.dart';
 import '../domain/tools/fake_tool_env.dart';
 
-/// Every text of a song of a source kept from the AI has this word.
-const _secret = 'secret';
-
 /// The length of such a song, in ms: a number no local song has.
 const _secretMs = 987654000;
-
-/// Chip tracks by id alone, as the menus send a selection.
-List<TrackRefSnapshot> snapshots(List<int> ids) => [
-  for (final id in ids)
-    TrackRefSnapshot(trackId: id, title: '', artist: '', album: null),
-];
 
 void main() {
   late AppDatabase db;
@@ -226,151 +208,78 @@ void main() {
     );
   }
 
-  void expectNothingSecret(String sent) {
-    expect(sent.toLowerCase(), isNot(contains(_secret)));
-    expect(sent, isNot(contains('${_secretMs ~/ 1000}')));
-  }
+  test('search and details give no blocked song', () async {
+    final library = env().library;
+    final none = await library.search('secret', offset: 0, limit: 10);
+    expect(none.total, 0);
+    expect(none.rows, isEmpty);
+    final shared = await library.search('shared', offset: 0, limit: 10);
+    expect([for (final t in shared.rows) t.id], [open]);
+    final details = await library.details([open, hidden, unknown]);
+    expect([for (final d in details.found) d.row.id], [open]);
+    expect(details.absent, [hidden, unknown]);
+  });
 
-  test('no tool of the registry answers with a blocked song', () async {
-    final tools = container.read(aiToolRegistryProvider).all;
-    final all = [open, hidden, unknown];
-    final entries = (await playlists.loadPlaylist(mixUid))!.entries;
-    final entryIds = [for (final e in entries) e.id];
-    // A tool with a required argument must get its arguments here.
-    final args = <String, List<Map<String, Object?>>>{
-      'search_library': [
-        {'query': 'secret'},
-        {'query': 'shared'},
-      ],
-      'get_lyrics': [
-        {'trackId': hidden},
-        {'trackId': unknown},
-      ],
-      'get_track_info': [
-        {'trackIds': all},
-      ],
-      'get_listening_stats': [
-        {'range': 'all'},
-      ],
-      'get_playlist_tracks': [
-        {'playlistId': mixId},
-        {'playlistId': favoritesPlaylistId},
-      ],
-      'search_source': [
-        {'query': 'x'},
-      ],
-      'browse_source': [
-        {'page': 'related', 'trackId': hidden},
-      ],
-      'play_tracks': [
-        {'trackIds': all},
-        {
-          'trackIds': [hidden],
-        },
-      ],
-      'queue_tracks': [
-        {'trackIds': all},
-      ],
-      'remove_from_queue': [
-        {
-          'entryIds': [1],
-        },
-      ],
-      'create_playlist': [
-        {'name': 'New', 'trackIds': all},
-      ],
-      'add_to_playlist': [
-        {'playlistId': mixId, 'trackIds': all},
-      ],
-      'remove_from_playlist': [
-        {'playlistId': mixId, 'entryIds': entryIds},
-      ],
-    };
-    final sent = StringBuffer();
-    final toolEnv = env();
-    for (final tool in tools) {
-      final required = tool.parameters['required'] as List? ?? const [];
-      if (required.isNotEmpty) {
-        expect(args, contains(tool.name), reason: 'declare its arguments');
-      }
-      for (final a in args[tool.name] ?? [const <String, Object?>{}]) {
-        final preview = await tool.describe(a, toolEnv);
-        final outcome = await tool.run(a, toolEnv);
-        sent.writeln('${tool.name}: ${outcome.text}');
-        for (final t in [
-          ...?preview?.tracks,
-          ...?outcome.done?.added,
-          ...?outcome.done?.removed,
-        ]) {
-          sent.writeln('${t.title}|${t.artist}|${t.album}');
-        }
-      }
+  test('the queue leaves blocked songs out', () async {
+    final queue = await env().playback.queue();
+    // Under the entry id the player knows it by.
+    expect([for (final i in queue.items) (i.entryId, i.trackId)], [(2, open)]);
+    expect(queue.current, isNull);
+
+    playing = (track: open, index: 1);
+    container.invalidate(nowPlayingProvider);
+    container.invalidate(queueViewProvider);
+    expect((await env().playback.queue()).current, 0);
+  });
+
+  test('the playing song is counted as the queue tells it', () async {
+    playing = (track: open, index: 1);
+    container.invalidate(nowPlayingProvider);
+    container.invalidate(queueViewProvider);
+    final now = await env().playback.nowPlaying();
+    expect((now.index, now.length), (0, 1));
+  });
+
+  test('a playlist gives no blocked entry', () async {
+    final playlistsPort = env().playlists;
+    for (final id in [mixId, favoritesPlaylistId]) {
+      final held = (await playlistsPort.entries(id))!;
+      expect([for (final e in held.entries) e.track.id], [open]);
     }
-    expectNothingSecret('$sent');
-    expect('$sent', contains('Openword'));
+  });
+
+  test('a scope of blocked songs only is refused as such', () async {
+    await expectLater(
+      container
+          .read(chipScopeProvider)
+          .scopeTracks(ChipKind.genre, 'secretgenre'),
+      throwsA(isA<ChipNotForAi>()),
+    );
+  });
+
+  test('a mixed scope gives and counts the other songs only', () async {
+    final scope = await container
+        .read(chipScopeProvider)
+        .scopeTracks(ChipKind.genre, 'pop');
+    expect(scope!.total, 1);
+    expect([for (final t in scope.rows) t.id], [open]);
   });
 
   test('the counts leave blocked songs out', () async {
-    final run = container.read(aiToolRegistryProvider);
     final toolEnv = env();
-    final overview = jsonDecode(
-      (await run.byName('get_library_overview')!.run(const {}, toolEnv)).text,
+    final totals = await toolEnv.library.overview();
+    expect(
+      (totals.songs, totals.albums, totals.artists, totals.totalDurationMs),
+      (1, 1, 1, 1000),
     );
-    expect(overview, containsPair('songs', 1));
-    expect(overview, containsPair('albums', 1));
-    expect(overview, containsPair('artists', 1));
-    expect(overview, containsPair('totalDurationSec', 1));
     final lists = await toolEnv.playlists.list();
     expect({for (final p in lists) p.name: p.trackCount}.values, [1, 1]);
     final now = await toolEnv.playback.nowPlaying();
     expect((now.positionMs, now.durationMs), (0, null));
   });
 
-  test('blocked songs are not counted in the queue', () async {
-    final toolEnv = env();
-    final tools = container.read(aiToolRegistryProvider);
-    Future<Map<String, Object?>> run(String name) async =>
-        jsonDecode((await tools.byName(name)!.run(const {}, toolEnv)).text)
-            as Map<String, Object?>;
-
-    // The loaded entry is the blocked one, ahead of the open one.
-    final queue = await run('get_queue');
-    expect(queue['total'], 1);
-    expect(queue, isNot(contains('current')));
-    // Under the entry id the player knows it by.
-    expect((queue['items']! as List).single, startsWith('2|$open|'));
-    final variable = await readVariable(AiVariable.queue, toolEnv);
-    expect((variable as VariableFound).full, contains('length: 1'));
-    expect(variable.full, isNot(contains('(unavailable)')));
-
-    playing = (track: open, index: 1);
-    container.invalidate(nowPlayingProvider);
-    container.invalidate(queueViewProvider);
-    final now = await run('get_now_playing');
-    expect((now['queueIndex'], now['queueLength']), (0, 1));
-    expect((await run('get_queue'))['current'], 0);
-  });
-
   // Unlike `hidden`, this song shares no artist, album or genre with the open
   // one, so any of them showing up is a leak.
-  test('the playing and queued song tells nothing of its own', () async {
-    playing = (track: unknown, index: 2);
-    container.invalidate(nowPlayingProvider);
-    container.invalidate(queueViewProvider);
-    final toolEnv = env();
-    final tools = container.read(aiToolRegistryProvider);
-    final sent = StringBuffer();
-    for (final name in ['get_now_playing', 'get_queue']) {
-      sent.writeln((await tools.byName(name)!.run(const {}, toolEnv)).text);
-    }
-    for (final variable in variableCatalog) {
-      final read = await readVariable(variable, toolEnv);
-      if (read is VariableFound) sent.writeln(read.full);
-    }
-    expectNothingSecret('$sent');
-    expect('$sent', contains('Openword'));
-  });
-
   test('a blocked song leaves no gap in the ranks', () async {
     // The blocked songs are played more than the open one.
     for (final id in [hidden, hidden, unknown]) {
@@ -382,133 +291,6 @@ void main() {
       limit: 10,
     );
     expect(top.rows.map((r) => (r.track.id, r.rank)), [(open, 1)]);
-  });
-
-  Future<ChipResolution> chip(ChipRef ref) => ChipResolver(
-    env: env(),
-    scopes: container.read(chipScopeProvider),
-    groupEnabled: (_) => true,
-    varBypass: true,
-  ).resolve(ref);
-
-  String sentOf(ChipResolution r) => (r as ChipResolved).data.text;
-
-  test('a chip of blocked songs only is refused as such', () async {
-    final blockedOnly = [
-      const ChipRef(kind: ChipKind.nowPlaying),
-      ChipRef(
-        kind: ChipKind.song,
-        label: 'Secretword',
-        tracks: snapshots([hidden]),
-      ),
-      ChipRef(kind: ChipKind.songs, tracks: snapshots([hidden, unknown])),
-      ChipRef(
-        kind: ChipKind.album,
-        ref: AlbumKey('secretartist', 'secretalbum').encode(),
-        label: 'Secretalbum',
-      ),
-      ChipRef(
-        kind: ChipKind.artist,
-        ref: ArtistKey('secretartist').encode(),
-        label: 'Secretartist',
-      ),
-      const ChipRef(kind: ChipKind.genre, ref: 'secretgenre'),
-      const ChipRef(kind: ChipKind.language, ref: 'fra'),
-    ];
-    for (final ref in blockedOnly) {
-      final r = await chip(ref);
-      expect(r, isA<ChipMissing>(), reason: ref.kind.name);
-      expect((r as ChipMissing).notForAi, isTrue, reason: ref.kind.name);
-    }
-    final secretOnly = await playlists.createPlaylist(
-      name: 'Only',
-      tracks: [TrackId(hidden)],
-    );
-    final r = await chip(ChipRef(kind: ChipKind.playlist, ref: secretOnly));
-    expect((r as ChipMissing).notForAi, isTrue);
-  });
-
-  test('a refused send says the chip is not for the AI', () async {
-    final prepared = await prepareMessage(
-      text: 'hi',
-      chips: [const ChipPart(kind: ChipKind.genre, ref: 'secretgenre')],
-      env: env(),
-      scopes: container.read(chipScopeProvider),
-      groupEnabled: (_) => true,
-      varBypass: true,
-      shortVersion: false,
-    );
-    final issues = (prepared.failure! as SendMissingData).issues;
-    expect((issues.single as ChipUnavailable).notForAi, isTrue);
-  });
-
-  test('a mixed chip sends the other songs and counts only those', () async {
-    final mixed = [
-      ChipRef(kind: ChipKind.songs, tracks: snapshots([open, hidden])),
-      // A selection cut before it got here: its label counts every song.
-      ChipRef(
-        kind: ChipKind.songs,
-        label: '301',
-        tracks: snapshots([open, hidden]),
-      ),
-      ChipRef(
-        kind: ChipKind.album,
-        ref: AlbumKey('shared', 'both').encode(),
-        label: 'Both',
-      ),
-      ChipRef(
-        kind: ChipKind.artist,
-        ref: ArtistKey('shared').encode(),
-        label: 'Shared',
-      ),
-      const ChipRef(kind: ChipKind.genre, ref: 'pop'),
-      const ChipRef(kind: ChipKind.language, ref: 'eng'),
-      ChipRef(kind: ChipKind.playlist, ref: mixUid),
-    ];
-    for (final ref in mixed) {
-      final sent = sentOf(await chip(ref));
-      expectNothingSecret(sent);
-      expect(sent, contains('Openword'), reason: ref.kind.name);
-      expect(sent, isNot(contains('301')));
-      expect(sent, isNot(contains('total: 2')));
-      expect(sent, isNot(contains('total: 3')));
-    }
-  });
-
-  test('blocked songs take no place in a chip cut to its size', () async {
-    for (var i = 0; i < 250; i++) {
-      await song(
-        blockedSource,
-        'Aaa secret $i',
-        artist: 'Big',
-        album: 'Big',
-        genre: 'Big',
-        language: 'deu',
-      );
-    }
-    for (var i = 0; i < 5; i++) {
-      await song(
-        local,
-        'Zzz open $i',
-        artist: 'Big',
-        album: 'Big',
-        genre: 'Big',
-        language: 'deu',
-      );
-    }
-    final sent = sentOf(
-      await chip(const ChipRef(kind: ChipKind.genre, ref: 'big')),
-    );
-    expectNothingSecret(sent);
-    expect(sent, contains('total: 5'));
-    expect('Zzz open'.allMatches(sent), hasLength(5));
-  });
-
-  test('no variable is filled from a blocked song', () async {
-    for (final variable in variableCatalog) {
-      final read = await readVariable(variable, env());
-      if (read is VariableFound) expectNothingSecret(read.full);
-    }
   });
 
   test('the AI lookup and search skip a source kept from the AI', () async {

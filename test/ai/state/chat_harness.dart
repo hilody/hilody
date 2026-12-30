@@ -1,13 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/ai/data/conversation_store.dart';
+import 'package:hilody/src/ai/domain/chat_core.dart';
 import 'package:hilody/src/ai/state/ai_conversation_store_provider.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
-import 'package:hilody/src/ai/domain/tools/read_tools.dart';
-import 'package:hilody/src/ai/domain/tools/write_tools.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/tool_env_provider.dart';
@@ -24,6 +23,7 @@ import '../../plugins/data/install_test_support.dart';
 import '../../plugins/domain/chat_test_support.dart';
 import '../../plugins/run/support/runner_support.dart';
 import '../../support/memory_settings_store.dart';
+import '../support/stand_in_chat_core.dart';
 import '../domain/tools/fake_tool_env.dart';
 import 'scripted_chat_engine.dart';
 
@@ -41,6 +41,7 @@ class RecordingLogReader extends PluginLogReader {
 
 /// The chat session over an in-memory database, a real plugin runner and a
 /// scripted streaming engine, with one `ai-chat` plugin installed and ready.
+/// Turns run on [standIn] unless a chat engine is passed in.
 class ChatHarness {
   ChatHarness._();
 
@@ -49,6 +50,7 @@ class ChatHarness {
   late final ScriptedChatEngine engine;
   late final RecordingLogReader logs;
   late final ProviderContainer container;
+  final standIn = StandInChatCore();
 
   /// Close it to run the session while no screen listens.
   late final ProviderSubscription<ChatSessionState> sessionListener;
@@ -66,7 +68,9 @@ class ChatHarness {
     FakePlayback? playback,
     ConversationStore Function(AppDatabase db)? makeStore,
     void Function(Map<String, Object?> json)? manifest,
-    List<Override> overrides = const [],
+    ChatCore? core,
+    List<AiToolProvider>? toolProviders,
+    bool withoutEngine = false,
   }) async {
     final c = ChatHarness._();
     c.playbackWrite = playbackWrite ?? FakePlaybackWrite();
@@ -78,8 +82,10 @@ class ChatHarness {
       if (ready) await c.configure();
     }
     c.logs = RecordingLogReader(c.h.logs);
+    final engine = core ?? c.standIn;
     c.container = ProviderContainer(
       overrides: [
+        chatCoreProvider.overrideWithValue(withoutEngine ? null : engine),
         appDatabaseProvider.overrideWithValue(c.h.db),
         if (makeStore != null)
           aiConversationStoreProvider.overrideWith((ref) {
@@ -102,12 +108,10 @@ class ChatHarness {
         ),
         aiToolRegistryProvider.overrideWithValue(
           AiToolRegistry([
-            readToolProvider,
-            writeToolProvider,
+            ...toolProviders ?? engine.toolProviders,
             BuiltinToolProvider(tools),
           ]),
         ),
-        ...overrides,
       ],
     );
     // Keep the session alive like the app does.

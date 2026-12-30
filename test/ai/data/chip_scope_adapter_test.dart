@@ -5,6 +5,7 @@ import 'package:hilody/src/ai/domain/variables/chip_scope.dart';
 import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/domain/search/ai_source_filter.dart';
 import 'package:hilody/src/library/domain/search/track_hit.dart';
 import 'package:hilody/src/library/domain/search/track_lookup.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
@@ -48,6 +49,19 @@ class _Lookup implements TrackLookup {
       ],
     );
   }
+}
+
+/// Keeps every id up to [last] from the AI.
+class _BlockedUpTo extends NoAiSourceFilter {
+  const _BlockedUpTo(this.last);
+
+  final int last;
+
+  @override
+  Future<Set<int>> blockedOf(List<int> ids) async => {
+    for (final id in ids)
+      if (id <= last) id,
+  };
 }
 
 void main() {
@@ -119,6 +133,21 @@ void main() {
     expect(r.rows, hasLength(chipMaxRows));
     expect(r.total, chipMaxRows + 50);
     expect(lookup.asked.single, hasLength(chipMaxRows));
+  });
+
+  test('blocked songs take no place in the cut', () async {
+    ids = List.generate(chipMaxRows + 100, (i) => i + 1);
+    final a = ChipScopeAdapter(
+      scopeIds: (_) async => ids,
+      lookup: lookup,
+      playlists: repo,
+      aiFilter: const _BlockedUpTo(chipMaxRows + 50),
+    );
+
+    final r = (await a.scopeTracks(ChipKind.genre, 'pop'))!;
+
+    expect([for (final t in r.rows) t.id], ids.skip(chipMaxRows + 50));
+    expect(r.total, 50);
   });
 
   test('an empty scope gives no rows', () async {

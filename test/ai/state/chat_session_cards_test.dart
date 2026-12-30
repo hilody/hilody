@@ -1,39 +1,9 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
-import 'package:hilody/src/ai/domain/loop/driver_results.dart';
-import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
-import 'package:hilody/src/ai/state/chat_messages_provider.dart';
 
-import '../../support/async_settle.dart';
 import 'chat_harness.dart';
-
-Future<T> settle<T>(T Function() read, bool Function(T) ready) async {
-  late T v;
-  await until(
-    () {
-      v = read();
-      return ready(v);
-    },
-    timeout: const Duration(seconds: 2),
-    what: 'the read value to be ready',
-  );
-  return v;
-}
-
-ScriptedRound twoPlaylists() => ScriptedRound.calls([
-  {
-    'name': 'create_playlist',
-    'args': {'name': 'A', 'trackIds': <int>[]},
-  },
-  {
-    'name': 'create_playlist',
-    'args': {'name': 'B', 'trackIds': <int>[]},
-  },
-]);
 
 void main() {
   late ChatHarness t;
@@ -43,109 +13,26 @@ void main() {
 
   int openId() => t.session.state.conversationId!;
 
-  Future<List<AiMessage>> cards() async => [
-    for (final m in await t.store.messages(openId()))
-      if (m.message.role == AiMessageRole.tool) m.message,
-  ];
+  test('switching to read-only asks the engine to apply it', () async {
+    await t.session.newConversation();
+    await t.session.setPermission(AiPermission.auto);
+    expect(t.standIn.log, isNot(contains('applyPermission ${openId()}')));
 
-  List<AiMessageState> shown(AsyncValue<ChatMessages> v) => [
-    for (final m in v.requireValue.messages)
-      if (m.role == AiMessageRole.tool) m.state,
-  ];
+    await t.session.setPermission(AiPermission.readOnly);
 
-  group('the message list follows answered cards', () {
-    test('denying one of two pending cards shows it skipped', () async {
-      t.engine.rounds.add(twoPlaylists());
-      await t.sendAndWait('go');
-      final id = openId();
-      final sub = t.container.listen(chatMessagesProvider(id), (_, _) {});
-      addTearDown(sub.close);
-      await settle(
-        () => t.container.read(chatMessagesProvider(id)),
-        (v) => v.hasValue && shown(v).length == 2,
-      );
-      final first = (await cards()).first.parts.whereType<ToolCallPart>().first;
-
-      expect(await t.session.deny(first.id), CardAnswer.accepted);
-
-      // The turn still waits on the other card: its state does not change,
-      // yet the answered card must leave "pending" on screen.
-      expect(t.session.state.turnState, TurnState.awaitingConfirm);
-      await settle(
-        () => t.container.read(chatMessagesProvider(id)),
-        (v) =>
-            shown(v).toString() ==
-            [AiMessageState.skipped, AiMessageState.pending].toString(),
-      );
-    });
-
-    test('switching to read-only shows the denied cards at once', () async {
-      t.engine.rounds.add(twoPlaylists());
-      await t.sendAndWait('go');
-      final id = openId();
-      final sub = t.container.listen(chatMessagesProvider(id), (_, _) {});
-      addTearDown(sub.close);
-      await settle(
-        () => t.container.read(chatMessagesProvider(id)),
-        (v) => v.hasValue && shown(v).length == 2,
-      );
-
-      await t.session.setPermission(AiPermission.readOnly);
-
-      await settle(
-        () => t.container.read(chatMessagesProvider(id)),
-        (v) => shown(v).every((s) => s == AiMessageState.skipped),
-      );
-    });
+    expect(t.standIn.log, contains('applyPermission ${openId()}'));
   });
 
-  group('a turn that only waits on cards', () {
-    test('keeps them pending when another chat is opened', () async {
-      t.engine.rounds.add(twoPlaylists());
-      await t.sendAndWait('go');
-      final first = openId();
+  test('switching the chat or the model stops no turn', () async {
+    // A Stop would deny the cards that wait; a switch must leave them.
+    final first = await t.session.newConversation();
+    await t.sendAndWait('go');
 
-      final second = await t.session.newConversation();
-      expect(second, isNot(first));
+    await t.session.switchModel('other-model');
+    expect(await t.session.newConversation(), isNot(first));
+    expect(await t.session.open(first), isTrue);
 
-      final stored = [
-        for (final m in await t.store.messages(first))
-          if (m.message.role == AiMessageRole.tool) m.message.state,
-      ];
-      expect(stored, [AiMessageState.pending, AiMessageState.pending]);
-
-      // Back in the first chat the cards still wait for an answer.
-      await t.session.open(first);
-      await settle(
-        () => t.session.state.turnState,
-        (s) => s == TurnState.awaitingConfirm,
-      );
-    });
-
-    test('keeps them pending when the model is switched', () async {
-      t.engine.rounds.add(twoPlaylists());
-      await t.sendAndWait('go');
-
-      await t.session.switchModel('other-model');
-
-      expect((await cards()).map((c) => c.state), [
-        AiMessageState.pending,
-        AiMessageState.pending,
-      ]);
-      expect(t.session.state.turnState, TurnState.awaitingConfirm);
-    });
-
-    test('Stop still denies them', () async {
-      t.engine.rounds.add(twoPlaylists());
-      await t.sendAndWait('go');
-
-      await t.session.stop();
-
-      expect((await cards()).map((c) => c.state), [
-        AiMessageState.skipped,
-        AiMessageState.skipped,
-      ]);
-    });
+    expect(t.standIn.log, isNot(contains(startsWith('stop '))));
   });
 
   group('chips of a send', () {

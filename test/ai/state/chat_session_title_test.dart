@@ -22,7 +22,6 @@ void main() {
 
   test('a conversation opened by newConversation is titled by its first '
       'message, and the header provider shows it', () async {
-    t.engine.rounds.add(ScriptedRound.reply('Four'));
     final id = await t.session.newConversation();
     final titles = <String?>[];
     final sub = t.container.listen(
@@ -62,7 +61,6 @@ void main() {
     await t.h.config.setValue(otherId, 'model', 'gemini-2.5-flash');
     t.container.invalidate(installedPluginsProvider);
     await t.container.read(installedPluginsProvider.future);
-    t.engine.rounds.add(ScriptedRound.reply('Four'));
     final id = await t.session.newConversation();
     expect(await t.session.switchPlugin(otherId), isTrue);
 
@@ -74,7 +72,6 @@ void main() {
   testWidgets('the header title changes from the empty name to the first '
       'message', (tester) async {
     await tester.runAsync(() async {
-      t.engine.rounds.add(ScriptedRound.reply('Four'));
       await t.session.newConversation();
     });
     await tester.pumpWidget(

@@ -11,6 +11,7 @@ import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 
 import '../../support/async_settle.dart';
+import '../support/engine_defaults.dart';
 import 'chat_harness.dart';
 
 /// A tool the app did not build, which never says what it read.
@@ -45,7 +46,11 @@ ScriptedRound _call(String id, String name, Map<String, Object?> args) =>
 
 void main() {
   Future<ChatHarness> start(_OutsideTool tool) async {
-    final t = await ChatHarness.create(tools: [tool]);
+    final t = await ChatHarness.create(
+      core: engineCore,
+      toolProviders: engineTools,
+      tools: [tool],
+    );
     addTearDown(t.dispose);
     await t.session.newConversation();
     await t.session.setPermission(AiPermission.auto);

@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_conversation.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
-import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/state/ai_settings_providers.dart';
+import 'package:hilody/src/ai/state/chat_providers.dart';
 import 'package:hilody/src/ai/state/chat_session_env.dart';
 
 import '../../support/async_settle.dart';
@@ -37,6 +40,43 @@ void main() {
 
     expect(plugin!.maxOutputTokens, 512);
     expect(plugin.host, 'api.example.com');
+  });
+
+  test('the loop settings follow the group switches and the prompt', () async {
+    final env = t.container.read(Provider(SessionEnvironment.new));
+    await t.container
+        .read(aiToolGroupProvider(AiToolGroup.lyrics).notifier)
+        .set(false);
+    await t.container.read(aiInstructionsProvider.notifier).set('Be short');
+    t.container.read(aiPlayContextLabelProvider.notifier).set('Trợ lý');
+
+    final settings = await env.settings();
+
+    expect(settings.groupEnabled(AiToolGroup.lyrics), isFalse);
+    expect(settings.groupEnabled(AiToolGroup.queue), isTrue);
+    expect(settings.instructions, 'Be short');
+    expect(env.toolEnv.playContextLabel, 'Trợ lý');
+  });
+
+  test('the loop plugin takes the chat model, and only its install', () async {
+    final id = await t.session.newConversation();
+    final env = t.container.read(Provider(SessionEnvironment.new));
+    Future<AiConversation> chat() async => (await t.store.conversation(id))!;
+    final bound = await chat();
+    Future<void> bind({required int? generation, String? model}) =>
+        t.store.bind(
+          id,
+          installId: t.installId,
+          installGeneration: generation,
+          model: model,
+        );
+
+    await bind(generation: bound.installGeneration);
+    expect((await env.plugin(await chat()))!.model, 'gemini-2.5-flash');
+    await bind(generation: bound.installGeneration, model: 'own-model');
+    expect((await env.plugin(await chat()))!.model, 'own-model');
+    await bind(generation: bound.installGeneration! + 1, model: 'own-model');
+    expect(await env.plugin(await chat()), isNull);
   });
 
   test('an empty open conversation is reused by newConversation', () async {
@@ -104,25 +144,22 @@ void main() {
 
     await t.sendAndWait('hi');
 
-    expect(t.engine.inputs.single['model'], 'my-model');
-    final assistant = (await t.store.messages(openId())).last.message;
-    expect(assistant.model, 'my-model');
+    expect(t.standIn.requests.single.conversation.model, 'my-model');
   });
 
   test('switchModel stops the running turn first', () async {
-    t.engine.rounds.add(const ScriptedRound(untilCancelled: true));
-    expect(t.engine.streamRequests, isEmpty);
-    await t.session.send('go');
-    await until(
-      () => t.engine.streamRequests.isNotEmpty,
-      what: 'the turn to reach the engine',
-    );
+    await t.session.newConversation();
+    // The engine stops the turn inside runExclusive: the chat is rebound only
+    // there.
+    String? before;
+    t.standIn.driverNow.beforeExclusive = () async =>
+        before = (await t.store.conversation(openId()))!.model;
 
     await t.session.switchModel('other');
 
-    final assistant = (await t.store.messages(openId())).last.message;
-    expect(assistant.state, AiMessageState.stopped);
-    expect(t.session.state.turnState, TurnState.idle);
+    expect(t.standIn.log, contains('runExclusive ${openId()}'));
+    expect(before, 'gemini-2.5-flash');
+    expect((await t.store.conversation(openId()))!.model, 'other');
   });
 
   test('switchPlugin refuses a plugin that is not installed', () async {
@@ -151,22 +188,10 @@ void main() {
 
   test('read-only denies the pending write at once', () async {
     await t.session.newConversation();
-    t.engine.rounds.add(
-      ScriptedRound.calls([
-        {
-          'name': 'create_playlist',
-          'args': {'name': 'Trip', 'trackIds': <int>[]},
-        },
-      ]),
-    );
-    await t.sendAndWait('make it');
-    expect(t.session.state.turnState, TurnState.awaitingConfirm);
 
     await t.session.setPermission(AiPermission.readOnly);
 
-    final card = (await t.store.messages(openId())).last.message;
-    expect(card.state, AiMessageState.skipped);
-    expect(t.session.state.turnState, isNot(TurnState.awaitingConfirm));
+    expect(t.standIn.log, contains('applyPermission ${openId()}'));
     expect(
       (await t.store.conversation(openId()))!.permission,
       AiPermission.readOnly,

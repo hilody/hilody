@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/tools/schema_validator.dart';
-import 'package:hilody/src/ai/domain/tools/tool_args.dart';
 
 void main() {
-  final schema = objectSchema(
-    {
+  final schema = <String, Object?>{
+    'type': 'object',
+    'properties': <String, Object?>{
       'query': {'type': 'string'},
-      'limit': limitProperty(50),
+      'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50},
       'ids': {
         'type': 'array',
         'items': {'type': 'integer'},
@@ -17,8 +17,8 @@ void main() {
         'enum': ['a', 'b'],
       },
     },
-    required: const ['query'],
-  );
+    'required': ['query'],
+  };
 
   test('accepts a valid object, null counts as absent', () {
     expect(

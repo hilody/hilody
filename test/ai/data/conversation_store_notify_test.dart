@@ -5,6 +5,7 @@ import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/domain/tools/item_caps.dart';
 import 'package:hilody/src/database/database.dart';
 
 import 'conversation_store_fixtures.dart';
@@ -291,5 +292,26 @@ void main() {
 
       expect([for (final m in open) m.message.id], [old.card, fresh.card]);
     });
+  });
+
+  test('a send recorded on a running card counts the turn as having read '
+      'sources', () async {
+    await addUser(store, chat);
+    final card = (await toolRound(store, chat, callId: 'c1')).card;
+    Future<bool> read() async => turnReadSources([
+      for (final m in await store.latestTurn(chat)) ...m.message.parts,
+    ]);
+    expect(await store.startCall(card, write: false), StartCall.started);
+    expect(await read(), isFalse);
+
+    expect(
+      await store.putRunningPart(
+        card,
+        const SentPart(callId: 'c1', state: SentState.started),
+      ),
+      isTrue,
+    );
+
+    expect(await read(), isTrue);
   });
 }

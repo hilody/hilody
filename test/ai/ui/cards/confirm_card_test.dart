@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../support/async_settle.dart';
 import '../../../support/hilody_ui_finders.dart';
+import '../../data/conversation_store_fixtures.dart';
 import '../../state/chat_harness.dart';
 import '../support/chat_list_harness.dart';
 import '../support/chat_ui_support.dart';
@@ -743,27 +744,12 @@ void main() {
       'F2: normal Stop with closeOpenCards held shows no notice and does not '
       'dim Allow/Deny; failing it and reopening shows notice and dims buttons',
       (tester) async {
-        late _FailingCloseStore flakyStore;
         late ChatHarness harness;
         late int conv1;
         await tester.runAsync(() async {
-          harness = await ChatHarness.create(
-            makeStore: (db) => flakyStore = _FailingCloseStore(db),
-          );
+          harness = await ChatHarness.create();
           conv1 = await harness.session.newConversation();
-          await harness.store.setPermission(conv1, AiPermission.ask);
-          harness.engine.rounds.add(
-            ScriptedRound.calls([
-              {
-                'id': 'c1',
-                'name': 'queue_tracks',
-                'args': {
-                  'trackIds': [1, 2],
-                },
-              },
-            ]),
-          );
-          await harness.sendAndWait('thêm 2 bài');
+          await queuedCard(harness, conv1);
         });
         addTearDown(() async {
           await tester.pumpWidget(const SizedBox());
@@ -805,18 +791,20 @@ void main() {
               'pending confirm card Allow button to finish preview and enable',
         );
 
-        // Hold closeOpenCards on a completer while Stop is in flight.
-        final holdClose = Completer<void>();
-        final reachedClose = Completer<void>();
+        // Hold the Stop while its save is in flight.
+        final save = Completer<void>();
         addTearDown(() {
-          if (!holdClose.isCompleted) holdClose.complete();
+          if (!save.isCompleted) save.complete();
         });
-        flakyStore.holdClose = holdClose;
-        flakyStore.reachedClose = reachedClose;
+        harness.standIn.onStop = (driver) async {
+          driver.env.stopDebt.mark(driver.conversationId);
+          await save.future;
+          driver.emit(TurnState.error, view: internalErrorView);
+        };
         late Future<void> stopFuture;
         await tester.runAsync(() async {
           stopFuture = harness.session.stop();
-          await reachedClose.future;
+          await pumpEventQueue();
         });
         await settle(tester);
 
@@ -835,8 +823,10 @@ void main() {
 
         // Now fail the held close write: notice appears and Allow/Deny dim.
         await tester.runAsync(() async {
-          flakyStore.failClose = true;
-          holdClose.complete();
+          // A reopened chat finds the save still failing.
+          harness.standIn.onInspect = (driver) async =>
+              driver.emit(TurnState.error, view: internalErrorView);
+          save.complete();
           await stopFuture;
         });
         await pumpUntil(
@@ -904,31 +894,23 @@ void main() {
       'still fails keeps Allow/Deny disabled and shows Stop notice until retry '
       'commits',
       (tester) async {
-        late _FailingCloseStore flakyStore;
         late ChatHarness harness;
         late int conv1;
         await tester.runAsync(() async {
-          harness = await ChatHarness.create(
-            makeStore: (db) => flakyStore = _FailingCloseStore(db),
-          );
+          harness = await ChatHarness.create();
           conv1 = await harness.session.newConversation();
-          await harness.store.setPermission(conv1, AiPermission.ask);
-          harness.engine.rounds.add(
-            ScriptedRound.calls([
-              {
-                'id': 'c1',
-                'name': 'queue_tracks',
-                'args': {
-                  'trackIds': [1, 2],
-                },
-              },
-            ]),
-          );
-          await harness.sendAndWait('thêm 2 bài');
-          expect(harness.engine.inputs, hasLength(1));
+          await queuedCard(harness, conv1);
 
-          // Stop fails to commit to SQLite: Stop debt stays set.
-          flakyStore.failClose = true;
+          // The Stop fails to save: the debt stays set.
+          harness.standIn.onStop = (driver) async {
+            driver.env.stopDebt.mark(driver.conversationId);
+            driver.emit(TurnState.error, view: internalErrorView);
+          };
+          harness.standIn.onInspect = (driver) async {
+            if (driver.env.stopDebt.hasDebt(driver.conversationId)) {
+              driver.emit(TurnState.error, view: internalErrorView);
+            }
+          };
           await harness.session.stop();
           expect(
             harness.container.read(chatSessionProvider).hasStopDebt,
@@ -999,21 +981,13 @@ void main() {
           findsOneWidget,
         );
 
-        // Storage recovers; tapping [Thử lại] saves the Stop and ends idle
-        // without asking the model again.
-        flakyStore.failClose = false;
+        // [Thử lại] asks the engine to go on with the turn.
         await tester.tap(find.text('Thử lại'));
         await pumpUntil(
           tester,
-          () =>
-              !harness.container.read(chatSessionProvider).hasStopDebt &&
-              find.text('Không chạy: bạn đã dừng').evaluate().isNotEmpty,
-          what: 'Stop retry to commit and clear notice',
+          () => harness.standIn.log.contains('retry $conv1'),
+          what: 'the retry to reach the engine',
         );
-
-        expect(find.byType(TurnNoticeCard), findsNothing);
-        expect(find.text('Không chạy: bạn đã dừng'), findsOneWidget);
-        expect(harness.engine.inputs, hasLength(1));
       },
     );
   });
@@ -1170,34 +1144,26 @@ void main() {
   });
 }
 
-class _FailingCloseStore extends ConversationStore {
-  _FailingCloseStore(super.db);
-
-  bool failClose = false;
-  Completer<void>? holdClose;
-  Completer<void>? reachedClose;
-
-  @override
-  Future<int?> closeOpenCards(
-    int conversationId, {
-    required List<AiPart>? Function(AiMessage card) skipParts,
-    List<AiPart>? appendUser,
-  }) async {
-    if (appendUser == null) {
-      final hold = holdClose;
-      if (hold != null) {
-        holdClose = null;
-        reachedClose?.complete();
-        await hold.future;
-      }
-      if (failClose) {
-        throw StateError('injected closeOpenCards failure');
-      }
-    }
-    return super.closeOpenCards(
-      conversationId,
-      skipParts: skipParts,
-      appendUser: appendUser,
-    );
-  }
+/// A pending "add 2 songs to the queue" card in [conversation], as a round that
+/// waits for the user leaves it.
+Future<void> queuedCard(ChatHarness harness, int conversation) async {
+  await addUser(harness.store, conversation, 'thêm 2 bài');
+  final message = await addStreaming(
+    harness.store,
+    conversation,
+    install: harness.installId,
+  );
+  final call = ToolCallPart.parsed(
+    id: 'c1',
+    name: 'queue_tracks',
+    args: const {
+      'trackIds': [1, 2],
+    },
+  );
+  await harness.store.completeRound(
+    messageId: message,
+    finalParts: [call],
+    calls: [ToolCardDraft(call: call, needsConfirm: true)],
+  );
+  harness.standIn.driverNow.emit(TurnState.awaitingConfirm);
 }

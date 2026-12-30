@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
@@ -128,31 +127,20 @@ void main() {
 
   test('the live text provider follows the streamed text', () async {
     await start();
-    t.engine.rounds.add(
-      const ScriptedRound(
-        events: ['{"t":"text","d":"ab"}'],
-        untilCancelled: true,
-      ),
-    );
-    final seen = <String>[];
-    t.session.liveText.listen((e) => seen.add(e.text));
-    await t.session.send('go');
-    await settle(() => seen.length, (n) => n == 1);
-    final chat = t.session.state.conversationId!;
-    final assistant = (await t.store.messages(chat)).last.message;
-    expect(assistant.role, AiMessageRole.assistant);
+    final chat = await t.session.newConversation();
+    final assistant = await addStreaming(t.store, chat);
+    t.standIn.driverNow.emitLive(assistant, 'ab');
+    await settle(() => t.session.liveTextOf(assistant), (v) => v == 'ab');
 
-    final sub = t.container.listen(liveTextProvider(assistant.id), (_, _) {});
+    final sub = t.container.listen(liveTextProvider(assistant), (_, _) {});
     addTearDown(sub.close);
-    expect(t.container.read(liveTextProvider(assistant.id)), 'ab');
-    t.engine.lastOnEvent!('{"t":"text","d":"c"}');
+    expect(t.container.read(liveTextProvider(assistant)), 'ab');
+    t.standIn.driverNow.emitLive(assistant, 'abc');
     await settle(
-      () => t.container.read(liveTextProvider(assistant.id)),
+      () => t.container.read(liveTextProvider(assistant)),
       (v) => v == 'abc',
     );
-    expect(t.container.read(liveTextProvider(assistant.id + 1)), isNull);
-
-    await t.session.stop();
+    expect(t.container.read(liveTextProvider(assistant + 1)), isNull);
   });
 
   group('model options', () {
