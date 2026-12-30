@@ -121,6 +121,8 @@ void main() {
       view.set(at(const TranslationStatus.loading(0, 1, background: true), 1));
       await tester.pump();
       view.set(at(const TranslationStatus.ready(), madeAt));
+      // Deliver the result, mount the strip, then build the snack bar.
+      await tester.pump();
       await tester.pump();
       await tester.pump();
       expect(find.text('Transliterated again · Gemini'), toast);

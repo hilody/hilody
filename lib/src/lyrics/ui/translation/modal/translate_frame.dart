@@ -22,9 +22,14 @@ class TranslateModalControl {
   /// (such as Now Playing) closes first.
   final VoidCallback? beforeNavigate;
 
-  /// Inside the modal's first page, under its toast host: where a toast that
-  /// arrives while the modal is open is shown, so the sheet does not cover it.
-  BuildContext? toastContext;
+  final _hosts = <ModalRoute<Object?>, BuildContext>{};
+
+  BuildContext? get toastContext {
+    for (final route in _routes.reversed) {
+      if (route.isCurrent) return _hosts[route];
+    }
+    return null;
+  }
 
   final List<ModalRoute<Object?>> _routes = [];
   bool _closing = false;
@@ -47,7 +52,10 @@ class TranslateModalControl {
     }
     if (!_routes.contains(route)) {
       _routes.add(route);
-      route.popped.whenComplete(() => _routes.remove(route));
+      route.popped.whenComplete(() {
+        _routes.remove(route);
+        _hosts.remove(route);
+      });
     }
   }
 
@@ -87,9 +95,8 @@ Future<void> showTranslateFrame(
       overBottom: true,
       child: Builder(
         builder: (inner) {
-          if (control.toastContext?.mounted != true) {
-            control.toastContext = inner;
-          }
+          final route = ModalRoute.of(inner)!;
+          if (route.isActive) control._hosts[route] = inner;
           return content(inner);
         },
       ),
@@ -98,7 +105,6 @@ Future<void> showTranslateFrame(
   return showKSheet<void>(
     context,
     maxWidth: KLayout.dialog,
-    // Only the sheet has an 85% cap. The desktop card fits its content.
     desktopMaxHeight: double.infinity,
     useRootNavigator: true,
     stacked: stacked,

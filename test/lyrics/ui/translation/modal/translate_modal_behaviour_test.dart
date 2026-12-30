@@ -227,47 +227,56 @@ void main() {
         expect(find.text('Translate into'), findsOneWidget);
       });
 
-      testWidgets('⟳ translates again in the background and says when done', (
-        tester,
-      ) async {
-        final host = TranslateHost();
-        await host.turnOn();
-        host.setView(_ready);
-        host.setCredit(
-          const TranslationCredit(plugin: 'Google Translate', target: 'vi'),
+      for (final serviceOpen in [false, true]) {
+        testWidgets(
+          '⟳ translates again in the background and says when done (service open $serviceOpen)',
+          (tester) async {
+            final host = TranslateHost();
+            await host.turnOn();
+            host.setView(_ready);
+            host.setCredit(
+              const TranslationCredit(plugin: 'Google Translate', target: 'vi'),
+            );
+            await host.open(tester, size: size);
+            await tester.tap(_button('Translate again'));
+            await host.settle(tester);
+            expect(host.calls, ['retranslate']);
+            // The modal stays open while the run goes on.
+            expect(find.text('Translate lyrics'), findsOneWidget);
+            // The run starts, then the new translation is there.
+            host.setView(
+              const TranslationView(
+                status: TranslationStatus.loading(0, 1, background: true),
+                map: _map,
+                installId: 'google',
+              ),
+            );
+            await tester.pump();
+            expect(find.textContaining('Translated again'), findsNothing);
+            if (serviceOpen) {
+              await tester.tap(find.text('Google Translate').first);
+              await host.settle(tester);
+              expect(find.text('Translation service'), findsOneWidget);
+            }
+            // The same words, written anew.
+            host.setView(_remade);
+            // Deliver the result, mount the strip, then build the snack bar.
+            await tester.pump();
+            await tester.pump();
+            await tester.pump();
+            expect(
+              find.text('Translated again · Google Translate'),
+              findsOneWidget,
+            );
+            // Drawn over the open modal, not on the page under it.
+            await tester.pumpAndSettle();
+            expect(
+              find.text('Translated again · Google Translate').hitTestable(),
+              findsOneWidget,
+            );
+          },
         );
-        await host.open(tester, size: size);
-        await tester.tap(_button('Translate again'));
-        await host.settle(tester);
-        expect(host.calls, ['retranslate']);
-        // The modal stays open while the run goes on.
-        expect(find.text('Translate lyrics'), findsOneWidget);
-        // The run starts, then the new translation is there.
-        host.setView(
-          const TranslationView(
-            status: TranslationStatus.loading(0, 1, background: true),
-            map: _map,
-            installId: 'google',
-          ),
-        );
-        await tester.pump();
-        expect(find.textContaining('Translated again'), findsNothing);
-        // The same words, written anew.
-        host.setView(_remade);
-        await tester.pump();
-        await tester.pump();
-        expect(
-          find.text('Translated again · Google Translate'),
-          findsOneWidget,
-        );
-        // Drawn over the open modal, not on the page under it.
-        await tester.pumpAndSettle();
-        expect(
-          find.text('Translated again · Google Translate').hitTestable(),
-          findsOneWidget,
-        );
-      });
-
+      }
       testWidgets('a cancelled run is not reported as done', (tester) async {
         final host = TranslateHost();
         await host.turnOn();

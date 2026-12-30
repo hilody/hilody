@@ -54,11 +54,13 @@ class LyricsChoiceRows extends ConsumerWidget {
     super.key,
     required this.trackId,
     required this.close,
+    this.pickerContext,
     this.online,
   });
 
   final TrackId trackId;
   final bool Function() close;
+  final BuildContext? Function()? pickerContext;
 
   /// The online row's data, from [onlineRowInfoOf]; null hides the row.
   final OnlineRowInfo? online;
@@ -102,6 +104,7 @@ class LyricsChoiceRows extends ConsumerWidget {
           PlayingSourceRow(
             trackId: trackId,
             info: playing,
+            pickerContext: pickerContext,
             close: close,
             below: shownOnline == null ? buttons : null,
           ),
