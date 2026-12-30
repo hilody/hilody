@@ -154,7 +154,6 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
         l10n.libraryMenuSplitArtists,
         subtitle: l10n.libraryMenuSplitArtistsNote,
       ),
-      if (aiRow.soon) aiRow,
     ],
     if (remove.isNotEmpty) remove,
   ];
@@ -191,7 +190,7 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
             l10n.playlistPickerFrom(artist.name),
           ),
         ];
-  final itemGroup = <MenuItemSpec>[if (!aiRow.soon) aiRow];
+  final itemGroup = <MenuItemSpec>[?aiRow];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
   return MenuSpec(

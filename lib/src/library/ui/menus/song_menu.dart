@@ -211,7 +211,6 @@ MenuSpec buildSongMenu(
     [
       editSongRow(l10n, info, inLibrary: links.inLibrary),
       if (lyricsRow.soon) lyricsRow,
-      if (aiRow.soon) aiRow,
     ],
     removeRows(
       env,
@@ -253,7 +252,7 @@ MenuSpec buildSongMenu(
             : l10n.libraryMenuSelect,
         action: selectAction,
       ),
-    if (!aiRow.soon) aiRow,
+    ?aiRow,
   ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 

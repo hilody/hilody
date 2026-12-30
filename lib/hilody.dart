@@ -17,6 +17,7 @@ import 'hilody_error_app.dart';
 import 'hilody_ios_start.dart';
 import 'hilody_refused_db_app.dart';
 import 'src/ai/ai_extension.dart';
+import 'src/ai/state/chat_core_provider.dart';
 import 'src/ai/ui/chat_host.dart';
 import 'src/database/app_database.dart';
 import 'src/database/old_database_file.dart';
@@ -381,7 +382,9 @@ final chatHostOverride = chatHostProvider.overrideWith(
 /// The "Ask AI" entry of menus and screens: attaches a chip and opens the
 /// chat (panel on desktop, page on the phone).
 final askAiEntryOverride = askAiEntryProvider.overrideWith(
-  (ref) => AskAiEntryShell(ref, () => ref.read(routerProvider)),
+  (ref) => ref.watch(chatCoreProvider) == null
+      ? null
+      : AskAiEntryShell(ref, () => ref.read(routerProvider)),
 );
 
 /// Plugin streams play through the online module's loopback proxy. The player

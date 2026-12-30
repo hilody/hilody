@@ -128,10 +128,10 @@ MenuItemSpec addToPlaylistRow(
   enabled: ids.isNotEmpty,
 );
 
-/// "Ask AI ...": hands [target] to the chat through the env's entry. A soon
-/// row (dimmed, inert) while the app has no entry; dimmed but not "soon" when
-/// [enabled] is false (nothing to ask about).
-MenuItemSpec askAiRow(
+/// "Ask AI ...": hands [target] to the chat through the env's entry. No row
+/// while the app has no entry; dimmed when [enabled] is false (nothing to ask
+/// about).
+MenuItemSpec? askAiRow(
   MenuEnv env,
   String title,
   AskAiTarget target, {
@@ -139,9 +139,7 @@ MenuItemSpec askAiRow(
   bool enabled = true,
 }) {
   final entry = env.askAi;
-  if (entry == null) {
-    return soonRow(id, KIcons.ai, title);
-  }
+  if (entry == null) return null;
   return MenuItemSpec(
     id,
     icon: KIcons.ai,

@@ -109,7 +109,6 @@ void main() {
             MenuItemId.playlistDuplicate,
             MenuItemId.playlistExportM3u,
             MenuItemId.playlistExportM3uRelative,
-            MenuItemId.playlistAskAi,
           ],
           [MenuItemId.playlistDelete],
         ]);
@@ -143,11 +142,9 @@ void main() {
       },
     );
 
-    test('Ask AI is a dimmed row without the Pro badge', () async {
-      final ai = rowOf(_playlist(await playlist()), MenuItemId.playlistAskAi);
-      expect(ai.soon, isTrue);
-      expect(ai.pro, isFalse);
-      expect(ai.active, isFalse);
+    test('no Ask AI row without an entry', () async {
+      final spec = _playlist(await playlist());
+      expect(hasRow(spec, MenuItemId.playlistAskAi), isFalse);
     });
 
     test('Ask AI hands over the playlist uid and its name', () async {

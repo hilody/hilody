@@ -155,7 +155,7 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
   );
   // Advanced: A3 Edit · A4 Remove / Delete (always last).
   final advanced = <List<MenuItemSpec>>[
-    [editRow, if (aiRow.soon) aiRow],
+    [editRow],
     if (remove.isNotEmpty) remove,
   ];
 
@@ -189,7 +189,7 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
     ],
     ...data.keep,
   ];
-  final itemGroup = <MenuItemSpec>[if (!aiRow.soon) aiRow];
+  final itemGroup = <MenuItemSpec>[?aiRow];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
   return MenuSpec(

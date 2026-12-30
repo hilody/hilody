@@ -91,11 +91,9 @@ MenuSpec _selection(MenuEnv env) => buildSelectionMenu(
 );
 
 void main() {
-  test('row is Sắp có when no entry', () {
+  test('no row when no entry', () {
     for (final build in [_song, _album, _artist, _selection]) {
-      final row = rowOf(build(_env(null)), MenuItemId.ai);
-      expect(row.soon, isTrue);
-      expect(row.action, isNull);
+      expect(hasRow(build(_env(null)), MenuItemId.ai), isFalse);
     }
   });
 

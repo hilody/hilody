@@ -125,7 +125,6 @@ void main() {
       expect(spec.groups.expand((g) => g).every((r) => !r.soon), isTrue);
       expect(rowIds(spec.advanced), [
         MenuItemId.edit,
-        MenuItemId.ai,
         MenuItemId.hide,
         MenuItemId.delete,
       ]);
@@ -437,12 +436,10 @@ void main() {
       expect(rowOf(spec, MenuItemId.edit).active, isTrue);
       expect(rowOf(spec, MenuItemId.edit).action, isA<RunAction>());
       expect(rowIds(spec.groups), isNot(contains(MenuItemId.edit)));
-      for (final id in [MenuItemId.ai, MenuItemId.delete]) {
-        expect(rowOf(spec, id).soon, isTrue, reason: '$id');
-        expect(rowOf(spec, id).active, isFalse);
-        expect(rowIds(spec.groups), isNot(contains(id)));
-      }
-      expect(rowOf(spec, MenuItemId.ai).pro, isFalse);
+      expect(rowOf(spec, MenuItemId.delete).soon, isTrue);
+      expect(rowOf(spec, MenuItemId.delete).active, isFalse);
+      expect(rowIds(spec.groups), isNot(contains(MenuItemId.delete)));
+      expect(hasRow(spec, MenuItemId.ai), isFalse);
       expect(rowOf(spec, MenuItemId.delete).danger, isTrue);
       expect(rowOf(spec, MenuItemId.hide).soon, isFalse);
       expect(rowOf(spec, MenuItemId.hide).active, isTrue);
