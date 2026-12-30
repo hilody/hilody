@@ -71,6 +71,8 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       unawaited(_closeDriver(notify: false));
       unawaited(_live.close());
     });
+    // Without an engine nothing of the chat is read or written.
+    if (_core == null) return const ChatSessionState();
     // A plugin that was removed or installed again leaves provider blobs
     // that no later request may send: flatten those turns.
     ref.listen(installedPluginsProvider, (_, next) {
@@ -148,6 +150,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Future<void> rename(int id, String title) async {
     final clean = title.trim();
     if (clean.isEmpty) return;
+    _requireCore();
     await _store.rename(id, clean);
   }
 
@@ -213,7 +216,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       if (readiness is! ChatReady) return SendBlocked(readiness);
 
       final skill = await readSkillFor(ref, id, choices[id]);
-      final prepared = await _core!.prepare(
+      final prepared = await _requireCore().prepare(
         PrepareRequest(
           text: text,
           chips: attached,
@@ -383,7 +386,14 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   /// Handlers a task registers (the driver subscriptions) can fire while that
   /// task still runs (e.g. during `driver.inspect()`); a handler that calls
   /// this must hop to a zone outside the task first.
-  Future<T> _exclusive<T>(Future<T> Function() op) => _queue.run(op);
+  Future<T> _exclusive<T>(Future<T> Function() op) => _queue.run(() {
+    _requireCore();
+    return op();
+  });
+
+  /// Throws [StateError] in a build without a chat engine.
+  ChatCore _requireCore() =>
+      _core ?? (throw StateError('This build has no chat engine'));
 
   Future<int> _openNew() async {
     final row = await defaultChatRow(ref);
@@ -435,7 +445,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       }
     }
     final needsRecovery = !_recoveredConversations.contains(id);
-    final driver = _core!.driver(
+    final driver = _requireCore().driver(
       conversationId: id,
       store: LoopStoreAdapter(ref.read(aiConversationStoreProvider)),
       runner: ChatTurnRunner(

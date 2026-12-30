@@ -6,13 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/hilody_bootstrap.dart';
 import 'package:hilody/src/ai/domain/chat_core.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/state/chat_core_provider.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/fonts/data/font_registrar.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/app_harness.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
+import 'chat_harness.dart';
 
 class _Core implements ChatCore {
   @override
@@ -89,5 +92,24 @@ void main() {
       await tester.runAsync(pumpEventQueue);
       await tester.pump(const Duration(milliseconds: 1));
     }
+  });
+
+  test('without an engine no chat is created, deleted or renamed', () async {
+    final t = await ChatHarness.create(
+      overrides: [chatCoreProvider.overrideWithValue(null)],
+    );
+    addTearDown(t.dispose);
+    final kept = await t.store.create(
+      title: 'kept',
+      permission: AiPermission.ask,
+    );
+
+    await expectLater(t.session.newConversation(), throwsStateError);
+    await expectLater(t.session.delete(kept.id), throwsStateError);
+    await expectLater(t.session.rename(kept.id, 'new'), throwsStateError);
+    expect(await t.session.send('hi'), isA<SendFailed>());
+
+    final rows = await t.h.db.select(t.h.db.aiConversations).get();
+    expect([for (final row in rows) (row.id, row.title)], [(kept.id, 'kept')]);
   });
 }
