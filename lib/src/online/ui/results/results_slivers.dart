@@ -134,7 +134,8 @@ List<Widget> kindSlivers(
         sourceName: sourceName,
         onRetry: onRetry,
       ),
-    if (songs && cards.isNotEmpty)
+    // Kept while the first songs load, so the rows do not move down.
+    if (songs && (cards.isNotEmpty || loading))
       SliverToBoxAdapter(
         child: TabPlayBar(
           count: cards.length,
@@ -143,8 +144,8 @@ List<Widget> kindSlivers(
             SearchResults(:final next) => next != null,
             _ => true,
           },
-          onPlay: onPlayAll,
-          onShuffle: onShuffle,
+          onPlay: cards.isEmpty ? null : onPlayAll,
+          onShuffle: cards.isEmpty ? null : onShuffle,
         ),
       ),
     ...cardListSlivers(

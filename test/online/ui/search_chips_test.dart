@@ -10,6 +10,7 @@ import 'package:hilody/src/online/state/search/online_search_controller.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/state/search/page_merge.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
+import 'package:hilody/src/online/ui/source/tab_play_bar.dart';
 import 'package:hilody/src/online/ui/states/results_skeleton.dart';
 import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:hilody/src/online/ui/results/results_chips.dart';
@@ -326,6 +327,38 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets('the songs chip with nothing seen keeps the play bar room', (
+    tester,
+  ) async {
+    final page = await _open(
+      tester,
+      firstResults(
+        const OnlinePage(
+          filters: [
+            PageFilter(title: 'So', input: 'so', kind: OnlineCardKind.track),
+          ],
+          sections: [
+            PageSection(layout: SectionLayout.shelf, cards: [albumCard]),
+          ],
+        ),
+      ),
+    );
+    await _tap(tester, 'Bài hát');
+    final bar = tester.widget<TabPlayBar>(find.byType(TabPlayBar));
+    expect((bar.count, bar.onPlay, bar.onShuffle), (0, null, null));
+    final waiting = tester.getTopLeft(find.byType(KMediaCardSkeletonList)).dy;
+    page.fakes['so']!.emit(
+      firstResults(
+        OnlinePage(
+          sections: [PageSection(layout: SectionLayout.list, cards: songs(3))],
+        ),
+        oneKind: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(OnlineCardRow).first).dy, waiting);
+  });
 
   testWidgets('back on Tất cả nothing changed and nothing runs again', (
     tester,
