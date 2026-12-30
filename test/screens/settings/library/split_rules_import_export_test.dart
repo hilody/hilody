@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,11 +62,8 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(
-      FocusManager.instance.primaryFocus?.context
-          ?.findAncestorWidgetOfExactType<KMenuRowTile>(),
-      isNotNull,
-    );
+    final first = tester.element(find.text('Export to file'));
+    expect(Focus.of(first).hasPrimaryFocus, isTrue);
   });
 
   testWidgets('import Merge updates settings and rescans exactly once', (
