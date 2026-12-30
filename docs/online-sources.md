@@ -260,6 +260,16 @@ tiles, top result, menus).
   plugin). Interim `ScaffoldMessenger` handles Free-locked taps. The filter
   field (six rows or more) sits at the foot of the sheet, above the system bar
   and the keyboard; on a low window the header and chips scroll to make room.
+  On the phone layout ⚙ is only on the row in use, a locked row and a row
+  with a problem. `HoldMenuRow` (`source_hold.dart`) gives a row its menu
+  (hold, right click, Menu key, Shift+F10, screen reader): website, settings,
+  pin with Pro; a cloud row only pins, and a row with no item swallows the hold.
+- **Holding a source (`source_hold.dart`):** on the phone layout the header
+  icon opens the source's `metadata.webPage`, else its plugin page, and a cloud
+  icon the account sheet. The web page is opened through
+  `onlineWebPageProvider`, which the app overrides (`online` cannot import
+  `screens`); a page that plugin already has comes back as it was left. Without
+  a web view (Linux) there is no website item.
 - **Results outside the Online tab:** for one source the Search screen uses
   `ResultsBody(onSearchScreen: true)`: no "Kết quả cho" heading, the owner
   draws the chips, "offline" and "nothing found" name the places instead, and a

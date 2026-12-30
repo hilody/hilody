@@ -28,7 +28,7 @@ Future<SourcesSheetResult> showOnlineSourcesSheet(BuildContext context) async {
     context,
     rowArrows: true,
     focusSheet: true,
-    builder: (_) => const _SheetFrame(),
+    builder: (_) => _SheetFrame(opener: context),
   );
   return result ?? SourcesSheetResult.closed;
 }
@@ -36,13 +36,19 @@ Future<SourcesSheetResult> showOnlineSourcesSheet(BuildContext context) async {
 /// Its own messenger and a transparent scaffold, so a toast is drawn inside
 /// the sheet, above the scrim, not on the page below.
 class _SheetFrame extends StatelessWidget {
-  const _SheetFrame();
+  const _SheetFrame({required this.opener});
+
+  /// The page that opened the sheet: what outlives it opens from there.
+  final BuildContext opener;
 
   @override
   Widget build(BuildContext context) => ScaffoldMessenger(
     child: Scaffold(
       backgroundColor: Colors.transparent,
-      body: KEscForward(from: context, child: const _SheetBody()),
+      body: KEscForward(
+        from: context,
+        child: _SheetBody(opener: opener),
+      ),
     ),
   );
 }
@@ -50,7 +56,9 @@ class _SheetFrame extends StatelessWidget {
 enum _Chip { music, cloud }
 
 class _SheetBody extends ConsumerStatefulWidget {
-  const _SheetBody();
+  const _SheetBody({required this.opener});
+
+  final BuildContext opener;
 
   @override
   ConsumerState<_SheetBody> createState() => _SheetBodyState();
@@ -62,7 +70,11 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
       ? _Chip.cloud
       : _Chip.music;
   final _query = TextEditingController();
-  late final SheetActions _actions = SheetActions(context, ref);
+  late final SheetActions _actions = SheetActions(
+    context,
+    ref,
+    opener: widget.opener,
+  );
 
   /// The filter field appears from this many sources on.
   static const _filterFrom = 6;
@@ -195,6 +207,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
                     isCurrent: false,
                     broken: r.broken,
                     playsMusic: r.playsMusic,
+                    webPage: r.webPage,
                   )
                 : r,
             unlocked: view.unlocked,
@@ -202,6 +215,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
             onPick: () => _actions.pick(r.installId),
             onSettings: () => _actions.openPluginPage(r.installId),
             onPin: () => _actions.togglePin(r.installId),
+            onWeb: (url) => _actions.openWeb(r.installId, url),
           ),
         if (shown.isNotEmpty && !ref.watch(pluginStreamingUnlockedProvider))
           _freeLine(l10n, viewOnly: view.rows.any((r) => !r.playsMusic)),

@@ -40,6 +40,7 @@ class TestSource {
     this.scripts = const ['search', 'stream'],
     this.broken = false,
     this.missingField,
+    this.webPage,
   });
 
   final String id;
@@ -48,6 +49,9 @@ class TestSource {
 
   /// The manifest does not parse.
   final bool broken;
+
+  /// `metadata.webPage`.
+  final String? webPage;
 
   /// A required config field with no value.
   final String? missingField;
@@ -138,23 +142,26 @@ class SheetEnv {
   }
 }
 
+Map<String, Object?> _manifest(TestSource s) {
+  final manifest = streamingManifest(
+    script: {for (final k in s.scripts) k: '$k.js'},
+  );
+  if (s.webPage case final url?) {
+    (manifest['metadata']! as Map<String, Object?>)['webPage'] = url;
+  }
+  return manifest;
+}
+
 Map<String, PluginManifest?> _manifests(List<TestSource> sources) => {
-  for (final s in sources)
-    s.id: s.broken
-        ? null
-        : parseOk(
-            streamingManifest(script: {for (final k in s.scripts) k: '$k.js'}),
-          ),
+  for (final s in sources) s.id: s.broken ? null : parseOk(_manifest(s)),
 };
 
 List<PluginRow> _rowsOf(List<TestSource> sources) => [
   for (final s in sources)
-    pageRow(name: s.name, kind: 'streaming').copyWith(
-      installId: s.id,
-      manifestJson: jsonEncode(
-        streamingManifest(script: {for (final k in s.scripts) k: '$k.js'}),
-      ),
-    ),
+    pageRow(
+      name: s.name,
+      kind: 'streaming',
+    ).copyWith(installId: s.id, manifestJson: jsonEncode(_manifest(s))),
 ];
 
 /// Pumps a page with a button that opens the sheet, over [sources].
