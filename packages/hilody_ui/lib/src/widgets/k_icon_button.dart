@@ -25,6 +25,8 @@ const Set<PointerDeviceKind> kHoldDevices = {
   PointerDeviceKind.touch,
   PointerDeviceKind.stylus,
   PointerDeviceKind.invertedStylus,
+  // Voice Access and other tools send touches without a kind.
+  PointerDeviceKind.unknown,
 };
 
 /// Light icon button: the icon plus its [padding], no disc and no 48 dp box
