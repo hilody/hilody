@@ -20,6 +20,7 @@ import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/skins/skin_services_provider.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/screens/plugins/repos/add_repository_dialog.dart';
 import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
@@ -50,13 +51,10 @@ import 'package:material_ui/material_ui.dart'
 
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
+import '../../../support/suggested_repos.dart';
 import '../../settings/ai/ai_skills_host.dart' show SkillDb;
 import '../../skins/support/skin_store_fixtures.dart' show FakeSkinOps;
 import '../support/plugin_fixtures.dart';
-
-import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
-
-import '../../../support/suggested_repos.dart';
 
 const _repos = [
   RepoView(

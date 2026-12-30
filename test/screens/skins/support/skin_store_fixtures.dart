@@ -21,9 +21,9 @@ import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 import 'package:hilody/src/plugins/domain/skins/catalog_skin_entry.dart';
+import 'package:hilody/src/plugins/domain/skins/seekbar_skin_part.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
-import 'package:hilody/src/plugins/domain/skins/seekbar_skin_part.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
@@ -40,9 +40,9 @@ import 'package:hilody/src/screens/skins/skin_paths.dart';
 import 'package:material_ui/material_ui.dart' show ThemeData;
 
 import '../../../support/memory_settings_store.dart';
+import '../../../support/suggested_repos.dart';
 import '../../plugins/support/plugin_fixtures.dart';
 import '../../settings/support/settings_host.dart';
-import '../../../support/suggested_repos.dart';
 
 String skinInstallIdOf(int n) => 'skin-${n.toRadixString(16).padLeft(32, '0')}';
 

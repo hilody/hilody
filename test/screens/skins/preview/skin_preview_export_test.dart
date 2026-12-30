@@ -42,8 +42,8 @@ import 'package:material_ui/material_ui.dart'
         Widget;
 
 import '../../../support/async_settle.dart';
-import '../support/skin_store_fixtures.dart';
 import '../../../support/suggested_repos.dart';
+import '../support/skin_store_fixtures.dart';
 
 const _hilodyRepo = RepoView(
   id: 1,

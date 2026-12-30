@@ -5,23 +5,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/skills/store_skill.dart';
 import 'package:hilody/src/ai/state/store_skill_ops.dart';
 import 'package:hilody/src/ai/state/store_skill_providers.dart';
+import 'package:hilody/src/plugins/domain/catalog/suggested_repo.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/state/store_filter.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
-import 'package:hilody/src/plugins/domain/catalog/suggested_repo.dart';
 import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
-import 'package:hilody/src/screens/skills/store/skill_store_page.dart';
 import 'package:hilody/src/screens/skills/page/skill_page.dart';
 import 'package:hilody/src/screens/skills/skill_paths.dart';
+import 'package:hilody/src/screens/skills/store/skill_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/icon_button_finders.dart';
+import '../../support/suggested_repos.dart';
 import '../plugins/support/plugin_fixtures.dart' show FakeStoreOps;
 import '../settings/ai/ai_skills_host.dart' show loadAppFont;
 import '../settings/support/settings_host.dart';
 import 'skill_page_host.dart';
-import '../../support/suggested_repos.dart';
 
 StoreSkillItem _item(
   String name, {

@@ -14,8 +14,8 @@ import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
 
 import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
-import 'support/skin_store_fixtures.dart';
 import '../../support/suggested_repos.dart';
+import 'support/skin_store_fixtures.dart';
 
 const _shotsDir = String.fromEnvironment('SKIN_SHOTS_DIR');
 

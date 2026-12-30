@@ -18,9 +18,9 @@ import 'package:material_ui/material_ui.dart'
     show CustomScrollView, RefreshIndicator, RefreshProgressIndicator;
 
 import '../../../support/icon_button_finders.dart';
+import '../../../support/suggested_repos.dart';
 import '../support/plugin_fixtures.dart';
 import '../support/run_fixtures.dart';
-import '../../../support/suggested_repos.dart';
 
 const _wide = Size(1400, 1000);
 
