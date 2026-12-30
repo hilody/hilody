@@ -896,6 +896,27 @@ void main() {
     expect(ids, ['top', 's0', 's1', 's2', 's3', 's4']);
   });
 
+  testWidgets('another query starts at Tất cả after the line was scrolled', (
+    tester,
+  ) async {
+    final h = await pumpOnline(
+      tester,
+      location: resultsLocation,
+      overrides: resultsOverrides(FakePlay()),
+    );
+    (h.container.read(
+      onlineSourceSearchProvider(searchKey).notifier,
+    ) as FakeSearch).emit(_ownView());
+    await tester.pumpAndSettle();
+    final start = tester.getTopLeft(_chip('Tất cả')).dx;
+    await tester.drag(_chip('Playlist'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(_chip('Tất cả')).dx, lessThan(start));
+    unawaited(h.router.replace(OnlineLocations.results(sourceId, 'dua lipa')));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(_chip('Tất cả')).dx, start);
+  });
+
   testWidgets('another query starts on Tất cả', (tester) async {
     final semantics = tester.ensureSemantics();
     // No shared fake: every query gets its own loading controller.

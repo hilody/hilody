@@ -71,7 +71,11 @@ class _ResultsChipsState extends State<ResultsChips> {
   @override
   void didUpdateWidget(ResultsChips old) {
     super.didUpdateWidget(old);
-    if (old.chip != widget.chip) _reveal();
+    // Another search starts at the chosen chip, wherever the line was scrolled.
+    if (old.chip != widget.chip ||
+        (old.results != null && widget.results == null)) {
+      _reveal();
+    }
   }
 
   /// Centres the chosen chip by moving only this row, never an ancestor.
