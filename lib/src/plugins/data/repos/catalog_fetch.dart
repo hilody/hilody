@@ -1,3 +1,5 @@
+import 'package:logging/logging.dart';
+
 import '../../../foundation/result.dart';
 import '../../domain/catalog/catalog.dart';
 import '../../domain/catalog/catalog_parser.dart';
@@ -8,6 +10,8 @@ import '../../domain/net/fetch_failure.dart';
 import '../../domain/net/net_policy.dart';
 import '../net/fetcher.dart';
 import 'catalog_codec.dart';
+
+final _log = Logger('plugin_repos');
 
 /// A catalog fetched and parsed, in the form the repository row stores.
 class FetchedCatalog {
@@ -79,6 +83,11 @@ Result<FetchedCatalog, CatalogFetchError> _finishFetch(
   Catalog parsed,
   AddressKind kind,
 ) {
+  // Dropped entries are not stored, so the log is the only trace of them (a
+  // reserved host name such as `*.example` is one way to get here).
+  if (parsed.dropped > 0) {
+    _log.warning('Catalog: ${parsed.dropped} invalid entries left out');
+  }
   final encoded = encodeCatalogChecked(parsed);
   final droppedByCodec =
       encoded.skinsDroppedReason == CatalogSkinsDropReason.encodedTooLarge &&

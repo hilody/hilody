@@ -251,7 +251,7 @@ jobs:
       - name: Build the bundle
         run: |
           touch "$RUNNER_TEMP/build-start"
-          flutter build linux --release
+          flutter build linux --release --dart-define-from-file=tool/build_config.json
 
       - *count-crates
 

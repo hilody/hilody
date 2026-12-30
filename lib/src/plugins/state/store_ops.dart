@@ -11,6 +11,7 @@ import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
 import 'store_items_provider.dart';
 import 'store_view_models.dart';
+import 'suggested_repos_provider.dart';
 
 final _log = Logger('plugin_store_ops');
 
@@ -21,7 +22,8 @@ abstract interface class StoreOps {
   /// stale, and retries the plugins whose package was missing. Never throws.
   Future<void> onOpen();
 
-  /// Refreshes every repository. Never throws.
+  /// Refreshes every repository, and loads the suggested ones again. Never
+  /// throws.
   Future<List<RepoRefreshResult>> refreshAll();
 
   /// Refreshes one repository; null when it is gone. Never throws.
@@ -57,8 +59,10 @@ class _ServiceStoreOps implements StoreOps {
   }
 
   @override
-  Future<List<RepoRefreshResult>> refreshAll() =>
-      _ref.read(pluginServicesProvider).refresher.refreshAll();
+  Future<List<RepoRefreshResult>> refreshAll() {
+    _ref.invalidate(suggestedReposProvider);
+    return _ref.read(pluginServicesProvider).refresher.refreshAll();
+  }
 
   @override
   Future<RepoRefreshResult?> refresh(int repoId) =>

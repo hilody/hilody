@@ -79,8 +79,8 @@ HTTPS fixtures (`integration_test/support/online_refresh_*`).
 Skin selfchecks (`skin_store_selfcheck_test.dart`,
 `seek_skin_random_selfcheck_test.dart`, `seek_lottie_selfcheck_test.dart`,
 `seek_skin_settings_selfcheck_test.dart`) read fixture skin zips from
-`test/plugins/fixtures/skins/zips/` (built in `hilody-skins` with
-`python3 tools/build.py`):
+`test/plugins/fixtures/skins/zips/` (built in the `skins/` folder of
+`hilody-plugins` with `python3 tools/build.py`):
 
 - **Linux:** pass `SKIN_ZIPS=<path/to/test/plugins/fixtures/skins/zips>` in the
   environment (or run from repo root where that relative folder exists). Pass
@@ -118,7 +118,7 @@ ART=$(../.claude/scripts/it-prepare.sh <ref> android <test_file.dart>)
   otherwise) so the empty Repositories suggestion row is always exercised.
   Offline mode is enabled by `SKIN_OFFLINE=1` (Linux) or the Android-readable
   `skinzips/OFFLINE` marker file, and skips the network add of
-  `hilodySkinsRepoUrl` while exercising pushed-zip installation and the local
+  the suggested skins repository while exercising pushed-zip installation and the local
   loopback update repository.
 - **Phone sound rule (outside 20:00–24:00 local time):**
   `seek_skin_random_selfcheck_test.dart` and `seek_lottie_selfcheck_test.dart`

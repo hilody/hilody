@@ -4,69 +4,51 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../platform/state/platform_providers.dart';
 import '../data/repos/suggested_repo_list.dart';
+import '../domain/catalog/repo_url.dart';
 import '../domain/catalog/suggested_repo.dart';
 import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
-import 'skins/skin_ops.dart';
 import 'store_ops.dart';
 
-/// Where the list lives. Every installed app reads this address.
-const String suggestedReposUrl =
-    'https://raw.githubusercontent.com/hilody/hilody-plugins/main/suggested-repos.json';
+/// Where the list lives, set by the build (`tool/build_config.json`). Null
+/// without a usable `https` address: nothing is suggested and nothing is asked
+/// of the network.
+final suggestedReposUrlProvider = Provider<Uri?>(
+  (ref) => suggestedReposAddress(
+    const String.fromEnvironment('HILODY_SUGGESTED_REPOS'),
+  ),
+);
 
-/// Shown until a list was loaded once. The same entries as in the file.
-const List<SuggestedRepo> builtInSuggestedRepos = [
-  SuggestedRepo(
-    name: 'Hilody skin',
-    url: hilodySkinsRepoUrl,
-    kinds: {SuggestedRepoKind.skin},
-    description: {
-      'vi': 'Kiểu thanh tua do Hilody làm.',
-      'en': 'Seek bar styles made by Hilody.',
-    },
-    coveredBy: {
-      'https://raw.githubusercontent.com/hilody/hilody-skins/refs/heads/main/skins.json',
-    },
-  ),
-  SuggestedRepo(
-    name: 'Hilody Plugins',
-    url: 'https://raw.githubusercontent.com/hilody/hilody-plugins/main/plugins-basic.json',
-    kinds: {SuggestedRepoKind.plugin},
-    description: {
-      'vi': 'Lời bài hát, dịch, thông tin bài và AI.',
-      'en': 'Lyrics, translation, song info and AI.',
-    },
-    coveredBy: {
-      'https://raw.githubusercontent.com/hilody/hilody-plugins/main/plugins.json',
-      'https://raw.githubusercontent.com/hilody/hilody-plugins/refs/heads/main/plugins-basic.json',
-      'https://raw.githubusercontent.com/hilody/hilody-plugins/refs/heads/main/plugins.json',
-    },
-  ),
-  SuggestedRepo(
-    name: 'Hilody skill',
-    url: 'https://raw.githubusercontent.com/hilody/hilody-plugins/main/skills.json',
-    kinds: {SuggestedRepoKind.skill},
-    description: {
-      'vi': 'Lời dặn dùng lại cho Trò chuyện AI, do Hilody làm.',
-      'en': 'Reusable instructions for AI chat, made by Hilody.',
-    },
-  ),
-];
+Uri? suggestedReposAddress(String value) {
+  final url = canonicalRepoUrl(value);
+  return url == null || !url.startsWith('https://') ? null : Uri.parse(url);
+}
 
-/// The list as it is known now: the kept copy or the built-in entries at once,
-/// then the one from the network. Loaded again when a page that shows it opens.
+/// What was last shown, for a reload that can read neither the kept copy nor
+/// the network.
+final _shownReposProvider = Provider((ref) => <Uri, List<SuggestedRepo>>{});
+
+/// The list as it is known now: the kept copy at once, then the one from the
+/// network. Loaded again when a page that shows it opens, and by a refresh.
 final suggestedReposProvider = StreamProvider.autoDispose<List<SuggestedRepo>>((
   ref,
 ) async* {
+  final url = ref.watch(suggestedReposUrlProvider);
+  if (url == null) {
+    yield const [];
+    return;
+  }
   final list = SuggestedRepoList(
     fetcher: ref.read(pluginFetcherProvider),
     cache: File(
       '${ref.read(appPathsProvider).cacheDir.path}/suggested-repos.json',
     ),
   );
-  yield await list.cached() ?? builtInSuggestedRepos;
-  final fresh = await list.fetch(Uri.parse(suggestedReposUrl));
-  if (fresh != null) yield fresh;
+  final shown = ref.read(_shownReposProvider);
+  final known = await list.cached() ?? shown[url] ?? const [];
+  yield shown[url] = known;
+  final fresh = await list.fetch(url);
+  if (fresh != null) yield shown[url] = fresh;
 });
 
 /// The suggestions left to show: not added, and nothing that already holds

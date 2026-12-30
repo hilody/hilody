@@ -8,12 +8,14 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/plugins/data/install/held_packages.dart';
-import 'package:hilody/src/plugins/data/install/held_token_store.dart';
 import 'package:hilody/src/plugins/data/install/held_source_mapping.dart';
+import 'package:hilody/src/plugins/data/install/held_token_store.dart';
 import 'package:hilody/src/plugins/data/install/package_sources.dart';
+import 'package:hilody/src/plugins/data/install/update_downloads.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_cache.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
 import 'package:hilody/src/plugins/data/repos/repo_address_guard.dart';
+import 'package:hilody/src/plugins/data/repos/repo_refresher.dart';
 import 'package:hilody/src/plugins/data/store/plugin_repo_rows.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
@@ -27,6 +29,7 @@ import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
 import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import '../../support/fake_document_picker.dart';
 import '../domain/plugin_test_support.dart';
 import '../fixtures/catalog_support.dart';
@@ -82,6 +85,7 @@ void main() {
         catalogs: catalogs,
         tokens: tokens,
         scriptTimeout: scriptTimeout,
+        retryGate: RetryGate(clock: () => now.millisecondsSinceEpoch),
         refreshRepo: (id) => refreshHook!(id),
       );
 
@@ -356,6 +360,102 @@ void main() {
         CatalogMismatch.sha256,
         CatalogMismatch.size,
       ]);
+    });
+
+    /// Makes a refresh store an entry that matches the zip.
+    void refreshBringsMatchingEntry(List<int> refreshed) {
+      refreshHook = (repoId) async {
+        refreshed.add(repoId);
+        final fresh = okCatalog(
+          catalogJson([
+            entryJson({
+              'hosts': ['music.example.com'],
+              'path': _zipUrl,
+            }),
+          ]),
+        );
+        await repoRows.saveCatalog(
+          repoId,
+          name: 'Kho',
+          catalogJson: encodeCatalog(fresh),
+          addressKind: AddressKind.public,
+          now: 2,
+        );
+        return null;
+      };
+    }
+
+    test('a package that differs is tried once from a fresh list', () async {
+      final id = await addRepo(over: {'version': 4});
+      final refreshed = <int>[];
+      refreshBringsMatchingEntry(refreshed);
+      final result = await ok(held.prepareFromRepo(id, 'netease'));
+      expect(result.review, isA<InstallReview>());
+      expect(refreshed, [id]);
+      expect(fetcher.calls, hasLength(2));
+    });
+
+    test('a package that still differs is shown after one retry', () async {
+      final id = await addRepo(over: {'version': 4});
+      var refreshed = 0;
+      refreshHook = (_) async => refreshed++;
+      final result = await ok(held.prepareFromRepo(id, 'netease'));
+      expect(problemsOf(result).single, isA<CatalogDiffers>());
+      expect(refreshed, 1);
+      expect(fetcher.calls, hasLength(2));
+      expect(held.peek(result.token), isNotNull);
+    });
+
+    test('one retry per repository in five minutes', () async {
+      final id = await addRepo(over: {'version': 4});
+      final (_, other) = await repoRows.add(
+        url: 'https://other.example.com/plugins.json',
+        name: 'Other',
+        catalogJson: (await repoRows.byId(id))!.catalogJson!,
+        addressKind: AddressKind.public,
+        now: 1,
+      );
+      final refreshed = <int>[];
+      refreshHook = (repoId) async => refreshed.add(repoId);
+
+      await ok(held.prepareFromRepo(id, 'netease'));
+      final second = await ok(held.prepareFromRepo(id, 'netease'));
+      expect(refreshed, [id]);
+      expect(problemsOf(second).single, isA<CatalogDiffers>());
+      expect(held.peek(second.token), isNotNull);
+      await ok(held.prepareFromRepo(other!, 'netease'));
+      expect(refreshed, [id, other]);
+
+      now = now.add(retryRefreshInterval);
+      await ok(held.prepareFromRepo(id, 'netease'));
+      expect(refreshed, [id, other, id]);
+    });
+
+    test('the retry shows as a download and can be cancelled', () async {
+      final id = await addRepo(over: {'version': 4});
+      final gate = Completer<void>();
+      var asked = false;
+      refreshHook = (_) {
+        asked = true;
+        return gate.future;
+      };
+      final downloads = UpdateDownloads();
+      addTearDown(downloads.dispose);
+      late PrepareOperation op;
+      final run = downloads.track<bool>('p', (cancel) async {
+        op = held.prepareFromRepo(id, 'netease');
+        cancel.listen(op.cancel);
+        await downloads.follow('p', op.progress, op.result);
+        return false;
+      }, cancelled: true);
+      await until(() => asked);
+      await pumpEventQueue();
+      expect(downloads.running['p']!.canCancel, isTrue);
+      downloads.cancel('p');
+      expect(await run, isTrue);
+      gate.complete();
+      expect(await refused(op), isA<PrepareCancelled>());
+      expect(fetcher.calls, hasLength(1));
     });
 
     test(

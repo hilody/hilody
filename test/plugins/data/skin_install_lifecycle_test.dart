@@ -4,11 +4,17 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/data/install/held_token_store.dart';
 import 'package:hilody/src/plugins/data/install/package_sources.dart';
 import 'package:hilody/src/plugins/data/install/remover.dart';
@@ -40,11 +46,16 @@ import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_parts.dart';
-import 'package:hilody/src/plugins/state/skins/installed_skin_seek_source.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_seek_source.dart';
+import 'package:hilody/src/plugins/state/skins/skin_services_provider.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import '../../support/fake_document_picker.dart';
+import '../../support/memory_settings_store.dart';
+import '../../support/test_app_paths.dart';
 import '../fixtures/image_bytes.dart';
 import '../fixtures/lyrics_parts.dart';
 import '../fixtures/zip_builders.dart';
@@ -327,6 +338,106 @@ void main() {
   });
 
   group('install, update, repair, remove, file, Free limit', () {
+    test('a package that differs is tried once from a fresh list', () async {
+      final zip = _skinZip(id: 'neon', version: 1, thumbPng: _realPng1x1);
+      final repoId = await saveRepo([
+        skinEntry(id: 'neon', version: 2, zip: zip),
+      ]);
+      var refreshed = 0;
+      final retrying = SkinHeldPackages(
+        sources: PackageSources(fetcher: fetcher, guard: guard, picker: picker),
+        decoder: decoder,
+        rows: rows,
+        repoRows: repoRows,
+        catalogs: catalogs,
+        tokens: tokens,
+        reader: (b) async => readSkinPackage(b),
+        refreshRepo: (_) async {
+          refreshed++;
+          await saveRepo([skinEntry(id: 'neon', version: 1, zip: zip)]);
+          return null;
+        },
+      );
+
+      final result = await retrying.prepareFromRepo(repoId, 'neon').result;
+
+      expect((result as Ok<HeldSkinPackage, dynamic>).value.problems, isEmpty);
+      expect(refreshed, 1);
+      // Only the second package stays held: the first token is dropped.
+      expect(tokens.length, 1);
+    });
+
+    test(
+      'the services give the skin installs the repository refresh',
+      () async {
+        // An address literal: the guard then needs no real DNS lookup.
+        const listUrl = 'https://93.184.216.34/skins.json';
+        final zip = _skinZip(id: 'neon', version: 1, thumbPng: _realPng1x1);
+        final repoId = await saveRepo([
+          skinEntry(id: 'neon', version: 2, zip: zip),
+        ], url: listUrl);
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            appPathsProvider.overrideWithValue(TestAppPaths.under(dir)),
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+            pluginFetcherProvider.overrideWithValue(fetcher),
+          ],
+        );
+        addTearDown(container.dispose);
+        final services = container.read(skinServicesProvider);
+        await services.queue.startup;
+        List<String> asked() => [for (final c in fetcher.calls) '${c.uri}'];
+        const zipUrl = 'https://skins.example.com/dist/neon-v2.zip';
+
+        await services.held.prepareFromRepo(repoId, 'neon').result;
+        expect(asked(), [zipUrl, listUrl, zipUrl]);
+        // The list cannot be loaded here, so it stays; not asked for again.
+        await services.held.prepareFromRepo(repoId, 'neon').result;
+        expect(asked(), [zipUrl, listUrl, zipUrl, zipUrl]);
+      },
+    );
+
+    test('the retry shows as a download and can be cancelled', () async {
+      final zip = _skinZip(id: 'neon', version: 1, thumbPng: _realPng1x1);
+      final repoId = await saveRepo([
+        skinEntry(id: 'neon', version: 2, zip: zip),
+      ]);
+      final gate = Completer<void>();
+      var asked = false;
+      final retrying = SkinHeldPackages(
+        sources: PackageSources(fetcher: fetcher, guard: guard, picker: picker),
+        decoder: decoder,
+        rows: rows,
+        repoRows: repoRows,
+        catalogs: catalogs,
+        tokens: tokens,
+        reader: (b) async => readSkinPackage(b),
+        refreshRepo: (_) {
+          asked = true;
+          return gate.future;
+        },
+      );
+      late SkinPrepareOperation op;
+      final run = downloads.track<bool>('s', (cancel) async {
+        op = retrying.prepareFromRepo(repoId, 'neon');
+        cancel.listen(op.cancel.cancel);
+        await downloads.follow('s', op.progress, op.result);
+        return false;
+      }, cancelled: true);
+      await until(() => asked);
+      await pumpEventQueue();
+      expect(downloads.running['s']!.canCancel, isTrue);
+      downloads.cancel('s');
+      expect(await run, isTrue);
+      gate.complete();
+      expect(
+        ((await op.result) as Err<HeldSkinPackage, PrepareFailure>).error,
+        isA<PrepareCancelled>(),
+      );
+    });
+
     test('installs from repo, updates on newer version, repairs on matching sha, refuses older or mismatched sha', () async {
       final v1 = _skinZip(id: 'neon', version: 1, thumbPng: _realPng1x1);
       final v1Alt = _skinZip(

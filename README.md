@@ -38,7 +38,7 @@ builds require `ANDROID_HOME` (the flake defaults it to `~/Android/Sdk`).
 ## Commands
 
 ```bash
-flutter run -d linux                           # or: -d <adb serial>
+flutter run -d linux --dart-define-from-file=tool/build_config.json   # or: -d <adb serial>
 tool/check                                     # static checks + app tests + package tests
 tool/check --rust                              # adds Rust fmt, unsafe grep, audit, deny, test, clippy
 flutter test test/path/to/file_test.dart       # targeted unit/widget tests
@@ -62,6 +62,10 @@ Run `tool/check` (or `tool/check --rust` when touching `rust/` or
 and the gate tests. See [docs/ci-and-builds.md](docs/ci-and-builds.md) for CI
 jobs and release builds.
 
+`tool/build_config.json` holds the build-time values (the address of the
+suggested repositories). `tool/build_apk.sh`, `tool/integration_test.sh` and CI
+pass it; a build without it suggests nothing.
+
 ## Running isolated (Linux)
 
 App files live under `<XDG data/config/cache home>/hilody/` (database
@@ -71,7 +75,7 @@ variables:
 ```bash
 R=/tmp/hilody-dev
 XDG_CONFIG_HOME=$R/config XDG_DATA_HOME=$R/data XDG_CACHE_HOME=$R/cache \
-  flutter run -d linux
+  flutter run -d linux --dart-define-from-file=tool/build_config.json
 ```
 
 ## iOS

@@ -71,7 +71,7 @@ jobs:
         id: build
         run: |
           log=$RUNNER_TEMP/build.log
-          if ! flutter build ios --release --no-codesign --verbose > "$log" 2>&1; then
+          if ! flutter build ios --release --no-codesign --verbose --dart-define-from-file=tool/build_config.json > "$log" 2>&1; then
             grep -nE '(^|[^a-z_])error(\[E[0-9]+\])?: |SEVERE|panicked|Undefined symbols|\*\* BUILD FAILED' "$log" | cut -c1-600 | head -60 || true
             echo "::error::the build failed; the whole output is in the ios-build-log artifact"
             exit 1
