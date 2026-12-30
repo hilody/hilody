@@ -35,6 +35,7 @@ class SongLookupModel extends ChangeNotifier {
   final sources = <String, SongSource>{};
 
   final _added = <String>{};
+  final _retrying = <String>{};
   Timer? _timer;
   var _late = false;
   String? _filter;
@@ -65,10 +66,20 @@ class SongLookupModel extends ChangeNotifier {
 
   bool get anyPending => states.keys.any(pending);
 
+  /// Whether [id] is being asked again after it gave no answer.
+  bool retrying(String id) => _retrying.contains(id);
+
+  /// Asks [id] again; its line stays where it is until it answers.
+  void retry(String id) {
+    _retrying.add(id);
+    round.ask(id);
+  }
+
   List<SongRow> get rows =>
       _filter == null ? results.rows : results.of(_filter!);
 
   void _answered() {
+    _retrying.removeWhere((id) => !pending(id));
     final fresh = {
       for (final MapEntry(key: id, value: state) in states.entries)
         if (state case SongSourceDone(

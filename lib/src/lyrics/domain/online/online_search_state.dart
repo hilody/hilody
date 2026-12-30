@@ -14,6 +14,7 @@ class SourceSearch {
     this.matches = const [],
     this.failure,
     this.until,
+    this.retrying = false,
   });
 
   static const loading = SourceSearch(SourceSearchPhase.loading);
@@ -24,6 +25,17 @@ class SourceSearch {
 
   /// End of the pause for [SourceSearchPhase.paused].
   final DateTime? until;
+
+  /// The source is being asked again; the rest still says how it stood.
+  final bool retrying;
+
+  SourceSearch asRetrying() => SourceSearch(
+    phase,
+    matches: matches,
+    failure: failure,
+    until: until,
+    retrying: true,
+  );
 }
 
 /// The fetch of one result's lyrics (a result the search answered without
@@ -54,9 +66,6 @@ class OnlineSearchState {
   final Map<String, SourceSearch> bySource;
 
   final Map<ResultRef, BodyFetch> bodyFetches;
-
-  bool get searching =>
-      bySource.values.any((s) => s.phase == SourceSearchPhase.loading);
 
   OnlineSearchState copyWith({
     String? text,

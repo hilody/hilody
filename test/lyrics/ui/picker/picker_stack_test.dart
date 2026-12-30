@@ -56,7 +56,7 @@ void main() {
       final pickerWidth = tester.getRect(sheets.first).width;
 
       // Tap result -> Xem trước opens stacked over Chọn lời.
-      await tester.tap(find.text('Song a'));
+      await tester.tap(find.textContaining('Song a'));
       await tester.pumpAndSettle();
       expect(find.byType(PickerPreviewPage), findsOneWidget);
       expect(sheets, findsNWidgets(2));
@@ -79,7 +79,7 @@ void main() {
       expect(tester.getRect(sheets.at(0)).width, closeTo(pickerWidth, 0.5));
 
       // Reopen Xem trước, Back returns to list.
-      await tester.tap(find.text('Song a'));
+      await tester.tap(find.textContaining('Song a'));
       await tester.pumpAndSettle();
       expect(sheets, findsNWidgets(2));
       await tester.binding.handlePopRoute();
@@ -87,7 +87,7 @@ void main() {
       expect(sheets, findsOneWidget);
 
       // Reopen Xem trước, tap "Use these lyrics" -> closes both and resolves once.
-      await tester.tap(find.text('Song a'));
+      await tester.tap(find.textContaining('Song a'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(KModalButton, 'Use these lyrics'));
       await tester.pumpAndSettle();

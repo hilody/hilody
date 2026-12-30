@@ -78,7 +78,7 @@ void main() {
       'timestamps, footer', (tester) async {
     final handle = tester.ensureSemantics();
     await _open(tester);
-    await tester.tap(find.text('Song a'));
+    await tester.tap(find.textContaining('Song a'));
     await tester.pumpAndSettle();
     expect(find.byType(PickerPreviewPage), findsOneWidget);
     expect(find.text('Preview'), findsOneWidget);
@@ -97,7 +97,7 @@ void main() {
   testWidgets('plain lyrics: a note instead of timestamps, the difference '
       'shows on the source line', (tester) async {
     await _open(tester);
-    await tester.tap(find.text('Song b'));
+    await tester.tap(find.textContaining('Song b'));
     await tester.pumpAndSettle();
     expect(find.text('Plain lyrics, no timestamps'), findsOneWidget);
     expect(find.text('Plain one'), findsOneWidget);
@@ -110,7 +110,7 @@ void main() {
     tester,
   ) async {
     final picker = await _open(tester);
-    await tester.tap(find.text('Song a'));
+    await tester.tap(find.textContaining('Song a'));
     await tester.pumpAndSettle();
     await _back(tester);
     expect(find.byType(PickerPreviewPage), findsNothing);
@@ -123,7 +123,7 @@ void main() {
 
   testWidgets('← of the preview goes back to the list', (tester) async {
     await _open(tester);
-    await tester.tap(find.text('Song a'));
+    await tester.tap(find.textContaining('Song a'));
     await tester.pumpAndSettle();
     await tester.tap(
       find.byWidgetPredicate(
@@ -165,7 +165,7 @@ void main() {
   testWidgets('Use these lyrics in the preview closes both pages and keeps '
       'the result', (tester) async {
     final picker = await _open(tester);
-    await tester.tap(find.text('Song b'));
+    await tester.tap(find.textContaining('Song b'));
     await tester.pumpAndSettle();
     await tester.tap(_use());
     await tester.pumpAndSettle();
@@ -187,7 +187,7 @@ void main() {
       ..fetchGates['two'] = Completer<void>();
     await _open(tester, script: script);
     expect(script.fetched, isEmpty);
-    await tester.tap(find.text('Song two'));
+    await tester.tap(find.textContaining('Song two'));
     // Not pumpAndSettle: the loading spinner never settles.
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -210,7 +210,7 @@ void main() {
         'lrclib': results([candidate('lrclib', 'two', body: null)]),
       };
     await _open(tester, script: script);
-    await tester.tap(find.text('Song two'));
+    await tester.tap(find.textContaining('Song two'));
     await tester.pumpAndSettle();
     expect(
       find.text('Could not load the lyrics of this result'),
@@ -230,7 +230,7 @@ void main() {
       )!;
       final results = <Object?>[];
       route.popped.then(results.add);
-      await tester.tap(find.text('Song b'));
+      await tester.tap(find.textContaining('Song b'));
       await tester.pumpAndSettle();
       picker.play(2);
       await tester.pumpAndSettle();
@@ -252,7 +252,7 @@ void main() {
       tester,
     ) async {
       final picker = await _open(tester);
-      await tester.tap(find.text('Song b'));
+      await tester.tap(find.textContaining('Song b'));
       await tester.pumpAndSettle();
       picker.play(2);
       await tester.pumpAndSettle();
@@ -295,7 +295,7 @@ void main() {
   testWidgets('following the playing song closes the picker over the open '
       'preview too', (tester) async {
     final picker = await _open(tester);
-    await tester.tap(find.text('Song a'));
+    await tester.tap(find.textContaining('Song a'));
     await tester.pumpAndSettle();
     picker.play(2);
     await tester.pumpAndSettle();
@@ -386,14 +386,16 @@ void main() {
     expect(position.pixels, greaterThan(0), reason: 'drag from the field');
 
     for (var i = 0; i < 60; i++) {
-      if (find.text('Song r19').hitTestable().evaluate().isNotEmpty) break;
+      if (find.textContaining('Song r19').hitTestable().evaluate().isNotEmpty) {
+        break;
+      }
       await tester.dragFrom(
         Offset(window.center.dx, window.bottom - 4),
         Offset(0, -(window.height - 8)),
       );
       await tester.pumpAndSettle();
     }
-    expect(find.text('Song r19').hitTestable(), findsOneWidget);
+    expect(find.textContaining('Song r19').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

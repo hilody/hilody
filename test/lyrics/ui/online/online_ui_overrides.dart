@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:hilody/src/database/tables.dart' show PluginRow;
 import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
@@ -61,12 +61,14 @@ OnlinePick keptPick({
 
 /// The plugin state the lyrics UI reads, driven by the test: the installed
 /// lyrics plugins (a plugin not in [sources] counts as removed), the kept
-/// copy of the track, and plugin icons by install id.
+/// copy of the track, and plugin icons by install id. [installed] replaces
+/// [sources] for a test that changes them while the screen is open.
 List<Override> onlineUiOverrides({
   List<LyricsSource> sources = const [],
   bool loaded = true,
   OnlinePick? pin,
   Map<String, Uint8List> icons = const {},
+  ProviderListenable<List<LyricsSource>>? installed,
 }) => [
   // "Removed" is decided from the installed list alone.
   installedPluginsProvider.overrideWith(
@@ -75,7 +77,9 @@ List<Override> onlineUiOverrides({
         : const Stream<List<PluginRow>>.empty(),
   ),
   lyricsSourcesLoadedProvider.overrideWithValue(loaded),
-  lyricsSourcesProvider.overrideWithValue(sources),
+  installed == null
+      ? lyricsSourcesProvider.overrideWithValue(sources)
+      : lyricsSourcesProvider.overrideWith((ref) => ref.watch(installed)),
   streamingLyricsSourcesProvider.overrideWithValue(const {}),
   lyricsPinProvider.overrideWith((ref, id) => Stream.value(pin)),
   pluginIconProvider.overrideWith((ref, id) async => icons[id]),

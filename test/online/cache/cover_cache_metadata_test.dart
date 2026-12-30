@@ -18,7 +18,11 @@ void main() {
       'meta',
     ),
   }) => rig.rows.transaction(() async {
-    final json = kind == 'lyrics' ? validManifest() : metadataManifest();
+    final json = switch (kind) {
+      'lyrics' => validManifest(),
+      'translate' => translateManifest(),
+      _ => metadataManifest(),
+    };
     final package = packageOf(json, {
       for (final f in (json['script']! as Map).values)
         'src/$f': 'function execute(i) { return i; }',
@@ -118,9 +122,23 @@ void main() {
     expect(rig.importer.calls, 1);
   });
 
-  test('a lyrics plugin has no covers', () async {
+  test('a lyrics plugin cover is cached until the plugin is removed', () async {
     serve();
     final row = await installKind('lyrics');
+    final cache = rig.start();
+    expect(await rig.fetch(refOf(row)), isA<RemoteCoverFiles>());
+    expect(rig.onDisk()[groupOf(row)], hasLength(2));
+
+    final purged = cache.changes.firstWhere((c) => c is CoverPurged);
+    await rig.rows.remove(row.installId);
+    await purged;
+    await cache.whenIdle();
+    expect(rig.onDisk(), isNot(contains(groupOf(row))));
+  });
+
+  test('a translate plugin has no covers', () async {
+    serve();
+    final row = await installKind('translate');
     final cache = rig.start();
     expect(await rig.fetch(refOf(row)), isA<RemoteCoverNone>());
     expect(cache.groupOf(row.installId), '');

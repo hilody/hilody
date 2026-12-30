@@ -4,6 +4,7 @@ import '../../../media/domain/track_id.dart';
 import '../../domain/online/lyrics_match.dart';
 import '../../domain/online/lyrics_source.dart';
 import '../../domain/online/online_search_state.dart';
+import '../../domain/online/picker_order.dart';
 import '../../state/online/lyrics_sources_provider.dart';
 import '../../state/online/online_search_provider.dart';
 import '../../state/track_lyrics_providers.dart';
@@ -17,12 +18,16 @@ class PickerGroup {
   final SourceSearch part;
 }
 
+/// One result of the list, with where it stands and the source that gave it.
+typedef PickerEntry = ({PickerRow row, PickerGroup group, LyricsMatch match});
+
 /// Everything the picker draws, from the search, the sources and the song.
 class PickerView {
   const PickerView({
     required this.waiting,
     required this.text,
     required this.groups,
+    required this.rows,
     required this.sourceCount,
     required this.songDuration,
     required this.filter,
@@ -36,6 +41,9 @@ class PickerView {
 
   /// Every source that was asked, in the order asked.
   final List<PickerGroup> groups;
+
+  /// The results the filter lets through, in the order shown.
+  final List<PickerEntry> rows;
 
   /// Installed lyrics sources.
   final int sourceCount;
@@ -52,31 +60,13 @@ class PickerView {
             if (g.source.id == filter) g,
         ];
 
-  bool get searching =>
-      groups.any((g) => g.part.phase == SourceSearchPhase.loading);
-
-  /// The group and match of [ref] among the visible results, or null.
-  ({PickerGroup group, LyricsMatch match})? find(ResultRef? ref) {
-    if (ref == null) return null;
-    for (final g in visible) {
-      if (g.part.phase != SourceSearchPhase.results) continue;
-      for (final m in g.part.matches) {
-        if (m.candidate.ref == ref) return (group: g, match: m);
-      }
-    }
-    return null;
-  }
+  /// The visible result [ref], or null.
+  PickerEntry? find(ResultRef? ref) => ref == null
+      ? null
+      : rows.where((r) => r.match.candidate.ref == ref).firstOrNull;
 
   /// The first visible result: what the desktop list starts on.
-  ({PickerGroup group, LyricsMatch match})? get first {
-    for (final g in visible) {
-      if (g.part.phase == SourceSearchPhase.results &&
-          g.part.matches.isNotEmpty) {
-        return (group: g, match: g.part.matches.first);
-      }
-    }
-    return null;
-  }
+  PickerEntry? get first => rows.firstOrNull;
 }
 
 final pickerViewProvider = Provider.autoDispose.family<PickerView, TrackId>((
@@ -97,10 +87,27 @@ final pickerViewProvider = Provider.autoDispose.family<PickerView, TrackId>((
   final filter = groups.any((g) => g.source.id == picker.filter)
       ? picker.filter
       : null;
+  final results = {
+    for (final g in groups)
+      if (g.part.phase == SourceSearchPhase.results)
+        for (final m in g.part.matches) m.candidate.ref: (group: g, match: m),
+  };
+  // One source alone is read in order, whenever its results came.
+  final rows = filter == null
+      ? picker.rows
+      : mergePickerRows(const [], [
+          for (final r in picker.rows)
+            if (r.ref.providerId == filter) r,
+        ], resort: true);
   return PickerView(
     waiting: !loaded || !picker.booted,
     text: search.text,
     groups: groups,
+    rows: [
+      for (final row in rows)
+        if (results[row.ref] case final found?)
+          (row: row, group: found.group, match: found.match),
+    ],
     sourceCount: sources.length,
     songDuration: duration,
     filter: filter,

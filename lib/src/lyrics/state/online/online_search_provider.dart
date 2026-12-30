@@ -30,6 +30,10 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
 
   final TrackId trackId;
   int _generation = 0;
+
+  /// The generation of the search [state] shows: behind [_generation] while a
+  /// newer one waits for the source list.
+  int _shown = 0;
   RunCancel _cancel = RunCancel();
 
   /// Renewed with [_cancel]: cancelled runs hold their slot until they return.
@@ -43,7 +47,8 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
     return const OnlineSearchState();
   }
 
-  OnlineSearch get _search => OnlineSearch(ref.read(lyricsRunClientProvider));
+  OnlineSearch get _search =>
+      OnlineSearch(ref.read(lyricsRunClientProvider), now: lyricsNowOf(ref));
 
   bool _current(int generation) => ref.mounted && generation == _generation;
 
@@ -61,6 +66,7 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
     ref.read(onlineBackoffProvider).clear();
     if (!await _sourcesLoaded(generation)) return;
     final sources = ref.read(lyricsSourcesProvider);
+    _shown = generation;
     state = OnlineSearchState(
       text: query,
       bySource: {for (final s in sources) s.id: SourceSearch.loading},
@@ -75,7 +81,57 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
       _duration = null;
     }
     if (!_current(generation)) return;
-    await _run(query, sources, generation, cancel);
+    try {
+      await _run(query, sources, generation, cancel);
+    } finally {
+      // A run that threw never answered: nothing else would end its wait.
+      _giveUp(generation, (_, part) => part.phase == SourceSearchPhase.loading);
+    }
+  }
+
+  /// Asks the source [sourceId] again for the words shown, after it failed or
+  /// once its pause is over. The other sources keep what they gave.
+  Future<void> retry(String sourceId) async {
+    final generation = _generation;
+    if (_shown != generation) return;
+    final part = state.bySource[sourceId];
+    if (part == null || part.retrying) return;
+    if (part.phase != SourceSearchPhase.failed &&
+        part.phase != SourceSearchPhase.paused) {
+      return;
+    }
+    if (part.until?.isAfter(lyricsNowOf(ref)()) ?? false) return;
+    final source = ref
+        .read(lyricsSourcesProvider)
+        .where((s) => s.id == sourceId)
+        .firstOrNull;
+    if (source == null) return;
+    state = state.copyWith(
+      bySource: {...state.bySource, sourceId: part.asRetrying()},
+    );
+    try {
+      await _run(state.text, [source], generation, _cancel);
+    } on Object catch (e) {
+      _log.warning('source retry failed: ${e.runtimeType}');
+    } finally {
+      _giveUp(generation, (id, part) => id == sourceId && part.retrying);
+    }
+  }
+
+  /// Fails every source still [stuck] in the search of [generation].
+  void _giveUp(int generation, bool Function(String, SourceSearch) stuck) {
+    if (!_current(generation)) return;
+    state = state.copyWith(
+      bySource: {
+        for (final MapEntry(:key, :value) in state.bySource.entries)
+          key: stuck(key, value)
+              ? const SourceSearch(
+                  SourceSearchPhase.failed,
+                  failure: SourceSearchFailure.server,
+                )
+              : value,
+      },
+    );
   }
 
   Future<void> _run(

@@ -26,6 +26,7 @@ import 'package:hilody/src/lyrics/ui/lyrics_for_track_modal.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_source_button.dart';
 import 'package:hilody/src/lyrics/ui/picker/lyrics_picker.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_results.dart';
 import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:hilody/src/plugins/domain/plugin_page_location.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -246,6 +247,21 @@ List<ModalBarrier> _dimBarriers(WidgetTester tester) => tester
     .where((b) => (b.color?.a ?? 0) > 0.01)
     .toList();
 
+/// The scroll view of the picker's unpinned form. The pinned form has one too,
+/// inside its results.
+Finder _unpinnedScrollForm() => find.descendant(
+  of: find.byType(KSheetPinnedLayout),
+  matching: find.byElementPredicate(
+    (e) =>
+        e.widget is CustomScrollView &&
+        e.findAncestorWidgetOfExactType<PickerResults>() == null,
+  ),
+);
+
+final _openPluginButton = find.byWidgetPredicate(
+  (w) => w is KIconButton && w.tooltip == 'Open plugin page',
+);
+
 void main() {
   testWidgets(
     '14: song menu Lyrics source stacks modal over receding menu and closes back to menu',
@@ -389,7 +405,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find lyrics online…'));
       await settle(tester);
-      await tester.tap(find.text('Found Song'));
+      await tester.tap(find.textContaining('Found Song'));
       await settle(tester);
       await tester.tap(find.text('Use these lyrics'));
       await tester.pumpAndSettle();
@@ -522,7 +538,7 @@ void main() {
       // Open picker and tap "Use these lyrics" -> closes both picker and modal.
       await tester.tap(find.text('Find lyrics online…'));
       await settle(tester);
-      await tester.tap(find.text('Found Song'));
+      await tester.tap(find.textContaining('Found Song'));
       await settle(tester);
       await tester.tap(find.text('Use these lyrics'));
       await tester.pumpAndSettle();
@@ -748,8 +764,8 @@ void main() {
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
 
-        expect(find.text('Open plugin page'), findsOneWidget);
-        await tester.tap(find.text('Open plugin page'));
+        expect(_openPluginButton, findsOneWidget);
+        await tester.tap(_openPluginButton);
         await tester.pumpAndSettle();
 
         expect(
@@ -854,8 +870,8 @@ void main() {
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
 
-        expect(find.text('Open plugin page'), findsOneWidget);
-        await tester.tap(find.text('Open plugin page'));
+        expect(_openPluginButton, findsOneWidget);
+        await tester.tap(_openPluginButton);
         await tester.pumpAndSettle();
 
         expect(
@@ -904,7 +920,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
-        await tester.tap(find.text('Found Song'));
+        await tester.tap(find.textContaining('Found Song'));
         await settle(tester);
         await tester.tap(find.text('Use these lyrics'));
         await settle(tester);
@@ -1078,7 +1094,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
-        await tester.tap(find.text('Found Song'));
+        await tester.tap(find.textContaining('Found Song'));
         await settle(tester);
 
         // Track changes while preview covers the picker.
@@ -1135,7 +1151,7 @@ void main() {
           expect(find.byType(KFilterField), findsOneWidget);
 
           // Scroll result into view and verify it is reachable while keyboard is up.
-          final resultFinder = find.text('Found Song');
+          final resultFinder = find.textContaining('Found Song');
           await tester.scrollUntilVisible(
             resultFinder,
             80,
@@ -1173,10 +1189,7 @@ void main() {
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
 
-        final scrollForm = find.descendant(
-          of: find.byType(KSheetPinnedLayout),
-          matching: find.byType(CustomScrollView),
-        );
+        final scrollForm = _unpinnedScrollForm();
         expect(scrollForm, findsNothing);
 
         // Focus search field and type text before raising the keyboard.
@@ -1236,17 +1249,14 @@ void main() {
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
 
-        final scrollForm = find.descendant(
-          of: find.byType(KSheetPinnedLayout),
-          matching: find.byType(CustomScrollView),
-        );
+        final scrollForm = _unpinnedScrollForm();
 
         // Open keyboard -> unpinned scroll form, scroll to the last match.
         tester.view.viewInsets = const FakeViewPadding(bottom: 160);
         await tester.pumpAndSettle();
         expect(scrollForm, findsOneWidget);
 
-        final lastMatch = find.text('Match 19');
+        final lastMatch = find.textContaining('Match 19');
         await tester.scrollUntilVisible(
           lastMatch,
           120,
@@ -1298,10 +1308,7 @@ void main() {
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
 
-        final scrollForm = find.descendant(
-          of: find.byType(KSheetPinnedLayout),
-          matching: find.byType(CustomScrollView),
-        );
+        final scrollForm = _unpinnedScrollForm();
         expect(scrollForm, findsNothing);
 
         // Raise a portrait phone keyboard (300 dp) at 200% text: header +
@@ -1315,7 +1322,7 @@ void main() {
         }
         await tester.pumpAndSettle();
         expect(scrollForm, findsNothing);
-        expect(find.text('Found Song').hitTestable(), findsOneWidget);
+        expect(find.textContaining('Found Song').hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

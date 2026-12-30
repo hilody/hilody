@@ -14,9 +14,13 @@ import 'library_cover_items.dart';
 
 final _log = Logger('online.cover');
 
-/// The plugin kinds whose covers are cached. Playback and lyrics stay
+/// The plugin kinds whose covers are cached. Only the playback proxy stays
 /// streaming only.
-const coverPluginKinds = {PluginKind.streaming, PluginKind.metadata};
+const coverPluginKinds = {
+  PluginKind.streaming,
+  PluginKind.metadata,
+  PluginKind.lyrics,
+};
 
 /// What is known about a source's install. [unknown] (a failed read) is never
 /// read as live nor as not live: nothing is deleted, nothing is reopened.

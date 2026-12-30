@@ -186,7 +186,10 @@ void main() {
     await tester.tap(find.text(l10n().lyricsFindOnline));
     await waitOpen(find.text(l10n().lyricsPickerTitle), 'the picker');
     expect(modal, findsNothing);
-    await waitOpen(find.text('$_title (Live)'), 'the manual search results');
+    await waitOpen(
+      find.textContaining('$_title (Live)'),
+      'the manual search results',
+    );
     expect(
       runner.calls.any(
         (c) =>
@@ -198,12 +201,12 @@ void main() {
     );
     // A tap opens the preview page; Back goes to the list, a tap again and
     // "Dùng lời này" keeps it.
-    await tester.tap(find.text('$_title (Live)'));
+    await tester.tap(find.textContaining('$_title (Live)'));
     await waitOpen(find.byType(PickerPreviewPage), 'the preview page');
     await tester.binding.handlePopRoute();
     await waitGone(find.byType(PickerPreviewPage), 'Back from the preview');
     expect(find.text(l10n().lyricsPickerTitle), findsOneWidget);
-    await tester.tap(find.text('$_title (Live)'));
+    await tester.tap(find.textContaining('$_title (Live)'));
     await waitOpen(find.byType(PickerPreviewPage), 'the preview page again');
     final use = find.widgetWithText(KModalButton, l10n().lyricsPickerUse);
     // Enabled is not enough: the fake answers at once, so the button can be
@@ -243,10 +246,10 @@ void main() {
     await tester.tap(find.text(l10n().lyricsFindOnline));
     await waitOpen(find.text(l10n().lyricsPickerTitle), 'the picker (desktop)');
     await waitOpen(
-      find.text('$_title (Acoustic)'),
+      find.textContaining('$_title (Acoustic)'),
       'the manual search results (desktop)',
     );
-    await tester.tap(find.text('$_title (Acoustic)'));
+    await tester.tap(find.textContaining('$_title (Acoustic)'));
     await waitOpen(find.text('Acoustic line'), 'the preview beside the list');
     final useDesktop = find.widgetWithText(
       KModalButton,

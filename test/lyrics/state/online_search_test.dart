@@ -14,6 +14,18 @@ import '../support/fake_plugin_runner.dart';
 import '../support/lyrics_harness.dart';
 import '../support/online_lookup_rig.dart' show inlineLyrics;
 
+RunScriptError _limited(Duration? retryAfter) => RunScriptError(
+  RunErrorKind.rateLimited,
+  'slow down',
+  retryAfter: retryAfter,
+);
+
+/// The harness clock, [span] later, as the app reads it.
+DateTime _after(LyricsHarness h, Duration span) =>
+    DateTime.fromMillisecondsSinceEpoch(
+      h.clock.add(span).millisecondsSinceEpoch,
+    );
+
 void main() {
   late LyricsHarness h;
   late TrackId track;
@@ -138,6 +150,19 @@ void main() {
     });
   });
 
+  test('a first search that throws leaves no source waiting', () async {
+    await start();
+    final p = await h.installLyrics('p');
+    h.runner.on(p, 'search', (_, _) => throw StateError('boom'));
+    final sub = listen();
+    await expectLater(notifier().search('x'), throwsStateError);
+    expect(sub.read().bySource[p]!.phase, SourceSearchPhase.failed);
+    expect(
+      sub.read().bySource.values.map((s) => s.phase),
+      isNot(contains(SourceSearchPhase.loading)),
+    );
+  });
+
   test(
     'per source state: results, empty, failed, needs config, paused',
     () async {
@@ -168,6 +193,178 @@ void main() {
       expect(s[pause]!.until, DateTime.utc(2027));
     },
   );
+
+  test('a rate limit pauses the source until the time it gives', () async {
+    await start();
+    final timed = await h.installLyrics('timed');
+    final untimed = await h.installLyrics('untimed');
+    final quota = await h.installLyrics('quota');
+    h.runner.answer(timed, 'search', _limited(const Duration(seconds: 30)));
+    h.runner.answer(untimed, 'search', _limited(null));
+    h.runner.answer(
+      quota,
+      'search',
+      const RunScriptError(
+        RunErrorKind.quota,
+        'used up',
+        retryAfter: Duration(seconds: 30),
+      ),
+    );
+    final sub = listen();
+    await notifier().search('x');
+    final s = sub.read().bySource;
+    expect(s[timed]!.phase, SourceSearchPhase.paused);
+    expect(s[timed]!.until, _after(h, const Duration(seconds: 30)));
+    expect(s[untimed]!.phase, SourceSearchPhase.paused);
+    expect(s[untimed]!.until, _after(h, const Duration(seconds: 60)));
+    expect(s[quota]!.phase, SourceSearchPhase.failed);
+    expect(s[quota]!.failure, SourceSearchFailure.server);
+    expect(s[quota]!.until, isNull);
+  });
+
+  const down = RunFailed(RunFailReason.timeout);
+
+  /// Sources 'bad' and 'ok', searched once for "one": 'bad' fails.
+  Future<(String, String, ProviderSubscription<OnlineSearchState>)>
+  oneFailed() async {
+    await start();
+    final bad = await h.installLyrics('bad');
+    final ok = await h.installLyrics('ok');
+    h.runner.answer(bad, 'search', down);
+    h.runner.answer(
+      ok,
+      'search',
+      searchAnswer([searchItem(lyrics: inlineLyrics)]),
+    );
+    final sub = listen();
+    await notifier().search('one');
+    return (bad, ok, sub);
+  }
+
+  SourceSearch partOf(ProviderSubscription<OnlineSearchState> sub, String id) =>
+      sub.read().bySource[id]!;
+
+  test('a retry asks only that source, for the words searched', () async {
+    final (bad, ok, sub) = await oneFailed();
+    h.runner.answer(
+      bad,
+      'search',
+      searchAnswer([searchItem(id: 'back', lyrics: inlineLyrics)]),
+    );
+    final before = partOf(sub, ok);
+    await notifier().retry(bad);
+    expect(h.runner.callsOf(ok), 1);
+    expect(h.runner.callsOf(bad), 2);
+    expect((h.runner.calls.last.input! as Map)['text'], 'one');
+    expect(partOf(sub, bad).matches.single.candidate.remoteId, 'back');
+    expect(partOf(sub, bad).retrying, isFalse);
+    expect(identical(partOf(sub, ok), before), isTrue);
+    // A source that answered is not asked again.
+    await notifier().retry(ok);
+    expect(h.runner.callsOf(ok), 1);
+  });
+
+  test('a source being retried keeps how it stood and runs once', () async {
+    final (bad, _, sub) = await oneFailed();
+    final answer = Completer<RunOutcome>();
+    h.runner.on(bad, 'search', (_, _) => answer.future);
+    final first = notifier().retry(bad);
+    final second = notifier().retry(bad);
+    await h.until(() => h.runner.callsOf(bad) == 2);
+    await settle();
+    expect(partOf(sub, bad).retrying, isTrue);
+    expect(partOf(sub, bad).phase, SourceSearchPhase.failed);
+    expect(h.runner.callsOf(bad), 2);
+    answer.complete(searchAnswer([]));
+    await Future.wait([first, second]);
+    expect(partOf(sub, bad).phase, SourceSearchPhase.empty);
+  });
+
+  test('a new search drops the late answer of a retry', () async {
+    final (bad, _, sub) = await oneFailed();
+    h.runner.ignoresCancel = true;
+    final answer = Completer<RunOutcome>();
+    h.runner.on(
+      bad,
+      'search',
+      (r, _) =>
+          (r.input! as Map)['text'] == 'one' ? answer.future : searchAnswer([]),
+    );
+    final retried = notifier().retry(bad);
+    await h.until(() => h.runner.callsOf(bad) == 2);
+    await notifier().search('two');
+    answer.complete(
+      searchAnswer([searchItem(id: 'old', lyrics: inlineLyrics)]),
+    );
+    await retried;
+    expect(sub.read().text, 'two');
+    expect(partOf(sub, bad).phase, SourceSearchPhase.empty);
+  });
+
+  test('no retry while a newer search has not shown yet', () async {
+    final (bad, _, _) = await oneFailed();
+    final next = notifier().search('two');
+    final retried = notifier().retry(bad);
+    await Future.wait([next, retried]);
+    expect(
+      [
+        for (final c in h.runner.calls)
+          if (c.installId == bad) (c.input! as Map)['text'],
+      ],
+      ['one', 'two'],
+    );
+  });
+
+  test('retries wait for a place when three are running', () async {
+    await start();
+    final ids = [for (var i = 0; i < 5; i++) await h.installLyrics('s$i')];
+    for (final id in ids) {
+      h.runner.answer(id, 'search', down);
+    }
+    listen();
+    await notifier().search('x');
+    final answers = <Completer<RunOutcome>>[];
+    for (final id in ids) {
+      h.runner.on(id, 'search', (_, _) {
+        answers.add(Completer<RunOutcome>());
+        return answers.last.future;
+      });
+    }
+    final retries = [for (final id in ids) notifier().retry(id)];
+    await h.until(() => answers.length == 3);
+    await settle();
+    expect(answers, hasLength(3));
+    for (var i = 0; i < 5; i++) {
+      await h.until(() => answers.length > i);
+      answers[i].complete(searchAnswer([]));
+    }
+    await Future.wait(retries);
+    expect(h.runner.maxInFlight, sourcesAtOnce);
+  });
+
+  test('a paused source is retried only after its time', () async {
+    await start();
+    final p = await h.installLyrics('p');
+    h.runner.answer(p, 'search', _limited(const Duration(seconds: 30)));
+    final sub = listen();
+    await notifier().search('x');
+    h.runner.answer(p, 'search', searchAnswer([]));
+    await notifier().retry(p);
+    expect(h.runner.callsOf(p), 1);
+    h.clock = h.clock.add(const Duration(seconds: 31));
+    await notifier().retry(p);
+    expect(h.runner.callsOf(p), 2);
+    expect(partOf(sub, p).phase, SourceSearchPhase.empty);
+  });
+
+  test('a retry that throws leaves the source failed', () async {
+    final (bad, _, sub) = await oneFailed();
+    h.runner.on(bad, 'search', (_, _) => throw StateError('boom'));
+    await notifier().retry(bad);
+    expect(partOf(sub, bad).retrying, isFalse);
+    expect(partOf(sub, bad).phase, SourceSearchPhase.failed);
+    expect(partOf(sub, bad).failure, SourceSearchFailure.server);
+  });
 
   test('results are ranked with the difference against the song', () async {
     await start();

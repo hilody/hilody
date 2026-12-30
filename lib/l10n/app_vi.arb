@@ -2643,6 +2643,23 @@
   "libraryFavoriteAddedWithLibrary": "Đã thêm vào Yêu thích và Thư viện",
   "libraryAiNotForSong": "Nguồn của bài này không cho dùng dữ liệu với AI.",
   "libraryAiNotForSongs": "Nguồn của các bài này không cho dùng dữ liệu với AI.",
+  "librarySourceRetrying": "Đang thử lại",
+  "librarySourceBusyUntil": "Đang bận · thử lại lúc {time}",
+  "@librarySourceBusyUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "librarySourcesSearching": "Đang tìm ở {count} nguồn nữa",
+  "@librarySourcesSearching": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "playlistFavoritesName": "Yêu thích",
   "playlistDefaultName": "Playlist mới",
   "playlistCopyName": "{name} (bản sao)",
@@ -4347,40 +4364,9 @@
   "@tagEditLookupNone": {
     "description": "Song lookup: tagEditLookupNone"
   },
-  "tagEditLookupNetwork": "Không kết nối được với {source}.",
-  "@tagEditLookupNetwork": {
-    "description": "Song info lookup: tagLookupNetwork",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "tagEditLookupAppBusy": "Hilody đang chạy nhiều plugin khác. Thử lại sau giây lát.",
-  "@tagEditLookupAppBusy": {
-    "description": "Song info lookup: tagLookupAppBusy"
-  },
-  "tagEditLookupPluginError": "{source} gặp lỗi.",
-  "@tagEditLookupPluginError": {
-    "description": "Song info lookup: tagLookupPluginError",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
   "tagEditLookupRemoved": "Plugin {source} đã bị gỡ.",
   "@tagEditLookupRemoved": {
     "description": "Song info lookup: tagLookupRemoved",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "tagEditLookupUpdated": "Plugin {source} vừa được cập nhật. Bạn có thể tìm lại.",
-  "@tagEditLookupUpdated": {
-    "description": "Song info lookup: tagLookupUpdated",
     "placeholders": {
       "source": {
         "type": "String"
@@ -4411,15 +4397,6 @@
   "tagEditLookupOffline": "Không có kết nối mạng.",
   "@tagEditLookupOffline": {
     "description": "Song lookup: tagEditLookupOffline"
-  },
-  "tagEditLookupSourceBusy": "{source} đang bận",
-  "@tagEditLookupSourceBusy": {
-    "description": "Song lookup: tagEditLookupSourceBusy",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
   },
   "tagEditLookupBusyShort": "Đang bận",
   "@tagEditLookupBusyShort": {
@@ -6626,17 +6603,6 @@
   "lyricsPickerBack": "Về Lời cho bài này",
   "lyricsPickerSearchHint": "Tên bài hát, nghệ sĩ",
   "lyricsPickerFilterAll": "Tất cả nguồn",
-  "lyricsPickerGroup": "{name} · {count}",
-  "@lyricsPickerGroup": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "lyricsPickerDeltaEqual": "±0 s",
   "lyricsPickerDeltaEqualTip": "Bằng thời lượng bài",
   "lyricsPickerDeltaLonger": "+{seconds} s",
@@ -6687,66 +6653,7 @@
       }
     }
   },
-  "lyricsPickerSearching": "Đang tìm trong {name}…",
-  "@lyricsPickerSearching": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailNetwork": "{name}: lỗi mạng hoặc hết thời gian chờ",
-  "@lyricsPickerFailNetwork": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailServer": "{name}: máy chủ trả lỗi",
-  "@lyricsPickerFailServer": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailRateLimited": "{name}: máy chủ báo quá nhiều yêu cầu",
-  "@lyricsPickerFailRateLimited": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailInvalid": "{name}: câu trả lời không đọc được",
-  "@lyricsPickerFailInvalid": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerNeedsConfig": "{name} · Cần cấu hình",
-  "@lyricsPickerNeedsConfig": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsPickerOpenPlugin": "Mở trang plugin",
-  "lyricsPickerPaused": "{name} tạm dừng tới {time}",
-  "@lyricsPickerPaused": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsPickerEmptyNotFound": "{count, plural, other{Không tìm thấy trong {count} nguồn}}",
   "@lyricsPickerEmptyNotFound": {
     "placeholders": {

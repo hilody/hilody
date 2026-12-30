@@ -1498,5 +1498,10 @@
   },
   "libraryFavoriteAddedWithLibrary": "Added to Favorites and library",
   "libraryAiNotForSong": "The source of this song does not allow its data to be used with AI.",
-  "libraryAiNotForSongs": "The source of these songs does not allow their data to be used with AI."
+  "libraryAiNotForSongs": "The source of these songs does not allow their data to be used with AI.",
+  "librarySourceRetrying": "Retrying",
+  "librarySourceBusyUntil": "Busy · try again at {time}",
+  "@librarySourceBusyUntil": {"placeholders": {"time": {"type": "String"}}},
+  "librarySourcesSearching": "Searching {count, plural, =1{1 more source} other{{count} more sources}}",
+  "@librarySourcesSearching": {"placeholders": {"count": {"type": "int"}}}
 }

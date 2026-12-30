@@ -325,3 +325,25 @@ never blocks a result.
 - **UI entry points:** `showLyricsForTrack` (`lyrics_for_track_modal.dart`)
   opens the source modal; `showLyricsPicker` / `LyricsPickerHost`
   (`lib/src/lyrics/ui/picker/lyrics_picker.dart`) runs manual search/preview.
+- **Picker list (`picker_order.dart`, `picker_controller.dart`):** the results
+  of every source are one list, never merged when two sources give the same
+  song. Groups, from the searched text and the song's artists: the song itself
+  (length within 3 s or unknown, no title), "May be another version" (longer or
+  shorter, or the same song where only one side has a take note, a bracket or
+  a ` - ` suffix other than featuring, release or video noise, however alike
+  the titles; or only the take notes differ) and "Other results", rejected ones
+  last. Inside a group: Karaoke, synced, plain, instrumental, not known yet;
+  then the smaller length difference, the order of the sources and the source's
+  own order. Each result is placed once, so lyrics fetched later move nothing.
+  For `pickerSettleAfter` (5 s) after a new search a later source may reorder
+  the list; after that, or once a listed result is touched, scrolled or focused (on
+  the desktop also with the pointer over the preview or footer), what is shown
+  stays and later results go under "More results". One source alone is listed
+  in that order without "More results".
+- **Picker status card (`SourceStatusCard`):** above the results, one card of
+  the visible sources still searched (one line each while nothing is listed,
+  then one line for all) or without an answer: failed ("No answer", Retry asks
+  that source alone), busy (Retry only from that time) and needs setup (opens
+  the plugin page). A source without results is not in it. It sits in a
+  `SteadySliver`, so a scrolled list does not move when its lines change. The
+  "Search sources" sheet says the same words and has no retry.

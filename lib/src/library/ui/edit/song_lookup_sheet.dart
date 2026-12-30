@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
+import '../../../foundation/format/time_of_day_text.dart';
 import '../../domain/duration_delta.dart';
 import '../../domain/song_lookup/song_fill.dart';
 import '../../domain/song_lookup/song_match.dart';
@@ -16,6 +18,9 @@ import '../../state/song_lookup/song_lookup_providers.dart';
 import '../../state/song_lookup/song_sources_providers.dart';
 import '../covers/song_source_cover.dart';
 import '../duration_delta_label.dart';
+import '../covers/source_mark.dart';
+import '../source_status_card.dart';
+import '../steady_sliver.dart';
 import 'song_lookup_model.dart';
 import 'song_lookup_sources.dart';
 
@@ -164,6 +169,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
       ],
     );
     final items = _items(l10n, noSource: noSource);
+    final card = _statusCard(l10n);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -174,6 +180,32 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
             key: ValueKey(_model.filter),
             slivers: [
               if (!pinned) SliverToBoxAdapter(child: header),
+              // Always there, so a card that goes leaves the rows seen in
+              // place.
+              SteadySliver(
+                content: card?.content ?? '',
+                child: SliverToBoxAdapter(
+                  child: card == null
+                      ? null
+                      : Semantics(
+                          container: true,
+                          explicitChildNodes: true,
+                          // Said once while there is nothing to read yet.
+                          liveRegion:
+                              _model.firstCount == null && _model.anyPending,
+                          label: _model.firstCount == null && _model.anyPending
+                              ? l10n.tagEditLookupSearching
+                              : null,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KSpace.x4,
+                              vertical: KSpace.x2,
+                            ),
+                            child: card,
+                          ),
+                        ),
+                ),
+              ),
               SliverList.builder(
                 itemCount: items.length,
                 itemBuilder: (context, i) => items[i](context),
@@ -213,7 +245,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
       label: Row(
         spacing: KSpace.x2,
         children: [
-          if (filter != null) SongSourceAvatar(filter, label, size: 16),
+          if (filter != null) SourceMark.plugin(filter, label, size: 16),
           Expanded(
             child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
@@ -232,13 +264,9 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
       return [(_) => _said(_note(l10n.settingsSongSourcesEmpty))];
     }
     if (_model.firstCount == null) {
-      if (_model.anyPending) {
-        return [(_) => _said(_searching(l10n))];
-      }
-      return _empty(l10n);
+      return _model.anyPending ? [] : _empty(l10n);
     }
     final rows = _model.rows;
-    final filter = _model.filter;
     String? heading(SongRow row) => row.more
         ? l10n.tagEditLookupMore
         : switch (row.group) {
@@ -253,24 +281,29 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
           (_) => _heading(text),
         (context) => _row(context, row),
       ],
-      if (filter == null ? _model.anyPending : _model.pending(filter))
-        (_) => _searching(l10n),
-      ..._problems(l10n),
     ];
   }
 
+  /// Every source has answered and none could connect. A source that only
+  /// timed out says nothing about the network.
+  bool get _offline =>
+      _model.states.isNotEmpty &&
+      _model.states.values.every(
+        (s) =>
+            s is SongSourceDone &&
+            switch (s.result) {
+              SongLookupNoConnection(:final timedOut) => !timedOut,
+              _ => false,
+            },
+      );
+
   /// Every source has answered and none has a row.
   List<WidgetBuilder> _empty(AppLocalizations l10n) {
-    final results = [
-      for (final state in _model.states.values)
-        if (state is SongSourceDone) state.result,
-    ];
-    // A source that only timed out says nothing about the network.
-    if (results.every((r) => r is SongLookupNoConnection && !r.timedOut)) {
+    if (_offline) {
       final ids = _model.states.keys.toList();
       return [
         (_) => _said(
-          _card(
+          _padded(
             KInlineNotice(
               icon: KIcons.offlineNetwork,
               message: l10n.tagEditLookupOffline,
@@ -282,103 +315,91 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
       ];
     }
     return [
-      if (results.any((r) => r is SongLookupNotFound))
+      if (_model.states.values.any(
+        (s) => s is SongSourceDone && s.result is SongLookupNotFound,
+      ))
         (_) => _said(
-          _card(
+          _padded(
             KInlineNotice(icon: KIcons.info, message: l10n.tagEditLookupNone),
           ),
         ),
-      ..._problems(l10n, live: true),
     ];
   }
 
-  /// One line for each source that did not answer.
-  List<WidgetBuilder> _problems(AppLocalizations l10n, {bool live = false}) {
+  /// The card of the sources that are searched or gave no answer; null when
+  /// there is none. Filtered to one source, it speaks of that one only.
+  SourceStatusCard? _statusCard(AppLocalizations l10n) {
+    // One notice says it for all of them.
+    if (_offline) return null;
     final filter = _model.filter;
-    final lines = <Widget>[];
-    final appBusy = <String>[];
+    final waiting = <({Object key, String name, Widget mark})>[];
+    final lines = <SourceStatus>[];
     for (final MapEntry(key: id, value: state) in _model.states.entries) {
-      if (state is! SongSourceDone || (filter != null && filter != id)) {
+      if (filter != null && filter != id) continue;
+      final name = _model.name(id);
+      final mark = SourceMark.plugin(id, name, size: 32);
+      final asking = _model.retrying(id);
+      if (_model.pending(id) && !asking) {
+        waiting.add((key: id, name: name, mark: mark));
         continue;
       }
-      final name = _model.name(id);
-      final text = switch (state.result) {
-        SongLookupServerBusy() => l10n.tagEditLookupSourceBusy(name),
-        SongLookupNoConnection() => l10n.tagEditLookupNetwork(name),
-        SongLookupPluginFailed() => l10n.tagEditLookupPluginError(name),
-        SongLookupPluginRemoved() => l10n.tagEditLookupRemoved(name),
-        SongLookupPluginUpdated() => l10n.tagEditLookupUpdated(name),
-        SongLookupAppBusy() ||
-        SongLookupFound() ||
-        SongLookupNotFound() ||
-        SongLookupCancelled() => null,
-      };
-      if (state.result is SongLookupAppBusy) appBusy.add(id);
-      if (text == null) continue;
+      final result = state is SongSourceDone ? state.result : null;
+      final until = result is SongLookupServerBusy ? result.until : null;
+      final removed = result is SongLookupPluginRemoved;
+      final line = asking
+          ? l10n.librarySourceRetrying
+          : switch (result) {
+              SongLookupServerBusy(:final until) => l10n.librarySourceBusyUntil(
+                timeOfDayText(until),
+              ),
+              SongLookupPluginRemoved() => l10n.tagEditLookupRemoved(name),
+              SongLookupNoConnection() ||
+              SongLookupPluginFailed() ||
+              SongLookupPluginUpdated() ||
+              SongLookupAppBusy() => l10n.searchPlaceNoAnswer,
+              SongLookupFound() ||
+              SongLookupNotFound() ||
+              SongLookupCancelled() ||
+              null => null,
+            };
+      if (line == null) continue;
       lines.add(
-        _problem(
-          l10n,
-          text,
-          avatar: SongSourceAvatar(id, name, size: 16),
+        SourceStatus(
+          key: id,
+          mark: mark,
+          name: name,
+          line: line,
+          failed: !asking,
+          lineIsError: !asking && until == null,
+          retrying: asking,
           // A removed plugin has nothing to ask again.
-          onRetry: state.result is SongLookupPluginRemoved
-              ? null
-              : () => _model.round.ask(id),
+          onRetry: removed ? null : () => _model.retry(id),
+          retryAt: until,
         ),
       );
     }
-    if (appBusy.isNotEmpty) {
-      lines.add(
-        _problem(
-          l10n,
-          l10n.tagEditLookupAppBusy,
-          onRetry: () => appBusy.forEach(_model.round.ask),
-        ),
-      );
-    }
-    return [for (final line in lines) (_) => live ? _said(line) : line];
+    final searching = searchingStatuses(
+      l10n,
+      waiting,
+      listed: _model.firstCount != null && _model.rows.isNotEmpty,
+    );
+    if (searching.isEmpty && lines.isEmpty) return null;
+    final scheme = Theme.of(context).colorScheme;
+    return SourceStatusCard(
+      waiting: searching,
+      lines: lines,
+      color: FormFactor.of(context) == FormFactor.desktop
+          ? scheme.surfaceContainerHighest
+          : scheme.surfaceContainerHigh,
+      announce: true,
+      now: clock.now,
+    );
   }
-
-  Widget _problem(
-    AppLocalizations l10n,
-    String text, {
-    Widget? avatar,
-    VoidCallback? onRetry,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: KSpace.x4,
-      vertical: KSpace.x1,
-    ),
-    child: Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: KSpace.x2,
-      children: [
-        Text.rich(
-          TextSpan(
-            children: [
-              if (avatar != null) ...[
-                WidgetSpan(
-                  alignment: PlaceholderAlignment.middle,
-                  child: avatar,
-                ),
-                const TextSpan(text: ' '),
-              ],
-              TextSpan(text: text),
-            ],
-          ),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        if (onRetry != null)
-          KErrorAction(label: l10n.tagEditLookupRetry, onPressed: onRetry),
-      ],
-    ),
-  );
 
   static Widget _said(Widget child) =>
       Semantics(liveRegion: true, child: child);
 
-  static Widget _card(Widget child) =>
+  static Widget _padded(Widget child) =>
       Padding(padding: const EdgeInsets.all(KSpace.x2), child: child);
 
   Widget _note(String text) => Padding(
@@ -387,25 +408,6 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
       vertical: KSpace.x2,
     ),
     child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
-  );
-
-  Widget _searching(AppLocalizations l10n) => Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: KSpace.x6,
-      vertical: KSpace.x3,
-    ),
-    child: Row(
-      spacing: KSpace.x3,
-      children: [
-        const KSpinner(),
-        Expanded(
-          child: Text(
-            l10n.tagEditLookupSearching,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ),
-      ],
-    ),
   );
 
   Widget _heading(String text) {
@@ -479,9 +481,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
         ),
       if (artists.isNotEmpty) TextSpan(text: artists),
     ];
-    // With large text the details wrap instead of being cut. Android 14 gives
-    // slightly less than 1.3 for its 130 % step.
-    final wrap = MediaQuery.textScalerOf(context).scale(1) > 1.29;
+    final wrap = wrapsDetails(context);
     final edges = KRowEdgesScope.maybeOf(context);
     return Semantics(
       button: true,
