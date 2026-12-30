@@ -56,7 +56,7 @@ class DesktopNowPlayingBody extends StatelessWidget {
         lineStyle: desktopLineStyle(context),
         seekHeight: nowPlayingSeekSlotHeight,
         columnBuilder: column,
-        pane: const DesktopSidePane(),
+        pane: DesktopSidePane(chrome: chrome),
       ),
       NowPlayingViewMode.lyricsOnly => DesktopLyricsOnlyBody(
         key: ValueKey(mode),

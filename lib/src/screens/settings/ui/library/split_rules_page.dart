@@ -195,8 +195,8 @@ class SplitRulesPage extends ConsumerWidget {
       title: config.title,
       parentPath: SettingsPaths.library,
       actions: [
-        Builder(
-          builder: (buttonContext) => KIconButton(
+        ViaKeyboardTracker(
+          builder: (buttonContext, viaKeyboard) => KIconButton(
             // reuse-ok: more-button: page header padding; KMoreButton's would change the height
             icon: KIcons.moreVert,
             tooltip: l10n.settingsSplitMenuTooltip,
@@ -204,7 +204,7 @@ class SplitRulesPage extends ConsumerWidget {
               showSplitRulesMenu(
                 buttonContext,
                 scope: config.scope,
-                viaKeyboard: false,
+                viaKeyboard: viaKeyboard(),
               ),
             ),
           ),

@@ -9,6 +9,7 @@ import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/ui/lyrics_body.dart';
 import '../../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../state/desktop_view.dart';
+import 'now_playing_chrome.dart';
 
 /// Lyrics column of the desktop Now Playing. In the split view it is titled
 /// like a tab but has no other tab (the queue lives in the shell's right
@@ -20,9 +21,12 @@ import '../../state/desktop_view.dart';
 class DesktopSidePane extends ConsumerWidget {
   const DesktopSidePane({
     super.key,
+    required this.chrome,
     this.mode = NowPlayingViewMode.split,
     this.bottomInset = 0,
   });
+
+  final NowPlayingChrome chrome;
 
   final NowPlayingViewMode mode;
 
@@ -65,7 +69,10 @@ class DesktopSidePane extends ConsumerWidget {
                 final id = ref.read(playingLyricsProvider).trackId;
                 if (id == null) return;
                 unawaited(
-                  showLyricsForTrack(context, id, followsPlaying: true),
+                  chrome.whilePinned(
+                    () => showLyricsForTrack(context, id, followsPlaying: true),
+                    stillOwned: () => context.mounted,
+                  ),
                 );
               },
             ),

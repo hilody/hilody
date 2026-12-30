@@ -40,6 +40,7 @@ class DesktopLyricsOnlyBody extends StatelessWidget {
       children: [
         Positioned.fill(
           child: DesktopSidePane(
+            chrome: chrome,
             mode: NowPlayingViewMode.lyricsOnly,
             bottomInset: KNowPlayingStrip.heightFor(context),
           ),

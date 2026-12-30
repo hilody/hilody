@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/split_rules_file.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_document_picker.dart';
@@ -51,6 +53,21 @@ void main() {
     expect(decoded['artistKeepWhole'], defaultArtistKeepWhole);
     expect(decoded.containsKey('genreSeparators'), isFalse);
     expect(find.text('Exported hilody-split-rules.json'), findsOneWidget);
+  });
+
+  testWidgets('the menu opened with a key focuses its first row', (
+    tester,
+  ) async {
+    await open(tester);
+    Focus.of(tester.element(find.byIcon(KIcons.moreVert))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<KMenuRowTile>(),
+      isNotNull,
+    );
   });
 
   testWidgets('import Merge updates settings and rescans exactly once', (
