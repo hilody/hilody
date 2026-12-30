@@ -82,15 +82,17 @@ void main() {
     expect(rig.writer.written, isEmpty);
   });
 
-  testWidgets('a plugin without the playlist page gives the card no menu', (
-    tester,
-  ) async {
-    final rig = MenuRig();
-    await rig.pump(tester, _tile());
-    await tester.longPress(find.text(_playlist.title));
-    await settleMenu(tester);
-    expect(find.text(_en.libraryShuffle), findsNothing);
-  });
+  testWidgets(
+    'a plugin without the playlist page keeps only the link in the menu',
+    (tester) async {
+      final rig = MenuRig();
+      await rig.pump(tester, _tile());
+      await tester.longPress(find.text(_playlist.title));
+      await settleMenu(tester);
+      expect(find.text(_en.libraryShuffle), findsNothing);
+      expect(find.text(_en.libraryMenuCopy), findsOneWidget);
+    },
+  );
 
   testWidgets('a playlist row in a list has the same menu', (tester) async {
     final (_, _) = await _pump(

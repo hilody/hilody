@@ -29,9 +29,9 @@ import 'online_source_name.dart';
 
 /// Opens the menu of an album, playlist or artist card. Playing and queueing
 /// fetch the page first; that run is cancelled when the page the menu was
-/// opened on is popped. A card whose plugin cannot open it has no menu in
-/// lists; the top result card passes [hasPage] false and gets the menu without
-/// play, shuffle, save and the bar (they need the page script).
+/// opened on is popped. For a card whose plugin cannot open it, [hasPage] is
+/// false: the menu has no play, shuffle, save or bar (they need the page
+/// script).
 Future<void> openOnlineCardMenu(
   BuildContext context, {
   required OnlineCard card,
