@@ -38,6 +38,17 @@ fn a_clip_shorter_than_ten_milliseconds_has_no_levels() {
 }
 
 #[test]
+fn ten_milliseconds_rounds_up_only_for_the_minimum_clip_length() {
+    let mut acc = LevelAccumulator::new(22_050);
+    acc.push(&[0.5; 220], 1);
+    assert!(acc.finish().0.is_empty());
+
+    // The first window still ends at frame 220.
+    acc.push(&[0.0], 1);
+    assert_eq!(acc.finish().0, [255, 0]);
+}
+
+#[test]
 fn quiet_parts_follow_the_square_root_scale() {
     let mut samples = sine(RATE, 1.0, 0.25, 1);
     samples.extend(sine(RATE, 1.0, 0.5, 1));
