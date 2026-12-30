@@ -365,7 +365,14 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
         state.error?.kind == SourceErrorKind.rateLimited;
     final Widget child;
     if (state.loading && state.items.isEmpty) {
-      child = PagedListSkeleton(grid: true, artists: artists);
+      child = PagedListSkeleton(
+        grid: true,
+        kind: artists
+            ? KShelfSkeletonKind.artist
+            : filledCards
+            ? KShelfSkeletonKind.album
+            : KShelfSkeletonKind.playlist,
+      );
     } else if (state.items.isEmpty && !state.hasMore) {
       if (state.offline) {
         child = CloudOfflineView(onRetry: () => unawaited(onRefresh()));

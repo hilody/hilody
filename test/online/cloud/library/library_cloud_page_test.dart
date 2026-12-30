@@ -576,6 +576,20 @@ void main() {
     },
   );
 
+  testWidgets('albums wait as the filled cards they become', (tester) async {
+    final albums = Completer<Result<BrowsePage<CloudAlbumCard>, SourceError>>();
+    final browse = _FakeLibraryBrowse(onNewest: (_) => albums.future);
+    await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+    final grey = tester
+        .widgetList<KShelfSkeletonTile>(find.byType(KShelfSkeletonTile))
+        .map((t) => t.kind);
+    expect(grey, hasLength(6));
+    expect(grey.toSet(), {KShelfSkeletonKind.album});
+    // The read has a time limit: answer it.
+    albums.complete(const Ok(BrowsePage(items: [])));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('the artists tab waits as round cards', (tester) async {
     final artists =
         Completer<Result<BrowsePage<CloudArtistCard>, SourceError>>();

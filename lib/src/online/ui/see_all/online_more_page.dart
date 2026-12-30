@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -129,7 +130,9 @@ class _LoadedState extends ConsumerState<_Loaded> {
             page: _page,
             skeleton: PagedListSkeleton(
               grid: route.grid,
-              artists: route.artists,
+              kind: route.artists
+                  ? KShelfSkeletonKind.artist
+                  : KShelfSkeletonKind.playlist,
             ),
             emptyMessage: AppLocalizations.of(context).onlineDetailEmpty,
             onPlay: (card) => _playAt(indexOfCard(_queue, card)),
