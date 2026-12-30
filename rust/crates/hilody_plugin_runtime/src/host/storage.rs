@@ -79,6 +79,9 @@ fn load_initial<'js>(ctx: &Ctx<'js>, env: &HostEnv) -> rquickjs::Result<()> {
         let value = ctx
             .json_parse(env.storage_json.as_str())
             .map_err(|_| bad())?;
+        if value.is_array() {
+            return Err(bad());
+        }
         let object = value.into_object().ok_or_else(bad)?;
         for prop in object.props::<String, Value>() {
             let (key, value) = prop?;
