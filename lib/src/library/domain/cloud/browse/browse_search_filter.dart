@@ -55,7 +55,7 @@ FolderSearchHits filterListedFolderEntries({
 
 /// The matches among the entries listed in the session, then those of the
 /// Library that are not [listed]. An entry listed before its tags were read
-/// gives way to its [library] row.
+/// takes those of its [library] row.
 List<BrowsedFile> withLibraryHits(
   List<BrowsedFile> listed,
   List<BrowsedFile> library,
@@ -65,9 +65,21 @@ List<BrowsedFile> withLibraryHits(
     for (final file in library)
       if (file.hasReadTags) file.item.locator: file,
   };
+  BrowsedFile tagged(BrowsedFile file) {
+    final row = file.hasReadTags ? null : read[file.item.locator];
+    if (row == null) return file;
+    return BrowsedFile(
+      item: file.item,
+      title: row.title,
+      artist: row.artist,
+      durationMs: row.durationMs,
+      coverKey: row.coverKey,
+      hasReadTags: true,
+    );
+  }
+
   return [
-    for (final file in listed)
-      file.hasReadTags ? file : read[file.item.locator] ?? file,
+    ...listed.map(tagged),
     for (final file in library)
       if (!locators.contains(file.item.locator)) file,
   ];

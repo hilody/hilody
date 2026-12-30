@@ -1341,14 +1341,14 @@ void main() {
     });
   });
 
-  test('a file listed before its tags were read shows its Library row, one '
-      'listed with its tags stays', () {
+  test('a file listed before its tags were read shows those of its Library '
+      'row, one listed with its tags stays', () {
     BrowsedFile file(String locator, String title, {String? artist}) =>
         BrowsedFile(
           item: CloudSongItem(
             accountUid: 'f',
             locator: locator,
-            relPath: locator,
+            relPath: artist == null ? 'Pop/$locator' : '',
           ),
           title: title,
           artist: artist,
@@ -1367,6 +1367,7 @@ void main() {
       ('b.mp3', 'New'),
       ('c.mp3', 'C'),
     ]);
+    expect(hits.first.item.relPath, 'Pop/Moon.mp3');
   });
 }
 
