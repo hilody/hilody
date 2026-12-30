@@ -31,4 +31,4 @@ nix develop -c nice -n 19 tool/skin_preview/render.sh \
 - Exits with a non-zero status and writes **no PNG** for a skin whose `.zip`,
   `skin.json`, or referenced assets fail validation or decoding.
 - Outputs PNG only; WebP conversion and size checks (`<= 100 KiB`) belong to
-  `hilody-skins`.
+  the `skins/` folder of `hilody-plugins`.

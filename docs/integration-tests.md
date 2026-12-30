@@ -79,8 +79,8 @@ HTTPS fixtures (`integration_test/support/online_refresh_*`).
 Skin selfchecks (`skin_store_selfcheck_test.dart`,
 `seek_skin_random_selfcheck_test.dart`, `seek_lottie_selfcheck_test.dart`,
 `seek_skin_settings_selfcheck_test.dart`) read fixture skin zips from
-`test/plugins/fixtures/skins/zips/` (built in `hilody-skins` with
-`python3 tools/build.py`):
+`test/plugins/fixtures/skins/zips/` (built in the `skins/` folder of
+`hilody-plugins` with `python3 tools/build.py`):
 
 - **Linux:** pass `SKIN_ZIPS=<path/to/test/plugins/fixtures/skins/zips>` in the
   environment (or run from repo root where that relative folder exists). Pass
