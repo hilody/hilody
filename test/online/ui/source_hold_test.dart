@@ -29,10 +29,11 @@ const _youtube = TestSource(
 );
 const _radio = TestSource('id-radio', 'Radio Browser');
 
-/// Records the web pages asked for, and whether the sheet was still there.
+/// Records the web pages asked for, and whether the page under the sheet was on
+/// top again by then.
 class _Web {
   final opened = <(String, String)>[];
-  var sheetShown = false;
+  var openerOnTop = false;
 
   List<Override> overrides({bool supported = true}) => [
     webViewSupportedProvider.overrideWithValue(supported),
@@ -41,7 +42,7 @@ class _Web {
       required installId,
       required url,
     }) {
-      sheetShown = ModalRoute.of(context)?.isCurrent ?? false;
+      openerOnTop = ModalRoute.of(context)?.isCurrent ?? false;
       opened.add((installId, '$url'));
     }),
   ];
@@ -303,8 +304,7 @@ void main() {
       await tester.tap(find.text('Mở trang web'));
       await tester.pumpAndSettle();
       expect(web.opened, [(_youtube.id, 'https://www.youtube.com')]);
-      // The page under the sheet was on top again when the web page opened.
-      expect(web.sheetShown, isTrue);
+      expect(web.openerOnTop, isTrue);
       expect(env.results, [SourcesSheetResult.navigated]);
       expect(find.byType(SourceRow), findsNothing);
     });
