@@ -97,11 +97,13 @@ void main() {
     },
   );
 
-  testWidgets('mobile: the settings button is always there', (tester) async {
+  testWidgets('mobile: only the source in use keeps the settings button', (
+    tester,
+  ) async {
     await _open(tester, width: 412);
-    for (final name in ['Audius', 'YouTube', 'SoundCloud']) {
-      expect(_hidden('Cài đặt $name'), isFalse);
-    }
+    expect(_hidden('Cài đặt Audius'), isFalse);
+    expect(byIconButton('Cài đặt YouTube'), findsNothing);
+    expect(byIconButton('Cài đặt SoundCloud'), findsNothing);
   });
 
   testWidgets('a dismiss asked from inside the sheet reaches the route', (

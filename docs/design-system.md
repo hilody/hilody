@@ -256,6 +256,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Download / update / retry / delete at the end of a downloadable row, with its progress ring and cancel | `KDownloadButton`, `KDownloadButton.running` |
 | Switch or switch row | `KSwitch`, `KSwitchRow` |
 | Single or multi choice row / picker | `SelectionRow`, `SelectionRow.media`, `KCheckMark`, `showSelectionPicker`, `showMultiSelectionPicker` |
+| A choice row with a hold or a context menu | `SelectionRow(onLongPress:, customSemanticsActions:)` inside a `KContextRegion(longPressOpens: false)`; the hold is for touch and pen (`kHoldDevices`), an icon button's too with `touchHoldOnly` |
 | A row that opens a further choice and shows the current value at its end | `SelectionRow.action(detailAtEnd: true, opensMore: true)` (value in `subtitle`; at least 48 tall on both shells) |
 | A panel of rows of your own (sheet on the phone, anchored panel on desktop) | `showPickerFrame` |
 | 2-4 always-visible mutually exclusive values | `KSegmented` (`compact: true` when it shares a line with its name; `KSegment.icons` draws a choice as its set of buttons), `KSegmentedOutlined`; one named option of a tuning block: `KSegmentedRow`, a block of them: `KSegmentedRows` |

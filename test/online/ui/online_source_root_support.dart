@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody/src/database/tables.dart' show PluginRow;
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/source_scripts.dart';
@@ -86,6 +87,7 @@ Future<RootEnv> pumpRoot(
   /// width, so the page is laid out narrower on the desktop shell.
   double panel = 0,
   List<Override> extraOverrides = const [],
+  List<RouteBase> extraRoutes = const [],
 }) async {
   final client = FakeBrowse();
   _initialScripts = scripts ?? SourceReady(browseScripts);
@@ -95,6 +97,7 @@ Future<RootEnv> pumpRoot(
     location: '/online',
     width: width,
     textScale: textScale,
+    extraRoutes: extraRoutes,
     rootBody: panel == 0
         ? rootBody
         : (c) => Row(

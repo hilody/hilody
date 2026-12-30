@@ -6,11 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/online/ui/cloud/account_sheet.dart';
+import 'package:hilody/src/online/ui/cloud/page/cloud_lock_gate.dart';
 import 'package:hilody/src/online/ui/cloud/page/cloud_page.dart';
 import 'package:hilody/src/online/ui/online_root/online_source_root.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
@@ -66,6 +68,7 @@ Future<({ProviderContainer container, List<String> pushed})> _pump(
   Map<String, Object?> store = const {'online.cloudKind': 'subsonic'},
   Map<String, CloudSyncStatus> statuses = const {},
   double width = 412,
+  bool locked = false,
 }) async {
   tester.view.physicalSize = Size(width, 840);
   tester.view.devicePixelRatio = 1;
@@ -87,6 +90,10 @@ Future<({ProviderContainer container, List<String> pushed})> _pump(
       ),
       pluginActivityProvider.overrideWith((ref) => const Stream.empty()),
       pluginStreamingUnlockedProvider.overrideWithValue(false),
+      if (locked)
+        cloudSourceBlockProvider.overrideWith(
+          (ref, kind) => CloudSourceBlock.locked,
+        ),
     ],
   );
   addTearDown(container.dispose);
@@ -132,6 +139,53 @@ Future<({ProviderContainer container, List<String> pushed})> _pump(
 }
 
 void main() {
+  testWidgets('holding the cloud icon opens the account sheet', (tester) async {
+    await _pump(tester, accounts: [_account('a1', 'Gonic', 'http://g.local')]);
+    final icon = find.byWidgetPredicate(
+      (w) => w is KIconButton && w.onLongPress != null,
+    );
+    expect(
+      [
+        for (final a
+            in tester.widget<KIconButton>(icon).customSemanticsActions!.keys)
+          a.label,
+      ],
+      ['Đổi tài khoản Subsonic'],
+    );
+    await tester.longPress(icon);
+    await tester.pumpAndSettle();
+    expect(find.text('Tài khoản Subsonic'), findsOneWidget);
+  });
+
+  testWidgets('with no account the cloud icon has no hold', (tester) async {
+    await _pump(tester, accounts: const []);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is KIconButton &&
+            (w.onLongPress != null || w.customSemanticsActions != null),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a locked cloud source has no hold on its icon', (tester) async {
+    await _pump(
+      tester,
+      accounts: [_account('a1', 'Gonic', 'http://g.local')],
+      locked: true,
+    );
+    expect(find.byType(CloudLockedView), findsOneWidget);
+    final icon = find.byWidgetPredicate(
+      (w) => w is KIconButton && w.icon == subsonicKind.icon,
+    );
+    expect(tester.widget<KIconButton>(icon).onLongPress, isNull);
+    expect(tester.widget<KIconButton>(icon).customSemanticsActions, isNull);
+    await tester.longPress(icon);
+    await tester.pumpAndSettle();
+    expect(find.text('Tài khoản Subsonic'), findsNothing);
+  });
+
   final fiveAccounts = [
     _account('a1', 'Navidrome Home', 'http://192.168.1.10:4533'),
     _account('a2', 'Gonic', 'http://192.168.1.11:4747'),
