@@ -1,0 +1,66 @@
+{
+ "1": [
+  [
+   "lib/src/online/ui/sheet/source_hold.dart",
+   "if (items.isEmpty) {\n      return GestureDetector(",
+   "if (items.isEmpty) {\n      return builder(null, null);\n      // ignore: dead_code\n      return GestureDetector(",
+   "source_hold_test 'Free and coming soon: a hold does nothing'"
+  ]
+ ],
+ "2": [
+  [
+   "lib/src/online/ui/sheet/sheet_actions.dart",
+   "_close(SourcesSheetResult.navigated);\n    if (opener.mounted) open(opener, installId: id, url: url);",
+   "if (opener.mounted) open(opener, installId: id, url: url);\n    _close(SourcesSheetResult.navigated);",
+   "source_hold_test 'web page: the sheet closes first'"
+  ]
+ ],
+ "3": [
+  [
+   "lib/src/online/ui/sheet/source_row.dart",
+   "final gear =\n        FormFactor",
+   "final gear =\n        true ||\n        FormFactor",
+   "source_hold_test 'phone: in use and failing rows only', 'phone: a locked row keeps it'; sources_sheet_keys_test 'mobile: only the source in use keeps the settings button'"
+  ]
+ ],
+ "4": [
+  [
+   "lib/src/online/ui/sheet/source_hold.dart",
+   "ref.watch(webViewSupportedProvider) &&\n        ref.watch(onlineWebPageProvider) != null",
+   "ref.watch(onlineWebPageProvider) != null",
+   "source_hold_test 'with no web view a hold opens the plugin page', 'desktop ...: the menu has no web page'"
+  ]
+ ],
+ "5": [
+  [
+   "lib/src/screens/plugins/web/web_page_host.dart",
+   "leaving != null) return false;\n    expand();",
+   "leaving != null) return false;",
+   "web_page_minimise_test 'a minimised page comes back for its own plugin only', 'a held source opens its page, then brings that one back'"
+  ]
+ ],
+ "6": [
+  [
+   "lib/hilody.dart",
+   "      onlineWebPageOverride,\n",
+   "",
+   "cloud_bootstrap_overrides_test 'buildHilodyRoot installs cloudAppOverrides ...'"
+  ]
+ ],
+ "7": [
+  [
+   "lib/src/online/ui/cloud/page/cloud_page.dart",
+   "hold: watchCloudLocked(ref, kind.name)\n",
+   "hold: false\n",
+   "account_sheet_test 'a locked cloud source has no hold on its icon'"
+  ]
+ ],
+ "8": [
+  [
+   "packages/hilody_ui/lib/src/widgets/k_icon_button.dart",
+   "PointerDeviceKind.invertedStylus,\n};",
+   "PointerDeviceKind.invertedStylus,\n  PointerDeviceKind.mouse,\n};",
+   "source_hold_test 'a held mouse button is still a press', 'a held mouse button picks the row, without a menu', 'Free: a held mouse button picks the row'"
+  ]
+ ]
+}
