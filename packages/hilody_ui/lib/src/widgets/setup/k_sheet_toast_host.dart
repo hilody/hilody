@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
@@ -77,6 +78,14 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
   int _latest = 0;
 
   void _show(String message, {String? actionLabel, VoidCallback? onAction}) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted)
+          _show(message, actionLabel: actionLabel, onAction: onAction);
+      });
+      return;
+    }
     final mine = ++_latest;
     _stripHeight = _measure(message, actionLabel);
     void present() {
@@ -175,9 +184,13 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
               right: 0,
               bottom: 0,
               height: _stripHeight,
-              child: const Scaffold(
-                backgroundColor: Colors.transparent,
-                body: SizedBox.shrink(),
+              child: SnackBarTheme(
+                data: SnackBarTheme.of(context)
+                    .copyWith(insetPadding: const EdgeInsets.all(_barMargin)),
+                child: const Scaffold(
+                  backgroundColor: Colors.transparent,
+                  body: SizedBox.shrink(),
+                ),
               ),
             ),
         ],
