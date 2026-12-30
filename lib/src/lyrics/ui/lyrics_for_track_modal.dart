@@ -63,7 +63,9 @@ class _LyricsForTrackModal extends ConsumerStatefulWidget {
 
 class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
     with KModalCloseOnce<_LyricsForTrackModal> {
-  final _pickerTarget = GlobalKey();
+  /// Of the picker opened last. One key per opening: a picker still sliding
+  /// out keeps its own when the next one opens.
+  GlobalKey? _pickerTarget;
   bool _openingPicker = false;
   bool _trackChanged = false;
   ModalRoute<dynamic>? _pickerRoute;
@@ -109,7 +111,7 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
         widget.trackId,
         followsPlaying: widget.followsPlaying,
         stacked: true,
-        toastTarget: _pickerTarget,
+        toastTarget: _pickerTarget = GlobalKey(),
         onRoutePushed: (pushed) {
           pushedPicker = pushed;
           _pickerRoute = pushed;
@@ -146,7 +148,7 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
       child: LyricsForTrackBody(
         trackId: widget.trackId,
         close: requestModalClose,
-        pickerContext: () => _pickerTarget.currentContext,
+        pickerContext: () => _pickerTarget?.currentContext,
         onFindOnline: () => unawaited(_openPicker()),
         onOpenSettings: widget.stacked || widget.beforeNavigate != null
             ? _closeForNavigation

@@ -81,8 +81,9 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted)
+        if (mounted) {
           _show(message, actionLabel: actionLabel, onAction: onAction);
+        }
       });
       return;
     }
