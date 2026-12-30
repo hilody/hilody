@@ -121,11 +121,3 @@ PickedImage pickedFile(Directory dir, String name, {bool temporary = true}) {
   final file = File('${dir.path}/$name')..writeAsBytesSync([1, 2, 3]);
   return PickedImage(file: file, name: name, temporary: temporary);
 }
-
-/// Pulls the cover sheet up to its full stop, as a finger does: it opens at
-/// 60 % of the window. Nothing to pull on desktop, where it is a dialog.
-Future<void> expandCoverSheet(WidgetTester tester) async {
-  if (find.byType(BottomSheet).evaluate().isEmpty) return;
-  await tester.drag(find.text('Ảnh bìa'), const Offset(0, -700));
-  await tester.pumpAndSettle();
-}

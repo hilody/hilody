@@ -111,7 +111,7 @@ void main() {
         ),
       );
       await menuLoads(tester);
-      // Opens at 60 %: the row is further down.
+      // A long menu: the row is further down.
       await tester.scrollUntilVisible(
         find.text('Go to artist'),
         100,
