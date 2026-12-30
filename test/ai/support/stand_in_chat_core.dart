@@ -26,12 +26,14 @@ class StandInChatCore extends ChatCore {
   /// The driver made last.
   StandInChatDriver get driverNow => drivers.last;
 
+  /// The answers given to cards, and what every one of them returns.
+  final answers =
+      <({String command, String callId, List<int>? shownTrackIds})>[];
+  CardAnswer answer = CardAnswer.notPending;
+
   /// What [prepare] refuses with, while set.
   SendResult? failure;
 
-  Completer<void>? holdPrepare;
-  Completer<void>? holdRecover;
-  Completer<void>? holdStop;
   Completer<void>? holdDispose;
 
   /// In place of writing recovery: call [StandInChatDriver.recovered] to
@@ -72,7 +74,6 @@ class StandInChatCore extends ChatCore {
   Future<PreparedMessage> prepare(PrepareRequest request) async {
     requests.add(request);
     log.add('prepare ${request.conversation.id}');
-    await holdPrepare?.future;
     final refusal = failure;
     if (refusal != null) return PreparedMessage.failed(refusal);
     final skill = request.skill;
@@ -174,19 +175,24 @@ class StandInChatDriver extends ChatDriver {
   @override
   Future<CardAnswer> allow(String callId, {List<int>? shownTrackIds}) async {
     _log('allow');
-    return CardAnswer.notPending;
+    core.answers.add((
+      command: 'allow',
+      callId: callId,
+      shownTrackIds: shownTrackIds,
+    ));
+    return core.answer;
   }
 
   @override
   Future<CardAnswer> deny(String callId) async {
     _log('deny');
-    return CardAnswer.notPending;
+    core.answers.add((command: 'deny', callId: callId, shownTrackIds: null));
+    return core.answer;
   }
 
   @override
   Future<void> stop() async {
     _log('stop');
-    await core.holdStop?.future;
     await core.onStop?.call(this);
   }
 
@@ -209,7 +215,6 @@ class StandInChatDriver extends ChatDriver {
   @override
   Future<void> recover() async {
     _log('recover');
-    await core.holdRecover?.future;
     final script = core.onRecover;
     if (script != null) return script(this);
     recovered();

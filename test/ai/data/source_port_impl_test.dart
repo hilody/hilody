@@ -256,9 +256,13 @@ void main() {
   SourcePortImpl makePort({
     Duration cancelPollInterval = aiSourceCancelPollInterval,
     Duration queueMaxWait = aiSourceQueueMaxWait,
+    Future<SourceScripts> Function(String id)? readScripts,
+    DateTime Function()? clock,
   }) => SourcePortImpl(
     readSources: () async => view,
-    readScripts: (id) async => scriptsById[id] ?? const SourceNotInstalled(),
+    readScripts:
+        readScripts ??
+        (id) async => scriptsById[id] ?? const SourceNotInstalled(),
     readPauses: () => pauses,
     readPluginRows: () => pluginRows,
     readConfigStore: () => configStore,
@@ -266,7 +270,7 @@ void main() {
     readBrowseClient: () => browseClient,
     readTrackWriter: () => trackWriter,
     readDb: () => db,
-    now: () => now,
+    now: clock ?? () => now,
     cancelPollInterval: cancelPollInterval,
     queueMaxWait: queueMaxWait,
   );
@@ -1655,6 +1659,159 @@ void main() {
       contactedHosts: const ['home.example'],
       rateLimitSeen: rateLimitSeen,
     );
+
+    SourceCallCtx plainCtx([Future<bool> Function(ToolSent)? recordSent]) =>
+        SourceCallCtx(
+          cancelled: () => false,
+          recordSent: recordSent ?? (_) async => true,
+          pickRows: keepEveryRow,
+        );
+
+    test('the port ends a call 25 s after it began, setup included', () async {
+      final clock = _FakeClock(now);
+      var setup = const Duration(seconds: 20);
+      final port = makePort(
+        clock: () => clock.now,
+        readScripts: (id) async {
+          clock.now = clock.now.add(setup);
+          return scriptsById[id]!;
+        },
+      );
+
+      await clock.run(() async {
+        final started = Completer<void>();
+        runner.on(idA, 'home', (req, cancel) async {
+          if (!started.isCompleted) started.complete();
+          final done = Completer<RunOutcome>();
+          cancel?.listen(() {
+            if (!done.isCompleted) {
+              done.complete(const RunCancelled(RunCancelReason.caller));
+            }
+          });
+          return done.future;
+        });
+        final call = port.browse(
+          SourceTarget.install(idA),
+          SourcePage.home,
+          limit: 20,
+          ctx: plainCtx(),
+        );
+        await started.future;
+        SourceAnswer? answer;
+        unawaited(call.then((a) => answer = a));
+
+        await clock.elapse(const Duration(seconds: 4));
+        expect(answer, isNull);
+        await clock.elapse(const Duration(seconds: 1));
+        expect((answer! as SourceFailed).kind, SourceFailureKind.timeout);
+      });
+
+      // Setup alone takes the whole budget: nothing starts.
+      runner.calls.clear();
+      setup = sourcePortDeadline;
+      final rec = _StrictStartRecorder();
+      final late = await port.browse(
+        SourceTarget.install(idA),
+        SourcePage.home,
+        limit: 20,
+        ctx: plainCtx(rec.call),
+      );
+      expect((late as SourceFailed).kind, SourceFailureKind.timeout);
+      expect(late.sent.state, SentState.nothing);
+      expect(rec.calls, isEmpty);
+      expect(runner.calls, isEmpty);
+    });
+
+    test(
+      'more hosts than listed on one run stays said after the next',
+      () async {
+        runner.answer(
+          idA,
+          'home',
+          RunOk(
+            jsonEncode([
+              {'title': 'Top', 'script': 'tab', 'input': 'top'},
+            ]),
+            contactedHosts: const ['h1.example'],
+            hostsMore: true,
+          ),
+        );
+        runner.answer(
+          idA,
+          'tab',
+          RunOk(
+            jsonEncode({'sections': const []}),
+            contactedHosts: const ['h2.example'],
+          ),
+        );
+
+        final ans = await makePort().browse(
+          SourceTarget.install(idA),
+          SourcePage.home,
+          limit: 20,
+          ctx: plainCtx(),
+        );
+
+        final sent = (ans as SourceOk).sent;
+        expect(sent.hosts, ['h1.example', 'h2.example']);
+        expect(sent.hostsMore, isTrue);
+      },
+    );
+
+    test('a paused source is refused as rate limited, with no run', () async {
+      pauses.pause(idA, const Duration(seconds: 20));
+
+      final ans = await makePort().search(
+        SourceTarget.install(idA),
+        'hello',
+        limit: 20,
+        ctx: plainCtx(),
+      );
+
+      final refused = ans as SourceRefused;
+      expect(refused.reason, contains('source is paused'));
+      expect(
+        refused.sent,
+        ToolSent.nothing(installId: idA, source: 'YouTube', rateLimited: true),
+      );
+      expect(runner.calls, isEmpty);
+    });
+
+    test('a blank or too long query is refused with no run', () async {
+      for (final query in ['   ', 'a' * 201]) {
+        final ans = await makePort().search(
+          SourceTarget.install(idA),
+          query,
+          limit: 20,
+          ctx: plainCtx(),
+        );
+        expect((ans as SourceRefused).sent.state, SentState.nothing);
+      }
+      expect(runner.calls, isEmpty);
+    });
+
+    test('a stored id shaped like a URL is refused with no run', () async {
+      final id = (await trackWriter.insertMissingCards(idA, [
+        track('valid_tmp', title: 'Bad'),
+      ])).single.value;
+      await db.customStatement(
+        'UPDATE tracks SET locator = ?, rel_path = ? WHERE id = ?',
+        ['https://evil.example/track/1', 'https://evil.example/track/1', id],
+      );
+
+      final ans = await makePort().browse(
+        SourceTarget.install(idA),
+        SourcePage.related,
+        seedTrackId: id,
+        limit: 20,
+        ctx: plainCtx(),
+      );
+
+      final refused = ans as SourceRefused;
+      expect(refused.reason, contains('invalid'));
+      expect(refused.sent.state, SentState.nothing);
+      expect(runner.calls, isEmpty);
+    });
 
     test('one slot left on per-source cap: home returns tabs without starting first tab (1 stored run, 1 dispatch)', () async {
       final port = makePort();
