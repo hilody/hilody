@@ -12,6 +12,7 @@ import '../tokens/k_space.dart';
 import 'k_check_mark.dart';
 import 'collections/k_media_card.dart';
 import 'k_gap.dart';
+import 'k_icon_button.dart';
 import 'k_icon_button_scope.dart';
 import 'k_inset_shape.dart';
 import 'k_row_edges.dart';
@@ -272,8 +273,8 @@ class SelectionRow extends StatelessWidget {
   final String? hint;
   final VoidCallback? onTap;
 
-  /// A hold on the row (text and icon rows only), with the haptic of
-  /// `KPressable`; the hold is then not a tap.
+  /// A hold on the row (text and icon rows only) by [kHoldDevices], with the
+  /// haptic of `KPressable`; the hold is then not a tap.
   final VoidCallback? onLongPress;
 
   /// Extra actions on the row's semantics node, for what a sighted user does
@@ -305,7 +306,23 @@ class SelectionRow extends StatelessWidget {
 
   static const double _checkSlot = 24;
 
-  Widget _withBelow(Widget row, EdgeInsets padding) {
+  // Not the InkWell's own long press: that one takes a mouse button too.
+  Widget _withHold(BuildContext context, Widget row) {
+    final hold = enabled ? onLongPress : null;
+    if (hold == null) return row;
+    return GestureDetector(
+      supportedDevices: kHoldDevices,
+      onLongPress: () {
+        Feedback.forLongPress(context);
+        HapticFeedback.selectionClick();
+        hold();
+      },
+      child: row,
+    );
+  }
+
+  Widget _withBelow(BuildContext context, Widget row, EdgeInsets padding) {
+    row = _withHold(context, row);
     final below = this.below;
     if (below == null) return row;
     return Column(
@@ -452,6 +469,7 @@ class SelectionRow extends StatelessWidget {
           ),
         ),
         _withBelow(
+          context,
           Material(
             type: MaterialType.transparency,
             child: SelectionRowMarker(
@@ -470,12 +488,6 @@ class SelectionRow extends StatelessWidget {
                       : KRowColors.press(scheme.onSurface),
                   autofocus: autofocus,
                   onTap: active ? onTap : null,
-                  onLongPress: enabled && onLongPress != null
-                      ? () {
-                          HapticFeedback.selectionClick();
-                          onLongPress!();
-                        }
-                      : null,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: minHeight),
                     child: Padding(

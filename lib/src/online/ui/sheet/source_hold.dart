@@ -128,6 +128,7 @@ class HoldMenuRow extends StatelessWidget {
     if (items.isEmpty) {
       return GestureDetector(
         excludeFromSemantics: true,
+        supportedDevices: kHoldDevices,
         onLongPress: () {},
         child: builder(null, null),
       );

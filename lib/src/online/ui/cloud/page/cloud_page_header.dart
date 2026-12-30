@@ -43,6 +43,7 @@ class CloudPageHeader extends StatelessWidget {
             focusNode: sourcesFocus,
             onPressed: onSources,
             onLongPress: onLongPress,
+            touchHoldOnly: true,
             customSemanticsActions: actions,
           ),
         ),

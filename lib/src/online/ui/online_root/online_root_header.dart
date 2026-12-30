@@ -88,6 +88,7 @@ class OnlineSourcesButton extends ConsumerWidget {
         semanticLabel: label,
         onPressed: onPressed,
         onLongPress: onLongPress,
+        touchHoldOnly: true,
         customSemanticsActions: actions,
         icon: name == null ? KIcons.extension : null,
         child: name == null

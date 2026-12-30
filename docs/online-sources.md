@@ -266,7 +266,9 @@ tiles, top result, menus).
   pin with Pro; a cloud row only pins, and a row with no item swallows the hold.
 - **Holding a source (`source_hold.dart`):** on the phone layout the header
   icon opens the source's `metadata.webPage`, else its plugin page, and a cloud
-  icon the account sheet. The web page is opened through
+  icon the account sheet (none while the source is locked). The holds are for
+  touch and pen: a mouse button held and let go is still a click, and right
+  click opens a row's menu. The web page is opened through
   `onlineWebPageProvider`, which the app overrides (`online` cannot import
   `screens`); a page that plugin already has comes back as it was left. Without
   a web view (Linux) there is no website item.

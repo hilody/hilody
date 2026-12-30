@@ -72,6 +72,17 @@ Future<void> _hold(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Holds the left button past the long press time, then lets go.
+Future<void> _mouseHold(WidgetTester tester, Finder finder) async {
+  final gesture = await tester.startGesture(
+    tester.getCenter(finder),
+    kind: PointerDeviceKind.mouse,
+  );
+  await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+  await gesture.up();
+  await tester.pumpAndSettle();
+}
+
 Finder _row(String name) => find.widgetWithText(SourceRow, name);
 
 Future<void> _root(
@@ -123,6 +134,14 @@ void main() {
       await _hold(tester, _icon);
       expect(web.opened, [(sourceId, _web)]);
       expect(find.byType(SourceRow), findsNothing);
+    });
+
+    testWidgets('a held mouse button is still a press', (tester) async {
+      final web = _Web();
+      await _root(tester, web);
+      await _mouseHold(tester, _icon);
+      expect(web.opened, isEmpty);
+      expect(find.byType(SourceRow), findsOneWidget);
     });
 
     testWidgets('the Menu key does what a hold does', (tester) async {
@@ -235,6 +254,15 @@ void main() {
       final env = await _sheet(tester, _Web());
       await tester.tap(_row('YouTube'));
       await tester.pumpAndSettle();
+      expect(env.current, _youtube.id);
+    });
+
+    testWidgets('a held mouse button picks the row, without a menu', (
+      tester,
+    ) async {
+      final env = await _sheet(tester, _Web());
+      await _mouseHold(tester, _row('YouTube'));
+      expect(find.byType(MenuHeaderView), findsNothing);
       expect(env.current, _youtube.id);
     });
 
@@ -352,6 +380,12 @@ void main() {
       await tester.pumpAndSettle();
       expect((prefsOf(env)! as Map)['pins'], ['cloud:subsonic']);
       expect(env.results, isEmpty);
+    });
+
+    testWidgets('Free: a held mouse button picks the row', (tester) async {
+      final env = await cloud(tester, unlocked: false);
+      await _mouseHold(tester, subsonic);
+      expect(env.results, hasLength(1));
     });
 
     testWidgets('Free and coming soon: a hold does nothing', (tester) async {
