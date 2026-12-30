@@ -157,7 +157,10 @@ void main() {
     final sub = listen();
     await expectLater(notifier().search('x'), throwsStateError);
     expect(sub.read().bySource[p]!.phase, SourceSearchPhase.failed);
-    expect(sub.read().searching, isFalse);
+    expect(
+      sub.read().bySource.values.map((s) => s.phase),
+      isNot(contains(SourceSearchPhase.loading)),
+    );
   });
 
   test(
