@@ -3,34 +3,10 @@ import 'dart:convert';
 import '../conversation/parts.dart';
 import '../tools/tool_env.dart';
 import 'data_fence.dart';
+import 'fill_issue.dart';
 import 'template_analysis.dart';
 import 'variable_catalog.dart';
 import 'variable_values.dart';
-
-/// Why a text with variables was not sent.
-sealed class FillIssue {
-  const FillIssue();
-}
-
-/// The variable has no value now ([reason] is a short English phrase).
-class FillMissing extends FillIssue {
-  const FillMissing(this.variable, this.reason);
-
-  final AiVariable variable;
-  final String reason;
-}
-
-/// The variable's privacy group is off and the user did not allow bypass.
-class FillGroupOff extends FillIssue {
-  const FillGroupOff(this.variable);
-
-  final AiVariable variable;
-}
-
-/// `{{input}}` is still in the text: the user has to type it first.
-class FillLeftoverInput extends FillIssue {
-  const FillLeftoverInput();
-}
 
 sealed class FillResult {
   const FillResult();

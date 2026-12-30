@@ -5,7 +5,7 @@ import '../../library/domain/search/track_lookup.dart';
 import '../../media/domain/library_keys.dart';
 import '../domain/conversation/parts.dart';
 import '../domain/tools/tool_env.dart';
-import '../domain/variables/chip_resolver.dart';
+import '../domain/variables/chip_scope.dart';
 
 /// [ChipScopePort] on the library's public APIs: the ids of a scope come from
 /// [scopeIds], the rows from the shared track lookup (visibility rules

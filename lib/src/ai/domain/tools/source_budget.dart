@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import '../text/text_sanitizer.dart';
 import 'source_port.dart';
 import 'tool_rows.dart';
 
@@ -11,8 +10,6 @@ const String worstCaseTrackIdPlaceholder = '999999999999999999';
 /// Worst-case handle prefix width used when pre-budgeting before issuing real
 /// row-id handles.
 const int worstCaseHandleRowId = 999999999;
-
-const int _headTextMaxRunes = 200;
 
 /// How many rows of each section fit within [toolResultMaxBytes].
 class SourceBudgetChoice {
@@ -29,15 +26,6 @@ class SourceBudgetChoice {
   final int genreCount;
   final int tabCount;
   final int cut;
-}
-
-/// Cleans a header string (`source`, `info.title`, `info.artist`) through
-/// [sanitizeText] and clips it to [_headTextMaxRunes].
-String sanitizeSourceHeadText(String value) {
-  final clean = sanitizeText(value);
-  return clean.runes.length <= _headTextMaxRunes
-      ? clean
-      : '${clipRunes(clean, _headTextMaxRunes - 1)}…';
 }
 
 /// Formats one song row: `trackId|title|artist|album|durationSec`.
@@ -218,11 +206,50 @@ SourceBudgetChoice budgetSourceRows({
   );
 }
 
-/// Validates and trims a search query (1-[sourceQueryMaxRunes] Unicode code
-/// points). Returns null when invalid.
-String? validateSourceQuery(String raw) {
-  final trimmed = raw.trim();
-  final len = trimmed.runes.length;
-  if (len < 1 || len > sourceQueryMaxRunes) return null;
-  return trimmed;
+/// The [SourceRowPicker] of the source tools: cuts to [toolResultMaxBytes] with
+/// the widest ids and handles a kept row can get.
+SourceRowCounts pickSourceRows({
+  required String sourceName,
+  required SourceDetailInfo? info,
+  required List<SourceSongRow> songs,
+  required List<SourceCollectionRow> collections,
+  required List<SourceTabRow> tabs,
+  required int dropped,
+  required bool hasNext,
+}) {
+  final choice = budgetSourceRows(
+    sourceName: sourceName,
+    info: info,
+    songRows: [
+      for (final s in songs)
+        sourceSongRowText(
+          worstCaseTrackIdPlaceholder,
+          title: s.title,
+          artist: s.artist,
+          album: s.album,
+          durationSec: s.durationSec,
+        ),
+    ],
+    collectionRows: [
+      for (var i = 0; i < collections.length; i++)
+        sourceCollectionRowText(
+          'a$worstCaseHandleRowId.$i',
+          kind: collections[i].kind,
+          title: collections[i].title,
+          artist: collections[i].artist,
+        ),
+    ],
+    tabRows: [
+      for (var i = 0; i < tabs.length; i++)
+        sourceNamedRefRowText('t$worstCaseHandleRowId.$i', tabs[i].title),
+    ],
+    initialCut: dropped,
+    nextHandle: hasNext ? 'n$worstCaseHandleRowId' : null,
+  );
+  return (
+    songs: choice.songCount,
+    collections: choice.collectionCount,
+    tabs: choice.tabCount,
+    cut: choice.cut,
+  );
 }

@@ -6,7 +6,6 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart';
 import '../../domain/loop/card_results.dart';
-import '../../domain/loop/may_execute.dart' show ExecRefusal, notAllowedNowText;
 import '../../domain/output/ai_error_code.dart';
 import '../../state/chat_messages_provider.dart';
 import '../../state/chat_view/card_view.dart';

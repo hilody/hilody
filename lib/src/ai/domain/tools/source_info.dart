@@ -1,4 +1,16 @@
+import 'dart:convert';
+
+import '../text/text_sanitizer.dart';
 import 'ai_tool.dart';
+
+/// Longest search query the source tools accept (Unicode code points after
+/// trimming).
+const int sourceQueryMaxRunes = 200;
+
+const int _headTextMaxRunes = 200;
+
+/// Standard refusal wording when a `ref` or `next` handle cannot be resolved.
+const String refNotFromResultText = 'ref not from a result; search again';
 
 /// Availability state of an installed music-source plugin.
 enum SourceState { ready, locked, paused, needsSetup, broken }
@@ -212,4 +224,46 @@ String _pausedText(Duration? retryAfter) {
     return 'source is paused (retry after $secs s; do not retry this turn)';
   }
   return 'source is paused (do not retry this turn)';
+}
+
+/// Cleans a header string (`source`, `info.title`, `info.artist`) through
+/// [sanitizeText] and clips it to [_headTextMaxRunes].
+String sanitizeSourceHeadText(String value) {
+  final clean = sanitizeText(value);
+  return clean.runes.length <= _headTextMaxRunes
+      ? clean
+      : '${clipRunes(clean, _headTextMaxRunes - 1)}…';
+}
+
+/// Validates and trims a search query (1-[sourceQueryMaxRunes] Unicode code
+/// points). Returns null when invalid.
+String? validateSourceQuery(String raw) {
+  final trimmed = raw.trim();
+  final len = trimmed.runes.length;
+  if (len < 1 || len > sourceQueryMaxRunes) return null;
+  return trimmed;
+}
+
+/// Encodes a `ScriptCall`'s `(script, input)` pair into an opaque string stored
+/// in [SentHandle.value] for `genre` and `tab` handles.
+String encodeScriptCallHandleValue({
+  required String script,
+  required String input,
+}) => jsonEncode({'script': script, 'input': input});
+
+/// Decodes a value written by [encodeScriptCallHandleValue], or returns null
+/// if malformed.
+({String script, String input})? decodeScriptCallHandleValue(String? raw) {
+  if (raw == null || raw.isEmpty) return null;
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(raw);
+  } on FormatException {
+    return null;
+  }
+  if (decoded is! Map) return null;
+  final script = decoded['script'];
+  final input = decoded['input'];
+  if (script is! String || script.isEmpty || input is! String) return null;
+  return (script: script, input: input);
 }

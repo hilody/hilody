@@ -1,10 +1,9 @@
 import '../../../plugins/domain/package/chat_spec.dart';
 import '../conversation/parts.dart' show skillToolScope;
+import '../loop/loop_ports.dart';
 import '../tools/ai_tool.dart';
 import 'byte_budget.dart';
 import 'history_turns.dart';
-
-export 'history_turns.dart' show ChatBinding, HistoryRow;
 
 /// Result of building one request.
 sealed class ChatInputResult {

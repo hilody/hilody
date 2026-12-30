@@ -1,5 +1,4 @@
 import 'ai_error_code.dart';
-import 'chat_output_parser.dart';
 
 /// Where the assistant message ends up after a run.
 enum ChatMessageEnd {
@@ -83,6 +82,17 @@ enum ChatCardAction {
   changeModel,
 }
 
+/// What a limit counted by the caller was about.
+enum ChatLimitKind { callsPerTurn, itemsRemoved, itemsAdded }
+
+/// The reply asked for more than one turn may do. Its own card, never a
+/// retryable error: asking again would ask for the same.
+class ChatLimitExceeded {
+  const ChatLimitExceeded(this.kind);
+
+  final ChatLimitKind kind;
+}
+
 /// The pure result of mapping a run outcome: what the message becomes, which
 /// card to show and its parameters.
 class ChatOutcomeView {
@@ -94,22 +104,9 @@ class ChatOutcomeView {
     this.retryAt,
     this.titles = const [],
     this.keepStreamedText = true,
-    this.output,
     this.limit,
     this.rejectedReason,
   });
-
-  /// A reply that passed the parser.
-  const ChatOutcomeView.complete(ChatRoundOutput this.output)
-    : end = ChatMessageEnd.complete,
-      card = null,
-      errorCode = null,
-      host = null,
-      retryAt = null,
-      titles = const [],
-      keepStreamedText = false,
-      limit = null,
-      rejectedReason = null;
 
   /// The app closed during the turn (the chat found the message still
   /// streaming after a restart). Retry acts on the latest turn only.
@@ -121,7 +118,6 @@ class ChatOutcomeView {
       retryAt = null,
       titles = const [],
       keepStreamedText = true,
-      output = null,
       limit = null,
       rejectedReason = null;
 
@@ -145,9 +141,6 @@ class ChatOutcomeView {
   /// False only when the final text replaces the streamed text.
   final bool keepStreamedText;
 
-  /// The valid reply, only for [ChatMessageEnd.complete].
-  final ChatRoundOutput? output;
-
   /// Set with [ChatCardKind.limitReached].
   final ChatLimitExceeded? limit;
 
@@ -165,7 +158,6 @@ class ChatOutcomeView {
     retryAt: retryAt,
     titles: titles,
     keepStreamedText: keepStreamedText,
-    output: output,
     limit: limit,
     rejectedReason: reason,
   );

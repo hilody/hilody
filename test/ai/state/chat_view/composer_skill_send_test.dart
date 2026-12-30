@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/hilody_chat_core.dart';
 import 'package:hilody/src/ai/domain/input/chat_input_builder.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/domain/skills/store_skill.dart';

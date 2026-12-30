@@ -6,6 +6,7 @@ import '../conversation/parts.dart';
 import '../permission.dart';
 import '../settings/tool_groups.dart';
 import '../tools/ai_tool.dart';
+import 'card_results.dart';
 
 /// How long a confirmation card stays valid when the user does not answer.
 const pendingCardLifetime = Duration(hours: 24);
@@ -36,27 +37,6 @@ class RoundBinding {
 
   @override
   int get hashCode => Object.hash(installId, installGeneration, model);
-}
-
-/// Why a call may not run now.
-enum ExecRefusal {
-  unknownTool('the tool does not exist'),
-  external('external tools never run unasked'),
-  readOnly('the chat is read-only'),
-  notApproved('the user did not approve this call'),
-  groupOff('the tool group is turned off'),
-  pluginChanged('the plugin changed'),
-  modelChanged('the model changed'),
-  toolsUnsupported('the model does not support tools'),
-  hashMismatch('the call changed after it was allowed');
-
-  const ExecRefusal(this.text);
-
-  /// A short English phrase for the result the model reads.
-  final String text;
-
-  /// The reason stored in the denied card.
-  String get code => name;
 }
 
 sealed class ExecDecision {
@@ -148,7 +128,3 @@ Object? _sorted(Object? v) {
   if (v is List) return [for (final e in v) _sorted(e)];
   return v;
 }
-
-/// The answer the model reads for a call the gate refused.
-String notAllowedNowText(ExecRefusal reason) =>
-    'not run: not allowed now (${reason.text})';

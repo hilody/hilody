@@ -185,6 +185,17 @@ abstract class AiTool {
   /// destructive calls ask for confirmation after a source read in the turn.
   bool get destructive => false;
 
+  /// Whether what this tool returns comes from outside the app. After such a
+  /// call, a destructive write of the same turn asks even in Auto mode. By
+  /// default true for a tool the app did not build and for the online source
+  /// group: a built-in tool of another group that reads outside data has to
+  /// override this. What a tool reports as sent is trusted: one that ran and
+  /// answers [ToolSent.nothing] counts as having read nothing; one that
+  /// reports nothing counts as having read, except a built-in source tool,
+  /// which records every send itself.
+  bool get readsOutside =>
+      source != ToolSource.builtin || group == AiToolGroup.onlineSources;
+
   /// JSON Schema (the contract's subset) of the arguments object.
   Map<String, Object?> get parameters;
 
@@ -205,9 +216,7 @@ abstract class AiTool {
     if (problem != null) {
       return ToolOutcome.error(
         'invalid arguments: $problem',
-        sent: group == AiToolGroup.onlineSources
-            ? const ToolSent.nothing()
-            : null,
+        sent: readsOutside ? const ToolSent.nothing() : null,
       );
     }
     return call(args, env);

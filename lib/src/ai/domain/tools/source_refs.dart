@@ -3,9 +3,6 @@ import 'dart:convert';
 import '../conversation/parts.dart';
 import 'tool_env.dart';
 
-/// Standard refusal wording when a `ref` or `next` handle cannot be resolved.
-const String refNotFromResultText = 'ref not from a result; search again';
-
 /// Origin page kind and target that issued a `next` pagination handle so a
 /// token cannot be replayed against another page kind or another target.
 class SourceNextOrigin {
@@ -136,28 +133,4 @@ String? resolveSourceNextHandle(
   final decoded = decodeNextHandleValue(found.value);
   if (decoded == null || decoded.origin != expectedOrigin) return null;
   return decoded.token;
-}
-
-/// Encodes a `ScriptCall`'s `(script, input)` pair into an opaque string stored
-/// in [SentHandle.value] for `genre` and `tab` handles.
-String encodeScriptCallHandleValue({
-  required String script,
-  required String input,
-}) => jsonEncode({'script': script, 'input': input});
-
-/// Decodes a value written by [encodeScriptCallHandleValue], or returns null
-/// if malformed.
-({String script, String input})? decodeScriptCallHandleValue(String? raw) {
-  if (raw == null || raw.isEmpty) return null;
-  final Object? decoded;
-  try {
-    decoded = jsonDecode(raw);
-  } on FormatException {
-    return null;
-  }
-  if (decoded is! Map) return null;
-  final script = decoded['script'];
-  final input = decoded['input'];
-  if (script is! String || script.isEmpty || input is! String) return null;
-  return (script: script, input: input);
 }

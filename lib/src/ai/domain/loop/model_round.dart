@@ -12,9 +12,11 @@ import '../permission.dart';
 import '../tools/ai_tool.dart';
 import '../tools/item_caps.dart';
 import 'card_results.dart';
+import 'loop_actions.dart';
 import 'loop_context.dart';
 import 'loop_ports.dart';
 import 'loop_state.dart';
+import 'round_halt.dart';
 
 /// How a model round ended, for the pump.
 class RoundResult {
@@ -152,8 +154,8 @@ class ModelRound {
     );
     final rejected = view.rejectedReason;
     if (rejected != null) ctx.runner.reportRejected(request, rejected);
-    final output = view.output;
-    if (view.end == ChatMessageEnd.complete && output != null) {
+    if (view is ChatCompleteView) {
+      final output = view.output;
       await live.drain();
       final stored = await _storeReply(
         messageId,

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
 import 'package:hilody/src/ai/domain/output/chat_output_parser.dart';
 
 ChatOutputResult parse(

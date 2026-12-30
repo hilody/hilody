@@ -242,6 +242,7 @@ class BrowseSourceTool extends AiTool {
       ctx: SourceCallCtx(
         cancelled: env.cancelled,
         recordSent: env.recordSent,
+        pickRows: pickSourceRows,
         usage: usage,
         deadlineAt: deadlineAt,
       ),

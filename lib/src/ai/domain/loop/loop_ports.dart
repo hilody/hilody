@@ -3,7 +3,6 @@ import '../../../plugins/domain/run/run_outcome.dart';
 import '../conversation/ai_conversation.dart';
 import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
-import '../input/chat_input_builder.dart';
 import '../settings/tool_groups.dart';
 import '../tools/ai_tool_registry.dart';
 import '../tools/tool_env.dart';
@@ -31,6 +30,38 @@ class LoopSettings {
 
   /// Rounds that offer tools before the final round.
   final int maxRounds;
+}
+
+/// A stored message as the input builder reads it: the message and its
+/// provider blob text (kept out of [AiMessage] because the UI never needs it).
+class HistoryRow {
+  const HistoryRow(this.message, {this.providerJson});
+
+  final AiMessage message;
+
+  /// The blob of an assistant message, or the store's too-large marker.
+  final String? providerJson;
+}
+
+/// The plugin install, version and model a blob is bound to.
+class ChatBinding {
+  const ChatBinding({
+    required this.installId,
+    required this.installGeneration,
+    required this.pluginVersion,
+    required this.model,
+  });
+
+  final String installId;
+  final int installGeneration;
+  final int pluginVersion;
+  final String model;
+
+  bool matches(AiMessage m) =>
+      m.installId == installId &&
+      m.installGeneration == installGeneration &&
+      m.pluginVersion == pluginVersion &&
+      m.model == model;
 }
 
 /// The installed chat plugin a conversation is bound to, as of now.
@@ -141,7 +172,7 @@ class CardDraft {
   /// part and stored error.
   final ({AiMessageState state, String text, bool limit})? terminal;
 
-  /// Whether [call] belongs to the `onlineSources` group (terminal inserts get
+  /// Whether [call]'s tool reads outside data (terminal inserts get
   /// an explicit empty [SentPart]).
   final bool isSource;
 }

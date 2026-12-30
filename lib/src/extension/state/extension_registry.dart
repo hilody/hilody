@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:go_router/go_router.dart';
 
 import '../domain/license.dart';
@@ -25,6 +26,7 @@ class ExtensionRegistry {
   final _liveFlushHooks = <FlushHook>[];
   final _beforeExitHooks = <FlushHook>[];
   final _l10nDelegates = <LocalizationsDelegate<Object?>>[];
+  final _overrides = <Override>[];
   LicenseService _licenseService = const FreeLicenseService();
   bool _licenseServiceSet = false;
   LocalCopies? _localCopies;
@@ -81,6 +83,9 @@ class ExtensionRegistry {
   List<FlushHook> get beforeExitHooks => List.unmodifiable(_beforeExitHooks);
   List<LocalizationsDelegate<Object?>> get l10nDelegates =>
       List.unmodifiable(_l10nDelegates);
+
+  /// Provider overrides for the root scope, in registration order.
+  List<Override> get overrides => List.unmodifiable(_overrides);
 
   /// The one license service; only one extension may set it.
   LicenseService get licenseService => _licenseService;
@@ -237,6 +242,11 @@ class ExtensionRegistry {
   void addBeforeExitHook(FlushHook hook) => _beforeExitHooks.add(hook);
   void addL10nDelegate(LocalizationsDelegate<Object?> delegate) =>
       _l10nDelegates.add(delegate);
+
+  /// Replaces a provider of the app. A container refuses two overrides of one
+  /// provider: a second one throws at start in debug builds.
+  void addOverride(Override override) => _overrides.add(override);
+
   void setLicenseService(LicenseService service) {
     if (_licenseServiceSet) throw StateError('License service already set');
     _licenseServiceSet = true;

@@ -2,41 +2,10 @@ import 'dart:convert';
 
 import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
+import '../loop/loop_ports.dart';
 import '../text/text_sanitizer.dart';
 import 'byte_budget.dart';
 import 'skill_wire.dart';
-
-/// A stored message as the input builder reads it: the message and its
-/// provider blob text (kept out of [AiMessage] because the UI never needs it).
-class HistoryRow {
-  const HistoryRow(this.message, {this.providerJson});
-
-  final AiMessage message;
-
-  /// The blob of an assistant message, or the store's too-large marker.
-  final String? providerJson;
-}
-
-/// The plugin install, version and model a blob is bound to.
-class ChatBinding {
-  const ChatBinding({
-    required this.installId,
-    required this.installGeneration,
-    required this.pluginVersion,
-    required this.model,
-  });
-
-  final String installId;
-  final int installGeneration;
-  final int pluginVersion;
-  final String model;
-
-  bool matches(AiMessage m) =>
-      m.installId == installId &&
-      m.installGeneration == installGeneration &&
-      m.pluginVersion == pluginVersion &&
-      m.model == model;
-}
 
 /// A user message and every row up to the next user message.
 class HistoryTurn {

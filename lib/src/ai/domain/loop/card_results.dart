@@ -2,7 +2,6 @@ import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
 import '../output/ai_error_code.dart';
 import '../output/chat_outcome.dart';
-import '../output/chat_output_parser.dart';
 
 /// The card of a turn that failed for a reason inside the app (a flight that
 /// threw, a round that could not be written).
@@ -59,6 +58,27 @@ const batchHaltedCode = 'batch_halted';
 /// still knows the round was stopped.
 const batchStoppedCode = 'batch_stopped';
 
+/// Why a call may not run now.
+enum ExecRefusal {
+  unknownTool('the tool does not exist'),
+  external('external tools never run unasked'),
+  readOnly('the chat is read-only'),
+  notApproved('the user did not approve this call'),
+  groupOff('the tool group is turned off'),
+  pluginChanged('the plugin changed'),
+  modelChanged('the model changed'),
+  toolsUnsupported('the model does not support tools'),
+  hashMismatch('the call changed after it was allowed');
+
+  const ExecRefusal(this.text);
+
+  /// A short English phrase for the result the model reads.
+  final String text;
+
+  /// The reason stored in the denied card.
+  String get code => name;
+}
+
 /// Whether [m] is a tool row that ended its turn by hitting the item limit.
 bool isLimitToolRow(AiMessage m) =>
     m.role == AiMessageRole.tool &&
@@ -92,51 +112,6 @@ bool isInterruptedBarrier(AiMessage card) =>
         (card.state == AiMessageState.skipped &&
             (confirmOf(card)?.reason == 'interrupted' ||
                 resultTextOf(card) == interruptedSkippedText)));
-
-/// When a round already ended by item limit, write timeout, user stop or
-/// oversize blob (for instance after a sibling skip threw and left a later
-/// row `allowed`), returns the skip wording those open rows must receive
-/// instead of running. Null for a normal round.
-({String text, String? reason})? haltedRoundSkip(List<AiMessage> cards) {
-  for (final c in cards) {
-    if (isLimitToolRow(c) || resultTextOf(c) == limitSkippedText) {
-      return (text: limitSkippedText, reason: null);
-    }
-  }
-  for (final c in cards) {
-    if (isInterruptedBarrier(c)) {
-      return (text: interruptedSkippedText, reason: 'interrupted');
-    }
-  }
-  for (final c in cards) {
-    final text = resultTextOf(c);
-    if (text == writeTimedOutText ||
-        text == writeTimedOutBeforeChangeText ||
-        text == writeStillRunningText ||
-        c.parts.any((p) => p is ErrorPart && p.code == batchHaltedCode)) {
-      return (text: writeStillRunningText, reason: null);
-    }
-  }
-  for (final c in cards) {
-    final text = resultTextOf(c);
-    // Match only a ToolBatch stop (`writeStoppedBeforeChangeText`,
-    // `confirm.reason == 'stopped'`, or `batchStoppedCode`), not a bare
-    // `stoppedByUserText` from a switch's `skipOpen(onlyAllowed: true)`,
-    // which leaves pending cards open for the user to allow afterwards.
-    if (text == writeStoppedBeforeChangeText ||
-        confirmOf(c)?.reason == 'stopped' ||
-        c.parts.any((p) => p is ErrorPart && p.code == batchStoppedCode)) {
-      return (text: stoppedByUserText, reason: 'stopped');
-    }
-  }
-  for (final c in cards) {
-    if (resultTextOf(c) == tooLargeSkippedText ||
-        confirmOf(c)?.reason == AiErrorCode.tooLarge.wire) {
-      return (text: tooLargeSkippedText, reason: AiErrorCode.tooLarge.wire);
-    }
-  }
-  return null;
-}
 
 ToolCallPart? callOf(AiMessage card) {
   for (final p in card.parts) {
@@ -307,5 +282,6 @@ List<AiPart> finishedParts(
 String snakeCase(String camel) =>
     camel.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
 
-/// The error the model gets for a call the app refuses before it runs.
-String refusalText(ChatCallRefusal refusal) => 'not run: ${refusal.modelText}';
+/// The answer the model reads for a call the gate refused.
+String notAllowedNowText(ExecRefusal reason) =>
+    'not run: not allowed now (${reason.text})';
