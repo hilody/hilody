@@ -179,6 +179,12 @@ void main() {
     await until(() => fetcher.calls.length == 3);
     await pumpEventQueue();
     expect(names(), ['Second']);
+    // Nor when the kept copy no longer reads.
+    File('${root.path}/cache/suggested-repos.json').writeAsStringSync('broken');
+    await container.read(storeOpsProvider).refreshAll();
+    await until(() => fetcher.calls.length == 4);
+    await pumpEventQueue();
+    expect(names(), ['Second']);
   });
 
   group('left to show', () {

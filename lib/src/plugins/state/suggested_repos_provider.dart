@@ -24,6 +24,10 @@ Uri? suggestedReposAddress(String value) {
   return url == null || !url.startsWith('https://') ? null : Uri.parse(url);
 }
 
+/// What was last shown, for a reload that can read neither the kept copy nor
+/// the network.
+final _shownReposProvider = Provider((ref) => <Uri, List<SuggestedRepo>>{});
+
 /// The list as it is known now: the kept copy at once, then the one from the
 /// network. Loaded again when a page that shows it opens, and by a refresh.
 final suggestedReposProvider = StreamProvider.autoDispose<List<SuggestedRepo>>((
@@ -40,9 +44,11 @@ final suggestedReposProvider = StreamProvider.autoDispose<List<SuggestedRepo>>((
       '${ref.read(appPathsProvider).cacheDir.path}/suggested-repos.json',
     ),
   );
-  yield await list.cached() ?? const [];
+  final shown = ref.read(_shownReposProvider);
+  final known = await list.cached() ?? shown[url] ?? const [];
+  yield shown[url] = known;
   final fresh = await list.fetch(url);
-  if (fresh != null) yield fresh;
+  if (fresh != null) yield shown[url] = fresh;
 });
 
 /// The suggestions left to show: not added, and nothing that already holds
