@@ -118,6 +118,15 @@ void main() {
     expect(suggestedReposAddress(_listUrl), Uri.parse(_listUrl));
   });
 
+  test('the build config names a usable address', () {
+    final config = jsonDecode(
+      File('tool/build_config.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    final value = config['HILODY_SUGGESTED_REPOS'];
+    expect(value, isA<String>());
+    expect(suggestedReposAddress(value! as String), isNotNull);
+  });
+
   test('no network: the kept list', () async {
     File('${root.path}/cache/suggested-repos.json')
       ..createSync(recursive: true)
