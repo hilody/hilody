@@ -21,6 +21,7 @@ class PickerResults extends StatelessWidget {
     required this.onResult,
     required this.closePicker,
     this.controller,
+    this.onHold,
   });
 
   final PickerView view;
@@ -30,6 +31,10 @@ class PickerResults extends StatelessWidget {
   final void Function(PickerGroup group, LyricsMatch match) onResult;
 
   final bool Function() closePicker;
+
+  /// Called when the user touches or focuses a row, for a caller that does not
+  /// wrap the whole list in a [PickerHold].
+  final VoidCallback? onHold;
 
   /// Optional controller so enclosing layouts (like [KSheetPinnedLayout]) can
   /// preserve scroll position across layout changes.
@@ -67,6 +72,7 @@ class PickerResults extends StatelessWidget {
     required ResultRef? selected,
     required void Function(PickerGroup group, LyricsMatch match) onResult,
     required bool Function() closePicker,
+    VoidCallback? onHold,
   }) {
     switch (_resolveBody(context, view: view)) {
       case _StaticBody(:final child):
@@ -85,15 +91,20 @@ class PickerResults extends StatelessWidget {
                 );
                 return at < 0 ? null : at;
               },
-              itemBuilder: (context, index) => _buildEntry(
-                context,
-                entries[index],
-                view: view,
-                selected: selected,
-                selectable: selectable,
-                onResult: onResult,
-                closePicker: closePicker,
-              ),
+              itemBuilder: (context, index) {
+                final item = _buildEntry(
+                  context,
+                  entries[index],
+                  view: view,
+                  selected: selected,
+                  selectable: selectable,
+                  onResult: onResult,
+                  closePicker: closePicker,
+                );
+                return onHold == null
+                    ? item
+                    : PickerHold(key: item.key, onHold: onHold, child: item);
+              },
             ),
           ),
         ];
@@ -114,6 +125,7 @@ class PickerResults extends StatelessWidget {
         selected: selected,
         onResult: onResult,
         closePicker: closePicker,
+        onHold: onHold,
       ),
     );
   }
@@ -202,6 +214,35 @@ class PickerResults extends StatelessWidget {
       ),
     };
   }
+}
+
+/// Calls [onHold] when the user touches, scrolls or focuses what is inside:
+/// nothing takes a new order under their eyes or finger.
+class PickerHold extends StatelessWidget {
+  const PickerHold({super.key, required this.onHold, required this.child});
+
+  final VoidCallback onHold;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onFocusChange: (focused) {
+      if (focused) onHold();
+    },
+    child: Listener(
+      onPointerDown: (_) => onHold(),
+      onPointerSignal: (_) => onHold(),
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (_) {
+          onHold();
+          return false;
+        },
+        child: child,
+      ),
+    ),
+  );
 }
 
 sealed class _PickerBody {

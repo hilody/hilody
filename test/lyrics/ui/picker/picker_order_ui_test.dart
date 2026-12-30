@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
 import 'package:hilody/src/lyrics/state/online/online_search_provider.dart';
 import 'package:hilody/src/lyrics/ui/picker/picker_controller.dart';
 import 'package:hilody/src/lyrics/ui/picker/picker_result_row.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_results.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +106,40 @@ void main() {
         expect(_top(tester, 'Old'), before);
         expect(_top(tester, _more), greaterThan(before));
         expect(_top(tester, 'New'), greaterThan(_top(tester, _more)));
+      });
+
+      testWidgets('once a row was touched, what is shown stays', (
+        tester,
+      ) async {
+        final script = _script();
+        await open(tester, script);
+        final touch = await tester.startGesture(
+          tester.getCenter(find.text('Old')),
+        );
+        await touch.cancel();
+        final before = _top(tester, 'Old');
+        await _arrive(tester, script);
+        expect(_top(tester, 'Old'), before);
+        expect(_top(tester, 'New'), greaterThan(_top(tester, _more)));
+      });
+
+      testWidgets('once the list was scrolled, what is shown stays', (
+        tester,
+      ) async {
+        final script = _script()
+          ..answers['*'] = {
+            'lrclib': results([
+              for (var i = 0; i < 20; i++)
+                _song('lrclib', 'Old $i', body: plainBody),
+            ]),
+            'netease': results([_song('netease', 'New')]),
+          };
+        await open(tester, script);
+        await tester.drag(find.text('Old 2'), const Offset(0, -100));
+        await settle(tester);
+        final before = _top(tester, 'Old 3');
+        await _arrive(tester, script);
+        expect(_top(tester, 'Old 3'), before);
       });
 
       testWidgets('the first answer is not "more", however slow', (
@@ -203,6 +240,52 @@ void main() {
       await tester.pumpAndSettle();
       expect(picker.online.calls, ['keep:1:lrclib:Old:LRCLIB']);
     });
+
+    testWidgets('a touch beside the rows keeps what is shown', (tester) async {
+      final script = _script();
+      await open(tester, script);
+      final list = tester.getRect(find.byType(PickerResults));
+      await tester.tapAt(list.bottomCenter - const Offset(0, 8));
+      final before = _top(tester, 'Old');
+      await _arrive(tester, script);
+      expect(_top(tester, 'Old'), before);
+    });
+
+    testWidgets('the focus on "Use these lyrics" keeps the chosen result: '
+        'Enter uses the one shown', (tester) async {
+      final script = _script();
+      final picker = await open(tester, script);
+      final label = find.descendant(
+        of: _use(),
+        matching: find.text('Use these lyrics'),
+      );
+      Focus.of(tester.element(label)).requestFocus();
+      await tester.pump();
+      await _arrive(tester, script);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(picker.online.calls, ['keep:1:lrclib:Old:LRCLIB']);
+    });
+
+    for (final (where, target) in [
+      ('footer', 'For this song only'),
+      ('preview', 'Preview · LRCLIB'),
+    ]) {
+      testWidgets('the pointer over the $where keeps what is shown', (
+        tester,
+      ) async {
+        final script = _script();
+        await open(tester, script);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(find.text(target)));
+        await tester.pump();
+        await _arrive(tester, script);
+        expect(find.text('Preview · LRCLIB'), findsOneWidget);
+        expect(_top(tester, 'New'), greaterThan(_top(tester, 'Old')));
+      });
+    }
 
     testWidgets('untouched, the preview follows the first row', (tester) async {
       final script = _script();

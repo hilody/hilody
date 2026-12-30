@@ -334,6 +334,7 @@ never blocks a result.
   then the smaller length difference, the order of the sources and the source's
   own order. Each result is placed once, so lyrics fetched later move nothing.
   For `pickerSettleAfter` (5 s) after a new search a later source may reorder
-  the list; after that, or once a row or the filter is chosen, what is shown
+  the list; after that, or once the list is touched, scrolled or focused (on
+  the desktop also with the pointer over the preview or footer), what is shown
   stays and later results go under "More results". One source alone is listed
   in that order without "More results".
