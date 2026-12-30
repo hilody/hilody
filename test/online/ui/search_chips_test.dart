@@ -98,6 +98,22 @@ SearchResults _ownView() => _defaultView(
   ],
 );
 
+/// Both bars of the first grey tile sit under the middle of its photo.
+void _expectCentredBars(WidgetTester tester) {
+  final tile = find.byType(KShelfSkeletonTile).first;
+  final bars = find.descendant(
+    of: find.descendant(of: tile, matching: find.byType(KSkeletonLine)),
+    matching: find.byType(DecoratedBox),
+  );
+  expect(bars, findsNWidgets(2));
+  for (var i = 0; i < 2; i++) {
+    expect(
+      tester.getCenter(bars.at(i)).dx,
+      moreOrLessEquals(tester.getCenter(tile).dx, epsilon: 0.5),
+    );
+  }
+}
+
 SearchResults _gridView() => firstResults(
   OnlinePage(
     sections: [
@@ -332,6 +348,7 @@ void main() {
           .map((t) => t.kind);
       expect(grey, isNotEmpty);
       expect(grey.toSet(), {kind});
+      if (kind == KShelfSkeletonKind.artist) _expectCentredBars(tester);
       expect(find.byType(ResultsSkeleton), findsNothing);
       expect(find.bySemanticsLabel('Đang tải'), findsOneWidget);
       semantics.dispose();

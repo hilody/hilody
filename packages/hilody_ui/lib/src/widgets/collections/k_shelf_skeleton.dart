@@ -65,11 +65,15 @@ class KShelfSkeletonTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: KSpace.x2),
-                  const Align(
-                    child: KSkeletonLine(fontSize: 14, widthFactor: 0.7),
+                  const KSkeletonLine(
+                    fontSize: 14,
+                    widthFactor: 0.7,
+                    centered: true,
                   ),
-                  const Align(
-                    child: KSkeletonLine(fontSize: 12, widthFactor: 0.45),
+                  const KSkeletonLine(
+                    fontSize: 12,
+                    widthFactor: 0.45,
+                    centered: true,
                   ),
                 ],
               ),

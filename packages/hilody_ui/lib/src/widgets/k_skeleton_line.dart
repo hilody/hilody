@@ -9,7 +9,8 @@ import '../tokens/k_shape.dart';
 ///
 /// The box is [fontSize] scaled by the ambient `TextScaler` times
 /// [lineHeight]; the bar is [widthFactor] of the available width and 0.8 of
-/// the scaled font size high, centred vertically at the start. It is
+/// the scaled font size high, centred vertically at the start, or in the
+/// middle of the line with [centered] (for centred text). It is
 /// decorative and carries no semantics of its own.
 class KSkeletonLine extends StatelessWidget {
   const KSkeletonLine({
@@ -18,6 +19,7 @@ class KSkeletonLine extends StatelessWidget {
     required this.widthFactor,
     this.lineHeight = defaultLineHeight,
     this.color,
+    this.centered = false,
   }) : assert(fontSize > 0),
        assert(widthFactor > 0 && widthFactor <= 1),
        assert(lineHeight > 0);
@@ -37,6 +39,9 @@ class KSkeletonLine extends StatelessWidget {
   /// Bar colour; defaults to `onSurface` at 12 % opacity.
   final Color? color;
 
+  /// The bar stands for centred text.
+  final bool centered;
+
   /// Height of the box for [fontSize] and [lineHeight] under [scaler].
   static double extentOf(
     TextScaler scaler,
@@ -51,7 +56,9 @@ class KSkeletonLine extends StatelessWidget {
     return SizedBox(
       height: scaled * lineHeight,
       child: Align(
-        alignment: AlignmentDirectional.centerStart,
+        alignment: centered
+            ? Alignment.center
+            : AlignmentDirectional.centerStart,
         child: FractionallySizedBox(
           widthFactor: widthFactor,
           child: DecoratedBox(
