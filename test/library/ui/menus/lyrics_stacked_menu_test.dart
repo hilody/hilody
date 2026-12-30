@@ -760,8 +760,8 @@ void main() {
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
 
-        expect(find.text('Open plugin page'), findsOneWidget);
-        await tester.tap(find.text('Open plugin page'));
+        expect(find.byTooltip('Open plugin page'), findsOneWidget);
+        await tester.tap(find.byTooltip('Open plugin page'));
         await tester.pumpAndSettle();
 
         expect(
@@ -866,8 +866,8 @@ void main() {
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
 
-        expect(find.text('Open plugin page'), findsOneWidget);
-        await tester.tap(find.text('Open plugin page'));
+        expect(find.byTooltip('Open plugin page'), findsOneWidget);
+        await tester.tap(find.byTooltip('Open plugin page'));
         await tester.pumpAndSettle();
 
         expect(

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -831,7 +832,7 @@ void main() {
       final e = await _env(tester, width: width);
       await e.open();
       await e.look();
-      final until = tester.binding.clock.now().add(const Duration(minutes: 5));
+      final until = clock.now().add(const Duration(minutes: 5));
       await e.answer('itunes', RunPaused(until));
       await e.answer('mb');
       expect(
