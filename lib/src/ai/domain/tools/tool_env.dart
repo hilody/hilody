@@ -1,14 +1,6 @@
 /// What the assistant's tools may touch, as ports with no Flutter and no
 /// Riverpod. `data/tool_env_impl.dart` implements them on the real library,
 /// playback, lyrics and history APIs; tests use fakes.
-///
-/// Every track id a model sends goes through [LibraryPort.visibleOf] first
-/// (a hidden, missing, duplicate-hidden or not-in-the-Library online track
-/// is "not found"), [LibraryPort.savableOf] for playlist / Favorites writes
-/// (Library songs and non-duplicate-hidden online songs pass; excluded local
-/// files stay "not found"; saving an online song puts it in the Library), or
-/// [LibraryPort.playableOf] for the tools that play or queue songs (online
-/// songs count, the others stay "not found").
 library;
 
 import '../../../library/domain/search/ai_source_filter.dart';
@@ -355,18 +347,16 @@ class ToolEnv {
   /// strictly extend the committed `runs` as an ordered prefix, or `recordSent`
   /// returns `false`. Returns `true` only when the call is not cancelled before
   /// or after the write and the running-row update committed; returns `false`
-  /// when cancelled, invalid, oversized, or the row is no longer running. After
-  /// a refused start (until a later accepted start), finalization cannot charge
-  /// unaccepted runs. Callers must await this hook before invoking a runner and
-  /// must not dispatch on `false` or an exception. Default returns `true`.
+  /// when cancelled, invalid, oversized, or the row is no longer running.
+  /// Callers must await this hook before invoking a runner and must not
+  /// dispatch on `false` or an exception. Default returns `true`.
   final Future<bool> Function(ToolSent sent) recordSent;
 
   /// Conversation-wide handle lookup built from every stored `SentPart` of
   /// the conversation. Default is empty.
   final Future<SourceRefs> Function() sourceRefs;
 
-  /// Stored message row id of the active tool call, used to scope newly issued
-  /// source handles (`a<rowId>.<n>`, `n<rowId>`). Default is 0 in unit tests.
+  /// The stored row id of the running call (0 in unit tests).
   final int callRowId;
 
   /// Wall clock used for tool-entry budgets. Defaults to [DateTime.now].

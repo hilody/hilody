@@ -215,12 +215,8 @@ bool canExtendStartSent(SentPart prior, SentPart incoming) {
       sentRunsStartWith(incoming.runs, prior.runs);
 }
 
-/// Merges a later [SentPart] with an earlier committed [SentPart] for the same
-/// call so finalization or a later start update never moves usage to another
-/// install, erases an earlier committed start, drops or rewrites prior runs,
-/// or loses a rate-limit flag. When [capRunsAtPrior] is true (after a refused
-/// start with no later accepted start), `runs` stays capped at [prior.runs]
-/// while keeping completion metadata and rate-limit flags for accepted runs.
+/// The record of one call, merged from its committed [prior] and a later [next].
+/// [capRunsAtPrior] keeps the runs of [prior].
 SentPart mergeSentParts(
   SentPart prior,
   SentPart next, {

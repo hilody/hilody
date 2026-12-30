@@ -1,11 +1,7 @@
 import 'dart:async';
 
-/// Tracks timed-out write futures still pending past their grace window across
-/// the whole app run (surviving driver disposal and conversation switches).
-///
-/// While [hasPending] is true, new writes in any conversation are skipped
-/// instead of running alongside the detached write. Each tracked future is
-/// released when it settles (value or error), independent of driver lifetime.
+/// Tracks timed-out writes that have not settled. It lives for the whole app
+/// run, and each write is released when it settles.
 class DetachedWriteTracker {
   final Set<Future<Object?>> _pending = {};
 

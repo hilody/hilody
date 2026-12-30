@@ -28,12 +28,12 @@ class LoopSettings {
   /// The user's general instructions (`ai.instructions`).
   final String instructions;
 
-  /// Rounds that offer tools before the final round.
+  /// Rounds that offer tools.
   final int maxRounds;
 }
 
-/// A stored message as the input builder reads it: the message and its
-/// provider blob text (kept out of [AiMessage] because the UI never needs it).
+/// A stored message with its provider blob text (kept out of [AiMessage]
+/// because the UI never needs it).
 class HistoryRow {
   const HistoryRow(this.message, {this.providerJson});
 
@@ -100,7 +100,7 @@ abstract interface class LoopEnvironment {
   /// The ports tools use (the driver adds the turn's item usage).
   ToolEnv get toolEnv;
 
-  /// App-scoped tracker of timed-out write futures still pending past grace.
+  /// App-scoped tracker of timed-out writes that have not settled.
   DetachedWriteTracker get detachedWrites;
 
   /// Session-scoped tracker of uncommitted user Stops (survives driver
