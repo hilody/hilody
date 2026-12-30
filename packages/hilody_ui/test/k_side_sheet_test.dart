@@ -200,7 +200,7 @@ void main() {
         expect(find.byType(Dialog), findsNothing);
         expect(
           tester.getSize(find.byKey(_contentKey)).height,
-          closeTo(800 * 0.60 - 24 - 8, .01),
+          closeTo(800 * 0.75 - 24 - 8, .01),
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();

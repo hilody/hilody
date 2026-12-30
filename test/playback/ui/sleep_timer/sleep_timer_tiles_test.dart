@@ -412,6 +412,9 @@ void main() {
   ) async {
     await pumpSleepModal(tester);
     await openSleepModal(tester);
+    await tester.ensureVisible(holding(SelectionRow, 'Sau số bài'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sau số bài').hitTestable(), findsOneWidget);
     final last = tester.getRect(find.text('Sau số bài'));
     final sheet = tester.getRect(find.byType(KStartArea));
     expect(find.byType(KModalButton), findsNothing);

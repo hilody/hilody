@@ -243,7 +243,22 @@ void main() {
                 }),
               ),
             ),
-            groups: const [],
+            groups: const [
+              [
+                MenuItemSpec(
+                  MenuItemId.copy,
+                  icon: KIcons.copy,
+                  title: 'Copy',
+                  action: MenuAction.copy('HeaderTitle'),
+                ),
+                MenuItemSpec(
+                  MenuItemId.goTo,
+                  icon: KIcons.settings,
+                  title: 'Settings',
+                  action: MenuAction.go('/settings'),
+                ),
+              ],
+            ],
           ),
         ),
       );

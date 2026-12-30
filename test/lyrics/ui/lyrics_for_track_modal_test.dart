@@ -166,7 +166,9 @@ void main() {
   testModalSizes(
     'track',
     desktop: const Size(440, 393),
-    portraitHeight: 600,
+    // Grip, header, two choices, padded divider, three wrapped actions,
+    // trailing gap and sheet padding at 400 dp wide.
+    portraitHeight: 24 + 64 + 2 * 56 + 17 + (64 + 128 + 64) + 8 + 8,
     landscapeHeight: 392 - 32,
     open: (tester, size) async {
       await _open(tester, LyricsShown(syncedLyrics(2)), size: size);
