@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/ui/covers/song_source_cover.dart';
@@ -37,6 +38,23 @@ List<Override> _sources() => onlineUiOverrides(
 
 Color? _colorOf(WidgetTester tester, String text) =>
     tester.widget<Text>(find.text(text)).style?.color;
+
+/// "Old" from LRCLIB; "New", which ranks above it, from NetEase once its gate
+/// opens.
+SearchScript _slowAndBetter() => SearchScript()
+  ..enabled = ['lrclib', 'netease']
+  ..sourceGates['netease'] = Completer<void>()
+  ..answers['*'] = {
+    'lrclib': results([
+      candidate('lrclib', 'o', title: 'Song', album: 'Old', body: plainBody),
+    ]),
+    'netease': results([
+      candidate('netease', 'n', title: 'Song', album: 'New'),
+    ]),
+  };
+
+double _top(WidgetTester tester, String text) =>
+    tester.getTopLeft(find.text(text)).dy;
 
 const _shells = [('mobile', Size(400, 800)), ('desktop', desktopSize)];
 
@@ -387,6 +405,35 @@ void main() {
         expect(script.searches, ['Song Singer', 'first', 'second']);
         expect(find.textContaining('New hit'), findsOneWidget);
         expect(find.textContaining('Old hit'), findsNothing);
+      });
+
+      testWidgets('a touch or hover before any result leaves the first '
+          'answers in order', (tester) async {
+        final script = _slowAndBetter()..sourceGates['lrclib'] = Completer();
+        await openPicker(
+          tester,
+          script: script,
+          overrides: _sources(),
+          size: size,
+        );
+        await settle(tester);
+        if (name == 'mobile') {
+          await tester.tap(find.text('Searching NetEase…'));
+        } else {
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer(location: Offset.zero);
+          addTearDown(mouse.removePointer);
+          await mouse.moveTo(tester.getCenter(find.text('For this song only')));
+        }
+        await tester.pump();
+        script.sourceGates['lrclib']!.complete();
+        await settle(tester);
+        script.sourceGates['netease']!.complete();
+        await settle(tester);
+        expect(_top(tester, 'New'), lessThan(_top(tester, 'Old')));
+        expect(find.text('More results'), findsNothing);
       });
 
       testWidgets('a removed plugin takes its results with it', (tester) async {

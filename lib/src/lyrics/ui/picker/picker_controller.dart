@@ -115,8 +115,11 @@ class PickerController extends Notifier<PickerState> {
     state = state.copyWith(rows: const []);
   }
 
-  /// What is on screen stops moving: later results go under it.
-  void hold() => _movesUntil = null;
+  /// What is on screen stops moving: later results go under it. With nothing
+  /// listed there is nothing to keep still.
+  void hold() {
+    if (state.rows.isNotEmpty) _movesUntil = null;
+  }
 
   /// Places the results of the sources that just answered. Each source is
   /// placed once, so lyrics fetched later move nothing.
