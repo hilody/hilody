@@ -329,12 +329,14 @@ never blocks a result.
   of every source are one list, never merged when two sources give the same
   song. Groups, from the searched text and the song's artists: the song itself
   (length within 3 s or unknown, no title), "May be another version" (longer or
-  shorter, or only the take notes differ) and "Other results", rejected ones
+  shorter, or the same song where only one side has a take note, a bracket or
+  a ` - ` suffix other than featuring, release or video noise, however alike
+  the titles; or only the take notes differ) and "Other results", rejected ones
   last. Inside a group: Karaoke, synced, plain, instrumental, not known yet;
   then the smaller length difference, the order of the sources and the source's
   own order. Each result is placed once, so lyrics fetched later move nothing.
   For `pickerSettleAfter` (5 s) after a new search a later source may reorder
-  the list; after that, or once the list is touched, scrolled or focused (on
+  the list; after that, or once a listed result is touched, scrolled or focused (on
   the desktop also with the pointer over the preview or footer), what is shown
   stays and later results go under "More results". One source alone is listed
   in that order without "More results".

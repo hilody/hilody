@@ -38,22 +38,43 @@ String _without(String text, Set<String> names) {
 }
 
 /// What names the song in [raw] once the notes about the take are gone, with
-/// and without the artists' names. The same for the text searched and for a
-/// result's title, so a live take and the original meet from either side.
-Set<String> _takeKeys(String raw, Set<String> names) {
+/// and without the artists' names, and whether it had such a note. A note is a
+/// bracket or what follows " - ", unless it only names an artist or is noise to
+/// [normalizeTitle] (featuring, remaster, video…). The same for the text
+/// searched and for a result's title, so a live take and the original meet from
+/// either side.
+({Set<String> keys, bool noted}) _take(String raw, Set<String> names) {
+  var noted = false;
+  bool artistOnly(String part) {
+    final plain = normalizeTitle(part);
+    return names.any((n) => plain == n || plain == 'the $n');
+  }
+
+  void note(String part) =>
+      noted |= !artistOnly(part) && normalizeTitle('x ($part)') != 'x';
+
   var text = raw;
   while (text.contains(_note)) {
-    text = text.replaceAll(_note, ' ');
+    text = text.replaceAllMapped(_note, (m) {
+      note(m[0]!.substring(1, m[0]!.length - 1));
+      return ' ';
+    });
   }
-  // " - " starts a note unless only the artist stands before it.
-  final dash = text.indexOf(' - ');
-  if (dash > 0) {
-    final head = normalizeTitle(text.substring(0, dash));
-    final artistOnly = names.any((n) => head == n || head == 'the $n');
-    if (head.isNotEmpty && !artistOnly) text = text.substring(0, dash);
+  var dash = text.indexOf(' - ');
+  // Only the artist stands before it: the song follows.
+  while (dash > 0 && artistOnly(text.substring(0, dash))) {
+    text = text.substring(dash + 3);
+    dash = text.indexOf(' - ');
+  }
+  if (dash > 0 && normalizeTitle(text.substring(0, dash)).isNotEmpty) {
+    note(text.substring(dash + 3));
+    text = text.substring(0, dash);
   }
   final plain = normalizeTitle(text);
-  return {songBaseKey(plain), songBaseKey(_without(plain, names))}..remove('');
+  return (
+    keys: {songBaseKey(plain), songBaseKey(_without(plain, names))}..remove(''),
+    noted: noted,
+  );
 }
 
 bool _titleFits(String mine, String theirs) =>
@@ -78,6 +99,12 @@ SongRowGroup pickerGroupOf(
   bool typedHas(String name) => ' $typed '.contains(' $name ');
   if (!theirs.any(typedHas) && all.any(typedHas)) return SongRowGroup.other;
 
+  final mine = _take(text, all);
+  final found = _take(candidate.title, all);
+  final sameSong = mine.keys.intersection(found.keys).isNotEmpty;
+  // Said before the likeness: a long title hardly changes with "(Live)".
+  if (sameSong && mine.noted != found.noted) return SongRowGroup.otherVersion;
+
   final title = normalizeTitle(
     searchTitle(candidate.title, artist: candidate.artist),
   );
@@ -85,17 +112,13 @@ SongRowGroup pickerGroupOf(
     typed,
     _without(typed, theirs),
     _without(typed, all),
-  }.any((mine) => _titleFits(mine, title));
+  }.any((form) => _titleFits(form, title));
   if (fits) {
     final delta = match.delta;
     return delta != null && delta > maxDurationDelta
         ? SongRowGroup.otherVersion
         : SongRowGroup.main;
   }
-  final sameSong = _takeKeys(
-    text,
-    all,
-  ).intersection(_takeKeys(candidate.title, all)).isNotEmpty;
   return sameSong ? SongRowGroup.otherVersion : SongRowGroup.other;
 }
 

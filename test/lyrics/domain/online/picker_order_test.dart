@@ -93,6 +93,37 @@ void main() {
       _main,
     ),
     ('Hello Adele', 'Adele', 'Skyfall', 'Adele', 0, _other),
+    // A note on one side only is another take, however alike the titles.
+    (
+      'Everything I Do I Do It for You Bryan Adams',
+      'Bryan Adams',
+      'Everything I Do I Do It for You (Live)',
+      'Bryan Adams',
+      0,
+      _version,
+    ),
+    (
+      'Everything I Do I Do It for You (Live) Bryan Adams',
+      'Bryan Adams',
+      'Everything I Do I Do It for You',
+      'Bryan Adams',
+      0,
+      _version,
+    ),
+    ('Hello Adele', 'Adele', 'Adele - Hello - Live', 'Adele', 0, _version),
+    // Featuring and release notes, and the artist around a dash, are no take.
+    (
+      'Everything I Do I Do It for You Bryan Adams',
+      'Bryan Adams',
+      'Everything I Do I Do It for You (feat. X)',
+      'Bryan Adams',
+      0,
+      _main,
+    ),
+    ('Hello Adele', 'Adele', 'Hello - 2011 Remaster', 'Adele', 0, _main),
+    ('Hello Adele', 'Adele', 'Hello (Adele)', 'Adele', 0, _main),
+    ('Adele - Hello', 'Adele', 'Hello', 'Adele', 0, _main),
+    ('Hello - Adele', 'Adele', 'Hello', 'Adele', 0, _main),
   ];
 
   for (final (text, song, title, artist, delta, group) in cases) {
