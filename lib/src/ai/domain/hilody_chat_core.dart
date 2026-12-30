@@ -25,7 +25,7 @@ import 'variables/variable_catalog.dart';
 import 'variables/variable_filler.dart';
 
 /// The chat engine of this app.
-class HilodyChatCore implements ChatCore {
+class HilodyChatCore extends ChatCore {
   const HilodyChatCore();
 
   @override
@@ -97,7 +97,7 @@ class HilodyChatCore implements ChatCore {
 }
 
 /// Sees the request [skillTooLarge] builds, so that a test can hold it to the
-/// one the round sends.
+/// one the round sends. Tests only.
 void Function(ChatInputResult built)? debugOnSkillSizeCheck;
 
 /// Whether the skill block of [parts] is what keeps them from being sent: the

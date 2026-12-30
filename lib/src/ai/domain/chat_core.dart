@@ -25,12 +25,22 @@ import 'variables/chip_scope.dart';
 ///    counts included.
 /// 5. Nothing is sent or run again by itself after the app opens or after a
 ///    Stop.
-abstract interface class ChatCore {
+///
+/// Engines extend this class and [ChatDriver]: a member added later has to
+/// come with a default body, so that an older engine still compiles.
+abstract class ChatCore {
+  const ChatCore();
+
   /// The tools the assistant knows, in the order they are offered. The engine
   /// reads the assembled table from [LoopEnvironment.registry].
   Iterable<AiToolProvider> get toolProviders;
 
-  /// Runs the turns of one conversation.
+  /// Runs the turns of one conversation. The driver records a Stop it has not
+  /// committed yet in [LoopEnvironment.stopDebt] and a write still running in
+  /// [LoopEnvironment.detachedWrites], where the app reads them. It calls
+  /// [onRecovered] once recovery has been written, and only then; otherwise
+  /// each reopening recovers again. A new fact for the driver goes through
+  /// [LoopEnvironment], not through a new parameter here.
   ChatDriver driver({
     required int conversationId,
     required LoopStore store,
@@ -83,7 +93,7 @@ class PrepareRequest {
 /// [dispose] waits for the turn in flight. While [runExclusive] runs, no turn
 /// starts. [recoveryPending] stays true until [recover] has committed, and an
 /// Allow runs nothing before that.
-abstract interface class ChatDriver {
+abstract class ChatDriver {
   int get conversationId;
   TurnState get turnState;
 
@@ -93,7 +103,9 @@ abstract interface class ChatDriver {
   /// Streamed text of the round in flight.
   Stream<({int messageId, String text})> get liveText;
 
-  /// The card the last round ended with, if any.
+  /// The card the last round ended with, if any. When the store could not be
+  /// written it is the `internalErrorView` object itself: the app compares it
+  /// by identity.
   ChatOutcomeView? get lastView;
 
   /// Whether what an earlier app run left open is not yet closed.

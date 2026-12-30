@@ -34,7 +34,7 @@ import 'turn_inspector.dart';
 /// The flight ends when the turn is done, failed, stopped, or waits for the
 /// user's answer on a card. Allow, Deny and Retry start the next flight.
 /// Nothing starts a model round on its own after launch.
-class LoopDriver implements ChatDriver {
+class LoopDriver extends ChatDriver {
   LoopDriver({
     required this.conversationId,
     required LoopStore store,
