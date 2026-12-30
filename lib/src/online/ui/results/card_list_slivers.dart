@@ -29,11 +29,10 @@ List<Widget> cardListSlivers(
 }) {
   final scaler = MediaQuery.textScalerOf(context);
   if (grid) {
-    final artists = kind == ResultKind.artists;
     final footer = math.max(
       onlineCardFooterExtent(scaler, cards),
       // The height must not change when the grey cards leave.
-      KGridCard.footerExtent(scaler, filled: kind != null && !artists),
+      KGridCard.footerExtent(scaler, filled: kind == ResultKind.albums),
     );
     return [
       SliverPadding(
@@ -47,9 +46,11 @@ List<Widget> cardListSlivers(
           itemBuilder: (_, i) {
             if (i >= cards.length) {
               final grey = KShelfSkeletonTile(
-                kind: artists
-                    ? KShelfSkeletonKind.artist
-                    : KShelfSkeletonKind.album,
+                kind: switch (kind) {
+                  ResultKind.artists => KShelfSkeletonKind.artist,
+                  ResultKind.playlists => KShelfSkeletonKind.playlist,
+                  _ => KShelfSkeletonKind.album,
+                },
               );
               if (i > cards.length) return grey;
               return Semantics(

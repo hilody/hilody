@@ -278,7 +278,8 @@ tiles, top result, menus).
   plugin that is gone leaves no page (the place falls back to the library). Its
   `lead` is the line of a failed source, and `failedBody` stands for the
   failure views (not for "offline"). A kind chip that loads draws grey rows, or
-  a grid of grey cards of its kind (`cardListSlivers`); the songs chip keeps the
+  a grid of grey cards of its kind (`cardListSlivers`; only albums are filled, a
+  playlist is a bare square like its card); the songs chip keeps the
   play bar (off, 0 songs) above them. A source's own filter that declares its
   kind waits in the same shape, with no play bar; one that declares none keeps
   the general skeleton. An artist grid waits as round tiles on the cloud Artists

@@ -302,6 +302,18 @@ void main() {
     expect(page.fakes['playlists']!.state, isA<SearchLoading>());
     expect(find.text("Today's Top Hits"), findsOneWidget);
     expect(find.byType(KShelfSkeletonTile), findsNWidgets(3));
+    // A playlist card has no fill, so neither has its grey one: the cover is
+    // as wide as the tile and the text starts where it does.
+    final greyTile = find.byType(KShelfSkeletonTile).last;
+    final greyCover = tester.getRect(
+      find.descendant(of: greyTile, matching: find.byType(DecoratedBox)).first,
+    );
+    expect(greyCover.width, tester.getSize(greyTile).width);
+    final greyBar = find.descendant(
+      of: find.descendant(of: greyTile, matching: find.byType(KSkeletonLine)),
+      matching: find.byType(DecoratedBox),
+    );
+    expect(tester.getTopLeft(greyBar.first).dx, greyCover.left);
     // The seen card and the last grey one, which is on the next row.
     final seen = tester.getRect(find.byType(OnlineCardTile));
     final below = tester.getRect(find.byType(KShelfSkeletonTile).last);
