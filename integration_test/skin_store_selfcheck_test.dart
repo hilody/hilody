@@ -47,7 +47,7 @@ const _p = 'SKINSTORE-CHECK';
 
 /// The skins entry of the published suggested list.
 const _skinsRepo =
-    'https://raw.githubusercontent.com/hilody/hilody-skins/main/skins.json';
+    'https://raw.githubusercontent.com/hilody/hilody-plugins/main/skins/skins.json';
 
 /// Self-check of Cửa hàng skin (Skin Store) and Xem thử (Skin Preview):
 /// 1. Online mode (requires an empty repository list): adds the official Hilody
