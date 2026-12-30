@@ -66,7 +66,7 @@ void main() {
   );
 
   MenuItemSpec row(MenuEnv env) =>
-      askAiRow(env, 'Ask', const AskAiTarget.nowPlaying());
+      askAiRow(env, 'Ask', const AskAiTarget.nowPlaying())!;
 
   test(
     '"Ask AI" is dimmed with its reason when every song is blocked',

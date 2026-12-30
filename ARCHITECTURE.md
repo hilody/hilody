@@ -182,7 +182,9 @@ list-like extension points (sorted stably by ascending `order` where ordered):
 - `appStartHooks`: run after the first frame, once per `ProviderScope`
   (`appStartHooksProvider`, called by `HilodyApp`)
 - `overrides`: provider overrides of the root scope (`addOverride`; one per
-  provider)
+  provider). This is how the chat engine (`chatCoreProvider`) is replaced, or
+  set to null for a build without a chat engine
+  ([docs/ai-ui.md](docs/ai-ui.md#a-build-without-a-chat-engine))
 - `licenseService` (at most one extension may set it; defaults to `FreeLicenseService`)
 - `localCopies`, `localCopiesUi` (each set once; null by default)
 

@@ -281,6 +281,28 @@ so swaps are seamless:
   Supplies context-aware prompt suggestions matching the current library/detail
   screen.
 
+## A build without a chat engine
+
+`chatCoreProvider` is the one switch: null means no chat engine. There is no
+build flag. Every way into the chat is left out, with no dimmed row and no
+message in its place:
+
+- `askAiEntryOverride` gives no entry, so Now Playing has no button and the
+  menus have no "Ask AI" row (`askAiRow` returns null).
+- No chat button in either shell; Ctrl+J and Ctrl+Shift+O are not handled.
+- A right panel saved on the chat shows closed and the saved value stays.
+- `/chat` leads to `/`; `/settings/ai` and every page below it lead to
+  `/settings`, which has no AI row.
+- `chatPluginsUsableProvider` (`plugins/state`, which cannot see the engine) is
+  false: the store has no chat kind chip and lists a chat plugin only once
+  installed, plugin and install screens have no "Ask AI" row, and a repository
+  of skills alone is not suggested. A chat plugin can still be installed from a
+  file or link, set up and removed; an added skill repository can be removed.
+- No session command writes (they throw, `send` fails), so stored chats and
+  skills stay as they are.
+
+AI translation of lyrics is a plugin kind of its own and is not affected.
+
 ## Settings › AI chat and prompt editor
 
 Owned by `lib/src/screens/settings/ui/ai/` and

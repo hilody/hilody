@@ -72,11 +72,7 @@ void main() {
     expect(spec.header.title, '4 songs selected');
     expect(spec.header.subtitle, '12 min');
     expect(rowIds(spec.groups), [MenuItemId.shuffle, MenuItemId.advanced]);
-    expect(rowIds(spec.advanced), [
-      MenuItemId.ai,
-      MenuItemId.hide,
-      MenuItemId.delete,
-    ]);
+    expect(rowIds(spec.advanced), [MenuItemId.hide, MenuItemId.delete]);
     expect(spec.actionBar?.kind, MenuBarKind.collection);
     expect(
       spec.actionBar?.playlistAction,
@@ -90,7 +86,7 @@ void main() {
     );
     expect(spec.queueIds, trackIds(4));
     expect(rowOf(spec, MenuItemId.delete).subtitle, '4 files');
-    expect(rowOf(spec, MenuItemId.ai).pro, isFalse);
+    expect(hasRow(spec, MenuItemId.ai), isFalse);
   });
 
   test('shuffle plays the selection in a selection context', () {
@@ -133,11 +129,7 @@ void main() {
       expect(rowOf(local, MenuItemId.hide).action, isA<RunAction>());
 
       final mixed = _menu(kinds: (local: 3, remote: 1));
-      expect(rowIds(mixed.advanced), [
-        MenuItemId.ai,
-        MenuItemId.hide,
-        MenuItemId.delete,
-      ]);
+      expect(rowIds(mixed.advanced), [MenuItemId.hide, MenuItemId.delete]);
       expect(rowOf(mixed, MenuItemId.hide).active, isTrue);
       expect(
         rowOf(mixed, MenuItemId.hide).subtitle,
@@ -146,7 +138,7 @@ void main() {
       expect(rowOf(mixed, MenuItemId.delete).subtitle, '3 files');
 
       final onlineOnly = _menu(count: 3, kinds: (local: 0, remote: 3));
-      expect(rowIds(onlineOnly.advanced), [MenuItemId.ai, MenuItemId.library]);
+      expect(rowIds(onlineOnly.advanced), [MenuItemId.library]);
       final remove = rowOf(onlineOnly, MenuItemId.library);
       expect(remove.title, 'Remove from library');
       expect(remove.subtitle, '3 online songs');
@@ -155,7 +147,7 @@ void main() {
       expect(hasRow(onlineOnly, MenuItemId.delete), isFalse);
 
       final noneInLibrary = _menu(count: 1, kinds: (local: 0, remote: 0));
-      expect(rowIds(noneInLibrary.advanced), [MenuItemId.ai]);
+      expect(rowIds(noneInLibrary.advanced), isEmpty);
       expect(hasRow(noneInLibrary, MenuItemId.hide), isFalse);
       expect(hasRow(noneInLibrary, MenuItemId.delete), isFalse);
       expect(hasRow(noneInLibrary, MenuItemId.library), isFalse);

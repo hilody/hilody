@@ -76,7 +76,6 @@ MenuSpec buildPlaylistMenu(
         ),
       ),
       ...playlistExportRows(detail, l10n, withRelative: true),
-      if (aiRow.soon) aiRow,
     ],
     [
       if (duplicates > 0)
@@ -145,7 +144,7 @@ MenuSpec buildPlaylistMenu(
       hint: l10n.playlistMenuEditHint,
       action: MenuAction.runOver((ctx) => showEditPlaylistDialog(ctx, summary)),
     ),
-    if (!aiRow.soon) aiRow,
+    ?aiRow,
   ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 

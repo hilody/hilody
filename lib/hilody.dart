@@ -17,6 +17,7 @@ import 'hilody_error_app.dart';
 import 'hilody_ios_start.dart';
 import 'hilody_refused_db_app.dart';
 import 'src/ai/ai_extension.dart';
+import 'src/ai/state/chat_core_provider.dart';
 import 'src/ai/ui/chat_host.dart';
 import 'src/database/app_database.dart';
 import 'src/database/old_database_file.dart';
@@ -93,6 +94,7 @@ import 'src/plugins/data/skins/skin_files.dart';
 import 'src/plugins/data/skins/skin_sweeper.dart';
 import 'src/plugins/data/store/plugin_files.dart';
 import 'src/plugins/domain/skins/skin_store_models.dart';
+import 'src/plugins/state/chat_plugins_usable_provider.dart';
 import 'src/plugins/state/skins/installed_skin_seek_source.dart';
 import 'src/plugins/state/source_lyrics_port_provider.dart';
 import 'src/router/state/router_provider.dart';
@@ -381,7 +383,14 @@ final chatHostOverride = chatHostProvider.overrideWith(
 /// The "Ask AI" entry of menus and screens: attaches a chip and opens the
 /// chat (panel on desktop, page on the phone).
 final askAiEntryOverride = askAiEntryProvider.overrideWith(
-  (ref) => AskAiEntryShell(ref, () => ref.read(routerProvider)),
+  (ref) => ref.watch(chatCoreProvider) == null
+      ? null
+      : AskAiEntryShell(ref, () => ref.read(routerProvider)),
+);
+
+/// Chat plugins are offered only where a chat engine can run them.
+final chatPluginsUsableOverride = chatPluginsUsableProvider.overrideWith(
+  (ref) => ref.watch(chatCoreProvider) != null,
 );
 
 /// Plugin streams play through the online module's loopback proxy. The player
@@ -638,6 +647,7 @@ Widget buildHilodyRoot({
       translationAppLanguageOverride,
       chatHostOverride,
       askAiEntryOverride,
+      chatPluginsUsableOverride,
       pluginRemotePlaybackOverride,
       ...cloudAppOverrides,
       remotePlaybackOverride,

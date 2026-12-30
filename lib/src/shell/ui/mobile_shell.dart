@@ -7,6 +7,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../ai/state/chat_core_provider.dart';
 import '../../ai/state/chat_return.dart';
 import '../../ai/ui/chat_return.dart';
 import '../../extension/state/extension_providers.dart';
@@ -398,7 +399,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
         child: PageHeaderScope(
           leading: const _MenuButton(),
           trailing: [
-            if (!inSettings)
+            if (!inSettings && ref.watch(chatCoreProvider) != null)
               KIconButton(
                 icon: KIcons.ai,
                 tooltip: l10n.appAiChat,

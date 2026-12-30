@@ -65,10 +65,7 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
     enabled: count > 0,
   );
   final remove = removeRows(env, count, kinds: data.kinds, ids: data.ids);
-  final advanced = <List<MenuItemSpec>>[
-    if (aiRow.soon) [aiRow],
-    if (remove.isNotEmpty) remove,
-  ];
+  final advanced = <List<MenuItemSpec>>[if (remove.isNotEmpty) remove];
   final bar = collectionActionBar(
     ids: data.ids,
     favoriteOn: data.allFavorite,
@@ -111,7 +108,7 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
       ),
     ...data.keep,
   ];
-  final itemGroup = <MenuItemSpec>[if (!aiRow.soon) aiRow];
+  final itemGroup = <MenuItemSpec>[?aiRow];
 
   return MenuSpec(
     header: MenuHeader(

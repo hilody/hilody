@@ -105,7 +105,6 @@ void main() {
     ]);
     expect(rowIds(spec.advanced), [
       MenuItemId.edit,
-      MenuItemId.ai,
       MenuItemId.hide,
       MenuItemId.delete,
     ]);
@@ -143,9 +142,7 @@ void main() {
     () {
       final local = _menu();
       expect(rowOf(local, MenuItemId.edit).active, isTrue);
-      for (final id in [MenuItemId.ai, MenuItemId.delete]) {
-        expect(rowOf(local, id).soon, isTrue, reason: '$id');
-      }
+      expect(rowOf(local, MenuItemId.delete).soon, isTrue);
       expect(rowOf(local, MenuItemId.hide).soon, isFalse);
       expect(rowOf(local, MenuItemId.hide).active, isTrue);
       expect(rowOf(local, MenuItemId.hide).action, isA<RunAction>());
@@ -164,7 +161,6 @@ void main() {
       );
       expect(rowIds(mixed.advanced), [
         MenuItemId.edit,
-        MenuItemId.ai,
         MenuItemId.hide,
         MenuItemId.delete,
       ]);
@@ -190,7 +186,6 @@ void main() {
       );
       expect(rowIds(onlineOnly.advanced), [
         MenuItemId.edit,
-        MenuItemId.ai,
         MenuItemId.library,
       ]);
       final remove = rowOf(onlineOnly, MenuItemId.library);
@@ -250,7 +245,6 @@ void main() {
     );
     expect(rowIds(spec.advanced), [
       MenuItemId.edit,
-      MenuItemId.ai,
       MenuItemId.hide,
       MenuItemId.delete,
     ]);

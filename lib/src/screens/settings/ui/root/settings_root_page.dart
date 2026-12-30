@@ -4,6 +4,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../ai/state/chat_core_provider.dart';
 import '../../../../extension/state/extension_providers.dart';
 import '../../../../extension/state/registry_entries.dart';
 import '../../../../platform/state/media_permissions_provider.dart';
@@ -92,12 +93,13 @@ class SettingsRootPage extends ConsumerWidget {
               alertLabel: l10n.pluginsRootAlertLabel,
               onTap: () => context.push(PluginPaths.store),
             ),
-            SetupValueRow(
-              icon: KIcons.ai,
-              title: Text(l10n.settingsRootAi),
-              value: Text(l10n.settingsRootAiDesc),
-              onTap: () => context.push(SettingsPaths.ai),
-            ),
+            if (ref.watch(chatCoreProvider) != null)
+              SetupValueRow(
+                icon: KIcons.ai,
+                title: Text(l10n.settingsRootAi),
+                value: Text(l10n.settingsRootAiDesc),
+                onTap: () => context.push(SettingsPaths.ai),
+              ),
             if (integrationRows.isEmpty)
               SoonRow(
                 icon: KIcons.integrations,

@@ -10,6 +10,7 @@ import '../domain/install/free_rule.dart';
 import '../domain/install/install_id.dart';
 import '../domain/search/store_search.dart';
 import 'async_join.dart';
+import 'chat_plugins_usable_provider.dart';
 import 'plugin_actions_provider.dart';
 import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
@@ -61,10 +62,13 @@ class StoreSections {
 }
 
 /// Every entry of every repository against the installed plugins (no filter).
+/// A chat plugin that nothing can run is listed only once installed, to be set
+/// up or removed.
 final storeItemsProvider = Provider<AsyncValue<List<StoreItem>>>((ref) {
   final catalogs = ref.watch(pluginServicesProvider).catalogs;
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
   final recent = ref.watch(streamingSlotPreferenceProvider);
+  final chat = ref.watch(chatPluginsUsableProvider);
   final missing =
       ref
           .watch(pluginActivityProvider.select((a) => a.value?.missing))
@@ -74,14 +78,20 @@ final storeItemsProvider = Provider<AsyncValue<List<StoreItem>>>((ref) {
   return joinAsync(
     ref.watch(pluginReposProvider),
     ref.watch(installedPluginsProvider),
-    (repos, live) => buildStoreItems(
-      repos,
-      live,
-      catalogs,
-      unlocked,
-      missing,
-      recent: recent,
-    ),
+    (repos, live) => [
+      for (final item in buildStoreItems(
+        repos,
+        live,
+        catalogs,
+        unlocked,
+        missing,
+        recent: recent,
+      ))
+        if (chat ||
+            item.installed != null ||
+            item.displayKind != PluginKind.aiChat)
+          item,
+    ],
   );
 });
 

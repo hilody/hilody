@@ -6,6 +6,7 @@ import '../../platform/state/platform_providers.dart';
 import '../data/repos/suggested_repo_list.dart';
 import '../domain/catalog/repo_url.dart';
 import '../domain/catalog/suggested_repo.dart';
+import 'chat_plugins_usable_provider.dart';
 import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
 import 'store_ops.dart';
@@ -53,7 +54,8 @@ final suggestedReposProvider = StreamProvider.autoDispose<List<SuggestedRepo>>((
 
 /// The suggestions left to show: not added, and nothing that already holds
 /// the same content is added or still has a plugin installed. Empty while the
-/// repositories or the plugins are not read yet.
+/// repositories or the plugins are not read yet. A repository of skills alone
+/// is left out where there is no chat to use them.
 final repoSuggestionsProvider = Provider.autoDispose<List<SuggestedRepo>>((
   ref,
 ) {
@@ -61,11 +63,14 @@ final repoSuggestionsProvider = Provider.autoDispose<List<SuggestedRepo>>((
   final repos = ref.watch(repoViewsProvider).value;
   final plugins = ref.watch(installedPluginsProvider).value;
   if (suggested == null || repos == null || plugins == null) return const [];
+  final chat = ref.watch(chatPluginsUsableProvider);
   final added = {for (final repo in repos) repo.url};
   final held = {...added, for (final plugin in plugins) ?plugin.repoUrl};
   return [
     for (final entry in suggested)
-      if (!added.contains(entry.url) && !entry.coveredBy.any(held.contains))
+      if (!added.contains(entry.url) &&
+          !entry.coveredBy.any(held.contains) &&
+          (chat || entry.kinds.any((k) => k != SuggestedRepoKind.skill)))
         entry,
   ];
 });

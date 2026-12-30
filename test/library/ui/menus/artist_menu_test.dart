@@ -71,7 +71,6 @@ void main() {
     expect(rowIds(spec.advanced), [
       MenuItemId.goAlbum,
       MenuItemId.split,
-      MenuItemId.ai,
       MenuItemId.hide,
       MenuItemId.delete,
     ]);
@@ -125,7 +124,6 @@ void main() {
       expect(rowIds(mixed.advanced), [
         MenuItemId.goAlbum,
         MenuItemId.split,
-        MenuItemId.ai,
         MenuItemId.hide,
         MenuItemId.delete,
       ]);
@@ -140,7 +138,6 @@ void main() {
       expect(rowIds(onlineOnly.advanced), [
         MenuItemId.goAlbum,
         MenuItemId.split,
-        MenuItemId.ai,
         MenuItemId.library,
       ]);
       final remove = rowOf(onlineOnly, MenuItemId.library);

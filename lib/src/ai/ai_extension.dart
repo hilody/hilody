@@ -5,6 +5,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 
 import '../extension/hilody_extension.dart';
 import '../extension/state/extension_registry.dart';
+import 'state/chat_core_provider.dart';
 import 'state/chat_flush.dart';
 import 'ui/chat_host.dart';
 import 'ui/chat_page_mobile.dart';
@@ -26,6 +27,15 @@ class AiExtension implements HilodyExtension {
       ..addRoute(
         GoRoute(
           path: chatPath,
+          // No chat page without a chat engine.
+          redirect: (context, _) =>
+              ProviderScope.containerOf(
+                    context,
+                    listen: false,
+                  ).read(chatCoreProvider) ==
+                  null
+              ? '/'
+              : null,
           pageBuilder: (context, state) {
             final app = ProviderScope.containerOf(context, listen: false);
             return KPullPage<void>(

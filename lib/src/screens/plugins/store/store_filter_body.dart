@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/state/chat_plugins_usable_provider.dart';
 import '../../../plugins/state/store_filter.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_provider.dart';
@@ -26,6 +27,7 @@ class StoreFilterBody extends ConsumerWidget {
     void edit(StoreFilter Function(StoreFilter) change) => ref
         .read(storeFilterProvider.notifier)
         .set(change(ref.read(storeFilterProvider)));
+    final chat = ref.watch(chatPluginsUsableProvider);
     final facets = ref.watch(storeFacetsProvider);
     final repos = ref.watch(pluginStoreFilterReposProvider);
     final shown = ref.watch(storeViewProvider).value?.shownCount ?? 0;
@@ -52,12 +54,13 @@ class StoreFilterBody extends ConsumerWidget {
               onTap: () => edit((f) => f.selectAllKinds()),
             ),
             for (final g in StoreKindGroup.values)
-              KStoreFilterChip(
-                label: kindGroupLabel(l10n, g),
-                selected: filter.hasKind(g),
-                onTap: () => edit((f) => f.toggleKind(g)),
-                tooltip: kindGroupHelp(l10n, g),
-              ),
+              if (chat || g != StoreKindGroup.aiChat)
+                KStoreFilterChip(
+                  label: kindGroupLabel(l10n, g),
+                  selected: filter.hasKind(g),
+                  onTap: () => edit((f) => f.toggleKind(g)),
+                  tooltip: kindGroupHelp(l10n, g),
+                ),
           ],
         ),
         KStoreFilterGroup(
