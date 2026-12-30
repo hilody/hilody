@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,13 @@ Future<SearchPlace?> showSearchPlaceSheet(BuildContext context) =>
       focusSheet: true,
       builder: (_) => const _Places(),
     );
+
+/// [items] with the pinned ones on top, as in the Plugin sheet; both parts keep
+/// their order.
+List<T> _pinnedFirst<T>(List<T> items, bool Function(T) pinned) => [
+  ...items.where(pinned),
+  ...items.whereNot(pinned),
+];
 
 class _Places extends ConsumerStatefulWidget {
   const _Places();
@@ -140,14 +148,14 @@ class _PlacesState extends ConsumerState<_Places> {
       kindName(account),
       pinned: pins.contains(cloudPinId(account.kind)),
     );
-    final music = [
+    final music = _pinnedFirst([
       for (final s in sources)
         if (!pro || matches(s.name)) (installId: s.installId, name: s.name),
-    ];
-    final accounts = [
+    ], (s) => pins.contains(s.installId));
+    final accounts = _pinnedFirst([
       for (final a in clouds)
         if (matches(a.name) || matches(kindName(a))) a,
-    ];
+    ], (a) => pins.contains(cloudPinId(a.kind)));
     final filtering = pro && folded.isNotEmpty;
     // The two buttons only once there is an account to show.
     final kinds = pro && clouds.isNotEmpty;
