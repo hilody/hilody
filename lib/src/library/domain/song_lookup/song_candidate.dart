@@ -218,7 +218,7 @@ SongCandidate? _candidate(Object? item, void Function(String) drop) {
     durationMs: ms != null && ms > 0 && ms < _maxDurationMs ? ms : null,
     version: version,
     releases: releases,
-    artworkUrl: _artworkUrl(item['artworkUrl']),
+    artworkUrl: readArtworkUrl(item['artworkUrl']),
   );
 }
 
@@ -290,13 +290,13 @@ SongRelease? _release(Object? item) {
     discNo: disc.$1,
     discTotal: disc.$2,
     compilation: item['compilation'] == true,
-    artworkUrl: _artworkUrl(item['artworkUrl']),
+    artworkUrl: readArtworkUrl(item['artworkUrl']),
     wrong: wrong,
   );
 }
 
 /// A bad link only loses the picture, without a word: the log never sees it.
-String? _artworkUrl(Object? raw) {
+String? readArtworkUrl(Object? raw) {
   if (raw is! String || raw.length > maxSongArtworkUrlLength) return null;
   final uri = Uri.tryParse(raw);
   return uri != null &&

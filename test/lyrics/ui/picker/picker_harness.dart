@@ -70,7 +70,7 @@ SourceSearch results(List<LyricsCandidate> list) => SourceSearch(
       LyricsMatch(
         candidate: c,
         score: 1,
-        delta: null,
+        delta: c.duration == null ? null : (songLength - c.duration!).abs(),
         goodMatch: true,
         metadataGood: true,
       ),
@@ -101,10 +101,41 @@ class FakeSearch extends OnlineSearchNotifier {
     await script.gates[query]?.future;
     if (!ref.mounted || gen != _gen) return;
     final answer = script.answers[query] ?? script.answers['*'] ?? const {};
+    SourceSearch of(String id) =>
+        answer[id] ?? const SourceSearch(SourceSearchPhase.empty);
     state = state.copyWith(
       bySource: {
         for (final id in script.enabled)
-          id: answer[id] ?? const SourceSearch(SourceSearchPhase.empty),
+          id: script.sourceGates.containsKey(id)
+              ? SourceSearch.loading
+              : of(id),
+      },
+    );
+    await Future.wait([
+      for (final id in script.enabled)
+        if (script.sourceGates[id] case final gate?)
+          gate.future.then((_) {
+            if (!ref.mounted || gen != _gen) return;
+            state = state.copyWith(bySource: {...state.bySource, id: of(id)});
+          }),
+    ]);
+  }
+
+  @override
+  Future<void> retry(String sourceId) async {
+    final gen = _gen;
+    final part = state.bySource[sourceId];
+    if (part == null) return;
+    script.retries.add(sourceId);
+    state = state.copyWith(
+      bySource: {...state.bySource, sourceId: part.asRetrying()},
+    );
+    await script.gates['retry:$sourceId']?.future;
+    if (!ref.mounted || gen != _gen) return;
+    state = state.copyWith(
+      bySource: {
+        ...state.bySource,
+        sourceId: script.retryAnswers[sourceId] ?? part,
       },
     );
   }
@@ -171,11 +202,18 @@ class SearchScript {
   /// A text whose answer waits for its completer.
   final Map<String, Completer<void>> gates = {};
 
+  /// A source that answers only once its completer does.
+  final Map<String, Completer<void>> sourceGates = {};
+
   /// A result whose lyrics are fetched: the body it gets (none: a failure).
   final Map<String, LyricsBody> bodies = {};
   final Map<String, Completer<void>> fetchGates = {};
 
+  /// Source id to what asking it again gives; none: it stands as before.
+  final Map<String, SourceSearch> retryAnswers = {};
+
   final searches = <String>[];
+  final retries = <String>[];
   final fetched = <String>[];
 }
 

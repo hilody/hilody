@@ -21,7 +21,10 @@ SearchScript _script() => SearchScript()
   };
 
 Finder _row(String title) => find
-    .ancestor(of: find.text(title), matching: find.byType(SelectionRow))
+    .ancestor(
+      of: find.textContaining(title),
+      matching: find.byType(SelectionRow),
+    )
     .first;
 
 Finder _use() => find.widgetWithText(KModalButton, 'Use these lyrics');
@@ -29,7 +32,7 @@ Finder _use() => find.widgetWithText(KModalButton, 'Use these lyrics');
 /// Presses Tab until the row [title] has the keyboard focus.
 Future<void> _tabTo(WidgetTester tester, String title) async {
   for (var i = 0; i < 40; i++) {
-    final focus = Focus.maybeOf(tester.element(find.text(title)));
+    final focus = Focus.maybeOf(tester.element(find.textContaining(title)));
     if (focus?.hasPrimaryFocus ?? false) return;
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
@@ -70,7 +73,7 @@ void main() {
       size: desktopSize,
     );
     await settle(tester);
-    await tester.tap(find.text('Song b'));
+    await tester.tap(find.textContaining('Song b'));
     await tester.pump();
     expect(tester.getSemantics(_row('Song b')), isSemantics(isSelected: true));
     expect(tester.getSemantics(_row('Song a')), isSemantics(isSelected: false));
@@ -156,7 +159,7 @@ void main() {
       size: desktopSize,
     );
     await settle(tester);
-    await tester.tap(find.text('Song b'));
+    await tester.tap(find.textContaining('Song b'));
     await tester.pump();
     await tester.tap(_use());
     await tester.pumpAndSettle();
@@ -277,7 +280,7 @@ void main() {
       disableAnimations: true,
     );
     await settle(tester);
-    await tester.tap(find.text('Song b'));
+    await tester.tap(find.textContaining('Song b'));
     await tester.pump();
     expect(find.text('Plain one'), findsOneWidget);
   });

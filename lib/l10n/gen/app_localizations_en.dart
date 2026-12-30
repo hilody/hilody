@@ -4202,6 +4202,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'The source of these songs does not allow their data to be used with AI.';
 
   @override
+  String get librarySourceRetrying => 'Retrying';
+
+  @override
+  String librarySourceBusyUntil(String time) {
+    return 'Busy · try again at $time';
+  }
+
+  @override
+  String librarySourcesSearching(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more sources',
+      one: '1 more source',
+    );
+    return 'Searching $_temp0';
+  }
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override
@@ -6037,27 +6056,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'This song was not found. Edit the title or artist and search again.';
 
   @override
-  String tagEditLookupNetwork(String source) {
-    return 'Can\'t connect to $source.';
-  }
-
-  @override
-  String get tagEditLookupAppBusy =>
-      'Hilody is running many other plugins. Try again in a moment.';
-
-  @override
-  String tagEditLookupPluginError(String source) {
-    return '$source ran into an error.';
-  }
-
-  @override
   String tagEditLookupRemoved(String source) {
     return 'The $source plugin was removed.';
-  }
-
-  @override
-  String tagEditLookupUpdated(String source) {
-    return 'The $source plugin was just updated. You can search again.';
   }
 
   @override
@@ -6076,11 +6076,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tagEditLookupOffline => 'No network connection.';
-
-  @override
-  String tagEditLookupSourceBusy(String source) {
-    return '$source is busy';
-  }
 
   @override
   String get tagEditLookupBusyShort => 'Busy';
@@ -9780,11 +9775,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsPickerFilterAll => 'All sources';
 
   @override
-  String lyricsPickerGroup(String name, int count) {
-    return '$name · $count';
-  }
-
-  @override
   String get lyricsPickerDeltaEqual => '±0 s';
 
   @override
@@ -9821,42 +9811,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String lyricsPickerSearching(String name) {
-    return 'Searching $name…';
-  }
-
-  @override
-  String lyricsPickerFailNetwork(String name) {
-    return '$name: network error or timed out';
-  }
-
-  @override
-  String lyricsPickerFailServer(String name) {
-    return '$name: the server returned an error';
-  }
-
-  @override
-  String lyricsPickerFailRateLimited(String name) {
-    return '$name: the server says too many requests';
-  }
-
-  @override
-  String lyricsPickerFailInvalid(String name) {
-    return '$name: the answer could not be read';
-  }
-
-  @override
-  String lyricsPickerNeedsConfig(String name) {
-    return '$name · Needs setup';
-  }
-
-  @override
   String get lyricsPickerOpenPlugin => 'Open plugin page';
-
-  @override
-  String lyricsPickerPaused(String name, String time) {
-    return '$name is paused until $time';
-  }
 
   @override
   String lyricsPickerEmptyNotFound(int count) {

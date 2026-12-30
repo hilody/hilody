@@ -3839,6 +3839,19 @@ class AppLocalizationsVi extends AppLocalizations {
       'Nguồn của các bài này không cho dùng dữ liệu với AI.';
 
   @override
+  String get librarySourceRetrying => 'Đang thử lại';
+
+  @override
+  String librarySourceBusyUntil(String time) {
+    return 'Đang bận · thử lại lúc $time';
+  }
+
+  @override
+  String librarySourcesSearching(int count) {
+    return 'Đang tìm ở $count nguồn nữa';
+  }
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override
@@ -5365,27 +5378,8 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không thấy bài này. Sửa tên bài hoặc nghệ sĩ rồi tìm lại.';
 
   @override
-  String tagEditLookupNetwork(String source) {
-    return 'Không kết nối được với $source.';
-  }
-
-  @override
-  String get tagEditLookupAppBusy =>
-      'Hilody đang chạy nhiều plugin khác. Thử lại sau giây lát.';
-
-  @override
-  String tagEditLookupPluginError(String source) {
-    return '$source gặp lỗi.';
-  }
-
-  @override
   String tagEditLookupRemoved(String source) {
     return 'Plugin $source đã bị gỡ.';
-  }
-
-  @override
-  String tagEditLookupUpdated(String source) {
-    return 'Plugin $source vừa được cập nhật. Bạn có thể tìm lại.';
   }
 
   @override
@@ -5404,11 +5398,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get tagEditLookupOffline => 'Không có kết nối mạng.';
-
-  @override
-  String tagEditLookupSourceBusy(String source) {
-    return '$source đang bận';
-  }
 
   @override
   String get tagEditLookupBusyShort => 'Đang bận';
@@ -8907,11 +8896,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsPickerFilterAll => 'Tất cả nguồn';
 
   @override
-  String lyricsPickerGroup(String name, int count) {
-    return '$name · $count';
-  }
-
-  @override
   String get lyricsPickerDeltaEqual => '±0 s';
 
   @override
@@ -8948,42 +8932,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String lyricsPickerSearching(String name) {
-    return 'Đang tìm trong $name…';
-  }
-
-  @override
-  String lyricsPickerFailNetwork(String name) {
-    return '$name: lỗi mạng hoặc hết thời gian chờ';
-  }
-
-  @override
-  String lyricsPickerFailServer(String name) {
-    return '$name: máy chủ trả lỗi';
-  }
-
-  @override
-  String lyricsPickerFailRateLimited(String name) {
-    return '$name: máy chủ báo quá nhiều yêu cầu';
-  }
-
-  @override
-  String lyricsPickerFailInvalid(String name) {
-    return '$name: câu trả lời không đọc được';
-  }
-
-  @override
-  String lyricsPickerNeedsConfig(String name) {
-    return '$name · Cần cấu hình';
-  }
-
-  @override
   String get lyricsPickerOpenPlugin => 'Mở trang plugin';
-
-  @override
-  String lyricsPickerPaused(String name, String time) {
-    return '$name tạm dừng tới $time';
-  }
 
   @override
   String lyricsPickerEmptyNotFound(int count) {

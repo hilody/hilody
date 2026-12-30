@@ -3,6 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/duration_delta.dart';
 
+/// With large text the details of a result wrap instead of being cut. Android
+/// 14 gives slightly less than 1.3 for its 130 % step.
+bool wrapsDetails(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) > 1.29;
+
 /// The difference of one result's length against the song's, with its
 /// tooltip. Tabular figures so the digits do not jump between rows.
 class DurationDeltaLabel extends StatelessWidget {

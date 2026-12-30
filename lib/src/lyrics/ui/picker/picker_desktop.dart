@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
+import '../../state/online/online_search_provider.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import 'picker_actions.dart';
 import 'picker_controller.dart';
@@ -56,47 +59,72 @@ class PickerDesktop extends ConsumerWidget {
           PickerSearchBar(trackId: trackId),
           Divider(height: 1, color: scheme.outlineVariant),
           Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: PickerResults(
-                    view: view,
-                    selected: candidate?.ref,
-                    onResult: (g, m) => controller.select(m.candidate.ref),
-                    closePicker: actions.closeForNavigation ?? actions.close,
+            child: PickerHold(
+              onHold: controller.hold,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: PickerResults(
+                            view: view,
+                            selected: candidate?.ref,
+                            onResult: (g, m) =>
+                                controller.select(m.candidate.ref),
+                            onRetry: (id) => unawaited(
+                              ref
+                                  .read(onlineSearchProvider(trackId).notifier)
+                                  .retry(id),
+                            ),
+                            closePicker:
+                                actions.closeForNavigation ?? actions.close,
+                          ),
+                        ),
+                        VerticalDivider(width: 1, color: scheme.outlineVariant),
+                        // A pointer over the preview or the footer: the chosen
+                        // result is being read.
+                        MouseRegion(
+                          onHover: (_) => controller.hold(),
+                          child: SizedBox(
+                            width: _previewWidth,
+                            child: _Pane(
+                              trackId: trackId,
+                              sourceName: chosen?.group.source.name,
+                              candidate: candidate,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                VerticalDivider(width: 1, color: scheme.outlineVariant),
-                SizedBox(
-                  width: _previewWidth,
-                  child: _Pane(
-                    trackId: trackId,
-                    sourceName: chosen?.group.source.name,
-                    candidate: candidate,
+                  MouseRegion(
+                    onHover: (_) => controller.hold(),
+                    child: PickerFooter(
+                      note: Text(l10n.lyricsPickerFootNote),
+                      buttons: [
+                        KModalButton(
+                          label: l10n.lyricsPickerCancel,
+                          emphasis: KModalEmphasis.text,
+                          onPressed: actions.back,
+                        ),
+                        KModalButton(
+                          label: l10n.lyricsPickerUse,
+                          onPressed: usable
+                              ? () => actions.pick((
+                                  candidate: candidate!,
+                                  providerName: chosen!.group.source.name,
+                                ))
+                              : null,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          PickerFooter(
-            note: Text(l10n.lyricsPickerFootNote),
-            buttons: [
-              KModalButton(
-                label: l10n.lyricsPickerCancel,
-                emphasis: KModalEmphasis.text,
-                onPressed: actions.back,
-              ),
-              KModalButton(
-                label: l10n.lyricsPickerUse,
-                onPressed: usable
-                    ? () => actions.pick((
-                        candidate: candidate!,
-                        providerName: chosen!.group.source.name,
-                      ))
-                    : null,
-              ),
-            ],
           ),
         ],
       ),

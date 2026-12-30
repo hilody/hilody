@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
@@ -7,6 +8,7 @@ import 'package:hilody/src/ai/ui/message_bubble.dart';
 import 'package:hilody/src/library/domain/scan/artist_split_rules.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
 import 'package:hilody/src/lyrics/ui/picker/picker_result_detail.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_result_row.dart';
 import 'package:hilody/src/lyrics/ui/translation/modal/translate_page_parts.dart';
 import 'package:hilody/src/screens/settings/ui/library/artist_split_example.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -52,6 +54,24 @@ void main() {
         songDuration: Duration(seconds: 233),
       ),
       '−1 s',
+    ),
+    'the kind label before a result title': (
+      ProviderScope(
+        child: PickerResultRow(
+          candidate: const LyricsCandidate(
+            providerId: 'p',
+            remoteId: 'r',
+            title: 'Shape of You',
+            artist: 'Ed Sheeran',
+            body: LyricsBody(plain: 'x'),
+          ),
+          sourceName: 'Source',
+          songDuration: null,
+          selected: false,
+          onTap: () {},
+        ),
+      ),
+      'Plain',
     ),
     'the badge after a translate caption': (
       const TranslateCaption('Caption', trailing: ProBadge()),

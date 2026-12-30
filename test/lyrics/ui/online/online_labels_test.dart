@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/library/ui/covers/source_mark.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/online/online_cache_pick.dart';
 import 'package:hilody/src/lyrics/domain/online/online_rows.dart';
@@ -14,7 +15,7 @@ import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_labels.dart';
 import 'package:hilody/src/lyrics/ui/online/online_labels.dart';
 import 'package:hilody/src/lyrics/ui/online/online_row_info.dart';
-import 'package:hilody/src/lyrics/ui/online/plugin_avatar.dart';
+import 'package:hilody/src/lyrics/ui/online/online_source_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -229,7 +230,7 @@ void main() {
     });
   });
 
-  group('PluginAvatar', () {
+  group('SourceMark.plugin', () {
     final png = Uint8List.fromList(const [1, 2, 3]);
 
     Future<void> pump(
@@ -247,7 +248,14 @@ void main() {
           child: MaterialApp(
             theme: buildHilodyTheme(brightness: Brightness.light),
             home: Scaffold(
-              body: PluginAvatar(providerId: id, name: 'Name', size: 24),
+              body: Consumer(
+                builder: (context, ref, _) => SourceMark.plugin(
+                  id,
+                  'Name',
+                  size: 24,
+                  removed: ref.watch(onlineSourceRemovedProvider(id)),
+                ),
+              ),
             ),
           ),
         ),

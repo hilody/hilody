@@ -2803,6 +2803,23 @@
   "libraryFavoriteAddedWithLibrary": "Added to Favorites and library",
   "libraryAiNotForSong": "The source of this song does not allow its data to be used with AI.",
   "libraryAiNotForSongs": "The source of these songs does not allow their data to be used with AI.",
+  "librarySourceRetrying": "Retrying",
+  "librarySourceBusyUntil": "Busy · try again at {time}",
+  "@librarySourceBusyUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "librarySourcesSearching": "Searching {count, plural, =1{1 more source} other{{count} more sources}}",
+  "@librarySourcesSearching": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "playlistFavoritesName": "Favorites",
   "playlistDefaultName": "New playlist",
   "playlistCopyName": "{name} (copy)",
@@ -4520,40 +4537,9 @@
   "@tagEditLookupNone": {
     "description": "Song lookup: tagEditLookupNone"
   },
-  "tagEditLookupNetwork": "Can't connect to {source}.",
-  "@tagEditLookupNetwork": {
-    "description": "Song info lookup: tagLookupNetwork",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "tagEditLookupAppBusy": "Hilody is running many other plugins. Try again in a moment.",
-  "@tagEditLookupAppBusy": {
-    "description": "Song info lookup: tagLookupAppBusy"
-  },
-  "tagEditLookupPluginError": "{source} ran into an error.",
-  "@tagEditLookupPluginError": {
-    "description": "Song info lookup: tagLookupPluginError",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
   "tagEditLookupRemoved": "The {source} plugin was removed.",
   "@tagEditLookupRemoved": {
     "description": "Song info lookup: tagLookupRemoved",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "tagEditLookupUpdated": "The {source} plugin was just updated. You can search again.",
-  "@tagEditLookupUpdated": {
-    "description": "Song info lookup: tagLookupUpdated",
     "placeholders": {
       "source": {
         "type": "String"
@@ -4584,15 +4570,6 @@
   "tagEditLookupOffline": "No network connection.",
   "@tagEditLookupOffline": {
     "description": "Song lookup: tagEditLookupOffline"
-  },
-  "tagEditLookupSourceBusy": "{source} is busy",
-  "@tagEditLookupSourceBusy": {
-    "description": "Song lookup: tagEditLookupSourceBusy",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
   },
   "tagEditLookupBusyShort": "Busy",
   "@tagEditLookupBusyShort": {
@@ -6886,17 +6863,6 @@
   "lyricsPickerBack": "Back to Lyrics for this song",
   "lyricsPickerSearchHint": "Song, artist",
   "lyricsPickerFilterAll": "All sources",
-  "lyricsPickerGroup": "{name} · {count}",
-  "@lyricsPickerGroup": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "lyricsPickerDeltaEqual": "±0 s",
   "lyricsPickerDeltaEqualTip": "Same length as the song",
   "lyricsPickerDeltaLonger": "+{seconds} s",
@@ -6947,66 +6913,7 @@
       }
     }
   },
-  "lyricsPickerSearching": "Searching {name}…",
-  "@lyricsPickerSearching": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailNetwork": "{name}: network error or timed out",
-  "@lyricsPickerFailNetwork": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailServer": "{name}: the server returned an error",
-  "@lyricsPickerFailServer": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailRateLimited": "{name}: the server says too many requests",
-  "@lyricsPickerFailRateLimited": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailInvalid": "{name}: the answer could not be read",
-  "@lyricsPickerFailInvalid": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerNeedsConfig": "{name} · Needs setup",
-  "@lyricsPickerNeedsConfig": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsPickerOpenPlugin": "Open plugin page",
-  "lyricsPickerPaused": "{name} is paused until {time}",
-  "@lyricsPickerPaused": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsPickerEmptyNotFound": "{count, plural, =1{Nothing found in 1 source} other{Nothing found in {count} sources}}",
   "@lyricsPickerEmptyNotFound": {
     "placeholders": {

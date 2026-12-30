@@ -14,6 +14,7 @@ import '../../../library/ui/collections/album_tile.dart' show AlbumCard;
 import '../../../library/ui/collections/artist_tile.dart' show ArtistCard;
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../../library/ui/songs/song_tile.dart';
+import '../../../library/ui/source_status_card.dart';
 import '../../../online/domain/link/link_text.dart';
 import '../../../online/domain/results/search_place.dart';
 import '../../../online/state/results/everywhere_provider.dart';
@@ -289,7 +290,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
           widget is AlbumCard ||
           widget is ArtistCard ||
           widget is AskRow ||
-          widget is EverywhereLine ||
+          widget is SourceStatusLine ||
           widget is OnlineCardRow ||
           widget is OnlineCardTile ||
           widget is OnlineTopResultCard) {
@@ -380,7 +381,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         w is SongTile ||
         w is OnlineCardRow ||
         w is AskRow ||
-        w is EverywhereLine;
+        w is SourceStatusLine;
     // A list builds rows above the focused one, so nothing built above means
     // the top. A song row of a library list also knows its place.
     final atTop =

@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
+import '../../state/online/online_search_provider.dart';
 import '../../domain/online/lyrics_match.dart';
 import 'picker_actions.dart';
+import 'picker_controller.dart';
 import 'picker_view.dart';
 import 'picker_header.dart';
 import 'picker_preview_page.dart';
@@ -26,6 +30,10 @@ class PickerMobile extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final view = ref.watch(pickerViewProvider(trackId));
     final closePicker = actions.closeForNavigation ?? actions.close;
+    final hold = ref.read(pickerControllerProvider(trackId).notifier).hold;
+
+    void onRetry(String id) =>
+        unawaited(ref.read(onlineSearchProvider(trackId).notifier).retry(id));
 
     Future<void> onResult(PickerGroup g, LyricsMatch m) async {
       final picked = await showPickerPreviewPage(
@@ -39,38 +47,50 @@ class PickerMobile extends ConsumerWidget {
       if (picked != null) actions.pick(picked);
     }
 
-    return KSheetPinnedLayout(
-      dataVersion: view,
-      header: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PickerHeader(
-            title: l10n.lyricsPickerTitle,
-            backTooltip: l10n.lyricsPickerBack,
-            onBack: actions.showBack ? actions.back : null,
-            onClose: () => actions.close(),
-          ),
-          PickerSearchBar(trackId: trackId),
-          Divider(
-            height: 1,
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
-        ],
-      ),
-      pinnedBuilder: (_, scrollController) => PickerResults(
-        view: view,
-        selected: null,
-        onResult: onResult,
-        closePicker: closePicker,
-        controller: scrollController,
-      ),
-      unpinnedSliversBuilder: (context) => PickerResults.slivers(
-        context,
-        view: view,
-        selected: null,
-        onResult: onResult,
-        closePicker: closePicker,
+    // A drag that starts beside the rows scrolls them too.
+    return NotificationListener<ScrollUpdateNotification>(
+      onNotification: (n) {
+        // Not the search field's own sideways scroll.
+        if (n.metrics.axis == Axis.vertical) hold();
+        return false;
+      },
+      child: KSheetPinnedLayout(
+        dataVersion: view,
+        header: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PickerHeader(
+              title: l10n.lyricsPickerTitle,
+              backTooltip: l10n.lyricsPickerBack,
+              onBack: actions.showBack ? actions.back : null,
+              onClose: () => actions.close(),
+            ),
+            PickerSearchBar(trackId: trackId),
+            Divider(
+              height: 1,
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ],
+        ),
+        pinnedBuilder: (_, scrollController) => PickerResults(
+          view: view,
+          selected: null,
+          onResult: onResult,
+          onRetry: onRetry,
+          closePicker: closePicker,
+          controller: scrollController,
+          onHold: hold,
+        ),
+        unpinnedSliversBuilder: (context) => PickerResults.slivers(
+          context,
+          view: view,
+          selected: null,
+          onResult: onResult,
+          onRetry: onRetry,
+          closePicker: closePicker,
+          onHold: hold,
+        ),
       ),
     );
   }

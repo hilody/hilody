@@ -5360,6 +5360,24 @@ abstract class AppLocalizations {
   /// **'The source of these songs does not allow their data to be used with AI.'**
   String get libraryAiNotForSongs;
 
+  /// No description provided for @librarySourceRetrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying'**
+  String get librarySourceRetrying;
+
+  /// No description provided for @librarySourceBusyUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Busy · try again at {time}'**
+  String librarySourceBusyUntil(String time);
+
+  /// No description provided for @librarySourcesSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching {count, plural, =1{1 more source} other{{count} more sources}}'**
+  String librarySourcesSearching(int count);
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:
@@ -7494,35 +7512,11 @@ abstract class AppLocalizations {
   /// **'This song was not found. Edit the title or artist and search again.'**
   String get tagEditLookupNone;
 
-  /// Song info lookup: tagLookupNetwork
-  ///
-  /// In en, this message translates to:
-  /// **'Can\'t connect to {source}.'**
-  String tagEditLookupNetwork(String source);
-
-  /// Song info lookup: tagLookupAppBusy
-  ///
-  /// In en, this message translates to:
-  /// **'Hilody is running many other plugins. Try again in a moment.'**
-  String get tagEditLookupAppBusy;
-
-  /// Song info lookup: tagLookupPluginError
-  ///
-  /// In en, this message translates to:
-  /// **'{source} ran into an error.'**
-  String tagEditLookupPluginError(String source);
-
   /// Song info lookup: tagLookupRemoved
   ///
   /// In en, this message translates to:
   /// **'The {source} plugin was removed.'**
   String tagEditLookupRemoved(String source);
-
-  /// Song info lookup: tagLookupUpdated
-  ///
-  /// In en, this message translates to:
-  /// **'The {source} plugin was just updated. You can search again.'**
-  String tagEditLookupUpdated(String source);
 
   /// Song lookup: tagEditLookupSearching
   ///
@@ -7553,12 +7547,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No network connection.'**
   String get tagEditLookupOffline;
-
-  /// Song lookup: tagEditLookupSourceBusy
-  ///
-  /// In en, this message translates to:
-  /// **'{source} is busy'**
-  String tagEditLookupSourceBusy(String source);
 
   /// Song lookup: tagEditLookupBusyShort
   ///
@@ -13098,12 +13086,6 @@ abstract class AppLocalizations {
   /// **'All sources'**
   String get lyricsPickerFilterAll;
 
-  /// No description provided for @lyricsPickerGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} · {count}'**
-  String lyricsPickerGroup(String name, int count);
-
   /// No description provided for @lyricsPickerDeltaEqual.
   ///
   /// In en, this message translates to:
@@ -13152,53 +13134,11 @@ abstract class AppLocalizations {
   /// **'{seconds} s shorter than the song'**
   String lyricsPickerDeltaShorterNearTip(int seconds);
 
-  /// No description provided for @lyricsPickerSearching.
-  ///
-  /// In en, this message translates to:
-  /// **'Searching {name}…'**
-  String lyricsPickerSearching(String name);
-
-  /// No description provided for @lyricsPickerFailNetwork.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: network error or timed out'**
-  String lyricsPickerFailNetwork(String name);
-
-  /// No description provided for @lyricsPickerFailServer.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: the server returned an error'**
-  String lyricsPickerFailServer(String name);
-
-  /// No description provided for @lyricsPickerFailRateLimited.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: the server says too many requests'**
-  String lyricsPickerFailRateLimited(String name);
-
-  /// No description provided for @lyricsPickerFailInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: the answer could not be read'**
-  String lyricsPickerFailInvalid(String name);
-
-  /// No description provided for @lyricsPickerNeedsConfig.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} · Needs setup'**
-  String lyricsPickerNeedsConfig(String name);
-
   /// No description provided for @lyricsPickerOpenPlugin.
   ///
   /// In en, this message translates to:
   /// **'Open plugin page'**
   String get lyricsPickerOpenPlugin;
-
-  /// No description provided for @lyricsPickerPaused.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} is paused until {time}'**
-  String lyricsPickerPaused(String name, String time);
 
   /// No description provided for @lyricsPickerEmptyNotFound.
   ///

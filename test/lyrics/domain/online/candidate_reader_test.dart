@@ -70,6 +70,30 @@ void main() {
       },
     );
 
+    test('an https picture link is kept, also with the body replaced', () {
+      const url = 'https://img.example.com/c.jpg';
+      final c = _search([
+        {'id': '1', 'title': 'a', 'artist': 'b', 'artworkUrl': url},
+      ]).candidates.single;
+      expect(c.artworkUrl, url);
+      expect(c.withBody(const LyricsBody(plain: 'x')).artworkUrl, url);
+    });
+
+    test('a bad picture link loses only the picture', () {
+      final links = <Object>[
+        7,
+        'http://img.example.com/c.jpg',
+        'https://me@img.example.com/c.jpg',
+        'https://img.example.com/${'a' * 2048}',
+      ];
+      final out = _search([
+        for (final (i, link) in links.indexed)
+          {'id': '$i', 'title': 'a', 'artist': 'b', 'artworkUrl': link},
+      ]);
+      expect(out.candidates.map((c) => c.artworkUrl), [null, null, null, null]);
+      expect(out.dropped, isEmpty);
+    });
+
     test('album null or blank is no album', () {
       final out = _search([
         {'id': '1', 'title': 'a', 'artist': 'b', 'album': null},

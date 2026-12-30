@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,19 +7,6 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../state/song_lookup/song_lookup_providers.dart';
 import '../covers/source_mark.dart';
 import 'song_lookup_model.dart';
-
-/// A source's plugin icon, or its initial.
-class SongSourceAvatar extends ConsumerWidget {
-  const SongSourceAvatar(this.id, this.name, {super.key, required this.size});
-
-  final String id;
-  final String name;
-  final double size;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      SourceMark.plugin(id, name, size: size);
-}
 
 /// "Nguồn tìm kiếm" over the lookup sheet: which source the list shows.
 Future<void> showSongSourcesSheet(
@@ -73,7 +59,7 @@ class _SongSources extends StatelessWidget {
     }
 
     Widget avatar(String id) =>
-        SongSourceAvatar(id, model.name(id), size: KIconSize.md);
+        SourceMark.plugin(id, model.name(id), size: KIconSize.md);
 
     Widget choice(String id) => SelectionRow(
       leading: avatar(id),

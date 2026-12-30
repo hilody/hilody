@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/online/online_search_state.dart';
 import 'package:hilody/src/lyrics/ui/picker/picker_result_row.dart';
 import 'package:hilody/src/lyrics/ui/picker/search_sources_sheet.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -28,16 +31,24 @@ Finder _sourceRow(String name) => find
     .ancestor(of: find.text(name), matching: find.byType(SelectionRow))
     .first;
 
-Future<OpenedPicker> _open(WidgetTester tester, Size size) async {
+Future<OpenedPicker> _open(
+  WidgetTester tester,
+  Size size, {
+  SearchScript? script,
+}) async {
   final picker = await openPicker(
     tester,
-    script: _script(),
+    script: script ?? _script(),
     overrides: _sources(),
     size: size,
   );
   await settle(tester);
   await tester.tap(find.widgetWithText(KChip, 'All sources'));
-  await tester.pumpAndSettle();
+  if (script == null) {
+    await tester.pumpAndSettle();
+  } else {
+    await settle(tester);
+  }
   return picker;
 }
 
@@ -84,6 +95,33 @@ void main() {
         await tester.tap(find.text('All sources').last);
         await tester.pumpAndSettle();
         expect(find.widgetWithText(KChip, 'All sources'), findsOneWidget);
+      });
+
+      testWidgets('a source without results says why, as the card does', (
+        tester,
+      ) async {
+        final until = DateTime(2030, 1, 1, 21, 5);
+        await _open(
+          tester,
+          size,
+          script: _script()
+            ..sourceGates['netease'] = Completer<void>()
+            ..answers['*'] = {
+              'lrclib': const SourceSearch(
+                SourceSearchPhase.failed,
+                failure: SourceSearchFailure.server,
+              ),
+              'musix': SourceSearch(SourceSearchPhase.paused, until: until),
+            },
+        );
+        Finder under(String name, String line) =>
+            find.descendant(of: _sourceRow(name), matching: find.text(line));
+        expect(under('LRCLIB', 'No answer'), findsOneWidget);
+        expect(
+          under('Musixmatch', 'Busy · try again at 21:05'),
+          findsOneWidget,
+        );
+        expect(under('NetEase', 'Searching…'), findsOneWidget);
       });
 
       testWidgets(

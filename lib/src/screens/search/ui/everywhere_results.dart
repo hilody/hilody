@@ -14,6 +14,7 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../library/domain/search/library_search.dart';
 import '../../../library/state/library_search_provider.dart';
 import '../../../library/ui/selection/selection_inset.dart';
+import '../../../library/ui/steady_sliver.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../online/domain/failure/online_failure.dart';
 import '../../../online/domain/results/result_kind.dart';

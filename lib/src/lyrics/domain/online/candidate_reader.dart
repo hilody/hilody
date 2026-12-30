@@ -1,4 +1,6 @@
 import '../../../foundation/text/unsafe_text.dart';
+import '../../../library/domain/song_lookup/song_candidate.dart'
+    show readArtworkUrl;
 import 'lyrics_candidate.dart';
 import 'lyrics_output_reader.dart';
 import 'plugin_output.dart';
@@ -10,10 +12,11 @@ final _anyControl = RegExp(r'[\u0000-\u001F\u007F]');
 final _spaces = RegExp(r'\s+');
 
 /// Reads the output JSON of `search`: an array of `{id, title, artist,
-/// album?, durationMs?, lyrics?}`. An item that breaks the shape is dropped
-/// with a numbered reason; labels lose control characters and extra spaces;
-/// repeated ids (the first wins) and items past [maxProviderResults] are
-/// dropped. A `durationMs` of 24 h or more is ignored, not the item.
+/// album?, durationMs?, lyrics?, artworkUrl?}`. An item that breaks the shape
+/// is dropped with a numbered reason; labels lose control characters and extra
+/// spaces; repeated ids (the first wins) and items past [maxProviderResults]
+/// are dropped. A `durationMs` of 24 h or more and a bad `artworkUrl` are
+/// ignored, not the item.
 ///
 /// Throws [PluginOutputException] for a non-array, and for a non-empty array
 /// without a single valid item (a broken plugin, not "no lyrics").
@@ -110,6 +113,7 @@ SearchRead readLyricsSearchOutput(String json, {required String providerId}) {
           ? null
           : album,
       duration: duration,
+      artworkUrl: readArtworkUrl(item['artworkUrl']),
       // Inline lyrics make the result complete: no second fetch.
       body: lyrics is String
           ? lyricsBodyOf(

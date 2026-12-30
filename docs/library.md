@@ -546,6 +546,11 @@ a tag draft. Looking up never writes: only the edit screen's Save does.
   (`songLookupQuery`); `song_lookup_model.dart` shows the first rows when all
   have answered, or after 5 s once there is one. Later answers move and change
   no shown row: their new rows go below all of them, under "More results".
+  Sources still searched or without an answer are lines of one
+  `SourceStatusCard` over the rows (a `SteadySliver`, so a scrolled list does
+  not move): Retry asks that source alone, a busy one has it only from its
+  time, a removed plugin has none; with every source offline one notice stands
+  for the card.
   `song_lookup_sources.dart` lists one source alone; its field shows once there
   is a row.
   A row is the title, the album (two lines at most), then length with its
