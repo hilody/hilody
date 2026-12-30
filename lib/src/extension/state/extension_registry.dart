@@ -244,7 +244,7 @@ class ExtensionRegistry {
       _l10nDelegates.add(delegate);
 
   /// Replaces a provider of the app. A container refuses two overrides of one
-  /// provider, so a second one for the same provider throws at start.
+  /// provider: a second one throws at start in debug builds.
   void addOverride(Override override) => _overrides.add(override);
 
   void setLicenseService(LicenseService service) {
