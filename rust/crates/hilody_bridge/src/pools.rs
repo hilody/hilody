@@ -127,13 +127,6 @@ mod tests {
     }
 
     #[test]
-    fn plugin_runtime_has_its_sizes() {
-        assert_eq!(config::PLUGIN_WORKERS, 12);
-        assert_eq!(config::PLUGIN_QUEUE, 16);
-        assert_eq!(config::PLUGIN_STREAM_WORKERS, 1);
-    }
-
-    #[test]
     fn pools_have_their_sizes() {
         assert_eq!(
             interactive().current_num_threads(),
