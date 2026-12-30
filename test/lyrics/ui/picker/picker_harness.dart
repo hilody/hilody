@@ -110,6 +110,25 @@ class FakeSearch extends OnlineSearchNotifier {
   }
 
   @override
+  Future<void> retry(String sourceId) async {
+    final gen = _gen;
+    final part = state.bySource[sourceId];
+    if (part == null) return;
+    script.retries.add(sourceId);
+    state = state.copyWith(
+      bySource: {...state.bySource, sourceId: part.asRetrying()},
+    );
+    await script.gates['retry:$sourceId']?.future;
+    if (!ref.mounted || gen != _gen) return;
+    state = state.copyWith(
+      bySource: {
+        ...state.bySource,
+        sourceId: script.retryAnswers[sourceId] ?? part,
+      },
+    );
+  }
+
+  @override
   Future<LyricsBody?> fetchLyrics(LyricsCandidate c) async {
     script.fetched.add(c.remoteId);
     final own = c.body;
@@ -175,7 +194,11 @@ class SearchScript {
   final Map<String, LyricsBody> bodies = {};
   final Map<String, Completer<void>> fetchGates = {};
 
+  /// Source id to what asking it again gives; none: it stands as before.
+  final Map<String, SourceSearch> retryAnswers = {};
+
   final searches = <String>[];
+  final retries = <String>[];
   final fetched = <String>[];
 }
 
