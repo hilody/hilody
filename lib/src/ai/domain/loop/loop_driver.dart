@@ -3,6 +3,7 @@ export 'driver_results.dart';
 import 'dart:async';
 
 import '../../../plugins/domain/package/chat_spec.dart';
+import '../chat_core.dart';
 import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
 import '../input/system_prompt.dart';
@@ -33,7 +34,7 @@ import 'turn_inspector.dart';
 /// The flight ends when the turn is done, failed, stopped, or waits for the
 /// user's answer on a card. Allow, Deny and Retry start the next flight.
 /// Nothing starts a model round on its own after launch.
-class LoopDriver {
+class LoopDriver implements ChatDriver {
   LoopDriver({
     required this.conversationId,
     required LoopStore store,
@@ -81,6 +82,7 @@ class LoopDriver {
     );
   }
 
+  @override
   final int conversationId;
   final ChatLoop loop;
   final LoopStore _store;
@@ -121,20 +123,25 @@ class LoopDriver {
   /// disposal so an overlapping `inspect()` discards stale results.
   int _inspectEpoch = 0;
 
+  @override
   TurnState get turnState => _state;
 
   /// Changes of [turnState].
+  @override
   Stream<TurnState> get states => _states.stream;
 
   /// Streamed text of the round in flight, so the list need not rebuild per
   /// delta.
+  @override
   Stream<({int messageId, String text})> get liveText => _live.stream;
 
   /// The card the last round ended with (an error or a block), if any.
+  @override
   ChatOutcomeView? get lastView => _lastView;
 
   /// Whether startup restart recovery for this conversation has not yet
   /// committed.
+  @override
   bool get recoveryPending => _recoveryPending;
 
   /// The one in-flight future; null when no turn runs.
@@ -145,6 +152,7 @@ class LoopDriver {
   /// Sends a user message and runs the turn. Refused ([DriverBusy]) while a
   /// turn is in flight. Cards still pending are denied: they are valid until
   /// the next user message.
+  @override
   Future<DriverStart> send(List<AiPart> parts) async {
     if (_disposed) return const DriverClosed();
     final flight = _reserve();
@@ -193,6 +201,7 @@ class LoopDriver {
 
   /// Goes on with the latest turn: runs the round that failed or was
   /// stopped, runs calls the user allowed, or starts the next round.
+  @override
   Future<DriverStart> retry() async {
     if (_disposed) return const DriverClosed();
     final flight = _reserve();
@@ -241,6 +250,7 @@ class LoopDriver {
   /// call as stored now (its name and arguments, in this conversation; the
   /// tool does not run if they differ at execution) and, when [shownTrackIds]
   /// is passed from a previewed card, restricts writes to those songs.
+  @override
   Future<CardAnswer> allow(String callId, {List<int>? shownTrackIds}) async {
     if (!await _ensureReadyForAnswer()) return CardAnswer.notPending;
     final stopEpoch = _stopEpoch;
@@ -307,6 +317,7 @@ class LoopDriver {
   }
 
   /// The user declines the pending call [callId]; the model is told.
+  @override
   Future<CardAnswer> deny(String callId) async {
     if (!await _ensureReadyForAnswer()) return CardAnswer.notPending;
     final stopEpoch = _stopEpoch;
@@ -358,6 +369,7 @@ class LoopDriver {
   /// the turn future has ended. While a switch ([runExclusive]) holds the
   /// gate, it may also wait for the short switch body queued before it. Must
   /// not be awaited from inside a [runExclusive] body.
+  @override
   Future<void> stop() async {
     if (_disposed) return;
     _stopEpoch++;
@@ -430,6 +442,7 @@ class LoopDriver {
   ///
   /// The [body] must not await [stop] or [dispose]: both wait for the gate
   /// the body holds, so the await never completes.
+  @override
   Future<T?> runExclusive<T>(Future<T> Function() body) async {
     if (_disposed) return null;
     var flight = _reserve(clearView: false);
@@ -475,6 +488,7 @@ class LoopDriver {
   /// pending or allowed and not run are denied at once. While restart recovery
   /// or an uncommitted Stop is still outstanding, cleanup waits behind it so
   /// original cards are never overwritten before recovery or Stop commits.
+  @override
   Future<void> applyPermission() async {
     if ((_recoveryPending || _hasStopDebt) &&
         !await _ensureReadyForAnswer(waitDuringStopClose: true)) {
@@ -539,6 +553,10 @@ class LoopDriver {
     );
     return ok;
   }
+
+  @override
+  Future<void> recover() =>
+      _recoveryPending ? recoverAfterRestart() : settlePendingStop();
 
   Future<bool> _ensureReadyForAnswer({bool waitDuringStopClose = false}) async {
     while (_recoveryPending ||
@@ -709,15 +727,18 @@ class LoopDriver {
   /// expired. Returns what a tap could do next; null while a turn runs,
   /// restart recovery is pending, an uncommitted Stop debt stays open, or a
   /// flight or Stop supersedes the inspection.
+  @override
   Future<LoopAction?> inspect() => _inspector.inspect();
 
   /// Writes the streamed text so far (the app goes to the background).
+  @override
   Future<void> flushLive() => _round.flushLive();
 
   /// Closes the driver: a round or tool run in flight is stopped and awaited
   /// (calls that did not run are skipped), cards waiting for an answer stay
   /// pending. Nothing starts after this is called. Must not be awaited from
   /// inside a [runExclusive] body.
+  @override
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
