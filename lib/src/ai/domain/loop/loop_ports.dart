@@ -215,8 +215,7 @@ abstract interface class LoopStore {
 
   /// The tool rows of the whole chat still `pending` or `allowed`. A read
   /// issued after an [approve] or deny write returned must see that write and
-  /// return after the caller's continuation ran (the loop relies on this
-  /// write-before-read ordering to drop answers it is about to skip).
+  /// return after the caller's continuation ran.
   Future<List<AiMessage>> openCards(int conversationId);
 
   /// All stored `SentPart`s of the conversation in `seq` order, without
@@ -289,18 +288,13 @@ abstract interface class LoopStore {
     List<int>? approvedTrackIds,
   });
 
-  /// Atomically closes every open (`pending` or `allowed`) tool card of
-  /// [conversationId] as `skipped`, moves every `running` row of the
-  /// conversation to `unknown`, and optionally appends a user message
-  /// ([appendUser]) — all in one transaction.
-  ///
-  /// Open tool rows are re-selected inside the transaction; [skipParts] builds
-  /// the replacement parts for each row that carries a [ToolCallPart] (a row
-  /// without one, when [skipParts] returns null, or when the encoded skip
-  /// parts exceed the row cap, is quarantined with a state-only move). Returns
-  /// the appended user message id when [appendUser] is given, or null
-  /// otherwise. Throws [LoopStoreTooLarge] without mutating anything when
-  /// [appendUser] exceeds the row cap.
+  /// Closes every open (`pending` or `allowed`) tool card of [conversationId]
+  /// as `skipped`, moves every `running` row to `unknown`, and optionally
+  /// appends a user message ([appendUser]), all in one transaction.
+  /// [skipParts] gives a card's new parts; a card it returns null for, or
+  /// whose parts are over the row cap, only changes state. Returns the id of
+  /// the appended message, else null. Throws [LoopStoreTooLarge] without
+  /// changing anything when [appendUser] is over the cap.
   Future<int?> closeOpenCards(
     int conversationId, {
     required List<AiPart>? Function(AiMessage card) skipParts,

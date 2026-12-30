@@ -181,8 +181,8 @@ abstract class AiTool {
   ToolRisk get risk => ToolRisk.read;
 
   /// Whether this write replaces or removes existing user data (replacing the
-  /// queue, or removing entries from the queue or a playlist). In Auto mode,
-  /// destructive calls ask for confirmation after a source read in the turn.
+  /// queue, or removing entries from the queue or a playlist). An engine
+  /// guards these writes more strictly; see `ChatCore`.
   bool get destructive => false;
 
   /// Whether what this tool returns comes from outside the app. After such a

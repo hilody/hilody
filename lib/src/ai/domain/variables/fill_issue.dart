@@ -3,10 +3,10 @@ import 'variable_catalog.dart';
 /// Queue entries the short version keeps around the loaded one.
 const int queueShortEntries = 50;
 
-/// The [VariableMissing] reason when the player holds no song.
+/// The missing-value reason when the player holds no song.
 const nothingPlaying = 'nothing is playing';
 
-/// The [VariableMissing] reason when the assistant cannot read the song the
+/// The missing-value reason when the assistant cannot read the song the
 /// player holds: hidden, removed, or online where only the library is read.
 const playingSongUnavailable = 'the playing song is not available';
 

@@ -62,7 +62,7 @@ enum TurnNoticeKind {
   interruptedByClose,
 
   /// Hilody closed while tools were running or waiting and remaining actions
-  /// did not run (D1, D5, D6).
+  /// did not run.
   interruptedByCloseWithDropped,
 
   /// A store write failed mid-batch or during recovery while Hilody stayed open.

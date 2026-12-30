@@ -11,8 +11,8 @@ const internalErrorView = ChatOutcomeView(
   errorCode: AiErrorCode.server,
 );
 
-/// Default timeout for one tool run in `LoopDriver` (longer than
-/// `sourcePortDeadline` so source tools can return their own 25 s outcome).
+/// Default timeout for one tool run (longer than `sourcePortDeadline` so
+/// source tools can return their own 25 s outcome).
 const Duration defaultToolTimeout = Duration(seconds: 30);
 
 /// What the model reads for a call that did not run.
@@ -48,14 +48,10 @@ const tooLargeView = ChatOutcomeView(
 /// The stored error code of a turn that hit the item or call limit.
 const limitReachedCode = 'limit_reached';
 
-/// Stored on a write row that settled during grace after a timeout (done or
-/// plain error) so a retry after a failed sibling skip still knows the round
-/// halted.
+/// Stored on a write row that settled only after its time limit.
 const batchHaltedCode = 'batch_halted';
 
-/// Stored on a row that finished after a Stop (done, error, or read timeout),
-/// or on a ToolBatch stop-skipped row, so a retry after a failed sibling skip
-/// still knows the round was stopped.
+/// Stored on a row that finished, or was skipped, after a Stop.
 const batchStoppedCode = 'batch_stopped';
 
 /// Why a call may not run now.
