@@ -631,6 +631,32 @@ void main() {
       },
     );
 
+    testWidgets('a tool that is not a source tool renders no sent line', (
+      tester,
+    ) async {
+      final msg = chatMessage(
+        16,
+        role: AiMessageRole.tool,
+        state: AiMessageState.done,
+        parts: [
+          ToolCallPart.parsed(id: 'w1', name: 'web_lookup', args: const {}),
+          const ToolResultPart(
+            id: 'w1',
+            name: 'web_lookup',
+            content: [TextPart('{}')],
+          ),
+          const SentPart(callId: 'w1', state: SentState.started),
+        ],
+      );
+
+      await _pump(tester, msg);
+      expect(find.byType(SentLine), findsNothing);
+
+      await tester.tap(find.text('web_lookup'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SentLine), findsNothing);
+    });
+
     testWidgets('list_sources never renders a sent line', (tester) async {
       final msg = chatMessage(
         15,
