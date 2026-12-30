@@ -15,6 +15,7 @@ import '../../domain/package/package_problem.dart';
 import '../../domain/package/package_reader.dart';
 import '../../domain/package/plugin_package.dart';
 import '../repos/catalog_cache.dart';
+import '../repos/repo_refresher.dart';
 import '../store/plugin_repo_rows.dart';
 import '../store/plugin_rows.dart';
 import 'held_package_builder.dart';
@@ -49,10 +50,12 @@ class HeldPackages {
     required this._repoRows,
     required this._catalogs,
     this.refreshRepo,
+    RetryGate? retryGate,
     HeldTokenStore<HeldPackage>? tokens,
     Future<Result<PluginPackage, PackageProblem>> Function(Uint8List)? reader,
     Duration scriptTimeout = scriptCheckTimeout,
-  }) : _tokens = tokens ?? HeldTokenStore() {
+  }) : _retryGate = retryGate ?? RetryGate(),
+       _tokens = tokens ?? HeldTokenStore() {
     _builder = HeldPackageBuilder(
       checker: checker,
       rows: rows,
@@ -65,6 +68,7 @@ class HeldPackages {
   final PackageSources _sources;
   final PluginRepoRows _repoRows;
   final CatalogCache _catalogs;
+  final RetryGate _retryGate;
   final HeldTokenStore<HeldPackage> _tokens;
   late final HeldPackageBuilder _builder;
 
@@ -89,7 +93,8 @@ class HeldPackages {
         if (refreshRepo != null &&
             first is Ok<HeldPackage, PrepareFailure> &&
             _differsFromList(first.value) &&
-            !cancel.isCancelled) {
+            !cancel.isCancelled &&
+            _retryGate.claim(repoId)) {
           return _fromFreshList(first.value, repoId, slug, cancel, emit);
         }
         return first;

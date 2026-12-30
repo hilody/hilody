@@ -156,6 +156,7 @@ final pluginServicesProvider = Provider<PluginServices>((ref) {
       repoRows: repoRows,
       catalogs: catalogs,
       refreshRepo: refresher.refresh,
+      retryGate: refresher.retryGate,
     ),
     runGate: RunGate(),
     startupRestore: restore.future,

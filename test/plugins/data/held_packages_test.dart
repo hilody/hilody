@@ -15,6 +15,7 @@ import 'package:hilody/src/plugins/data/install/update_downloads.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_cache.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
 import 'package:hilody/src/plugins/data/repos/repo_address_guard.dart';
+import 'package:hilody/src/plugins/data/repos/repo_refresher.dart';
 import 'package:hilody/src/plugins/data/store/plugin_repo_rows.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
@@ -84,6 +85,7 @@ void main() {
         catalogs: catalogs,
         tokens: tokens,
         scriptTimeout: scriptTimeout,
+        retryGate: RetryGate(clock: () => now.millisecondsSinceEpoch),
         refreshRepo: (id) => refreshHook!(id),
       );
 
@@ -402,6 +404,31 @@ void main() {
       expect(refreshed, 1);
       expect(fetcher.calls, hasLength(2));
       expect(held.peek(result.token), isNotNull);
+    });
+
+    test('one retry per repository in five minutes', () async {
+      final id = await addRepo(over: {'version': 4});
+      final (_, other) = await repoRows.add(
+        url: 'https://other.example.com/plugins.json',
+        name: 'Other',
+        catalogJson: (await repoRows.byId(id))!.catalogJson!,
+        addressKind: AddressKind.public,
+        now: 1,
+      );
+      final refreshed = <int>[];
+      refreshHook = (repoId) async => refreshed.add(repoId);
+
+      await ok(held.prepareFromRepo(id, 'netease'));
+      final second = await ok(held.prepareFromRepo(id, 'netease'));
+      expect(refreshed, [id]);
+      expect(problemsOf(second).single, isA<CatalogDiffers>());
+      expect(held.peek(second.token), isNotNull);
+      await ok(held.prepareFromRepo(other!, 'netease'));
+      expect(refreshed, [id, other]);
+
+      now = now.add(retryRefreshInterval);
+      await ok(held.prepareFromRepo(id, 'netease'));
+      expect(refreshed, [id, other, id]);
     });
 
     test('the retry shows as a download and can be cancelled', () async {

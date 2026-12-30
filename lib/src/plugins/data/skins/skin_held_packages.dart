@@ -20,6 +20,7 @@ import '../../domain/skins/skin_package_reader.dart';
 import '../install/held_token_store.dart';
 import '../install/package_sources.dart';
 import '../repos/catalog_cache.dart';
+import '../repos/repo_refresher.dart';
 import '../store/plugin_repo_rows.dart';
 import 'skin_rows.dart';
 
@@ -44,9 +45,11 @@ class SkinHeldPackages {
     required this._repoRows,
     required this._catalogs,
     this.refreshRepo,
+    RetryGate? retryGate,
     HeldTokenStore<HeldSkinPackage>? tokens,
     Future<Result<SkinPackage, PackageProblem>> Function(Uint8List)? reader,
-  }) : _tokens = tokens ?? HeldTokenStore(),
+  }) : _retryGate = retryGate ?? RetryGate(),
+       _tokens = tokens ?? HeldTokenStore(),
        _reader = reader ?? readSkinPackageInIsolate;
 
   final PackageSources _sources;
@@ -54,6 +57,7 @@ class SkinHeldPackages {
   final SkinRows _rows;
   final PluginRepoRows _repoRows;
   final CatalogCache _catalogs;
+  final RetryGate _retryGate;
   final HeldTokenStore<HeldSkinPackage> _tokens;
   final Future<Result<SkinPackage, PackageProblem>> Function(Uint8List) _reader;
 
@@ -84,7 +88,8 @@ class SkinHeldPackages {
     if (refresh == null ||
         first is! Ok<HeldSkinPackage, PrepareFailure> ||
         !first.value.problems.any((p) => p is SkinCatalogDiffers) ||
-        cancel.isCancelled) {
+        cancel.isCancelled ||
+        !_retryGate.claim(repoId)) {
       return first;
     }
     _tokens.discard(first.value.token);

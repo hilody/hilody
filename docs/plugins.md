@@ -236,7 +236,9 @@ uses `ref.read` once so container rebuilds never create a second write queue.
   exclusive `RunGate` lease.
 - **A package that differs from its entry.** `HeldPackages` and
   `SkinHeldPackages` refresh the repository and take the package once more
-  before reporting it; the checks are the same both times. Every request sends
+  before reporting it; the checks are the same both times. They do this at most
+  once per repository in 5 minutes (`RetryGate`, shared by both); a refresh the
+  user asks for always runs. Every request sends
   `Cache-Control: no-cache`. GitHub Raw ignores it, and a query too (it keeps a
   file 5 minutes), so right after a publish the difference can still show until
   that passes. Skills have no package download yet.

@@ -21,6 +21,32 @@ const repoRefreshParallelism = 4;
 /// opens.
 const repoRefreshMaxAge = Duration(hours: 6);
 
+/// How long GitHub Raw keeps serving an old copy.
+const retryRefreshInterval = Duration(minutes: 5);
+
+/// Limits the refresh an install does by itself (a package that differs from
+/// the list) to one per repository in [retryRefreshInterval]: a second one
+/// would get the same copy. A refresh the user asks for does not go through it.
+class RetryGate {
+  RetryGate({int Function()? clock})
+    : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch);
+
+  final int Function() _clock;
+  final _last = <int, int>{};
+
+  /// Whether repository [id] may be refreshed now; a yes counts as done.
+  bool claim(int id) {
+    final now = _clock();
+    final last = _last[id];
+    final age = last == null ? null : now - last;
+    if (age != null && age >= 0 && age < retryRefreshInterval.inMilliseconds) {
+      return false;
+    }
+    _last[id] = now;
+    return true;
+  }
+}
+
 /// Whether a repository must be fetched by a stale-only refresh: never
 /// fetched, last attempt failed, no catalog, or older than [maxAge]. A time
 /// in the future (clock set back) counts as stale.
@@ -56,6 +82,9 @@ class RepoRefresher {
   final void Function()? _onRefreshedAll;
   final _refreshedAllListeners = <void Function()>[];
   final int Function() _clock;
+
+  /// Shared by the plugin and the skin installs: one repository may hold both.
+  late final retryGate = RetryGate(clock: _clock);
 
   /// Registers a listener invoked after every [refreshAll] run.
   void addOnRefreshedAll(void Function() listener) =>
