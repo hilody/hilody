@@ -13,10 +13,16 @@ const _ring = 2.0;
 
 /// The picture of a source. The only place a source id becomes an image.
 class SourceMark extends ConsumerWidget {
-  /// A plugin's icon, or its initial.
-  const SourceMark.plugin(this.id, this.name, {super.key, required this.size})
-    : _cloud = false,
-      bare = false;
+  /// A plugin's icon, or its initial; a [removed] plugin is the initial on
+  /// grey, even when its icon is still cached.
+  const SourceMark.plugin(
+    this.id,
+    this.name, {
+    super.key,
+    required this.size,
+    this.removed = false,
+  }) : _cloud = false,
+       bare = false;
 
   /// The icon of the source of the cloud account [id]; [bare] without its
   /// tile. Decoration only: who shows it also says the account's name.
@@ -26,7 +32,8 @@ class SourceMark extends ConsumerWidget {
     required this.size,
     this.bare = false,
   }) : _cloud = true,
-       name = '';
+       name = '',
+       removed = false;
 
   final String id;
 
@@ -34,6 +41,7 @@ class SourceMark extends ConsumerWidget {
   final String name;
   final double size;
   final bool bare;
+  final bool removed;
   final bool _cloud;
 
   @override
@@ -42,7 +50,8 @@ class SourceMark extends ConsumerWidget {
       return KSourceAvatar(
         label: name,
         size: size,
-        imageBytes: ref.watch(pluginIconProvider(id)).value,
+        imageBytes: removed ? null : ref.watch(pluginIconProvider(id)).value,
+        removed: removed,
       );
     }
     final kind = ref.watch(

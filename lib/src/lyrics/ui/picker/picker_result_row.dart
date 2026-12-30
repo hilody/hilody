@@ -1,12 +1,14 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/covers/source_mark.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../lyrics_plain_rows.dart';
 import '../online/online_labels.dart';
-import '../online/plugin_avatar.dart';
+import '../online/online_source_providers.dart';
 import 'picker_result_detail.dart';
 
 /// One search result of the picker: the source's picture, the title with its
@@ -16,7 +18,7 @@ import 'picker_result_detail.dart';
 /// On the desktop list it is a single-choice row ([selected] shows the tint);
 /// on the touch shells it is a plain row with a `›` that opens the preview
 /// page, where nothing is chosen.
-class PickerResultRow extends StatelessWidget {
+class PickerResultRow extends ConsumerWidget {
   const PickerResultRow({
     super.key,
     required this.candidate,
@@ -33,11 +35,12 @@ class PickerResultRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final avatar = PluginAvatar(
-      providerId: candidate.providerId,
-      name: sourceName,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final avatar = SourceMark.plugin(
+      candidate.providerId,
+      sourceName,
       size: KIconSize.md,
+      removed: ref.watch(onlineSourceRemovedProvider(candidate.providerId)),
     );
     final title = _Title(title: candidate.title, body: candidate.body);
     final detail = PickerResultDetail(

@@ -1,10 +1,12 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/covers/source_mark.dart';
 import '../../domain/online/lyrics_source.dart';
 import '../../domain/online/online_search_state.dart';
-import '../online/plugin_avatar.dart';
+import '../online/online_source_providers.dart';
 import 'picker_source_notes.dart';
 
 /// The line under a source's name: what it is doing or why it has no results
@@ -33,7 +35,7 @@ String _subtitle(
 
 /// A source in "Nguồn tìm kiếm": a choice with its result count,
 /// dimmed and not a choice while it has no results.
-class SourceChoiceRow extends StatelessWidget {
+class SourceChoiceRow extends ConsumerWidget {
   const SourceChoiceRow({
     super.key,
     required this.source,
@@ -52,12 +54,13 @@ class SourceChoiceRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return SelectionRow(
-      leading: PluginAvatar(
-        providerId: source.id,
-        name: source.name,
+      leading: SourceMark.plugin(
+        source.id,
+        source.name,
         size: KIconSize.md,
+        removed: ref.watch(onlineSourceRemovedProvider(source.id)),
       ),
       title: Text(source.name),
       subtitle: Text(_subtitle(context, source, part, count)),

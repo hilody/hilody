@@ -16,6 +16,7 @@ import '../../state/song_lookup/song_lookup_providers.dart';
 import '../../state/song_lookup/song_sources_providers.dart';
 import '../covers/song_source_cover.dart';
 import '../duration_delta_label.dart';
+import '../covers/source_mark.dart';
 import 'song_lookup_model.dart';
 import 'song_lookup_sources.dart';
 
@@ -213,7 +214,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
       label: Row(
         spacing: KSpace.x2,
         children: [
-          if (filter != null) SongSourceAvatar(filter, label, size: 16),
+          if (filter != null) SourceMark.plugin(filter, label, size: 16),
           Expanded(
             child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
@@ -319,7 +320,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
         _problem(
           l10n,
           text,
-          avatar: SongSourceAvatar(id, name, size: 16),
+          avatar: SourceMark.plugin(id, name, size: 16),
           // A removed plugin has nothing to ask again.
           onRetry: state.result is SongLookupPluginRemoved
               ? null

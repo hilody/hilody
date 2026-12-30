@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../media/domain/remote_covers.dart';
 import '../../../media/state/remote_covers_provider.dart';
-import '../edit/song_lookup_sources.dart';
 import 'source_mark.dart';
 
 const _size = 56.0;
@@ -76,7 +75,7 @@ class _SongSourceCoverState extends ConsumerState<SongSourceCover> {
   }
 
   Widget _avatar(double size) =>
-      SongSourceAvatar(widget.sourceId, widget.sourceName, size: size);
+      SourceMark.plugin(widget.sourceId, widget.sourceName, size: size);
 
   Widget _alone(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(

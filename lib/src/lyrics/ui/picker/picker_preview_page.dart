@@ -3,11 +3,12 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/covers/source_mark.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../../domain/online/online_search_state.dart';
 import '../online/online_labels.dart';
-import '../online/plugin_avatar.dart';
+import '../online/online_source_providers.dart';
 import 'picker_actions.dart';
 import 'picker_view.dart';
 import 'picker_header.dart';
@@ -136,7 +137,7 @@ class PickerPreviewPage extends ConsumerWidget {
   }
 }
 
-class _Source extends StatelessWidget {
+class _Source extends ConsumerWidget {
   const _Source({
     required this.candidate,
     required this.sourceName,
@@ -148,7 +149,7 @@ class _Source extends StatelessWidget {
   final Duration? songDuration;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
@@ -164,10 +165,13 @@ class _Source extends StatelessWidget {
       child: Row(
         spacing: KSpace.x4,
         children: [
-          PluginAvatar(
-            providerId: candidate.providerId,
-            name: sourceName,
+          SourceMark.plugin(
+            candidate.providerId,
+            sourceName,
             size: KIconSize.md,
+            removed: ref.watch(
+              onlineSourceRemovedProvider(candidate.providerId),
+            ),
           ),
           Expanded(
             child: Column(

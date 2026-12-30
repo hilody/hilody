@@ -6,13 +6,14 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../library/ui/covers/source_mark.dart';
 import '../domain/lyrics_status.dart';
 import '../domain/lyrics_summary.dart';
 import '../state/lyrics_choice_commands.dart';
 import '../state/playing_lyrics_providers.dart';
+import 'online/online_source_providers.dart';
 import 'lyrics_labels.dart';
 import 'online/online_source_of.dart';
-import 'online/plugin_avatar.dart';
 import 'lyrics_spinner.dart';
 
 final _log = Logger('lyrics_source_button');
@@ -103,7 +104,7 @@ class LyricsSourceButton extends ConsumerWidget {
 
 /// The plugin's icon at 22 dp in the 24 dp icon slot; on the desktop shell
 /// the whole 40 dp target is a `surfaceContainerHigh` disc behind it.
-class _OnlineGlyph extends StatelessWidget {
+class _OnlineGlyph extends ConsumerWidget {
   const _OnlineGlyph({required this.online, required this.disc});
 
   final OnlineShown online;
@@ -112,14 +113,15 @@ class _OnlineGlyph extends StatelessWidget {
   static const double _icon = 22;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final avatar = SizedBox.square(
       dimension: KIconSize.md,
       child: Center(
-        child: PluginAvatar(
-          providerId: online.providerId,
-          name: online.providerName,
+        child: SourceMark.plugin(
+          online.providerId,
+          online.providerName,
           size: _icon,
+          removed: ref.watch(onlineSourceRemovedProvider(online.providerId)),
         ),
       ),
     );

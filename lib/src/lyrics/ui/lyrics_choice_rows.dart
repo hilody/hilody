@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../library/ui/covers/source_mark.dart';
 import '../../media/domain/track_id.dart';
 import '../domain/lyrics_status.dart';
 import '../domain/lyrics_summary.dart';
@@ -17,7 +18,6 @@ import 'lyrics_copy_buttons.dart';
 import 'online/online_labels.dart';
 import 'online/online_row_info.dart';
 import 'online/online_source_providers.dart';
-import 'online/plugin_avatar.dart';
 import 'playing_source_row.dart';
 
 final _log = Logger('lyrics_choice_rows');
@@ -123,10 +123,13 @@ class LyricsChoiceRows extends ConsumerWidget {
         ),
         if (shownOnline != null)
           SelectionRow(
-            leading: PluginAvatar(
-              providerId: shownOnline.providerId,
-              name: shownOnline.providerName,
+            leading: SourceMark.plugin(
+              shownOnline.providerId,
+              shownOnline.providerName,
               size: KIconSize.md,
+              removed: ref.watch(
+                onlineSourceRemovedProvider(shownOnline.providerId),
+              ),
             ),
             title: Text(l10n.lyricsChoiceOnline),
             subtitle: Text(

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../foundation/format/duration_clock.dart';
+import '../../library/ui/covers/source_mark.dart';
 import '../../media/domain/track_id.dart';
 // reuse-ok: ui-no-data: type OnlineLyricsCommands, read to run a command
 import '../data/online/online_lyrics_commands.dart';
@@ -18,10 +19,10 @@ import '../domain/online/playing_run.dart';
 import '../domain/online/playing_source_info.dart';
 import '../state/online/online_commands_provider.dart';
 import '../state/online/playing_source_fetch_provider.dart';
+import 'online/online_source_providers.dart';
 import 'lyrics_keep_notice.dart';
 import 'lyrics_spinner.dart';
 import 'online/online_labels.dart';
-import 'online/plugin_avatar.dart';
 
 final _log = Logger('playing_source_row');
 
@@ -135,10 +136,11 @@ class PlayingSourceRow extends ConsumerWidget {
     final fetches =
         state == PlayingRowState.failed || state == PlayingRowState.notAsked;
     return SelectionRow(
-      leading: PluginAvatar(
-        providerId: info.providerId,
-        name: info.name,
+      leading: SourceMark.plugin(
+        info.providerId,
+        info.name,
         size: KIconSize.md,
+        removed: ref.watch(onlineSourceRemovedProvider(info.providerId)),
       ),
       title: Text(info.name),
       subtitle: subtitle,
