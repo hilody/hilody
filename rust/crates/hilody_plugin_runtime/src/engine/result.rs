@@ -68,13 +68,12 @@ pub(super) fn settle(
         let (status, message) = stop_status(stop, timeout);
         return failure(status, message);
     }
-    // The Rust byte budget was overrun, or the QuickJS heap cap refused an
-    // allocation, at some point: the call is `memory` even if the script
-    // caught the error and returned normally.
+    // A host stop takes priority over either memory limit. Otherwise, even
+    // a script that caught the allocation error still ends with Memory.
     if (budget_hit || memory_hit)
         && !matches!(
             result.status,
-            ScriptStatus::Cancelled | ScriptStatus::Timeout
+            ScriptStatus::Cancelled | ScriptStatus::Timeout | ScriptStatus::Internal
         )
     {
         return ScriptResult {
@@ -166,5 +165,34 @@ pub(super) fn map_js_failure(
             stack: f.stack,
         }),
         ..failure(status, message)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn memory_limits_preserve_host_stops_but_override_success() {
+        for (memory_hit, budget_hit) in [(true, false), (false, true)] {
+            for (stop, expected) in [
+                (STOP_INTERNAL, ScriptStatus::Internal),
+                (STOP_CANCELLED, ScriptStatus::Cancelled),
+                (STOP_TIMEOUT, ScriptStatus::Timeout),
+            ] {
+                let outcome = Err(RunFailure::Js(JsFailure {
+                    name: "Error".into(),
+                    message: "host stopped".into(),
+                    stack: String::new(),
+                }));
+                let result = settle(outcome, stop, memory_hit, budget_hit, Duration::ZERO);
+                assert_eq!(result.status, expected);
+            }
+            let success = Ok(Finished::Success {
+                output_json: "1".into(),
+            });
+            let result = settle(success, STOP_NONE, memory_hit, budget_hit, Duration::ZERO);
+            assert_eq!(result.status, ScriptStatus::Memory);
+        }
     }
 }
