@@ -1,3 +1,5 @@
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
@@ -101,6 +103,8 @@ class SelectionRow extends StatelessWidget {
     this.autofocus = false,
     this.hint,
     this.onTap,
+    this.onLongPress,
+    this.customSemanticsActions,
     this.trailingAction,
     this.actions = const [],
     this.proLabel,
@@ -151,6 +155,8 @@ class SelectionRow extends StatelessWidget {
        mediaLine2 = null,
        mediaTag = null,
        circleCover = false,
+       onLongPress = null,
+       customSemanticsActions = null,
        trailingAction = null,
        actions = const [],
        proLabel = null,
@@ -187,6 +193,8 @@ class SelectionRow extends StatelessWidget {
        opensMore = false,
        running = false,
        detailAtEnd = false,
+       onLongPress = null,
+       customSemanticsActions = null,
        trailingAction = null,
        actions = const [],
        proLabel = null,
@@ -263,6 +271,14 @@ class SelectionRow extends StatelessWidget {
   /// (no visible text; the ⓘ explanation widget reads it later).
   final String? hint;
   final VoidCallback? onTap;
+
+  /// A hold on the row (text and icon rows only), with the haptic of
+  /// `KPressable`; the hold is then not a tap.
+  final VoidCallback? onLongPress;
+
+  /// Extra actions on the row's semantics node, for what a sighted user does
+  /// with a hold or a right click.
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
   /// A start button, not a choice: it does its thing when tapped. No check
   /// mark, no selected / checked semantics (pass `selected: false`), the
@@ -454,6 +470,12 @@ class SelectionRow extends StatelessWidget {
                       : KRowColors.press(scheme.onSurface),
                   autofocus: autofocus,
                   onTap: active ? onTap : null,
+                  onLongPress: enabled && onLongPress != null
+                      ? () {
+                          HapticFeedback.selectionClick();
+                          onLongPress!();
+                        }
+                      : null,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: minHeight),
                     child: Padding(
@@ -594,6 +616,7 @@ class SelectionRow extends StatelessWidget {
       // Flutter asserts checked is unset while mixed.
       checked: multi && !mixed ? selected : null,
       mixed: mixed ? true : null,
+      customSemanticsActions: customSemanticsActions,
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
         child: hasQuiet
