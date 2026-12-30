@@ -480,9 +480,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
         ),
       if (artists.isNotEmpty) TextSpan(text: artists),
     ];
-    // With large text the details wrap instead of being cut. Android 14 gives
-    // slightly less than 1.3 for its 130 % step.
-    final wrap = MediaQuery.textScalerOf(context).scale(1) > 1.29;
+    final wrap = wrapsDetails(context);
     final edges = KRowEdgesScope.maybeOf(context);
     return Semantics(
       button: true,
