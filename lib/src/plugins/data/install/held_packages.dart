@@ -153,6 +153,8 @@ class HeldPackages {
     _Emit emit,
   ) async {
     _tokens.discard(stale.token);
+    // Still a download for the reader: the run stays cancellable.
+    emit(const PrepareProgress(PrepareStage.downloading));
     try {
       await refreshRepo?.call(repoId);
     } on Object catch (error) {

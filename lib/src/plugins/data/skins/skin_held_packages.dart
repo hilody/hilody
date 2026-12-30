@@ -88,6 +88,8 @@ class SkinHeldPackages {
       return first;
     }
     _tokens.discard(first.value.token);
+    // Still a download for the reader: the run stays cancellable.
+    emit(const PrepareProgress(PrepareStage.downloading));
     try {
       await refresh(repoId);
     } on Object catch (error) {

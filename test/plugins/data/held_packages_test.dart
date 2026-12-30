@@ -11,6 +11,7 @@ import 'package:hilody/src/plugins/data/install/held_packages.dart';
 import 'package:hilody/src/plugins/data/install/held_token_store.dart';
 import 'package:hilody/src/plugins/data/install/held_source_mapping.dart';
 import 'package:hilody/src/plugins/data/install/package_sources.dart';
+import 'package:hilody/src/plugins/data/install/update_downloads.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_cache.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
 import 'package:hilody/src/plugins/data/repos/repo_address_guard.dart';
@@ -27,6 +28,7 @@ import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
 import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import '../../support/fake_document_picker.dart';
 import '../domain/plugin_test_support.dart';
 import '../fixtures/catalog_support.dart';
@@ -400,6 +402,33 @@ void main() {
       expect(refreshed, 1);
       expect(fetcher.calls, hasLength(2));
       expect(held.peek(result.token), isNotNull);
+    });
+
+    test('the retry shows as a download and can be cancelled', () async {
+      final id = await addRepo(over: {'version': 4});
+      final gate = Completer<void>();
+      var asked = false;
+      refreshHook = (_) {
+        asked = true;
+        return gate.future;
+      };
+      final downloads = UpdateDownloads();
+      addTearDown(downloads.dispose);
+      late PrepareOperation op;
+      final run = downloads.track<bool>('p', (cancel) async {
+        op = held.prepareFromRepo(id, 'netease');
+        cancel.listen(op.cancel);
+        await downloads.follow('p', op.progress, op.result);
+        return false;
+      }, cancelled: true);
+      await until(() => asked);
+      await pumpEventQueue();
+      expect(downloads.running['p']!.canCancel, isTrue);
+      downloads.cancel('p');
+      expect(await run, isTrue);
+      gate.complete();
+      expect(await refused(op), isA<PrepareCancelled>());
+      expect(fetcher.calls, hasLength(1));
     });
 
     test(

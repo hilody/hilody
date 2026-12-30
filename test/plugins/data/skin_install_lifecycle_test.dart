@@ -44,6 +44,7 @@ import 'package:hilody/src/plugins/state/skins/installed_skin_seek_source.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import '../../support/fake_document_picker.dart';
 import '../fixtures/image_bytes.dart';
 import '../fixtures/lyrics_parts.dart';
@@ -352,6 +353,45 @@ void main() {
 
       expect((result as Ok<HeldSkinPackage, dynamic>).value.problems, isEmpty);
       expect(refreshed, 1);
+    });
+
+    test('the retry shows as a download and can be cancelled', () async {
+      final zip = _skinZip(id: 'neon', version: 1, thumbPng: _realPng1x1);
+      final repoId = await saveRepo([
+        skinEntry(id: 'neon', version: 2, zip: zip),
+      ]);
+      final gate = Completer<void>();
+      var asked = false;
+      final retrying = SkinHeldPackages(
+        sources: PackageSources(fetcher: fetcher, guard: guard, picker: picker),
+        decoder: decoder,
+        rows: rows,
+        repoRows: repoRows,
+        catalogs: catalogs,
+        tokens: tokens,
+        reader: (b) async => readSkinPackage(b),
+        refreshRepo: (_) {
+          asked = true;
+          return gate.future;
+        },
+      );
+      late SkinPrepareOperation op;
+      final run = downloads.track<bool>('s', (cancel) async {
+        op = retrying.prepareFromRepo(repoId, 'neon');
+        cancel.listen(op.cancel.cancel);
+        await downloads.follow('s', op.progress, op.result);
+        return false;
+      }, cancelled: true);
+      await until(() => asked);
+      await pumpEventQueue();
+      expect(downloads.running['s']!.canCancel, isTrue);
+      downloads.cancel('s');
+      expect(await run, isTrue);
+      gate.complete();
+      expect(
+        ((await op.result) as Err<HeldSkinPackage, PrepareFailure>).error,
+        isA<PrepareCancelled>(),
+      );
     });
 
     test('installs from repo, updates on newer version, repairs on matching sha, refuses older or mismatched sha', () async {
