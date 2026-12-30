@@ -118,7 +118,7 @@ ART=$(../.claude/scripts/it-prepare.sh <ref> android <test_file.dart>)
   otherwise) so the empty Repositories suggestion row is always exercised.
   Offline mode is enabled by `SKIN_OFFLINE=1` (Linux) or the Android-readable
   `skinzips/OFFLINE` marker file, and skips the network add of
-  `hilodySkinsRepoUrl` while exercising pushed-zip installation and the local
+  the suggested skins repository while exercising pushed-zip installation and the local
   loopback update repository.
 - **Phone sound rule (outside 20:00–24:00 local time):**
   `seek_skin_random_selfcheck_test.dart` and `seek_lottie_selfcheck_test.dart`

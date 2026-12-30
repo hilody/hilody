@@ -75,7 +75,7 @@ case "$PLATFORM" in
       cp -a "$FIXTURES/." "$IT/music/"
       printf 'XDG_MUSIC_DIR="%s"\n' "$IT/music" >"$IT/config/user-dirs.dirs"
       XDG_CONFIG_HOME=$IT/config XDG_DATA_HOME=$IT/data XDG_CACHE_HOME=$IT/cache \
-        flutter test "$file" -d linux || failed=1
+        flutter test "$file" -d linux --dart-define-from-file=tool/build_config.json || failed=1
     done
     exit $failed
     ;;
@@ -155,7 +155,7 @@ case "$PLATFORM" in
         done
       ) &
       granter=$!
-      flutter test "$file" -d "$SERIAL" || failed=1
+      flutter test "$file" -d "$SERIAL" --dart-define-from-file=tool/build_config.json || failed=1
       kill "$granter" 2>/dev/null || true
       granter=""
     done

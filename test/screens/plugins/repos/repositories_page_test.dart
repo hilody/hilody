@@ -20,7 +20,6 @@ import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/skins/skin_services_provider.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
-import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/screens/plugins/repos/add_repository_dialog.dart';
 import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
@@ -52,6 +51,10 @@ import '../../../support/memory_settings_store.dart';
 import '../../settings/ai/ai_skills_host.dart' show SkillDb;
 import '../../skins/support/skin_store_fixtures.dart' show FakeSkinOps;
 import '../support/plugin_fixtures.dart';
+
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
+
+import '../../../support/suggested_repos.dart';
 
 const _repos = [
   RepoView(
@@ -619,7 +622,7 @@ void main() {
           'the empty card and the last sentence', (tester) async {
         await pumpPlugins(
           tester,
-          StoreFixture(suggestions: builtInSuggestedRepos),
+          StoreFixture(suggestions: testSuggestedRepos),
           location: location,
         );
         final rows = find.byType(RepoSuggestionRow);
@@ -640,7 +643,7 @@ void main() {
     ) async {
       await pumpPlugins(
         tester,
-        StoreFixture(repos: _repos, suggestions: builtInSuggestedRepos),
+        StoreFixture(repos: _repos, suggestions: testSuggestedRepos),
         location: _path,
       );
       expect(find.byType(RepoSuggestionRow), findsNWidgets(3));
@@ -648,6 +651,24 @@ void main() {
         tester.getTopLeft(find.text('Suggested')).dy,
         greaterThan(tester.getBottomLeft(find.text('Broken')).dy),
       );
+    });
+
+    testWidgets('with an address for suggestions, refresh works with no '
+        'repository', (tester) async {
+      final ops = FakeStoreOps();
+      await pumpPlugins(
+        tester,
+        StoreFixture(ops: ops),
+        location: _path,
+        overrides: [
+          suggestedReposUrlProvider.overrideWithValue(
+            Uri.parse('https://lists.example.com/l.json'),
+          ),
+        ],
+      );
+      await tester.tap(find.byIcon(KIcons.refresh));
+      await tester.pumpAndSettle();
+      expect(ops.refreshAlls, 1);
     });
 
     testWidgets('no suggestion left: no heading', (tester) async {
@@ -664,7 +685,7 @@ void main() {
         final ops = FakeStoreOps();
         await pumpPlugins(
           tester,
-          StoreFixture(ops: ops, suggestions: builtInSuggestedRepos),
+          StoreFixture(ops: ops, suggestions: testSuggestedRepos),
           location: SkinPaths.repositories,
           overrides: [
             skinOpsProvider.overrideWithValue(FakeSkinOps()),

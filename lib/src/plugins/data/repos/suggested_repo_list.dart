@@ -29,8 +29,17 @@ class SuggestedRepoList {
   }
 
   /// The list at [url], kept for the next start; null when it cannot be
-  /// loaded or read, and then the kept one stays as it is.
+  /// loaded or read, and then the kept one stays as it is. Never throws.
   Future<List<SuggestedRepo>?> fetch(Uri url) async {
+    try {
+      return await _fetch(url);
+    } on Object catch (error) {
+      _log.warning('Suggested repositories not loaded: ${error.runtimeType}');
+      return null;
+    }
+  }
+
+  Future<List<SuggestedRepo>?> _fetch(Uri url) async {
     final result = await _fetcher.get(
       url,
       NetPolicy.repo,

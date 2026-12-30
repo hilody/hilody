@@ -41,6 +41,7 @@ import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
 import 'support/skin_store_fixtures.dart';
+import '../../support/suggested_repos.dart';
 
 const _hilodyRepo = RepoView(
   id: 1,

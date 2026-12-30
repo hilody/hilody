@@ -173,9 +173,13 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   row; installed plugins keep `repo_url` / `repo_slug` and stop getting updates
   (`InstallFailure.repoRemoved`).
 - **Suggested repositories (`SuggestedRepoList`, `suggestedReposProvider`).**
-  A list read from `suggestedReposUrl` (at most 64 KiB, 20 usable entries, only
-  public `https` addresses): the kept copy in the cache folder or the three
-  built-in entries first, then the network's. `contains` names what a
+  The app names no address itself: the build passes `HILODY_SUGGESTED_REPOS`
+  (`tool/build_config.json`, `--dart-define-from-file`); without a usable
+  `https` one nothing is suggested or requested. The list (at most 64 KiB, 20
+  usable entries, only public `https` addresses) is the kept copy in the cache
+  folder first, then the network's; it is loaded again when a page that shows it
+  opens and by a refresh of all repositories. A failed load keeps the list shown.
+  `contains` names what a
   repository holds (`plugin`, `skin`, `skill`); unknown words are skipped and an
   entry with none is dropped. Each store suggests only its own kind, the
   Repositories page all of them. An entry is hidden once its

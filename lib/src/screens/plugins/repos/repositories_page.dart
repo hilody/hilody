@@ -36,6 +36,8 @@ class RepositoriesPage extends ConsumerWidget {
     final repos = ref.watch(repoViewsProvider);
     final suggestions = ref.watch(repoSuggestionsProvider);
     final ops = ref.read(storeOpsProvider);
+    // A refresh also loads the suggested list, so it is useful with no rows.
+    final suggests = ref.watch(suggestedReposUrlProvider) != null;
     final gutter = KLayout.gutterOf(context);
     final rows = repos.value ?? const <RepoView>[];
     return Stack(
@@ -51,7 +53,7 @@ class RepositoriesPage extends ConsumerWidget {
             KIconButton(
               icon: KIcons.refresh,
               tooltip: l10n.pluginsReposRefreshAll,
-              onPressed: rows.isEmpty
+              onPressed: rows.isEmpty && !suggests
                   ? null
                   : () => unawaited(ops.refreshAll()),
             ),

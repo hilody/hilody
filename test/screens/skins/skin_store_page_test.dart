@@ -17,7 +17,6 @@ import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
-import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/plugins/state/update_downloads_provider.dart';
 import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
 import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
@@ -36,6 +35,7 @@ import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
 import '../settings/support/settings_host.dart';
 import 'support/skin_store_fixtures.dart';
+import '../../support/suggested_repos.dart';
 
 const _hilodyRepo = RepoView(
   id: 1,
@@ -466,7 +466,7 @@ void main() {
       'empty store shows Add repository button, only the skin suggestion below '
       'it, and adds via normal path',
       (tester) async {
-        final fixture = SkinStoreFixture(suggestions: builtInSuggestedRepos);
+        final fixture = SkinStoreFixture(suggestions: testSuggestedRepos);
         await pumpSkinStore(tester, fixture);
 
         expect(find.text('No repository yet'), findsOneWidget);
@@ -534,7 +534,7 @@ void main() {
       tester,
     ) async {
       final fixture = SkinStoreFixture(
-        suggestions: builtInSuggestedRepos,
+        suggestions: testSuggestedRepos,
         items: [
           skinStoreItemOf(
             2,
@@ -701,7 +701,7 @@ void main() {
       'Repositories menu item opens shared RepositoriesPage from skins',
       (tester) async {
         final fixture = SkinStoreFixture(
-          suggestions: builtInSuggestedRepos,
+          suggestions: testSuggestedRepos,
           repos: const [],
           items: [
             skinStoreItemOf(

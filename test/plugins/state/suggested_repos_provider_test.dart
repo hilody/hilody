@@ -6,10 +6,13 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
-import 'package:hilody/src/plugins/domain/catalog/repo_url.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/domain/catalog/suggested_repo.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
 import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
@@ -18,13 +21,17 @@ import 'package:hilody/src/plugins/state/store_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 
+import '../../database/support/test_db.dart';
 import '../../screens/plugins/support/plugin_fixtures.dart' show liveRow;
 import '../../support/async_settle.dart';
+import '../../support/memory_settings_store.dart';
+import '../../support/suggested_repos.dart';
 import '../../support/test_app_paths.dart';
 import '../data/services_test_support.dart';
 
 const _plugins =
     'https://raw.githubusercontent.com/hilody/hilody-plugins/main/plugins.json';
+const _listUrl = 'https://lists.example.com/suggested-repos.json';
 const _basic =
     'https://raw.githubusercontent.com/hilody/hilody-plugins/main/plugins-basic.json';
 
@@ -61,6 +68,7 @@ void main() {
   Future<List<List<String>>> load(FakeFetcher fetcher, {int lists = 1}) async {
     final container = ProviderContainer(
       overrides: [
+        suggestedReposUrlProvider.overrideWithValue(Uri.parse(_listUrl)),
         pluginFetcherProvider.overrideWithValue(fetcher),
         appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
       ],
@@ -79,10 +87,35 @@ void main() {
 
   const builtIn = ['Hilody skin', 'Hilody Plugins', 'Hilody skill'];
 
-  test('nothing kept and no network: the three built-in entries', () async {
+  test('nothing kept and no network: nothing', () async {
     final fetcher = FakeFetcher(_offline);
-    expect(await load(fetcher), [builtIn]);
-    expect(fetcher.calls.single.uri, Uri.parse(suggestedReposUrl));
+    expect(await load(fetcher), [<String>[]]);
+    expect(fetcher.calls.single.uri, Uri.parse(_listUrl));
+  });
+
+  test('no address in the build: nothing, and no request', () async {
+    File('${root.path}/cache/suggested-repos.json')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(_list('Kept'));
+    final fetcher = FakeFetcher(_offline);
+    final container = ProviderContainer(
+      overrides: [
+        pluginFetcherProvider.overrideWithValue(fetcher),
+        appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(suggestedReposProvider, (_, _) {});
+    await pumpEventQueue();
+    expect(container.read(suggestedReposProvider).value, isEmpty);
+    expect(fetcher.calls, isEmpty);
+  });
+
+  test('only a usable https address counts', () {
+    for (final bad in ['', 'http://a.example.com/l.json', 'https://', 'x']) {
+      expect(suggestedReposAddress(bad), isNull, reason: bad);
+    }
+    expect(suggestedReposAddress(_listUrl), Uri.parse(_listUrl));
   });
 
   test('no network: the kept list', () async {
@@ -94,22 +127,49 @@ void main() {
     ]);
   });
 
-  test('the list from the network replaces the built-in entries', () async {
+  test('the list from the network follows the kept one', () async {
     final fetcher = FakeFetcher((_) async => served(_list('Fresh')));
     expect(await load(fetcher, lists: 2), [
-      builtIn,
+      <String>[],
       ['Fresh'],
     ]);
   });
 
-  test('the built-in entries are Hilody addresses in their one spelling', () {
-    for (final repo in builtInSuggestedRepos) {
-      expect(canonicalRepoUrl(repo.url), repo.url);
-      for (final other in repo.coveredBy) {
-        expect(canonicalRepoUrl(other), other);
-      }
-      expect(repo.isByHilody, isTrue);
-    }
+  test('a refresh of all repositories loads the list again', () async {
+    var name = 'First';
+    var online = true;
+    final fetcher = FakeFetcher(
+      (uri) async => online ? served(_list(name)) : _offline(uri),
+    );
+    final db = openTestDb();
+    addTearDown(db.close);
+    final container = ProviderContainer(
+      overrides: [
+        suggestedReposUrlProvider.overrideWithValue(Uri.parse(_listUrl)),
+        pluginFetcherProvider.overrideWithValue(fetcher),
+        appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
+        appDatabaseProvider.overrideWithValue(db),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(suggestedReposProvider, (_, _) {});
+    List<String> names() => [
+      for (final r
+          in container.read(suggestedReposProvider).value ??
+              const <SuggestedRepo>[])
+        r.name,
+    ];
+    await until(() => names().contains('First'));
+    name = 'Second';
+    await container.read(storeOpsProvider).refreshAll();
+    await until(() => names().contains('Second'));
+    online = false;
+    await container.read(storeOpsProvider).refreshAll();
+    await until(() => fetcher.calls.length == 3);
+    await pumpEventQueue();
+    expect(names(), ['Second']);
   });
 
   group('left to show', () {
@@ -122,7 +182,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           suggestedReposProvider.overrideWith(
-            (ref) => Stream<List<SuggestedRepo>>.value(builtInSuggestedRepos),
+            (ref) => Stream<List<SuggestedRepo>>.value(testSuggestedRepos),
           ),
           repoViewsProvider.overrideWithValue(
             repos == null ? AsyncData(added) : const AsyncLoading(),

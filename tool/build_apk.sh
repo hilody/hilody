@@ -34,7 +34,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 hilody_sdk_setup
-flutter build apk "$MODE" "$@"
+flutter build apk "$MODE" --dart-define-from-file=tool/build_config.json "$@"
 
 APK_DIR=$ROOT/build/app/outputs/flutter-apk
 echo "APK: $APK_DIR/app-${MODE#--}.apk"

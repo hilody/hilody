@@ -42,6 +42,7 @@ import 'package:material_ui/material_ui.dart' show ThemeData;
 import '../../../support/memory_settings_store.dart';
 import '../../plugins/support/plugin_fixtures.dart';
 import '../../settings/support/settings_host.dart';
+import '../../../support/suggested_repos.dart';
 
 String skinInstallIdOf(int n) => 'skin-${n.toRadixString(16).padLeft(32, '0')}';
 

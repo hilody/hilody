@@ -128,6 +128,25 @@ void main() {
     });
   });
 
+  test('any address of Hilody counts as its own skin repository', () {
+    const base = 'https://raw.githubusercontent.com/';
+    for (final url in [
+      '${base}hilody/hilody-plugins/main/skins/skins.json',
+      '${base}hilody/hilody-skins/main/skins.json',
+      '${base}hilody/hilody-skins/refs/heads/main/skins.json',
+      '${base}Hilody/hilody-skins/main/skins.json',
+    ]) {
+      expect(isHilodySkinRepo(url), isTrue, reason: url);
+    }
+    for (final url in [
+      null,
+      '${base}hilody-fan/skins/main/skins.json',
+      'https://skins.example.org/skins.json',
+    ]) {
+      expect(isHilodySkinRepo(url), isFalse, reason: '$url');
+    }
+  });
+
   group('SkinOps.prepareAfterRefresh', () {
     late AppDatabase db;
     late Directory tmp;

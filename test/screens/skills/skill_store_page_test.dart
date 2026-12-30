@@ -9,7 +9,6 @@ import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/state/store_filter.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/plugins/domain/catalog/suggested_repo.dart';
-import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
 import 'package:hilody/src/screens/skills/store/skill_store_page.dart';
 import 'package:hilody/src/screens/skills/page/skill_page.dart';
@@ -22,6 +21,7 @@ import '../plugins/support/plugin_fixtures.dart' show FakeStoreOps;
 import '../settings/ai/ai_skills_host.dart' show loadAppFont;
 import '../settings/support/settings_host.dart';
 import 'skill_page_host.dart';
+import '../../support/suggested_repos.dart';
 
 StoreSkillItem _item(
   String name, {
@@ -154,19 +154,19 @@ void main() {
       storeOps: ops,
       suggestions: lists.stream,
     );
-    lists.add(builtInSuggestedRepos);
+    lists.add(testSuggestedRepos);
     await tester.pumpAndSettle();
     expect(find.byType(RepoSuggestionRow), findsOneWidget);
     expect(find.textContaining('hoặc thêm gợi ý dưới đây'), findsOneWidget);
 
     // The list from the network holds the same entry: still one row.
-    lists.add([...builtInSuggestedRepos]);
+    lists.add([...testSuggestedRepos]);
     await tester.pumpAndSettle();
     expect(find.byType(RepoSuggestionRow), findsOneWidget);
 
     await tester.tap(find.text('Hilody skill'));
     await tester.pumpAndSettle();
-    expect(ops.added, [builtInSuggestedRepos.last.url]);
+    expect(ops.added, [testSuggestedRepos.last.url]);
     final container = ProviderScope.containerOf(
       tester.element(find.byType(SkillStorePage)),
     );
