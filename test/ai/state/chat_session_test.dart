@@ -143,6 +143,16 @@ void main() {
     );
   });
 
+  test('a send carries the variable bypass setting', () async {
+    await start();
+    await t.sendAndWait('first');
+    expect(t.standIn.requests.last.varBypass, isFalse);
+
+    await t.container.read(aiVarBypassProvider.notifier).set(true);
+    await t.sendAndWait('second');
+    expect(t.standIn.requests.last.varBypass, isTrue);
+  });
+
   test('an accepted send clears the attached chips', () async {
     await start();
     final attachments = t.container.read(chatAttachmentsProvider.notifier);

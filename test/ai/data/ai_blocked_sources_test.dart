@@ -208,6 +208,14 @@ void main() {
     );
   }
 
+  test('the env carries the configured source filter', () async {
+    final real = container.read(Provider((ref) => buildToolEnv(ref)));
+    expect(await real.aiFilter.blockedOf([open, hidden, unknown]), {
+      hidden,
+      unknown,
+    });
+  });
+
   test('search and details give no blocked song', () async {
     final library = env().library;
     final none = await library.search('secret', offset: 0, limit: 10);
