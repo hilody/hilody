@@ -43,7 +43,8 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
     return const OnlineSearchState();
   }
 
-  OnlineSearch get _search => OnlineSearch(ref.read(lyricsRunClientProvider));
+  OnlineSearch get _search =>
+      OnlineSearch(ref.read(lyricsRunClientProvider), now: lyricsNowOf(ref));
 
   bool _current(int generation) => ref.mounted && generation == _generation;
 

@@ -14,6 +14,18 @@ import '../support/fake_plugin_runner.dart';
 import '../support/lyrics_harness.dart';
 import '../support/online_lookup_rig.dart' show inlineLyrics;
 
+RunScriptError _limited(Duration? retryAfter) => RunScriptError(
+  RunErrorKind.rateLimited,
+  'slow down',
+  retryAfter: retryAfter,
+);
+
+/// The harness clock, [span] later, as the app reads it.
+DateTime _after(LyricsHarness h, Duration span) =>
+    DateTime.fromMillisecondsSinceEpoch(
+      h.clock.add(span).millisecondsSinceEpoch,
+    );
+
 void main() {
   late LyricsHarness h;
   late TrackId track;
@@ -168,6 +180,34 @@ void main() {
       expect(s[pause]!.until, DateTime.utc(2027));
     },
   );
+
+  test('a rate limit pauses the source until the time it gives', () async {
+    await start();
+    final timed = await h.installLyrics('timed');
+    final untimed = await h.installLyrics('untimed');
+    final quota = await h.installLyrics('quota');
+    h.runner.answer(timed, 'search', _limited(const Duration(seconds: 30)));
+    h.runner.answer(untimed, 'search', _limited(null));
+    h.runner.answer(
+      quota,
+      'search',
+      const RunScriptError(
+        RunErrorKind.quota,
+        'used up',
+        retryAfter: Duration(seconds: 30),
+      ),
+    );
+    final sub = listen();
+    await notifier().search('x');
+    final s = sub.read().bySource;
+    expect(s[timed]!.phase, SourceSearchPhase.paused);
+    expect(s[timed]!.until, _after(h, const Duration(seconds: 30)));
+    expect(s[untimed]!.phase, SourceSearchPhase.paused);
+    expect(s[untimed]!.until, _after(h, const Duration(seconds: 60)));
+    expect(s[quota]!.phase, SourceSearchPhase.failed);
+    expect(s[quota]!.failure, SourceSearchFailure.server);
+    expect(s[quota]!.until, isNull);
+  });
 
   test('results are ranked with the difference against the song', () async {
     await start();

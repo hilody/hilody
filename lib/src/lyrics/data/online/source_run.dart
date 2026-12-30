@@ -38,10 +38,14 @@ final class SourceOk<T> extends SourceRun<T> {
 
 /// A failure; [retryAfter] is the service's own wait request.
 final class SourceFailed<T> extends SourceRun<T> {
-  const SourceFailed(this.kind, {this.retryAfter});
+  const SourceFailed(this.kind, {this.retryAfter, this.quota = false});
 
   final SourceFailKind kind;
   final Duration? retryAfter;
+
+  /// A [SourceFailKind.rateLimited] that is a used-up quota: no wait brings it
+  /// back at a known time.
+  final bool quota;
 }
 
 /// Nothing was asked of the service.
@@ -98,8 +102,15 @@ SourceFailed<Never> _failed(SourceFailKind kind, [Duration? retryAfter]) =>
 /// blocked host, a bad key, a gone item or unsupported content: they are
 /// shown like a server failure.
 SourceFailed<Never> _fromFault(RunFault fault) => switch (fault.kind) {
-  RunFaultKind.rateLimited ||
-  RunFaultKind.quota => _failed(SourceFailKind.rateLimited, fault.retryAfter),
+  RunFaultKind.rateLimited => _failed(
+    SourceFailKind.rateLimited,
+    fault.retryAfter,
+  ),
+  RunFaultKind.quota => SourceFailed<Never>(
+    SourceFailKind.rateLimited,
+    retryAfter: fault.retryAfter,
+    quota: true,
+  ),
   // A timeout is the same retryable state as a failed socket.
   RunFaultKind.network ||
   RunFaultKind.timeout => _failed(SourceFailKind.network),

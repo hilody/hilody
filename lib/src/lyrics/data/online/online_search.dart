@@ -1,3 +1,4 @@
+import '../../../plugins/data/run/plugin_runner.dart' show defaultRatePause;
 import '../../../plugins/data/run/run_admission.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/online/lyrics_candidate.dart';
@@ -19,9 +20,10 @@ SourceSearchFailure _failureOf(SourceFailKind kind) => switch (kind) {
 /// number at a time in list order (a queued source has no run yet, so waiting
 /// never counts against its time). Nothing here feeds the automatic backoff.
 class OnlineSearch {
-  OnlineSearch(this._client);
+  OnlineSearch(this._client, {required DateTime Function() now}) : _now = now;
 
   final LyricsRunClient _client;
+  final DateTime Function() _now;
 
   /// Asks every source of [sources] for [text], each holding one of [slots]
   /// while it runs; [onSource] gets each source's part as it finishes (not for
@@ -77,10 +79,20 @@ class OnlineSearch {
           matches.isEmpty ? SourceSearchPhase.empty : SourceSearchPhase.results,
           matches: matches,
         );
-      case SourceFailed(:final kind):
+      // The runner pauses the plugin for this long: asking sooner would fail.
+      case SourceFailed(
+        kind: SourceFailKind.rateLimited,
+        quota: false,
+        :final retryAfter,
+      ):
+        return SourceSearch(
+          SourceSearchPhase.paused,
+          until: _now().add(retryAfter ?? defaultRatePause),
+        );
+      case SourceFailed(:final kind, :final quota):
         return SourceSearch(
           SourceSearchPhase.failed,
-          failure: _failureOf(kind),
+          failure: quota ? SourceSearchFailure.server : _failureOf(kind),
         );
       case SourceSkipped(:final reason, :final until):
         return switch (reason) {

@@ -58,15 +58,17 @@ final onlineRandomProvider = Provider<double Function()>(
 );
 
 /// The wall clock of the online lyrics code (the lyrics clock, as a time).
-DateTime Function() _clockOf(Ref ref) {
+DateTime Function() lyricsNowOf(Ref ref) {
   final ms = ref.read(lyricsClockProvider);
   return () => DateTime.fromMillisecondsSinceEpoch(ms());
 }
 
 /// The in-memory failure backoff of the sources, shared by every lookup.
 final onlineBackoffProvider = Provider<OnlineBackoff>(
-  (ref) =>
-      OnlineBackoff(now: _clockOf(ref), random: ref.read(onlineRandomProvider)),
+  (ref) => OnlineBackoff(
+    now: lyricsNowOf(ref),
+    random: ref.read(onlineRandomProvider),
+  ),
 );
 
 /// The runs of the track's own source for the UI: by item key, whether one
@@ -149,7 +151,7 @@ final onlineLookupsProvider = Provider<OnlineLookups>((ref) {
     rejects: ref.watch(rejectStoreProvider),
     backoff: ref.watch(onlineBackoffProvider),
     ownRuns: ref.watch(playingSourceRunsProvider),
-    now: _clockOf(ref),
+    now: lyricsNowOf(ref),
     // The list for this track: its own source takes the place of the row.
     sources: (target) {
       final item = target.item;

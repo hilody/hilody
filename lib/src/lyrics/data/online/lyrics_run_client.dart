@@ -144,7 +144,7 @@ class LyricsRunClient {
       case DecisionSkipped(:final reason, :final until):
         return SourceSkipped(reason, until: until);
       case DecisionFailed(:final failure):
-        return SourceFailed(failure.kind, retryAfter: failure.retryAfter);
+        return failure;
       case DecisionData(:final json, :final sticky):
         final T value;
         try {
@@ -162,7 +162,7 @@ class LyricsRunClient {
         // An empty answer with a failure inside the run is a failure, never
         // "no lyrics"; a non-empty one counts.
         if (sticky != null && isEmpty(value)) {
-          return SourceFailed(sticky.kind, retryAfter: sticky.retryAfter);
+          return sticky;
         }
         return SourceOk(value, partial: sticky != null);
     }
