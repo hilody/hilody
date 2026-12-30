@@ -95,7 +95,7 @@ int _beforeNotes(String text, int end) {
 /// [_looseKey] of the title without what follows " - " or sits in brackets at
 /// its end, so two takes of a song compare equal. The whole title when nothing
 /// would be left.
-String _baseKey(String title) {
+String songBaseKey(String title) {
   final plain = unorm
       .nfkc(title)
       .replaceAll(_spaces, ' ')
@@ -235,7 +235,9 @@ SongMatch _judge(
   final otherAlbum = !released.containsAll(albumKeys);
   // Another take by the same artist, told only by the title.
   final otherTake =
-      !titleFits && artistFits && _baseKey(c.title) == _baseKey(query.title);
+      !titleFits &&
+      artistFits &&
+      songBaseKey(c.title) == songBaseKey(query.title);
   final reasons = [
     if (!titleFits && !otherTake) SongMatchReason.otherTitle,
     if (noArtist)
