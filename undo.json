@@ -1,0 +1,186 @@
+{
+ "1": [
+  [
+   "lib/src/plugins/state/store_ops.dart",
+   "    _ref.invalidate(suggestedReposProvider);\n",
+   "",
+   "a refresh of all repositories loads the list again"
+  ],
+  [
+   "lib/src/plugins/data/net/fetcher.dart",
+   "\n        ..headers.set(HttpHeaders.cacheControlHeader, 'no-cache');",
+   ";",
+   "every request asks for no cached copy"
+  ],
+  [
+   "lib/src/plugins/data/repos/catalog_fetch.dart",
+   "parsed.dropped > 0",
+   "parsed.dropped > 999",
+   "an entry with a reserved host is left out and logged"
+  ],
+  [
+   "lib/src/plugins/state/skins/skin_ops.dart",
+   "isHilodyRepoUrl(repoUrl.trim().toLowerCase())",
+   "repoUrl.trim().toLowerCase() == 'https://raw.githubusercontent.com/hilody/hilody-skins/main/skins.json'",
+   "any address of Hilody counts as its own skin repository"
+  ],
+  [
+   "lib/src/plugins/data/install/held_packages.dart",
+   "    emit(const PrepareProgress(PrepareStage.downloading));\n    try {",
+   "    try {",
+   "held: the retry shows as a download and can be cancelled"
+  ],
+  [
+   "lib/src/plugins/data/skins/skin_held_packages.dart",
+   "    emit(const PrepareProgress(PrepareStage.downloading));\n    try {",
+   "    try {",
+   "skin: the retry shows as a download and can be cancelled"
+  ],
+  [
+   "lib/src/screens/plugins/repos/repositories_page.dart",
+   "          onRefresh: canRefresh ? () async => _refreshAll(rows.length) : null,\n",
+   "",
+   "pull: the row shows while running, then the result"
+  ]
+ ],
+ "2": [
+  [
+   "lib/src/plugins/data/install/held_packages.dart",
+   "if (refreshRepo != null &&",
+   "if (refreshRepo == null &&",
+   "held: a package that differs is tried once from a fresh list"
+  ],
+  [
+   "lib/src/plugins/data/skins/skin_held_packages.dart",
+   "final refresh = refreshRepo;",
+   "final refresh = refreshRepo == null ? refreshRepo : null;",
+   "skin: a package that differs is tried once from a fresh list"
+  ],
+  [
+   "lib/src/screens/plugins/repos/repositories_page.dart",
+   "rows.isNotEmpty || suggests",
+   "rows.isNotEmpty",
+   "with an address for suggestions, refresh works with no repository"
+  ],
+  [
+   "lib/src/plugins/state/suggested_repos_provider.dart",
+   "url == null || !url.startsWith('https://') ? null",
+   "url == null ? null",
+   "only a usable https address counts"
+  ],
+  [
+   "tool/build_config.json",
+   "\"HILODY_SUGGESTED_REPOS\"",
+   "\"HILODY_SUGGESTED_REPO\"",
+   "the build config names a usable address"
+  ]
+ ],
+ "3": [
+  [
+   "lib/src/plugins/data/install/held_packages.dart",
+   "_retryGate.claim(repoId)) {",
+   "true) {",
+   "one retry per repository in five minutes"
+  ],
+  [
+   "lib/src/plugins/state/skins/skin_services_provider.dart",
+   "      refreshRepo: pluginServices.refresher.refresh,\n",
+   "",
+   "the services give the skin installs the repository refresh"
+  ],
+  [
+   "lib/src/plugins/state/suggested_repos_provider.dart",
+   "?? shown[url] ?? const []",
+   "?? const []",
+   "a refresh of all repositories loads the list again (end)"
+  ],
+  [
+   "lib/src/screens/plugins/repos/repositories_page.dart",
+   "return offline ? l10n.pluginsRefreshOffline : l10n.pluginsRefreshFailed;",
+   "return null;",
+   "every repository offline / failed: says so"
+  ]
+ ],
+ "4": [
+  [
+   "lib/src/plugins/data/repos/repo_refresher.dart",
+   "if (age != null && age >= 0 && age < retryRefreshInterval.inMilliseconds) {",
+   "if (age != null) {",
+   "one retry per repository in five minutes (after five)"
+  ],
+  [
+   "lib/src/plugins/data/skins/skin_held_packages.dart",
+   "!_retryGate.claim(repoId)) {",
+   "false) {",
+   "the services give the skin installs the repository refresh (second round)"
+  ],
+  [
+   "lib/src/plugins/data/skins/skin_held_packages.dart",
+   "    _tokens.discard(first.value.token);\n",
+   "",
+   "skin: a package that differs is tried once (tokens)"
+  ],
+  [
+   "lib/src/screens/plugins/repos/repositories_page.dart",
+   "            ?refreshingSliver(l10n.pluginsRefreshingRepos),\n",
+   "",
+   "pull: the row shows; Try again runs the same flow; wide: no pull"
+  ]
+ ],
+ "5": [
+  [
+   "lib/src/screens/plugins/repos/repositories_page.dart",
+   "onRetry: () => _refreshRepo(repo.id)",
+   "onRetry: () => ref.read(storeOpsProvider).refresh(repo.id)",
+   "Try again runs the same flow for one repository"
+  ],
+  [
+   "lib/src/screens/plugins/repos/repositories_page.dart",
+   "onRefresh: canRefresh ? () async => _refreshAll(rows.length) : null",
+   "onRefresh: () async => _refreshAll(rows.length)",
+   "no repository and no suggestion address: no pull"
+  ]
+ ],
+ "6": [
+  [
+   "lib/src/screens/store_frame/repo_refresh_flow.dart",
+   "    if (existing != null) return existing;\n",
+   "    if (existing != null) {}\n",
+   "the button and a pull share one run"
+  ],
+  [
+   "lib/src/screens/store_frame/repo_refresh_flow.dart",
+   " || results.isEmpty",
+   "",
+   "no repository: the pull and the button only load the suggestions"
+  ]
+ ],
+ "7": [
+  [
+   "lib/src/screens/store_frame/repo_refresh_flow.dart",
+   " || count == 0",
+   "",
+   "no repository: the pull and the button only load the suggestions"
+  ],
+  [
+   "lib/src/screens/store_frame/repo_refresh_flow.dart",
+   "if (mounted) setState(",
+   "if (true) setState(",
+   "leaving the page during a run throws nothing"
+  ]
+ ],
+ "8": [
+  [
+   "lib/src/screens/plugins/repos/repositories_page.dart",
+   "<RepoRefreshResult>[?await result]",
+   "<RepoRefreshResult>[\n          ?await ref.read(storeOpsProvider).refresh(id),\n        ]",
+   "Try again on a second row during a run is not lost"
+  ],
+  [
+   "lib/src/screens/plugins/repos/repositories_page.dart",
+   "    final result = ref.read(storeOpsProvider).refresh(id);\n",
+   "",
+   "(same)"
+  ]
+ ]
+}
