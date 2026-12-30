@@ -4537,40 +4537,9 @@
   "@tagEditLookupNone": {
     "description": "Song lookup: tagEditLookupNone"
   },
-  "tagEditLookupNetwork": "Can't connect to {source}.",
-  "@tagEditLookupNetwork": {
-    "description": "Song info lookup: tagLookupNetwork",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "tagEditLookupAppBusy": "Hilody is running many other plugins. Try again in a moment.",
-  "@tagEditLookupAppBusy": {
-    "description": "Song info lookup: tagLookupAppBusy"
-  },
-  "tagEditLookupPluginError": "{source} ran into an error.",
-  "@tagEditLookupPluginError": {
-    "description": "Song info lookup: tagLookupPluginError",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
   "tagEditLookupRemoved": "The {source} plugin was removed.",
   "@tagEditLookupRemoved": {
     "description": "Song info lookup: tagLookupRemoved",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "tagEditLookupUpdated": "The {source} plugin was just updated. You can search again.",
-  "@tagEditLookupUpdated": {
-    "description": "Song info lookup: tagLookupUpdated",
     "placeholders": {
       "source": {
         "type": "String"
@@ -4601,15 +4570,6 @@
   "tagEditLookupOffline": "No network connection.",
   "@tagEditLookupOffline": {
     "description": "Song lookup: tagEditLookupOffline"
-  },
-  "tagEditLookupSourceBusy": "{source} is busy",
-  "@tagEditLookupSourceBusy": {
-    "description": "Song lookup: tagEditLookupSourceBusy",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
   },
   "tagEditLookupBusyShort": "Busy",
   "@tagEditLookupBusyShort": {

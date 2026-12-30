@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/foundation/format/time_of_day_text.dart';
 import 'package:hilody/src/library/data/edits/track_edits_service.dart';
 import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart';
@@ -22,6 +23,7 @@ import 'package:hilody/src/library/state/song_lookup/song_lookup_providers.dart'
 import 'package:hilody/src/library/ui/covers/song_source_cover.dart';
 import 'package:hilody/src/library/ui/edit/song_lookup_sheet.dart';
 import 'package:hilody/src/library/ui/edit/tag_editor.dart';
+import 'package:hilody/src/library/ui/source_status_card.dart';
 import 'package:hilody/src/media/domain/remote_covers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/state/remote_covers_provider.dart';
@@ -77,6 +79,10 @@ List<String> _asked(FakeRemoteCovers covers) => [
   for (final l in covers.loads)
     l.ref.itemId.replaceAll(RegExp(r'^.*/|\.jpg$'), ''),
 ];
+
+Finder _retryOf(String source) => find.byWidgetPredicate(
+  (w) => w is KIconButton && w.tooltip == 'Retry $source',
+);
 
 /// The details line of a row; `\uFFFC` stands for the length difference.
 Finder _line(String text) => find.byWidgetPredicate(
@@ -425,7 +431,7 @@ void main() {
         expect(r.input, {'title': 'Shake It Off', 'artist': 'Taylor Swift'});
       }
       expect(find.text('Shake It Off · Taylor Swift'), findsOneWidget);
-      expect(find.text('Searching…'), findsOneWidget);
+      expect(find.text('Searching'), findsNWidgets(3));
       expect(find.byType(TextField, skipOffstage: false), findsWidgets);
     });
 
@@ -443,7 +449,7 @@ void main() {
         ]),
       );
       expect(e.row('1989'), findsNothing);
-      expect(find.text('Searching…'), findsOneWidget);
+      expect(find.text('Searching'), findsOneWidget);
       await e.answer('itunes');
       // The same album at both is one row, named after the first source.
       expect(e.row('1989'), findsNWidgets(2));
@@ -457,7 +463,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('+16 s'), findsOneWidget);
-      expect(find.text('Searching…'), findsNothing);
+      expect(find.byType(SourceStatusCard), findsNothing);
     });
 
     testWidgets('$shell: after five seconds the rows there are show, and a '
@@ -475,10 +481,14 @@ void main() {
       await tester.pump(songLookupShowAfter);
       await e.io();
       expect(e.row('1989'), findsOneWidget);
-      expect(find.text('Searching…'), findsOneWidget);
+      expect(find.text('Searching 1 more source'), findsOneWidget);
       expect(find.text('More results'), findsNothing);
-      final first = tester.getTopLeft(e.row('1989'));
-      final tour = tester.getTopLeft(e.row('Tour'));
+      // The card above goes with the last answer, so the rows are compared
+      // with each other.
+      double gap() =>
+          tester.getTopLeft(e.row('Tour')).dy -
+          tester.getTopLeft(e.row('1989')).dy;
+      final before = gap();
       // The count said when the list showed, never again.
       expect(find.bySemanticsLabel(RegExp('^2 results')), findsOneWidget);
       // A new album of the main group, and the one already shown.
@@ -488,10 +498,9 @@ void main() {
           _candidate(releases: [_release('Deluxe'), _release('1989')]),
         ]),
       );
-      expect(tester.getTopLeft(e.row('1989')), first);
-      expect(tester.getTopLeft(e.row('Tour')), tour);
+      expect(gap(), before);
       final more = tester.getTopLeft(find.text('More results')).dy;
-      expect(more, greaterThan(tour.dy));
+      expect(more, greaterThan(tester.getTopLeft(e.row('Tour')).dy));
       expect(tester.getTopLeft(e.row('Deluxe')).dy, greaterThan(more));
       expect(find.bySemanticsLabel(RegExp('^2 results')), findsOneWidget);
       // The shared row still fills from the source it named.
@@ -640,10 +649,7 @@ void main() {
         ),
       );
       expect(find.text('No network connection.'), findsNothing);
-      expect(
-        find.textContaining("Can't connect to iTunes.", findRichText: true),
-        findsOneWidget,
-      );
+      expect(find.text('No answer'), findsOneWidget);
     });
 
     for (final (what, outcome) in <(String, RunOutcome)>[
@@ -676,9 +682,9 @@ void main() {
       await e.answer('mb', const RunFailed(RunFailReason.memory));
       await tester.pump(songLookupShowAfter);
       await e.io();
-      final failed = find.textContaining('ran into', findRichText: true);
+      final failed = find.text('No answer');
       expect(failed, findsOneWidget);
-      expect(find.text('Searching…'), findsOneWidget);
+      expect(find.text('Searching 1 more source'), findsOneWidget);
       await e.sources();
       await e.tap(find.text('MusicBrainz').last);
       // Nothing to list there, so the sheet stays.
@@ -686,7 +692,7 @@ void main() {
       await e.tap(find.text('iTunes').last);
       expect(find.widgetWithText(KChip, 'iTunes'), findsOneWidget);
       expect(failed, findsNothing);
-      expect(find.text('Searching…'), findsNothing);
+      expect(find.byType(SourceStatusCard), findsNothing);
     });
 
     testWidgets('$shell: picking a source goes to the top of its list', (
@@ -752,14 +758,8 @@ void main() {
 
     for (final (what, outcome, line, retry)
         in <(String, RunOutcome, String, bool)>[
-          ('busy', RunPaused(DateTime(2030)), 'iTunes is busy', true),
-          (
-            'failing',
-            const RunFailed(RunFailReason.memory),
-            'iTunes ran into an error.',
-            true,
-          ),
-          ('offline', _offline, "Can't connect to iTunes.", true),
+          ('failing', const RunFailed(RunFailReason.memory), 'No answer', true),
+          ('offline', _offline, 'No answer', true),
           (
             'removed',
             const RunUnavailable(RunUnavailableReason.notInstalled),
@@ -769,43 +769,79 @@ void main() {
           (
             'updated',
             const RunCancelled(RunCancelReason.pluginChanged),
-            'The iTunes plugin was just updated. You can search again.',
+            'No answer',
             true,
           ),
-          (
-            'refused by the app',
-            const RunBusy(),
-            'Hilody is running many other plugins. Try again in a moment.',
-            true,
-          ),
+          ('refused by the app', const RunBusy(), 'No answer', true),
         ]) {
-      testWidgets('$shell: a $what source is a line under the rows', (
-        tester,
-      ) async {
-        final e = await _env(tester, width: width);
-        await e.open();
-        await e.look();
-        await e.answer('itunes', outcome);
-        await e.answer('mb');
-        expect(e.row('1989'), findsOneWidget);
-        final said = find.textContaining(line, findRichText: true);
-        expect(said, findsOneWidget);
-        expect(
-          tester.getTopLeft(said).dy,
-          greaterThan(tester.getTopLeft(e.row('1989')).dy),
-        );
-        expect(
-          find.widgetWithText(KErrorAction, 'Try again'),
-          retry ? findsOneWidget : findsNothing,
-        );
-        if (!retry) return;
-        await tester.pump(songLookupGap);
-        await e.tap(find.text('Try again'));
-        await tester.pump(songLookupGap);
-        await e.io();
-        expect(e.runner.asked, ['itunes', 'mb', 'itunes']);
-      });
+      testWidgets(
+        '$shell: a $what source is a line in the card over the rows',
+        (tester) async {
+          final e = await _env(tester, width: width);
+          await e.open();
+          await e.look();
+          await e.answer('itunes', outcome);
+          await e.answer('mb');
+          expect(e.row('1989'), findsOneWidget);
+          final said = find.descendant(
+            of: find.byType(SourceStatusCard),
+            matching: find.text(line),
+          );
+          expect(said, findsOneWidget);
+          expect(
+            tester.getTopLeft(said).dy,
+            lessThan(tester.getTopLeft(e.row('1989')).dy),
+          );
+          expect(_retryOf('iTunes'), retry ? findsOneWidget : findsNothing);
+          if (!retry) return;
+          await tester.pump(songLookupGap);
+          await e.tap(_retryOf('iTunes'));
+          await tester.pump(songLookupGap);
+          await e.io();
+          expect(e.runner.asked, ['itunes', 'mb', 'itunes']);
+        },
+      );
     }
+
+    testWidgets('$shell: a source asked again keeps its place in the card', (
+      tester,
+    ) async {
+      final e = await _env(tester, width: width);
+      await e.open();
+      await e.look();
+      const failed = RunFailed(RunFailReason.memory);
+      await e.answer('itunes', failed);
+      await e.answer('mb', failed);
+      final place = tester.getTopLeft(find.text('iTunes'));
+      await tester.pump(songLookupGap);
+      await e.tap(_retryOf('iTunes'));
+      expect(find.text('Retrying'), findsOneWidget);
+      expect(find.text('No answer'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('iTunes')), place);
+      await tester.pump(songLookupGap);
+      await e.io();
+      await e.answer('itunes');
+      expect(find.text('Retrying'), findsNothing);
+      expect(e.row('1989'), findsOneWidget);
+      expect(find.text('No answer'), findsOneWidget);
+    });
+
+    testWidgets('$shell: a busy source says until when, and has Retry only '
+        'from then', (tester) async {
+      final e = await _env(tester, width: width);
+      await e.open();
+      await e.look();
+      final until = tester.binding.clock.now().add(const Duration(minutes: 5));
+      await e.answer('itunes', RunPaused(until));
+      await e.answer('mb');
+      expect(
+        find.text('Busy · try again at ${timeOfDayText(until)}'),
+        findsOneWidget,
+      );
+      expect(_retryOf('iTunes'), findsNothing);
+      await tester.pump(const Duration(minutes: 5));
+      expect(_retryOf('iTunes'), findsOneWidget);
+    });
 
     testWidgets('$shell: without a title nothing is sent', (tester) async {
       final e = await _env(tester, width: width);

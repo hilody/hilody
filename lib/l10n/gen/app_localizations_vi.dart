@@ -5378,27 +5378,8 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không thấy bài này. Sửa tên bài hoặc nghệ sĩ rồi tìm lại.';
 
   @override
-  String tagEditLookupNetwork(String source) {
-    return 'Không kết nối được với $source.';
-  }
-
-  @override
-  String get tagEditLookupAppBusy =>
-      'Hilody đang chạy nhiều plugin khác. Thử lại sau giây lát.';
-
-  @override
-  String tagEditLookupPluginError(String source) {
-    return '$source gặp lỗi.';
-  }
-
-  @override
   String tagEditLookupRemoved(String source) {
     return 'Plugin $source đã bị gỡ.';
-  }
-
-  @override
-  String tagEditLookupUpdated(String source) {
-    return 'Plugin $source vừa được cập nhật. Bạn có thể tìm lại.';
   }
 
   @override
@@ -5417,11 +5398,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get tagEditLookupOffline => 'Không có kết nối mạng.';
-
-  @override
-  String tagEditLookupSourceBusy(String source) {
-    return '$source đang bận';
-  }
 
   @override
   String get tagEditLookupBusyShort => 'Đang bận';

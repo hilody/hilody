@@ -6056,27 +6056,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'This song was not found. Edit the title or artist and search again.';
 
   @override
-  String tagEditLookupNetwork(String source) {
-    return 'Can\'t connect to $source.';
-  }
-
-  @override
-  String get tagEditLookupAppBusy =>
-      'Hilody is running many other plugins. Try again in a moment.';
-
-  @override
-  String tagEditLookupPluginError(String source) {
-    return '$source ran into an error.';
-  }
-
-  @override
   String tagEditLookupRemoved(String source) {
     return 'The $source plugin was removed.';
-  }
-
-  @override
-  String tagEditLookupUpdated(String source) {
-    return 'The $source plugin was just updated. You can search again.';
   }
 
   @override
@@ -6095,11 +6076,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tagEditLookupOffline => 'No network connection.';
-
-  @override
-  String tagEditLookupSourceBusy(String source) {
-    return '$source is busy';
-  }
 
   @override
   String get tagEditLookupBusyShort => 'Busy';

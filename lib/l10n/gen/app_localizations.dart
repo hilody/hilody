@@ -7512,35 +7512,11 @@ abstract class AppLocalizations {
   /// **'This song was not found. Edit the title or artist and search again.'**
   String get tagEditLookupNone;
 
-  /// Song info lookup: tagLookupNetwork
-  ///
-  /// In en, this message translates to:
-  /// **'Can\'t connect to {source}.'**
-  String tagEditLookupNetwork(String source);
-
-  /// Song info lookup: tagLookupAppBusy
-  ///
-  /// In en, this message translates to:
-  /// **'Hilody is running many other plugins. Try again in a moment.'**
-  String get tagEditLookupAppBusy;
-
-  /// Song info lookup: tagLookupPluginError
-  ///
-  /// In en, this message translates to:
-  /// **'{source} ran into an error.'**
-  String tagEditLookupPluginError(String source);
-
   /// Song info lookup: tagLookupRemoved
   ///
   /// In en, this message translates to:
   /// **'The {source} plugin was removed.'**
   String tagEditLookupRemoved(String source);
-
-  /// Song info lookup: tagLookupUpdated
-  ///
-  /// In en, this message translates to:
-  /// **'The {source} plugin was just updated. You can search again.'**
-  String tagEditLookupUpdated(String source);
 
   /// Song lookup: tagEditLookupSearching
   ///
@@ -7571,12 +7547,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No network connection.'**
   String get tagEditLookupOffline;
-
-  /// Song lookup: tagEditLookupSourceBusy
-  ///
-  /// In en, this message translates to:
-  /// **'{source} is busy'**
-  String tagEditLookupSourceBusy(String source);
 
   /// Song lookup: tagEditLookupBusyShort
   ///

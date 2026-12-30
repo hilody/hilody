@@ -4364,40 +4364,9 @@
   "@tagEditLookupNone": {
     "description": "Song lookup: tagEditLookupNone"
   },
-  "tagEditLookupNetwork": "Không kết nối được với {source}.",
-  "@tagEditLookupNetwork": {
-    "description": "Song info lookup: tagLookupNetwork",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "tagEditLookupAppBusy": "Hilody đang chạy nhiều plugin khác. Thử lại sau giây lát.",
-  "@tagEditLookupAppBusy": {
-    "description": "Song info lookup: tagLookupAppBusy"
-  },
-  "tagEditLookupPluginError": "{source} gặp lỗi.",
-  "@tagEditLookupPluginError": {
-    "description": "Song info lookup: tagLookupPluginError",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
   "tagEditLookupRemoved": "Plugin {source} đã bị gỡ.",
   "@tagEditLookupRemoved": {
     "description": "Song info lookup: tagLookupRemoved",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "tagEditLookupUpdated": "Plugin {source} vừa được cập nhật. Bạn có thể tìm lại.",
-  "@tagEditLookupUpdated": {
-    "description": "Song info lookup: tagLookupUpdated",
     "placeholders": {
       "source": {
         "type": "String"
@@ -4428,15 +4397,6 @@
   "tagEditLookupOffline": "Không có kết nối mạng.",
   "@tagEditLookupOffline": {
     "description": "Song lookup: tagEditLookupOffline"
-  },
-  "tagEditLookupSourceBusy": "{source} đang bận",
-  "@tagEditLookupSourceBusy": {
-    "description": "Song lookup: tagEditLookupSourceBusy",
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
   },
   "tagEditLookupBusyShort": "Đang bận",
   "@tagEditLookupBusyShort": {
