@@ -1,15 +1,17 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
+import '../../../plugins/state/chat_plugins_usable_provider.dart';
 import '../../../plugins/state/install_ops.dart';
 import '../common/reason_box.dart';
 
 /// Body of the "Gỡ {tên}?" confirm: who wrote it and which version, then what
 /// goes and (for a lyrics, translate or music source plugin) what stays. Only
 /// what is true now is listed; nothing else is promised.
-class RemovePluginDetails extends StatelessWidget {
+class RemovePluginDetails extends ConsumerWidget {
   const RemovePluginDetails({
     super.key,
     required this.preview,
@@ -31,7 +33,7 @@ class RemovePluginDetails extends StatelessWidget {
   final bool keepsLyrics;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final author = preview.author.isEmpty
         ? l10n.pluginsAuthorUnknown
@@ -87,7 +89,8 @@ class RemovePluginDetails extends StatelessWidget {
             title: l10n.pluginsRemoveKeep,
             lines: [l10n.pluginsRemoveKeepSongInfo],
           ),
-        if (preview.kind == PluginKind.aiChat)
+        if (preview.kind == PluginKind.aiChat &&
+            ref.watch(chatPluginsUsableProvider))
           ReasonBox(
             error: false,
             title: l10n.pluginsRemoveKeep,

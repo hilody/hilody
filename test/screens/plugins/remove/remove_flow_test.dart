@@ -17,6 +17,7 @@ import 'package:hilody/src/plugins/state/plugin_store_providers.dart'
         pluginConfigProvider,
         pluginConfigStatusProvider,
         pluginRowsProvider;
+import 'package:hilody/src/plugins/state/chat_plugins_usable_provider.dart';
 import 'package:hilody/src/plugins/state/install_ops.dart';
 import 'package:hilody/src/plugins/state/plugin_run_info_provider.dart';
 import 'package:hilody/src/screens/plugins/remove/remove_flow.dart';
@@ -324,6 +325,28 @@ void main() {
           ),
           findsOneWidget,
         );
+      });
+
+      testWidgets('ai-chat removal promises no chats without an engine', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()
+          ..preview = const RemovePreview(
+            installId: 'id-demo',
+            name: 'Demo',
+            author: 'someone',
+            version: 3,
+            kind: PluginKind.aiChat,
+          );
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          overrides: [chatPluginsUsableProvider.overrideWithValue(false)],
+          onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(find.text('Will be removed'), findsOneWidget);
+        expect(find.text('Kept'), findsNothing);
       });
 
       testWidgets('a lyrics plugin lists the saved lyrics it leaves', (

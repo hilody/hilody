@@ -12,6 +12,6 @@ abstract interface class AskAiEntry {
   Future<void> ask(BuildContext context, AskAiTarget target);
 }
 
-/// The "Ask AI" entry; null (the rows are "coming soon") until the app
-/// overrides it.
+/// The "Ask AI" entry; null where there is no chat to ask (no row or
+/// button is shown), and until the app overrides it.
 final askAiEntryProvider = Provider<AskAiEntry?>((_) => null);

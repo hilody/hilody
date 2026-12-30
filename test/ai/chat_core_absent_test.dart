@@ -40,7 +40,7 @@ void main() {
   }
 
   for (final MapEntry(key: shell, value: width) in shellWidths.entries) {
-    testWidgets('$shell: no chat button and no minimised chat', (tester) async {
+    testWidgets('$shell: no chat button', (tester) async {
       await pumpHilodyApp(tester, width: width, overrides: withoutChatEngine());
       expect(find.byIcon(KIcons.ai), findsNothing);
     });
