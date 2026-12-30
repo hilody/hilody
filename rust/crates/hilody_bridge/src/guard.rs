@@ -54,7 +54,7 @@ fn panic_line(payload: &str, location: Option<&Location<'_>>) -> String {
     }
 }
 
-fn payload_text(payload: &(dyn std::any::Any + Send)) -> String {
+pub(crate) fn payload_text(payload: &(dyn std::any::Any + Send)) -> String {
     payload
         .downcast_ref::<&str>()
         .map(|s| (*s).to_string())

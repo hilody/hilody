@@ -149,10 +149,10 @@ class MediaStoreChannelClient {
       'minDurationMs': minDurationMs,
       'extensions': extensions,
     });
-    return MediaStoreFolderRows(
-      paths: _strings(m, 'paths'),
-      counts: _ints(m, 'counts'),
-    );
+    final paths = _strings(m, 'paths');
+    final counts = _ints(m, 'counts');
+    _sameLength('audioFolders', paths.length, [counts]);
+    return MediaStoreFolderRows(paths: paths, counts: counts);
   }
 
   /// Asks MediaProvider to scan [paths] (directories, recursively) and waits

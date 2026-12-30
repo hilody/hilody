@@ -15,7 +15,7 @@ mod buffer;
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rquickjs::{Ctx, Exception, Function, Object, Value};
 
@@ -34,6 +34,13 @@ use buffer::{apply, serve, Applied, Served};
 /// What `streamRead` serves: the mode a script method maps to.
 const MODE_LINE: u8 = 0;
 const MODE_CHUNK: u8 = 1;
+
+/// Dart treats a zero lifetime as unlimited, even when the deadline is near.
+fn stream_limit_ms(duration: Duration) -> u32 {
+    u32::try_from(duration.as_millis())
+        .unwrap_or(u32::MAX)
+        .max(1)
+}
 
 /// Sends `Close` for `id`, waiting at most [`MIN_OP_GRACE`]; an answer frees
 /// the stream's slot, otherwise the late-answers drain keeps the call.
@@ -119,7 +126,7 @@ pub fn open<'js>(
         request: Some(request),
         max_bytes: 0,
         wait_ms: 0,
-        lifetime_ms: u32::try_from(env.remaining().as_millis()).unwrap_or(u32::MAX),
+        lifetime_ms: stream_limit_ms(env.remaining()),
     };
     let reply = match ask(|| env.host.stream(call), &env.cancel, wait_until, &env.late) {
         Waited::Answer(r) => r,
@@ -168,7 +175,7 @@ fn refill<'js>(
         op: StreamOp::Read,
         request: None,
         max_bytes: MAX_STREAM_READ_BYTES as u32,
-        wait_ms: u32::try_from(wait.as_millis()).unwrap_or(u32::MAX).max(1),
+        wait_ms: stream_limit_ms(wait),
         lifetime_ms: 0,
     };
     // The app answers within `wait`; Rust stops waiting a little later.
@@ -276,4 +283,18 @@ pub fn register<'js>(
         "streamClose",
         Function::new(ctx.clone(), move |id: u32| end_stream(&e, &s, id))?,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stream_limits_stay_within_nonzero_u32_milliseconds() {
+        assert_eq!(stream_limit_ms(Duration::ZERO), 1);
+        assert_eq!(stream_limit_ms(Duration::from_micros(999)), 1);
+        assert_eq!(stream_limit_ms(Duration::from_millis(1)), 1);
+        assert_eq!(stream_limit_ms(Duration::from_millis(250)), 250);
+        assert_eq!(stream_limit_ms(Duration::MAX), u32::MAX);
+    }
 }

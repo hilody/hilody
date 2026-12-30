@@ -85,6 +85,18 @@ void main() {
       },
     );
 
+    test('no cover clears the previous transient error', () async {
+      await addManyTracks(db, sourceId, 1);
+      maker.respond = (id, _) =>
+          coverFailed(id, transient: true, kind: 'timeout');
+      await run();
+      expect((await row('f00000.mp3'))['cover_error'], 'timeout');
+
+      maker.respond = (id, _) => noCover(id);
+      expect((await run()).noCover, 1);
+      expect((await row('f00000.mp3'))['cover_error'], isNull);
+    });
+
     test('a cover failure leaves the tag error, a success keeps it too', () async {
       await addManyTracks(db, sourceId, 2);
       final all = await ids();

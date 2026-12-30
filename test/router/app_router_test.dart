@@ -258,6 +258,31 @@ void main() {
     expect(find.text('welcome page'), findsNothing);
   });
 
+  testWidgets('finishing first run opens the first tab even when it is not /', (
+    tester,
+  ) async {
+    final container = await _pump(
+      tester,
+      _Ext((r) {
+        _tabWithChild().register(r);
+        r
+          ..addNavItem(_item('start', '/start', 1))
+          ..addRoute(
+            GoRoute(
+              path: '/start',
+              builder: (_, _) => const Text('start page'),
+            ),
+          );
+      }),
+      required: true,
+    );
+    expect(_location(container), firstRunPath);
+
+    container.read(_gate.notifier).set(false);
+    await tester.pumpAndSettle();
+    expect(_location(container), '/start');
+  });
+
   testWidgets('first run turning on later redirects the open page', (
     tester,
   ) async {
