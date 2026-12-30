@@ -220,7 +220,9 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
           slivers: [
             if (placeState == null) ?widget.lead,
             if (heading) resultsHeadingSliver(context, widget.searchKey.query),
-            if (heading && seen != null && resultChips(seen).isNotEmpty)
+            if (heading &&
+                (unfiltered is SearchLoading ||
+                    seen != null && resultChips(seen).isNotEmpty))
               SliverToBoxAdapter(
                 child: ResultsChips(
                   results: seen,

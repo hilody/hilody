@@ -917,13 +917,16 @@ void main() {
     _expectChip(tester, 'Radio', on: true);
     unawaited(h.router.replace(OnlineLocations.results(sourceId, 'dua lipa')));
     await tester.pumpAndSettle();
-    expect(find.byType(ResultsChips), findsNothing);
+    // Only the waiting line: nothing of the old search's chips.
+    expect(_chip('Radio'), findsNothing);
+    final waiting = tester.getRect(find.byType(ResultsChips));
     (h.container.read(
       onlineSourceSearchProvider((installId: sourceId, query: 'dua lipa'))
           .notifier,
     ) as FakeSearch).emit(_ownView());
     await tester.pumpAndSettle();
     _expectChip(tester, 'Tất cả', on: true);
+    expect(tester.getRect(find.byType(ResultsChips)), waiting);
     semantics.dispose();
   });
 

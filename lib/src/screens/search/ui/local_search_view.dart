@@ -629,15 +629,20 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                                   child: askAll,
                                 ),
                               ?results?.chips(context, onKind: _choose),
+                              // Also while the first answer is awaited, so
+                              // the results do not drop when it arrives.
                               if (source != null &&
-                                  unfiltered is online.SearchResults)
+                                  (unfiltered is online.SearchResults ||
+                                      unfiltered is online.SearchLoading))
                                 Container(
                                   alignment: AlignmentDirectional.centerStart,
                                   padding: const EdgeInsets.only(
                                     top: KSpace.x2,
                                   ),
                                   child: ResultsChips(
-                                    results: unfiltered,
+                                    results: unfiltered is online.SearchResults
+                                        ? unfiltered
+                                        : null,
                                     chip: _chip,
                                     sourceName: source.name,
                                     onChip: _chooseChip,

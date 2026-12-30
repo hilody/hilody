@@ -105,6 +105,42 @@ void main() {
     await h.end();
   });
 
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+      'the chips hold their line during the first wait, text x$scale',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final held = Completer<RunOutcome>();
+        final (h, runner) = await pumpSourceSearch(tester);
+        runner.on(youtube, 'search', (_, _) => held.future);
+        await h.type('song');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pump();
+        await tester.pump();
+
+        final all = find.widgetWithText(KChip, 'Tất cả');
+        expect(_chip(tester, 'Tất cả').selected, isTrue);
+        expect(_chip(tester, 'Album').enabled, isFalse);
+        expect(find.bySemanticsLabel('Album'), findsNothing);
+        final album = find.widgetWithText(KChip, 'Album');
+      expect(album.hitTestable(), findsNothing);
+        final chips = tester.getRect(all);
+        final results = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+
+        held.complete(sourceAnswer());
+        await tester.pumpAndSettle();
+        expect(tester.getRect(all), chips);
+        expect(tester.getTopLeft(find.byType(CustomScrollView)).dy, results);
+        expect(_chip(tester, 'Album').enabled, isTrue);
+        expect(album.hitTestable(), findsOneWidget);
+        semantics.dispose();
+        await h.end();
+      },
+    );
+  }
+
   testWidgets('offline and nothing found point back to the places', (
     tester,
   ) async {

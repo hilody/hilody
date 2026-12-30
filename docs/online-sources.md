@@ -275,7 +275,9 @@ tiles, top result, menus).
 - **Results outside the Online tab:** for one source the Search screen uses
   `ResultsBody(onSearchScreen: true)`: no "Kết quả cho" heading, the owner
   draws the chips, "offline" and "nothing found" name the places instead, and a
-  plugin that is gone leaves no page (the place falls back to the library). Its
+  plugin that is gone leaves no page (the place falls back to the library).
+  While the first answer is awaited, both pages draw the chip line already
+  ("Tất cả" chosen, the kinds dimmed, not usable, not read out). Its
   `lead` is the line of a failed source, and `failedBody` stands for the
   failure views (not for "offline"). A kind chip that loads draws grey rows, or
   a grid of grey cards of its kind (`cardListSlivers`; only albums are filled, a
