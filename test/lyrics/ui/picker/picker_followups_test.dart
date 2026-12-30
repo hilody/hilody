@@ -114,7 +114,7 @@ void main() {
         if (size == desktopSize) {
           await tester.tap(_use());
         } else {
-          await tester.tap(find.text('Song a'));
+          await tester.tap(find.textContaining('Song a'));
           await tester.pumpAndSettle();
           await tester.tap(_use());
         }
@@ -147,9 +147,9 @@ void main() {
         size: desktopSize,
       );
       await tester.pump(const Duration(milliseconds: 50));
-      await tester.tap(find.text('Song b'));
+      await tester.tap(find.textContaining('Song b'));
       await tester.pump(const Duration(milliseconds: 50));
-      await tester.tap(find.text('Song c'));
+      await tester.tap(find.textContaining('Song c'));
       // The frame that swaps the preview (a real app draws one at once).
       await tester.pump();
       await tester.pump(
@@ -219,7 +219,7 @@ void main() {
   ) async {
     await openPicker(tester, script: _script(), overrides: _sources());
     await settle(tester);
-    await tester.tap(find.text('Song a'));
+    await tester.tap(find.textContaining('Song a'));
     await tester.pumpAndSettle();
     final back = tester.widget<KIconButton>(
       find.byWidgetPredicate(

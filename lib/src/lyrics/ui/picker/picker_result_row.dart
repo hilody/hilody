@@ -1,24 +1,24 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../library/ui/covers/source_mark.dart';
+import '../../../library/ui/covers/song_source_cover.dart';
+import '../../../library/ui/duration_delta_label.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../lyrics_plain_rows.dart';
 import '../online/online_labels.dart';
-import '../online/online_source_providers.dart';
 import 'picker_result_detail.dart';
 
-/// One search result of the picker: the source's picture, the title with its
-/// kind label ("Karaoke" / "Đồng bộ" / "Thường") and the detail line "4:12 −2 s · artist · album" (the length
-/// first, so a long artist or album never cuts the difference).
+/// One search result of the picker: the cover with the source's icon, the kind
+/// label ("Karaoke" / "Đồng bộ" / "Thường") before the title, the album and the
+/// line "4:12 −2 s · artist" (the length first, so a long artist never cuts the
+/// difference).
 ///
 /// On the desktop list it is a single-choice row ([selected] shows the tint);
 /// on the touch shells it is a plain row with a `›` that opens the preview
 /// page, where nothing is chosen.
-class PickerResultRow extends ConsumerWidget {
+class PickerResultRow extends StatelessWidget {
   const PickerResultRow({
     super.key,
     required this.candidate,
@@ -35,30 +35,47 @@ class PickerResultRow extends ConsumerWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final avatar = SourceMark.plugin(
-      candidate.providerId,
-      sourceName,
-      size: KIconSize.md,
-      removed: ref.watch(onlineSourceRemovedProvider(candidate.providerId)),
+  Widget build(BuildContext context) {
+    final cover = SongSourceCover(
+      sourceId: candidate.providerId,
+      sourceName: sourceName,
+      artworks: [
+        if (candidate.artworkUrl case final url?)
+          (sourceId: candidate.providerId, url: url),
+      ],
     );
     final title = _Title(title: candidate.title, body: candidate.body);
-    final detail = PickerResultDetail(
-      candidate: candidate,
-      songDuration: songDuration,
+    final wraps = wrapsDetails(context);
+    final detail = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (candidate.album case final album? when album.trim().isNotEmpty)
+          Text(
+            album,
+            maxLines: wraps ? null : 2,
+            overflow: wraps ? null : TextOverflow.ellipsis,
+          ),
+        PickerResultDetail(
+          candidate: candidate,
+          songDuration: songDuration,
+          maxLines: wraps ? null : 1,
+        ),
+      ],
     );
     if (FormFactor.of(context) == FormFactor.desktop) {
       return SelectionRow(
-        leading: avatar,
+        leading: cover,
         title: title,
         subtitle: detail,
         selected: selected,
+        alikeOptions: true,
         onTap: onTap,
       );
     }
     return LyricsPlainRows(
       child: KListRow(
-        leading: avatar,
+        leading: cover,
         title: title,
         subtitle: detail,
         trailing: Icon(
@@ -71,6 +88,8 @@ class PickerResultRow extends ConsumerWidget {
   }
 }
 
+/// The kind label, then the title, so a long title never hides or pushes away
+/// the label.
 class _Title extends StatelessWidget {
   const _Title({required this.title, required this.body});
 
@@ -83,22 +102,29 @@ class _Title extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Wrap(
-      spacing: KSpace.x2,
-      runSpacing: KSpace.x1,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(title),
-        if (body case final body?)
-          KChip.tag(
-            tone: switch (body.kind) {
-              LyricsKind.karaoke => KTagTone.primary,
-              LyricsKind.synced => KTagTone.highlight,
-              LyricsKind.plain => KTagTone.muted,
-            },
-            label: Text(onlineBodyKindLabel(l10n, body)),
-          ),
-      ],
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (body case final body?) ...[
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              // The paragraph already scales its inline boxes.
+              child: MediaQuery.withNoTextScaling(
+                child: KChip.tag(
+                  tone: switch (body.kind) {
+                    LyricsKind.karaoke => KTagTone.primary,
+                    LyricsKind.synced => KTagTone.highlight,
+                    LyricsKind.plain => KTagTone.muted,
+                  },
+                  label: Text(onlineBodyKindLabel(l10n, body)),
+                ),
+              ),
+            ),
+            const TextSpan(text: ' '),
+          ],
+          TextSpan(text: title),
+        ],
+      ),
     );
   }
 }

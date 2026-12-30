@@ -195,7 +195,6 @@ class _Source extends ConsumerWidget {
                     candidate: candidate,
                     songDuration: songDuration,
                     lead: [sourceName, ?kind],
-                    showAlbum: false,
                     maxLines: 2,
                   ),
                 ),

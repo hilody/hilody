@@ -2,12 +2,18 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/ui/covers/song_source_cover.dart';
+import 'package:hilody/src/library/ui/covers/source_mark.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_result_detail.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/state/remote_covers_provider.dart';
 import 'package:hilody/src/lyrics/domain/online/online_search_state.dart';
 import 'package:hilody/src/lyrics/ui/picker/picker_result_row.dart';
 import 'package:hilody/src/lyrics/ui/picker/picker_results.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/fake_remote_covers.dart';
 import '../online/online_ui_overrides.dart';
 import '../lyrics_spinner_finders.dart';
 import 'picker_harness.dart';
@@ -51,8 +57,8 @@ void main() {
         expect(find.text('Choose lyrics'), findsOneWidget);
         expect(find.text('LRCLIB · 2'), findsOneWidget);
         expect(find.text('NetEase · 1'), findsOneWidget);
-        expect(find.text('Song a'), findsOneWidget);
-        expect(find.text('NetEase song'), findsOneWidget);
+        expect(find.textContaining('Song a'), findsOneWidget);
+        expect(find.textContaining('NetEase song'), findsOneWidget);
         expect(find.text('Synced'), findsNWidgets(3));
         expect(find.byType(PickerResultRow), findsNWidgets(3));
         expect(tester.takeException(), isNull);
@@ -139,7 +145,7 @@ void main() {
         expect(find.text('Karaoke'), findsOneWidget);
         expect(find.text('Synced'), findsOneWidget);
         if (name == 'mobile') {
-          await tester.tap(find.text('Song w'));
+          await tester.tap(find.textContaining('Song w'));
           await settle(tester);
           expect(find.textContaining('· Karaoke ·'), findsOneWidget);
         }
@@ -210,7 +216,7 @@ void main() {
             .dy;
         final fieldTopBefore = tester.getTopLeft(find.byType(TextField)).dy;
         await tester.scrollUntilVisible(
-          find.text('Song n'),
+          find.textContaining('Song n'),
           200,
           scrollable: name == 'mobile'
               ? find
@@ -235,8 +241,8 @@ void main() {
           equals(fieldTopBefore),
         );
         // The 21st row is hit-testable and responds to taps.
-        expect(find.text('Song n').hitTestable(), findsOneWidget);
-        await tester.tap(find.text('Song n'));
+        expect(find.textContaining('Song n').hitTestable(), findsOneWidget);
+        await tester.tap(find.textContaining('Song n'));
         await settle(tester);
         if (name == 'mobile') {
           expect(find.text('Use these lyrics'), findsOneWidget);
@@ -378,8 +384,8 @@ void main() {
         script.gates['first']!.complete();
         await settle(tester);
         expect(script.searches, ['Song Singer', 'first', 'second']);
-        expect(find.text('New hit'), findsOneWidget);
-        expect(find.text('Old hit'), findsNothing);
+        expect(find.textContaining('New hit'), findsOneWidget);
+        expect(find.textContaining('Old hit'), findsNothing);
       });
 
       testWidgets('a removed plugin takes its results with it', (tester) async {
@@ -425,7 +431,7 @@ void main() {
           textScale: 2,
         );
         await settle(tester);
-        expect(find.text(long), findsOneWidget);
+        expect(find.textContaining(long), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
@@ -442,6 +448,144 @@ void main() {
         expect(find.text('Searching LRCLIB…'), findsOneWidget);
         // A running spinner would never let the frames settle.
         await expectStill(tester);
+      });
+
+      group('result row', () {
+        LyricsCandidate pictured(String remote, {String? url, String? album}) =>
+            LyricsCandidate(
+              providerId: 'lrclib',
+              remoteId: remote,
+              title: 'Song $remote',
+              artist: 'Singer',
+              album: album,
+              duration: songLength,
+              artworkUrl: url,
+              body: syncedBody,
+            );
+
+        Future<FakeRemoteCovers> open(
+          WidgetTester tester,
+          List<LyricsCandidate> found, {
+          double textScale = 1,
+        }) async {
+          final covers = FakeRemoteCovers();
+          addTearDown(covers.close);
+          await openPicker(
+            tester,
+            script: SearchScript()..answers['*'] = {'lrclib': results(found)},
+            overrides: [
+              ..._sources(),
+              remoteCoversProvider.overrideWithValue(covers),
+            ],
+            size: size,
+            textScale: textScale,
+          );
+          await settle(tester);
+          return covers;
+        }
+
+        final rows = find.byType(PickerResultRow);
+        Finder coverOf(Finder row) =>
+            find.descendant(of: row, matching: find.byType(SongSourceCover));
+
+        testWidgets('asks for the picture of its link, only when it has one', (
+          tester,
+        ) async {
+          final covers = await open(tester, [
+            pictured('a', url: 'https://x/a.jpg'),
+            pictured('b'),
+          ]);
+          expect(covers.loads.map((l) => (l.ref.installId, l.ref.url)), [
+            ('lrclib', 'https://x/a.jpg'),
+          ]);
+          expect(
+            find.descendant(
+              of: coverOf(rows.last),
+              matching: find.byType(SourceMark),
+            ),
+            findsOneWidget,
+          );
+          expect(find.bySemanticsLabel(RegExp('LRCLIB')), findsWidgets);
+        });
+
+        testWidgets('a picture that comes late moves nothing', (tester) async {
+          final covers = await open(tester, [
+            pictured('a', url: 'https://x/a.jpg'),
+          ]);
+          final title = find.textContaining('Song a');
+          final height = tester.getSize(rows).height;
+          final place = tester.getTopLeft(title);
+          covers.loads.single.complete(
+            const RemoteCoverFiles(thumbPath: 'no/file', fullPath: 'no/file'),
+          );
+          await settle(tester);
+          expect(tester.getSize(rows).height, height);
+          expect(tester.getTopLeft(title), place);
+        });
+
+        testWidgets('the kind label comes before the title, the album has its '
+            'own line', (tester) async {
+          const long =
+              'Song long with a name that goes on and on and on and on and '
+              'on and on and on and on until it needs a second line for sure';
+          await open(tester, [
+            pictured('a'),
+            candidate('lrclib', 'b', title: long, album: null),
+            candidate('lrclib', 'c', album: 'The album'),
+          ]);
+          final label = find.descendant(
+            of: rows.at(1),
+            matching: find.byType(KChip),
+          );
+          final title = find.textContaining(long);
+          expect(
+            tester.getTopLeft(label).dx,
+            closeTo(tester.getTopLeft(title).dx, 0.5),
+          );
+          expect(
+            tester.getTopLeft(label).dy,
+            lessThan(tester.getTopLeft(title).dy + 12),
+          );
+          expect(tester.getSize(title).height, greaterThan(30));
+          // No album: the length line follows the title at once.
+          final detail = find.descendant(
+            of: rows.at(1),
+            matching: find.byType(PickerResultDetail),
+          );
+          expect(
+            tester.getTopLeft(detail).dy,
+            closeTo(tester.getBottomLeft(title).dy, 0.5),
+          );
+          expect(find.text('The album'), findsOneWidget);
+          expect(tester.getSize(rows.first).height, 72);
+        });
+
+        testWidgets('large text wraps the details and keeps the cover', (
+          tester,
+        ) async {
+          const artist =
+              'A singer with a very long name who sings with another singer '
+              'with a long name';
+          await open(tester, [
+            candidate('lrclib', 'a', artist: artist),
+          ], textScale: 2);
+          final detail = tester.widget<PickerResultDetail>(
+            find.byType(PickerResultDetail),
+          );
+          expect(detail.maxLines, isNull);
+          expect(tester.getSize(coverOf(rows)), const Size.square(56));
+          expect(tester.takeException(), isNull);
+        });
+
+        if (name == 'desktop') {
+          testWidgets('the chosen row has a tick', (tester) async {
+            await open(tester, [pictured('a'), pictured('b')]);
+            KCheckMark mark(Finder row) => tester.widget<KCheckMark>(
+              find.descendant(of: row, matching: find.byType(KCheckMark)),
+            );
+            expect(mark(rows.first).state, isNot(mark(rows.last).state));
+          });
+        }
       });
 
       group('length difference', () {
@@ -496,7 +640,7 @@ void main() {
             findsOneWidget,
           );
           // Without a length of its own the result shows no difference.
-          expect(find.text('Singer · Album'), findsOneWidget);
+          expect(find.text('Singer'), findsOneWidget);
         });
       });
     });
