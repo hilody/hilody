@@ -381,12 +381,11 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
           )
         : hits;
 
-    final only = ref.watch(searchOnlyResultsProvider);
+    final only = !oneAccount && ref.watch(searchOnlyResultsProvider);
     final List<Widget> content;
     if (empty &&
         !running &&
         oneAccount &&
-        !only &&
         sources.any((p) => p.state == PlaceState.failed)) {
       // Its line above says it already.
       content = bands;
@@ -522,6 +521,7 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
                         names: widget.names,
                         clouds: clouds,
                         onRetry: _search.retry,
+                        single: oneAccount,
                         scope:
                             !oneAccount &&
                                 ref.watch(pluginStreamingUnlockedProvider)

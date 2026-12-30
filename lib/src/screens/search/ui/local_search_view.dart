@@ -494,14 +494,8 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         controller: _scroll,
         onSearchScreen: true,
         lead: _sourceLine(searchKey, source.name, unfiltered!),
-        failedBody: ref.watch(searchOnlyResultsProvider)
-            ? KEmpty(
-                announce: true,
-                icon: KIcons.search,
-                title: l10n.searchEverywhereNothing,
-                message: l10n.searchEverywhereHidden,
-              )
-            : const SizedBox.shrink(),
+        // Its line above says it already.
+        failedBody: const SizedBox.shrink(),
       );
     } else if (remoteName != null &&
         text.isNotEmpty &&
@@ -685,6 +679,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       ],
       names: {key.installId: name},
       clouds: const {},
+      single: true,
       announceFailure: true,
       onRetry: (_) =>
           ref.read(onlineSourceSearchProvider(key).notifier).retry(),

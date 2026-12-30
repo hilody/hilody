@@ -391,8 +391,8 @@ trio). Readers always use stored columns and never recompute keys. Changing
   its line alone, without the chips, and nothing found names it. On "Tất cả" a cloud song or album
   carries the icon of its source (`SourceMark.cloud`), and an artist names the
   account first. With Pro, [Đã ghim | Tất cả] shares the line of "Có kết quả"
-  ("Đã ghim" dimmed with nothing pinned); one source has "Có kết quả" alone and
-  the library neither. The "Tìm …" row stays
+  ("Đã ghim" dimmed with nothing pinned); one source, one account
+  and the library have neither (`EverywherePlaces.single`). The "Tìm …" row stays
   above the library's chips. Offline with no library result, and nothing
   found anywhere, are one message for the page.
 - **Search history (`search_history.dart`):** `searchHistoryProvider`

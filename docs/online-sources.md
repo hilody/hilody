@@ -264,8 +264,9 @@ tiles, top result, menus).
   `ResultsBody(onSearchScreen: true)`: no "Kết quả cho" heading, the owner
   draws the chips, "offline" and "nothing found" name the places instead, and a
   plugin that is gone leaves no page (the place falls back to the library). Its
-  `lead` is "Có kết quả" with the line of a failed source, and `failedBody`
-  stands for the failure views (not for "offline").
+  `lead` is the line of a failed source, and `failedBody` stands for the
+  failure views (not for "offline"). A kind chip that loads draws grey rows, or
+  a grid of grey cards of its kind (`cardListSlivers`).
   Album, artist and playlist cards push their `/online/source/…` page.
 - **Every place at once:** `everywhereProvider(query)` joins the
   library's search reads and each playing source's `OnlineSearchController`,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/ui/collections/album_tile.dart';
+import 'package:hilody/src/online/state/results/search_place_setting.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/online/ui/cloud/library/detail/cloud_album_page.dart';
 import 'package:hilody/src/online/state/results/search_scope.dart';
@@ -323,10 +324,12 @@ void main() {
       // Nothing to narrow.
       expect(find.byType(KChip), findsNothing);
 
-      await tester.tap(find.text('Có kết quả'));
+      // Its line stays also where every place hides the failed ones.
+      expect(find.text('Có kết quả'), findsNothing);
+      await h.container.read(searchOnlyResultsProvider.notifier).set(true);
       await tester.pumpAndSettle();
-      expect(find.text(line), findsNothing);
-      expect(find.text('Không có kết quả nào.'), findsOneWidget);
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('Không có kết quả nào.'), findsNothing);
       await h.end();
     });
   }
