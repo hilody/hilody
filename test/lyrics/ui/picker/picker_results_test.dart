@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/ui/covers/song_source_cover.dart';
@@ -21,6 +22,7 @@ import 'picker_harness.dart';
 
 import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_output_reader.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
 
 SearchScript _script() => SearchScript()
   ..enabled = ['lrclib', 'netease']
@@ -55,6 +57,20 @@ SearchScript _slowAndBetter() => SearchScript()
 
 double _top(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
+
+class _Installed extends Notifier<List<LyricsSource>> {
+  _Installed(this.first);
+
+  final List<LyricsSource> first;
+
+  @override
+  List<LyricsSource> build() => first;
+
+  void keep(String id) => state = [
+    for (final s in state)
+      if (s.id == id) s,
+  ];
+}
 
 const _shells = [('mobile', Size(400, 800)), ('desktop', desktopSize)];
 
@@ -517,6 +533,33 @@ void main() {
           expect(_top(tester, 'Old'), before);
         });
       }
+
+      testWidgets('a plugin removed while the list is open takes its rows with '
+          'it', (tester) async {
+        final sources = [
+          lyricsSource('lrclib', name: 'LRCLIB'),
+          lyricsSource('netease', name: 'NetEase'),
+        ];
+        final installed = NotifierProvider<_Installed, List<LyricsSource>>(
+          () => _Installed(sources),
+        );
+        final picker = await openPicker(
+          tester,
+          script: _script(),
+          overrides: onlineUiOverrides(
+            sources: sources,
+            installed: installed,
+          ),
+          size: size,
+        );
+        await settle(tester);
+        expect(find.byType(PickerResultRow), findsNWidgets(3));
+        picker.container.read(installed.notifier).keep('lrclib');
+        await settle(tester);
+        expect(find.byType(PickerResultRow), findsNWidgets(2));
+        expect(find.textContaining('NetEase'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
 
       testWidgets('a removed plugin takes its results with it', (tester) async {
         final script = _script();
