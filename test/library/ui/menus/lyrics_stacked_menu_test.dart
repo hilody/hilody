@@ -258,6 +258,10 @@ Finder _unpinnedScrollForm() => find.descendant(
   ),
 );
 
+final _openPluginButton = find.byWidgetPredicate(
+  (w) => w is KIconButton && w.tooltip == 'Open plugin page',
+);
+
 void main() {
   testWidgets(
     '14: song menu Lyrics source stacks modal over receding menu and closes back to menu',
@@ -760,8 +764,8 @@ void main() {
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
 
-        expect(find.byTooltip('Open plugin page'), findsOneWidget);
-        await tester.tap(find.byTooltip('Open plugin page'));
+        expect(_openPluginButton, findsOneWidget);
+        await tester.tap(_openPluginButton);
         await tester.pumpAndSettle();
 
         expect(
@@ -866,8 +870,8 @@ void main() {
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
 
-        expect(find.byTooltip('Open plugin page'), findsOneWidget);
-        await tester.tap(find.byTooltip('Open plugin page'));
+        expect(_openPluginButton, findsOneWidget);
+        await tester.tap(_openPluginButton);
         await tester.pumpAndSettle();
 
         expect(
