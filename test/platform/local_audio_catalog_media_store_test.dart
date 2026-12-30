@@ -401,6 +401,29 @@ void main() {
       return (result as AudioFoldersListed).folders;
     }
 
+    test(
+      'audioFolders rejects mismatched paths and counts as an io error',
+      () async {
+        handlers['audioFolders'] = (_) => {
+          'paths': [_music],
+          'counts': Int32List(0),
+        };
+        await expectLater(
+          MediaStoreChannelClient().audioFolders(
+            minDurationMs: 0,
+            extensions: const ['mp3'],
+          ),
+          throwsA(
+            isA<MediaStoreException>().having(
+              (e) => e.kind,
+              'kind',
+              MediaStoreErrorKind.io,
+            ),
+          ),
+        );
+      },
+    );
+
     test('audioFolders drops dot and junk folders and sorts', () async {
       folders({
         '$_music/Library': 5,
