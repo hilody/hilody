@@ -294,6 +294,80 @@ void main() {
     }
   });
 
+  testWidgets('a screen reader scrolls while a finger rests on the grip', (
+    t,
+  ) async {
+    final c = ScrollController(initialScrollOffset: 30);
+    addTearDown(c.dispose);
+    await _open(t, _body(controller: c));
+    final top = _top(t);
+    final finger = await t.startGesture(t.getCenter(_grip));
+    t.semantics.scrollDown();
+    await t.pumpAndSettle();
+    expect(c.offset, 0);
+    expect(_top(t), closeTo(top, .01));
+    t.semantics.scrollUp();
+    await t.pumpAndSettle();
+    expect(c.offset, greaterThan(200));
+    expect(_top(t), closeTo(top, .01));
+    await _release(t, finger);
+    expect(_top(t), closeTo(top, .01));
+  }, variant: _both);
+
+  for (final grip in [true, false]) {
+    testWidgets('keyboard opens during a downward pull, grip=$grip', (t) async {
+      await _open(t, _body(input: true));
+      final top = _top(t);
+      final g = await _grab(t, grip ? _grip : find.text('row 1'), dy: 20);
+      await _move(t, g, 60);
+      expect(_top(t), greaterThan(top));
+      await t.showKeyboard(find.byType(TextField));
+      t.view.viewInsets = const FakeViewPadding(bottom: 310);
+      await t.pumpAndSettle();
+      expect(_height(t), closeTo(_phone.height - 24 - 32, .01));
+      await _release(t, g);
+      expect(
+        t.getBottomLeft(find.byType(TextField)).dy,
+        closeTo(_phone.height - 310 - 8, .01),
+      );
+      t.view.resetViewInsets();
+      await t.pumpAndSettle();
+      expect(_height(t), closeTo(_phone.height * .75, .01));
+      expect(_top(t), closeTo(top, .01));
+    }, variant: _both);
+  }
+
+  testWidgets(
+    'removing a row preserves scroll and shorter content fits after rotation',
+    (t) async {
+      final count = ValueNotifier(40);
+      final c = ScrollController();
+      addTearDown(count.dispose);
+      addTearDown(c.dispose);
+      await _open(
+        t,
+        ValueListenableBuilder(
+          valueListenable: count,
+          builder: (_, n, _) => _body(count: n, controller: c),
+        ),
+      );
+      c.jumpTo(700);
+      await t.pump();
+      count.value--;
+      await t.pumpAndSettle();
+      expect(c.offset, 700);
+      expect(_height(t), closeTo(_phone.height * .75, .01));
+      count.value = 8;
+      const fitted = 24 + 32 + 8 * 48 + 48 + 8;
+      for (final size in [_phone, _wide, _phone]) {
+        t.view.physicalSize = size;
+        await t.pumpAndSettle();
+        expect(_height(t), size == _wide ? _wide.height - 24 - 32 : fitted);
+        expect(c.offset, 0);
+      }
+    },
+  );
+
   testWidgets('another list ending cannot release a held list', (t) async {
     await _open(
       t,
