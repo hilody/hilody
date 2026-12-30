@@ -20,7 +20,7 @@ SourceSearchFailure _failureOf(SourceFailKind kind) => switch (kind) {
 /// number at a time in list order (a queued source has no run yet, so waiting
 /// never counts against its time). Nothing here feeds the automatic backoff.
 class OnlineSearch {
-  OnlineSearch(this._client, {required DateTime Function() now}) : _now = now;
+  OnlineSearch(this._client, {required this._now});
 
   final LyricsRunClient _client;
   final DateTime Function() _now;
