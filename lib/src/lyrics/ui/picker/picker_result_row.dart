@@ -110,17 +110,19 @@ class _Title extends StatelessWidget {
               alignment: PlaceholderAlignment.middle,
               // The paragraph already scales its inline boxes.
               child: MediaQuery.withNoTextScaling(
-                child: KChip.tag(
-                  tone: switch (body.kind) {
-                    LyricsKind.karaoke => KTagTone.primary,
-                    LyricsKind.synced => KTagTone.highlight,
-                    LyricsKind.plain => KTagTone.muted,
-                  },
-                  label: Text(onlineBodyKindLabel(l10n, body)),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: KSpace.x2),
+                  child: KChip.tag(
+                    tone: switch (body.kind) {
+                      LyricsKind.karaoke => KTagTone.primary,
+                      LyricsKind.synced => KTagTone.highlight,
+                      LyricsKind.plain => KTagTone.muted,
+                    },
+                    label: Text(onlineBodyKindLabel(l10n, body)),
+                  ),
                 ),
               ),
             ),
-            const TextSpan(text: ' '),
           ],
           TextSpan(text: title),
         ],

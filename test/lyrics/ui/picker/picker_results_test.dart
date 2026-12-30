@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -546,10 +547,7 @@ void main() {
         final picker = await openPicker(
           tester,
           script: _script(),
-          overrides: onlineUiOverrides(
-            sources: sources,
-            installed: installed,
-          ),
+          overrides: onlineUiOverrides(sources: sources, installed: installed),
           size: size,
         );
         await settle(tester);
@@ -720,6 +718,20 @@ void main() {
             lessThan(tester.getTopLeft(title).dy + 12),
           );
           expect(tester.getSize(title).height, greaterThan(30));
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: title, matching: find.byType(RichText)).first,
+          );
+          // The first letter of the title, after the label's inline box.
+          final letter = paragraph
+              .getBoxesForSelection(
+                const TextSelection(baseOffset: 1, extentOffset: 2),
+              )
+              .single;
+          expect(
+            paragraph.localToGlobal(Offset(letter.left, 0)).dx -
+                tester.getTopRight(label).dx,
+            closeTo(8, 0.5),
+          );
           // No album: the length line follows the title at once.
           final detail = find.descendant(
             of: rows.at(1),
