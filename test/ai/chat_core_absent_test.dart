@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/hilody.dart' show routerProvider;
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/domain/browse/menu_targets.dart';
 import 'package:hilody/src/library/ui/menus/album_menu.dart';
@@ -12,6 +14,9 @@ import 'package:hilody/src/library/ui/menus/selection_menu.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';
 import 'package:hilody/src/library/ui/playlists/menu/playlist_menu_spec.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/ui/root/settings_root_page.dart';
+import 'package:hilody/src/screens/skills/skill_paths.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:intl/date_symbol_data_local.dart';
@@ -80,6 +85,59 @@ void main() {
 
       expect(container.read(rightPanelProvider), RightPanelKind.closed);
       expect(settings.read(rightPanelSetting.key), 'chat');
+    });
+  }
+
+  for (final MapEntry(key: shell, value: width) in shellWidths.entries) {
+    testWidgets('$shell: the chat and AI settings addresses lead away', (
+      tester,
+    ) async {
+      final container = await pumpHilodyApp(
+        tester,
+        width: width,
+        overrides: withoutChatEngine(),
+      );
+      final router = container.read(routerProvider);
+      String shown() =>
+          router.routerDelegate.currentConfiguration.last.matchedLocation;
+
+      router.go('/chat');
+      await tester.pumpAndSettle();
+      expect(shown(), '/');
+
+      for (final path in [
+        SettingsPaths.ai,
+        SettingsPaths.aiTools,
+        SettingsPaths.aiPrompts,
+        SettingsPaths.aiPromptNew,
+        SettingsPaths.aiPrompt(0),
+        SettingsPaths.aiSkills,
+        SettingsPaths.aiSkillNew,
+        SettingsPaths.aiSkill('1'),
+        SkillPaths.home,
+        SkillPaths.repositories,
+        SkillPaths.page('skill-1'),
+      ]) {
+        router.go(path);
+        await tester.pumpAndSettle();
+        expect(shown(), SettingsPaths.root, reason: path);
+      }
+    });
+
+    testWidgets('$shell: Settings has no AI row', (tester) async {
+      final container = await pumpHilodyApp(
+        tester,
+        width: width,
+        overrides: withoutChatEngine(),
+      );
+      container.read(routerProvider).go(SettingsPaths.root);
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SettingsRootPage)),
+      );
+
+      expect(find.text(l10n.settingsRootPlugins), findsWidgets);
+      expect(find.text(l10n.settingsRootAi), findsNothing);
     });
   }
 

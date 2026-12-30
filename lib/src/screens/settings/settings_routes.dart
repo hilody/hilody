@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../ai/state/chat_core_provider.dart';
 import '../../ai/state/skill_ops.dart';
 import '../../ai/ui/ai_settings_link.dart';
 import '../../lyrics/ui/lyrics_settings_link.dart';
@@ -174,6 +175,15 @@ GoRoute buildSettingsRoute() => GoRoute(
     ),
     GoRoute(
       path: 'ai',
+      // Holds for every page below too: none without a chat engine.
+      redirect: (context, _) =>
+          ProviderScope.containerOf(
+                context,
+                listen: false,
+              ).read(chatCoreProvider) ==
+              null
+          ? SettingsPaths.root
+          : null,
       pageBuilder: (_, s) => _page(s, const AiSettingsPage()),
       routes: [
         GoRoute(
