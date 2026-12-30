@@ -21,7 +21,8 @@ const _markSize = 40.0;
 
 /// Opens "where to search" from the right; the picked place, or null when
 /// closed. The caller stores it. With Pro the sheet also lists the cloud
-/// accounts, marks the pinned places and filters them by name.
+/// accounts, marks the pinned places and filters them by name, an account by
+/// its kind too.
 Future<SearchPlace?> showSearchPlaceSheet(BuildContext context) =>
     showKSideSheet<SearchPlace>(
       context,
@@ -130,11 +131,13 @@ class _PlacesState extends ConsumerState<_Places> {
       l10n.searchPlaceSourceLine,
       pinned: pins.contains(source.installId),
     );
+    String kindName(CloudAccountView account) =>
+        cloudKindOf(registry, account.kind)?.shortTitle(context) ?? '';
     Widget accountRow(CloudAccountView account) => row(
       CloudPlace(account.uid),
       SourceMark.cloud(account.uid, size: _markSize),
       account.name,
-      cloudKindOf(registry, account.kind)?.shortTitle(context) ?? '',
+      kindName(account),
       pinned: pins.contains(cloudPinId(account.kind)),
     );
     final music = [
@@ -143,7 +146,7 @@ class _PlacesState extends ConsumerState<_Places> {
     ];
     final accounts = [
       for (final a in clouds)
-        if (matches(a.name)) a,
+        if (matches(a.name) || matches(kindName(a))) a,
     ];
     final filtering = pro && folded.isNotEmpty;
     // The two buttons only once there is an account to show.

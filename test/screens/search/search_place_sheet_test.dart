@@ -146,6 +146,11 @@ void main() {
     expect(_row('Audius'), findsNothing);
     expect(_row('Tất cả'), findsOneWidget);
     expect(_row('Thư viện'), findsOneWidget);
+    // The kind on its second line counts too.
+    await tester.enterText(filter, 'sub');
+    await tester.pumpAndSettle();
+    expect(_row('Nhà tôi'), findsOneWidget);
+    expect(_row('Audius'), findsNothing);
     await tester.enterText(filter, 'aud');
     await tester.pumpAndSettle();
     expect(_row('Audius'), findsOneWidget);
