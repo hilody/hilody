@@ -1,10 +1,6 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/tool_env_impl.dart';
 import 'package:hilody/src/ai/data/tool_env_write.dart';
-import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
-import 'package:hilody/src/ai/domain/tools/read_tools.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/history/history_repository.dart';
@@ -37,7 +33,6 @@ void main() {
   late int source;
   late PlaylistRepository playlists;
   late ToolEnv env;
-  late AiToolRegistry registry;
   var recording = true;
   final now = DateTime(2026, 11, 20, 12);
 
@@ -68,7 +63,6 @@ void main() {
       playlistsWrite: PlaylistsWritePortImpl(store: playlists),
       sources: FakeSources(),
     );
-    registry = AiToolRegistry([readToolProvider]);
   });
 
   Future<int> track(
@@ -83,15 +77,6 @@ void main() {
     artist: artist,
     status: status,
   );
-
-  Future<Map<String, Object?>> run(
-    String tool,
-    Map<String, Object?> args,
-  ) async {
-    final o = await registry.byName(tool)!.run(args, env);
-    expect(o.isError, isFalse, reason: o.text);
-    return jsonDecode(o.text) as Map<String, Object?>;
-  }
 
   test('LibraryPortImpl.details reads the infos in one batch', () async {
     final ids = [await track('A'), await track('B')];
@@ -131,29 +116,25 @@ void main() {
     final shown = await track('Shown', artist: 'Ann');
     final hidden = await track('Hidden', status: 'hidden');
     final missing = await track('Gone', status: 'missing');
-    final r = await run('get_track_info', {
-      'trackIds': [shown, hidden, missing, 9999],
-    });
-    expect((r['items'] as List).single, startsWith('$shown|Shown|Ann'));
-    expect(r['notFound'], [hidden, missing, 9999]);
+    final r = await env.library.details([shown, hidden, missing, 9999]);
+    final row = r.found.single.row;
+    expect((row.id, row.title, row.artist), (shown, 'Shown', 'Ann'));
+    expect(r.absent, [hidden, missing, 9999]);
   });
 
   test('search_library returns visible tracks only', () async {
     final a = await track('Moon river');
     await track('Moon hidden', status: 'hidden');
     await track('Moon gone', status: 'missing');
-    final r = await run('search_library', {'query': 'moon'});
-    expect(r['total'], 1);
-    expect((r['items'] as List).single, startsWith('$a|Moon river'));
+    final r = await env.library.search('moon', offset: 0, limit: 10);
+    expect(r.total, 1);
+    expect(r.rows.map((t) => (t.id, t.title)), [(a, 'Moon river')]);
   });
 
   test('list_playlists excludes saved queues and mood playlists, includes '
       'Favorites id 0', () async {
     final t = await track('One');
-    final uid = await playlists.createPlaylist(
-      name: 'Mine',
-      tracks: [TrackId(t)],
-    );
+    await playlists.createPlaylist(name: 'Mine', tracks: [TrackId(t)]);
     await addPlaylist(db, kind: 'queue', uid: 'q1', name: 'Saved queue');
     await addPlaylist(
       db,
@@ -162,12 +143,13 @@ void main() {
       uid: 'm1',
       name: 'Calm',
     );
-    final r = await run('list_playlists', {});
-    final items = (r['items'] as List).cast<String>();
-    expect(items.first, '$favoritesPlaylistId|Favorites|0');
-    expect(items, hasLength(2));
-    expect(items[1], endsWith('|Mine|1'));
-    expect(uid, isNotEmpty);
+    final r = await env.playlists.list();
+    expect(r, hasLength(2));
+    expect(
+      (r.first.id, r.first.name, r.first.trackCount),
+      (favoritesPlaylistId, 'Favorites', 0),
+    );
+    expect((r[1].name, r[1].trackCount), ('Mine', 1));
   });
 
   test(
@@ -184,29 +166,21 @@ void main() {
         [b],
       );
       final detail = (await playlists.loadPlaylist(uid))!;
-      final id = detail.summary.id;
-      final r = await run('get_playlist_tracks', {'playlistId': id});
-      expect(r['total'], 1);
-      expect(
-        (r['items'] as List).single,
-        startsWith('${detail.entries.first.id}|$a|Alpha'),
-      );
+      final r = (await env.playlists.entries(detail.summary.id))!;
+      expect(r.entries.map((e) => (e.entryId, e.track.id, e.track.title)), [
+        (detail.entries.first.id, a, 'Alpha'),
+      ]);
     },
   );
 
   test('get_playlist_tracks of a saved queue id is not found', () async {
     final id = await addPlaylist(db, kind: 'queue', uid: 'q2');
-    final o = await registry.byName('get_playlist_tracks')!.run({
-      'playlistId': id,
-    }, env);
-    expect(o.isError, isTrue);
+    expect(await env.playlists.entries(id), isNull);
   });
 
   test('Favorites (id 0) reads before any favorite exists', () async {
-    final r = await run('get_playlist_tracks', {
-      'playlistId': favoritesPlaylistId,
-    });
-    expect(r['total'], 0);
+    final r = (await env.playlists.entries(favoritesPlaylistId))!;
+    expect(r.entries, isEmpty);
   });
 
   test(
@@ -221,18 +195,17 @@ void main() {
       for (var i = 0; i < 5; i++) {
         await addPlay(db, b, playedAt: at + 10 + i);
       }
-      final r = await run('get_listening_stats', {'range': '7d'});
-      final items = (r['items'] as List).cast<String>();
-      expect(items, hasLength(1));
-      expect(items.single, startsWith('2|$a|Often'));
-      expect(items.single, endsWith('|3'));
+      final r = await env.history.mostPlayed(
+        StatsRange.days7,
+        offset: 0,
+        limit: 10,
+      );
+      expect(r.rows.map((x) => (x.rank, x.track.id, x.plays)), [(2, a, 3)]);
       // Totals count visible songs only: the hidden song's 5 plays stay out.
-      expect(r['total'], 1);
-      expect(r['totalPlays'], 3);
+      expect((r.songs, r.plays), (1, 3));
 
       recording = false;
-      final off = await registry.byName('get_listening_stats')!.run({}, env);
-      expect(off.isError, isTrue);
+      expect(await env.history.isRecording(), isFalse);
     },
   );
 }

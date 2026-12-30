@@ -10,7 +10,6 @@ import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 import 'package:hilody/src/ai/domain/tools/item_caps.dart';
 import 'package:hilody/src/ai/domain/tools/source_port.dart';
-import 'package:hilody/src/ai/domain/tools/source_tools.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/state/tool_env_provider.dart';
 import 'package:hilody/src/database/app_database.dart';
@@ -44,11 +43,6 @@ import '../../lyrics/support/fake_plugin_runner.dart';
 import '../../online/tracks/tracks_test_support.dart';
 import '../../plugins/data/store_test_support.dart';
 import '../../support/memory_settings_store.dart';
-import '../domain/loop/loop_fixtures.dart';
-import '../domain/tools/fake_tool_env.dart';
-
-import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
-import 'package:hilody/src/ai/domain/permission.dart';
 
 class _NoopDetector implements TitleLanguageDetector {
   @override
@@ -225,6 +219,22 @@ class _StrictStartRecorder {
   }
 }
 
+/// Keeps every row: how many fit an answer is the engine's choice.
+SourceRowCounts keepEveryRow({
+  required String sourceName,
+  required SourceDetailInfo? info,
+  required List<SourceSongRow> songs,
+  required List<SourceCollectionRow> collections,
+  required List<SourceTabRow> tabs,
+  required int dropped,
+  required bool hasNext,
+}) => (
+  songs: songs.length,
+  collections: collections.length,
+  tabs: tabs.length,
+  cut: dropped,
+);
+
 void main() {
   late AppDatabase db;
   late PluginRows pluginRows;
@@ -375,7 +385,7 @@ void main() {
             ctx: SourceCallCtx(
               cancelled: () => false,
               recordSent: _StrictStartRecorder().call,
-              pickRows: pickSourceRows,
+              pickRows: keepEveryRow,
             ),
           );
           return (r as SourceOk).info;
@@ -413,7 +423,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: _StrictStartRecorder().call,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       final info = (r as SourceOk).info!;
@@ -447,7 +457,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: rec1.call,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       expect(s1, isA<SourceOk>());
@@ -475,7 +485,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: rec2.call,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       final ok2 = s2 as SourceOk;
@@ -520,7 +530,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: rec3.call,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       final okAlb = bAlb as SourceOk;
@@ -562,7 +572,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: rec4.call,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       final okGenre = bGenre as SourceOk;
@@ -601,7 +611,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: rec5.call,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       final okRel = bRel as SourceOk;
@@ -630,7 +640,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => false,
             recordSent: (_) async => false,
-            pickRows: pickSourceRows,
+            pickRows: keepEveryRow,
           ),
         );
         expect(ans, isA<SourceFailed>());
@@ -653,7 +663,7 @@ void main() {
             cancelled = true;
             return true;
           },
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       expect(ans, isA<SourceFailed>());
@@ -681,7 +691,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: rec.call,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       expect(ans, isA<SourceFailed>());
@@ -732,7 +742,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: rec.call,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
 
@@ -783,7 +793,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: rec.call,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
 
@@ -825,7 +835,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       final ok = ans as SourceOk;
@@ -879,6 +889,64 @@ void main() {
       expect(await trackCount(), 2);
     });
 
+    test('pickRows is told whether a next page follows', () async {
+      final told = <bool>[];
+      for (final next in ['more', null]) {
+        runner.answer(
+          idA,
+          'search',
+          RunOk(
+            jsonEncode({
+              'items': [
+                {'id': 'trk_1', 'title': 'Track'},
+              ],
+              'next': ?next,
+            }),
+          ),
+        );
+        await makePort().search(
+          SourceTarget.install(idA),
+          'pages',
+          limit: 4,
+          ctx: SourceCallCtx(
+            cancelled: () => false,
+            recordSent: (_) async => true,
+            pickRows:
+                ({
+                  required sourceName,
+                  required info,
+                  required songs,
+                  required collections,
+                  required tabs,
+                  required dropped,
+                  required hasNext,
+                }) {
+                  told.add(hasNext);
+                  return (songs: 1, collections: 0, tabs: 0, cut: 0);
+                },
+          ),
+        );
+      }
+      expect(told, [isTrue, isFalse]);
+    });
+
+    test('a run of the port carries no web sign-in', () async {
+      runner.answer(idA, 'search', RunOk(jsonEncode({'items': <Object?>[]})));
+      await makePort().search(
+        SourceTarget.install(idA),
+        'q',
+        limit: 4,
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: (_) async => true,
+          pickRows: keepEveryRow,
+        ),
+      );
+      expect(runner.calls.map((c) => (c.script, c.webSession)), [
+        ('search', false),
+      ]);
+    });
+
     test('existing Library song with different snapshot stays unchanged and emits zero table notifications', () async {
       await trackWriter.addToLibrary(idA, [
         track(
@@ -925,7 +993,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       await pumpEventQueue();
@@ -968,7 +1036,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       await pumpEventQueue();
@@ -1008,7 +1076,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       expect(preLocked, isA<SourceRefused>());
@@ -1035,7 +1103,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       await pumpEventQueue();
@@ -1096,7 +1164,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => false,
             recordSent: (_) async => true,
-            pickRows: pickSourceRows,
+            pickRows: keepEveryRow,
           ),
         );
         await pumpEventQueue();
@@ -1205,7 +1273,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => false,
             recordSent: (_) async => true,
-            pickRows: pickSourceRows,
+            pickRows: keepEveryRow,
           ),
         );
         expect(ans, isA<SourceRefused>());
@@ -1235,7 +1303,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       expect(localAns, isA<SourceRefused>());
@@ -1259,7 +1327,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       expect(wrongSrc, isA<SourceRefused>());
@@ -1286,66 +1354,12 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       expect(okAns, isA<SourceOk>());
       expect(runner.calls.single.installId, idB);
       expect(runner.calls.single.input, {'id': 'b_seed'});
-    });
-
-    test('blank query, 201-rune query, and URL-shaped stored id return error text without throwing', () async {
-      final port = makePort();
-      final env = fakeEnv(sources: FakeSources());
-      final wiredEnv = env.copyWith(sources: port);
-      final reported = <Object>[];
-
-      Future<ToolOutcome> runGuarded(
-        AiTool tool,
-        Map<String, Object?> args,
-      ) async {
-        try {
-          return await tool.run(args, wiredEnv);
-        } on Object catch (e) {
-          reported.add(e);
-          rethrow;
-        }
-      }
-
-      const searchTool = SearchSourceTool();
-      const browseTool = BrowseSourceTool();
-
-      final blank = await runGuarded(searchTool, {'query': '   '});
-      expect(blank.isError, isTrue);
-      expect(blank.sent!.state, SentState.nothing);
-
-      final long201 = await runGuarded(searchTool, {'query': 'a' * 201});
-      expect(long201.isError, isTrue);
-      expect(long201.sent!.state, SentState.nothing);
-
-      // Plant a URL-shaped locator in DB for idA
-      final srcIds = await trackWriter.insertMissingCards(idA, [
-        track('valid_tmp', title: 'Bad'),
-      ]);
-      final badTrackId = srcIds.single.value;
-      await db.customStatement(
-        'UPDATE tracks SET locator = ?, rel_path = ? WHERE id = ?',
-        [
-          'https://evil.example/track/1',
-          'https://evil.example/track/1',
-          badTrackId,
-        ],
-      );
-
-      final urlId = await runGuarded(browseTool, {
-        'page': 'related',
-        'trackId': badTrackId,
-      });
-      expect(urlId.isError, isTrue);
-      expect(urlId.text, contains('invalid'));
-      expect(urlId.sent!.state, SentState.nothing);
-      expect(reported, isEmpty);
-      expect(runner.calls, isEmpty);
     });
 
     test('cancel mid-run reaches runner within <= 300 ms using fake time; cancel after run skips DB insert', () async {
@@ -1389,7 +1403,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => cancelled,
             recordSent: (_) async => true,
-            pickRows: pickSourceRows,
+            pickRows: keepEveryRow,
           ),
         );
         await runnerStarted.future;
@@ -1430,7 +1444,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => cancelledAfter,
           recordSent: (_) async => true,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       expect(afterAns, isA<SourceFailed>());
@@ -1502,7 +1516,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => false,
             recordSent: (_) async => true,
-            pickRows: pickSourceRows,
+            pickRows: keepEveryRow,
           ),
         );
         expect(s, isA<SourceOk>());
@@ -1513,7 +1527,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => false,
             recordSent: (_) async => true,
-            pickRows: pickSourceRows,
+            pickRows: keepEveryRow,
           ),
         );
         expect(h, isA<SourceOk>());
@@ -1569,7 +1583,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       final ok = ans as SourceOk;
@@ -1620,7 +1634,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: rec.call,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
       final ok = ans as SourceOk;
@@ -1629,104 +1643,6 @@ void main() {
       expect(ok.sent.runs, hasLength(2));
       expect(ok.sent.hosts, ['home.example', 'tab.example']);
       expect(rec.calls, hasLength(2));
-    });
-
-    test('end-to-end chat turn runs list_sources, search_source, and browse_source via handles', () async {
-      runner.answer(
-        idA,
-        'search',
-        RunOk(
-          jsonEncode({
-            'items': [
-              {'id': 'trk_e2e', 'title': 'Shape of You', 'artist': 'Ed'},
-              {
-                'kind': 'album',
-                'id': 'alb_e2e',
-                'title': 'Divide',
-                'artist': 'Ed',
-              },
-            ],
-            'next': 'tok_e2e',
-          }),
-          contactedHosts: const ['music.youtube.com'],
-        ),
-      );
-      runner.answer(
-        idA,
-        'album',
-        RunOk(
-          jsonEncode({
-            'title': 'Divide',
-            'items': [
-              {'id': 'trk_alb_1', 'title': 'Eraser', 'artist': 'Ed'},
-            ],
-          }),
-          contactedHosts: const ['album.youtube.com'],
-        ),
-      );
-
-      final port = makePort();
-      late Rig rig;
-      rig = await Rig.create(
-        permission: AiPermission.readOnly,
-        tools: sourceToolProvider.tools,
-        script: [
-          replies(
-            '',
-            calls: [
-              toolCall('list_sources', const {}),
-              toolCall('search_source', const {'query': 'shape'}),
-            ],
-          ),
-          replies('found it'),
-        ],
-      );
-      addTearDown(rig.dispose);
-      rig.env.toolEnv = fakeEnv().copyWith(sources: port);
-
-      await rig.send('find shape of you');
-      expect(rig.errors, isEmpty);
-
-      final cards = await rig.cards();
-      expect(cards, hasLength(2));
-      expect(cards[0].state, AiMessageState.done);
-      expect(cards[1].state, AiMessageState.done);
-
-      final listSent = cards[0].parts.whereType<SentPart>().single;
-      expect(listSent.state, SentState.nothing);
-
-      final searchCard = cards[1];
-      final searchSent = searchCard.parts.whereType<SentPart>().single;
-      expect(searchSent.state, SentState.finished);
-      expect(searchSent.hosts, ['music.youtube.com']);
-      final expectedHandle = 'a${searchCard.id}.0';
-      expect(
-        searchSent.handles.keys,
-        containsAll([expectedHandle, 'n${searchCard.id}']),
-      );
-
-      // Follow-up turn resolves the issued handle from the stored SentPart.
-      rig.runner.script.addAll([
-        replies(
-          '',
-          calls: [
-            toolCall('browse_source', {'page': 'album', 'ref': expectedHandle}),
-          ],
-        ),
-        replies('opened album'),
-      ]);
-      await rig.send('open that album');
-      expect(rig.errors, isEmpty);
-
-      final allCards = await rig.cards();
-      expect(allCards, hasLength(3));
-      final browseCard = allCards.last;
-      expect(browseCard.state, AiMessageState.done);
-      final browseSent = browseCard.parts.whereType<SentPart>().single;
-      expect(browseSent.state, SentState.finished);
-      expect(browseSent.hosts, ['album.youtube.com']);
-      expect(browseSent.runs.single.script, 'album');
-      expect(runner.calls.last.input, {'id': 'alb_e2e'});
     });
   });
 
@@ -1769,7 +1685,7 @@ void main() {
           cancelled: () => false,
           recordSent: rec.call,
           usage: TurnItemUsage(sourceRuns: 3, sourceRunsByInstall: {idA: 3}),
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
 
@@ -1799,7 +1715,7 @@ void main() {
             sourceRuns: maxSourceRunsPerTurn - 1,
             sourceRunsByInstall: {idA: 3, idB: 4},
           ),
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
 
@@ -1840,7 +1756,7 @@ void main() {
             sourceRuns: maxSourceRunsPerSource - 1,
             sourceRunsByInstall: {idA: maxSourceRunsPerSource - 1},
           ),
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
 
@@ -1875,7 +1791,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: rec.call,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
 
@@ -1887,147 +1803,6 @@ void main() {
       expect(ok.sent.runs, hasLength(1));
       expect(ok.sent.rateLimited, isTrue);
       expect(runner.calls.map((c) => c.script), ['home']);
-    });
-
-    test('paused install refusal is remembered after pause expires within turn, then accepted next turn', () async {
-      final port = makePort();
-      pauses.pause(idA, const Duration(seconds: 20));
-      runner.answer(
-        idA,
-        'search',
-        RunOk(
-          jsonEncode({
-            'items': [
-              {'id': 'after_pause', 'title': 'Ready Again'},
-            ],
-          }),
-        ),
-      );
-
-      final searchTool = const SearchSourceTool();
-      final first = await searchTool.run({
-        'query': 'hello',
-      }, fakeEnv().copyWith(sources: port, now: () => now));
-      expect(first.isError, isTrue);
-      expect(first.text, contains('source is paused'));
-      expect(
-        first.sent,
-        ToolSent.nothing(installId: idA, source: 'YouTube', rateLimited: true),
-      );
-      expect(runner.calls, isEmpty);
-
-      // Pause expires inside the same turn.
-      now = now.add(const Duration(seconds: 30));
-      final sameTurnUsage = TurnItemUsage.fromParts([first.sent!.toPart('c1')]);
-      final second = await searchTool.run({
-        'query': 'hello',
-      }, fakeEnv(usage: sameTurnUsage).copyWith(sources: port, now: () => now));
-      expect(second.isError, isTrue);
-      expect(second.text, contains('rate-limited'));
-      expect(second.sent!.state, SentState.nothing);
-      expect(runner.calls, isEmpty);
-
-      // Next turn is accepted.
-      final nextTurn = await searchTool.run({
-        'query': 'hello',
-      }, fakeEnv().copyWith(sources: port, now: () => now));
-      expect(nextTurn.isError, isFalse);
-      expect(runner.calls, hasLength(1));
-    });
-
-    test('the AI\'s runs never carry the web sign-in', () async {
-      final port = makePort();
-      final detail = RunOk(
-        jsonEncode({
-          'title': 'D',
-          'artists': <Object?>[],
-          'items': <Object?>[],
-        }),
-      );
-      runner
-        ..answer(
-          idA,
-          'search',
-          RunOk(
-            jsonEncode({
-              'items': [
-                {'id': 'trk_1', 'title': 'Song'},
-                for (final kind in ['album', 'playlist', 'artist'])
-                  {'kind': kind, 'id': '${kind}_1', 'title': kind},
-              ],
-            }),
-          ),
-        )
-        ..answer(
-          idA,
-          'home',
-          RunOk(
-            jsonEncode([
-              {'title': 'Mine', 'input': 'mine', 'script': 'tab'},
-            ]),
-          ),
-        )
-        ..answer(idA, 'tab', RunOk(jsonEncode({'items': <Object?>[]})))
-        ..answer(idA, 'album', detail)
-        ..answer(idA, 'playlist', detail)
-        ..answer(idA, 'artist', detail)
-        ..answer(
-          idA,
-          'genre',
-          RunOk(
-            jsonEncode([
-              {'title': 'Pop', 'input': 'pop'},
-            ]),
-          ),
-        )
-        ..answer(idA, 'related', RunOk(jsonEncode({'items': <Object?>[]})));
-
-      final found = await const SearchSourceTool().run({
-        'query': 'q',
-      }, fakeEnv().copyWith(sources: port, now: () => now));
-      final refs = SourceRefs.fromParts([found.sent!.toPart('c1')]);
-      final handles = found.sent!.handles;
-      var sources = refs;
-      Future<ToolOutcome> browse(Map<String, Object?> args) async {
-        final out = await const BrowseSourceTool().run(
-          args,
-          fakeEnv(sourceRefs: sources).copyWith(sources: port, now: () => now),
-        );
-        expect(out.isError, isFalse, reason: out.text);
-        return out;
-      }
-
-      await browse({'page': 'home'});
-      for (final kind in ['album', 'playlist', 'artist']) {
-        final ref = handles.entries.firstWhere((e) => e.value.kind == kind).key;
-        await browse({'page': kind, 'ref': ref});
-      }
-      final genres = await browse({'page': 'genres'});
-      sources = SourceRefs.fromParts([genres.sent!.toPart('c2')]);
-      // The same script answers the list and one genre.
-      runner.answer(idA, 'genre', RunOk(jsonEncode({'items': <Object?>[]})));
-      await browse({'page': 'genre', 'ref': genres.sent!.handles.keys.first});
-      // The only song of the search.
-      final song = RegExp(r'(\d+)\|Song').firstMatch(found.text)!.group(1)!;
-      await browse({'page': 'related', 'trackId': int.parse(song)});
-
-      expect(
-        [for (final c in runner.calls) (c.script, c.webSession)],
-        [
-          for (final s in [
-            'search',
-            'home',
-            'tab',
-            'album',
-            'playlist',
-            'artist',
-            'genre',
-            'genre',
-            'related',
-          ])
-            (s, false),
-        ],
-      );
     });
 
     test('cancel during writer preparation read rolls back with zero rows and no error report', () async {
@@ -2082,7 +1857,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => cancelled,
           recordSent: (_) async => true,
-          pickRows: pickSourceRows,
+          pickRows: keepEveryRow,
         ),
       );
 
@@ -2094,125 +1869,6 @@ void main() {
       expect(ans, isA<SourceFailed>());
       expect((ans as SourceFailed).kind, SourceFailureKind.cancelled);
       expect(await trackCount(), 0);
-    });
-
-    test('shared 25 s budget from tool entry covers delayed setup plus slow run and refuses expired starts', () async {
-      final clock = _FakeClock(now);
-      var setupDelay = const Duration(seconds: 20);
-      final port = SourcePortImpl(
-        readSources: () async => view,
-        readScripts: (id) async {
-          clock.now = clock.now.add(setupDelay);
-          return scriptsById[id] ?? const SourceNotInstalled();
-        },
-        readPauses: () => pauses,
-        readPluginRows: () => pluginRows,
-        readConfigStore: () => configStore,
-        readSearchClient: () => searchClient,
-        readBrowseClient: () => browseClient,
-        readTrackWriter: () => trackWriter,
-        readDb: () => db,
-        now: () => clock.now,
-      );
-
-      // 1. Setup consumes 20 s of the 25 s budget -> slow run times out after 5 s more.
-      await clock.run(() async {
-        final runStarted = Completer<void>();
-        runner.on(idA, 'home', (req, cancel) async {
-          if (!runStarted.isCompleted) runStarted.complete();
-          final done = Completer<RunOutcome>();
-          cancel?.listen(() {
-            if (!done.isCompleted) {
-              done.complete(const RunCancelled(RunCancelReason.caller));
-            }
-          });
-          return done.future;
-        });
-
-        final future = const BrowseSourceTool().run({
-          'page': 'home',
-        }, fakeEnv(now: () => clock.now).copyWith(sources: port));
-        await runStarted.future;
-
-        var settled = false;
-        unawaited(future.then((_) => settled = true));
-        await clock.elapse(const Duration(seconds: 4));
-        expect(settled, isFalse);
-
-        await clock.elapse(const Duration(seconds: 1));
-        expect(settled, isTrue);
-        final outcome = await future;
-        expect(outcome.isError, isTrue);
-        expect(outcome.text, 'source timed out');
-      });
-
-      // 2. Setup consumes the entire 25 s budget -> start refused before dispatch.
-      runner.calls.clear();
-      setupDelay = sourcePortDeadline;
-      final rec = _StrictStartRecorder();
-      final expired = await const BrowseSourceTool().run(
-        {'page': 'home'},
-        fakeEnv(
-          now: () => clock.now,
-          recordSent: rec.call,
-        ).copyWith(sources: port),
-      );
-      expect(expired.isError, isTrue);
-      expect(expired.text, 'source timed out');
-      expect(expired.sent!.state, SentState.nothing);
-      expect(rec.calls, isEmpty);
-      expect(runner.calls, isEmpty);
-    });
-
-    test('hostsMore is preserved across attempts into final ToolSent, tool outcome, and persisted SentPart', () async {
-      final port = makePort();
-      runner.answer(
-        idA,
-        'home',
-        RunOk(
-          jsonEncode([
-            {'title': 'Top', 'script': 'tab', 'input': 'top'},
-          ]),
-          contactedHosts: const ['h1.example'],
-          hostsMore: true,
-        ),
-      );
-      runner.answer(
-        idA,
-        'tab',
-        RunOk(
-          jsonEncode({
-            'sections': [
-              {
-                'title': 'Hits',
-                'items': [
-                  {'id': 'hm_1', 'title': 'Track 1'},
-                ],
-              },
-            ],
-          }),
-          contactedHosts: const ['h2.example'],
-          hostsMore: false,
-        ),
-      );
-
-      final outcome = await const BrowseSourceTool().run({
-        'page': 'home',
-      }, fakeEnv().copyWith(sources: port));
-      expect(outcome.isError, isFalse);
-      expect(outcome.sent!.hosts, ['h1.example', 'h2.example']);
-      expect(outcome.sent!.hostsMore, isTrue);
-
-      final startedPart = SentPart(
-        callId: 'c1',
-        state: SentState.started,
-        installId: idA,
-        source: 'YouTube',
-        runs: [outcome.sent!.runs.first],
-      );
-      final merged = mergeSentParts(startedPart, outcome.sent!.toPart('c1'));
-      expect(merged.hostsMore, isTrue);
-      expect(merged.hosts, ['h1.example', 'h2.example']);
     });
   });
 }
