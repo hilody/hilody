@@ -5,8 +5,8 @@ import '../input/history_turns.dart';
 import '../settings/tool_groups.dart';
 import '../tools/item_caps.dart';
 import '../tools/tool_env.dart';
+import 'loop_actions.dart';
 import 'loop_ports.dart';
-import 'loop_state.dart';
 
 /// The conversation as one loop step read it.
 class LoopSnapshot {

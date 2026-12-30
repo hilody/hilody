@@ -3,13 +3,11 @@ import 'dart:convert';
 import '../text/text_sanitizer.dart';
 import '../tools/tool_env.dart';
 import '../tools/tool_rows.dart';
+import 'fill_issue.dart';
 import 'variable_catalog.dart';
 
 /// Largest value one variable or chip puts into the request, in UTF-8 bytes.
 const int variableValueMaxBytes = 24 * 1024;
-
-/// Queue entries the short version keeps around the loaded one.
-const int queueShortEntries = 50;
 
 /// What reading one variable gave.
 sealed class VariableRead {
@@ -37,13 +35,6 @@ class VariableFound extends VariableRead {
   /// accepts it.
   final String short;
 }
-
-/// The [VariableMissing] reason when the player holds no song.
-const nothingPlaying = 'nothing is playing';
-
-/// The [VariableMissing] reason when the assistant cannot read the song the
-/// player holds: hidden, removed, or online where only the library is read.
-const playingSongUnavailable = 'the playing song is not available';
 
 /// Nothing to fill with; [reason] is a short English phrase.
 class VariableMissing extends VariableRead {

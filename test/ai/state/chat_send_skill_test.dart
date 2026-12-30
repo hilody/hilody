@@ -3,9 +3,9 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
-import 'package:hilody/src/ai/domain/variables/chip_resolver.dart';
+import 'package:hilody/src/ai/domain/variables/chip_scope.dart';
+import 'package:hilody/src/ai/domain/variables/fill_issue.dart';
 import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
-import 'package:hilody/src/ai/domain/variables/variable_filler.dart';
 import 'package:hilody/src/ai/state/chat_send.dart';
 
 import '../domain/tools/fake_tool_env.dart';

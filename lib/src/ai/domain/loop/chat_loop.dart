@@ -3,9 +3,10 @@ import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
 import '../output/ai_error_code.dart';
 import 'card_results.dart';
+import 'loop_actions.dart';
 import 'loop_ports.dart';
-import 'loop_state.dart';
 import 'may_execute.dart';
+import 'round_halt.dart';
 
 /// Model rounds that may offer tools before the final round.
 const chatMaxToolRounds = 6;

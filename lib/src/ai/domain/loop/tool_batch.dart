@@ -11,6 +11,7 @@ import 'card_results.dart';
 import 'loop_context.dart';
 import 'loop_ports.dart';
 import 'may_execute.dart';
+import 'round_halt.dart';
 
 /// How a [ToolBatch] run ended.
 enum BatchEnd {

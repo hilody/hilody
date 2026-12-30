@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/chip_scope_adapter.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
-import 'package:hilody/src/ai/domain/variables/chip_resolver.dart';
+import 'package:hilody/src/ai/domain/variables/chip_scope.dart';
 import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';

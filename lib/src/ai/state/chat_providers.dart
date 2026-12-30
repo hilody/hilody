@@ -22,7 +22,7 @@ import '../domain/tools/ai_tool_registry.dart';
 import '../domain/tools/read_tools.dart';
 import '../domain/tools/source_tools.dart';
 import '../domain/tools/write_tools.dart';
-import '../domain/variables/chip_resolver.dart';
+import '../domain/variables/chip_scope.dart';
 
 /// The tools the assistant knows: the read tools, source tools, and write
 /// tools.

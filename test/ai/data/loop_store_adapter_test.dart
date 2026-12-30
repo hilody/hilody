@@ -3,7 +3,6 @@ import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/data/loop_store_adapter.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
-import 'package:hilody/src/ai/domain/input/chat_input_builder.dart';
 import 'package:hilody/src/ai/domain/loop/loop_ports.dart';
 import 'package:hilody/src/database/database.dart';
 

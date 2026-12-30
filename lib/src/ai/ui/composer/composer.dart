@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/state/store_ops.dart';
 import '../../domain/skills/ai_skill.dart';
-import '../../domain/variables/variable_filler.dart';
+import '../../domain/variables/fill_issue.dart';
 import '../../state/chat_attachments.dart';
 import '../../state/chat_session.dart';
 import '../../state/chat_view/composer_draft.dart';

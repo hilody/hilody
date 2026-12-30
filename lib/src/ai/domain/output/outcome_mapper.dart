@@ -48,6 +48,15 @@ class ChatOutcomeContext {
   final String? host;
 }
 
+/// A reply that passed the parser.
+final class ChatCompleteView extends ChatOutcomeView {
+  const ChatCompleteView(this.output)
+    : super(end: ChatMessageEnd.complete, keepStreamedText: false);
+
+  /// The valid reply.
+  final ChatRoundOutput output;
+}
+
 /// What the parser needs about the round that ran.
 class ChatOutputContext {
   const ChatOutputContext({
@@ -158,7 +167,7 @@ ChatOutcomeView _fromOk(RunOk ok, ChatOutcomeContext ctx) {
         );
       }
       // A caught fetch failure or a 429 never discards a good answer.
-      return ChatOutcomeView.complete(output);
+      return ChatCompleteView(output);
     case ChatOutputLimit(:final limit):
       return ChatOutcomeView(
         end: ChatMessageEnd.error,

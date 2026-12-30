@@ -4,6 +4,7 @@ import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/domain/variables/chip_ref.dart';
 import 'package:hilody/src/ai/domain/variables/chip_resolver.dart';
+import 'package:hilody/src/ai/domain/variables/chip_scope.dart';
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
 
 import '../tools/fake_tool_env.dart';

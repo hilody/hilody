@@ -4,7 +4,6 @@ import '../permission.dart';
 import '../tools/ai_tool.dart';
 import 'card_results.dart';
 import 'loop_context.dart';
-import 'may_execute.dart';
 
 /// Outcome of [CardAnswers.answer]: whether the compare-and-set won, lost to
 /// another writer ([moved]), or threw ([failed]).
