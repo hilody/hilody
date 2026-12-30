@@ -436,6 +436,23 @@ void main() {
         expect(find.text('More results'), findsNothing);
       });
 
+      testWidgets('a result is grouped by the text searched, not by what is '
+          'typed', (tester) async {
+        final script = _slowAndBetter();
+        await openPicker(
+          tester,
+          script: script,
+          overrides: _sources(),
+          size: size,
+        );
+        await settle(tester);
+        await tester.enterText(find.byType(TextField), 'Something else');
+        script.sourceGates['netease']!.complete();
+        await settle(tester);
+        expect(find.byType(PickerResultRow), findsNWidgets(2));
+        expect(find.text('Other results'), findsNothing);
+      });
+
       testWidgets('a removed plugin takes its results with it', (tester) async {
         final script = _script();
         await openPicker(
