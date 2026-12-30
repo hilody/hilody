@@ -448,7 +448,7 @@ void main() {
     await h.type('none x');
     await _enter(h);
     expect(find.text('Không có kết quả nào.'), findsOneWidget);
-    const hidden = 'Có nguồn không trả lời. Bỏ chọn “Có kết quả” để xem.';
+    const hidden = 'Có nguồn gặp lỗi. Bỏ chọn “Có kết quả” để xem.';
     expect(find.text(hidden), findsNothing);
     await tester.tap(_onlyResults);
     await tester.pumpAndSettle();

@@ -497,7 +497,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchEverywhereHidden.
   ///
   /// In en, this message translates to:
-  /// **'Some sources didn\'t answer. Turn off “With results” to see them.'**
+  /// **'Some sources have a problem. Turn off “With results” to see them.'**
   String get searchEverywhereHidden;
 
   /// No description provided for @searchOnlyResults.

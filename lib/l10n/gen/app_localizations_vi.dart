@@ -241,7 +241,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get searchEverywhereHidden =>
-      'Có nguồn không trả lời. Bỏ chọn “Có kết quả” để xem.';
+      'Có nguồn gặp lỗi. Bỏ chọn “Có kết quả” để xem.';
 
   @override
   String get searchOnlyResults => 'Có kết quả';

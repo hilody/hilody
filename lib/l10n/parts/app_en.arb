@@ -119,7 +119,7 @@
   "@searchEverywhereNoResults": {"placeholders": {"query": {"type": "String"}}},
   "searchEverywhereSearching": "Searching",
   "searchEverywhereNothing": "Nothing found.",
-  "searchEverywhereHidden": "Some sources didn't answer. Turn off “With results” to see them.",
+  "searchEverywhereHidden": "Some sources have a problem. Turn off “With results” to see them.",
   "searchOnlyResults": "With results",
   "searchPlaceNoAnswer": "No answer",
   "searchPlaceNothing": "No results",

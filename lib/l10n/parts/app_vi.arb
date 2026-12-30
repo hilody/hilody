@@ -78,7 +78,7 @@
   "@searchEverywhereNoResults": {"placeholders": {"query": {"type": "String"}}},
   "searchEverywhereSearching": "Đang tìm",
   "searchEverywhereNothing": "Không có kết quả nào.",
-  "searchEverywhereHidden": "Có nguồn không trả lời. Bỏ chọn “Có kết quả” để xem.",
+  "searchEverywhereHidden": "Có nguồn gặp lỗi. Bỏ chọn “Có kết quả” để xem.",
   "searchOnlyResults": "Có kết quả",
   "searchPlaceNoAnswer": "Không trả lời",
   "searchPlaceNothing": "Không có kết quả",

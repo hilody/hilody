@@ -250,7 +250,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchEverywhereHidden =>
-      'Some sources didn\'t answer. Turn off “With results” to see them.';
+      'Some sources have a problem. Turn off “With results” to see them.';
 
   @override
   String get searchOnlyResults => 'With results';

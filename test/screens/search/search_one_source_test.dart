@@ -234,7 +234,7 @@ void main() {
     );
     await h.type('shivers');
     await _enter(h);
-    const hidden = 'Có nguồn không trả lời. Bỏ chọn “Có kết quả” để xem.';
+    const hidden = 'Có nguồn gặp lỗi. Bỏ chọn “Có kết quả” để xem.';
     expect(find.text('Không trả lời'), findsOneWidget);
     expect(byIconButton('Thử lại YouTube'), findsOneWidget);
     expect(find.text(hidden), findsNothing);
