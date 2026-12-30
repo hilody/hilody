@@ -123,25 +123,6 @@ void main() {
         expect(_top(tester, 'New'), greaterThan(_top(tester, _more)));
       });
 
-      testWidgets('once the list was scrolled, what is shown stays', (
-        tester,
-      ) async {
-        final script = _script()
-          ..answers['*'] = {
-            'lrclib': results([
-              for (var i = 0; i < 20; i++)
-                _song('lrclib', 'Old $i', body: plainBody),
-            ]),
-            'netease': results([_song('netease', 'New')]),
-          };
-        await open(tester, script);
-        await tester.drag(find.text('Old 2'), const Offset(0, -100));
-        await settle(tester);
-        final before = _top(tester, 'Old 3');
-        await _arrive(tester, script);
-        expect(_top(tester, 'Old 3'), before);
-      });
-
       testWidgets('the first answer is not "more", however slow', (
         tester,
       ) async {

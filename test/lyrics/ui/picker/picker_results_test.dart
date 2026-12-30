@@ -453,6 +453,71 @@ void main() {
         expect(find.text('Other results'), findsNothing);
       });
 
+      testWidgets('once the list was scrolled, what is shown stays', (
+        tester,
+      ) async {
+        final script = _slowAndBetter()
+          ..answers['*'] = {
+            'lrclib': results([
+              for (var i = 0; i < 20; i++)
+                candidate(
+                  'lrclib',
+                  'o$i',
+                  title: 'Song',
+                  album: 'Old $i',
+                  body: plainBody,
+                ),
+            ]),
+            'netease': results([
+              candidate('netease', 'n', title: 'Song', album: 'New'),
+            ]),
+          };
+        await openPicker(
+          tester,
+          script: script,
+          overrides: _sources(),
+          size: size,
+        );
+        await settle(tester);
+        // No pointer: the scroll alone has to keep the list.
+        tester
+            .state<ScrollableState>(
+              find.descendant(
+                of: find.byType(PickerResults),
+                matching: find.byType(Scrollable),
+              ),
+            )
+            .position
+            .jumpTo(100);
+        await tester.pump();
+        final before = _top(tester, 'Old 3');
+        script.sourceGates['netease']!.complete();
+        await settle(tester);
+        expect(_top(tester, 'Old 3'), before);
+      });
+
+      if (name == 'desktop') {
+        testWidgets('the wheel over a list too short to scroll keeps what is '
+            'shown', (tester) async {
+          final script = _slowAndBetter();
+          await openPicker(
+            tester,
+            script: script,
+            overrides: _sources(),
+            size: size,
+          );
+          await settle(tester);
+          final wheel = TestPointer(1, PointerDeviceKind.mouse);
+          wheel.hover(tester.getCenter(find.text('Old')));
+          await tester.sendEventToBinding(wheel.scroll(const Offset(0, 100)));
+          await tester.pump();
+          final before = _top(tester, 'Old');
+          script.sourceGates['netease']!.complete();
+          await settle(tester);
+          expect(_top(tester, 'Old'), before);
+        });
+      }
+
       testWidgets('a removed plugin takes its results with it', (tester) async {
         final script = _script();
         await openPicker(
