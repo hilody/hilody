@@ -381,7 +381,7 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
           )
         : hits;
 
-    final only = !oneAccount && ref.watch(searchOnlyResultsProvider);
+    final only = ref.watch(searchOnlyResultsProvider);
     final List<Widget> content;
     if (empty &&
         !running &&

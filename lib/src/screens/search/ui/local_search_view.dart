@@ -663,8 +663,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     );
   }
 
-  /// "Có kết quả" and the line of the source when it failed, as for every
-  /// place.
+  /// The line of the source when it failed, as for every place.
   Widget _sourceLine(SearchKey key, String name, online.OnlineSearchView view) {
     final failed = view is online.SearchFailed ? view : null;
     return EverywherePlaces(
