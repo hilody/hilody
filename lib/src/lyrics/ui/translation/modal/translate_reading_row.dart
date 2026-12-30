@@ -104,7 +104,7 @@ class TranslateAiReadingRow extends ConsumerWidget {
               tooltip: l.lyricsReadingAgain,
               onPressed: () => status is StatusFailed
                   ? ref.read(readingCommandsProvider).retry(id)
-                  : rerunReadingInBackground(context, id, plugin.name),
+                  : rerunReadingInBackground(context, control, plugin.name),
             )
           : null,
       onTap: onTap,

@@ -260,6 +260,12 @@ void main() {
           find.text('Translated again · Google Translate'),
           findsOneWidget,
         );
+        // Drawn over the open modal, not on the page under it.
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Translated again · Google Translate').hitTestable(),
+          findsOneWidget,
+        );
       });
 
       testWidgets('a cancelled run is not reported as done', (tester) async {

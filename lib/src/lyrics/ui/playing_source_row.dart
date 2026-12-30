@@ -63,6 +63,7 @@ class PlayingSourceRow extends ConsumerWidget {
   void _fetch(BuildContext context, WidgetRef ref) {
     final fetch = ref.read(playingSourceFetchProvider);
     final notices = LyricsNotices.of(context);
+    final l10n = AppLocalizations.of(context);
     final name = info.name;
     unawaited(
       fetch
@@ -70,7 +71,12 @@ class PlayingSourceRow extends ConsumerWidget {
           .then((result) {
             if (result == PlayingFetchResult.used ||
                 result == PlayingFetchResult.cached) {
-              notices.fetched(name);
+              // Over the modal while it is open, else on the page.
+              if (context.mounted) {
+                KSheetToastHost.show(context, l10n.lyricsToastFetched(name));
+              } else {
+                notices.fetched(name);
+              }
             }
           })
           .catchError((Object error, StackTrace stack) {

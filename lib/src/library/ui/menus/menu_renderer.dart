@@ -54,11 +54,11 @@ KMenuPage renderMenu(
                 : () => runner.run(header.action!.action),
             onActionOver: switch (header.action?.action) {
               // One dialog at a time: a second tap while it is open does nothing.
-              final RunOverAction over => () async {
+              final RunOverAction over => (menu) async {
                 if (overRunning) return false;
                 overRunning = true;
                 try {
-                  return await runner.runOver(over);
+                  return await runner.runOver(over, menu: menu);
                 } finally {
                   overRunning = false;
                 }

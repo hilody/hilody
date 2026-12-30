@@ -123,7 +123,7 @@ class TranslateBottomBar extends ConsumerWidget {
       title: l10n.lyricsReadingBarDiffTitle,
       line: line,
       action: l10n.lyricsReadingAgain,
-      onPressed: () => rerunReadingInBackground(context, id, plugin.name),
+      onPressed: () => rerunReadingInBackground(context, control, plugin.name),
     );
   }
 }

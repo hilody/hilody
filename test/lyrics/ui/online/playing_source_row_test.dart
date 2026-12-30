@@ -308,6 +308,12 @@ void main() {
               find.text('Got lyrics from ZingMP3'),
               shown ? findsOneWidget : findsNothing,
             );
+            // Drawn over the modal, not on the page under it.
+            await tester.pumpAndSettle();
+            expect(
+              find.text('Got lyrics from ZingMP3').hitTestable(),
+              shown ? findsOneWidget : findsNothing,
+            );
           });
         }
 

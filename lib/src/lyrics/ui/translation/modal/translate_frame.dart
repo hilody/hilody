@@ -22,6 +22,10 @@ class TranslateModalControl {
   /// (such as Now Playing) closes first.
   final VoidCallback? beforeNavigate;
 
+  /// Inside the modal's first page, under its toast host: where a toast that
+  /// arrives while the modal is open is shown, so the sheet does not cover it.
+  BuildContext? toastContext;
+
   final List<ModalRoute<Object?>> _routes = [];
   bool _closing = false;
   bool _closeParent = false;
@@ -79,7 +83,17 @@ Future<void> showTranslateFrame(
   Widget framed(BuildContext context) => Semantics(
     scopesRoute: true,
     explicitChildNodes: true,
-    child: content(context),
+    child: KSheetToastHost(
+      overBottom: true,
+      child: Builder(
+        builder: (inner) {
+          if (control.toastContext?.mounted != true) {
+            control.toastContext = inner;
+          }
+          return content(inner);
+        },
+      ),
+    ),
   );
   return showKSheet<void>(
     context,

@@ -140,13 +140,16 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
   Widget build(BuildContext context) => Semantics(
     scopesRoute: true,
     explicitChildNodes: true,
-    child: LyricsForTrackBody(
-      trackId: widget.trackId,
-      close: requestModalClose,
-      onFindOnline: () => unawaited(_openPicker()),
-      onOpenSettings: widget.stacked || widget.beforeNavigate != null
-          ? _closeForNavigation
-          : null,
+    child: KSheetToastHost(
+      overBottom: true,
+      child: LyricsForTrackBody(
+        trackId: widget.trackId,
+        close: requestModalClose,
+        onFindOnline: () => unawaited(_openPicker()),
+        onOpenSettings: widget.stacked || widget.beforeNavigate != null
+            ? _closeForNavigation
+            : null,
+      ),
     ),
   );
 }

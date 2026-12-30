@@ -95,14 +95,7 @@ class KMenuPanelState extends State<KMenuPanel> {
       menuRowIdsUnique(page),
       'Two menu rows share a sub-page and title: give them a KMenuRow.key.',
     );
-    Widget body = _body(page);
-    if (page.actions.any((a) => a.onLoad != null)) {
-      body = KSheetToastHost(
-        overBottom: true,
-        child: KeyedSubtree(key: _noticeKey, child: body),
-      );
-    }
-    return Column(
+    Widget body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -121,6 +114,21 @@ class KMenuPanelState extends State<KMenuPanel> {
             ),
             child: KMenuHeader(page: page, onTap: widget.onHeader),
           ),
+        Flexible(child: _body(page)),
+      ],
+    );
+    // A header button or a self-loading action says what went wrong while the
+    // menu is still open, so the toast has to be drawn over it.
+    if (page.header != null || page.actions.any((a) => a.onLoad != null)) {
+      body = KSheetToastHost(
+        overBottom: true,
+        child: KeyedSubtree(key: _noticeKey, child: body),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Flexible(child: body),
         if (page.actions.isNotEmpty)
           KMenuActionBar(
