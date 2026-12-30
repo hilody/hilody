@@ -203,6 +203,14 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     if (_minimised && _leaving == null) _sheet.currentState!.expand();
   }
 
+  /// Brings back the page [installId] already has, as it was left; false when
+  /// it has none.
+  bool showExisting(String installId) {
+    if (!_hasPage || _installId != installId || _leaving != null) return false;
+    expand();
+    return true;
+  }
+
   /// Closes the page and waits until its view is gone.
   Future<void> close() async {
     await _leave();

@@ -6,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
 import '../search/online_locations.dart';
+import '../sheet/source_hold.dart';
 
 /// The frame of the Trực tuyến root: the full content width on both shells,
 /// the gutter around the header only (the body pads itself), and a header
@@ -58,6 +59,7 @@ class OnlineSourcesButton extends ConsumerWidget {
     required this.focusNode,
     this.installId,
     this.sourceName,
+    this.hold,
   });
 
   final VoidCallback onPressed;
@@ -67,6 +69,9 @@ class OnlineSourcesButton extends ConsumerWidget {
   final String? installId;
   final String? sourceName;
 
+  /// Null with no usable source: holding does nothing.
+  final SourceHold? hold;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -75,21 +80,27 @@ class OnlineSourcesButton extends ConsumerWidget {
     final label = name == null
         ? l10n.onlineSourcesButtonNone
         : l10n.onlineSourcesButton(name);
-    return KIconButton(
-      focusNode: focusNode,
-      tooltip: label,
-      semanticLabel: label,
-      onPressed: onPressed,
-      icon: name == null ? KIcons.extension : null,
-      child: name == null
-          ? null
-          : KSourceAvatar(
-              label: name,
-              size: 32,
-              imageBytes: id == null
-                  ? null
-                  : ref.watch(pluginIconProvider(id)).value,
-            ),
+    return SourceHoldRegion(
+      hold: hold,
+      builder: (onLongPress, actions) => KIconButton(
+        focusNode: focusNode,
+        tooltip: label,
+        semanticLabel: label,
+        onPressed: onPressed,
+        onLongPress: onLongPress,
+        touchHoldOnly: true,
+        customSemanticsActions: actions,
+        icon: name == null ? KIcons.extension : null,
+        child: name == null
+            ? null
+            : KSourceAvatar(
+                label: name,
+                size: 32,
+                imageBytes: id == null
+                    ? null
+                    : ref.watch(pluginIconProvider(id)).value,
+              ),
+      ),
     );
   }
 }

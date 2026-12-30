@@ -42,6 +42,7 @@ AsyncValue<OnlineSourcesView> buildSourcesView(
         name: row.name,
         broken: manifest == null,
         playsMusic: row.takesMusicSlot,
+        webPage: manifest?.webPage,
         capabilities: manifest == null
             ? null
             : OnlineCapabilities.fromScripts(manifest.scripts.keys),

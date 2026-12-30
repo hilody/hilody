@@ -358,6 +358,9 @@ abstract final class KIcons {
   /// Pin, filled: the item is pinned.
   static const IconData pinFilled = FluentIcons.pin_24_filled;
 
+  /// Unpin, as a menu action.
+  static const IconData pinOff = FluentIcons.pin_off_24_regular;
+
   /// Self-hosted music server (Subsonic / Navidrome).
   static const IconData musicServer = FluentIcons.database_24_regular;
 

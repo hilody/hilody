@@ -15091,7 +15091,23 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get onlineSourcesWeb => 'Mở trang web';
+
+  @override
+  String onlineSourcesWebOf(String name) {
+    return 'Mở trang web của $name';
+  }
+
+  @override
+  String onlineSourcesSwitchAccount(String kind) {
+    return 'Đổi tài khoản $kind';
+  }
+
+  @override
   String get onlineSourcesPin => 'Ghim lên đầu';
+
+  @override
+  String get onlineSourcesMenuPin => 'Ghim';
 
   @override
   String get onlineSourcesUnpin => 'Bỏ ghim';
