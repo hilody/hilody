@@ -11,23 +11,14 @@ import 'picker_source_notes.dart';
 
 /// The line under a source's name: what it is doing or why it has no results
 /// (loading, failed, needs setup, paused), else its result count. There is no
-/// retry here; a new search asks it again.
-String _subtitle(
-  BuildContext context,
-  LyricsSource source,
-  SourceSearch? part,
-  int count,
-) {
+/// retry here: the card over the results has it.
+String _subtitle(BuildContext context, SourceSearch? part, int count) {
   final l10n = AppLocalizations.of(context);
   return switch (part?.phase) {
-    SourceSearchPhase.loading => l10n.lyricsPickerSearching(source.name),
+    SourceSearchPhase.loading => l10n.tagEditLookupSearching,
     SourceSearchPhase.failed ||
     SourceSearchPhase.needsConfig ||
-    SourceSearchPhase.paused => pickerFailureMessage(
-      context,
-      part!,
-      source.name,
-    ),
+    SourceSearchPhase.paused => pickerProblemText(l10n, part!),
     _ when count > 0 => l10n.lyricsPickerSourcesResults(count),
     _ => l10n.lyricsPickerSourcesNone,
   };
@@ -63,7 +54,7 @@ class SourceChoiceRow extends ConsumerWidget {
         removed: ref.watch(onlineSourceRemovedProvider(source.id)),
       ),
       title: Text(source.name),
-      subtitle: Text(_subtitle(context, source, part, count)),
+      subtitle: Text(_subtitle(context, part, count)),
       enabled: count > 0,
       selected: selected,
       onTap: onTap,

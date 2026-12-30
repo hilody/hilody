@@ -340,3 +340,10 @@ never blocks a result.
   the desktop also with the pointer over the preview or footer), what is shown
   stays and later results go under "More results". One source alone is listed
   in that order without "More results".
+- **Picker status card (`SourceStatusCard`):** above the results, one card of
+  the visible sources still searched (one line each while nothing is listed,
+  then one line for all) or without an answer: failed ("No answer", Retry asks
+  that source alone), busy (Retry only from that time) and needs setup (opens
+  the plugin page). A source without results is not in it. It sits in a
+  `SteadySliver`, so a scrolled list does not move when its lines change. The
+  "Search sources" sheet says the same words and has no retry.

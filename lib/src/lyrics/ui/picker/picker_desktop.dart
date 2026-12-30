@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
+import '../../state/online/online_search_provider.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import 'picker_actions.dart';
 import 'picker_controller.dart';
@@ -71,6 +74,11 @@ class PickerDesktop extends ConsumerWidget {
                             selected: candidate?.ref,
                             onResult: (g, m) =>
                                 controller.select(m.candidate.ref),
+                            onRetry: (id) => unawaited(
+                              ref
+                                  .read(onlineSearchProvider(trackId).notifier)
+                                  .retry(id),
+                            ),
                             closePicker:
                                 actions.closeForNavigation ?? actions.close,
                           ),

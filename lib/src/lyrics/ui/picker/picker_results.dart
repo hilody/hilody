@@ -1,8 +1,12 @@
+import 'package:clock/clock.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/domain/song_lookup/song_rows.dart';
+import '../../../library/ui/covers/source_mark.dart';
+import '../../../library/ui/source_status_card.dart';
+import '../../../library/ui/steady_sliver.dart';
 import '../../domain/online/lyrics_match.dart';
 import '../../domain/online/online_search_state.dart';
 import 'picker_view.dart';
@@ -11,14 +15,15 @@ import 'picker_result_row.dart';
 import 'picker_source_notes.dart';
 
 /// The results of every source in one list, a title where the group changes,
-/// then the loading / failure line of each source; with nothing to list, the
-/// empty state.
+/// under one card of the sources still searched or without an answer; with
+/// neither, the empty state.
 class PickerResults extends StatelessWidget {
   const PickerResults({
     super.key,
     required this.view,
     required this.selected,
     required this.onResult,
+    required this.onRetry,
     required this.closePicker,
     this.controller,
     this.onHold,
@@ -29,6 +34,9 @@ class PickerResults extends StatelessWidget {
   /// The chosen result of the desktop list; null on the touch shells.
   final ResultRef? selected;
   final void Function(PickerGroup group, LyricsMatch match) onResult;
+
+  /// Asks one source again.
+  final void Function(String sourceId) onRetry;
 
   final bool Function() closePicker;
 
@@ -45,6 +53,8 @@ class PickerResults extends StatelessWidget {
   static _PickerBody _resolveBody(
     BuildContext context, {
     required PickerView view,
+    required void Function(String sourceId) onRetry,
+    required bool Function() closePicker,
   }) {
     final l10n = AppLocalizations.of(context);
     if (view.waiting) {
@@ -56,10 +66,61 @@ class PickerResults extends StatelessWidget {
       );
     }
     final entries = _entriesOf(l10n, view);
-    if (entries.isEmpty) {
+    final card = _cardOf(
+      context,
+      view: view,
+      onRetry: onRetry,
+      closePicker: closePicker,
+    );
+    if (entries.isEmpty && card == null) {
       return _StaticBody(PickerEmpty(sourceCount: view.sourceCount));
     }
-    return _EntriesBody(entries);
+    return _EntriesBody(card, entries);
+  }
+
+  /// The card of the visible sources that are searched or have no answer; null
+  /// when there is none. A source without results is not in it.
+  static SourceStatusCard? _cardOf(
+    BuildContext context, {
+    required PickerView view,
+    required void Function(String sourceId) onRetry,
+    required bool Function() closePicker,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final waiting = searchingStatuses(l10n, [
+      for (final g in view.visible)
+        if (g.part.phase == SourceSearchPhase.loading)
+          (
+            key: g.source.id,
+            name: g.source.name,
+            mark: SourceMark.plugin(g.source.id, g.source.name, size: 32),
+          ),
+    ], listed: view.rows.isNotEmpty);
+    final lines = [
+      for (final g in view.visible)
+        if (g.part.phase
+            case SourceSearchPhase.failed ||
+                SourceSearchPhase.needsConfig ||
+                SourceSearchPhase.paused)
+          pickerProblemStatus(
+            l10n,
+            g.source,
+            g.part,
+            onRetry: () => onRetry(g.source.id),
+            closePicker: closePicker,
+          ),
+    ];
+    if (waiting.isEmpty && lines.isEmpty) return null;
+    return SourceStatusCard(
+      waiting: waiting,
+      lines: lines,
+      color: FormFactor.of(context) == FormFactor.desktop
+          ? scheme.surfaceContainerHighest
+          : scheme.surfaceContainerHigh,
+      announce: true,
+      now: clock.now,
+    );
   }
 
   /// Sliver equivalent of [PickerResults] for enclosing scroll views (such as
@@ -71,15 +132,40 @@ class PickerResults extends StatelessWidget {
     required PickerView view,
     required ResultRef? selected,
     required void Function(PickerGroup group, LyricsMatch match) onResult,
+    required void Function(String sourceId) onRetry,
     required bool Function() closePicker,
     VoidCallback? onHold,
   }) {
-    switch (_resolveBody(context, view: view)) {
+    switch (_resolveBody(
+      context,
+      view: view,
+      onRetry: onRetry,
+      closePicker: closePicker,
+    )) {
       case _StaticBody(:final child):
         return [SliverToBoxAdapter(child: child)];
-      case _EntriesBody(:final entries):
+      case _EntriesBody(:final card, :final entries):
         final selectable = FormFactor.of(context) == FormFactor.desktop;
+        Widget? top = card == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  KSpace.x4,
+                  KSpace.x2,
+                  KSpace.x4,
+                  0,
+                ),
+                child: card,
+              );
+        if (top != null && onHold != null) {
+          top = PickerHold(onHold: onHold, child: top);
+        }
         return [
+          // Always there, so a card that goes leaves the rows seen in place.
+          SteadySliver(
+            content: card?.content ?? '',
+            child: SliverToBoxAdapter(child: top),
+          ),
           SliverPadding(
             padding: _listPadding,
             sliver: SliverList.builder(
@@ -99,7 +185,6 @@ class PickerResults extends StatelessWidget {
                   selected: selected,
                   selectable: selectable,
                   onResult: onResult,
-                  closePicker: closePicker,
                 );
                 return onHold == null
                     ? item
@@ -113,7 +198,12 @@ class PickerResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final body = _resolveBody(context, view: view);
+    final body = _resolveBody(
+      context,
+      view: view,
+      onRetry: onRetry,
+      closePicker: closePicker,
+    );
     if (body case _StaticBody(:final child)) return child;
     return CustomScrollView(
       // Another source alone starts at its top.
@@ -124,6 +214,7 @@ class PickerResults extends StatelessWidget {
         view: view,
         selected: selected,
         onResult: onResult,
+        onRetry: onRetry,
         closePicker: closePicker,
         onHold: onHold,
       ),
@@ -147,19 +238,6 @@ class PickerResults extends StatelessWidget {
       }
       entries.add(_MatchEntry(group, match));
     }
-    for (final g in view.visible) {
-      switch (g.part.phase) {
-        case SourceSearchPhase.empty:
-        case SourceSearchPhase.results:
-          break;
-        case SourceSearchPhase.loading:
-          entries.add(_LoadingEntry(g));
-        case SourceSearchPhase.failed:
-        case SourceSearchPhase.needsConfig:
-        case SourceSearchPhase.paused:
-          entries.add(_FailureEntry(g));
-      }
-    }
     return entries;
   }
 
@@ -173,19 +251,8 @@ class PickerResults extends StatelessWidget {
     required ResultRef? selected,
     required bool selectable,
     required void Function(PickerGroup group, LyricsMatch match) onResult,
-    required bool Function() closePicker,
   }) {
-    final l10n = AppLocalizations.of(context);
     return switch (entry) {
-      _LoadingEntry(:final group) => PickerLoadingNote(
-        label: l10n.lyricsPickerSearching(group.source.name),
-      ),
-      _FailureEntry(:final group) => PickerFailureNote(
-        sourceId: group.source.id,
-        name: group.source.name,
-        part: group.part,
-        closePicker: closePicker,
-      ),
       _HeadingEntry(:final text) => Semantics(
         header: true,
         child: Padding(
@@ -255,22 +322,13 @@ final class _StaticBody extends _PickerBody {
 }
 
 final class _EntriesBody extends _PickerBody {
-  const _EntriesBody(this.entries);
+  const _EntriesBody(this.card, this.entries);
+  final SourceStatusCard? card;
   final List<_PickerEntry> entries;
 }
 
 sealed class _PickerEntry {
   const _PickerEntry();
-}
-
-final class _LoadingEntry extends _PickerEntry {
-  const _LoadingEntry(this.group);
-  final PickerGroup group;
-}
-
-final class _FailureEntry extends _PickerEntry {
-  const _FailureEntry(this.group);
-  final PickerGroup group;
 }
 
 final class _HeadingEntry extends _PickerEntry {

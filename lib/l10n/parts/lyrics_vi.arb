@@ -425,66 +425,7 @@
       }
     }
   },
-  "lyricsPickerSearching": "Đang tìm trong {name}…",
-  "@lyricsPickerSearching": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailNetwork": "{name}: lỗi mạng hoặc hết thời gian chờ",
-  "@lyricsPickerFailNetwork": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailServer": "{name}: máy chủ trả lỗi",
-  "@lyricsPickerFailServer": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailRateLimited": "{name}: máy chủ báo quá nhiều yêu cầu",
-  "@lyricsPickerFailRateLimited": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailInvalid": "{name}: câu trả lời không đọc được",
-  "@lyricsPickerFailInvalid": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerNeedsConfig": "{name} · Cần cấu hình",
-  "@lyricsPickerNeedsConfig": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsPickerOpenPlugin": "Mở trang plugin",
-  "lyricsPickerPaused": "{name} tạm dừng tới {time}",
-  "@lyricsPickerPaused": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsPickerEmptyNotFound": "{count, plural, other{Không tìm thấy trong {count} nguồn}}",
   "@lyricsPickerEmptyNotFound": {
     "placeholders": {

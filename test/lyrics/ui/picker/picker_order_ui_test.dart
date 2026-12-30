@@ -101,10 +101,8 @@ void main() {
         final script = _script();
         await open(tester, script);
         await tester.pump(pickerSettleAfter);
-        final before = _top(tester, 'Old');
         await _arrive(tester, script);
-        expect(_top(tester, 'Old'), before);
-        expect(_top(tester, _more), greaterThan(before));
+        expect(_top(tester, _more), greaterThan(_top(tester, 'Old')));
         expect(_top(tester, 'New'), greaterThan(_top(tester, _more)));
       });
 
@@ -117,9 +115,8 @@ void main() {
           tester.getCenter(find.text('Old')),
         );
         await touch.cancel();
-        final before = _top(tester, 'Old');
         await _arrive(tester, script);
-        expect(_top(tester, 'Old'), before);
+        expect(_top(tester, _more), greaterThan(_top(tester, 'Old')));
         expect(_top(tester, 'New'), greaterThan(_top(tester, _more)));
       });
 
@@ -227,9 +224,8 @@ void main() {
       await open(tester, script);
       final list = tester.getRect(find.byType(PickerResults));
       await tester.tapAt(list.bottomCenter - const Offset(0, 8));
-      final before = _top(tester, 'Old');
       await _arrive(tester, script);
-      expect(_top(tester, 'Old'), before);
+      expect(_top(tester, 'Old'), lessThan(_top(tester, 'New')));
     });
 
     testWidgets('the focus on "Use these lyrics" keeps the chosen result: '

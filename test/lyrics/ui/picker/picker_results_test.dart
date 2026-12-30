@@ -1,10 +1,15 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/format/time_of_day_text.dart';
+import 'package:hilody/src/library/ui/source_status_card.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_controller.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/library/ui/covers/song_source_cover.dart';
 import 'package:hilody/src/library/ui/covers/source_mark.dart';
 import 'package:hilody/src/lyrics/ui/picker/picker_result_detail.dart';
@@ -38,6 +43,22 @@ List<Override> _sources() => onlineUiOverrides(
     lyricsSource('netease', name: 'NetEase'),
   ],
 );
+
+const _failed = SourceSearch(
+  SourceSearchPhase.failed,
+  failure: SourceSearchFailure.network,
+);
+
+List<Override> _three() => onlineUiOverrides(
+  sources: [
+    lyricsSource('lrclib', name: 'LRCLIB'),
+    lyricsSource('netease', name: 'NetEase'),
+    lyricsSource('kugou', name: 'Kugou'),
+  ],
+);
+
+Finder _button(String tooltip) =>
+    find.byWidgetPredicate((w) => w is KIconButton && w.tooltip == tooltip);
 
 Color? _colorOf(WidgetTester tester, String text) =>
     tester.widget<Text>(find.text(text)).style?.color;
@@ -188,23 +209,34 @@ void main() {
         }
       });
 
-      testWidgets('loading: every source says it is being searched', (
+      testWidgets('searching is one line per source, then one line for all', (
         tester,
       ) async {
-        final script = _script();
-        script.gates['Song Singer'] = Completer<void>();
+        final script = _script()..enabled = ['lrclib', 'netease', 'kugou'];
+        for (final id in script.enabled) {
+          script.sourceGates[id] = Completer<void>();
+        }
         await openPicker(
           tester,
           script: script,
-          overrides: _sources(),
+          overrides: _three(),
           size: size,
         );
-        expect(find.text('Searching LRCLIB…'), findsOneWidget);
-        expect(find.text('Searching NetEase…'), findsOneWidget);
+        expect(find.text('Searching'), findsNWidgets(3));
         expect(find.byType(PickerResultRow), findsNothing);
-        script.gates['Song Singer']!.complete();
+        script.sourceGates['lrclib']!.complete();
         await settle(tester);
-        expect(find.text('Searching LRCLIB…'), findsNothing);
+        expect(find.text('Searching 2 more sources'), findsOneWidget);
+        expect(find.text('NetEase, Kugou'), findsOneWidget);
+        expect(find.text('Searching'), findsNothing);
+        expect(
+          _top(tester, 'Searching 2 more sources'),
+          lessThan(tester.getTopLeft(find.textContaining('Song a')).dy),
+        );
+        script.sourceGates['netease']!.complete();
+        script.sourceGates['kugou']!.complete();
+        await settle(tester);
+        expect(find.byType(SourceStatusCard), findsNothing);
         expect(find.byType(PickerResultRow), findsNWidgets(3));
       });
 
@@ -301,39 +333,48 @@ void main() {
         expect(find.textContaining('Search'), findsNothing);
       });
 
-      testWidgets('one source failed: its line shows, the others still list', (
-        tester,
-      ) async {
+      testWidgets('a source that failed is a line above the results of the '
+          'others', (tester) async {
+        final handle = tester.ensureSemantics();
         final script = _script()
           ..answers['*'] = {
-            'lrclib': const SourceSearch(
-              SourceSearchPhase.failed,
-              failure: SourceSearchFailure.network,
-            ),
+            'lrclib': _failed,
             'netease': results([candidate('netease', 'c')]),
           };
-        await openPicker(
+        final picker = await openPicker(
           tester,
           script: script,
           overrides: _sources(),
           size: size,
         );
         await settle(tester);
-        expect(find.text('LRCLIB: network error or timed out'), findsOneWidget);
-        expect(find.byType(PickerResultRow), findsOneWidget);
+        expect(find.text('No answer'), findsOneWidget);
+        expect(
+          _top(tester, 'No answer'),
+          lessThan(tester.getTopLeft(find.byType(PickerResultRow)).dy),
+        );
+        expect(
+          _colorOf(tester, 'No answer'),
+          Theme.of(tester.element(find.text('Choose lyrics')))
+              .colorScheme
+              .error,
+        );
+        expect(
+          tester.getSemantics(find.text('No answer')),
+          isSemantics(isLiveRegion: true),
+        );
+        // One source alone: the card speaks of it only.
+        picker.container
+            .read(pickerControllerProvider(const TrackId(1)).notifier)
+            .setFilter('netease');
+        await settle(tester);
+        expect(find.byType(SourceStatusCard), findsNothing);
+        handle.dispose();
       });
 
-      for (final (failure, text) in [
-        (SourceSearchFailure.server, 'LRCLIB: the server returned an error'),
-        (
-          SourceSearchFailure.rateLimited,
-          'LRCLIB: the server says too many requests',
-        ),
-        (SourceSearchFailure.invalid, 'LRCLIB: the answer could not be read'),
-      ]) {
-        testWidgets('failure ${failure.name} has its own words', (
-          tester,
-        ) async {
+      for (final failure in SourceSearchFailure.values) {
+        testWidgets('a ${failure.name} failure did not answer, and nothing '
+            'says "Nothing found"', (tester) async {
           final script = SearchScript()
             ..answers['*'] = {
               'lrclib': SourceSearch(
@@ -348,12 +389,69 @@ void main() {
             size: size,
           );
           await settle(tester);
-          expect(find.text(text), findsOneWidget);
+          expect(find.text('No answer'), findsOneWidget);
+          expect(_button('Retry LRCLIB'), findsOneWidget);
+          expect(find.textContaining('Nothing found'), findsNothing);
         });
       }
 
-      testWidgets('needs setup: the line opens the plugin page and closes the '
-          'picker', (tester) async {
+      testWidgets('four failed sources: three lines and "Show 1 more source"', (
+        tester,
+      ) async {
+        final ids = ['a', 'b', 'c', 'd'];
+        final script = SearchScript()
+          ..enabled = ids
+          ..answers['*'] = {for (final id in ids) id: _failed};
+        await openPicker(
+          tester,
+          script: script,
+          overrides: onlineUiOverrides(
+            sources: [for (final id in ids) lyricsSource(id)],
+          ),
+          size: size,
+        );
+        await settle(tester);
+        expect(find.text('No answer'), findsNWidgets(3));
+        await tester.tap(find.text('Show 1 more source'));
+        await settle(tester);
+        expect(find.text('No answer'), findsNWidgets(4));
+      });
+
+      testWidgets('Retry asks that source alone, its line keeps its place '
+          'and goes when it answers', (tester) async {
+        final script = _script()
+          ..answers['*'] = {'lrclib': _failed, 'netease': _failed}
+          ..gates['retry:lrclib'] = Completer<void>();
+        await openPicker(
+          tester,
+          script: script,
+          overrides: _sources(),
+          size: size,
+        );
+        await settle(tester);
+        final place = _top(tester, 'LRCLIB');
+        await tester.tap(_button('Retry LRCLIB'));
+        await tester.pump();
+        expect(script.retries, ['lrclib']);
+        expect(find.text('Retrying'), findsOneWidget);
+        expect(find.text('No answer'), findsOneWidget);
+        expect(_top(tester, 'LRCLIB'), place);
+        script.gates['retry:lrclib']!.complete();
+        await settle(tester);
+        // Still no answer.
+        expect(find.text('No answer'), findsNWidgets(2));
+        script
+          ..gates.remove('retry:lrclib')
+          ..retryAnswers['lrclib'] = results([candidate('lrclib', 'a')]);
+        await tester.tap(_button('Retry LRCLIB'));
+        await settle(tester);
+        expect(find.text('No answer'), findsOneWidget);
+        expect(find.byType(PickerResultRow), findsOneWidget);
+        expect(script.searches, ['Song Singer']);
+      });
+
+      testWidgets('needs setup: its button opens the plugin page and closes '
+          'the picker', (tester) async {
         final script = SearchScript()
           ..answers['*'] = {
             'lrclib': const SourceSearch(SourceSearchPhase.needsConfig),
@@ -365,8 +463,8 @@ void main() {
           size: size,
         );
         await settle(tester);
-        expect(find.text('LRCLIB · Needs setup'), findsOneWidget);
-        await tester.tap(find.text('Open plugin page'));
+        expect(find.text('Needs setup'), findsOneWidget);
+        await tester.tap(_button('Open plugin page'));
         await tester.pumpAndSettle();
         expect(
           picker.locationWithQuery,
@@ -375,13 +473,13 @@ void main() {
         expect(find.text('Choose lyrics'), findsNothing);
       });
 
-      testWidgets('paused (429): says until when', (tester) async {
+      testWidgets('busy: says until when, and has Retry only from then', (
+        tester,
+      ) async {
+        final until = clock.now().add(const Duration(minutes: 5));
         final script = SearchScript()
           ..answers['*'] = {
-            'lrclib': SourceSearch(
-              SourceSearchPhase.paused,
-              until: DateTime(2030, 1, 1, 21, 5),
-            ),
+            'lrclib': SourceSearch(SourceSearchPhase.paused, until: until),
           };
         await openPicker(
           tester,
@@ -390,7 +488,54 @@ void main() {
           size: size,
         );
         await settle(tester);
-        expect(find.text('LRCLIB is paused until 21:05'), findsOneWidget);
+        expect(
+          find.text('Busy · try again at ${timeOfDayText(until)}'),
+          findsOneWidget,
+        );
+        expect(_button('Retry LRCLIB'), findsNothing);
+        await tester.pump(const Duration(minutes: 5));
+        expect(_button('Retry LRCLIB'), findsOneWidget);
+      });
+
+      testWidgets('lines that come and go leave the scrolled rows in place', (
+        tester,
+      ) async {
+        final script = _script()
+          ..enabled = ['lrclib', 'netease', 'kugou']
+          ..sourceGates['netease'] = Completer<void>()
+          ..sourceGates['kugou'] = Completer<void>()
+          ..answers['*'] = {
+            'lrclib': results([
+              for (var i = 0; i < 20; i++) candidate('lrclib', 'r$i'),
+            ]),
+            'netease': _failed,
+          };
+        await openPicker(
+          tester,
+          script: script,
+          overrides: _three(),
+          size: size,
+        );
+        await settle(tester);
+        tester
+            .state<ScrollableState>(
+              find.descendant(
+                of: find.byType(PickerResults),
+                matching: find.byType(Scrollable),
+              ),
+            )
+            .position
+            .jumpTo(200);
+        await tester.pump();
+        final row = find.textContaining('Song r4');
+        final before = tester.getTopLeft(row);
+        // A line is added, then one goes.
+        script.sourceGates['netease']!.complete();
+        await settle(tester);
+        expect(tester.getTopLeft(row), before);
+        script.sourceGates['kugou']!.complete();
+        await settle(tester);
+        expect(tester.getTopLeft(row), before);
       });
 
       testWidgets('a newer search wins whatever order the answers come in', (
@@ -435,7 +580,7 @@ void main() {
         );
         await settle(tester);
         if (name == 'mobile') {
-          await tester.tap(find.text('Searching NetEase…'));
+          await tester.tap(find.text('NetEase'));
         } else {
           final mouse = await tester.createGesture(
             kind: PointerDeviceKind.mouse,
@@ -528,10 +673,9 @@ void main() {
           wheel.hover(tester.getCenter(find.text('Old')));
           await tester.sendEventToBinding(wheel.scroll(const Offset(0, 100)));
           await tester.pump();
-          final before = _top(tester, 'Old');
           script.sourceGates['netease']!.complete();
           await settle(tester);
-          expect(_top(tester, 'Old'), before);
+          expect(_top(tester, 'Old'), lessThan(_top(tester, 'New')));
         });
       }
 
@@ -616,7 +760,7 @@ void main() {
           size: size,
           disableAnimations: true,
         );
-        expect(find.text('Searching LRCLIB…'), findsOneWidget);
+        expect(find.text('Searching'), findsNWidgets(2));
         // A running spinner would never let the frames settle.
         await expectStill(tester);
       });

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
+import '../../state/online/online_search_provider.dart';
 import '../../domain/online/lyrics_match.dart';
 import 'picker_actions.dart';
 import 'picker_controller.dart';
@@ -28,6 +31,9 @@ class PickerMobile extends ConsumerWidget {
     final view = ref.watch(pickerViewProvider(trackId));
     final closePicker = actions.closeForNavigation ?? actions.close;
     final hold = ref.read(pickerControllerProvider(trackId).notifier).hold;
+
+    void onRetry(String id) =>
+        unawaited(ref.read(onlineSearchProvider(trackId).notifier).retry(id));
 
     Future<void> onResult(PickerGroup g, LyricsMatch m) async {
       final picked = await showPickerPreviewPage(
@@ -71,6 +77,7 @@ class PickerMobile extends ConsumerWidget {
           view: view,
           selected: null,
           onResult: onResult,
+          onRetry: onRetry,
           closePicker: closePicker,
           controller: scrollController,
           onHold: hold,
@@ -80,6 +87,7 @@ class PickerMobile extends ConsumerWidget {
           view: view,
           selected: null,
           onResult: onResult,
+          onRetry: onRetry,
           closePicker: closePicker,
           onHold: hold,
         ),

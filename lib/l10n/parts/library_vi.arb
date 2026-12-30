@@ -1498,5 +1498,10 @@
   },
   "libraryFavoriteAddedWithLibrary": "Đã thêm vào Yêu thích và Thư viện",
   "libraryAiNotForSong": "Nguồn của bài này không cho dùng dữ liệu với AI.",
-  "libraryAiNotForSongs": "Nguồn của các bài này không cho dùng dữ liệu với AI."
+  "libraryAiNotForSongs": "Nguồn của các bài này không cho dùng dữ liệu với AI.",
+  "librarySourceRetrying": "Đang thử lại",
+  "librarySourceBusyUntil": "Đang bận · thử lại lúc {time}",
+  "@librarySourceBusyUntil": {"placeholders": {"time": {"type": "String"}}},
+  "librarySourcesSearching": "Đang tìm ở {count} nguồn nữa",
+  "@librarySourcesSearching": {"placeholders": {"count": {"type": "int"}}}
 }

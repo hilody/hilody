@@ -2803,6 +2803,23 @@
   "libraryFavoriteAddedWithLibrary": "Added to Favorites and library",
   "libraryAiNotForSong": "The source of this song does not allow its data to be used with AI.",
   "libraryAiNotForSongs": "The source of these songs does not allow their data to be used with AI.",
+  "librarySourceRetrying": "Retrying",
+  "librarySourceBusyUntil": "Busy · try again at {time}",
+  "@librarySourceBusyUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "librarySourcesSearching": "Searching {count, plural, =1{1 more source} other{{count} more sources}}",
+  "@librarySourcesSearching": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "playlistFavoritesName": "Favorites",
   "playlistDefaultName": "New playlist",
   "playlistCopyName": "{name} (copy)",
@@ -6936,66 +6953,7 @@
       }
     }
   },
-  "lyricsPickerSearching": "Searching {name}…",
-  "@lyricsPickerSearching": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailNetwork": "{name}: network error or timed out",
-  "@lyricsPickerFailNetwork": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailServer": "{name}: the server returned an error",
-  "@lyricsPickerFailServer": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailRateLimited": "{name}: the server says too many requests",
-  "@lyricsPickerFailRateLimited": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerFailInvalid": "{name}: the answer could not be read",
-  "@lyricsPickerFailInvalid": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerNeedsConfig": "{name} · Needs setup",
-  "@lyricsPickerNeedsConfig": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsPickerOpenPlugin": "Open plugin page",
-  "lyricsPickerPaused": "{name} is paused until {time}",
-  "@lyricsPickerPaused": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsPickerEmptyNotFound": "{count, plural, =1{Nothing found in 1 source} other{Nothing found in {count} sources}}",
   "@lyricsPickerEmptyNotFound": {
     "placeholders": {

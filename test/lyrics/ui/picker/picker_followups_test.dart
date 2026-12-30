@@ -206,11 +206,11 @@ void main() {
       await tester.tap(find.widgetWithText(KChip, 'All sources'));
       await tester.pump(const Duration(milliseconds: 400));
       // Both are still loading: the subtitle says it, not "No results".
-      expect(find.text('Searching LRCLIB…'), findsWidgets);
+      expect(find.text('Searching…'), findsWidgets);
       expect(find.text('No results'), findsNothing);
       script.gates['Song Singer']!.complete();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('NetEase: network error or timed out'), findsWidgets);
+      expect(find.text('No answer'), findsWidgets);
     });
   });
 

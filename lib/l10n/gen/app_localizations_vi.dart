@@ -3839,6 +3839,19 @@ class AppLocalizationsVi extends AppLocalizations {
       'Nguồn của các bài này không cho dùng dữ liệu với AI.';
 
   @override
+  String get librarySourceRetrying => 'Đang thử lại';
+
+  @override
+  String librarySourceBusyUntil(String time) {
+    return 'Đang bận · thử lại lúc $time';
+  }
+
+  @override
+  String librarySourcesSearching(int count) {
+    return 'Đang tìm ở $count nguồn nữa';
+  }
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override
@@ -8943,42 +8956,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String lyricsPickerSearching(String name) {
-    return 'Đang tìm trong $name…';
-  }
-
-  @override
-  String lyricsPickerFailNetwork(String name) {
-    return '$name: lỗi mạng hoặc hết thời gian chờ';
-  }
-
-  @override
-  String lyricsPickerFailServer(String name) {
-    return '$name: máy chủ trả lỗi';
-  }
-
-  @override
-  String lyricsPickerFailRateLimited(String name) {
-    return '$name: máy chủ báo quá nhiều yêu cầu';
-  }
-
-  @override
-  String lyricsPickerFailInvalid(String name) {
-    return '$name: câu trả lời không đọc được';
-  }
-
-  @override
-  String lyricsPickerNeedsConfig(String name) {
-    return '$name · Cần cấu hình';
-  }
-
-  @override
   String get lyricsPickerOpenPlugin => 'Mở trang plugin';
-
-  @override
-  String lyricsPickerPaused(String name, String time) {
-    return '$name tạm dừng tới $time';
-  }
 
   @override
   String lyricsPickerEmptyNotFound(int count) {

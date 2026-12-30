@@ -8,6 +8,38 @@ import '../../../l10n/gen/app_localizations.dart';
 /// Lines of the card before "Xem thêm".
 const _shownLines = 3;
 
+/// The lines of the sources still searched: one each while nothing is listed,
+/// then one for all of them, so the results are not pushed down.
+List<SourceStatus> searchingStatuses(
+  AppLocalizations l10n,
+  List<({Object key, String name, Widget mark})> sources, {
+  required bool listed,
+}) {
+  if (sources.isEmpty) return const [];
+  if (listed) {
+    return [
+      SourceStatus(
+        key: #searching,
+        mark: const SizedBox.square(dimension: 32, child: Icon(KIcons.search)),
+        name: l10n.librarySourcesSearching(sources.length),
+        line: [for (final s in sources) s.name].join(', '),
+        oneLine: true,
+        searching: true,
+      ),
+    ];
+  }
+  return [
+    for (final s in sources)
+      SourceStatus(
+        key: s.key,
+        mark: s.mark,
+        name: s.name,
+        line: l10n.searchEverywhereSearching,
+        searching: true,
+      ),
+  ];
+}
+
 /// One line the ↑ ↓ keys stop at, above the results of every source.
 class SourceStatusLine extends StatelessWidget {
   const SourceStatusLine({super.key, required this.child});
@@ -25,6 +57,7 @@ class SourceStatus {
     required this.mark,
     required this.name,
     this.line,
+    this.oneLine = false,
     this.failed = false,
     this.lineIsError = false,
     this.searching = false,
@@ -41,6 +74,9 @@ class SourceStatus {
   final Widget mark;
   final String name;
   final String? line;
+
+  /// [line] is cut with "…" instead of wrapping.
+  final bool oneLine;
 
   /// Puts the "!" on the corner of [mark].
   final bool failed;
@@ -237,6 +273,8 @@ class _SourceStatusCardState extends State<SourceStatusCard> {
                       if (s.line case final line?)
                         Text(
                           line,
+                          maxLines: s.oneLine ? 1 : null,
+                          overflow: s.oneLine ? TextOverflow.ellipsis : null,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: s.lineIsError
                                 ? scheme.error
