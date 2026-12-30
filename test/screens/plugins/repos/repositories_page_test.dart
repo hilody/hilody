@@ -35,13 +35,15 @@ import 'package:material_ui/material_ui.dart'
     show
         AlertDialog,
         Brightness,
+        CustomScrollView,
         Dialog,
         FilledButton,
-        ListView,
         Locale,
         Material,
         ModalRoute,
         MaterialApp,
+        RefreshIndicator,
+        RefreshProgressIndicator,
         Scaffold,
         TextButton,
         TextField;
@@ -223,6 +225,172 @@ void main() {
     expect(fixture.ops.refreshAlls, 1);
   });
 
+  group('refresh', () {
+    const running = 'Refreshing 2 repositories…';
+    const done = 'Refreshed 2 repositories.';
+    final suggestionsUrl = suggestedReposUrlProvider.overrideWithValue(
+      Uri.parse('https://lists.example.com/l.json'),
+    );
+
+    // The row spins for as long as a run lasts, so no pumpAndSettle then.
+    Future<void> pull(WidgetTester tester) async {
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('pull: the row shows while running, then the result', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final ops = FakeStoreOps()..refreshAllGate = gate.future;
+      await pumpPlugins(tester, _fixture(ops: ops), location: _path);
+      await pull(tester);
+      expect(ops.refreshAlls, 1);
+      expect(find.byType(KStoreRefreshingRow), findsOneWidget);
+      expect(find.text(running), findsOneWidget);
+      expect(find.byType(RefreshProgressIndicator), findsNothing);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(KStoreRefreshingRow), findsNothing);
+      expect(find.text(done), findsOneWidget);
+    });
+
+    testWidgets('the button and a pull share one run', (tester) async {
+      final gate = Completer<void>();
+      final ops = FakeStoreOps()..refreshAllGate = gate.future;
+      await pumpPlugins(tester, _fixture(ops: ops), location: _path);
+      await tester.tap(byIconButton('Refresh all'));
+      await tester.pump();
+      await tester.tap(byIconButton('Refresh all'));
+      await pull(tester);
+      expect(ops.refreshAlls, 1);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(done), findsOneWidget);
+    });
+
+    for (final (name, errors, message) in [
+      (
+        'offline',
+        [RepoError.network, RepoError.timeout],
+        "Couldn't refresh: no network connection",
+      ),
+      (
+        'failed',
+        [RepoError.badStatus, RepoError.network],
+        "Couldn't refresh any repository.",
+      ),
+    ]) {
+      testWidgets('every repository $name: says so', (tester) async {
+        final ops = FakeStoreOps()
+          ..refreshAllResults = [
+            for (final (i, e) in errors.indexed) RepoRefreshResult(i + 1, e),
+          ];
+        await pumpPlugins(tester, _fixture(ops: ops), location: _path);
+        await tester.tap(byIconButton('Refresh all'));
+        await tester.pumpAndSettle();
+        expect(find.text(message), findsOneWidget);
+      });
+    }
+
+    testWidgets('Try again runs the same flow for one repository', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final ops = FakeStoreOps()..refreshGate = gate.future;
+      await pumpPlugins(tester, _fixture(ops: ops), location: _path);
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(find.text('Refreshing 1 repository…'), findsOneWidget);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Refreshing 1 repository…'), findsNothing);
+      expect(find.text('Refreshed 1 repository.'), findsOneWidget);
+    });
+
+    testWidgets('no repository: the pull and the button only load the '
+        'suggestions, with no row and no message', (tester) async {
+      final gate = Completer<void>();
+      final ops = FakeStoreOps()..refreshAllGate = gate.future;
+      await pumpPlugins(
+        tester,
+        StoreFixture(ops: ops, suggestions: testSuggestedRepos),
+        location: _path,
+        overrides: [suggestionsUrl],
+      );
+      await pull(tester);
+      expect(ops.refreshAlls, 1);
+      expect(find.byType(KStoreRefreshingRow), findsNothing);
+      expect(find.byType(RepoSuggestionRow), findsNWidgets(3));
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Refreshed'), findsNothing);
+      expect(find.textContaining("Couldn't refresh"), findsNothing);
+      await tester.tap(byIconButton('Refresh all'));
+      await tester.pumpAndSettle();
+      expect(ops.refreshAlls, 2);
+    });
+
+    testWidgets('no repository and no suggestion address: no pull', (
+      tester,
+    ) async {
+      final ops = FakeStoreOps();
+      await pumpPlugins(
+        tester,
+        StoreFixture(ops: ops),
+        location: _path,
+        overrides: [suggestedReposUrlProvider.overrideWithValue(null)],
+      );
+      expect(find.byType(RefreshIndicator), findsNothing);
+      await tester.tap(byIconButton('Refresh all'));
+      await pull(tester);
+      expect(ops.refreshAlls, 0);
+    });
+
+    testWidgets('leaving the page during a run throws nothing', (tester) async {
+      final gate = Completer<void>();
+      final ops = FakeStoreOps()..refreshAllGate = gate.future;
+      await pumpPlugins(tester, _fixture(ops: ops), location: _path);
+      await tester.tap(byIconButton('Refresh all'));
+      await tester.pump();
+      await tester.tap(byIconButton('Back'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(RepositoriesPage), findsNothing);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(done), findsNothing);
+    });
+
+    testWidgets('wide: no pull, the button shows the row', (tester) async {
+      final gate = Completer<void>();
+      final ops = FakeStoreOps()..refreshAllGate = gate.future;
+      await pumpPlugins(
+        tester,
+        _fixture(ops: ops),
+        location: _path,
+        size: const Size(1400, 900),
+      );
+      expect(find.byType(RefreshIndicator), findsNothing);
+      await pull(tester);
+      expect(ops.refreshAlls, 0);
+      await tester.tap(byIconButton('Refresh all'));
+      await tester.pump();
+      expect(find.text(running), findsOneWidget);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(done), findsOneWidget);
+    });
+  });
+
   testWidgets('the add button is an icon-only FAB named Add repository', (
     tester,
   ) async {
@@ -267,7 +435,7 @@ void main() {
       size: const Size(1600, 900),
     );
     final fab = tester.getRect(find.byType(KFab));
-    final column = tester.getRect(find.byType(ListView));
+    final column = tester.getRect(find.byType(CustomScrollView));
     // Inside the centred page column, not at the window edge.
     expect(fab.right, lessThanOrEqualTo(column.right));
     expect(fab.right, greaterThan(column.right - 80));

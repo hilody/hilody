@@ -175,6 +175,11 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   removed mid-fetch is not written back. Removing a repository deletes only its
   row; installed plugins keep `repo_url` / `repo_slug` and stop getting updates
   (`InstallFailure.repoRemoved`).
+- **Refreshing by hand (`RepoRefreshFlow`, `screens/store_frame/`).** The three
+  stores and the Repositories page (⟳, pull-to-refresh on mobile, a row's Retry)
+  share one flow: one run at a time, a "Refreshing N repositories…" row, then a
+  SnackBar from the per-repository results. With no repository the Repositories
+  page only reloads the suggested list: no row, no SnackBar.
 - **Suggested repositories (`SuggestedRepoList`, `suggestedReposProvider`).**
   The app names no address itself: the build passes `HILODY_SUGGESTED_REPOS`
   (`tool/build_config.json`, `--dart-define-from-file`); without a usable
