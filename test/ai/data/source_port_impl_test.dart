@@ -10,7 +10,6 @@ import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 import 'package:hilody/src/ai/domain/tools/item_caps.dart';
 import 'package:hilody/src/ai/domain/tools/source_port.dart';
-import 'package:hilody/src/ai/domain/tools/source_refs.dart';
 import 'package:hilody/src/ai/domain/tools/source_tools.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/state/tool_env_provider.dart';
@@ -376,6 +375,7 @@ void main() {
             ctx: SourceCallCtx(
               cancelled: () => false,
               recordSent: _StrictStartRecorder().call,
+              pickRows: pickSourceRows,
             ),
           );
           return (r as SourceOk).info;
@@ -413,6 +413,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: _StrictStartRecorder().call,
+          pickRows: pickSourceRows,
         ),
       );
       final info = (r as SourceOk).info!;
@@ -443,7 +444,11 @@ void main() {
         const SourceTarget.current(),
         '  shape of you  ',
         limit: 20,
-        ctx: SourceCallCtx(cancelled: () => false, recordSent: rec1.call),
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec1.call,
+          pickRows: pickSourceRows,
+        ),
       );
       expect(s1, isA<SourceOk>());
       final ok1 = s1 as SourceOk;
@@ -467,7 +472,11 @@ void main() {
         'shape of you',
         nextToken: 'tok_p2',
         limit: 20,
-        ctx: SourceCallCtx(cancelled: () => false, recordSent: rec2.call),
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec2.call,
+          pickRows: pickSourceRows,
+        ),
       );
       final ok2 = s2 as SourceOk;
       expect(runner.calls.last.input, {
@@ -508,7 +517,11 @@ void main() {
         value: 'MPREb_123',
         valueTitle: 'Divide',
         limit: 20,
-        ctx: SourceCallCtx(cancelled: () => false, recordSent: rec3.call),
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec3.call,
+          pickRows: pickSourceRows,
+        ),
       );
       final okAlb = bAlb as SourceOk;
       expect(runner.calls.last.input, {'id': 'MPREb_123'});
@@ -546,7 +559,11 @@ void main() {
         value: encodeScriptCallHandleValue(script: 'genre', input: 'g_pop'),
         valueTitle: 'Pop',
         limit: 20,
-        ctx: SourceCallCtx(cancelled: () => false, recordSent: rec4.call),
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec4.call,
+          pickRows: pickSourceRows,
+        ),
       );
       final okGenre = bGenre as SourceOk;
       expect(runner.calls.last.input, {'input': 'g_pop'});
@@ -581,7 +598,11 @@ void main() {
         SourcePage.related,
         seedTrackId: seedTrackId,
         limit: 20,
-        ctx: SourceCallCtx(cancelled: () => false, recordSent: rec5.call),
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec5.call,
+          pickRows: pickSourceRows,
+        ),
       );
       final okRel = bRel as SourceOk;
       expect(runner.calls.last.input, {'id': 'trk_1'});
@@ -609,6 +630,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => false,
             recordSent: (_) async => false,
+            pickRows: pickSourceRows,
           ),
         );
         expect(ans, isA<SourceFailed>());
@@ -631,6 +653,7 @@ void main() {
             cancelled = true;
             return true;
           },
+          pickRows: pickSourceRows,
         ),
       );
       expect(ans, isA<SourceFailed>());
@@ -655,7 +678,11 @@ void main() {
         SourceTarget.install(idA),
         'rate',
         limit: 20,
-        ctx: SourceCallCtx(cancelled: () => false, recordSent: rec.call),
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec.call,
+          pickRows: pickSourceRows,
+        ),
       );
       expect(ans, isA<SourceFailed>());
       final failed = ans as SourceFailed;
@@ -702,7 +729,11 @@ void main() {
         SourceTarget.install(idA),
         'retry me',
         limit: 20,
-        ctx: SourceCallCtx(cancelled: () => false, recordSent: rec.call),
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec.call,
+          pickRows: pickSourceRows,
+        ),
       );
 
       await firstStarted.future;
@@ -749,7 +780,11 @@ void main() {
         SourceTarget.install(idA),
         'retry refused',
         limit: 20,
-        ctx: SourceCallCtx(cancelled: () => false, recordSent: rec.call),
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec.call,
+          pickRows: pickSourceRows,
+        ),
       );
 
       await firstStarted.future;
@@ -790,12 +825,58 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
+          pickRows: pickSourceRows,
         ),
       );
       final ok = ans as SourceOk;
       expect(ok.songs, hasLength(12));
       expect(ok.cut, 188);
       expect(await trackCount(), 12);
+    });
+
+    test('only the songs pickRows allows are stored', () async {
+      runner.answer(
+        idA,
+        'search',
+        RunOk(
+          jsonEncode({
+            'items': [
+              for (var i = 0; i < 5; i++)
+                {'id': 'trk_$i', 'title': 'Track $i', 'artist': 'Artist'},
+            ],
+          }),
+        ),
+      );
+      final ans = await makePort().search(
+        SourceTarget.install(idA),
+        'few',
+        limit: 4,
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: (_) async => true,
+          pickRows:
+              ({
+                required sourceName,
+                required info,
+                required songs,
+                required collections,
+                required tabs,
+                required dropped,
+                required hasNext,
+              }) {
+                expect(songs.map((s) => s.title), [
+                  for (var i = 0; i < 4; i++) 'Track $i',
+                ]);
+                expect(dropped, 1);
+                expect(hasNext, isFalse);
+                return (songs: 2, collections: 0, tabs: 0, cut: 3);
+              },
+        ),
+      );
+      final ok = ans as SourceOk;
+      expect(ok.songs.map((s) => s.title), ['Track 0', 'Track 1']);
+      expect(ok.cut, 3);
+      expect(await trackCount(), 2);
     });
 
     test('existing Library song with different snapshot stays unchanged and emits zero table notifications', () async {
@@ -844,6 +925,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
+          pickRows: pickSourceRows,
         ),
       );
       await pumpEventQueue();
@@ -886,6 +968,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
+          pickRows: pickSourceRows,
         ),
       );
       await pumpEventQueue();
@@ -925,6 +1008,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
+          pickRows: pickSourceRows,
         ),
       );
       expect(preLocked, isA<SourceRefused>());
@@ -951,6 +1035,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
+          pickRows: pickSourceRows,
         ),
       );
       await pumpEventQueue();
@@ -1011,6 +1096,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => false,
             recordSent: (_) async => true,
+            pickRows: pickSourceRows,
           ),
         );
         await pumpEventQueue();
@@ -1119,6 +1205,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => false,
             recordSent: (_) async => true,
+            pickRows: pickSourceRows,
           ),
         );
         expect(ans, isA<SourceRefused>());
@@ -1148,6 +1235,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
+          pickRows: pickSourceRows,
         ),
       );
       expect(localAns, isA<SourceRefused>());
@@ -1171,6 +1259,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
+          pickRows: pickSourceRows,
         ),
       );
       expect(wrongSrc, isA<SourceRefused>());
@@ -1197,6 +1286,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
+          pickRows: pickSourceRows,
         ),
       );
       expect(okAns, isA<SourceOk>());
@@ -1299,6 +1389,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => cancelled,
             recordSent: (_) async => true,
+            pickRows: pickSourceRows,
           ),
         );
         await runnerStarted.future;
@@ -1339,6 +1430,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => cancelledAfter,
           recordSent: (_) async => true,
+          pickRows: pickSourceRows,
         ),
       );
       expect(afterAns, isA<SourceFailed>());
@@ -1410,6 +1502,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => false,
             recordSent: (_) async => true,
+            pickRows: pickSourceRows,
           ),
         );
         expect(s, isA<SourceOk>());
@@ -1420,6 +1513,7 @@ void main() {
           ctx: SourceCallCtx(
             cancelled: () => false,
             recordSent: (_) async => true,
+            pickRows: pickSourceRows,
           ),
         );
         expect(h, isA<SourceOk>());
@@ -1475,6 +1569,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => false,
           recordSent: (_) async => true,
+          pickRows: pickSourceRows,
         ),
       );
       final ok = ans as SourceOk;
@@ -1522,7 +1617,11 @@ void main() {
         SourceTarget.install(idA),
         SourcePage.home,
         limit: 20,
-        ctx: SourceCallCtx(cancelled: () => false, recordSent: rec.call),
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec.call,
+          pickRows: pickSourceRows,
+        ),
       );
       final ok = ans as SourceOk;
       expect(ok.tabs.map((t) => t.title), ['Featured', 'Charts']);
@@ -1670,6 +1769,7 @@ void main() {
           cancelled: () => false,
           recordSent: rec.call,
           usage: TurnItemUsage(sourceRuns: 3, sourceRunsByInstall: {idA: 3}),
+          pickRows: pickSourceRows,
         ),
       );
 
@@ -1699,6 +1799,7 @@ void main() {
             sourceRuns: maxSourceRunsPerTurn - 1,
             sourceRunsByInstall: {idA: 3, idB: 4},
           ),
+          pickRows: pickSourceRows,
         ),
       );
 
@@ -1739,6 +1840,7 @@ void main() {
             sourceRuns: maxSourceRunsPerSource - 1,
             sourceRunsByInstall: {idA: maxSourceRunsPerSource - 1},
           ),
+          pickRows: pickSourceRows,
         ),
       );
 
@@ -1770,7 +1872,11 @@ void main() {
         SourceTarget.install(idA),
         SourcePage.home,
         limit: 20,
-        ctx: SourceCallCtx(cancelled: () => false, recordSent: rec.call),
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec.call,
+          pickRows: pickSourceRows,
+        ),
       );
 
       expect(ans, isA<SourceOk>());
@@ -1976,6 +2082,7 @@ void main() {
         ctx: SourceCallCtx(
           cancelled: () => cancelled,
           recordSent: (_) async => true,
+          pickRows: pickSourceRows,
         ),
       );
 

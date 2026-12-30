@@ -10,13 +10,26 @@ export 'source_info.dart';
 const int sourcePageDefault = 20;
 const int sourcePageMax = 50;
 
-/// Longest search query the source tools accept (Unicode code points after
-/// trimming).
-const int sourceQueryMaxRunes = 200;
-
 /// Default port-side deadline for a source call (< 30 s tool timeout so the
 /// port ends the call with a real outcome).
 const Duration sourcePortDeadline = Duration(seconds: 25);
+
+/// How many rows of each kind of one source page are kept, and how many cards
+/// were dropped in all.
+typedef SourceRowCounts = ({int songs, int collections, int tabs, int cut});
+
+/// Says how many rows of a source page fit one answer: the first of each list
+/// are kept. Songs carry no id yet (`trackId` is 0), so that only the kept
+/// ones are stored.
+typedef SourceRowPicker = SourceRowCounts Function({
+  required String sourceName,
+  required SourceDetailInfo? info,
+  required List<SourceSongRow> songs,
+  required List<SourceCollectionRow> collections,
+  required List<SourceTabRow> tabs,
+  required int dropped,
+  required bool hasNext,
+});
 
 /// Per-call runtime hooks passed into [SourcePort.search] and
 /// [SourcePort.browse].
@@ -24,6 +37,7 @@ class SourceCallCtx {
   const SourceCallCtx({
     required this.cancelled,
     required this.recordSent,
+    required this.pickRows,
     this.usage = TurnItemUsage.none,
     this.deadline = sourcePortDeadline,
     this.deadlineAt,
@@ -31,6 +45,7 @@ class SourceCallCtx {
 
   final bool Function() cancelled;
   final Future<bool> Function(ToolSent sent) recordSent;
+  final SourceRowPicker pickRows;
 
   /// Turn usage captured at tool entry so every start (home tabs, retries)
   /// checks the remaining per-turn and per-source allowance before recording.

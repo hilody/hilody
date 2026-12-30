@@ -135,45 +135,28 @@ extension _SourceCardMaterializer on SourcePortImpl {
     required SourceCallCtx ctx,
     required _SentTracker tracker,
   }) async {
-    // Pick rows with worst-case id and handle widths so only songs that fit in
-    // the 16 KiB tool result are inserted into the database.
-    final songPlaceholders = [
-      for (final c in songCards)
-        sourceSongRowText(
-          worstCaseTrackIdPlaceholder,
+    final allCollectionRows = [
+      for (final c in collectionCards)
+        SourceCollectionRow(
+          kind: c.kind.name,
+          value: c.id,
           title: c.title,
           artist: _cardArtist(c),
-          album: c.album?.name,
-          durationSec: c.duration?.inSeconds,
         ),
     ];
-    final collectionPlaceholders = [
-      for (var i = 0; i < collectionCards.length; i++)
-        sourceCollectionRowText(
-          'a$worstCaseHandleRowId.$i',
-          kind: collectionCards[i].kind.name,
-          title: collectionCards[i].title,
-          artist: _cardArtist(collectionCards[i]),
-        ),
-    ];
-    final tabPlaceholders = [
-      for (var i = 0; i < tabs.length; i++)
-        sourceNamedRefRowText('t$worstCaseHandleRowId.$i', tabs[i].title),
-    ];
-
-    final choice = budgetSourceRows(
+    // Ask before storing: only the songs the answer keeps go into the database.
+    final kept = ctx.pickRows(
       sourceName: info.name,
       info: detailInfo,
-      songRows: songPlaceholders,
-      collectionRows: collectionPlaceholders,
-      tabRows: tabPlaceholders,
-      initialCut: droppedByLimit,
-      nextHandle: nextToken == null ? null : 'n$worstCaseHandleRowId',
+      songs: [for (final c in songCards) _songRow(0, c)],
+      collections: allCollectionRows,
+      tabs: tabs,
+      dropped: droppedByLimit,
+      hasNext: nextToken != null,
     );
 
-    final keptSongs = songCards.sublist(0, choice.songCount);
-    final keptCollections = collectionCards.sublist(0, choice.collectionCount);
-    final keptTabs = tabs.sublist(0, choice.tabCount);
+    final keptSongs = songCards.sublist(0, kept.songs);
+    final keptTabs = tabs.sublist(0, kept.tabs);
 
     if (ctx.cancelled() || cancel.isCancelled || isTimedOut()) {
       return _abandoned(isTimedOut: isTimedOut, ctx: ctx, tracker: tracker);
@@ -206,38 +189,30 @@ extension _SourceCardMaterializer on SourcePortImpl {
       }
       songRows = [
         for (var i = 0; i < keptSongs.length; i++)
-          SourceSongRow(
-            trackId: ids[i].value,
-            title: keptSongs[i].title,
-            artist: _cardArtist(keptSongs[i]),
-            album: keptSongs[i].album?.name,
-            durationSec: keptSongs[i].duration?.inSeconds,
-          ),
+          _songRow(ids[i].value, keptSongs[i]),
       ];
     }
-
-    final collectionRows = [
-      for (final c in keptCollections)
-        SourceCollectionRow(
-          kind: c.kind.name,
-          value: c.id,
-          title: c.title,
-          artist: _cardArtist(c),
-        ),
-    ];
 
     return SourceOk(
       sourceName: info.name,
       songs: songRows,
-      collections: collectionRows,
+      collections: allCollectionRows.sublist(0, kept.collections),
       tabs: keptTabs,
       info: detailInfo,
-      cut: choice.cut,
+      cut: kept.cut,
       nextToken: nextToken,
       sent: tracker.finish(),
     );
   }
 }
+
+SourceSongRow _songRow(int trackId, OnlineCard card) => SourceSongRow(
+  trackId: trackId,
+  title: card.title,
+  artist: _cardArtist(card),
+  album: card.album?.name,
+  durationSec: card.duration?.inSeconds,
+);
 
 String? _cardArtist(OnlineCard card) {
   if (card.artist != null && card.artist!.isNotEmpty) return card.artist;
