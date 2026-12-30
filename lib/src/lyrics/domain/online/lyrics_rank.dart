@@ -18,10 +18,10 @@ int _byDelta(Duration? a, Duration? b) {
 /// Judges every candidate not in [rejected] (by id or text, [rejectedHashes])
 /// and orders them.
 ///
-/// Automatic order (the query has a title): good matches first, then
-/// synced < plain < instrumental < no body, then a candidate with a duration
-/// before one without, smaller difference, higher title similarity, and the
-/// given order for ties.
+/// Automatic order (the query has a title): good matches first, then a
+/// candidate with a duration before one without, then
+/// synced < plain < instrumental < no body, smaller difference, higher title
+/// similarity, and the given order for ties.
 ///
 /// Manual order (no title in the query): body rank, then the difference
 /// against the song's duration when known, then the given order; the picker

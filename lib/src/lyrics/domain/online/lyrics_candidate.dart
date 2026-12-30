@@ -77,6 +77,7 @@ class LyricsCandidate {
     required this.artist,
     this.album,
     this.duration,
+    this.artworkUrl,
     this.body,
   });
 
@@ -89,6 +90,9 @@ class LyricsCandidate {
   final String artist;
   final String? album;
   final Duration? duration;
+
+  /// Picture of the result, `https` only; only shown, never saved to the song.
+  final String? artworkUrl;
 
   /// Null when the search answered without lyrics (a two-step source).
   final LyricsBody? body;
@@ -106,6 +110,7 @@ class LyricsCandidate {
     artist: artist,
     album: album,
     duration: duration,
+    artworkUrl: artworkUrl,
     body: body,
   );
 }
