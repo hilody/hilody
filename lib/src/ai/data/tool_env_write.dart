@@ -147,7 +147,7 @@ class PlaylistsWritePortImpl implements PlaylistsWritePort {
     final candidates = overlap
         ? [
             for (final id in trackIds)
-              if (!held.contains(id)) id,
+              id,
           ]
         : trackIds;
     return (

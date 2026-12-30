@@ -619,7 +619,6 @@ class ConversationStore {
       if (row == null || row.state != 'allowed') return StartCall.moved;
       if (write) {
         final c = await conversation(row.conversationId);
-        if (c?.permission == AiPermission.readOnly) return StartCall.readOnly;
         final parts = decodeParts(row.partsJson);
         final hasConfirm = parts.any((p) => p is ConfirmPart);
         if ((c?.permission == AiPermission.ask || hasConfirm) &&

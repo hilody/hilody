@@ -16,7 +16,7 @@ import '../store_skill_providers.dart';
 final latestUserSkillProvider = FutureProvider.autoDispose
     .family<SkillPart?, (int conversationId, int? beforeSeq)>((ref, key) {
       final store = ref.watch(aiConversationStoreProvider);
-      final sub = store.changes.listen((_) => ref.invalidateSelf());
+      final sub = store.changes.listen((_) {});
       ref.onDispose(() => unawaited(sub.cancel()));
       return store.latestUserSkill(key.$1, beforeSeq: key.$2);
     }, retry: (_, _) => null);

@@ -51,7 +51,6 @@ ToolEnv buildToolEnv(Ref ref) {
   final lookup = ref.read(aiTrackLookupProvider);
   final aiFilter = ref.read(aiSourceFilterProvider);
   return ToolEnv(
-    aiFilter: aiFilter,
     library: LibraryPortImpl(
       trackSearch: ref.read(aiTrackSearchProvider),
       trackLookup: lookup,
@@ -69,12 +68,10 @@ ToolEnv buildToolEnv(Ref ref) {
       store: ref.read(historyStoreProvider),
       lookup: lookup,
       enabled: () async => ref.read(historyEnabledProvider),
-      aiFilter: aiFilter,
     ),
     playlists: PlaylistsPortImpl(
       store: ref.read(playlistStoreProvider),
       lookup: lookup,
-      aiFilter: aiFilter,
     ),
     playbackWrite: PlaybackWritePortImpl(
       playTracks: (visible, {required contextLabel, startIndex = 0}) {

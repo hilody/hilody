@@ -49,7 +49,7 @@ const Map<String, int> songRowIdColumn = {
   'get_track_info': 0,
   'get_now_playing': 0,
   'get_playlist_tracks': 1,
-  'get_queue': 1,
+  'get_queue': 0,
   'get_listening_stats': 1,
   // Its result has no rows, only a top-level `trackId`.
   'get_lyrics': 0,

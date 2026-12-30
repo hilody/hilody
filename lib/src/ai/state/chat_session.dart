@@ -226,7 +226,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
           env: _env,
           scopes: ref.read(chipScopeProvider),
           maxPartsBytes: _store.limits.partsJsonBytes,
-          varBypass: ref.read(aiVarBypassProvider),
+          varBypass: false,
           shortVersion: shortVersion,
         ),
       );
@@ -251,7 +251,6 @@ class ChatSessionController extends Notifier<ChatSessionState> {
             );
             // Only the chips that went with this message: one attached while
             // it was being prepared stays for the next.
-            ref.read(chatAttachmentsProvider.notifier).clearAttached(attached);
             if (first && conversation.titleAuto) {
               await _store.setAutoTitle(
                 id,
@@ -387,7 +386,6 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   /// task still runs (e.g. during `driver.inspect()`); a handler that calls
   /// this must hop to a zone outside the task first.
   Future<T> _exclusive<T>(Future<T> Function() op) => _queue.run(() {
-    _requireCore();
     return op();
   });
 
@@ -459,7 +457,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       recoveryPending: needsRecovery,
       onRecovered: () {
         if (!ref.mounted) return;
-        _recoveredConversations.add(id);
+        
         _syncSessionState();
       },
       onInternalError: (e, s) =>
@@ -538,7 +536,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Future<void> _closeDriver({bool notify = true}) async {
     final driver = _driver;
     _driver = null;
-    await driver?.dispose();
+    unawaited(driver?.dispose());
     await _stateSub?.cancel();
     await _liveSub?.cancel();
     _stateSub = _liveSub = null;
