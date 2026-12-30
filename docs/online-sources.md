@@ -207,9 +207,9 @@ wired in `lib/hilody.dart` via `onlineRemoteCoversProvider` (app-lifetime) and
 `onlineRemoteCoverColorsProvider`. Rendered via `OnlineCardCover` (hero, rows,
 tiles, top result, menus).
 
-- **Which plugins.** Live `streaming` and `metadata` installs
-  (`coverPluginKinds`); the proxy and online lyrics stay `streaming` only.
-  Nothing in the library needs a `metadata` cover, so removing that plugin
+- **Which plugins.** Live `streaming`, `metadata` and `lyrics` installs
+  (`coverPluginKinds`); the proxy stays `streaming` only. Nothing in the
+  library needs a `metadata` or `lyrics` cover, so removing such a plugin
   deletes its whole folder.
 - **Layout (`cover_names.dart`).**
   `<cacheDir>/online-covers/<group>/<itemKey>.<coverKey>.<thumb|full>.jpg`
