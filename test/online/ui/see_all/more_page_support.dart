@@ -17,6 +17,7 @@ import '../results_test_support.dart' show songs;
 String morePageLocation({
   String script = 'more',
   bool grid = false,
+  bool artists = false,
   String? ownArtist,
   ({OnlineCardKind kind, String name})? owner,
 }) => moreLocation(
@@ -26,6 +27,7 @@ String morePageLocation({
     input: 'tok',
     title: 'Top Songs',
     grid: grid,
+    artists: artists,
     ownArtist: ownArtist,
     owner: owner,
   ),

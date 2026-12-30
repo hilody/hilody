@@ -24,6 +24,10 @@ String resultKindTitle(AppLocalizations l10n, ResultKind kind) =>
 /// One line that starts at the heading's left edge and scrolls sideways when
 /// the chips do not fit (the gutter is its scroll padding, so on a phone the
 /// chips bleed to the screen edges). The chosen chip is brought into view.
+///
+/// With no [results] yet the same line waits for them: "Tất cả" chosen, every
+/// kind dimmed, none usable and none read out, so nothing under it moves when
+/// the answer arrives.
 class ResultsChips extends StatefulWidget {
   const ResultsChips({
     super.key,
@@ -34,8 +38,8 @@ class ResultsChips extends StatefulWidget {
     this.allKinds = false,
   });
 
-  /// The unfiltered answer the chips are read from.
-  final SearchResults results;
+  /// The unfiltered answer the chips are read from; null while it is awaited.
+  final SearchResults? results;
   final ResultChip? chip;
   final String sourceName;
   final ValueChanged<ResultChip?> onChip;
@@ -67,7 +71,11 @@ class _ResultsChipsState extends State<ResultsChips> {
   @override
   void didUpdateWidget(ResultsChips old) {
     super.didUpdateWidget(old);
-    if (old.chip != widget.chip) _reveal();
+    // Another search starts at the chosen chip, wherever the line was scrolled.
+    if (old.chip != widget.chip ||
+        (old.results != null && widget.results == null)) {
+      _reveal();
+    }
   }
 
   /// Centres the chosen chip by moving only this row, never an ancestor.
@@ -99,10 +107,12 @@ class _ResultsChipsState extends State<ResultsChips> {
       );
     }
 
-    final found = resultChips(widget.results);
+    final results = widget.results;
+    final waiting = results == null;
+    final found = waiting ? const <ResultChip>[] : resultChips(results);
     final chips = [
       chip(null, l10n.onlineFilterAll),
-      if (widget.allKinds)
+      if (widget.allKinds || waiting)
         for (final kind in ResultKind.values)
           chip(
             (kind: kind, input: null),
@@ -111,14 +121,11 @@ class _ResultsChipsState extends State<ResultsChips> {
           ),
       for (final c in found)
         if (c.kind == null)
-          chip(
-            c,
-            widget.results.filters.firstWhere((f) => f.input == c.input).title,
-          )
+          chip(c, results!.filters.firstWhere((f) => f.input == c.input).title)
         else if (!widget.allKinds)
           chip(c, resultKindTitle(l10n, c.kind!)),
     ];
-    return Padding(
+    final line = Padding(
       padding: const EdgeInsets.only(bottom: KSpace.x3),
       child: Semantics(
         container: true,
@@ -147,6 +154,14 @@ class _ResultsChipsState extends State<ResultsChips> {
             ),
           ),
         ),
+      ),
+    );
+    // Always wrapped, so the line keeps its state when the answer arrives.
+    return ExcludeSemantics(
+      excluding: waiting,
+      child: ExcludeFocus(
+        excluding: waiting,
+        child: IgnorePointer(ignoring: waiting, child: line),
       ),
     );
   }

@@ -1122,6 +1122,33 @@ void main() {
     await h.end();
   });
 
+  testWidgets('grey playlists are as bare and as big as the real card', (
+    tester,
+  ) async {
+    final late = Completer<RunOutcome>();
+    final (h, runner) = await _pump(tester, yt: _withPlaylist);
+    runner.on(audius, 'search', (_, _) => late.future);
+    h.search.albumCount = 0;
+    await h.type('song');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(KChip, 'Playlist'));
+    await tester.pump();
+    await tester.pump();
+    final grey = find.byType(KShelfSkeletonTile).first;
+    expect(
+      tester.widget<KShelfSkeletonTile>(grey).kind,
+      KShelfSkeletonKind.playlist,
+    );
+    final cell = tester.getSize(grey);
+    late.complete(_nothing);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(OnlineCardTile)), cell);
+    await h.end();
+  });
+
   testWidgets('↓ from the › of a shelf goes to its first card', (tester) async {
     final (h, _) = await _pump(tester, width: 1280);
     h.search.albumCount = 8;

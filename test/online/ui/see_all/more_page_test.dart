@@ -1,4 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hilody/src/online/domain/contract/script_call.dart';
+import 'package:hilody/src/online/state/paged/more_route.dart';
+import 'package:hilody/src/online/ui/see_all/section_opener.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
@@ -8,7 +12,8 @@ import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody/src/online/ui/states/paged_list_skeleton.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart' show InkWell;
+import 'package:material_ui/material_ui.dart'
+    show BuildContext, InkWell, MaterialApp, SizedBox;
 
 import '../../../../packages/hilody_ui/test/support/finders.dart'
     show byIconButton;
@@ -53,6 +58,53 @@ void main() {
       await openMore(tester, location: morePageLocation(grid: true));
       expect(find.byKey(PagedListSkeleton.tileKey), findsNWidgets(6));
       expect(find.byKey(PagedListSkeleton.rowKey), findsNothing);
+    });
+
+    testWidgets('a grid of artists waits as round tiles', (tester) async {
+      await openMore(
+        tester,
+        location: morePageLocation(grid: true, artists: true),
+      );
+      final grey = tester
+          .widgetList<KShelfSkeletonTile>(find.byType(KShelfSkeletonTile))
+          .map((t) => t.kind);
+      expect(grey, hasLength(6));
+      expect(grey.toSet(), {KShelfSkeletonKind.artist});
+    });
+
+    testWidgets('the `›` of an artist shelf asks for a round skeleton', (
+      tester,
+    ) async {
+      final opened = <MoreRoute?>[];
+      late BuildContext context;
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (c, _) {
+              context = c;
+              return const SizedBox();
+            },
+          ),
+        ],
+        errorBuilder: (_, s) {
+          opened.add(moreRouteOf(s.uri.queryParameters));
+          return const SizedBox();
+        },
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      sectionOpener(context, sourceId, (_) => throw StateError('no see all'))(
+        0,
+        const PageSection(
+          title: 'Artists',
+          layout: SectionLayout.shelf,
+          cards: [OnlineCard(kind: OnlineCardKind.artist, id: 'a', title: 'A')],
+          moreCall: ScriptCall(installId: sourceId, script: 'more', input: 't'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect((opened.last?.grid, opened.last?.artists), (true, true));
     });
 
     testWidgets('an empty answer says so and keeps the title', (tester) async {

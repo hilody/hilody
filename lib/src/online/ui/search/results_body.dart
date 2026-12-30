@@ -220,7 +220,9 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
           slivers: [
             if (placeState == null) ?widget.lead,
             if (heading) resultsHeadingSliver(context, widget.searchKey.query),
-            if (heading && seen != null && resultChips(seen).isNotEmpty)
+            if (heading &&
+                (unfiltered is SearchLoading ||
+                    seen != null && resultChips(seen).isNotEmpty))
               SliverToBoxAdapter(
                 child: ResultsChips(
                   results: seen,
@@ -248,9 +250,10 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
                 sourceName: widget.sourceName,
                 onRetry: _retry,
               ),
-              (kind: null, input: _) => ownFilterSlivers(
+              (kind: null, :final input) => ownFilterSlivers(
                 context,
                 view,
+                kind: _declaredKind(seen, input),
                 searchKey: widget.searchKey,
                 sourceName: widget.sourceName,
                 onPlay: _play,
@@ -276,6 +279,14 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
         ),
       ),
     );
+  }
+
+  /// The kind the source's filter [input] declares, or null.
+  ResultKind? _declaredKind(SearchResults? seen, String? input) {
+    for (final f in seen?.filters ?? const <PageFilter>[]) {
+      if (f.input == input && f.kind != null) return resultKindOf(f.kind!);
+    }
+    return null;
   }
 
   /// What the Search screen says instead of the results page's words, or

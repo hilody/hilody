@@ -340,7 +340,11 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
     required this.itemBuilder,
     required this.onRefresh,
     required this.onLoadMore,
+    this.artists = false,
   });
+
+  /// The cards are artists: the first load waits as round ones.
+  final bool artists;
 
   final CloudKind kind;
   final CloudAccountView account;
@@ -361,7 +365,14 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
         state.error?.kind == SourceErrorKind.rateLimited;
     final Widget child;
     if (state.loading && state.items.isEmpty) {
-      child = const PagedListSkeleton(grid: true);
+      child = PagedListSkeleton(
+        grid: true,
+        kind: artists
+            ? KShelfSkeletonKind.artist
+            : filledCards
+            ? KShelfSkeletonKind.album
+            : KShelfSkeletonKind.playlist,
+      );
     } else if (state.items.isEmpty && !state.hasMore) {
       if (state.offline) {
         child = CloudOfflineView(onRetry: () => unawaited(onRefresh()));

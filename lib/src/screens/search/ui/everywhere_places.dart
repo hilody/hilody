@@ -42,6 +42,7 @@ class EverywherePlaces extends ConsumerWidget {
     required this.clouds,
     required this.onRetry,
     this.scope,
+    this.single = false,
     this.announceFailure = false,
   });
 
@@ -54,6 +55,9 @@ class EverywherePlaces extends ConsumerWidget {
   /// The choice of the places asked, at the start of the line of "Có kết quả".
   final Widget? scope;
 
+  /// Only one place is searched: no "Có kết quả", its line always shows.
+  final bool single;
+
   /// A screen reader is told of a failed line as it appears; false where the
   /// owner announces the failures itself.
   final bool announceFailure;
@@ -61,7 +65,7 @@ class EverywherePlaces extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final only = ref.watch(searchOnlyResultsProvider);
+    final only = !single && ref.watch(searchOnlyResultsProvider);
     final theme = Theme.of(context);
     final listed = [
       for (final p in places)
@@ -75,52 +79,55 @@ class EverywherePlaces extends ConsumerWidget {
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: gutter),
-          // The check goes under the scope when one line cannot hold both.
-          child: Wrap(
-            alignment: scope == null
-                ? WrapAlignment.end
-                : WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: KSpace.x2,
-            children: [
-              ?scope,
-              SourceStatusLine(
-                child: MergeSemantics(
-                  child: Semantics(
-                    checked: only,
-                    child: KPressable(
-                      radius: KRadius.sm,
-                      onTap: () => setSearchOnlyResults(ref, !only),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: KLayout.minTarget,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: KSpace.x2,
+        if (!single)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: gutter),
+            // The check goes under the scope when one line cannot hold both.
+            child: Wrap(
+              alignment: scope == null
+                  ? WrapAlignment.end
+                  : WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: KSpace.x2,
+              children: [
+                ?scope,
+                SourceStatusLine(
+                  child: MergeSemantics(
+                    child: Semantics(
+                      checked: only,
+                      child: KPressable(
+                        radius: KRadius.sm,
+                        onTap: () => setSearchOnlyResults(ref, !only),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: KLayout.minTarget,
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: KSpace.x3,
-                            children: [
-                              Flexible(child: Text(l10n.searchOnlyResults)),
-                              KCheckMark(
-                                state: only ? KCheckState.on : KCheckState.off,
-                                size: 22,
-                              ),
-                            ],
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KSpace.x2,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: KSpace.x3,
+                              children: [
+                                Flexible(child: Text(l10n.searchOnlyResults)),
+                                KCheckMark(
+                                  state: only
+                                      ? KCheckState.on
+                                      : KCheckState.off,
+                                  size: 22,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
         if (!only && listed.isNotEmpty)
           Padding(
             padding: EdgeInsets.fromLTRB(gutter, KSpace.x2, gutter, KSpace.x3),

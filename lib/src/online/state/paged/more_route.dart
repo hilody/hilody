@@ -16,6 +16,7 @@ final class MoreRoute {
     required this.input,
     required this.title,
     this.grid = false,
+    this.artists = false,
     this.ownArtist,
     this.owner,
   });
@@ -27,6 +28,9 @@ final class MoreRoute {
 
   /// The section showed cards as a grid: the skeleton is a grid too.
   final bool grid;
+
+  /// The cards of that grid were artists: the skeleton is round.
+  final bool artists;
 
   /// Id of the artist whose page opened this one, or null.
   final String? ownArtist;
@@ -41,7 +45,7 @@ final class MoreRoute {
     'sc': script.key,
     'in': input,
     't': title,
-    if (grid) 'g': '1',
+    if (grid) 'g': artists ? 'a' : '1',
     'ar': ?ownArtist,
     if (owner case final o?) ...{'ok': o.kind.name, 'on': o.name},
   };
@@ -53,11 +57,12 @@ final class MoreRoute {
       other.input == input &&
       other.title == title &&
       other.grid == grid &&
+      other.artists == artists &&
       other.ownArtist == ownArtist;
 
   @override
   int get hashCode =>
-      Object.hash(MoreRoute, script, input, title, grid, ownArtist);
+      Object.hash(MoreRoute, script, input, title, grid, artists, ownArtist);
 }
 
 /// The route [query] names, or null when it is malformed: the page then
@@ -78,14 +83,15 @@ MoreRoute? moreRouteOf(Map<String, String> query) {
     return null;
   }
   final g = query['g'];
-  if (g != null && g != '1') return null;
+  if (g != null && g != '1' && g != 'a') return null;
   final ar = query['ar'];
   if (ar != null && idProblem(ar) != null) return null;
   return MoreRoute(
     script: DeclaredScript(sc),
     input: input,
     title: title,
-    grid: g == '1',
+    grid: g != null,
+    artists: g == 'a',
     ownArtist: ar,
     owner: _ownerOf(query['ok'], query['on']),
   );

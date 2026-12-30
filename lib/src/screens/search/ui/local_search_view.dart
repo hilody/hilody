@@ -495,14 +495,8 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         controller: _scroll,
         onSearchScreen: true,
         lead: _sourceLine(searchKey, source.name, unfiltered!),
-        failedBody: ref.watch(searchOnlyResultsProvider)
-            ? KEmpty(
-                announce: true,
-                icon: KIcons.search,
-                title: l10n.searchEverywhereNothing,
-                message: l10n.searchEverywhereHidden,
-              )
-            : const SizedBox.shrink(),
+        // Its line above says it already.
+        failedBody: const SizedBox.shrink(),
       );
     } else if (remoteName != null &&
         text.isNotEmpty &&
@@ -636,15 +630,20 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                                   child: askAll,
                                 ),
                               ?results?.chips(context, onKind: _choose),
+                              // Also while the first answer is awaited, so
+                              // the results do not drop when it arrives.
                               if (source != null &&
-                                  unfiltered is online.SearchResults)
+                                  (unfiltered is online.SearchResults ||
+                                      unfiltered is online.SearchLoading))
                                 Container(
                                   alignment: AlignmentDirectional.centerStart,
                                   padding: const EdgeInsets.only(
                                     top: KSpace.x2,
                                   ),
                                   child: ResultsChips(
-                                    results: unfiltered,
+                                    results: unfiltered is online.SearchResults
+                                        ? unfiltered
+                                        : null,
                                     chip: _chip,
                                     sourceName: source.name,
                                     onChip: _chooseChip,
@@ -670,8 +669,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     );
   }
 
-  /// "Có kết quả" and the line of the source when it failed, as for every
-  /// place.
+  /// The line of the source when it failed, as for every place.
   Widget _sourceLine(SearchKey key, String name, online.OnlineSearchView view) {
     final failed = view is online.SearchFailed ? view : null;
     return EverywherePlaces(
@@ -686,6 +684,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       ],
       names: {key.installId: name},
       clouds: const {},
+      single: true,
       announceFailure: true,
       onRetry: (_) =>
           ref.read(onlineSourceSearchProvider(key).notifier).retry(),

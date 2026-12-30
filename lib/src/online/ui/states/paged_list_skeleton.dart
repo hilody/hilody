@@ -9,12 +9,21 @@ import '../../../library/ui/collections/album_tile.dart'
 
 /// What a more page draws while its first page loads, under the header: a
 /// bar line and eight rows, or six grey tiles when the section showed cards
-/// as a grid ([grid]). No spinner. A screen reader hears one "Đang tải".
+/// as a grid ([grid]), of the card they stand for ([kind]). No spinner. A
+/// screen reader hears one "Đang tải".
 /// A whole body (it scrolls, so pull-to-refresh still works).
 class PagedListSkeleton extends StatelessWidget {
-  const PagedListSkeleton({super.key, required this.grid});
+  const PagedListSkeleton({
+    super.key,
+    required this.grid,
+    this.kind = KShelfSkeletonKind.playlist,
+  });
 
   final bool grid;
+
+  /// The card of the grid; one that is not known waits without a frame.
+  /// Ignored without [grid].
+  final KShelfSkeletonKind kind;
 
   static const int rows = 8;
   static const int tiles = 6;
@@ -64,7 +73,6 @@ class PagedListSkeleton extends StatelessWidget {
 
   /// The grid of the real page (same columns), with grey tiles.
   List<Widget> _gridSlivers(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return [
       SliverPadding(
         padding: const EdgeInsets.only(top: KSpace.x2),
@@ -74,29 +82,10 @@ class PagedListSkeleton extends StatelessWidget {
           spacing: albumCardSpacing,
           footerExtent: KGridCard.footerExtent(
             MediaQuery.textScalerOf(context),
+            filled: kind == KShelfSkeletonKind.album,
           ),
           padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
-          itemBuilder: (_, _) => Column(
-            key: tileKey,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh,
-                    borderRadius: KMediaCard.coverRadius,
-                  ),
-                ),
-              ),
-              const KGap(KSpace.x2),
-              KSkeletonLine(
-                fontSize: 14,
-                widthFactor: 0.8,
-                color: scheme.surfaceContainerHighest,
-              ),
-            ],
-          ),
+          itemBuilder: (_, _) => KShelfSkeletonTile(key: tileKey, kind: kind),
         ),
       ),
     ];

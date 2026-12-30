@@ -16,6 +16,9 @@ enum KShelfSkeletonKind {
 
   /// Round photo, centred title and one more line, no frame.
   artist,
+
+  /// Rounded square cover, title and one more line, no frame.
+  playlist,
 }
 
 /// Placeholder tile of a [KShelf] row that is read for the first time: the
@@ -26,6 +29,11 @@ class KShelfSkeletonTile extends StatelessWidget {
   const KShelfSkeletonTile({super.key, this.kind = KShelfSkeletonKind.song});
 
   final KShelfSkeletonKind kind;
+
+  // The cover corners of the playlist cards.
+  static const BorderRadius _playlistRadius = BorderRadius.all(
+    Radius.circular(14),
+  );
 
   // Same text boxes as the filled / plain [KGridCard].
   static const double _filledTitle = 14;
@@ -41,15 +49,17 @@ class KShelfSkeletonTile extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
+          final artist = kind == KShelfSkeletonKind.artist;
+          final framed = !artist && kind != KShelfSkeletonKind.playlist;
           // As its card, whose lines are whole dp.
           final height =
               width +
               KGridCard.footerExtent(
                 MediaQuery.textScalerOf(context),
-                filled: kind != KShelfSkeletonKind.artist,
+                filled: framed,
                 detail: kind == KShelfSkeletonKind.song,
               );
-          if (kind == KShelfSkeletonKind.artist) {
+          if (!framed) {
             return SizedBox(
               height: height,
               child: Column(
@@ -60,16 +70,24 @@ class KShelfSkeletonTile extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
                         color: cover,
-                        shape: const CircleBorder(),
+                        shape: artist
+                            ? const CircleBorder()
+                            : const RoundedRectangleBorder(
+                                borderRadius: _playlistRadius,
+                              ),
                       ),
                     ),
                   ),
                   const SizedBox(height: KSpace.x2),
-                  const Align(
-                    child: KSkeletonLine(fontSize: 14, widthFactor: 0.7),
+                  KSkeletonLine(
+                    fontSize: 14,
+                    widthFactor: 0.7,
+                    centered: artist,
                   ),
-                  const Align(
-                    child: KSkeletonLine(fontSize: 12, widthFactor: 0.45),
+                  KSkeletonLine(
+                    fontSize: 12,
+                    widthFactor: 0.45,
+                    centered: artist,
                   ),
                 ],
               ),

@@ -228,6 +228,7 @@ class _KeptLibraryTabState extends ConsumerState<_KeptLibraryTab>
       account: account,
       state: state,
       filledCards: false,
+      artists: true,
       emptyIcon: KIcons.artists,
       emptyMessage: emptyMessage,
       itemBuilder: (_, artist) =>

@@ -110,7 +110,10 @@ void main() {
         cloudSearchUnlockedOverride(ValueNotifier(true)),
         ...cloudSearchOverrides(
           withRegistry: false,
-          accounts: () => Stream.value([cloudAccount('Nhà tôi')]),
+          accounts: () => Stream.value([
+            cloudAccount('Ổ mạng', 'webdav'),
+            cloudAccount('Nhà tôi'),
+          ]),
           adapter: (_) => FakeCloudBrowse(),
         ),
       ],
@@ -118,17 +121,21 @@ void main() {
     await h.type('song');
     await _open(h, 'Tất cả');
     expect(find.text('Thư viện, nguồn nhạc và đám mây'), findsOneWidget);
+    double top(String name) => tester.getTopLeft(_row(name)).dy;
     Finder pinned(String name) => find.descendant(
       of: _row(name),
       matching: find.byIcon(KIcons.pinFilled),
     );
     expect(pinned('Audius'), findsOneWidget);
     expect(pinned('YouTube'), findsNothing);
+    // YouTube is tried first; the pin still puts Audius on top.
+    expect(top('Audius'), lessThan(top('YouTube')));
     expect(_row('Nhà tôi'), findsNothing);
     await tester.tap(find.widgetWithText(KChip, 'Đám mây'));
     await tester.pumpAndSettle();
     expect(_row('YouTube'), findsNothing);
     expect(pinned('Nhà tôi'), findsOneWidget);
+    expect(top('Nhà tôi'), lessThan(top('Ổ mạng')));
     expect(
       find.descendant(of: _row('Nhà tôi'), matching: find.text('Subsonic')),
       findsOneWidget,

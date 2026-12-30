@@ -10,7 +10,8 @@ import 'package:hilody/src/online/state/search/online_search_controller.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/state/search/page_merge.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
-import 'package:hilody/src/online/ui/states/shelf_skeleton_row.dart';
+import 'package:hilody/src/online/ui/source/tab_play_bar.dart';
+import 'package:hilody/src/online/ui/states/results_skeleton.dart';
 import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:hilody/src/online/ui/results/results_chips.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,6 +57,17 @@ SearchResults _defaultView({List<PageFilter> filters = _filters}) =>
       ),
     );
 
+/// Only songs so far, with a filter for albums and one for artists.
+SearchResults _songsOnlyView() => firstResults(
+  OnlinePage(
+    filters: const [
+      PageFilter(title: 'Al', input: 'al', kind: OnlineCardKind.album),
+      PageFilter(title: 'Ar', input: 'ar', kind: OnlineCardKind.artist),
+    ],
+    sections: [PageSection(layout: SectionLayout.list, cards: songs(3))],
+  ),
+);
+
 OnlineCard _playlist(String id, String title) =>
     OnlineCard(kind: OnlineCardKind.playlist, id: id, title: title);
 
@@ -85,6 +97,22 @@ SearchResults _ownView() => _defaultView(
     PageFilter(title: 'Radio', input: 'radio'),
   ],
 );
+
+/// Both bars of the first grey tile sit under the middle of its photo.
+void _expectCentredBars(WidgetTester tester) {
+  final tile = find.byType(KShelfSkeletonTile).first;
+  final bars = find.descendant(
+    of: find.descendant(of: tile, matching: find.byType(KSkeletonLine)),
+    matching: find.byType(DecoratedBox),
+  );
+  expect(bars, findsNWidgets(2));
+  for (var i = 0; i < 2; i++) {
+    expect(
+      tester.getCenter(bars.at(i)).dx,
+      moreOrLessEquals(tester.getCenter(tile).dx, epsilon: 0.5),
+    );
+  }
+}
 
 SearchResults _gridView() => firstResults(
   OnlinePage(
@@ -273,14 +301,33 @@ void main() {
     // At once, with the filter still loading under it.
     expect(page.fakes['playlists']!.state, isA<SearchLoading>());
     expect(find.text("Today's Top Hits"), findsOneWidget);
-    expect(find.byType(ShelfSkeletonRow), findsOneWidget);
+    expect(find.byType(KShelfSkeletonTile), findsNWidgets(3));
+    // A playlist card has no fill, so neither has its grey one: the cover is
+    // as wide as the tile and the text starts where it does.
+    final greyTile = find.byType(KShelfSkeletonTile).last;
+    final greyCover = tester.getRect(
+      find.descendant(of: greyTile, matching: find.byType(DecoratedBox)).first,
+    );
+    expect(greyCover.width, tester.getSize(greyTile).width);
+    final greyBar = find.descendant(
+      of: find.descendant(of: greyTile, matching: find.byType(KSkeletonLine)),
+      matching: find.byType(DecoratedBox),
+    );
+    expect(tester.getTopLeft(greyBar.first).dx, greyCover.left);
+    // The seen card and the last grey one, which is on the next row.
+    final seen = tester.getRect(find.byType(OnlineCardTile));
+    final below = tester.getRect(find.byType(KShelfSkeletonTile).last);
+    expect(below.top, greaterThan(seen.bottom));
     page.fakes['playlists']!.emit(
       firstResults(
         OnlinePage(
           sections: [
             PageSection(
               layout: SectionLayout.list,
-              cards: [_playlist('new', 'Mint'), playlistCard],
+              cards: [
+                for (final id in ['a', 'b', 'c']) _playlist(id, 'Mint $id'),
+                playlistCard,
+              ],
             ),
           ],
         ),
@@ -288,11 +335,96 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ShelfSkeletonRow), findsNothing);
+    expect(find.byType(KShelfSkeletonTile), findsNothing);
     final titles = tester
         .widgetList<OnlineCardTile>(find.byType(OnlineCardTile))
         .map((t) => t.card.title);
-    expect(titles, ["Today's Top Hits", 'Mint']);
+    expect(titles, ["Today's Top Hits", 'Mint a', 'Mint b', 'Mint c']);
+    // No card changes height or moves when the grey ones leave.
+    expect(tester.getRect(find.byType(OnlineCardTile).first), seen);
+    expect(tester.getRect(find.byType(OnlineCardTile).last), below);
+  });
+
+  for (final (chip, kind) in [
+    ('Nghệ sĩ', KShelfSkeletonKind.artist),
+    ('Album', KShelfSkeletonKind.album),
+  ]) {
+    testWidgets('$chip with nothing seen waits as a grid of its own cards', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _open(tester, _songsOnlyView());
+      await _tap(tester, chip);
+      final grey = tester
+          .widgetList<KShelfSkeletonTile>(find.byType(KShelfSkeletonTile))
+          .map((t) => t.kind);
+      expect(grey, isNotEmpty);
+      expect(grey.toSet(), {kind});
+      if (kind == KShelfSkeletonKind.artist) _expectCentredBars(tester);
+      expect(find.byType(ResultsSkeleton), findsNothing);
+      expect(find.bySemanticsLabel('Đang tải'), findsOneWidget);
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('the songs chip with nothing seen keeps the play bar room', (
+    tester,
+  ) async {
+    final page = await _open(
+      tester,
+      firstResults(
+        const OnlinePage(
+          filters: [
+            PageFilter(title: 'So', input: 'so', kind: OnlineCardKind.track),
+          ],
+          sections: [
+            PageSection(layout: SectionLayout.shelf, cards: [albumCard]),
+          ],
+        ),
+      ),
+    );
+    await _tap(tester, 'Bài hát');
+    final bar = tester.widget<TabPlayBar>(find.byType(TabPlayBar));
+    expect((bar.count, bar.onPlay, bar.onShuffle), (0, null, null));
+    final waiting = tester.getTopLeft(find.byType(KMediaCardSkeletonList)).dy;
+    page.fakes['so']!.emit(
+      firstResults(
+        OnlinePage(
+          sections: [PageSection(layout: SectionLayout.list, cards: songs(3))],
+        ),
+        oneKind: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(OnlineCardRow).first).dy, waiting);
+  });
+
+  testWidgets('a source filter that declares its kind waits in that shape', (
+    tester,
+  ) async {
+    // The first filter of a kind takes the app's chip; the second stays.
+    await _open(
+      tester,
+      _defaultView(
+        filters: const [
+          PageFilter(title: 'So', input: 'so', kind: OnlineCardKind.track),
+          PageFilter(title: 'Videos', input: 'v', kind: OnlineCardKind.track),
+          PageFilter(title: 'Al', input: 'al', kind: OnlineCardKind.album),
+          PageFilter(title: 'EPs', input: 'ep', kind: OnlineCardKind.album),
+        ],
+      ),
+    );
+    await _tap(tester, 'Videos');
+    expect(find.byType(KMediaCardSkeletonList), findsOneWidget);
+    expect(find.byType(KShelfSkeletonTile), findsNothing);
+    expect(find.byType(ResultsSkeleton), findsNothing);
+    expect(find.byType(TabPlayBar), findsNothing);
+    await _tap(tester, 'EPs');
+    final grey = tester
+        .widgetList<KShelfSkeletonTile>(find.byType(KShelfSkeletonTile))
+        .map((t) => t.kind);
+    expect(grey.toSet(), {KShelfSkeletonKind.album});
+    expect(find.byType(ResultsSkeleton), findsNothing);
   });
 
   testWidgets('back on Tất cả nothing changed and nothing runs again', (
@@ -764,6 +896,27 @@ void main() {
     expect(ids, ['top', 's0', 's1', 's2', 's3', 's4']);
   });
 
+  testWidgets('another query starts at Tất cả after the line was scrolled', (
+    tester,
+  ) async {
+    final h = await pumpOnline(
+      tester,
+      location: resultsLocation,
+      overrides: resultsOverrides(FakePlay()),
+    );
+    (h.container.read(
+      onlineSourceSearchProvider(searchKey).notifier,
+    ) as FakeSearch).emit(_ownView());
+    await tester.pumpAndSettle();
+    final start = tester.getTopLeft(_chip('Tất cả')).dx;
+    await tester.drag(_chip('Playlist'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(_chip('Tất cả')).dx, lessThan(start));
+    unawaited(h.router.replace(OnlineLocations.results(sourceId, 'dua lipa')));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(_chip('Tất cả')).dx, start);
+  });
+
   testWidgets('another query starts on Tất cả', (tester) async {
     final semantics = tester.ensureSemantics();
     // No shared fake: every query gets its own loading controller.
@@ -785,13 +938,16 @@ void main() {
     _expectChip(tester, 'Radio', on: true);
     unawaited(h.router.replace(OnlineLocations.results(sourceId, 'dua lipa')));
     await tester.pumpAndSettle();
-    expect(find.byType(ResultsChips), findsNothing);
+    // Only the waiting line: nothing of the old search's chips.
+    expect(_chip('Radio'), findsNothing);
+    final waiting = tester.getRect(find.byType(ResultsChips));
     (h.container.read(
       onlineSourceSearchProvider((installId: sourceId, query: 'dua lipa'))
           .notifier,
     ) as FakeSearch).emit(_ownView());
     await tester.pumpAndSettle();
     _expectChip(tester, 'Tất cả', on: true);
+    expect(tester.getRect(find.byType(ResultsChips)), waiting);
     semantics.dispose();
   });
 

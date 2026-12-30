@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/online/state/results/search_place_setting.dart';
 import 'package:hilody/src/online/ui/detail/detail_page.dart';
 import 'package:hilody/src/online/ui/results/ask_row.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
@@ -105,6 +104,42 @@ void main() {
     expect(find.text('Shivers 0'), findsNothing);
     await h.end();
   });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+      'the chips hold their line during the first wait, text x$scale',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final held = Completer<RunOutcome>();
+        final (h, runner) = await pumpSourceSearch(tester);
+        runner.on(youtube, 'search', (_, _) => held.future);
+        await h.type('song');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pump();
+        await tester.pump();
+
+        final all = find.widgetWithText(KChip, 'Tất cả');
+        expect(_chip(tester, 'Tất cả').selected, isTrue);
+        expect(_chip(tester, 'Album').enabled, isFalse);
+        expect(find.bySemanticsLabel('Album'), findsNothing);
+        final album = find.widgetWithText(KChip, 'Album');
+        expect(album.hitTestable(), findsNothing);
+        final chips = tester.getRect(all);
+        final results = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+
+        held.complete(sourceAnswer());
+        await tester.pumpAndSettle();
+        expect(tester.getRect(all), chips);
+        expect(tester.getTopLeft(find.byType(CustomScrollView)).dy, results);
+        expect(_chip(tester, 'Album').enabled, isTrue);
+        expect(album.hitTestable(), findsOneWidget);
+        semantics.dispose();
+        await h.end();
+      },
+    );
+  }
 
   testWidgets('offline and nothing found point back to the places', (
     tester,
@@ -213,49 +248,38 @@ void main() {
         ?.findAncestorWidgetOfExactType<OnlineCardRow>()
         ?.card
         .title;
-    await key(LogicalKeyboardKey.arrowDown); // "Có kết quả"
-    expect(row(), isNull);
     await key(LogicalKeyboardKey.arrowDown);
     expect(row(), 'Shivers 0');
     await key(LogicalKeyboardKey.arrowDown);
     expect(row(), 'Shivers 1');
     await key(LogicalKeyboardKey.arrowUp);
     await key(LogicalKeyboardKey.arrowUp);
-    await key(LogicalKeyboardKey.arrowUp);
     expect(h.fieldFocus.hasFocus, isTrue);
     await h.end();
   });
 
-  testWidgets('"Có kết quả" swaps the line of a failed source for one message, '
-      'and is the choice of every place', (tester) async {
+  testWidgets('a failed source keeps its line, without "Có kết quả" and '
+      'whatever every place chose', (tester) async {
+    final settings = await storedPlace('plugin:$youtube');
+    await settings.write('search.onlyResults', true);
     final (h, runner) = await pumpSourceSearch(
       tester,
+      settings: settings,
       answer: const RunScriptError(RunErrorKind.server, 'm'),
     );
     await h.type('shivers');
     await _enter(h);
-    const hidden = 'Có nguồn gặp lỗi. Bỏ chọn “Có kết quả” để xem.';
     expect(find.text('Không trả lời'), findsOneWidget);
-    expect(byIconButton('Thử lại YouTube'), findsOneWidget);
-    expect(find.text(hidden), findsNothing);
+    expect(find.text('Có kết quả'), findsNothing);
     expect(find.text('Đã ghim'), findsNothing);
-
-    await tester.tap(find.text('Có kết quả'));
-    await tester.pumpAndSettle();
-    expect(find.text('Không trả lời'), findsNothing);
-    expect(find.text('Không có kết quả nào.'), findsOneWidget);
-    expect(find.text(hidden), findsOneWidget);
-    expect(h.container.read(searchOnlyResultsProvider), isTrue);
     expect(runner.calls, hasLength(1));
 
-    await tester.tap(find.text('Có kết quả'));
-    await tester.pumpAndSettle();
     runner.answer(youtube, 'search', sourceAnswer());
     await tester.tap(byIconButton('Thử lại YouTube'));
     await tester.pumpAndSettle();
     expect(find.text('Không trả lời'), findsNothing);
     expect(find.text('Shivers 0'), findsOneWidget);
-    expect(find.text('Có kết quả'), findsOneWidget);
+    expect(find.text('Có kết quả'), findsNothing);
     expect(runner.calls, hasLength(2));
     await h.end();
   });
