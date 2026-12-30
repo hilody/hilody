@@ -75,6 +75,11 @@ class TurnItemUsage {
   final Map<String, int> sourceRunsByInstall;
   final Set<String> rateLimitedInstalls;
 
+  /// The runs on a named source, which the per-turn source cap counts.
+  /// [sourceRuns] also holds the outside reads that named no source.
+  int get namedSourceRuns =>
+      sourceRunsByInstall.values.fold(0, (a, b) => a + b);
+
   /// Whether [count] more items can be added within the turn's limit.
   bool canAdd(int count) => added + count <= maxAddedItemsPerTurn;
 
@@ -87,7 +92,7 @@ class TurnItemUsage {
   /// Whether [count] more runs on [installId] stay within both the per-turn
   /// and per-source caps.
   bool canRunSource(String installId, {int count = 1}) =>
-      sourceRuns + count <= maxSourceRunsPerTurn &&
+      namedSourceRuns + count <= maxSourceRunsPerTurn &&
       runsForSource(installId) + count <= maxSourceRunsPerSource;
 
   /// Whether [installId] hit a rate limit or pause earlier in this turn.

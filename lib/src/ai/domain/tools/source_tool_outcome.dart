@@ -8,7 +8,7 @@ ToolOutcome? _checkTurnCap(TurnItemUsage usage, SourceInfo info) {
     );
   }
   if (!usage.canRunSource(info.id)) {
-    final reason = usage.sourceRuns >= maxSourceRunsPerTurn
+    final reason = usage.namedSourceRuns >= maxSourceRunsPerTurn
         ? 'source call limit ($maxSourceRunsPerTurn) reached for this turn'
         : 'per-source call limit ($maxSourceRunsPerSource) reached for this '
               'turn';

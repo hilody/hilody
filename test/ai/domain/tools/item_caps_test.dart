@@ -41,6 +41,27 @@ void main() {
       expect(usage.canRunSource('src.other'), isFalse);
     });
 
+    test('outside reads that name no source leave the source cap alone', () {
+      final usage = TurnItemUsage.fromParts([
+        for (var i = 0; i < maxSourceRunsPerTurn; i++)
+          SentPart(callId: 'w$i', state: SentState.started),
+      ]);
+      // What flattening the turn keeps of them.
+      final folded = SourceUsagePart(
+        sourceRuns: usage.sourceRuns,
+        runsByInstall: usage.sourceRunsByInstall,
+      );
+      for (final u in [
+        usage,
+        TurnItemUsage.fromParts([folded]),
+      ]) {
+        expect(u.sourceRuns, maxSourceRunsPerTurn);
+        expect(u.namedSourceRuns, 0);
+        expect(u.canRunSource('src.yt'), isTrue);
+      }
+      expect(turnReadSources([folded]), isTrue);
+    });
+
     test('empty SentPart(nothing) does not consume source budget', () {
       final usage = TurnItemUsage.fromParts([
         for (var i = 0; i < 10; i++)

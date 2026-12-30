@@ -279,6 +279,23 @@ void main() {
       expect(sources.searchCalls, hasLength(1));
     });
 
+    test(
+      'a refusal names the per-source cap when unnamed reads fill the turn',
+      () async {
+        final refused = await tool('search_source').run(
+          {'query': 'pop', 'source': 'src.yt'},
+          fakeEnv(
+            sources: FakeSources(list: const [_yt]),
+            usage: const TurnItemUsage(
+              sourceRuns: maxSourceRunsPerTurn + maxSourceRunsPerSource,
+              sourceRunsByInstall: {'src.yt': maxSourceRunsPerSource},
+            ),
+          ),
+        );
+        expect(refused.text, contains('per-source call limit'));
+      },
+    );
+
     test('rate-limited source is refused for the rest of the turn without calling port', () async {
       final sources = FakeSources(list: const [_yt, _nct]);
       const usage = TurnItemUsage(
