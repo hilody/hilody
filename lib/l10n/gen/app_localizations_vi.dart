@@ -15158,6 +15158,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineSourcesPin => 'Ghim lên đầu';
 
   @override
+  String get onlineSourcesMenuPin => 'Ghim';
+
+  @override
   String get onlineSourcesUnpin => 'Bỏ ghim';
 
   @override

@@ -100,7 +100,7 @@ KMenuRow pinMenuRow(
   required VoidCallback onTap,
 }) => KMenuRow(
   icon: pinned ? KIcons.pinOff : KIcons.pin,
-  title: pinned ? l10n.onlineSourcesUnpin : l10n.onlineSourcesPin,
+  title: pinned ? l10n.onlineSourcesUnpin : l10n.onlineSourcesMenuPin,
   onTap: onTap,
 );
 

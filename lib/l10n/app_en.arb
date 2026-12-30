@@ -12651,6 +12651,7 @@
     }
   },
   "onlineSourcesPin": "Pin to top",
+  "onlineSourcesMenuPin": "Pin",
   "onlineSourcesUnpin": "Unpin",
   "onlineSourcesLockedHint": "Needs Hilody Pro",
   "onlineSourcesViewOnly": "view only",

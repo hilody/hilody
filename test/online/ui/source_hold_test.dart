@@ -226,7 +226,7 @@ void main() {
       expect(find.text('Mở trang web'), findsOneWidget);
       expect(find.text('youtube.com'), findsOneWidget);
       expect(find.text('Cài đặt'), findsOneWidget);
-      expect(find.text('Ghim lên đầu'), findsOneWidget);
+      expect(find.text('Ghim'), findsOneWidget);
       expect(env.current, _audius.id);
       expect(env.results, isEmpty);
     });
@@ -249,7 +249,7 @@ void main() {
       await _sheet(tester, _Web(), unlocked: false);
       await _hold(tester, _row('YouTube'));
       expect(find.text('Cài đặt'), findsOneWidget);
-      expect(find.text('Ghim lên đầu'), findsNothing);
+      expect(find.text('Ghim'), findsNothing);
     });
 
     testWidgets('pin keeps the sheet open and moves the row up', (
@@ -257,7 +257,7 @@ void main() {
     ) async {
       final env = await _sheet(tester, _Web());
       await _hold(tester, _row('Radio Browser'));
-      await tester.tap(find.text('Ghim lên đầu'));
+      await tester.tap(find.text('Ghim'));
       await tester.pumpAndSettle();
       expect(env.results, isEmpty);
       expect(rowOrder(tester, ['YouTube', 'Radio Browser']), [
@@ -348,7 +348,7 @@ void main() {
       await _hold(tester, subsonic);
       expect(find.byType(MenuHeaderView), findsOneWidget);
       expect(find.text('Cài đặt'), findsNothing);
-      await tester.tap(find.text('Ghim lên đầu'));
+      await tester.tap(find.text('Ghim'));
       await tester.pumpAndSettle();
       expect((prefsOf(env)! as Map)['pins'], ['cloud:subsonic']);
       expect(env.results, isEmpty);

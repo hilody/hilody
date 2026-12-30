@@ -22840,6 +22840,12 @@ abstract class AppLocalizations {
   /// **'Pin to top'**
   String get onlineSourcesPin;
 
+  /// No description provided for @onlineSourcesMenuPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get onlineSourcesMenuPin;
+
   /// No description provided for @onlineSourcesUnpin.
   ///
   /// In en, this message translates to:

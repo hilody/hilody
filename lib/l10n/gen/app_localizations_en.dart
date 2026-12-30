@@ -16444,6 +16444,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineSourcesPin => 'Pin to top';
 
   @override
+  String get onlineSourcesMenuPin => 'Pin';
+
+  @override
   String get onlineSourcesUnpin => 'Unpin';
 
   @override

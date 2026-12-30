@@ -12136,6 +12136,7 @@
     }
   },
   "onlineSourcesPin": "Ghim lên đầu",
+  "onlineSourcesMenuPin": "Ghim",
   "onlineSourcesUnpin": "Bỏ ghim",
   "onlineSourcesLockedHint": "Cần Hilody Pro",
   "onlineSourcesViewOnly": "chỉ xem",
