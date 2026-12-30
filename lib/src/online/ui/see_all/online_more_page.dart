@@ -127,7 +127,10 @@ class _LoadedState extends ConsumerState<_Loaded> {
             sourceName: widget.sourceName,
             listKey: listKey,
             page: _page,
-            skeleton: PagedListSkeleton(grid: route.grid),
+            skeleton: PagedListSkeleton(
+              grid: route.grid,
+              artists: route.artists,
+            ),
             emptyMessage: AppLocalizations.of(context).onlineDetailEmpty,
             onPlay: (card) => _playAt(indexOfCard(_queue, card)),
             onPlayAll: () => _playAt(null),

@@ -38,6 +38,7 @@ SectionOpen sectionOpener(
           input: call.input,
           title: title.trim(),
           grid: isCardGrid(drawn.cards),
+          artists: drawn.cards.every((c) => c.kind == OnlineCardKind.artist),
           ownArtist: ownArtist,
           owner: owner,
         ),

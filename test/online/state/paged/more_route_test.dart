@@ -9,6 +9,7 @@ MoreRoute _route({
   String input = 'tok',
   String title = 'Top Songs',
   bool grid = false,
+  bool artists = false,
   String? ownArtist,
   ({OnlineCardKind kind, String name})? owner,
 }) => MoreRoute(
@@ -16,6 +17,7 @@ MoreRoute _route({
   input: input,
   title: title,
   grid: grid,
+  artists: artists,
   ownArtist: ownArtist,
   owner: owner,
 );
@@ -28,6 +30,11 @@ void main() {
   group('round trip', () {
     test('keeps every field', () {
       final r = _route(grid: true, ownArtist: 'UC1');
+      expect(moreRouteOf(_viaUri(r)), r);
+    });
+
+    test('keeps a grid of artists', () {
+      final r = _route(grid: true, artists: true);
       expect(moreRouteOf(_viaUri(r)), r);
     });
 
