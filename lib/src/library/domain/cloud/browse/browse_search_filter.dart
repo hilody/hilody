@@ -54,14 +54,20 @@ FolderSearchHits filterListedFolderEntries({
 }
 
 /// The matches among the entries listed in the session, then those of the
-/// Library that are not [listed].
+/// Library that are not [listed]. An entry listed before its tags were read
+/// gives way to its [library] row.
 List<BrowsedFile> withLibraryHits(
   List<BrowsedFile> listed,
   List<BrowsedFile> library,
 ) {
   final locators = {for (final file in listed) file.item.locator};
+  final read = {
+    for (final file in library)
+      if (file.hasReadTags) file.item.locator: file,
+  };
   return [
-    ...listed,
+    for (final file in listed)
+      file.hasReadTags ? file : read[file.item.locator] ?? file,
     for (final file in library)
       if (!locators.contains(file.item.locator)) file,
   ];

@@ -1340,6 +1340,34 @@ void main() {
       expect(emptyHits.files, isEmpty);
     });
   });
+
+  test('a file listed before its tags were read shows its Library row, one '
+      'listed with its tags stays', () {
+    BrowsedFile file(String locator, String title, {String? artist}) =>
+        BrowsedFile(
+          item: CloudSongItem(
+            accountUid: 'f',
+            locator: locator,
+            relPath: locator,
+          ),
+          title: title,
+          artist: artist,
+          hasReadTags: artist != null,
+        );
+    final hits = withLibraryHits(
+      [file('Moon.mp3', 'Moon'), file('b.mp3', 'Moon b', artist: 'New')],
+      [
+        file('c.mp3', 'Moon c', artist: 'C'),
+        file('b.mp3', 'Moon b', artist: 'Old'),
+        file('Moon.mp3', 'Moon', artist: 'Fixture'),
+      ],
+    );
+    expect(hits.map((f) => (f.item.locator, f.artist)), [
+      ('Moon.mp3', 'Fixture'),
+      ('b.mp3', 'New'),
+      ('c.mp3', 'C'),
+    ]);
+  });
 }
 
 class _CoverFakeTimer implements Timer {
