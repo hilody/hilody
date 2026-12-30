@@ -17,6 +17,7 @@ import '../cloud/cloud_kinds.dart';
 import '../cloud/page/cloud_page.dart';
 import '../genre/online_genres_button.dart';
 import '../sheet/online_sources_sheet.dart';
+import '../sheet/source_hold.dart';
 import '../source/source_page.dart';
 import '../source/source_page_states.dart';
 import 'no_source_page.dart';
@@ -178,6 +179,7 @@ class _CurrentSource extends ConsumerWidget {
         OnlineSourcesButton(
           installId: id,
           sourceName: current.name,
+          hold: sourceHold(context, ref, current),
           onPressed: onSources,
           focusNode: sourcesFocus,
         ),

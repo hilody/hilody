@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/hilody.dart' show onlineWebPageOverride;
 import 'package:hilody/src/ai/ui/chat_host.dart';
 import 'package:hilody/src/online/data/link/link_pattern_match.dart';
 import 'package:hilody/src/online/data/run/online_browse_client.dart';
@@ -18,6 +19,7 @@ import 'package:hilody/src/online/state/link/link_pattern_provider.dart';
 import 'package:hilody/src/online/state/link/link_targets_provider.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/online/ui/sheet/source_hold.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
@@ -200,6 +202,54 @@ void _test(String name, Future<void> Function(WidgetTester) body) =>
     });
 
 void main() {
+  _test('a minimised page comes back for its own plugin only', (tester) async {
+    final rig = await _Rig.pump(tester);
+    await rig.open(_album);
+    await rig.minimise();
+
+    expect(rig.host.showExisting('another'), isFalse);
+    await _settle(tester);
+    expect(_page, findsNothing);
+
+    expect(rig.host.showExisting(sourceId), isTrue);
+    await _settle(tester);
+    expect(_page, findsOneWidget);
+    expect(rig.web.views, hasLength(1));
+  });
+
+  _test('a held source opens its page, then brings that one back', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester, overrides: [onlineWebPageOverride]);
+    void hold(String url) {
+      final context = tester.element(
+        find
+            .descendant(
+              of: find.byType(WebPageHost),
+              matching: find.byType(Scaffold),
+            )
+            .first,
+      );
+      ProviderScope.containerOf(context).read(onlineWebPageProvider)!(
+        context,
+        installId: sourceId,
+        url: Uri.parse(url),
+      );
+    }
+
+    hold(_album);
+    await _settle(tester);
+    rig.view.create();
+    await _settle(tester);
+    await rig.commit(_album);
+    await rig.minimise();
+
+    hold(_home);
+    await _settle(tester);
+    expect(_page, findsOneWidget);
+    expect(rig.web.views, hasLength(1));
+  });
+
   _test('progress and title do not rebuild the shell', (tester) async {
     final rig = await _Rig.pump(tester);
     await rig.open();

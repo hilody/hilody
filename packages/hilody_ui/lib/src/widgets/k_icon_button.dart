@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +19,15 @@ enum KIconButtonShape {
   /// sleep timer); [KIconButton.padding] is ignored.
   circle,
 }
+
+/// The pointers a hold is for, where a mouse opens menus with its right button.
+const Set<PointerDeviceKind> kHoldDevices = {
+  PointerDeviceKind.touch,
+  PointerDeviceKind.stylus,
+  PointerDeviceKind.invertedStylus,
+  // Voice Access and other tools send touches without a kind.
+  PointerDeviceKind.unknown,
+};
 
 /// Light icon button: the icon plus its [padding], no disc and no 48 dp box
 /// (width = icon + horizontal padding, height = icon + vertical padding).
@@ -41,6 +51,7 @@ class KIconButton extends StatefulWidget {
     this.semanticLabel,
     required this.onPressed,
     this.onLongPress,
+    this.touchHoldOnly = false,
     this.customSemanticsActions,
     this.selected,
     this.selectedIcon,
@@ -101,6 +112,10 @@ class KIconButton extends StatefulWidget {
   /// Null disables the button.
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
+
+  /// [onLongPress] is for [kHoldDevices] only: a mouse button held and let go
+  /// is still a press.
+  final bool touchHoldOnly;
 
   /// Extra actions on the button's semantics node (a screen reader's actions
   /// menu), for what a sighted user does with a hold or a right click.
@@ -205,6 +220,15 @@ class _KIconButtonState extends State<KIconButton>
           widget.onLongPress!();
         };
 
+  Widget _withTouchHold(Widget target) => widget.touchHoldOnly
+      ? GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          supportedDevices: kHoldDevices,
+          onLongPress: _enabled ? _longPress : null,
+          child: target,
+        )
+      : target;
+
   void _tap() {
     Feedback.forTap(context);
     widget.onPressed?.call();
@@ -259,33 +283,35 @@ class _KIconButtonState extends State<KIconButton>
             onTapUp: _enabled ? (_) => _release() : null,
             onTapCancel: _enabled ? _release : null,
             onTap: _enabled ? _tap : null,
-            onLongPress: _enabled ? _longPress : null,
-            child: _TargetRing(
-              color: widget.ringOnTarget && _ring ? scheme.primary : null,
-              enabled: widget.ringOnTarget,
-              child: Padding(
-                padding: widget.shape == KIconButtonShape.circle
-                    ? EdgeInsets.zero
-                    : widget.padding,
-                child: _withBadge(
-                  scheme,
-                  KIconButtonFace(
-                    circle: widget.shape == KIconButtonShape.circle,
-                    fill: scheme.onSurface.withValues(
-                      alpha: 0.10 * _pulse.value,
+            onLongPress: _enabled && !widget.touchHoldOnly ? _longPress : null,
+            child: _withTouchHold(
+              _TargetRing(
+                color: widget.ringOnTarget && _ring ? scheme.primary : null,
+                enabled: widget.ringOnTarget,
+                child: Padding(
+                  padding: widget.shape == KIconButtonShape.circle
+                      ? EdgeInsets.zero
+                      : widget.padding,
+                  child: _withBadge(
+                    scheme,
+                    KIconButtonFace(
+                      circle: widget.shape == KIconButtonShape.circle,
+                      fill: scheme.onSurface.withValues(
+                        alpha: 0.10 * _pulse.value,
+                      ),
+                      key: KIconButton.ringKey,
+                      icon: widget.selected == true
+                          ? widget.selectedIcon ?? widget.icon
+                          : widget.icon,
+                      size: widget.size,
+                      color: color,
+                      ring: _ring && !widget.ringOnTarget
+                          ? (widget.busy ? scheme.onSurface : scheme.primary)
+                          : null,
+                      busy: widget.busy,
+                      busyShape: busyShapeDiameter(widget.size, widget.padding),
+                      child: widget.child,
                     ),
-                    key: KIconButton.ringKey,
-                    icon: widget.selected == true
-                        ? widget.selectedIcon ?? widget.icon
-                        : widget.icon,
-                    size: widget.size,
-                    color: color,
-                    ring: _ring && !widget.ringOnTarget
-                        ? (widget.busy ? scheme.onSurface : scheme.primary)
-                        : null,
-                    busy: widget.busy,
-                    busyShape: busyShapeDiameter(widget.size, widget.padding),
-                    child: widget.child,
                   ),
                 ),
               ),

@@ -15,14 +15,18 @@ import '../cloud/cloud_kinds.dart';
 import '../states/online_clock.dart';
 import '../states/online_plugin_links.dart';
 import 'sheet_result.dart';
+import 'source_hold.dart';
 
 /// What a tap in the sources sheet does. [context] is below the sheet's own
 /// `ScaffoldMessenger`, so a toast shows inside the sheet, above the scrim.
 class SheetActions {
-  SheetActions(this.context, this.ref);
+  SheetActions(this.context, this.ref, {required this.opener});
 
   final BuildContext context;
   final WidgetRef ref;
+
+  /// The page under the sheet.
+  final BuildContext opener;
 
   /// The sheet is leaving (an action, Back, Esc or the scrim): a tap that
   /// still arrives does nothing, so nothing below the sheet is popped.
@@ -73,6 +77,13 @@ class SheetActions {
 
   void openPluginPage(String id) =>
       _navigate(pluginPageLocation(id, section: pluginPageConfigSection));
+
+  void openWeb(String id, Uri url) {
+    final open = ref.read(onlineWebPageProvider);
+    if (_closing || open == null) return;
+    _close(SourcesSheetResult.navigated);
+    if (opener.mounted) open(opener, installId: id, url: url);
+  }
 
   void openStore() => _navigate(onlineStreamingStoreLocation);
 

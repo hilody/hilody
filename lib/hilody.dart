@@ -58,6 +58,7 @@ import 'src/online/state/online_cover_providers.dart';
 import 'src/online/state/online_playback_providers.dart';
 import 'src/online/ui/cloud/cloud_routes.dart';
 import 'src/online/ui/menus/online_song_entry_impl.dart';
+import 'src/online/ui/sheet/source_hold.dart';
 import 'src/platform/data/app_paths_factory.dart';
 import 'src/platform/data/edge_to_edge.dart';
 import 'src/platform/data/file_device_id.dart';
@@ -96,6 +97,7 @@ import 'src/plugins/state/skins/installed_skin_seek_source.dart';
 import 'src/plugins/state/source_lyrics_port_provider.dart';
 import 'src/router/state/router_provider.dart';
 import 'src/router/ui/hilody_app.dart';
+import 'src/screens/plugins/web/web_page_host.dart';
 import 'src/screens/screens_extension.dart';
 import 'src/screens/settings/state/appearance_settings.dart';
 import 'src/screens/settings/ui/library/artist_split_page.dart';
@@ -495,6 +497,17 @@ final tagSplitPageOverride = tagSplitPageProvider.overrideWithValue(
   ),
 );
 
+/// A held source opens its web page: the plugin's own page comes back when it
+/// is still there.
+final onlineWebPageOverride = onlineWebPageProvider.overrideWithValue((
+  context, {
+  required installId,
+  required url,
+}) {
+  final host = WebPageHost.of(context);
+  if (!host.showExisting(installId)) unawaited(host.open(installId, url));
+});
+
 /// Colours of plugin covers come from the online module, which computes and
 /// stores them. Read when colours are asked for; app-lifetime.
 final remoteCoverColorsOverride = remoteCoverColorsSourceProvider.overrideWith(
@@ -637,6 +650,7 @@ Widget buildHilodyRoot({
       remoteCoverColorsOverride,
       pluginTrackRebuilderOverride,
       tagSplitPageOverride,
+      onlineWebPageOverride,
       installedSkinSeekStylesOverride,
       ...overrides,
     ],

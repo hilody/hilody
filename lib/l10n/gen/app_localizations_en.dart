@@ -16428,7 +16428,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get onlineSourcesWeb => 'Open website';
+
+  @override
+  String onlineSourcesWebOf(String name) {
+    return 'Open the website of $name';
+  }
+
+  @override
+  String onlineSourcesSwitchAccount(String kind) {
+    return 'Switch $kind account';
+  }
+
+  @override
   String get onlineSourcesPin => 'Pin to top';
+
+  @override
+  String get onlineSourcesMenuPin => 'Pin';
 
   @override
   String get onlineSourcesUnpin => 'Unpin';

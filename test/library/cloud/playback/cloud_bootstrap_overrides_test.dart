@@ -24,6 +24,7 @@ import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/online/data/edits/plugin_track_rebuilder.dart';
+import 'package:hilody/src/online/ui/sheet/source_hold.dart';
 import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/shell/ui/playback_notice_listener.dart'
@@ -139,6 +140,7 @@ void main() {
         expect(capturedRef.read(cloudAccountResolverProvider), isNotNull);
         expect(capturedRef.read(openCloudAccountProvider), isNotNull);
         expect(capturedRef.read(openCloudAccountReAddProvider), isNotNull);
+        expect(capturedRef.read(onlineWebPageProvider), isNotNull);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.runAsync(pumpEventQueue);

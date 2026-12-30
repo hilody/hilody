@@ -238,12 +238,13 @@ void main() {
       current: _audius,
     );
     await _openSheet(tester);
-    await tester.tap(byIconButton('Cài đặt YouTube'));
+    // The source in use: the phone layout has ⚙ on no other ready row.
+    await tester.tap(byIconButton('Cài đặt Audius'));
     await tester.pumpAndSettle();
     expect(find.byType(SourcesSheetHeader), findsNothing);
     expect(
       h.locationWithQuery,
-      '/settings/plugins/p/${_youtube.id}?section=config',
+      '/settings/plugins/p/${_audius.id}?section=config',
     );
   });
 

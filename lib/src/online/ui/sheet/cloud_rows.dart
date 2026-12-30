@@ -7,6 +7,7 @@ import '../../../extension/state/extension_providers.dart';
 import '../../../extension/state/extension_registry.dart';
 import '../../../foundation/text/text_fold.dart';
 import '../../../library/state/cloud/cloud_accounts_providers.dart';
+import '../../../library/ui/menus/menu_model.dart';
 import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../domain/source/source_prefs.dart';
 import '../../state/source/cloud_kind_setting.dart';
@@ -14,6 +15,7 @@ import '../../state/source/online_source_prefs_provider.dart';
 import '../cloud/accounts/unsupported_accounts.dart';
 import '../cloud/cloud_kinds.dart';
 import '../cloud/cloud_routes.dart';
+import 'source_hold.dart';
 
 /// A service that is announced but not built yet: a dim "Coming soon" row,
 /// with a Pro label until Pro is unlocked.
@@ -158,28 +160,40 @@ class CloudRows extends ConsumerWidget {
         : count > 0
         ? l10n.cloudAccountCount(count)
         : kind.entry.hint(context);
-    return SelectionRow(
-      key: ValueKey('cloud-kind-${kind.name}'),
-      enabled: true,
-      selected: selected,
-      leading: Icon(kind.icon),
-      title: Text(
-        kind.title(context),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+    void pin() => onPin(cloudPinId(kind.name));
+    return HoldMenuRow(
+      header: MenuHeader(
+        image: MenuImage.tile,
+        title: kind.title(context),
+        subtitle: subtitle,
+        tileIcon: kind.icon,
       ),
-      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-      onTap: () => onPickKind(kind),
-      actions: [
-        if (pinned != null)
-          SelectionRowAction(
-            icon: KIcons.pin,
-            selectedIcon: KIcons.pinFilled,
-            toggled: pinned,
-            tooltip: pinned ? l10n.onlineSourcesUnpin : l10n.onlineSourcesPin,
-            onPressed: () => onPin(cloudPinId(kind.name)),
-          ),
-      ],
+      items: [if (pinned != null) pinMenuRow(l10n, pinned: pinned, onTap: pin)],
+      builder: (onLongPress, actions) => SelectionRow(
+        key: ValueKey('cloud-kind-${kind.name}'),
+        onLongPress: onLongPress,
+        customSemanticsActions: actions,
+        enabled: true,
+        selected: selected,
+        leading: Icon(kind.icon),
+        title: Text(
+          kind.title(context),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+        onTap: () => onPickKind(kind),
+        actions: [
+          if (pinned != null)
+            SelectionRowAction(
+              icon: KIcons.pin,
+              selectedIcon: KIcons.pinFilled,
+              toggled: pinned,
+              tooltip: pinned ? l10n.onlineSourcesUnpin : l10n.onlineSourcesPin,
+              onPressed: pin,
+            ),
+        ],
+      ),
     );
   }
 
