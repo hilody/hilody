@@ -172,7 +172,7 @@ class CardDraft {
   /// part and stored error.
   final ({AiMessageState state, String text, bool limit})? terminal;
 
-  /// Whether [call] belongs to the `onlineSources` group (terminal inserts get
+  /// Whether [call]'s tool reads outside data (terminal inserts get
   /// an explicit empty [SentPart]).
   final bool isSource;
 }

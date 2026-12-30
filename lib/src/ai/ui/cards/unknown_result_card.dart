@@ -72,7 +72,7 @@ class UnknownResultCard extends ConsumerWidget {
     final phrase = isSourceReadTool(asked.tool)
         ? sourceToolUnknownPhrase(l10n, call, sent)
         : actionPhrase(l10n, asked);
-    final showSent = sent != null && asked.tool != 'list_sources';
+    final showSent = sent != null && isSourceReadTool(asked.tool);
     return KActionCard(
       icon: KIcons.help,
       emphasis: KActionCardEmphasis.caution,
