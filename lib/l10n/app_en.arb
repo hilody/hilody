@@ -12633,6 +12633,23 @@
       }
     }
   },
+  "onlineSourcesWeb": "Open website",
+  "onlineSourcesWebOf": "Open the website of {name}",
+  "@onlineSourcesWebOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesSwitchAccount": "Switch {kind} account",
+  "@onlineSourcesSwitchAccount": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
   "onlineSourcesPin": "Pin to top",
   "onlineSourcesUnpin": "Unpin",
   "onlineSourcesLockedHint": "Needs Hilody Pro",

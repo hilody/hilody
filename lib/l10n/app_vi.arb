@@ -12118,6 +12118,23 @@
       }
     }
   },
+  "onlineSourcesWeb": "Mở trang web",
+  "onlineSourcesWebOf": "Mở trang web của {name}",
+  "@onlineSourcesWebOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesSwitchAccount": "Đổi tài khoản {kind}",
+  "@onlineSourcesSwitchAccount": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
   "onlineSourcesPin": "Ghim lên đầu",
   "onlineSourcesUnpin": "Bỏ ghim",
   "onlineSourcesLockedHint": "Cần Hilody Pro",

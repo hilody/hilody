@@ -10,10 +10,14 @@ class SourceEntry {
     this.capabilities,
     this.broken = false,
     this.playsMusic = true,
+    this.webPage,
   });
 
   final String installId;
   final String name;
+
+  /// The manifest's `metadata.webPage`.
+  final Uri? webPage;
 
   /// False for a view-only source, which takes no Free slot.
   final bool playsMusic;
@@ -36,10 +40,14 @@ class SourceRowData {
     required this.isCurrent,
     required this.broken,
     this.playsMusic = true,
+    this.webPage,
   });
 
   final String installId;
   final String name;
+
+  /// The manifest's `metadata.webPage`.
+  final Uri? webPage;
   final OnlineCapabilities? capabilities;
   final bool locked;
   final bool pinned;
@@ -144,6 +152,7 @@ OnlineSourcesView buildSourceList({
           isCurrent: id == currentId,
           broken: entryOf[id]!.broken || missing.contains(id),
           playsMusic: entryOf[id]!.playsMusic,
+          webPage: entryOf[id]!.webPage,
         ),
     ],
   );

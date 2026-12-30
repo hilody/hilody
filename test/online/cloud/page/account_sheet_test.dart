@@ -132,6 +132,36 @@ Future<({ProviderContainer container, List<String> pushed})> _pump(
 }
 
 void main() {
+  testWidgets('holding the cloud icon opens the account sheet', (tester) async {
+    await _pump(tester, accounts: [_account('a1', 'Gonic', 'http://g.local')]);
+    final icon = find.byWidgetPredicate(
+      (w) => w is KIconButton && w.onLongPress != null,
+    );
+    expect(
+      [
+        for (final a
+            in tester.widget<KIconButton>(icon).customSemanticsActions!.keys)
+          a.label,
+      ],
+      ['Đổi tài khoản Subsonic'],
+    );
+    await tester.longPress(icon);
+    await tester.pumpAndSettle();
+    expect(find.text('Tài khoản Subsonic'), findsOneWidget);
+  });
+
+  testWidgets('with no account the cloud icon has no hold', (tester) async {
+    await _pump(tester, accounts: const []);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is KIconButton &&
+            (w.onLongPress != null || w.customSemanticsActions != null),
+      ),
+      findsNothing,
+    );
+  });
+
   final fiveAccounts = [
     _account('a1', 'Navidrome Home', 'http://192.168.1.10:4533'),
     _account('a2', 'Gonic', 'http://192.168.1.11:4747'),

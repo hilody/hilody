@@ -200,6 +200,19 @@ void _test(String name, Future<void> Function(WidgetTester) body) =>
     });
 
 void main() {
+  testWidgets('a minimised page comes back for its own plugin only', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester);
+    await rig.open(_album);
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    expect(rig.host.showExisting('another'), isFalse);
+    expect(rig.host.showExisting(sourceId), isTrue);
+    await _settle(tester);
+    expect(rig.web.views, hasLength(1));
+  });
+
   _test('progress and title do not rebuild the shell', (tester) async {
     final rig = await _Rig.pump(tester);
     await rig.open();

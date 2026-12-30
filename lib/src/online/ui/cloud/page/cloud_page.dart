@@ -220,8 +220,23 @@ class _CloudPageState extends ConsumerState<CloudPage> {
             ? ref.read(cloudSyncProvider).status(viewed.uid)
             : const CloudSyncStatus(SyncPhase.idle));
 
+    void openAccounts() => unawaited(
+      showCloudAccountSheet(
+        context,
+        ref,
+        kind: kind,
+        anchor: _accountButtonKey,
+        kindAccounts: kindAccounts,
+        viewedUid: viewed.uid,
+      ),
+    );
     final page = CloudPageHeader(
       kind: kind,
+      hold: (
+        label: AppLocalizations.of(context)
+            .onlineSourcesSwitchAccount(kind.shortTitle(context)),
+        run: openAccounts,
+      ),
       onSources: widget.onSources,
       sourcesFocus: widget.sourcesFocus,
       child: CloudLockGate(
@@ -236,16 +251,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
               accountButtonKey: _accountButtonKey,
               enabled: !offline,
               onChanged: _onQueryChanged,
-              onOpenAccounts: () => unawaited(
-                showCloudAccountSheet(
-                  context,
-                  ref,
-                  kind: kind,
-                  anchor: _accountButtonKey,
-                  kindAccounts: kindAccounts,
-                  viewedUid: viewed.uid,
-                ),
-              ),
+              onOpenAccounts: openAccounts,
             ),
             Expanded(
               child: _body(

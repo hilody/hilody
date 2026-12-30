@@ -22816,6 +22816,24 @@ abstract class AppLocalizations {
   /// **'{name} settings'**
   String onlineSourcesSettings(String name);
 
+  /// No description provided for @onlineSourcesWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Open website'**
+  String get onlineSourcesWeb;
+
+  /// No description provided for @onlineSourcesWebOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the website of {name}'**
+  String onlineSourcesWebOf(String name);
+
+  /// No description provided for @onlineSourcesSwitchAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch {kind} account'**
+  String onlineSourcesSwitchAccount(String kind);
+
   /// No description provided for @onlineSourcesPin.
   ///
   /// In en, this message translates to:
