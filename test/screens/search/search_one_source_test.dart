@@ -125,7 +125,7 @@ void main() {
         expect(_chip(tester, 'Album').enabled, isFalse);
         expect(find.bySemanticsLabel('Album'), findsNothing);
         final album = find.widgetWithText(KChip, 'Album');
-      expect(album.hitTestable(), findsNothing);
+        expect(album.hitTestable(), findsNothing);
         final chips = tester.getRect(all);
         final results = tester.getTopLeft(find.byType(CustomScrollView)).dy;
 

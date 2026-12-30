@@ -264,6 +264,7 @@ void main() {
     (KShelfSkeletonKind.song, true, true),
     (KShelfSkeletonKind.album, true, false),
     (KShelfSkeletonKind.artist, false, false),
+    (KShelfSkeletonKind.playlist, false, false),
   ]) {
     testWidgets('a ${kind.name} placeholder is as high as its card', (
       tester,
