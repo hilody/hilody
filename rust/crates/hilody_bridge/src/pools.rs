@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 
 use rayon::{ThreadPool, ThreadPoolBuilder};
 
-use crate::os;
+use crate::{guard::payload_text, os};
 
 /// Thread counts and stack size in one place.
 pub mod config {
@@ -53,12 +53,16 @@ fn builder(name: &'static str, threads: usize, low_priority: bool) -> ThreadPool
         // A panic in a `spawn`ed job would otherwise abort the process.
         // Jobs that return results go through `guarded`; this is the net.
         .panic_handler(move |payload| {
-            let message = payload
-                .downcast_ref::<&str>()
-                .map(|s| (*s).to_string())
-                .or_else(|| payload.downcast_ref::<String>().cloned())
-                .unwrap_or_else(|| "panic without message".to_string());
-            eprintln!("hilody {name} pool: job panicked: {message}");
+            let message = payload_text(payload.as_ref());
+            log::warn!("hilody {name} pool: job panicked: {message}");
+            #[cfg(not(target_os = "android"))]
+            {
+                use std::io::Write;
+                let _ = writeln!(
+                    std::io::stderr(),
+                    "hilody {name} pool: job panicked: {message}"
+                );
+            }
         });
     if low_priority {
         builder.start_handler(|_| os::lower_current_thread_priority())
@@ -162,6 +166,26 @@ mod tests {
             Some(true)
         );
         assert_eq!(depth, 64);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn pool_survives_a_panic_when_stderr_writes_fail() {
+        // A second panic in Rayon's handler aborts the process. Isolate it
+        // and bypass the test harness's output capture so writes really fail.
+        let test = "pools::tests::pool_survives_a_panicking_spawned_job";
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test, "--nocapture"])
+            .stderr(
+                std::fs::File::options()
+                    .write(true)
+                    .open("/dev/full")
+                    .unwrap(),
+            )
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", output.status);
+        assert!(String::from_utf8_lossy(&output.stdout).contains(test));
     }
 
     #[test]
