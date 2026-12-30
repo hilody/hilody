@@ -194,14 +194,30 @@ List<Widget> kindSlivers(
 }
 
 /// One of the source's own filters: its answer as it is, rows or a grid.
+/// While it loads, a filter that declares its [kind] shows that kind's shape.
 List<Widget> ownFilterSlivers(
   BuildContext context,
   OnlineSearchView view, {
+  ResultKind? kind,
   required SearchKey searchKey,
   required String sourceName,
   required PlayCard onPlay,
   required VoidCallback onRetry,
 }) {
+  if (view is SearchLoading && kind != null) {
+    // No play bar: the answer of an own filter has none.
+    return kind == ResultKind.songs
+        ? const [SliverToBoxAdapter(child: _WaitingSongs(rows: _waitingFirst))]
+        : cardListSlivers(
+            context,
+            const [],
+            grid: true,
+            listKey: SearchListKey(searchKey),
+            onPlay: onPlay,
+            kind: kind,
+            waiting: _waitingFirst,
+          );
+  }
   if (view is! SearchResults) {
     return firstPageSlivers(
       context,

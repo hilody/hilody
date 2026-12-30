@@ -360,6 +360,34 @@ void main() {
     expect(tester.getTopLeft(find.byType(OnlineCardRow).first).dy, waiting);
   });
 
+  testWidgets('a source filter that declares its kind waits in that shape', (
+    tester,
+  ) async {
+    // The first filter of a kind takes the app's chip; the second stays.
+    await _open(
+      tester,
+      _defaultView(
+        filters: const [
+          PageFilter(title: 'So', input: 'so', kind: OnlineCardKind.track),
+          PageFilter(title: 'Videos', input: 'v', kind: OnlineCardKind.track),
+          PageFilter(title: 'Al', input: 'al', kind: OnlineCardKind.album),
+          PageFilter(title: 'EPs', input: 'ep', kind: OnlineCardKind.album),
+        ],
+      ),
+    );
+    await _tap(tester, 'Videos');
+    expect(find.byType(KMediaCardSkeletonList), findsOneWidget);
+    expect(find.byType(KShelfSkeletonTile), findsNothing);
+    expect(find.byType(ResultsSkeleton), findsNothing);
+    expect(find.byType(TabPlayBar), findsNothing);
+    await _tap(tester, 'EPs');
+    final grey = tester
+        .widgetList<KShelfSkeletonTile>(find.byType(KShelfSkeletonTile))
+        .map((t) => t.kind);
+    expect(grey.toSet(), {KShelfSkeletonKind.album});
+    expect(find.byType(ResultsSkeleton), findsNothing);
+  });
+
   testWidgets('back on Tất cả nothing changed and nothing runs again', (
     tester,
   ) async {
