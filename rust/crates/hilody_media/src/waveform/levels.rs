@@ -58,7 +58,7 @@ impl LevelAccumulator {
         Self {
             slots: vec![Slot::default(); slot_count.max(2) & !1],
             window_frames: (rate / 100).max(1),
-            min_frames: rate.div_ceil(100),
+            min_frames: rate.div_ceil(100).max(1),
             frames: 0,
         }
     }
