@@ -6886,17 +6886,6 @@
   "lyricsPickerBack": "Back to Lyrics for this song",
   "lyricsPickerSearchHint": "Song, artist",
   "lyricsPickerFilterAll": "All sources",
-  "lyricsPickerGroup": "{name} · {count}",
-  "@lyricsPickerGroup": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "lyricsPickerDeltaEqual": "±0 s",
   "lyricsPickerDeltaEqualTip": "Same length as the song",
   "lyricsPickerDeltaLonger": "+{seconds} s",

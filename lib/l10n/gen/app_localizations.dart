@@ -13098,12 +13098,6 @@ abstract class AppLocalizations {
   /// **'All sources'**
   String get lyricsPickerFilterAll;
 
-  /// No description provided for @lyricsPickerGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} · {count}'**
-  String lyricsPickerGroup(String name, int count);
-
   /// No description provided for @lyricsPickerDeltaEqual.
   ///
   /// In en, this message translates to:

@@ -375,17 +375,6 @@
   "lyricsPickerBack": "Về Lời cho bài này",
   "lyricsPickerSearchHint": "Tên bài hát, nghệ sĩ",
   "lyricsPickerFilterAll": "Tất cả nguồn",
-  "lyricsPickerGroup": "{name} · {count}",
-  "@lyricsPickerGroup": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "lyricsPickerDeltaEqual": "±0 s",
   "lyricsPickerDeltaEqualTip": "Bằng thời lượng bài",
   "lyricsPickerDeltaLonger": "+{seconds} s",

@@ -325,3 +325,15 @@ never blocks a result.
 - **UI entry points:** `showLyricsForTrack` (`lyrics_for_track_modal.dart`)
   opens the source modal; `showLyricsPicker` / `LyricsPickerHost`
   (`lib/src/lyrics/ui/picker/lyrics_picker.dart`) runs manual search/preview.
+- **Picker list (`picker_order.dart`, `picker_controller.dart`):** the results
+  of every source are one list, never merged when two sources give the same
+  song. Groups, from the searched text and the song's artists: the song itself
+  (length within 3 s or unknown, no title), "May be another version" (longer or
+  shorter, or only the take notes differ) and "Other results", rejected ones
+  last. Inside a group: Karaoke, synced, plain, instrumental, not known yet;
+  then the smaller length difference, the order of the sources and the source's
+  own order. Each result is placed once, so lyrics fetched later move nothing.
+  For `pickerSettleAfter` (5 s) after a new search a later source may reorder
+  the list; after that, or once a row or the filter is chosen, what is shown
+  stays and later results go under "More results". One source alone is listed
+  in that order without "More results".

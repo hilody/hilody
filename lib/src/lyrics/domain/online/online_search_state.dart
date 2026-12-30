@@ -67,9 +67,6 @@ class OnlineSearchState {
 
   final Map<ResultRef, BodyFetch> bodyFetches;
 
-  bool get searching =>
-      bySource.values.any((s) => s.phase == SourceSearchPhase.loading);
-
   OnlineSearchState copyWith({
     String? text,
     Map<String, SourceSearch>? bySource,

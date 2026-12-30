@@ -43,26 +43,28 @@ const _shells = [('mobile', Size(400, 800)), ('desktop', desktopSize)];
 void main() {
   for (final (name, size) in _shells) {
     group(name, () {
-      testWidgets('searches "title artist" and groups results by source', (
-        tester,
-      ) async {
-        final picker = await openPicker(
-          tester,
-          script: _script(),
-          overrides: _sources(),
-          size: size,
-        );
-        await settle(tester);
-        expect(picker.script.searches, ['Song Singer']);
-        expect(find.text('Choose lyrics'), findsOneWidget);
-        expect(find.text('LRCLIB · 2'), findsOneWidget);
-        expect(find.text('NetEase · 1'), findsOneWidget);
-        expect(find.textContaining('Song a'), findsOneWidget);
-        expect(find.textContaining('NetEase song'), findsOneWidget);
-        expect(find.text('Synced'), findsNWidgets(3));
-        expect(find.byType(PickerResultRow), findsNWidgets(3));
-        expect(tester.takeException(), isNull);
-      });
+      testWidgets(
+        'searches "title artist" and lists every source in one list',
+        (tester) async {
+          final picker = await openPicker(
+            tester,
+            script: _script(),
+            overrides: _sources(),
+            size: size,
+          );
+          await settle(tester);
+          expect(picker.script.searches, ['Song Singer']);
+          expect(find.text('Choose lyrics'), findsOneWidget);
+          // None of them is named like the song: one title, no source titles.
+          expect(find.text('Other results'), findsOneWidget);
+          expect(find.textContaining('LRCLIB ·'), findsNothing);
+          expect(find.textContaining('Song a'), findsOneWidget);
+          expect(find.textContaining('NetEase song'), findsOneWidget);
+          expect(find.text('Synced'), findsNWidgets(3));
+          expect(find.byType(PickerResultRow), findsNWidgets(3));
+          expect(tester.takeException(), isNull);
+        },
+      );
 
       testWidgets('a song without words is not called "Plain"', (tester) async {
         await openPicker(
@@ -205,11 +207,11 @@ void main() {
           size: size,
         );
         await settle(tester);
-        expect(find.text('LRCLIB · 20'), findsOneWidget);
         if (name == 'mobile') {
-          // Results build lazily and the layout stays pinned (no CustomScrollView).
+          // Results build lazily and the layout stays pinned: the unpinned one
+          // has the rows as slivers, without this widget.
           expect(find.byType(PickerResultRow).evaluate().length, lessThan(21));
-          expect(find.byType(CustomScrollView), findsNothing);
+          expect(find.byType(PickerResults), findsOneWidget);
         }
         final headerTopBefore = tester
             .getTopLeft(find.text('Choose lyrics'))
@@ -230,7 +232,6 @@ void main() {
                   matching: find.byType(Scrollable),
                 ),
         );
-        expect(find.text('NetEase · 1'), findsOneWidget);
         // Header and search field stay pinned while scrolling results.
         expect(
           tester.getTopLeft(find.text('Choose lyrics')).dy,
@@ -284,7 +285,7 @@ void main() {
         );
         await settle(tester);
         expect(find.text('LRCLIB: network error or timed out'), findsOneWidget);
-        expect(find.text('NetEase · 1'), findsOneWidget);
+        expect(find.byType(PickerResultRow), findsOneWidget);
       });
 
       for (final (failure, text) in [
@@ -399,7 +400,7 @@ void main() {
           size: size,
         );
         await settle(tester);
-        expect(find.text('LRCLIB · 2'), findsOneWidget);
+        expect(find.byType(PickerResultRow), findsNWidgets(2));
         expect(find.textContaining('NetEase'), findsNothing);
       });
 

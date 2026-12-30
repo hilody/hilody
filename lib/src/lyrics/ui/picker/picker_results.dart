@@ -2,6 +2,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/domain/song_lookup/song_rows.dart';
 import '../../domain/online/lyrics_match.dart';
 import '../../domain/online/online_search_state.dart';
 import 'picker_view.dart';
@@ -9,8 +10,8 @@ import 'picker_more_cards.dart';
 import 'picker_result_row.dart';
 import 'picker_source_notes.dart';
 
-/// The results of the picker grouped by source: a group title, then the
-/// results, or the source's loading / failure line; with nothing to list, the
+/// The results of every source in one list, a title where the group changes,
+/// then the loading / failure line of each source; with nothing to list, the
 /// empty state.
 class PickerResults extends StatelessWidget {
   const PickerResults({
@@ -36,12 +37,6 @@ class PickerResults extends StatelessWidget {
 
   static const _listPadding = EdgeInsets.symmetric(vertical: KSpace.x2);
 
-  static bool _hasContent(PickerGroup g) => switch (g.part.phase) {
-    SourceSearchPhase.empty => false,
-    SourceSearchPhase.results => g.part.matches.isNotEmpty,
-    _ => true,
-  };
-
   static _PickerBody _resolveBody(
     BuildContext context, {
     required PickerView view,
@@ -55,11 +50,11 @@ class PickerResults extends StatelessWidget {
         ),
       );
     }
-    final visible = view.visible;
-    if (!visible.any(_hasContent)) {
+    final entries = _entriesOf(l10n, view);
+    if (entries.isEmpty) {
       return _StaticBody(PickerEmpty(sourceCount: view.sourceCount));
     }
-    return _EntriesBody(_entriesOf(visible));
+    return _EntriesBody(entries);
   }
 
   /// Sliver equivalent of [PickerResults] for enclosing scroll views (such as
@@ -83,6 +78,13 @@ class PickerResults extends StatelessWidget {
             padding: _listPadding,
             sliver: SliverList.builder(
               itemCount: entries.length,
+              // A reordered row keeps its state, so its cover does not flash.
+              findChildIndexCallback: (key) {
+                final at = entries.indexWhere(
+                  (e) => e is _MatchEntry && _rowKey(e.match) == key,
+                );
+                return at < 0 ? null : at;
+              },
               itemBuilder: (context, index) => _buildEntry(
                 context,
                 entries[index],
@@ -100,33 +102,43 @@ class PickerResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    switch (_resolveBody(context, view: view)) {
-      case _StaticBody(:final child):
-        return child;
-      case _EntriesBody(:final entries):
-        final selectable = FormFactor.of(context) == FormFactor.desktop;
-        return ListView.builder(
-          controller: controller,
-          padding: _listPadding,
-          itemCount: entries.length,
-          itemBuilder: (context, index) => _buildEntry(
-            context,
-            entries[index],
-            view: view,
-            selected: selected,
-            selectable: selectable,
-            onResult: onResult,
-            closePicker: closePicker,
-          ),
-        );
-    }
+    final body = _resolveBody(context, view: view);
+    if (body case _StaticBody(:final child)) return child;
+    return CustomScrollView(
+      // Another source alone starts at its top.
+      key: ValueKey(view.filter),
+      controller: controller,
+      slivers: slivers(
+        context,
+        view: view,
+        selected: selected,
+        onResult: onResult,
+        closePicker: closePicker,
+      ),
+    );
   }
 
-  static List<_PickerEntry> _entriesOf(List<PickerGroup> visible) {
+  static List<_PickerEntry> _entriesOf(AppLocalizations l10n, PickerView view) {
     final entries = <_PickerEntry>[];
-    for (final g in visible) {
+    String? heading;
+    for (final (:row, :group, :match) in view.rows) {
+      final next = row.more
+          ? l10n.tagEditLookupMore
+          : switch (row.group) {
+              SongRowGroup.main => null,
+              SongRowGroup.otherVersion => l10n.tagEditLookupOtherVersion,
+              SongRowGroup.other => l10n.tagEditLookupOther,
+            };
+      if (next != heading) {
+        heading = next;
+        if (next != null) entries.add(_HeadingEntry(next));
+      }
+      entries.add(_MatchEntry(group, match));
+    }
+    for (final g in view.visible) {
       switch (g.part.phase) {
         case SourceSearchPhase.empty:
+        case SourceSearchPhase.results:
           break;
         case SourceSearchPhase.loading:
           entries.add(_LoadingEntry(g));
@@ -134,15 +146,13 @@ class PickerResults extends StatelessWidget {
         case SourceSearchPhase.needsConfig:
         case SourceSearchPhase.paused:
           entries.add(_FailureEntry(g));
-        case SourceSearchPhase.results:
-          entries.add(_GroupHeaderEntry(g));
-          for (final m in g.part.matches) {
-            entries.add(_MatchEntry(g, m));
-          }
       }
     }
     return entries;
   }
+
+  static Key _rowKey(LyricsMatch match) =>
+      ValueKey('${match.candidate.providerId}:${match.candidate.remoteId}');
 
   static Widget _buildEntry(
     BuildContext context,
@@ -164,31 +174,26 @@ class PickerResults extends StatelessWidget {
         part: group.part,
         closePicker: closePicker,
       ),
-      _GroupHeaderEntry(:final group) => Semantics(
+      _HeadingEntry(:final text) => Semantics(
         header: true,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             KSpace.x6,
-            KSpace.x3,
-            KSpace.x6,
+            KSpace.x4,
+            KSpace.x4,
             KSpace.x1,
           ),
           child: Text(
-            l10n.lyricsPickerGroup(
-              group.source.name,
-              group.part.matches.length,
-            ),
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
+            text,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
       ),
       _MatchEntry(:final group, :final match) => PickerResultRow(
-        key: ValueKey(
-          '${match.candidate.providerId}:${match.candidate.remoteId}',
-        ),
+        key: _rowKey(match),
         candidate: match.candidate,
         sourceName: group.source.name,
         songDuration: view.songDuration,
@@ -227,9 +232,9 @@ final class _FailureEntry extends _PickerEntry {
   final PickerGroup group;
 }
 
-final class _GroupHeaderEntry extends _PickerEntry {
-  const _GroupHeaderEntry(this.group);
-  final PickerGroup group;
+final class _HeadingEntry extends _PickerEntry {
+  const _HeadingEntry(this.text);
+  final String text;
 }
 
 final class _MatchEntry extends _PickerEntry {

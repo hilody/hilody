@@ -8907,11 +8907,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsPickerFilterAll => 'Tất cả nguồn';
 
   @override
-  String lyricsPickerGroup(String name, int count) {
-    return '$name · $count';
-  }
-
-  @override
   String get lyricsPickerDeltaEqual => '±0 s';
 
   @override

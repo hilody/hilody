@@ -9780,11 +9780,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsPickerFilterAll => 'All sources';
 
   @override
-  String lyricsPickerGroup(String name, int count) {
-    return '$name · $count';
-  }
-
-  @override
   String get lyricsPickerDeltaEqual => '±0 s';
 
   @override
