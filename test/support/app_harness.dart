@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
@@ -21,6 +22,7 @@ import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/router/ui/hilody_app.dart';
 import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
 
+import '../ai/support/stand_in_chat_core.dart';
 import '../database/support/test_db.dart';
 import 'fake_playback_commands.dart';
 import 'fake_scan_commands.dart';
@@ -38,6 +40,8 @@ import 'test_app_paths.dart';
 /// - [windowCloseGuard]: replaces the no-op guard (default), e.g. a recorder.
 /// - [firstRunRequired]: replaces the `firstRunRequiredProvider` override
 ///   (default: false), e.g. one driven by a test notifier.
+/// - [chatEngine]: a stand-in chat engine is registered; false for a test that
+///   overrides `chatCoreProvider` itself or through an extension.
 /// - [nowPlaying]: what the player publishes (default: nothing playing).
 /// - [overrides]: added to the defaults. A container refuses two overrides of
 ///   one provider, so they must not repeat a provider pinned above.
@@ -58,6 +62,7 @@ Future<ProviderContainer> pumpHilodyApp(
   Override? firstRunRequired,
   bool settle = true,
   NowPlaying nowPlaying = NowPlaying.none,
+  bool chatEngine = true,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, height);
@@ -95,6 +100,7 @@ Future<ProviderContainer> pumpHilodyApp(
       // No page may start the download of the suggestions.
       suggestedReposProvider.overrideWith((ref) => Stream.value(const [])),
       firstRunRequired ?? firstRunRequiredProvider.overrideWithValue(false),
+      if (chatEngine) chatCoreProvider.overrideWithValue(StandInChatCore()),
       ...registry.overrides,
       ...overrides,
     ],

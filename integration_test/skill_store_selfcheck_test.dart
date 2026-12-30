@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart' show AxisDirection, Scrollable, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
 import 'package:hilody/src/ai/state/store_skill_providers.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
@@ -17,6 +18,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart' show FilledButton, TextField;
 
+import '../test/ai/support/stand_in_chat_core.dart';
 import '../test/support/icon_button_finders.dart';
 import 'support/harness.dart';
 import 'support/skin_selfcheck_support.dart' show captureSelfcheckShot;
@@ -60,7 +62,11 @@ void main() {
       tester.view.physicalSize = const Size(1280, 900);
       addTearDown(tester.view.reset);
     }
-    final app = await startHilody(tester);
+    // The skill pages need a chat engine; none of this runs a turn.
+    final app = await startHilody(
+      tester,
+      overrides: [chatCoreProvider.overrideWithValue(StandInChatCore())],
+    );
     final container = app.container;
     final router = container.read(routerProvider);
 

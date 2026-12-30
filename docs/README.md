@@ -48,7 +48,7 @@ the map below).
 | [docs/lyrics.md](lyrics.md) | Offline lyrics parsing, reading, loading, Now Playing UI | done |
 | [docs/lyrics-online.md](lyrics-online.md) | Online lyrics lookup and `SourceLyricsPort` | done |
 | [docs/lyrics-translation.md](lyrics-translation.md) | Lyrics translation chunking, caching, translation plugins | done |
-| [docs/ai.md](ai.md) | AI chat engine (`lib/src/ai/` domain, data, state) | done |
+| [docs/ai.md](ai.md) | AI chat (`lib/src/ai/` domain, data, state) | done |
 | [docs/ai-ui.md](ai-ui.md) | AI chat UI surfaces, Ask AI entries, AI settings | done |
 | [docs/fonts.md](fonts.md) | Font selection, catalog downloads, custom font imports | done |
 

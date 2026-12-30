@@ -1,13 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
 
+import '../ai/support/stand_in_chat_core.dart';
 import '../support/memory_settings_store.dart';
 
 ProviderContainer _container(MemorySettingsStore store) {
   final c = ProviderContainer(
-    overrides: [settingsStoreProvider.overrideWithValue(store)],
+    overrides: [
+      chatCoreProvider.overrideWithValue(StandInChatCore()),
+      settingsStoreProvider.overrideWithValue(store),
+    ],
   );
   addTearDown(c.dispose);
   return c;
