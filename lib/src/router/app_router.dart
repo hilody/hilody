@@ -102,7 +102,7 @@ GoRouter buildRouter(
             if (required && !atFirstRun && hasFirstRunRoute) {
               return firstRunPath;
             }
-            if (!required && atFirstRun) return '/';
+            if (!required && atFirstRun) return tabs.first.path;
             return null;
           },
     routes: [
