@@ -77,3 +77,26 @@ read once the last one is taken. `BackupLimits` are checked against the file
 being made, so the app never writes a file a reader with the same limits would
 refuse. On any failure the file is deleted; write errors and limits are a typed
 `BackupException`.
+
+## Fields an import matches on
+
+No importer exists yet. These are the fields its matching and merge rules need.
+
+| Rule | Fields | Part |
+|---|---|---|
+| Row already there | `uid`; `item` + `track` | every part |
+| Same source and file | `uid`, `locator`, `source` | `sources`, `tracks` |
+| Same account or plugin | `kind`, `account`, `root`, `locator` | `sources`, `tracks` |
+| Same music folder | `mount_root`, `locator` | `sources`, `tracks` |
+| Same file under another folder | `rel_path`, `size_bytes` | `tracks` |
+| Same song | `title`, `artist`, `album`, `duration_ms`, not `edited` | `tracks` |
+| Rebuild a removed source and its songs | `deleted_at`, `name`, `kind`, the song fields | `sources`, `tracks` |
+| Create a plugin song | `locator`, `rel_path`, names, `cover_url`, `web_url`, `online` | `tracks` |
+| Song in the Library | `track`, `added_at` | `library_tracks` |
+| Entry order, Favorites | `sort_key`, `added_at`, `playlist`, `track` | `playlist_entries` |
+| Same imported playlist | `origin_source`, `origin_locator` | `playlists` |
+| Saved item identity | `source`, `kind`, `remote_id` | `saved_items` |
+| Removed from a saved item | `deleted_at`, `kept` | `saved_item_tracks` |
+
+`uid`s of local sources are random, so local songs never match by `uid` after a
+reinstall.

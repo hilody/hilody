@@ -1,0 +1,199 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:drift/drift.dart' show Variable;
+import 'package:hilody/src/backup/domain/backup_columns.dart';
+import 'package:hilody/src/backup/domain/backup_format.dart';
+import 'package:hilody/src/database/app_database.dart';
+
+typedef Row = Map<String, Object?>;
+
+/// The entries of a backup file, unpacked, in the order of the file.
+Map<String, List<int>> unzip(File file) => {
+  for (final entry in ZipDecoder().decodeBytes(file.readAsBytesSync()))
+    entry.name: entry.content,
+};
+
+/// The lines of every part, its chunks joined.
+Map<String, List<Row>> readLines(File file) {
+  final entries = unzip(file);
+  final lines = <String, List<Row>>{};
+  for (final name in entries.keys.toList()..sort()) {
+    if (name == backupManifestName) continue;
+    (lines[name.split('/').first] ??= []).addAll([
+      for (final line in const LineSplitter().convert(
+        utf8.decode(entries[name]!),
+      ))
+        jsonDecode(line) as Row,
+    ]);
+  }
+  return lines;
+}
+
+Future<int> insertRow(AppDatabase db, String table, Row values) =>
+    db.customInsert(
+      'INSERT INTO $table (${values.keys.join(', ')}) '
+      'VALUES (${List.filled(values.length, '?').join(', ')})',
+      variables: [for (final v in values.values) Variable<Object>(v)],
+    );
+
+Future<int> _idOf(AppDatabase db, String table, Object uid) async =>
+    (await db
+            .customSelect(
+              'SELECT id FROM $table WHERE uid = ?',
+              variables: [Variable<Object>(uid)],
+            )
+            .getSingle())
+        .read<int>('id');
+
+/// The columns of [table] that [part] carries, read back from [line].
+Future<Row> _values(
+  AppDatabase db,
+  String table,
+  BackupPart part,
+  Row line,
+) async {
+  final values = <String, Object?>{};
+  for (final column in backupTables[table]!.columns[part]!) {
+    final value = line[backupFieldName(table, column)];
+    final reference = backupReferences[column];
+    values[column] = reference == null || value == null
+        ? value
+        : await _idOf(db, reference.table, value);
+  }
+  return values..removeWhere((_, value) => value == null);
+}
+
+/// Inserts the lines into an empty database. A stand-in for the importer, with
+/// filler for the columns the import stamps itself.
+Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
+  Future<void> each(
+    BackupPart part,
+    String table,
+    Row filler, [
+    Future<void> Function(int id, Row line)? also,
+  ]) async {
+    for (final line in lines[part.folder] ?? const <Row>[]) {
+      final id = await insertRow(db, table, {
+        ...filler,
+        ...await _values(db, table, part, line),
+      });
+      await also?.call(id, line);
+    }
+  }
+
+  const stamps = <String, Object?>{'added_at': 0, 'updated_at': 0};
+  await each(BackupPart.sources, 'sources', stamps, (id, line) async {
+    final root = line['mount_root'];
+    if (root != null) {
+      await insertRow(db, 'source_mounts', {
+        'source_id': id,
+        'root': root,
+        'added_at': 0,
+      });
+    }
+  });
+  await each(BackupPart.tracks, 'tracks', stamps, (id, line) async {
+    final online = line['online'];
+    if (online != null) {
+      await insertRow(db, 'track_details', {
+        'track_id': id,
+        'extra_tags': jsonEncode({'online': online}),
+      });
+    }
+  });
+  await each(BackupPart.playlists, 'playlists', const {});
+  await each(BackupPart.playlistEntries, 'playlist_entries', const {});
+  await each(BackupPart.savedItems, 'saved_items', const {});
+  await each(BackupPart.savedItemTracks, 'saved_item_tracks', const {});
+  await each(BackupPart.plays, 'play_log', const {
+    'device_id': 'backup',
+    'updated_at': 0,
+  });
+  for (final line in lines[BackupPart.libraryTracks.folder] ?? const <Row>[]) {
+    await db.customStatement(
+      'UPDATE tracks SET in_library = 1, added_at = ? WHERE uid = ?',
+      [line['added_at'], line['track']],
+    );
+  }
+}
+
+/// Part folder to row identity to the exported columns of that row, numeric
+/// keys as uids.
+Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
+  Future<List<Row>> all(String sql) async => [
+    for (final row in await db.customSelect(sql).get()) row.data,
+  ];
+  final uids = <String, Map<Object?, Object?>>{};
+  for (final table in ['sources', 'tracks', 'playlists', 'saved_items']) {
+    uids[table] = {
+      for (final row in await all('SELECT id, uid FROM $table'))
+        row['id']: row['uid'],
+    };
+  }
+  final mounts = {
+    for (final row in await all('SELECT source_id, root FROM source_mounts'))
+      row['source_id']: row['root'],
+  };
+  final online = {
+    for (final row in await all(
+      'SELECT track_id, extra_tags FROM track_details',
+    ))
+      row['track_id']:
+          (jsonDecode(row['extra_tags']! as String) as Row)['online'],
+  };
+
+  Future<Map<String, Row>> part(
+    BackupPart part,
+    String table, {
+    String where = '1',
+    String Function(Row row)? identity,
+  }) async {
+    final out = <String, Row>{};
+    for (final row in await all('SELECT * FROM $table WHERE $where')) {
+      final values = <String, Object?>{
+        for (final column in backupTables[table]!.columns[part]!)
+          column: backupReferences[column] == null
+              ? row[column]
+              : uids[backupReferences[column]!.table]![row[column]],
+      };
+      if (part == BackupPart.sources) values['mount_root'] = mounts[row['id']];
+      if (part == BackupPart.tracks) {
+        values['online'] = jsonEncode(online[row['id']]);
+      }
+      if (part == BackupPart.savedItems) {
+        values['snapshot_json'] = jsonEncode(
+          (jsonDecode(row['snapshot_json']! as String) as Row)
+            ..remove('_unsave'),
+        );
+      }
+      out[identity?.call(row) ?? row['uid']! as String] = values;
+    }
+    return out;
+  }
+
+  return {
+    'sources': await part(BackupPart.sources, 'sources'),
+    'tracks': await part(BackupPart.tracks, 'tracks'),
+    'library_tracks': await part(
+      BackupPart.libraryTracks,
+      'tracks',
+      where: 'in_library = 1',
+    ),
+    'playlists': await part(BackupPart.playlists, 'playlists'),
+    'playlist_entries': await part(
+      BackupPart.playlistEntries,
+      'playlist_entries',
+    ),
+    'saved_items': await part(BackupPart.savedItems, 'saved_items'),
+    'saved_item_tracks': await part(
+      BackupPart.savedItemTracks,
+      'saved_item_tracks',
+      identity: (row) =>
+          '${uids['saved_items']![row['saved_item_id']]} '
+          '${uids['tracks']![row['track_id']]}',
+    ),
+    'plays': await part(BackupPart.plays, 'play_log'),
+  };
+}
