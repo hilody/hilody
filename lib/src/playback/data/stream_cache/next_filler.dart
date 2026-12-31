@@ -51,9 +51,14 @@ class NextFiller {
   void gone(Playthrough p) {
     if (!_live.remove(p)) return;
     final session = p.cacheSession;
-    // A flattened stream is never completed, so it takes no song's turn.
-    if (p.sentToEnd && !p.fromStore && !(session?.slotted ?? false)) {
-      _heard = session ?? _heard;
+    // A song that stores nothing, or a flattened stream, is never completed,
+    // so it takes no other song's turn.
+    if (p.sentToEnd &&
+        !p.fromStore &&
+        session != null &&
+        session.total != null &&
+        !session.slotted) {
+      _heard = session;
     }
     update();
   }
