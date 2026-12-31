@@ -123,6 +123,34 @@ void main() {
     expect(h.notices, isEmpty);
   });
 
+  // Half of the song counts as a listen.
+  for (final (cut, end) in [(90, 180), (100, 200)]) {
+    test('a reload at $cut s stays one listen up to $end s', () async {
+      final token = await start();
+      await emit(EngineLoaded(token, _length));
+      Future<void> hear(int from, int to) async {
+        for (var s = from + 5; s <= to; s += 5) {
+          h.mono += const Duration(seconds: 5);
+          h.engine.tickPosition(Duration(seconds: s));
+          await settle();
+        }
+      }
+
+      await hear(0, cut);
+      port.failures[h.remoteUri(0)] = _failure(RemoteFailureKind.track);
+      port.badCopies.add(h.remoteUri(0));
+      await emit(EngineEnded(h.loadedToken));
+      await emit(EngineLoaded(h.loadedToken, _length));
+      await hear(cut, end);
+
+      await h.c.flushListens();
+      final rows = await h.db
+          .customSelect('SELECT listened_ms FROM play_log')
+          .get();
+      expect([for (final r in rows) r.read<int>('listened_ms')], [end * 1000]);
+    });
+  }
+
   test('without a network the reload pauses there and stops', () async {
     await playing();
     port.failures[h.remoteUri(0)] = _failure(RemoteFailureKind.track);

@@ -292,6 +292,7 @@ extension _Events on PlayerController {
       }
       _makeHandedNextCurrent(token);
     } else if (_loadedOk) {
+      _keepListen(token, token.entryId);
       _startAt = _position;
     }
     _forceReload = true;
