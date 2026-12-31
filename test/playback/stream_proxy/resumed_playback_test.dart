@@ -31,6 +31,28 @@ const _stored = 100000;
 /// The one request that checks what was left.
 const _probe = '${_stored - (64 << 10)}-${_stored - 1}';
 
+/// The data files under [dir] this process holds open for writing (Linux).
+List<String> openForWriting(Directory dir) {
+  final root = dir.resolveSymbolicLinksSync();
+  final out = <String>[];
+  for (final fd in Directory('/proc/self/fd').listSync(followLinks: false)) {
+    final String path, info;
+    try {
+      path = Link(fd.path).targetSync();
+      info = File('/proc/self/fdinfo/${fd.uri.pathSegments.last}')
+          .readAsStringSync();
+    } on FileSystemException {
+      continue; // Closed meanwhile.
+    }
+    final flags = RegExp(r'flags:\s*([0-7]+)').firstMatch(info)![1]!;
+    final writable = int.parse(flags, radix: 8) & 3 != 0;
+    if (writable && path.startsWith(root) && path.endsWith('.data')) {
+      out.add(path);
+    }
+  }
+  return out;
+}
+
 void main() {
   late Directory dir;
   late StreamStore store;
@@ -113,6 +135,19 @@ void main() {
     // The same bytes, and more after them.
     serve(patternedMp3(_size + 1000));
     await expectReplaced(old);
+  });
+
+  test('a file now shorter than what was stored replaces the copy', () async {
+    final old = await partial();
+    serve(patternedMp3(30000));
+    await expectReplaced(old);
+  });
+
+  test('a song the server refuses fails the open', () async {
+    await partial();
+    server.failure = unreadable;
+    final first = await firstChunk(hub, playthrough());
+    expect((first as Err<ChunkResult, RemoteFailure?>).error, unreadable);
   });
 
   test('a server that ignores the range replaces the copy', () async {
@@ -301,6 +336,54 @@ void main() {
       final background = await endShort();
       expect(background.asked, [fill]);
       expect(await stored(), server.data);
+    });
+
+    /// A playback that skipped two short stretches, 20000 bytes apart.
+    Future<Playthrough> twoHoles(RangeServer background) async {
+      final p = cachePlaythrough(store, hub, background: background);
+      await openFrom(store, hub, p);
+      await playBody(hub, p, 0, 99999);
+      await playBody(hub, p, 110000, 129999);
+      await playBody(hub, p, 140000);
+      await settleStore(store);
+      expect(store.lookup(songKey)!.ranges.ranges, [
+        (0, 100000),
+        (110000, 130000),
+        (140000, _size),
+      ]);
+      // The playback's own handle, so the look for it below means something.
+      expect(openForWriting(dir), isNotEmpty);
+      return p;
+    }
+
+    const holes = ['34464-109999', '64464-139999'];
+
+    test('with two holes close together is fetched whole', () async {
+      serve(patternedMp3(_size));
+      final background = RangeServer(server.data);
+      final p = await twoHoles(background);
+      p.end();
+      await p.cacheSession!.filled;
+      await store.settle();
+      expect(background.asked, holes);
+      expect(await stored(), server.data);
+      expect(openForWriting(dir), isEmpty);
+    });
+
+    test('that stops midway leaves no file open for writing', () async {
+      serve(patternedMp3(_size));
+      // The first hole is fetched; the second finds the network gone.
+      final background = RangeServer(server.data)..offlineFrom = 60000;
+      final p = await twoHoles(background);
+      p.end();
+      await p.cacheSession!.filled;
+      await store.settle();
+      expect(openForWriting(dir), isEmpty);
+      expect(background.asked, holes);
+      expect(store.lookup(songKey)!.ranges.ranges, [
+        (0, 130000),
+        (140000, _size),
+      ]);
     });
 
     test('is left when more than a megabyte is missing', () async {

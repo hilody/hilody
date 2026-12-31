@@ -113,6 +113,8 @@ class RangeServer implements UpstreamOpener {
         ),
       );
     }
+    // As a source answers a range past the end (416).
+    if (start >= data.length) return const Err(unreadable);
     var stop = ranges ? last + 1 : data.length;
     final from = ranges ? start : 0;
     if (breakAfter case final n?) {
@@ -262,6 +264,7 @@ Future<void> settleStore(StreamStore store) async {
 /// Opens [p] as a route does.
 Future<void> openFrom(StreamStore store, CacheHub hub, Playthrough p) async {
   final first = await firstChunk(hub, p);
+  expect(first, isA<Ok<ChunkResult, RemoteFailure?>>());
   final open = (first as Ok<ChunkResult, RemoteFailure?>).value as ChunkOpen;
   expect(await sniffChunk(hub, p, open), isA<OpenDone>());
   await settleStore(store);
