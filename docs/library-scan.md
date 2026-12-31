@@ -192,11 +192,11 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   rows with `scan_error` or `cover_error`; a `scan_error` with no `revision` is
   a new file that met a passing error. Two things leave no row and live in
   `ScanController.problems` for the run of the app, replaced by each pass that
-  ends well: folders the pass could not enter (unreachable or suspect roots and
-  locked folders below them; emptied nested mounts are kept but not listed),
-  and files
-  kept as they were after a passing error that the list does not already name (excluded and missing
-  songs do not count).
+  ends well: folders the pass could not enter (unreachable roots, suspect roots
+  that neither the scan rules nor a locked folder below explain, and those
+  locked folders; emptied nested mounts are kept but not listed), and files kept
+  as they were after a passing error that the list does not already name
+  (excluded and missing songs do not count).
 
 ## Scan rules, read rules, album grouping, and duplicate hiding
 

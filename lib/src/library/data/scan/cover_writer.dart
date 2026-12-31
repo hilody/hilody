@@ -57,9 +57,10 @@ _Update _setError(int id, String kind) => _Update(
 /// `Found` stores the key and the pass version; `NoCover` clears the key,
 /// except without sidecars, where the version stays so sidecar covers arrive
 /// once the permission is back; a transient failure records `cover_error` and
-/// keeps key and version, and a cache failure writes nothing; a permanent one (the audio file is unreadable)
-/// clears the key and bumps the version. The paths Rust reports must equal
-/// [coverRelativePath], else the result counts as a transient failure.
+/// keeps key and version, and a cache failure writes nothing; a permanent one
+/// (the audio file is unreadable) clears the key and bumps the version. The
+/// paths Rust reports must equal [coverRelativePath], else the result counts
+/// as a transient failure.
 ///
 /// Updates run in transactions of at most [writeBatchRows] rows, one
 /// `tracks` notification per transaction.

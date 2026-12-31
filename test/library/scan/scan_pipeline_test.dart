@@ -138,6 +138,58 @@ void main() {
     expect(await statusCounts(db, folder.sourceId), {'present': 3});
   });
 
+  test('a root emptied by the scan rules is not called locked', () async {
+    final folder = await addScanFolder(db);
+    await addManyTracks(db, folder.sourceId, 3);
+
+    final out = await run(
+      MapCatalog({scanRoot: const AudioListing(nomediaOut: 3)}),
+    );
+
+    expect(out.unreachable, isEmpty);
+    expect(await statusCounts(db, folder.sourceId), {'present': 3});
+  });
+
+  test(
+    'a root with all its music in a locked folder names that folder',
+    () async {
+      final folder = await addScanFolder(db);
+      await addManyTracks(db, folder.sourceId, 3);
+
+      final out = await run(
+        MapCatalog({
+          scanRoot: const AudioListing(unreadableDirs: ['$scanRoot/locked']),
+        }),
+      );
+
+      expect(out.unreachable, ['$scanRoot/locked']);
+      expect(await statusCounts(db, folder.sourceId), {'present': 3});
+    },
+  );
+
+  test('asking to retry tries a cover given up in this run again', () async {
+    await addScanFolder(db);
+    final catalog = MapCatalog({
+      scanRoot: listingOf(scanRoot, ['a.mp3']),
+    });
+    maker.respond = (id, _) => coverFailed(id, transient: false, kind: 'panic');
+    await run(catalog);
+    maker
+      ..respond = ((id, _) => found(id, keyFor(id)))
+      ..extractCalls.clear();
+
+    await run(catalog);
+    expect(maker.extractCalls, isEmpty);
+
+    session.retryUnreadable = true;
+    await run(catalog);
+
+    expect(maker.extractCalls, hasLength(1));
+    final row = await db.select(db.tracks).getSingle();
+    expect(row.coverError, isNull);
+    expect(row.coverKey, isNotNull);
+  });
+
   test('a pass counts the files a passing error left unrecorded', () async {
     await addScanFolder(db);
     final catalog = MapCatalog({

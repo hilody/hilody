@@ -9,6 +9,7 @@ class ScanReport {
     : unreachable = !listing.reachable,
       unreadableDirs = listing.unreadableDirs,
       filteredOut = listing.filteredOut,
+      ruleOut = listing.ruleOut,
       skippedOut = listing.skippedOut,
       skippedLinks = listing.skippedLinks,
       undecodable = listing.undecodableNames,
@@ -24,6 +25,9 @@ class ScanReport {
   /// Items the user's filters removed: short files, and excluded items (files
   /// on Android, whole folders on Linux, which does not enter them).
   int filteredOut = 0;
+
+  /// Files the scan rules left out (format, size, `.nomedia`).
+  int ruleOut = 0;
   int skippedOut = 0;
   int skippedLinks = 0;
 
@@ -77,6 +81,7 @@ class ScanReport {
     unchanged += other.unchanged;
     missingMarked += other.missingMarked;
     filteredOut += other.filteredOut;
+    ruleOut += other.ruleOut;
     skippedOut += other.skippedOut;
     skippedLinks += other.skippedLinks;
     undecodable += other.undecodable;

@@ -78,8 +78,11 @@ Future<ScanOutcome> runScanPass(
           affectedBaseTitles.addAll(result.affectedAlbumBaseTitles);
           final r = result.report;
           // A suspect root (empty, with rows kept) is a drive that is gone
-          // for all the app can tell.
-          if (r.unreachable || r.rootSuspect) out.unreachable.add(folder.root);
+          // for all the app can tell, unless the scan rules or a locked
+          // folder below explain why it is empty.
+          final emptied =
+              r.rootSuspect && r.ruleOut == 0 && r.unreadableDirs.isEmpty;
+          if (r.unreachable || emptied) out.unreachable.add(folder.root);
           out.unreachable.addAll(r.unreadableDirs);
           out.skipped += r.transientSkipped - r.uncountedSkipped;
           if (r.added + r.updated + r.missingMarked > 0) {
