@@ -245,8 +245,10 @@ class StreamStore {
         if (!enabled) break;
       }
       final lock = _lock;
-      if (await work()) return true;
-      if (identical(lock, _lock)) break;
+      final done = await work();
+      // With the folder taken back meanwhile, the new scan may show the song
+      // again, whatever the work reported.
+      if (identical(lock, _lock)) return done;
     }
     return false;
   }

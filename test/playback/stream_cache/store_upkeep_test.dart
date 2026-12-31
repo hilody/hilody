@@ -403,6 +403,65 @@ void main() {
     expect(await store.clear(), isFalse);
   });
 
+  test('a drop during which the folder is taken back still drops', () async {
+    final pauses = Pauses();
+    final store = await open(pauses: pauses);
+    await put(store, 'a');
+    final other = await put(store, 'b');
+    final gate = pauses.hold('drop.json');
+    final dropped = store.drop(key('a'));
+    await gate.reached;
+
+    await File('${dir.path}/.owner').delete();
+    // Another song's work finds the folder lost and scans it again, while the
+    // files of the dropped one are still there.
+    await store.openReader(other).then((r) => r?.close());
+    await store.create(key('c'), info());
+    expect(store.lookup(key('a')), isNotNull);
+    gate.release();
+
+    expect(await dropped, isTrue);
+    expect(store.lookup(key('a')), isNull);
+  });
+
+  Future<void> chmod(String mode, String path) async {
+    final done = await Process.run('chmod', [mode, path]);
+    expect(done.exitCode, 0);
+  }
+
+  test('data that cannot be deleted is reported', () async {
+    final store = await open();
+    await put(store, 'a');
+    final data = (await files(dir)).firstWhere((f) => f.endsWith('.data'));
+    await File('${dir.path}/$data').delete();
+    await File('${dir.path}/$data/x').create(recursive: true);
+    expect(await store.drop(key('a')), isFalse);
+  });
+
+  test('a source folder that cannot be deleted is reported', () async {
+    final store = await open();
+    await put(store, 'a');
+    final group = Directory(
+      '${dir.path}/${(await files(dir)).first.split('/').first}',
+    );
+    final locked = Directory('${group.path}/locked');
+    await File('${locked.path}/x').create(recursive: true);
+    await chmod('555', locked.path);
+    addTearDown(() => chmod('755', locked.path));
+    expect(await store.deleteGroup(StreamRoute.cloud, 'source'), isFalse);
+    expect(await store.clear(), isFalse);
+  });
+
+  test(
+    'a store folder that cannot be listed is not reported cleared',
+    () async {
+      final store = await open();
+      await chmod('311', dir.path);
+      addTearDown(() => chmod('755', dir.path));
+      expect(await store.clear(), isFalse);
+    },
+  );
+
   test('a sweep takes only gone sources of its own route', () async {
     final store = await open();
     await put(store, 'a');
