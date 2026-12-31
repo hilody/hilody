@@ -716,6 +716,8 @@ void main() {
     final rig = await HlsRig.start(cache: cacheOf(store, filler));
     addTearDown(rig.close);
     final url = await rig.opened();
+    // The open itself fetches the first segment ahead.
+    await until(() => rig.up.requests.any((r) => r.path.startsWith('/seg/')));
     await store.settle();
     // The filler does see the stream, as it does a progressive one.
     final next = rig.w.playthroughs.lookup(rig.w.key(url))!;
