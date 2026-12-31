@@ -302,6 +302,34 @@ void main() {
     expect(store.write(copy, 13 * mib, Uint8List(2 * mib)), isTrue);
   });
 
+  test('a full queue takes nothing until it is half empty', () async {
+    const mib = 1 << 20;
+    final store = await openStore(dir, pauses: pauses);
+    final copy = (await store.create(song, info(20 * mib)))!;
+    bool add(int at) => store.write(copy, at * mib, Uint8List(mib));
+    var gate = pauses.hold('write');
+    for (var at = 0; at < 4; at++) {
+      expect(add(at), isTrue);
+    }
+    expect(add(4), isFalse);
+    await gate.reached;
+    // Lets exactly one queued write finish.
+    Future<void> drainOne() async {
+      final next = pauses.hold('write');
+      gate.release();
+      gate = next;
+      await next.reached;
+    }
+
+    await drainOne();
+    expect(add(5), isFalse);
+    await drainOne();
+    expect(add(6), isTrue);
+    gate.release();
+    await store.settle();
+    expect(copy.ranges.ranges, [(0, 4 * mib), (6 * mib, 7 * mib)]);
+  });
+
   test('a cap of zero writes nothing to disk', () async {
     final store = await openStore(dir, pauses: pauses);
     store.hold(song);
