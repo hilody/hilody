@@ -23,6 +23,20 @@ class BackupExportPage extends ConsumerStatefulWidget {
 
 class _BackupExportPageState extends ConsumerState<BackupExportPage> {
   final _choices = {BackupChoice.playlists, BackupChoice.history};
+  late final BackupExportNotifier _export;
+
+  @override
+  void initState() {
+    super.initState();
+    _export = ref.read(backupExportProvider.notifier);
+  }
+
+  @override
+  void dispose() {
+    // An ending seen here is not shown again; one that comes later is.
+    unawaited(Future.microtask(_export.reset));
+    super.dispose();
+  }
 
   void _toggle(BackupChoice choice) => setState(() {
     if (!_choices.remove(choice)) _choices.add(choice);

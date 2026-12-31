@@ -208,6 +208,30 @@ void main() {
     });
   }
 
+  testWidgets('an old failure is gone when the page is opened again', (
+    tester,
+  ) async {
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.dataExport,
+      size: const Size(400, 2800),
+      scaffold: true,
+      overrides: [
+        backupExportProvider.overrideWith(
+          () => _Export(const BackupExportFailed(BackupExportError.write)),
+        ),
+        backupCountsProvider.overrideWith((ref) async => _counts),
+      ],
+    );
+    expect(find.text(en.settingsBackupWriteError), findsOneWidget);
+    h.router.go('/');
+    await tester.pumpAndSettle();
+    h.router.go(SettingsPaths.dataExport);
+    await tester.pumpAndSettle();
+    expect(find.text(en.settingsBackupStart), findsOneWidget);
+    expect(find.text(en.settingsBackupWriteError), findsNothing);
+  });
+
   testWidgets('leaving the page during the save dialog breaks nothing', (
     tester,
   ) async {

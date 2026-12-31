@@ -94,7 +94,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
 
   /// Back to the form after a finished export.
   void reset() {
-    if (!_busy) state = const BackupExportIdle();
+    if (ref.mounted && !_busy) state = const BackupExportIdle();
   }
 
   /// Asks where to save, writes the picked parts to a temporary file, copies
