@@ -44,8 +44,9 @@ class TestClock implements OpenClock {
 
   @override
   Timer timer(Duration delay, void Function() callback) {
-    if (delay != cacheLimits.openDeadline)
+    if (delay != cacheLimits.openDeadline) {
       return Timer(Duration.zero, callback);
+    }
     longWaits.add(callback);
     return Timer(Duration.zero, () {});
   }

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_proxy/body_pump.dart';
