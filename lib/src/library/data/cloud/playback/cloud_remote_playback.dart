@@ -987,7 +987,13 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     if (!served.broken && !(served.adopted && memory.of(url) == null)) {
       return false;
     }
-    final account = sessions.live(served.key.group);
+    // The key names the folder of the account, not its uid.
+    final target = matchCloudProxyPath(
+      uri.pathSegments,
+      uri.path,
+      token: token.value,
+    );
+    final account = target == null ? null : sessions.live(target.uid);
     if (account == null || account.needsLogin) return false;
     _served.remove(url);
     _reloading.add(url);

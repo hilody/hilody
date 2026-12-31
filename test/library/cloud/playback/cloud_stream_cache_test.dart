@@ -723,6 +723,8 @@ void main() {
         expect(session.broken, isTrue);
         expect(await cloud.failureOf(uri), isNotNull);
         expect(cloud.dropCached(uri), isTrue);
+        // Ended, so the reload cannot join it.
+        expect(cloud.lookup(canonicalCloudProxyUrl(uri)!), isNull);
 
         // The same URL again, with the first playback still counted.
         final again = Completer<void>();
