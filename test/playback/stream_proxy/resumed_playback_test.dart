@@ -275,7 +275,6 @@ void main() {
     /// A playback that stored all but the last bytes, then ends.
     Future<RangeServer> endShort({
       void Function(RangeServer)? arrange,
-      int stored = short,
       String? etag,
     }) async {
       serve(patternedMp3(_size));
@@ -284,7 +283,7 @@ void main() {
         ..etag = etag;
       final p = cachePlaythrough(store, hub, background: background);
       await openFrom(store, hub, p);
-      await playBody(hub, p, 0, stored - 1);
+      await playBody(hub, p, 0, short - 1);
       await settleStore(store);
       arrange?.call(background);
       server.asked.clear();
