@@ -555,16 +555,15 @@ void main() {
     });
   }
 
-  for (final (name, answer) in [
-    ('refuses', () async => const Ok<bool, SourceError>(false)),
-    (
-      'cannot answer',
-      () async => const Err<bool, SourceError>(
-        SourceError(SourceErrorKind.unreachable),
-      ),
-    ),
-    ('stays silent', () => Completer<Result<bool, SourceError>>().future),
-  ]) {
+  for (final (name, answer)
+      in <(String, Future<Result<bool, SourceError>> Function())>[
+        ('refuses', () async => const Ok(false)),
+        (
+          'cannot answer',
+          () async => const Err(SourceError(SourceErrorKind.unreachable)),
+        ),
+        ('stays silent', () => Completer<Result<bool, SourceError>>().future),
+      ]) {
     test('a source that $name leaves the store empty', () async {
       final nas = _Keeping()..answer = answer;
       final (_, account, track) = await davSong(server: nas);
