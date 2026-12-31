@@ -83,6 +83,31 @@ void main() {
     expect(await files(dir), hasLength(2));
   });
 
+  test('a commit that finds the folder gone takes it again', () async {
+    final store = await openStore(dir);
+    final old = (await store.create(song, info()))!;
+    store.write(old, 0, bytes(100));
+    await store.settle();
+    await dir.delete(recursive: true);
+
+    await store.commit(old);
+    expect(old.dead, isTrue);
+    expect(await store.create(song, info()), isNotNull);
+  });
+
+  test('nothing is written into a folder taken over', () async {
+    final pauses = Pauses();
+    final store = await openStore(dir, pauses: pauses);
+    final copy = (await store.create(song, info()))!;
+    store.write(copy, 0, bytes(100));
+    await store.settle();
+    await File('${dir.path}/.owner').writeAsString('other');
+
+    pauses.hits.clear();
+    await store.commit(copy);
+    expect(pauses.hits, isNot(contains('commit.rename')));
+  });
+
   test('a deleted folder someone else now holds is left alone', () async {
     final store = await openStore(dir);
     final old = (await store.create(song, info()))!;

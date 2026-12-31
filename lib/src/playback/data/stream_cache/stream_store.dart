@@ -378,6 +378,8 @@ class StreamStore {
       _discard(copy);
       return;
     }
+    // Before anything is written: the folder may be gone, or someone else's.
+    if (!await _own() || copy._dead) return;
     var renamed = false;
     try {
       await StreamEntryFile(
