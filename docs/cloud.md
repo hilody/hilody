@@ -873,6 +873,11 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   offers `addLibraryFolder` (Undo -> `undoAdd`), `removeLibraryFolder`
   (`confirmRemoveCloudFolder`), or dimmed ancestor-covered row. Files reuse
   `CloudSongRow`, `playCloudSongs`, `openCloudSongMenu`.
+- **Song rows:** In folders, search and detail pages, a left swipe on
+  `CloudSongRow` runs the same `queueCloudSongs` action as the song menu.
+  The account warning in the header does not disable queueing. The write
+  starts on release past the threshold and the root navigator owns the
+  notice. A right swipe opens song info through the same guard as Alt+Enter.
 - **A source's own rows in a folder (`CloudSourceEntry.folderInserts`):** a
   source of folders may put `FolderInsert(beforeSong, key, builder)` rows
   between the songs. The app draws nothing of them and knows nothing about

@@ -343,7 +343,7 @@ Future<void> openCloudSongMenu(
             title: title,
           ),
           playNext: () => unawaited(
-            _queueSongs(
+            queueCloudSongs(
               container,
               root,
               runner,
@@ -353,7 +353,7 @@ Future<void> openCloudSongMenu(
             ),
           ),
           enqueue: () => unawaited(
-            _queueSongs(
+            queueCloudSongs(
               container,
               root,
               runner,
@@ -483,7 +483,7 @@ Future<void> openCloudCardMenu(
     Future<void> queue({required bool next}) async {
       final songs = await fetchTracks();
       if (songs == null || !root.mounted) return;
-      await _queueSongs(
+      await queueCloudSongs(
         container,
         root,
         runner,
@@ -745,7 +745,7 @@ Future<void> openCloudPageMenu(
     Future<void> queue({required bool next}) async {
       final songs = await loadSongs();
       if (songs == null || !root.mounted) return;
-      await _queueSongs(
+      await queueCloudSongs(
         container,
         root,
         runner,
@@ -1218,7 +1218,7 @@ Future<bool> _addToPlaylist(
   );
 }
 
-Future<void> _queueSongs(
+Future<void> queueCloudSongs(
   ProviderContainer container,
   BuildContext context,
   MenuActionRunner runner, {

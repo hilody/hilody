@@ -606,7 +606,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   only the rows it can change. Total sums what could be measured. Covers taken
   from the music cannot be cleared while a scan or a re-extract runs, chosen
   covers have a destructive question, and the dictionaries row exists only
-  while one is downloaded. The streamed music block
+  while one is downloaded. The first block opens **Export to a file**
+  (`data/export/`, `/settings/data/export`): the boxes and their counts, then
+  the progress, result or error of the one export of the app
+  ([backup.md](backup.md)). The streamed music block after it
   (`data/stream_cache_section.dart`) holds the
   [stream cache](stream-proxy.md#the-stream-cache): its size, the limit picker
   (asks before a limit that deletes songs) and, in a window without the folder,
