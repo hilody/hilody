@@ -515,7 +515,7 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   (`SourcePriority.playback`, `cloudSniffFormats`, sequential fallback;
   [stream-proxy.md](stream-proxy.md#cloud-route-source-cloud)).
 - <a id="stored-cloud-songs"></a>**Stored cloud songs** (the
-  [stream cache](stream-proxy.md#the-stream-cache), off while its cap is zero):
+  [stream cache](stream-proxy.md#the-stream-cache), not used while the cache is off):
   a song is stored under `(sources.uid, locator)` as it plays, and a whole copy
   plays without any request to the server, so also while the server is off.
   Account, sign-in, `cloud_gone` and track status are checked first, as for the
@@ -873,6 +873,17 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   offers `addLibraryFolder` (Undo -> `undoAdd`), `removeLibraryFolder`
   (`confirmRemoveCloudFolder`), or dimmed ancestor-covered row. Files reuse
   `CloudSongRow`, `playCloudSongs`, `openCloudSongMenu`.
+- **Song rows:** In folders, search and detail pages, a left swipe on
+  `CloudSongRow` checks the account on release past the threshold. The
+  song menu uses the same check when it opens. A playback block disables
+  Next and Queue with the library's reason in the tooltip and screen
+  reader label. A blocked swipe writes nothing and shows that reason with
+  Sign in or Add again when available, without Retry. The root navigator
+  owns the notice even if the row disappears. A ready copy covers offline,
+  sign-in and expired-licence states. A removed account or revoked access
+  still blocks queueing. An unreachable server is advisory. If the check
+  fails or times out, queueing proceeds through `queueCloudSongs`. A right
+  swipe opens song info through the same guard as Alt+Enter.
 - **A source's own rows in a folder (`CloudSourceEntry.folderInserts`):** a
   source of folders may put `FolderInsert(beforeSong, key, builder)` rows
   between the songs. The app draws nothing of them and knows nothing about

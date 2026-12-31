@@ -9,7 +9,6 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/extension/domain/local_copies.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
-import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_session_cache.dart';
@@ -29,7 +28,9 @@ import 'package:hilody/src/online/ui/cloud/library/cloud_menus.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart';
 import 'package:hilody/src/online/ui/menus/online_save_flow.dart'
     show guardedKeepIds;
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/testing.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -135,6 +136,7 @@ Future<_Env> _pump(
   final container = ProviderContainer(
     overrides: [
       extensionRegistryProvider.overrideWithValue(testCloudRegistry),
+      networkOfflineProvider.overrideWithValue(false),
       appDatabaseProvider.overrideWithValue(db),
       settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
       cloudStatusProvider.overrideWith(

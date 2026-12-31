@@ -86,6 +86,7 @@ const backupExportedSettings = <String>{
   'playback.seek_bar_tuning',
   'playback.seek_skin_random',
   'playback.seek_skin_random_builtins',
+  'playback.stream_cache_mb',
 };
 
 /// The exported keys that go into the `ai_guides` part, not `settings`: an
