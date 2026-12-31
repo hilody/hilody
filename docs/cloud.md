@@ -532,8 +532,10 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
 
   A source that `refreshesSongs` hashes tags into `revision`, so it is ignored
   there: a file replaced by one of the same size is heard from the old copy
-  until its size changes. The `ETag` of an answer, else its `Last-Modified`,
-  tells files apart during downloads. A `KeepPolicyProvider` is asked before a
+  until its size changes. The `ETag` of an answer tells files apart during
+  downloads; without one its `Last-Modified` does, only when the answer's
+  `Date` is at least a minute later, since some servers date the answer
+  instead of the file. A `KeepPolicyProvider` is asked before a
   song is stored, and again in the background when a whole copy plays while
   online; only its own "no" drops a copy. Requests nobody waits for (the last
   bytes of a song) use `SourcePriority.scan` and report nothing about the

@@ -39,6 +39,9 @@ class _Server implements StorageProvider {
   final files = <String, Uint8List>{};
   final asked = <_Asked>[];
   var headers = <String, String>{};
+
+  /// More headers, asked anew for every answer.
+  Map<String, String> Function()? stamp;
   SourceError? failure;
 
   /// Answered to requests below playback priority alone.
@@ -74,6 +77,7 @@ class _Server implements StorageProvider {
         status: 206,
         headers: {
           ...headers,
+          ...?stamp?.call(),
           'content-length': '${end - start + 1}',
           'content-range': 'bytes $start-$end/${data.length}',
         },
@@ -515,13 +519,31 @@ void main() {
 
   test('another date of a file without an ETag replaces the copy', () async {
     final (nas, account, track) = await davSong(length: 1536 << 10);
-    nas.headers = {'last-modified': 'Mon'};
+    Map<String, String> dated(int year) => {
+      'last-modified': HttpDate.format(DateTime.utc(year)),
+      'date': HttpDate.format(DateTime.utc(2026)),
+    };
+    nas.headers = dated(2023);
     await play(account, track, ranges: const []);
-    nas.headers = {'last-modified': 'Tue'};
+    nas.headers = dated(2024);
     nas.asked.clear();
 
     await play(account, track, ranges: const []);
-    expect(nas.asked.map((r) => r.start), contains(0));
+    // The check of the stored start stops short of a whole chunk; only a
+    // song downloaded again asks for one.
+    expect(nas.asked.map((r) => r.end), contains(limits.chunkBytes - 1));
+  });
+
+  test('a date made up for every answer leaves the copy whole', () async {
+    final (nas, account, track) = await davSong();
+    var second = 0;
+    nas.stamp = () {
+      final now = HttpDate.format(DateTime.utc(2026, 1, 1, 0, 0, second++));
+      return {'last-modified': now, 'date': now};
+    };
+    expect(await play(account, track), [nas.files['a']]);
+    expect(nas.asked.length, greaterThan(1));
+    expect(whole(account), isTrue);
   });
 
   test('the last bytes are fetched below playback priority', () async {

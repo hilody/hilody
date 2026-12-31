@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io' show HttpDate, HttpException;
 import 'dart:typed_data';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
@@ -382,8 +383,28 @@ class CloudUpstreamOpener implements UpstreamOpener {
 
 /// What tells this file from another of the same size. A server without an
 /// `ETag` (Navidrome) may still date the file.
-String? _version(SourceStreamResponse response) =>
-    response.headers['etag'] ?? response.headers['last-modified'];
+String? _version(SourceStreamResponse response) {
+  final headers = response.headers;
+  if (headers['etag'] case final etag?) return etag;
+  final modified = headers['last-modified'];
+  final changed = _date(modified), sent = _date(headers['date']);
+  // A date made up while answering would name another file every time.
+  if (changed == null || sent == null) return null;
+  return sent.difference(changed) < const Duration(minutes: 1)
+      ? null
+      : modified;
+}
+
+DateTime? _date(String? value) {
+  if (value == null) return null;
+  try {
+    return HttpDate.parse(value);
+  } on HttpException {
+    return null;
+  } on FormatException {
+    return null;
+  }
+}
 
 ({int start, int end, int? total})? parseContentRange(String? value) {
   if (value == null) return null;

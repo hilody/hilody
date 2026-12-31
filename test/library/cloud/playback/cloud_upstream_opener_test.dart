@@ -894,13 +894,36 @@ void main() {
     await Future.wait(scans);
   });
 
+  const sent = 'Mon, 06 Nov 2023 08:49:37 GMT';
+  const minuteOld = 'Mon, 06 Nov 2023 08:48:37 GMT';
   for (final (name, headers, expected) in [
-    ('its ETag', {'etag': '"v1"', 'last-modified': 'Mon'}, '"v1"'),
-    ('its date without an ETag', {'last-modified': 'Mon'}, 'Mon'),
+    (
+      'its ETag before its date',
+      {'etag': '"v1"', 'last-modified': minuteOld, 'date': sent},
+      '"v1"',
+    ),
+    (
+      'a date a minute old',
+      {'last-modified': minuteOld, 'date': sent},
+      minuteOld,
+    ),
+    (
+      'no date under a minute old',
+      {'last-modified': 'Mon, 06 Nov 2023 08:48:38 GMT', 'date': sent},
+      null,
+    ),
+    ('no date of the answer', {'last-modified': sent, 'date': sent}, null),
+    ('no date without a Date', {'last-modified': minuteOld}, null),
+    ('no malformed date', {'last-modified': 'Mon', 'date': sent}, null),
+    (
+      'no date beside a malformed Date',
+      {'last-modified': minuteOld, 'date': 'now'},
+      null,
+    ),
     ('nothing without either', <String, String>{}, null),
   ]) {
     for (final status in [206, 200]) {
-      test('a $status answer is told apart by $name', () async {
+      test('a $status answer is told apart by: $name', () async {
         final opener = CloudUpstreamOpener(
           provider: _FakeProvider(
             (_, _, _, _, _) async => Ok(
