@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store_lock.dart';
 
 import 'other_process.dart';

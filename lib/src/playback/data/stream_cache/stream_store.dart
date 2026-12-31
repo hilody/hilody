@@ -31,11 +31,10 @@ class StreamStore {
     this.root, {
     int capBytes = 1 << 30,
     this.queueOrder,
-    Future<int?> Function(Directory dir) freeSpace = freeSpaceBytes,
+    this._freeSpace = freeSpaceBytes,
     Random? random,
     @visibleForTesting this._pause,
   }) : _cap = capBytes,
-       _freeSpace = freeSpace,
        _random = random ?? Random.secure() {
     ready = _open();
   }
