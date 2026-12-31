@@ -147,6 +147,9 @@ class SmokeRemotePort implements RemotePlayback {
 
   @override
   void prepare(Uri uri) {}
+
+  @override
+  bool dropCached(Uri uri) => false;
 }
 
 /// Collects an engine's events and waits for one by predicate (polling, so no

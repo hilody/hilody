@@ -47,6 +47,14 @@ class _Port extends NoRemotePlayback {
 
   @override
   void prepare(Uri uri) => calls.add(uri.path);
+
+  final dropAsked = <Uri>[];
+
+  @override
+  bool dropCached(Uri uri) {
+    dropAsked.add(uri);
+    return true;
+  }
 }
 
 void main() {
@@ -124,10 +132,14 @@ void main() {
       expect(await routed.failureOf(port.uri), same(port.failure));
       expect(routed.startLost(port.uri), same(port.failure));
       routed.prepare(port.uri);
+      expect(routed.dropCached(port.uri), isTrue);
     }
     final unknown = Uri.parse('http://127.0.0.1:8080/token/other/song');
     routed.prepare(unknown);
     expect(routed.startLost(unknown), isNull);
+    expect(routed.dropCached(unknown), isFalse);
+    expect(plugin.dropAsked, [plugin.uri]);
+    expect(cloud.dropAsked, [cloud.uri]);
     expect(plugin.calls, [plugin.uri.path]);
     expect(cloud.calls, [cloud.uri.path]);
   });

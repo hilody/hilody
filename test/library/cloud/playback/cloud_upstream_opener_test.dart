@@ -893,4 +893,96 @@ void main() {
     }
     await Future.wait(scans);
   });
+
+  const sent = 'Mon, 06 Nov 2023 08:49:37 GMT';
+  const minuteOld = 'Mon, 06 Nov 2023 08:48:37 GMT';
+  for (final (name, headers, expected) in [
+    (
+      'its ETag before its date',
+      {'etag': '"v1"', 'last-modified': minuteOld, 'date': sent},
+      '"v1"',
+    ),
+    (
+      'a date a minute old',
+      {'last-modified': minuteOld, 'date': sent},
+      minuteOld,
+    ),
+    (
+      'no date under a minute old',
+      {'last-modified': 'Mon, 06 Nov 2023 08:48:38 GMT', 'date': sent},
+      null,
+    ),
+    ('no date of the answer', {'last-modified': sent, 'date': sent}, null),
+    ('no date without a Date', {'last-modified': minuteOld}, null),
+    ('no malformed date', {'last-modified': 'Mon', 'date': sent}, null),
+    (
+      'no date beside a malformed Date',
+      {'last-modified': minuteOld, 'date': 'now'},
+      null,
+    ),
+    ('nothing without either', <String, String>{}, null),
+  ]) {
+    for (final status in [206, 200]) {
+      test('a $status answer is told apart by: $name', () async {
+        final opener = CloudUpstreamOpener(
+          provider: _FakeProvider(
+            (_, _, _, _, _) async => Ok(
+              SourceStreamResponse(
+                status: status,
+                headers: {
+                  ...headers,
+                  'content-length': '8',
+                  if (status == 206) 'content-range': 'bytes 0-7/8',
+                },
+                body: Stream.value(Uint8List(8)),
+                close: () {},
+              ),
+            ),
+          ),
+          locator: 'a',
+          origin: origin,
+          sourceName: 'Home NAS',
+          limits: limits,
+          clock: const SystemOpenClock(),
+          onAuthFailed: (_) {},
+        );
+        final opened = await opener.open(
+          UpstreamTarget(Uri(), const {}),
+          0,
+          7,
+          cancel: CancelToken(),
+          deadline: const Duration(seconds: 5),
+        );
+        final chunk =
+            (opened as Ok<ChunkResult, RemoteFailure?>).value as ChunkOpen;
+        expect(chunk.etag, expected);
+        await chunk.handle.close();
+      });
+    }
+  }
+
+  test('a background opener asks below playback priority', () async {
+    final asked = <SourcePriority>[];
+    final opener = CloudUpstreamOpener(
+      provider: _FakeProvider((_, _, _, priority, _) async {
+        asked.add(priority);
+        return const Err(SourceError(SourceErrorKind.unreachable));
+      }),
+      locator: 'a',
+      origin: origin,
+      sourceName: 'Home NAS',
+      limits: limits,
+      clock: const SystemOpenClock(),
+      onAuthFailed: (_) {},
+      priority: SourcePriority.scan,
+    );
+    await opener.open(
+      UpstreamTarget(Uri(), const {}),
+      0,
+      7,
+      cancel: CancelToken(),
+      deadline: const Duration(seconds: 5),
+    );
+    expect(asked, [SourcePriority.scan]);
+  });
 }

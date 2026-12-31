@@ -45,7 +45,7 @@ class StreamStore {
 
   /// `tracks.uid` of the play queue, the first to give up first. Asked only
   /// when something has to go.
-  final List<String> Function()? queueOrder;
+  final FutureOr<List<String>> Function()? queueOrder;
 
   /// Lets a test stop the disk work at a named step.
   final Future<void> Function(String step)? _pause;

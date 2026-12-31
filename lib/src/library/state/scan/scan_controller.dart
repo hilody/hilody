@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:logging/logging.dart';
 
 import '../../data/scan/scan_pipeline_types.dart';
@@ -92,6 +93,9 @@ class ScanController
   late final ScanStatusThrottle _status;
   late final CoverMissQueue _misses;
   late final NativeResume _resume;
+
+  /// True while lost covers are re-extracted, which publishes no status.
+  final extractingCovers = ValueNotifier(false);
 
   final ScanSession _session = ScanSession();
   bool _disposed = false;
@@ -247,9 +251,11 @@ class ScanController
           }
         } else if (_misses.ready) {
           final keys = _misses.take();
+          extractingCovers.value = true;
           final out = await _guarded(
             () => runCoverMisses(_session, _hooks, keys),
           );
+          extractingCovers.value = false;
           if (_disposed) break;
           _resume.watch(out);
           if (out.failureKind != null) {
