@@ -326,12 +326,19 @@ void main() {
   test('a large file is asked for in pieces', () async {
     const large = 9 << 20;
     final file = patternedMp3(large);
+    final pauses = Pauses();
+    await store.close();
+    store = StreamStore(dir, pause: pauses.call, freeSpace: (_) async => null);
+    await store.ready;
     server = RangeServer(file);
     hub = CacheHub(server, cacheLimits);
     final background = RangeServer(file);
     final p = await next(background);
+    pauses.hits.clear();
     await idle();
     await finished(p);
+    // A sync every 2 MiB and a few at the end, not one every MiB.
+    expect(pauses.hits.where((s) => s == 'commit.flush').length, lessThan(9));
     expect(background.asked, ['0-${(8 << 20) - 1}', '${8 << 20}-${large - 1}']);
     expect(await stored(), file);
   });

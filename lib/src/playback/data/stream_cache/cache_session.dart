@@ -48,8 +48,9 @@ class CacheSession {
   /// for a whole large file.
   static const _requestBytes = 8 << 20;
 
-  /// How often a download flushes, so its queue never fills up.
-  static const _flushBytes = 1 << 20;
+  /// How often a download flushes: below the store's queue limit, so that
+  /// never fills up, and no oftener, since each one is a sync to disk.
+  static const _flushBytes = 2 << 20;
 
   /// Songs being completed, so two playbacks of one do not both fetch it.
   static final _filling = <(StreamStore, String)>{};
