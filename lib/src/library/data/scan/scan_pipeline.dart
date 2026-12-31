@@ -81,7 +81,7 @@ Future<ScanOutcome> runScanPass(
           // for all the app can tell.
           if (r.unreachable || r.rootSuspect) out.unreachable.add(folder.root);
           out.unreachable.addAll(r.unreadableDirs);
-          out.skipped += r.transientSkipped - r.unreadSkipped;
+          out.skipped += r.transientSkipped - r.uncountedSkipped;
           if (r.added + r.updated + r.missingMarked > 0) {
             // A copy that went missing may have been the shown one.
             await _applyDuplicateHiding(d, hooks);

@@ -153,6 +153,24 @@ void main() {
     expect(out.skipped, 1);
   });
 
+  test('a passing error does not count a listed or excluded song', () async {
+    await addScanFolder(db);
+    final catalog = MapCatalog({
+      scanRoot: listingOf(scanRoot, ['broken.mp3', 'out.mp3']),
+    });
+    reader.byName['broken.mp3'] = failed('corrupt', transient: false);
+    await run(catalog);
+    await db.customStatement(
+      "UPDATE tracks SET excluded_at = 1 WHERE locator = 'out.mp3'",
+    );
+    reader.byName['broken.mp3'] = failed('timeout', transient: true);
+    reader.byName['out.mp3'] = failed('timeout', transient: true);
+
+    final out = await run(catalog, full: true);
+
+    expect(out.skipped, 0);
+  });
+
   test('only asking to retry reads an unchanged file with an error', () async {
     await addScanFolder(db);
     final catalog = MapCatalog({

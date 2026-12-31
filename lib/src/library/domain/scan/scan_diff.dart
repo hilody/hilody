@@ -18,6 +18,7 @@ class StoredTrackRow {
     this.durationMs,
     this.albumBaseTitleKey,
     this.hasError = false,
+    this.excluded = false,
   });
 
   final int id;
@@ -46,6 +47,9 @@ class StoredTrackRow {
 
   /// Whether the row records a tag or cover error.
   final bool hasError;
+
+  /// Whether the user excluded the song.
+  final bool excluded;
 
   bool get isPresent => status == 'present';
 }

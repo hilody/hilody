@@ -37,9 +37,10 @@ class ScanReport {
   /// Existing rows left untouched after a transient read error.
   int transientSkipped = 0;
 
-  /// Of [transientSkipped], rows that were never read and already carry the
-  /// error.
-  int unreadSkipped = 0;
+  /// Of [transientSkipped], rows the unreadable files count leaves out: those
+  /// it already lists for their error, and songs not in the library (excluded
+  /// or missing).
+  int uncountedSkipped = 0;
 
   /// Existing rows left untouched after a permanent error on a file that
   /// did not change (nothing new is known about it).
@@ -81,7 +82,7 @@ class ScanReport {
     undecodable += other.undecodable;
     staleListing += other.staleListing;
     transientSkipped += other.transientSkipped;
-    unreadSkipped += other.unreadSkipped;
+    uncountedSkipped += other.uncountedSkipped;
     permanentKept += other.permanentKept;
     keptUnderLostMount += other.keptUnderLostMount;
     uncertainKept += other.uncertainKept;

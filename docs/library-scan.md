@@ -195,7 +195,8 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   ends well: folders the pass could not enter (unreachable or suspect roots and
   locked folders below them; emptied nested mounts are kept but not listed),
   and files kept as they were after
-  a passing error.
+  a passing error that the list does not already name (excluded and missing
+  songs do not count).
 
 ## Scan rules, read rules, album grouping, and duplicate hiding
 
