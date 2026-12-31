@@ -175,16 +175,20 @@ void main() {
 
   test('no copy is made once close began during a space check', () async {
     Completer<int?>? answer;
-    var free = 0;
+    final asked = Completer<void>();
     final store = await open(
-      freeSpace: (_) => answer?.future ?? Future.value(free),
+      freeSpace: (_) {
+        if (answer == null) return Future.value(0);
+        asked.complete();
+        return answer.future;
+      },
     );
     await store.settle();
     answer = Completer();
     final created = store.create(key('a'), info());
+    await asked.future;
     final closing = store.close();
-    free = 1 << 40;
-    answer.complete(free);
+    answer.complete(1 << 40);
     expect(await created, isNull);
     await closing;
     expect(await files(dir), isEmpty);
