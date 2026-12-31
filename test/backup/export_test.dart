@@ -947,6 +947,48 @@ Future<void> _fill(AppDatabase db) async {
   }
 }
 
+/// A marker in every text column the declarations leave out, so a column that
+/// starts to reach the file is caught without a line of its own here.
+Future<void> _plantInLeftOut(AppDatabase db) async {
+  await db.customStatement('PRAGMA foreign_keys = OFF');
+  await db.customStatement('PRAGMA ignore_check_constraints = ON');
+  Future<Map<String, String>> texts(String table) async => {
+    for (final row in await db.customSelect('PRAGMA table_info($table)').get())
+      if (const {'TEXT', 'BLOB'}.contains(row.data['type']))
+        row.data['name']! as String: row.data['type']! as String,
+  };
+
+  for (final MapEntry(key: table, value: declared) in backupTables.entries) {
+    final types = await texts(table);
+    for (final column in declared.omitted.values.expand((c) => c)) {
+      final type = types[column];
+      if (type == null) continue;
+      // The old value keeps the rows apart where the column is part of a key.
+      final changed = await db.customUpdate(
+        'UPDATE $table SET $column = CAST('
+        "'MARKER-$table.$column ' || coalesce($column, random()) AS $type)",
+      );
+      expect(changed, isPositive, reason: 'no row to plant $table.$column');
+    }
+  }
+  for (final table in backupOmittedTables.keys) {
+    // An index of the columns of `tracks`: it holds no text of its own.
+    if (table == 'track_search') continue;
+    final columns = [
+      for (final row
+          in await db.customSelect('PRAGMA table_info($table)').get())
+        (row.data['name']! as String, row.data['type']! as String),
+    ];
+    await db.customStatement(
+      'INSERT OR REPLACE INTO $table (${columns.map((c) => c.$1).join(', ')}) '
+      'VALUES (${columns.map((c) => switch (c.$2) {
+        'TEXT' || 'BLOB' => "CAST('MARKER-$table.${c.$1}' AS ${c.$2})",
+        _ => '1',
+      }).join(', ')})',
+    );
+  }
+}
+
 void _image(Directory covers, String key, List<int> bytes) =>
     File('${covers.path}/covers/full/$key.jpg')
       ..createSync(recursive: true)
@@ -1175,12 +1217,14 @@ void main() {
       'pins': ['plugin-a'],
       'token': 'MARKER-EXTRA-HALF',
     });
-    await db.customStatement(
-      'INSERT INTO plugin_data (install_id, config_json, custom_choices_json, '
-      "storage_json) VALUES ('plugin-a', "
-      "'{\"key\":\"MARKER-PLUGIN-KEY\"}', "
-      "'{\"url\":\"MARKER-CHOICE\"}', '{\"cookie\":\"MARKER-STORAGE\"}')",
-    );
+    // First, so the addresses below replace what it put in their columns.
+    await _plantInLeftOut(db);
+    // A part of an exported setting that stays on the device.
+    await store.write('lyrics.reading.ai_plugin', {
+      'id': 'plugin-a',
+      'installedAt': 5,
+      'token': 'MARKER-EXTRA-HALF',
+    });
     const address = 'https://repo.example/c.json?token=MARKER-QUERY';
     await db.customStatement(
       'UPDATE plugins SET repo_url = ? WHERE install_id = ?',
@@ -1192,11 +1236,6 @@ void main() {
         'https://me:MARKER-LOGIN@share.example/MARKER-PATH/p.zip?t=MARKER-T',
         'plugin-c',
       ],
-    );
-    await db.customStatement(
-      "UPDATE plugins SET manifest_json = '{\"a\":\"MARKER-MANIFEST\"}', "
-      "consented_hosts_json = '[\"MARKER-HOST\"]', "
-      "package_dir = 'MARKER-DIR', package_sha256 = 'MARKER-HASH'",
     );
     // A token in the path alone: no query or login gives the link away.
     await insertRow(db, 'plugins', {
