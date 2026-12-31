@@ -66,7 +66,8 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
   );
   final remove = removeRows(env, count, kinds: data.kinds, ids: data.ids);
   final advanced = <List<MenuItemSpec>>[if (remove.isNotEmpty) remove];
-  final bar = collectionActionBar(
+  final (:bar, :tileRows) = collectionActionBar(
+    l10n,
     ids: data.ids,
     favoriteOn: data.allFavorite,
     playlistAction: MenuAction.addToPlaylist(
@@ -78,7 +79,6 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
     ),
   );
 
-  // Root groups: 1 Context (Shuffle) · 2 Save (only without bar) · 3 This item (Ask AI) · 4 Advanced.
   final contextGroup = <MenuItemSpec>[
     MenuItemSpec(
       MenuItemId.shuffle,
@@ -95,19 +95,6 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
       enabled: count > 0,
     ),
   ];
-  final saveGroup = <MenuItemSpec>[
-    if (bar == null)
-      MenuItemSpec(
-        MenuItemId.favorite,
-        icon: data.allFavorite ? KIcons.heartFilled : KIcons.heart,
-        title: data.allFavorite
-            ? l10n.libraryFavoriteRemove
-            : l10n.libraryFavoriteAdd,
-        action: MenuAction.favorite(data.ids, on: !data.allFavorite),
-        enabled: count > 0,
-      ),
-    ...data.keep,
-  ];
   final itemGroup = <MenuItemSpec>[?aiRow];
 
   return MenuSpec(
@@ -123,13 +110,14 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
       tileIcon: KIcons.multiSelect,
     ),
     groups: withAdvanced(
-      [contextGroup, saveGroup, itemGroup],
+      [contextGroup, data.keep, itemGroup],
       advanced,
       l10n.libraryMenuAdvanced,
     ),
     advanced: advanced,
     queueIds: data.ids,
     actionBar: bar,
+    tileRows: tileRows,
     favoriteClosesWhenOn: hasRemote,
   );
 }

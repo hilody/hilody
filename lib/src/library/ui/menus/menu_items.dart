@@ -184,7 +184,7 @@ List<List<MenuItemSpec>> withAdvanced(
 
 /// Keep every slot when empty. A disabled tile overrides the playlist
 /// action so the picker cannot open with an empty request.
-({MenuActionBarSpec bar, List<MenuItemSpec> tileRows}) collectionActions(
+({MenuActionBarSpec bar, List<MenuItemSpec> tileRows}) collectionActionBar(
   AppLocalizations l10n, {
   required List<TrackId> ids,
   bool favoriteOn = false,
@@ -218,29 +218,6 @@ List<List<MenuItemSpec>> withAdvanced(
           enabled: false,
         ),
     ],
-  );
-}
-
-/// Builds a 4-slot sticky collection action bar when [ids] is non-empty, or
-/// null when the collection has no playable tracks.
-MenuActionBarSpec? collectionActionBar({
-  required List<TrackId> ids,
-  bool favoriteOn = false,
-  MenuAction? favoriteAddAction,
-  String? favoriteDisabledReason,
-  MenuAction? playlistAction,
-}) {
-  if (ids.isEmpty) return null;
-  return MenuActionBarSpec(
-    kind: MenuBarKind.collection,
-    queueIds: ids,
-    favoriteIds: ids,
-    favoriteOn: favoriteOn,
-    favoriteToggle: favoriteAddAction == null
-        ? null
-        : (on) => on ? MenuAction.favorite(ids, on: false) : favoriteAddAction,
-    favoriteDisabledReason: favoriteDisabledReason,
-    playlistAction: playlistAction,
   );
 }
 

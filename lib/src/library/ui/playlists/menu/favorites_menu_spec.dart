@@ -5,6 +5,7 @@ import '../../library_locations.dart';
 import '../../menus/copy_menu.dart';
 import '../../menus/go_to_menu.dart';
 import '../../menus/menu_items.dart';
+import '../../menus/menu_layout.dart';
 import '../../menus/menu_model.dart';
 import '../../menus/menu_origin.dart';
 import '../../playlist_common/playlist_labels.dart';
@@ -14,7 +15,7 @@ import 'playlist_menu_rows.dart';
 
 /// Menu of Favorites in the fixed group order.
 ///
-/// No edit, delete, cover button or "Ask AI"; the 4-slot action bar keeps
+/// No edit, delete, cover button or "Ask AI"; the header keeps
 /// "Like all" in place, dimmed ("Already in Favorites"). [onOwnPage] hides
 /// "Go to Favorites", Play and Shuffle.
 MenuSpec buildFavoritesMenu(
@@ -46,7 +47,7 @@ MenuSpec buildFavoritesMenu(
     CopyField(kind: CopyFieldKind.playlistName, value: name),
   ]);
 
-  final advanced = [
+  final otherGroups = [
     [
       MenuItemSpec(
         MenuItemId.playlistSaveAs,
@@ -74,7 +75,8 @@ MenuSpec buildFavoritesMenu(
   ];
 
   final copyRequest = playlistCopyRequest(detail, l10n);
-  final bar = collectionActionBar(
+  final (:bar, :tileRows) = collectionActionBar(
+    l10n,
     ids: playable,
     favoriteDisabledReason: l10n.libraryMenuBarAlreadyFavorites,
     playlistAction: MenuAction.addToPlaylist(copyRequest),
@@ -85,22 +87,18 @@ MenuSpec buildFavoritesMenu(
     playlistPlayContext(l10n, summary),
     own: onOwnPage,
   );
-  final saveGroup = <MenuItemSpec>[
-    if (bar == null) playlistCopyToRow(detail, l10n),
-    ...keep,
-  ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
-  return MenuSpec(
+  final spec = MenuSpec(
     header: playlistMenuHeader(summary, l10n, desktop: desktop),
-    groups: withAdvanced(
-      [contextGroup, saveGroup, goCopyGroup],
-      advanced,
-      l10n.libraryMenuAdvanced,
-    ),
-    advanced: advanced,
+    groups: [contextGroup, keep, goCopyGroup, ...otherGroups],
     queueIds: playable,
     actionBar: bar,
+    tileRows: tileRows,
     origin: MenuOrigin.playlist(summary.uid),
+  );
+  return placeMenu(
+    spec,
+    onOwnPage ? MenuKind.favoritesPage : MenuKind.favorites,
   );
 }

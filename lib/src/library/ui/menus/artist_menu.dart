@@ -155,7 +155,7 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
       sourceLabel: l10n.playlistPickerFrom(artist.name),
     ),
   );
-  final (:bar, :tileRows) = collectionActions(
+  final (:bar, :tileRows) = collectionActionBar(
     l10n,
     ids: data.ids,
     favoriteAddAction: MenuAction.run(
@@ -254,7 +254,7 @@ MenuSpec buildComposerMenu(
       sourceLabel: l10n.playlistPickerFrom(composer.name),
     ),
   );
-  final (:bar, :tileRows) = collectionActions(
+  final (:bar, :tileRows) = collectionActionBar(
     l10n,
     ids: data.ids,
     favoriteAddAction: MenuAction.run(

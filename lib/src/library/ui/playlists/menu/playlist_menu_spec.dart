@@ -11,6 +11,7 @@ import '../../menus/copy_menu.dart';
 import '../../menus/favorite_all.dart';
 import '../../menus/go_to_menu.dart';
 import '../../menus/menu_items.dart';
+import '../../menus/menu_layout.dart';
 import '../../menus/menu_model.dart';
 import '../../menus/menu_origin.dart';
 import '../../playlist_common/playlist_labels.dart';
@@ -62,8 +63,7 @@ MenuSpec buildPlaylistMenu(
     id: MenuItemId.playlistAskAi,
   );
 
-  // Advanced: A3 Edit (Duplicate · Export M3U) · A4 Remove / Delete.
-  final advanced = <List<MenuItemSpec>>[
+  final otherGroups = <List<MenuItemSpec>>[
     [
       MenuItemSpec(
         MenuItemId.playlistDuplicate,
@@ -107,7 +107,8 @@ MenuSpec buildPlaylistMenu(
   ];
 
   final copyRequest = playlistCopyRequest(detail, l10n);
-  final bar = collectionActionBar(
+  final (:bar, :tileRows) = collectionActionBar(
+    l10n,
     ids: playable,
     favoriteAddAction: MenuAction.run(
       (ctx) => addAllToFavoritesAndSay(
@@ -123,19 +124,6 @@ MenuSpec buildPlaylistMenu(
     playlistPlayContext(l10n, summary),
     own: onOwnPage,
   );
-  final saveGroup = <MenuItemSpec>[
-    if (bar == null) ...[
-      favoriteAllRow(
-        l10n,
-        id: MenuItemId.playlistFavoriteAll,
-        enabled: playable.isNotEmpty,
-        add: (c, _) =>
-            c.read(playlistStoreProvider).addAllToFavorites(summary.uid),
-      ),
-      playlistCopyToRow(detail, l10n),
-    ],
-    ...keep,
-  ];
   final itemGroup = <MenuItemSpec>[
     MenuItemSpec(
       MenuItemId.playlistEdit,
@@ -148,21 +136,14 @@ MenuSpec buildPlaylistMenu(
   ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
-  final nonEmptyAdvanced = [
-    for (final g in advanced)
-      if (g.isNotEmpty) g,
-  ];
-  return MenuSpec(
+  final spec = MenuSpec(
     header: playlistMenuHeader(summary, l10n, desktop: desktop),
-    groups: withAdvanced(
-      [contextGroup, saveGroup, itemGroup, goCopyGroup],
-      nonEmptyAdvanced,
-      l10n.libraryMenuAdvanced,
-    ),
-    advanced: nonEmptyAdvanced,
+    groups: [contextGroup, keep, itemGroup, goCopyGroup, ...otherGroups],
     queueIds: playable,
     actionBar: bar,
+    tileRows: tileRows,
     origin: MenuOrigin.playlist(summary.uid),
     favoriteClosesWhenOn: hasRemote,
   );
+  return placeMenu(spec, onOwnPage ? MenuKind.playlistPage : MenuKind.playlist);
 }

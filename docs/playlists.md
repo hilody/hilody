@@ -145,3 +145,11 @@ Layer split:
 - Rows without a local file (remote, CUE) or unrepresentable paths count as
   `skipped`. Any failure discards a created `SaveTarget` via
   `DocumentPicker.discard`.
+
+## Playlist menus
+
+The card offers Play, Shuffle and Go to. The playlist page instead keeps
+Edit, Ask AI when available, Copy name, Duplicate and Export M3U visible.
+Delete stays last and asks for confirmation. Favorites keeps Save as playlist
+visible and disables the header heart. Up to five rows stay on the main page,
+including cleanup actions. Unsupported exports are hidden.

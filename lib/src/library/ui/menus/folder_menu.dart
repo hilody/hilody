@@ -138,7 +138,7 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
       sourceLabel: l10n.playlistPickerFrom(data.name),
     ),
   );
-  final (:bar, :tileRows) = collectionActions(
+  final (:bar, :tileRows) = collectionActionBar(
     l10n,
     ids: data.ids,
     favoriteDisabledReason: l10n.libraryMenuBarNoFavoriteFolder,

@@ -115,7 +115,7 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
       sourceLabel: l10n.playlistPickerFrom(data.name),
     ),
   );
-  final (:bar, :tileRows) = collectionActions(
+  final (:bar, :tileRows) = collectionActionBar(
     l10n,
     ids: data.ids,
     favoriteAddAction: MenuAction.run(

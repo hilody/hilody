@@ -165,7 +165,7 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
       sourceLabel: l10n.playlistPickerFrom(album.title),
     ),
   );
-  final (:bar, :tileRows) = collectionActions(
+  final (:bar, :tileRows) = collectionActionBar(
     l10n,
     ids: data.ids,
     favoriteAddAction: MenuAction.run(
