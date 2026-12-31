@@ -52,7 +52,6 @@ import 'package:hilody_ui/hilody_ui.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
-import '../../../support/fake_favorites.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../browse/support/library_fixture.dart';
@@ -814,6 +813,14 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(await _favoriteIds(db), {local1, r1, r2});
+        final restored = await container
+            .read(playlistStoreProvider)
+            .loadPlaylist(favoritesPlaylistUid);
+        expect(restored!.entries.map((entry) => entry.info.id), [
+          local1,
+          r1,
+          r2,
+        ]);
         expect(await _visibleIds(db), containsAll([local1, r1, r2]));
         expect(
           (await _playlistEntries(db, pl))
@@ -824,6 +831,32 @@ void main() {
         await expectLibraryMembershipInvariant(db);
       },
     );
+
+    testWidgets('closing mixed removal commits both favorite entries', (
+      tester,
+    ) async {
+      final ids = [local1, r1];
+      await container.read(favoritesControllerProvider).setFavorite(ids, true);
+      final ctx = await _pumpHost(tester, container);
+      final flow = unfavoriteAndSay(ctx, ids);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SelectionRow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove from library'));
+      await tester.pumpAndSettle();
+      expect(await flow, isTrue);
+      for (final id in ids) {
+        expect(
+          (await _favoriteEntriesForTrack(db, id)).single.deletedAt,
+          isNotNull,
+        );
+      }
+      ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
+      await tester.pumpAndSettle();
+      for (final id in ids) {
+        expect(await _favoriteEntriesForTrack(db, id), isEmpty);
+      }
+    });
 
     testWidgets(
       'closing SnackBar without Undo commits remote removal tombstones',
@@ -995,18 +1028,14 @@ void main() {
       (tester) async {
         await container.read(favoritesControllerProvider).setFavorite([
           r1,
+          local1,
         ], true);
-        final failingFavs = FakeFavorites(set: true)
-          ..failure = StateError('disk');
-        final c = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-            favoritesControllerProvider.overrideWithValue(failingFavs),
-          ],
+        await db.customStatement(
+          'CREATE TRIGGER fail_local BEFORE UPDATE OF deleted_at ON playlist_entries '
+          'WHEN OLD.track_id = ${local1.value} AND NEW.deleted_at IS NOT NULL '
+          "BEGIN SELECT RAISE(ABORT, 'write'); END",
         );
-        addTearDown(c.dispose);
-        final ctx = await _pumpHost(tester, c);
+        final ctx = await _pumpHost(tester, container);
 
         final flow = unfavoriteAndSay(ctx, [local1, r1], now: () => 5000);
         await tester.pumpAndSettle();
@@ -1020,6 +1049,7 @@ void main() {
         // Remote song was restored back into Library & Favorites.
         expect(await _visibleIds(db), contains(r1));
         expect(await _favoriteIds(db), contains(r1));
+        expect(await _favoriteIds(db), contains(local1));
         await expectLibraryMembershipInvariant(db);
       },
     );

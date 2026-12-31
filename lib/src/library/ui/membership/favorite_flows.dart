@@ -12,13 +12,14 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/membership/library_membership.dart';
 import '../../domain/playlists/playlist_ids.dart';
+import '../../domain/playlists/playlist_models.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/favorites_providers.dart';
 import '../../state/membership/membership_providers.dart';
 import '../../state/playlists/playlist_providers.dart';
 import '../../state/track_search_provider.dart';
 import '../playlists/dialogs/playlist_confirm_flows.dart'
-    show waitForFavoriteWrites;
+    show showFavoriteRemovalToast, waitForFavoriteWrites;
 import '../playlists/playlist_removal_toasts.dart';
 import 'membership_texts.dart';
 
@@ -122,9 +123,7 @@ Future<bool> unfavoriteAndSay(
   final membership = scope.read(libraryMembershipProvider);
   final favorites = scope.read(favoritesControllerProvider);
   final selection = scope.read(librarySelectionProvider.notifier);
-  final undoLabel = l10n.libraryMenuUndo;
   final failedMessage = l10n.libraryFavoriteFailed;
-  final undoFailedMessage = l10n.libraryMenuUndoFailed;
   int readNow() => now?.call() ?? DateTime.now().millisecondsSinceEpoch;
 
   MembershipImpact impact;
@@ -136,19 +135,22 @@ Future<bool> unfavoriteAndSay(
     return false;
   }
 
+  late final store = scope.read(playlistStoreProvider);
+  Future<PlaylistRemoval?> removeStored(Set<TrackId> targets) async {
+    await waitForFavoriteWrites(scope);
+    final playlist = await store.loadPlaylist(PlaylistUids.favorites);
+    if (playlist == null) throw StateError('Favorites playlist is missing');
+    final uids = [
+      for (final entry in playlist.entries)
+        if (targets.contains(entry.info.id)) entry.uid,
+    ];
+    if (uids.isEmpty) return null;
+    return store.removeEntries(PlaylistUids.favorites, uids);
+  }
+
   Future<bool> removeMany() async {
     try {
-      final store = scope.read(playlistStoreProvider);
-      await waitForFavoriteWrites(scope);
-      final playlist = await store.loadPlaylist(PlaylistUids.favorites);
-      if (playlist == null) return false;
-      final targets = distinct.toSet();
-      final uids = [
-        for (final entry in playlist.entries)
-          if (targets.contains(entry.info.id)) entry.uid,
-      ];
-      if (uids.isEmpty) return true;
-      final removal = await store.removeEntries(PlaylistUids.favorites, uids);
+      final removal = await removeStored(distinct.toSet());
       // Another write may have removed all targets since loadPlaylist.
       if (removal == null) return true;
       if (root.mounted) {
@@ -251,14 +253,14 @@ Future<bool> unfavoriteAndSay(
         impact = fresh;
         continue;
       case RemovalApplied(:final receipt):
-        final rest = [
+        final rest = {
           for (final id in distinct)
             if (!targetRemote.contains(id)) id,
-        ];
-        var unfavoritedRest = const <TrackId>[];
+        };
+        PlaylistRemoval? localRemoval;
         if (rest.isNotEmpty) {
           try {
-            unfavoritedRest = await favorites.removeFavorites(rest);
+            localRemoval = await removeStored(rest);
           } on Object catch (e) {
             _log.warning(
               'unfavoriting remaining tracks failed: ${e.runtimeType}',
@@ -283,42 +285,27 @@ Future<bool> unfavoriteAndSay(
           _popOverlays(navigator);
         }
 
-        final totalRemoved = receipt.oldAddedAt.length + unfavoritedRest.length;
+        final totalRemoved =
+            receipt.oldAddedAt.length + (localRemoval?.entryUids.length ?? 0);
         if (totalRemoved == 0) return true;
         final undoMessenger = popped
             ? _liveMessenger(rootMessenger, null)
             : _liveMessenger(localMessenger, rootMessenger);
-        if (undoMessenger == null) {
-          if (popped) {
-            unawaited(_commitRemote(membership, receipt));
-          }
-          return true;
-        }
-        final message = unfavoritedAndRemovedToastText(
-          l10n,
-          count: totalRemoved,
-          singleTitle: unfavoritedRest.isEmpty && receipt.oldAddedAt.length == 1
-              ? resolvedTitle
-              : null,
-        );
-        showAppSnackBarOn(
-          undoMessenger,
-          message,
-          actionLabel: undoLabel,
-          onAction: () => unawaited(
-            _undoUnfavoriteAndRemove(
-              membership: membership,
-              favorites: favorites,
-              receipt: receipt,
-              rest: unfavoritedRest,
-              now: readNow(),
-              messenger: undoMessenger,
-              failedMessage: undoFailedMessage,
-            ),
+        showFavoriteRemovalToast(
+          container: scope,
+          membership: membership,
+          remoteReceipt: receipt,
+          localRemoval: localRemoval,
+          messenger: undoMessenger,
+          message: unfavoritedAndRemovedToastText(
+            l10n,
+            count: totalRemoved,
+            singleTitle: localRemoval == null && receipt.oldAddedAt.length == 1
+                ? resolvedTitle
+                : null,
           ),
-          onClosedWithoutAction: popped
-              ? () => unawaited(_commitRemote(membership, receipt))
-              : null,
+          l10n: l10n,
+          readNow: readNow,
         );
         return true;
     }
@@ -496,30 +483,6 @@ Future<String?> _lookupTitle(ProviderContainer container, TrackId id) async {
   } on Object catch (e) {
     _log.warning('looking up track title failed: ${e.runtimeType}');
     return null;
-  }
-}
-
-Future<void> _undoUnfavoriteAndRemove({
-  required LibraryMembership membership,
-  required FavoritesController favorites,
-  required RemoteRemoval receipt,
-  required List<TrackId> rest,
-  required int now,
-  required ScaffoldMessengerState messenger,
-  required String failedMessage,
-}) async {
-  try {
-    if (receipt.oldAddedAt.isNotEmpty) {
-      await membership.undoRemoteRemoval(receipt, now);
-    }
-    if (rest.isNotEmpty) {
-      await favorites.setFavorite(rest, true);
-    }
-  } on Object catch (e) {
-    _log.warning('undoing unfavorite and removal failed: ${e.runtimeType}');
-    if (messenger.mounted) {
-      showAppSnackBarOn(messenger, failedMessage);
-    }
   }
 }
 
