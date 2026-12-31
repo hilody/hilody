@@ -55,7 +55,8 @@ manifest.json
 - A part is cut into chunks; a part with no rows has no entry.
 - `manifest.json` is last: `format`, `formatVersion`, `appVersion`,
   `createdAt` (epoch ms), `choices` (the boxes picked), `parts`, `counts` per
-  part, `dropped` (lines over the line limit), `random` (32 bytes, so the
+  part, `dropped` (lines left out: over the line limit, or holding a number
+  JSON cannot write), `random` (32 bytes, so the
   checksum of a later locked file says nothing about its content).
 
 | Box | Parts |

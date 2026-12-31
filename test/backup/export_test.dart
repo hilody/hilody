@@ -877,6 +877,30 @@ void main() {
     expect(readLines(target)['plays'], hasLength(1));
   });
 
+  test('a number JSON cannot write drops its line only', () async {
+    final source = await addSource(db);
+    final bad = await addTrack(db, source, locator: 'bad');
+    final good = await addTrack(db, source, locator: 'good', title: 'Good');
+    await db.customStatement(
+      'INSERT INTO track_details (track_id, extra_tags) VALUES (?, ?)',
+      [bad, '{"v":1,"online":{"n":1e999}}'],
+    );
+    await db.customStatement(
+      'INSERT INTO saved_items (uid, kind, source_id, remote_id, '
+      'snapshot_json, saved_at, updated_at) '
+      "VALUES ('s', 'album', ?, 'a', '{\"n\":1e999}', 1, 1)",
+      [source],
+    );
+    await addPlay(db, bad, playedAt: 1);
+    await addPlay(db, good, playedAt: 2);
+    final result = await export();
+
+    expect(result.dropped, 2);
+    final lines = readLines(target);
+    expect(lines.containsKey('saved_items'), isFalse);
+    expect(lines['tracks']!.map((l) => l['title']), ['Good']);
+  });
+
   for (final (limit, limits) in [
     (BackupLimit.fileBytes, const BackupLimits(fileBytes: 200)),
     (BackupLimit.totalBytes, const BackupLimits(totalBytes: 200)),

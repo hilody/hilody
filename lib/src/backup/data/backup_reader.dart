@@ -245,10 +245,16 @@ Map<String, Object?>? _object(String raw) {
 }
 
 /// The snapshot without the id of a pending "remove" action of this session.
-String _snapshot(String raw) {
+Object _snapshot(String raw) {
   final object = _object(raw);
   if (object == null) return '{}';
-  return jsonEncode(object..remove('_unsave'));
+  object.remove('_unsave');
+  try {
+    return jsonEncode(object);
+  } on JsonUnsupportedObjectError {
+    // Left as it is: the writer cannot encode the line either, and counts it.
+    return object;
+  }
 }
 
 /// Turns the `extra_tags` blob into the `online` and `extra_tags` fields,

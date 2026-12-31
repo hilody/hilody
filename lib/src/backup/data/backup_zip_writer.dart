@@ -162,8 +162,8 @@ class _Zip {
       _folder = folder;
     }
     for (final line in lines) {
-      final bytes = utf8.encode('${jsonEncode(line)}\n');
-      if (bytes.length > _limits.lineBytes) {
+      final bytes = _encode(line);
+      if (bytes == null || bytes.length > _limits.lineBytes) {
         _dropped++;
         continue;
       }
@@ -173,6 +173,16 @@ class _Zip {
       _counts[folder] = (_counts[folder] ?? 0) + 1;
       _chunk.add(bytes);
       if (_chunk.length > _limits.chunkBytes) _closeChunk();
+    }
+  }
+
+  /// Null for a line JSON cannot write, such as one holding a stored `1e999`:
+  /// that line is dropped, not the whole export.
+  Uint8List? _encode(Map<String, Object?> line) {
+    try {
+      return utf8.encode('${jsonEncode(line)}\n');
+    } on JsonUnsupportedObjectError {
+      return null;
     }
   }
 

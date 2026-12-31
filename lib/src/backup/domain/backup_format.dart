@@ -126,6 +126,7 @@ class BackupResult {
   /// Lines per part folder; a picked part with nothing in it counts 0.
   final Map<String, int> counts;
 
-  /// Lines left out because they were longer than [BackupLimits.lineBytes].
+  /// Lines left out: longer than [BackupLimits.lineBytes], or holding a number
+  /// JSON cannot write.
   final int dropped;
 }
