@@ -712,49 +712,62 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         ),
       );
     }
-    final chunk = await upstream.open(
-      UpstreamTarget(Uri(), const {}),
-      0,
-      limits.chunkBytes - 1,
-      cancel: p.token,
-      deadline: left(),
-    );
-    if (trackGone) {
-      await _markCloudGone(account.uid, p.trackId, record.locator);
-    }
-    final ChunkOpen open;
-    switch (chunk) {
-      case Err(:final error):
-        return OpenFailed(p.token.isCancelled ? null : error);
-      case Ok(value: ChunkPastEnd()):
-        return refused(ProxyRefusal.badAnswer);
-      case Ok(:final value):
-        open = value as ChunkOpen;
-    }
-    try {
-      if (p.token.isCancelled) return const OpenFailed(null);
-      final out = await sniffPlaythrough(
-        p,
-        account.name,
-        open,
-        upstream,
-        limits,
-        left,
-        allowed: cloudSniffFormats,
+    // One read of the start from upstream, and whether it came from the copy.
+    Future<(OpenOutcome, bool)> fetch() async {
+      final chunk = await upstream.open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        limits.chunkBytes - 1,
+        cancel: p.token,
+        deadline: left(),
       );
-      if (out is OpenDone) {
-        p.answerGen = 1;
-        if (cache != null) {
-          _logOpened(
-            record.uid,
-            'from the network, ${p.total} bytes, $storedBefore stored before',
-          );
-        }
+      if (trackGone) {
+        await _markCloudGone(account.uid, p.trackId, record.locator);
       }
-      return out;
-    } finally {
-      await open.handle.close();
+      final ChunkOpen open;
+      switch (chunk) {
+        case Err(:final error):
+          return (OpenFailed(p.token.isCancelled ? null : error), false);
+        case Ok(value: ChunkPastEnd()):
+          return (refused(ProxyRefusal.badAnswer), false);
+        case Ok(:final value):
+          open = value as ChunkOpen;
+      }
+      try {
+        if (p.token.isCancelled) return (const OpenFailed(null), false);
+        final out = await sniffPlaythrough(
+          p,
+          account.name,
+          open,
+          upstream,
+          limits,
+          left,
+          allowed: cloudSniffFormats,
+        );
+        return (out, open.fromStore);
+      } finally {
+        await open.handle.close();
+      }
     }
+
+    var (out, fromStore) = await fetch();
+    // The check dropped the stored start, so this one reads upstream: once.
+    if (fromStore &&
+        out is OpenFailed &&
+        out.failure?.cause == RemoteFailureCause.formatUnsupported &&
+        !p.token.isCancelled) {
+      (out, _) = await fetch();
+    }
+    if (out is OpenDone) {
+      p.answerGen = 1;
+      if (cache != null) {
+        _logOpened(
+          record.uid,
+          'from the network, ${p.total} bytes, $storedBefore stored before',
+        );
+      }
+    }
+    return out;
   }
 
   CloudUpstreamOpener _opener(

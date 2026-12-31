@@ -18,6 +18,7 @@ import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/state/stream_store_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
@@ -772,6 +773,36 @@ void main() {
         expect(cloud.dropCached(uri), isTrue);
       },
     );
+
+    /// Puts a page where the format of the stored file is read.
+    void spoilStart() {
+      final file = dataFile();
+      file.writeAsBytesSync(file.readAsBytesSync()..setAll(0, text('<html>')));
+    }
+
+    for (final upstreamToo in [false, true]) {
+      test('a half stored copy with a bad start is read from upstream in the '
+          'same open (upstream bad: $upstreamToo)', () async {
+        const length = 2560 << 10;
+        final (nas, account, track) = await davSong(length: length);
+        await play(account, track, ranges: ['bytes=0-${(1280 << 10) - 1}']);
+        spoilStart();
+        if (upstreamToo) nas.files['a']!.setAll(0, text('<html>'));
+        nas.asked.clear();
+
+        final bodies = await play(account, track, stores: !upstreamToo);
+        final failure = await cloud.failureOf(await urlOf(account, track));
+        if (upstreamToo) {
+          expect(bodies, isNull);
+          expect(failure?.cause, RemoteFailureCause.formatUnsupported);
+        } else {
+          expect(bodies, [nas.files['a']]);
+          expect(failure, isNull);
+          expect(whole(account, length: length), isTrue);
+        }
+        expect(nas.asked.where((r) => r.start == 0), hasLength(1));
+      });
+    }
 
     test('a failure on record blames the failure, not the copy', () async {
       final (_, account, track) = await davSong();
