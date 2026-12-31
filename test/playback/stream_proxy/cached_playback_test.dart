@@ -11,7 +11,6 @@ import 'package:hilody/src/playback/data/remote_open_coordinator.dart'
 import 'package:hilody/src/playback/data/stream_cache/cache_session.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_proxy/body_pump.dart';
-import 'package:hilody/src/playback/data/stream_proxy/body_stream.dart';
 import 'package:hilody/src/playback/data/stream_proxy/cached_opener.dart';
 import 'package:hilody/src/playback/data/stream_proxy/failure_memory.dart';
 import 'package:hilody/src/playback/data/stream_proxy/network_wake.dart';
