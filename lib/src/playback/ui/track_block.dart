@@ -164,6 +164,15 @@ TrackBlock? trackBlockOf(
     );
   }
   if (info.remote == null || source == null) return null;
+  return pluginTrackBlock(l10n, source, offline: offline);
+}
+
+/// Shared with browsed cards that do not yet have a track row.
+TrackBlock? pluginTrackBlock(
+  AppLocalizations l10n,
+  TrackSource source, {
+  required bool offline,
+}) {
   final name = _nameOf(source);
   return switch (source.state) {
     TrackSourceState.available when !offline => null,

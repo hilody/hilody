@@ -1,7 +1,23 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
+import 'package:hilody/src/extension/domain/local_copies.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/online/state/actions/online_library_state.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
+import 'package:hilody/src/plugins/domain/install/free_rule.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
@@ -17,10 +33,12 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../database/support/test_db.dart';
+import '../../../playback/support/fake_local_copies.dart';
 import '../../../support/cloud_kinds.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../menus/menu_support.dart';
-import '../online_ui_support.dart' show sourceId;
+import '../online_ui_support.dart' show sourceId, audius;
 
 const _list = SearchListKey((installId: sourceId, query: 'q'));
 const _song = CloudSongItem(
@@ -51,6 +69,14 @@ class _CloudWriter implements BrowseTrackWriter {
   }
 
   @override
+  Future<List<TrackId>> existingIds(
+    String accountUid,
+    List<String> locators,
+  ) async => [
+    for (final locator in locators) writer.idOf('$accountUid/$locator'),
+  ];
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -75,7 +101,43 @@ void main() {
         visible = ValueNotifier(true);
         addTearDown(visible.dispose);
       });
+      final copies = FakeLocalCopies();
+      late AppDatabase db;
+      var offline = false;
+      var locked = false;
+      var removed = false;
+      var failed = false;
+      var phase = SyncPhase.idle;
+      Stream<CloudSyncStatus>? status;
+      final opened = <String>[];
+      setUp(() {
+        copies.ready.clear();
+        offline = locked = removed = failed = false;
+        phase = SyncPhase.idle;
+        status = null;
+        opened.clear();
+      });
       Future<void> mount(WidgetTester tester, {double width = 412}) async {
+        db = openTestDb();
+        addTearDown(db.close);
+        if (cloud && removed) {
+          await tester.runAsync(() async {
+            final src = await addSource(
+              db,
+              kind: SourceKind.subsonic,
+              uid: _song.accountUid,
+            );
+            await (db.update(db.sources)..where((s) => s.id.equals(src))).write(
+              const SourcesCompanion(deletedAt: Value(1000)),
+            );
+          });
+        }
+        if (!cloud && removed) {
+          rig = MenuRig(
+            pluginRowOverride: installedPluginProvider(sourceId)
+                .overrideWithValue(const AsyncData(null)),
+          );
+        }
         await rig.pump(
           tester,
           ValueListenableBuilder(
@@ -99,6 +161,41 @@ void main() {
           width: width,
           extra: [
             ...songInfoOverrides('Perfect'),
+            appDatabaseProvider.overrideWithValue(db),
+            networkOfflineProvider.overrideWith((_) => offline),
+            cloudSourceBlockProvider.overrideWith(
+              (_, _) => locked ? CloudSourceBlock.locked : null,
+            ),
+            cloudSourceLapsedProvider.overrideWith((_, _) => false),
+            cloudAccountStatesOverride((_) => null),
+            cloudStatusProvider.overrideWith(
+              (_, _) =>
+                  status ??
+                  (failed
+                      ? Stream.error(StateError('status'))
+                      : Stream.value(CloudSyncStatus(phase))),
+            ),
+            openCloudAccountProvider.overrideWithValue(
+              (_, _, uid) => opened.add(uid),
+            ),
+            openCloudAccountReAddProvider.overrideWithValue(
+              (_, uid) => opened.add(uid),
+            ),
+            localLibraryCoverKeyLookupProvider.overrideWithValue(
+              (_, {cancel}) async => null,
+            ),
+            localCopiesProvider.overrideWithValue(copies),
+            remoteSourcesProvider.overrideWith((_) {
+              if (failed) throw StateError('source read');
+              return RemoteSources({
+                sourceId: RemoteSourceEntry(
+                  name: 'Audius',
+                  live: !removed,
+                  account: null,
+                  locked: locked,
+                ),
+              });
+            }),
             browseTrackWriterProvider.overrideWithValue(
               _CloudWriter(rig.writer),
             ),
@@ -108,6 +205,132 @@ void main() {
           ],
         );
       }
+
+      Future<void> keep(WidgetTester tester) async {
+        final track = cloud
+            ? rig.writer.idOf(id).value
+            : (await tester.runAsync(() async {
+                final uid = pluginSourceUid(audius(), sourceId);
+                final src = await addSource(
+                  db,
+                  kind: SourceKind.plugin,
+                  root: sourceId,
+                  uid: uid,
+                );
+                return addTrack(
+                  db,
+                  src,
+                  locator: id,
+                  uid: trackUid(uid, id),
+                  status: TrackStatus.remote,
+                );
+              }))!;
+        copies.ready[track] = const LocalCopyFile(
+          fileName: 'song.mp3',
+          format: 'mp3',
+        );
+      }
+
+      Future<void> menu(WidgetTester tester, String? reason) async {
+        await tester.tap(find.byIcon(KIcons.moreVert));
+        await settleMenu(tester);
+        for (final label in [
+          _en.libraryMenuPlayNext,
+          _en.libraryMenuAddToQueueEnd,
+        ]) {
+          final name = reason == null ? label : '$label, $reason';
+          expect(
+            find.byWidgetPredicate((w) => w is Tooltip && w.message == name),
+            findsOneWidget,
+            reason: name,
+          );
+          final tile = find.bySemanticsLabel(name);
+          expect(tile, findsOneWidget);
+          expect(
+            tester
+                .getSemantics(tile)
+                .getSemanticsData()
+                .hasAction(SemanticsAction.tap),
+            reason == null,
+          );
+        }
+        expect(rig.writer.written, isEmpty);
+        expect(rig.commands.calls, isEmpty);
+        if (reason != null) {
+          await tester.binding.handlePopRoute();
+          await settleMenu(tester);
+        }
+      }
+
+      for (final scenario in [
+        'locked',
+        'removed',
+        if (cloud) 'login',
+        'offline',
+      ]) {
+        testWidgets('menu disables both queue actions when $scenario', (
+          tester,
+        ) async {
+          locked = scenario == 'locked';
+          removed = scenario == 'removed';
+          offline = scenario == 'offline';
+          if (scenario == 'login') phase = SyncPhase.needsLogin;
+          await mount(tester);
+          final reason = switch (scenario) {
+            'locked' =>
+              cloud
+                  ? _en.cloudNeedsProTap('Home')
+                  : _en.onlineSourcesFreeLine(freeStreamingLimit),
+            'removed' =>
+              cloud
+                  ? _en.cloudRemovedTap('Home')
+                  : _en.libraryRowPluginGoneTap('Audius'),
+            'login' => '${_en.cloudLogin} · Home',
+            _ => _en.playbackNoticePausedOffline,
+          };
+          await menu(tester, reason);
+        });
+      }
+
+      testWidgets(
+        'menu queues playable songs and reads the network on each open',
+        (tester) async {
+          await mount(tester);
+          final container = ProviderScope.containerOf(
+            tester.element(row),
+            listen: false,
+          );
+          for (final scenario in [
+            'normal',
+            'error',
+            if (cloud) 'unreachable',
+            'offline',
+            'copy',
+          ]) {
+            failed = scenario == 'error';
+            phase = scenario == 'unreachable'
+                ? SyncPhase.failed
+                : SyncPhase.idle;
+            offline = scenario == 'offline' || scenario == 'copy';
+            if (scenario == 'copy') await keep(tester);
+            container.invalidate(networkOfflineProvider);
+            container.invalidate(remoteSourcesProvider);
+            container.invalidate(cloudStatusProvider('sub-1'));
+            final blocked = scenario == 'offline';
+            await menu(
+              tester,
+              blocked ? _en.playbackNoticePausedOffline : null,
+            );
+            if (!blocked) {
+              await tester.tap(find.text(_en.libraryMenuBarNext));
+              await settleMenu(tester);
+              expect(rig.commands.calls.single, isA<PlayNextCall>());
+              rig.commands.calls.clear();
+              rig.writer.written.clear();
+            }
+          }
+        },
+      );
 
       void checkNext() {
         expect(rig.writer.written, [

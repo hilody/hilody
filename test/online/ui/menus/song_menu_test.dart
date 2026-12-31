@@ -12,6 +12,9 @@ import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart'
     show menuLoadLimit;
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
@@ -799,7 +802,23 @@ void main() {
     'the action bar writes the one row when pressed, then queues it',
     (tester) async {
       final rig = MenuRig();
-      await rig.pump(tester, _row(_song()));
+      await rig.pump(
+        tester,
+        _row(_song()),
+        extra: [
+          networkOfflineProvider.overrideWithValue(false),
+          remoteSourcesProvider.overrideWithValue(
+            RemoteSources({
+              sourceId: const RemoteSourceEntry(
+                name: 'Audius',
+                live: true,
+                account: null,
+                locked: false,
+              ),
+            }),
+          ),
+        ],
+      );
       await _openMore(tester);
       expect(rig.writer.written, isEmpty);
       await tester.tap(find.text(_en.libraryMenuBarNext));

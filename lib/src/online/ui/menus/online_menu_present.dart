@@ -14,7 +14,13 @@ import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
 import '../../../library/ui/menus/song_menu_header.dart';
 import '../../../library/ui/menus/web_link_rows.dart';
+import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_art.dart';
+import '../../../platform/state/network_cost_provider.dart';
+import '../../../playback/state/playback_data_providers.dart';
+import '../../../playback/ui/track_block.dart';
+import '../../../plugins/state/remote_sources_provider.dart';
+import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/online_capabilities.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart';
@@ -109,6 +115,40 @@ Future<BrowseLibraryState> _readInLibrary(
   }
 }
 
+/// A browsed card can be checked without creating a track for it.
+Future<TrackBlock?> browsedPluginBlock(
+  ProviderContainer container,
+  AppLocalizations l10n,
+  String installId,
+  OnlineCard card,
+) async {
+  try {
+    final sources = container.read(remoteSourcesProvider);
+    final state = sources.stateOfInstall(installId);
+    final offline =
+        state == TrackSourceState.available &&
+        container.read(networkOfflineProvider);
+    if (offline) {
+      final copies = container.read(localCopiesProvider);
+      if (copies != null && copies.ready.isNotEmpty) {
+        final id = await existingOnlineTrackId(
+          container,
+          installId,
+          card.id,
+        ).timeout(const Duration(milliseconds: 500));
+        if (copies.ready.containsKey(id)) return null;
+      }
+    }
+    return pluginTrackBlock(l10n, (
+      state: state,
+      name: sources.nameOf(installId),
+    ), offline: offline);
+  } on Object catch (e) {
+    _log.fine('plugin playback state unavailable: ${e.runtimeType}');
+    return null;
+  }
+}
+
 /// Opens the menu of an online song. [ownArtistId] is the artist page the
 /// row is on, so the menu never links back to it. Opening and closing the
 /// menu writes nothing; a row's action writes what it needs.
@@ -138,7 +178,13 @@ Future<void> openOnlineSongMenu(
         ),
         _readInLibrary(container, installId, card),
       ).wait;
-      final source = onlineSourceName(container, installId);
+      final block = await browsedPluginBlock(container, l10n, installId, card);
+      final installed = container.read(installedPluginProvider(installId));
+      final source =
+          installed.hasValue && installed.value == null && block?.broken == true
+          ? container.read(remoteSourcesProvider).nameOf(installId) ??
+                l10n.libraryRowPluginGone
+          : onlineSourceName(container, installId);
       final canCopy = await readLinkCopyable(
         container,
         installId,
@@ -160,6 +206,7 @@ Future<void> openOnlineSongMenu(
           ? card.artists.map((a) => a.name).join(', ')
           : card.artist;
       final spec = buildBrowseSongMenu(
+        block: block,
         l10n: l10n,
         header: songMenuHeader(
           l10n,
