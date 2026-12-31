@@ -30,6 +30,7 @@ import '../../../lyrics/ui/translation/translate_labels.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../playback/state/now_playing_panel.dart';
 import '../../../playback/state/playback_providers.dart';
+import '../../../playback/state/sleep_estimates.dart';
 import '../../../playback/state/sleep_timer_provider.dart';
 import '../../../playback/state/track_info_providers.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal.dart';
@@ -160,6 +161,8 @@ Future<void> _open(
       icon: KIcons.sleepTimer,
       title: l10n.playbackSleepTimer,
       liveTitle: sleepLabel,
+      liveTileLabel: sleepLabel.tile,
+      tileActive: sleepLabel.active,
       action: MenuAction.runOver((ctx) => showSleepTimer(ctx, stacked: true)),
     ),
     if (askAi != null)
@@ -394,23 +397,57 @@ class _TranslateSubtitle extends ValueNotifier<String> {
   }
 }
 
-/// The sleep timer row's title while the menu is open: "Sleep timer" or
-/// "Sleep timer · 23:41 left", following the timer's state.
+/// The sleep timer's texts while the menu is open: this notifier is the
+/// full sentence, [tile] the short value of its tile (empty keeps "Sleep")
+/// and [active] whether a timer runs.
 class _SleepTimerLabel extends ValueNotifier<String> {
-  _SleepTimerLabel(ProviderContainer container, SleepTimerTexts texts)
-    : super(texts.menuLabel(container.read(sleepTimerProvider))) {
-    _sub = container.listen<SleepTimerState>(
+  _SleepTimerLabel(this._container, this._texts) : super('') {
+    _timerSub = _container.listen<SleepTimerState>(
       sleepTimerProvider,
-      (_, s) => value = texts.menuLabel(s),
+      (_, _) => _show(),
     );
+    // The songs left of an end-of-queue timer change with the queue alone.
+    _queueSub = _container.listen<QueueEndShort?>(
+      queueEndShortProvider,
+      (_, _) => _show(),
+    );
+    _show();
   }
 
-  late final ProviderSubscription<SleepTimerState> _sub;
+  final ProviderContainer _container;
+  final SleepTimerTexts _texts;
+  final tile = ValueNotifier<String>('');
+  final active = ValueNotifier<bool>(false);
+  late final ProviderSubscription<SleepTimerState> _timerSub;
+  late final ProviderSubscription<QueueEndShort?> _queueSub;
   bool _stopped = false;
+
+  void _show() {
+    final s = _container.read(sleepTimerProvider);
+    final queue = _container.read(queueEndShortProvider);
+    value = _texts.menuLabel(s);
+    tile.value = switch (s.mode) {
+      SleepTimerMode.minutes || SleepTimerMode.tracks => _texts.pillLabel(s),
+      SleepTimerMode.endOfQueue when queue?.left != null => _texts.pillLabel(
+        s,
+        queue: queue,
+      ),
+      _ => '',
+    };
+    active.value = s.active;
+  }
 
   void stopWatching() {
     if (_stopped) return;
     _stopped = true;
-    _sub.close();
+    _timerSub.close();
+    _queueSub.close();
+  }
+
+  @override
+  void dispose() {
+    tile.dispose();
+    active.dispose();
+    super.dispose();
   }
 }

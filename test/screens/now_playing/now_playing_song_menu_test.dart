@@ -67,6 +67,18 @@ import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/song_menu_pump.dart';
 
+class _ObservedTimer extends FakeSleepTimer {
+  bool listening = false;
+
+  @override
+  SleepTimerState build() {
+    ref.onCancel(() => listening = false);
+    ref.onResume(() => listening = true);
+    listening = true;
+    return super.build();
+  }
+}
+
 class _Ask implements AskAiEntry {
   final targets = <AskAiTarget>[];
 
@@ -1471,6 +1483,92 @@ void main() {
       await tester.pump(menuLoadLimit);
       await _finish(tester);
     });
+  });
+
+  testWidgets('timer tile follows all modes and releases the queue listener', (
+    tester,
+  ) async {
+    QueueEndShort? count;
+    var listening = false;
+    final timer = _ObservedTimer();
+    final host = await _pump(
+      tester,
+      timer: () => timer,
+      extra: [
+        queueEndShortProvider.overrideWith((ref) {
+          listening = true;
+          ref.onCancel(() => listening = false);
+          return count;
+        }),
+      ],
+    );
+    final bar = find.byType(KMenuActionBar);
+    Finder tile(String label) =>
+        find.descendant(of: bar, matching: find.text(label));
+    final width = tester
+        .getSize(
+          find
+              .ancestor(of: tile('Sleep'), matching: find.byType(Material))
+              .first,
+        )
+        .width;
+    void check(String label, String tooltip) {
+      final text = tile(label);
+      expect(tester.getSemantics(text).label, tooltip);
+      final surface = find
+          .ancestor(of: text, matching: find.byType(Material))
+          .first;
+      expect(tester.getSize(surface).width, width);
+      final icon = tester.widget<Icon>(
+        find.descendant(of: surface, matching: find.byType(Icon)),
+      );
+      expect(icon.color, Theme.of(tester.element(text)).colorScheme.primary);
+    }
+
+    for (final (state, label, tooltip) in [
+      (runningMinutes(), '23:41', 'Sleep timer · 23:41 left'),
+      (
+        runningMinutes(remaining: const Duration(hours: 12)),
+        '12:00:00',
+        'Sleep timer · 12:00:00 left',
+      ),
+      (runningTracks(), '3 tracks', 'Sleep timer · 3 tracks left'),
+      (
+        runningEndOf(SleepTimerMode.endOfTrack),
+        'Sleep',
+        'Sleep timer · end of this track',
+      ),
+      (
+        runningEndOf(SleepTimerMode.endOfAlbum),
+        'Sleep',
+        'Sleep timer · end of this album',
+      ),
+      (
+        runningEndOf(SleepTimerMode.endOfQueue),
+        'Sleep',
+        'Sleep timer · end of the queue',
+      ),
+    ]) {
+      _timer(host).set(state);
+      await tester.pump();
+      check(label, tooltip);
+    }
+    for (final left in [7, 6, null]) {
+      count = (left: left, total: 7);
+      host.container.invalidate(queueEndShortProvider);
+      await tester.pumpAndSettle();
+      check(
+        left == null ? 'Sleep' : '$left tracks',
+        'Sleep timer · end of the queue',
+      );
+    }
+    expect(listening, isTrue);
+    expect(timer.listening, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(listening, isFalse);
+    expect(timer.listening, isFalse);
+    await _finish(tester);
   });
 
   testWidgets('a ⋮ with a 48 target beside the heart opens the same menu', (

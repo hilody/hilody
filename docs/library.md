@@ -474,7 +474,9 @@ trio). Readers always use stored columns and never recompute keys. Changing
     info. Favorites disables the header heart. Most played keeps the link to
     the song's history. A queue entry starts with Remove and offers Play,
     Next and Playlist tiles. Queue operations recheck the entry at tap time.
-  - Now Playing offers Playlist, Sleep and Lyrics. Lyrics follows the playing track at
+  - Now Playing offers Playlist, Sleep and Lyrics. The timer tile uses the
+    primary color while active and shows time or a known track count. Its
+    tooltip keeps the full description. Lyrics follows the playing track at
     tap time. Both dialogs open over the menu. Translate stays in the list.
     Visibility and placement are phone controls. If song data cannot load,
     the short menu keeps its timer row and has no tiles.
