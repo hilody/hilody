@@ -238,7 +238,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               clearLabel: l.settingsDataCustomCoversClear,
               confirmTitle: l.settingsDataCustomCoversTitle,
               confirmMessage: l.settingsDataCustomCoversMessage,
-              destructive: true,
+              destructive: false,
             ),
             StoredDataRow.readOnly(
               data: database,
