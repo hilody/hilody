@@ -5452,7 +5452,7 @@
       }
     }
   },
-  "settingsBackupTooLargeError": "Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần, ví dụ Lịch sử nghe.",
+  "settingsBackupTooLargeError": "Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần rồi xuất lại.",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",

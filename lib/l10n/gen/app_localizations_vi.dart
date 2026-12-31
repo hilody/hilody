@@ -7346,7 +7346,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsBackupTooLargeError =>
-      'Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần, ví dụ Lịch sử nghe.';
+      'Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần rồi xuất lại.';
 
   @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';

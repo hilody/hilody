@@ -1003,5 +1003,5 @@
   "settingsBackupSpaceError": "Máy không đủ chỗ trống để xuất. Giải phóng bớt rồi thử lại.",
   "settingsBackupBrokenError": "Tệp ở chỗ đã chọn bị hỏng. Hãy xoá {file} rồi xuất lại.",
   "@settingsBackupBrokenError": {"placeholders": {"file": {"type": "String"}}},
-  "settingsBackupTooLargeError": "Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần, ví dụ Lịch sử nghe."
+  "settingsBackupTooLargeError": "Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần rồi xuất lại."
 }

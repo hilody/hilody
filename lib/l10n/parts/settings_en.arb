@@ -1013,5 +1013,5 @@
   "settingsBackupSpaceError": "Not enough free space to export. Free some up and try again.",
   "settingsBackupBrokenError": "The file at the place you chose is damaged. Delete {file}, then export again.",
   "@settingsBackupBrokenError": {"placeholders": {"file": {"type": "String"}}},
-  "settingsBackupTooLargeError": "The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history."
+  "settingsBackupTooLargeError": "The backup is larger than 512 MB, so it was not exported. Leave out a part and export again."
 }

@@ -8166,7 +8166,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackupTooLargeError =>
-      'The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history.';
+      'The backup is larger than 512 MB, so it was not exported. Leave out a part and export again.';
 
   @override
   String get sleepTimerHint => 'Tap an item to start right away.';
