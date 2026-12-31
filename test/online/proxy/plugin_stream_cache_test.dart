@@ -300,6 +300,27 @@ void main() {
     expect(await play(rig, stored: _long), rig.w.fixture.body);
   });
 
+  test('a half copy whose file fails at open reads upstream', () async {
+    final rig = await start(size: _long);
+    await play(rig, range: 'bytes=0-${_heard - 1}', stored: _heard);
+    final data = File(files().singleWhere((f) => f.endsWith('.data')));
+    final asked = rig.w.fixture.requests.length;
+    // Held at the check, after the copy was opened and compared bytes read.
+    final head = rig.w.fixture.holdHead = Completer<void>();
+    rig.w.fixture.holdFromIndex = asked;
+    final url = await rig.url();
+    final opening = rig.open(url);
+    await until(() => rig.w.fixture.requests.length > asked);
+    data.openSync(mode: FileMode.append)
+      ..truncateSync(0)
+      ..closeSync();
+    head.complete();
+
+    expect(await opening, isNotNull);
+    expect((await rig.get(url)).$2, rig.w.fixture.body);
+    expect(rig.w.runner.proxyFailures, isEmpty);
+  });
+
   test('a link that expires mid song still stores the right bytes', () async {
     final rig = await start(size: _long);
     rig.w.scriptStream(url: '$streamUrl?sig=1');

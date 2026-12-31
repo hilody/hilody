@@ -440,5 +440,6 @@ store. With the limit at zero it reads and asks nothing.
 - **Removed plugins:** at start and after a removal, stored songs of plugins
   outside the installed list are deleted. Nothing is deleted before that list
   is read. An update keeps them.
-- A read failure of a stored file is not written to the plugin's run log.
+- A read failure of a stored file is not written to the plugin's run log. At
+  open, the song is read upstream instead.
 

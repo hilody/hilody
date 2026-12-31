@@ -229,11 +229,15 @@ Future<OpenOutcome> _openOnce(
   }
 
   var (out, fromStore) = await fetch();
-  // The check dropped the stored start, so this one reads upstream: once.
-  if (fromStore &&
-      out is OpenFailed &&
-      out.failure?.cause == RemoteFailureCause.formatUnsupported &&
+  // The stored start failed the format check, or its file a read: this one
+  // reads upstream, once.
+  final broken = session?.broken ?? false;
+  if (out is OpenFailed &&
+      (broken ||
+          fromStore &&
+              out.failure?.cause == RemoteFailureCause.formatUnsupported) &&
       !p.token.isCancelled) {
+    if (broken) session!.discard();
     (out, _) = await fetch();
   }
   if (out is OpenDone) {
