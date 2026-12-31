@@ -293,6 +293,7 @@ void main() {
     for (final (code, error) in [
       ('no_space', DocumentError.noSpace),
       ('not_opened', DocumentError.notOpened),
+      ('busy', DocumentError.notOpened),
       ('io', DocumentError.unwritable),
     ]) {
       test('a writeFile error "$code" is $error', () async {

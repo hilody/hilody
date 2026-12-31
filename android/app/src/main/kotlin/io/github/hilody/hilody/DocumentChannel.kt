@@ -288,13 +288,13 @@ object DocumentChannel {
             "displayName" to name,
             "authority" to uri.authority,
             "documentId" to documentId,
-            "hadContent" to (size != 0L || !readsEmpty(context, uri)),
+            "hadContent" to (size != 0L || !readsEmpty(context, uri, signal)),
         )
     }
 
     /** A provider may report no size for a document that holds something. */
-    private fun readsEmpty(context: Context, uri: Uri): Boolean = try {
-        context.contentResolver.openInputStream(uri)?.use { it.read() == -1 } ?: false
+    private fun readsEmpty(context: Context, uri: Uri, signal: CancellationSignal): Boolean = try {
+        context.contentResolver.openAssetFileDescriptor(uri, "r", signal)?.createInputStream()?.use { it.read() == -1 } ?: false
     } catch (e: Exception) {
         false
     }

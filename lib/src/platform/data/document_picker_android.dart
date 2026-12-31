@@ -175,7 +175,8 @@ class AndroidDocumentPicker implements DocumentPicker {
       _log.warning('writeFile failed: ${e.code} ${e.details ?? ''}');
       return Err(switch (e.code) {
         'no_space' => DocumentError.noSpace,
-        'not_opened' => DocumentError.notOpened,
+        // `busy`: refused before the document was touched.
+        'not_opened' || 'busy' => DocumentError.notOpened,
         _ => DocumentError.unwritable,
       });
     } on MissingPluginException {
