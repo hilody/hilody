@@ -13,8 +13,8 @@ import 'menu_model.dart';
 /// menu has closed.
 ///
 /// [onHeaderTap] makes the header a button (the `›` of a song menu, Alt+Enter
-/// too) that runs it and keeps the menu open. [favorite] makes the heart row
-/// a live toggle that follows it and keeps the menu open when pressed.
+/// too) that runs it and keeps the menu open. [favorite] makes the heart
+/// in the header a live toggle that keeps the menu open when pressed.
 KMenuPage renderMenu(
   MenuSpec spec,
   AppLocalizations l10n,
@@ -80,15 +80,7 @@ KMenuPage renderMenu(
           ),
     onHeaderTap: onHeaderTap,
     headerHint: onHeaderTap == null ? null : l10n.libraryMenuSongInfo,
-    groups: _groups(
-      spec.groups,
-      pageOf,
-      l10n,
-      runner,
-      favorite: favorite,
-      favoriteClosesWhenOn: spec.favoriteClosesWhenOn,
-      favoriteClosesWhenOff: spec.favoriteClosesWhenOff,
-    ),
+    groups: _groups(spec.groups, pageOf, l10n, runner),
     headerAction: slots[MenuItemId.favorite],
     actions: [
       for (final id in spec.tiles ?? const <MenuItemId>[])
@@ -278,54 +270,19 @@ List<List<KMenuRow>> _groups(
   List<List<MenuItemSpec>> groups,
   KMenuPage? Function(String? key) pageOf,
   AppLocalizations l10n,
-  MenuActionRunner runner, {
-  ValueListenable<bool>? favorite,
-  bool favoriteClosesWhenOn = false,
-  bool favoriteClosesWhenOff = false,
-}) => [
+  MenuActionRunner runner,
+) => [
   for (final group in groups)
-    [
-      for (final item in group)
-        _row(
-          item,
-          pageOf,
-          l10n,
-          runner,
-          favorite: favorite,
-          favoriteClosesWhenOn: favoriteClosesWhenOn,
-          favoriteClosesWhenOff: favoriteClosesWhenOff,
-        ),
-    ],
+    [for (final item in group) _row(item, pageOf, l10n, runner)],
 ];
 
 KMenuRow _row(
   MenuItemSpec item,
   KMenuPage? Function(String? key) pageOf,
   AppLocalizations l10n,
-  MenuActionRunner runner, {
-  ValueListenable<bool>? favorite,
-  bool favoriteClosesWhenOn = false,
-  bool favoriteClosesWhenOff = false,
-}) {
+  MenuActionRunner runner,
+) {
   final action = item.action;
-  if (favorite != null &&
-      item.id == MenuItemId.favorite &&
-      action is FavoriteAction) {
-    final closesOnTap = (favoriteClosesWhenOn || favoriteClosesWhenOff)
-        ? () => favorite.value ? favoriteClosesWhenOn : favoriteClosesWhenOff
-        : null;
-    return KMenuRow(
-      key: item.key,
-      title: l10n.libraryFavoriteAdd,
-      onTitle: l10n.libraryFavoriteRemove,
-      icon: KIcons.heart,
-      onIcon: KIcons.heartFilled,
-      on: favorite,
-      closesOnTap: closesOnTap,
-      onTap: () =>
-          runner.run(MenuAction.favorite(action.ids, on: !favorite.value)),
-    );
-  }
   final trailing = item.trailing;
   final cover = item.cover;
   return KMenuRow(

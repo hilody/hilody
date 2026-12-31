@@ -407,13 +407,11 @@ class MenuSpec {
 
   /// True when turning favorites OFF must close the menu first (e.g. online
   /// songs or mixed collections that open the unfavorite confirmation dialog).
-  /// Applies to both the body favorite row and the sticky action bar slot.
   final bool favoriteClosesWhenOn;
 
   /// True when turning favorites ON must close the menu first (e.g. online
   /// songs outside the library where adding ♥ also adds them to the library,
-  /// which would leave "Add to library" stale). Applies to both the body
-  /// favorite row and the sticky action bar slot.
+  /// which would leave "Add to library" stale).
   final bool favoriteClosesWhenOff;
 
   /// A copy with selected fields replaced; every other field is kept.

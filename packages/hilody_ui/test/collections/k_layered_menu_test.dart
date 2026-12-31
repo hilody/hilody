@@ -273,6 +273,35 @@ void main() {
     );
   });
 
+  testWidgets('a chosen row closes the menu, then runs', (tester) async {
+    useWindow(tester, const Size(1300, 900));
+    final log = <String>[];
+    bool? menuStillRoutedWhenRan;
+    final page = KMenuPage(
+      groups: [
+        [
+          KMenuRow(
+            title: 'Play',
+            onTap: () {
+              log.add('play');
+              menuStillRoutedWhenRan = Navigator.of(
+                tester.element(find.text('open')),
+                rootNavigator: true,
+              ).canPop();
+            },
+          ),
+        ],
+      ],
+    );
+    await tester.pumpWidget(host(_opener(page)));
+    await _open(tester);
+    await tester.tap(find.text('Play'));
+    await tester.pumpAndSettle();
+    expect(log, ['play']);
+    expect(menuStillRoutedWhenRan, isFalse);
+    expect(find.byType(Dialog), findsNothing);
+  });
+
   testWidgets('footer slots, chips and trailing buttons close and run', (
     tester,
   ) async {
