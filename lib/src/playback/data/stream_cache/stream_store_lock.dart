@@ -17,7 +17,8 @@ class StreamStoreLock {
   StreamStoreLock._(this._path, this._file, this._code);
 
   /// Folders this process holds: a second lock call would succeed, and closing
-  /// its handle would release the first one.
+  /// its handle would release the first one. It is per isolate, so only the main
+  /// isolate may open a store.
   static final _held = <String>{};
 
   final String _path;
