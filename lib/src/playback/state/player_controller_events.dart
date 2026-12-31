@@ -228,7 +228,10 @@ extension _Events on PlayerController {
     final copy = _copyOf.remove(token);
     if (copy != null) return _onCopyFailed(token, copy);
     final stored = _remoteUri[token];
-    if (stored != null && _dropCached(stored.uri)) return _reloadFailed(token);
+    // A code is the engine's own refusal: it says nothing about the copy.
+    if (stored != null && code == null && _dropCached(stored.uri)) {
+      return _reloadFailed(token);
+    }
     if (restoring && (token == _loaded || token == _handedNext)) {
       // The restored file did not open (drive gone, file moved) although the
       // library lists it. It stays current; nothing is said, skipped or

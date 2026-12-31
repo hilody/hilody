@@ -67,6 +67,14 @@ void main() {
     expect(h.notices.whereType<StoppedAtFailure>(), hasLength(1));
   });
 
+  test('a refusal of the engine itself keeps the copy', () async {
+    final first = await start();
+    port.badCopies.add(h.remoteUri(0));
+    await emit(EngineFailed(first, 'refused', code: 'options-not-applied'));
+
+    expect(port.dropped, isEmpty);
+  });
+
   test('a cut goes on where it was heard and counts for nothing', () async {
     await playing();
     port.failures[h.remoteUri(0)] = _failure(RemoteFailureKind.track);
