@@ -145,6 +145,31 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     );
     _unlistenDrops = sessions.addDropListener(_dropAccount);
     _bind();
+    if (store case final store?) unawaited(_clearStale(store));
+  }
+
+  /// Deletes what was stored for an account removed, or moved to another user,
+  /// while nothing here was running.
+  Future<void> _clearStale(StreamStore store) async {
+    await Future.wait([store.ready, sessions.ready]);
+    final live = sessions.liveUids;
+    if (_closed || live == null) return;
+    await store.sweepGroups(StreamRoute.cloud, live);
+    for (final uid in live) {
+      await _claim(store, uid);
+    }
+  }
+
+  /// Deletes the songs of the account [uid] when it is gone, or when they were
+  /// stored for another user. A new password keeps them.
+  Future<void> _claim(StreamStore store, String uid) async {
+    if (_closed) return;
+    final owner = sessions.ownerOf(uid);
+    if (owner == null) {
+      await store.deleteGroup(StreamRoute.cloud, uid);
+    } else {
+      await store.claimGroup(StreamRoute.cloud, uid, owner);
+    }
   }
 
   final AppDatabase db;
@@ -1019,10 +1044,14 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     );
   }
 
-  void _dropAccount(String uid) => _endWhere(
-    (p) => p.cloudOrigin.sourceUid == uid,
-    ProxyRefusal.sourceRemoved,
-  );
+  void _dropAccount(String uid) {
+    // Ended first: an ended playback adds nothing to what is deleted next.
+    _endWhere(
+      (p) => p.cloudOrigin.sourceUid == uid,
+      ProxyRefusal.sourceRemoved,
+    );
+    if (store case final store?) unawaited(_claim(store, uid));
+  }
 
   void _endAll() => _endWhere((_) => true, ProxyRefusal.serverDown);
 

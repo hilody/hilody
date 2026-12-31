@@ -89,6 +89,12 @@ class CloudAccountSessions {
   final _ready = Completer<void>();
   StreamSubscription<List<TypedResult>>? _sub;
   bool _closed = false;
+  bool _listed = false;
+
+  /// The accounts in the database; null until it was really read, so nothing
+  /// is deleted for an account that is only not known yet.
+  Set<String>? get liveUids =>
+      _listed && !_closed ? _entries.keys.toSet() : null;
 
   bool get isReady => _ready.isCompleted;
   Future<void> get ready => _ready.future;
@@ -207,6 +213,7 @@ class CloudAccountSessions {
     _entries
       ..clear()
       ..addAll(next);
+    _listed = true;
     if (!_ready.isCompleted) _ready.complete();
     for (final uid in dropped) {
       for (final listener in _dropListeners.toList()) {

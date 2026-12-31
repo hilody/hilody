@@ -612,4 +612,76 @@ void main() {
     expect(nas.questions, 2);
     expect(whole(account), isTrue);
   });
+
+  group('songs of an account', () {
+    Future<void> update(_Account account, SourcesCompanion change) =>
+        (db.update(
+          db.sources,
+        )..where((s) => s.id.equals(account.id))).write(change);
+
+    /// The app is closed; [change] is written; it starts again.
+    Future<void> restart(Future<void> Function() change) async {
+      await cloud.close();
+      await sessions.close();
+      await store.close();
+      await change();
+      sessions = watchAccounts();
+      store = await openStore();
+    }
+
+    test('stay through a new password', () async {
+      final (_, account, track) = await davSong();
+      await play(account, track);
+      await update(
+        account,
+        SourcesCompanion(
+          configJson: Value(cloudConfig('{}', {'password': 'new'})),
+        ),
+      );
+      await pumpEventQueue();
+      await store.settle();
+      expect(whole(account), isTrue);
+    });
+
+    test('go when the account is removed', () async {
+      final (_, account, track) = await davSong();
+      await play(account, track);
+      await update(account, const SourcesCompanion(deletedAt: Value(1)));
+      await until(() => !whole(account), what: 'the songs gone');
+    });
+
+    test('go when the account signs in another user', () async {
+      final (_, account, track) = await davSong();
+      await play(account, track);
+      await update(account, const SourcesCompanion(account: Value('bob')));
+      await until(() => !whole(account), what: 'the songs gone');
+    });
+
+    for (final (name, change) in [
+      ('removed', const SourcesCompanion(deletedAt: Value(1))),
+      ('given another user', const SourcesCompanion(account: Value('bob'))),
+    ]) {
+      test('go at the next start when it was $name', () async {
+        final (_, account, track) = await davSong();
+        await play(account, track);
+        await restart(() => update(account, change));
+        expect(whole(account), isTrue);
+        cloud = playback();
+        await until(() => !whole(account), what: 'the songs gone');
+      });
+    }
+
+    test('stay while the accounts were not read', () async {
+      final (_, account, track) = await davSong();
+      await play(account, track);
+      await restart(() async {});
+      // Closed before its first answer: the list is empty, and unknown.
+      await sessions.close();
+      cloud = playback();
+      await pumpEventQueue();
+      await store.settle();
+      expect(sessions.liveUids, isNull);
+      expect(whole(account), isTrue);
+    });
+  });
 }
