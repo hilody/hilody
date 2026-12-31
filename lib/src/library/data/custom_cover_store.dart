@@ -344,7 +344,7 @@ class CustomCoverStore implements CustomCoverController, StoredData {
   String get id => 'library.custom_covers';
 
   @override
-  Future<int> sizeBytes() async => totalFileBytes(await listCoverFiles(_dir));
+  Future<int> sizeBytes() async => coverFilesBytes(_dir);
 
   /// Removes every chosen cover: the rows first, then the files, whatever
   /// their age. The previous cover of a change that can still be undone keeps

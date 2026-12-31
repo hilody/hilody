@@ -1,26 +1,44 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import '../../media/domain/cover_files.dart';
 
 /// The cover files under `<root>/covers/<size>/<2 hex>/`. Links are never
 /// followed, and a file not named like a cover is not ours. A failure is
 /// reported without its path (paths are personal data).
-Future<List<File>> listCoverFiles(Directory root) async {
-  Future<bool> isFolder(String path) async =>
-      await FileSystemEntity.type(path, followLinks: false) ==
+Future<List<File>> listCoverFiles(Directory root) =>
+    Isolate.run(() => _walk(root));
+
+/// Bytes of those files; one deleted meanwhile counts as nothing. Listed and
+/// measured in one isolate: ten thousand covers are twenty thousand calls.
+Future<int> coverFilesBytes(Directory root) => Isolate.run(() {
+  var total = 0;
+  for (final file in _walk(root)) {
+    try {
+      total += file.lengthSync();
+    } on PathNotFoundException {
+      // Gone already.
+    }
+  }
+  return total;
+});
+
+List<File> _walk(Directory root) {
+  bool isFolder(String path) =>
+      FileSystemEntity.typeSync(path, followLinks: false) ==
       FileSystemEntityType.directory;
   String nameOf(FileSystemEntity e) =>
       e.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
 
   final found = <File>[];
   try {
-    if (!await isFolder('${root.path}/covers')) return found;
+    if (!isFolder('${root.path}/covers')) return found;
     for (final size in CoverSize.values) {
       final sizeDir = Directory('${root.path}/covers/${size.name}');
-      if (!await isFolder(sizeDir.path)) continue;
-      await for (final shard in sizeDir.list(followLinks: false)) {
+      if (!isFolder(sizeDir.path)) continue;
+      for (final shard in sizeDir.listSync(followLinks: false)) {
         if (shard is! Directory) continue;
-        await for (final file in shard.list(followLinks: false)) {
+        for (final file in shard.listSync(followLinks: false)) {
           final name = nameOf(file);
           if (file is File &&
               name.endsWith('.jpg') &&
@@ -36,19 +54,6 @@ Future<List<File>> listCoverFiles(Directory root) async {
     throw FileSystemException('covers not listed', null, e.osError);
   }
   return found;
-}
-
-/// Bytes of [files]; one deleted meanwhile counts as nothing.
-Future<int> totalFileBytes(Iterable<File> files) async {
-  var total = 0;
-  for (final file in files) {
-    try {
-      total += await file.length();
-    } on PathNotFoundException {
-      // Gone already.
-    }
-  }
-  return total;
 }
 
 /// Deletes every one of [files] with [delete], then throws when some stayed.

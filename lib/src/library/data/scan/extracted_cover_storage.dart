@@ -25,7 +25,7 @@ class ExtractedCoverStorage implements StoredData {
   String get id => 'library.covers';
 
   @override
-  Future<int> sizeBytes() async => totalFileBytes(await listCoverFiles(_dir));
+  Future<int> sizeBytes() async => coverFilesBytes(_dir);
 
   Future<void> _dropMarker() async {
     try {
