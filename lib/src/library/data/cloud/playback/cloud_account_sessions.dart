@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
@@ -88,6 +89,12 @@ class CloudAccountSessions {
   final _ready = Completer<void>();
   StreamSubscription<List<TypedResult>>? _sub;
   bool _closed = false;
+  bool _listed = false;
+
+  /// The accounts in the database; null until it was really read, so nothing
+  /// is deleted for an account that is only not known yet.
+  Set<String>? get liveUids =>
+      _listed && !_closed ? _entries.keys.toSet() : null;
 
   bool get isReady => _ready.isCompleted;
   Future<void> get ready => _ready.future;
@@ -116,6 +123,18 @@ class CloudAccountSessions {
   }
 
   String nameOf(String uid) => _entries[uid]?.source.name ?? '';
+
+  /// Whose songs the account [uid] reads: its kind, address and user name,
+  /// never the password. Null when there is no such account.
+  String? ownerOf(String uid) {
+    final entry = _entries[uid];
+    if (entry == null) return null;
+    return jsonEncode([
+      entry.source.kind,
+      entry.mount.root ?? entry.source.root ?? '',
+      entry.source.account ?? '',
+    ]);
+  }
 
   /// Returns the cached authenticated [StorageProvider] for [uid], opening it
   /// when needed, or why there is none. Never asks for the licence: a song
@@ -194,6 +213,7 @@ class CloudAccountSessions {
     _entries
       ..clear()
       ..addAll(next);
+    _listed = true;
     if (!_ready.isCompleted) _ready.complete();
     for (final uid in dropped) {
       for (final listener in _dropListeners.toList()) {

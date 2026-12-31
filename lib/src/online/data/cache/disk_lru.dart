@@ -95,7 +95,18 @@ class DiskLru {
   /// Keeps [item] from eviction until the matching [unhold].
   void hold(String item) => _index.hold(item);
 
-  void unhold(String item) => _index.unhold(item);
+  /// The last hold of an item may free what an eviction had to leave: one
+  /// pass then runs for all the releases of this turn.
+  void unhold(String item) {
+    _index.unhold(item);
+    if (!_index.overCap || _index.isHeld(item)) return;
+    _evictionDue ??= Future.microtask(() {
+      _evictionDue = null;
+      return _evictIfNeeded();
+    });
+  }
+
+  Future<void>? _evictionDue;
 
   bool isHeld(String item) => _index.isHeld(item);
 
@@ -227,6 +238,34 @@ class DiskLru {
   Future<void> _evictIfNeeded() async {
     for (final e in _index.evict(capBytes, sealedCap: sealedCapBytes)) {
       await _deleteFiles(e);
+    }
+  }
+
+  /// Deletes every stored pair no [hold] keeps, in every group. The temporary
+  /// folders of running imports stay. Throws, after trying them all, when a
+  /// file could not be removed; its pair stays indexed.
+  Future<void> clearUnheld() async {
+    await scan();
+    var stayed = 0;
+    for (final e in _index.entries) {
+      // A hold or a newer commit may have arrived during the deletions.
+      if (_index.isHeld(e.item) ||
+          !identical(_index.entry(e.group, e.item), e)) {
+        continue;
+      }
+      _index.drop(e);
+      await _deleteFiles(e);
+      final left = await Future.wait([
+        for (final size in CoverSize.values)
+          _files.type(_file(e.group, e, size).path),
+      ]);
+      if (left.any((t) => t != FileSystemEntityType.notFound)) {
+        stayed++;
+        if (_index.entry(e.group, e.item) == null) _index.put(e);
+      }
+    }
+    if (stayed > 0) {
+      throw FileSystemException('$stayed cached covers not deleted');
     }
   }
 

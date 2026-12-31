@@ -596,6 +596,20 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `appEditionProvider` (follows the license), audio permission alert,
   plugin attention dot (`pluginAlertsProvider`/`updatesProvider`), and
   `watchPluginRestore(ref)` (`lib/src/screens/plugins/common/restore_trigger.dart`).
+- **Data and storage (`data/data_settings_page.dart`, `/settings/data`):** one
+  `SetupSection` per block, one `StoredDataRow` (`data/stored_data_row.dart`)
+  per kind of data. A kind is a `StoredData` (`foundation/domain`) opened as a
+  `Provider<StoredData>` by the module that owns it; a new block is one more
+  element of the page's `children`. The library, playlists and history row is
+  the database's pages in use (`DatabaseUsage`) less what the rows of the
+  caches inside it measured, so no cache is read twice; a clear measures again
+  only the rows it can change. Total sums what could be measured. Covers taken
+  from the music cannot be cleared while a scan or a re-extract runs, chosen
+  covers have a destructive question, and the dictionaries row exists only
+  while one is downloaded. The first block opens **Export to a file**
+  (`data/export/`, `/settings/data/export`): the boxes and their counts, then
+  the progress, result or error of the one export of the app
+  ([backup.md](backup.md)).
 - **Appearance (`appearance_settings_page.dart`):** `ThemeLanguageRows`,
   `AppColorRow` (colour source picker), pure
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,

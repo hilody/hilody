@@ -10188,6 +10188,18 @@ abstract class AppLocalizations {
   /// **'Data'**
   String get settingsDataTitle;
 
+  /// No description provided for @settingsDataMeasuring.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculating…'**
+  String get settingsDataMeasuring;
+
+  /// No description provided for @settingsDataClearing.
+  ///
+  /// In en, this message translates to:
+  /// **'Clearing…'**
+  String get settingsDataClearing;
+
   /// No description provided for @settingsDataClear.
   ///
   /// In en, this message translates to:
@@ -10203,7 +10215,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDataError.
   ///
   /// In en, this message translates to:
-  /// **'Could not clear data'**
+  /// **'Not everything was cleared. Try again.'**
   String get settingsDataError;
 
   /// No description provided for @settingsDataUnknown.
@@ -10259,6 +10271,473 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reading installed plugins…'**
   String get settingsSourcesLoading;
+
+  /// No description provided for @settingsDataCacheSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache'**
+  String get settingsDataCacheSection;
+
+  /// No description provided for @settingsDataCacheHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe to clear: Hilody makes or downloads them again when needed. Dictionaries you download again yourself, in the lyrics settings.'**
+  String get settingsDataCacheHint;
+
+  /// No description provided for @settingsDataReadings.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterations'**
+  String get settingsDataReadings;
+
+  /// No description provided for @settingsDataReadingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Ones made on this device come back with the lyrics'**
+  String get settingsDataReadingsDesc;
+
+  /// No description provided for @settingsDataReadingsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterations made on this device are made again when lyrics are shown. Ones from a plugin come back only when the lyrics are looked up again, and ones made by AI may cost money.'**
+  String get settingsDataReadingsMessage;
+
+  /// No description provided for @settingsDataWaveforms.
+  ///
+  /// In en, this message translates to:
+  /// **'Waveforms'**
+  String get settingsDataWaveforms;
+
+  /// No description provided for @settingsDataWaveformsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Made again when you play'**
+  String get settingsDataWaveformsDesc;
+
+  /// No description provided for @settingsDataWaveformsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear waveforms'**
+  String get settingsDataWaveformsClear;
+
+  /// No description provided for @settingsDataWaveformsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear waveforms?'**
+  String get settingsDataWaveformsTitle;
+
+  /// No description provided for @settingsDataWaveformsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Each song\'s waveform is made again when you play it.'**
+  String get settingsDataWaveformsMessage;
+
+  /// No description provided for @settingsDataLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded lyrics'**
+  String get settingsDataLyrics;
+
+  /// No description provided for @settingsDataLyricsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics you chose to keep stay'**
+  String get settingsDataLyricsDesc;
+
+  /// No description provided for @settingsDataLyricsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded lyrics'**
+  String get settingsDataLyricsClear;
+
+  /// No description provided for @settingsDataLyricsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded lyrics?'**
+  String get settingsDataLyricsTitle;
+
+  /// No description provided for @settingsDataLyricsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics are looked up again when you open a song. Lyrics you chose to keep are not lost.'**
+  String get settingsDataLyricsMessage;
+
+  /// No description provided for @settingsDataTranslations.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics translations'**
+  String get settingsDataTranslations;
+
+  /// No description provided for @settingsDataTranslationsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Translating again may use AI calls'**
+  String get settingsDataTranslationsDesc;
+
+  /// No description provided for @settingsDataTranslationsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear lyrics translations'**
+  String get settingsDataTranslationsClear;
+
+  /// No description provided for @settingsDataTranslationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear lyrics translations?'**
+  String get settingsDataTranslationsTitle;
+
+  /// No description provided for @settingsDataTranslationsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Translated songs need translating again. With an AI service that may cost money.'**
+  String get settingsDataTranslationsMessage;
+
+  /// No description provided for @settingsDataLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin logs'**
+  String get settingsDataLogs;
+
+  /// No description provided for @settingsDataLogsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Used when reporting a plugin problem'**
+  String get settingsDataLogsDesc;
+
+  /// No description provided for @settingsDataLogsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear plugin logs'**
+  String get settingsDataLogsClear;
+
+  /// No description provided for @settingsDataLogsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear plugin logs?'**
+  String get settingsDataLogsTitle;
+
+  /// No description provided for @settingsDataLogsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier plugin runs will no longer be in the log.'**
+  String get settingsDataLogsMessage;
+
+  /// No description provided for @settingsDataDictionaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded dictionaries'**
+  String get settingsDataDictionaries;
+
+  /// No description provided for @settingsDataDictionariesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'For transliteration on this device'**
+  String get settingsDataDictionariesDesc;
+
+  /// No description provided for @settingsDataDictionariesClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded dictionaries'**
+  String get settingsDataDictionariesClear;
+
+  /// No description provided for @settingsDataDictionariesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded dictionaries?'**
+  String get settingsDataDictionariesTitle;
+
+  /// No description provided for @settingsDataDictionariesMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration that needs them stops until you download them again in the lyrics settings.'**
+  String get settingsDataDictionariesMessage;
+
+  /// No description provided for @settingsDataCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers from your music'**
+  String get settingsDataCovers;
+
+  /// No description provided for @settingsDataCoversDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Made or downloaded again when needed'**
+  String get settingsDataCoversDesc;
+
+  /// No description provided for @settingsDataCoversScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning: can be cleared when the scan ends'**
+  String get settingsDataCoversScanning;
+
+  /// No description provided for @settingsDataCoversClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear covers from your music'**
+  String get settingsDataCoversClear;
+
+  /// No description provided for @settingsDataCoversTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear covers from your music?'**
+  String get settingsDataCoversTitle;
+
+  /// No description provided for @settingsDataCoversMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers of music on this device are made again right away by a scan. Covers of cloud music are downloaded again when needed.'**
+  String get settingsDataCoversMessage;
+
+  /// No description provided for @settingsDataOnlineCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Online covers'**
+  String get settingsDataOnlineCovers;
+
+  /// No description provided for @settingsDataOnlineCoversDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded again when needed'**
+  String get settingsDataOnlineCoversDesc;
+
+  /// No description provided for @settingsDataOnlineCoversKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers in use were kept. Restart the app to clear them.'**
+  String get settingsDataOnlineCoversKept;
+
+  /// No description provided for @settingsDataOnlineCoversClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear online covers'**
+  String get settingsDataOnlineCoversClear;
+
+  /// No description provided for @settingsDataOnlineCoversTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear online covers?'**
+  String get settingsDataOnlineCoversTitle;
+
+  /// No description provided for @settingsDataOnlineCoversMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers of online songs are downloaded again when you open them. Those from a removed plugin come back only after you install it again.'**
+  String get settingsDataOnlineCoversMessage;
+
+  /// No description provided for @settingsDataYoursSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data'**
+  String get settingsDataYoursSection;
+
+  /// No description provided for @settingsDataYoursHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Things you made or kept. Once deleted they are gone.'**
+  String get settingsDataYoursHint;
+
+  /// No description provided for @settingsDataCustomCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers you chose'**
+  String get settingsDataCustomCovers;
+
+  /// No description provided for @settingsDataCustomCoversDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Of albums, artists and playlists'**
+  String get settingsDataCustomCoversDesc;
+
+  /// No description provided for @settingsDataCustomCoversClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete covers you chose'**
+  String get settingsDataCustomCoversClear;
+
+  /// No description provided for @settingsDataCustomCoversTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete covers you chose?'**
+  String get settingsDataCustomCoversTitle;
+
+  /// No description provided for @settingsDataCustomCoversMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The covers you chose for albums, artists and playlists are lost and the automatic ones come back. This cannot be undone.'**
+  String get settingsDataCustomCoversMessage;
+
+  /// No description provided for @settingsDataLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library, playlists, listening history'**
+  String get settingsDataLibrary;
+
+  /// No description provided for @settingsDataLibraryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Not cleared here'**
+  String get settingsDataLibraryDesc;
+
+  /// No description provided for @settingsDataTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get settingsDataTotal;
+
+  /// No description provided for @settingsDataEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate'**
+  String get settingsDataEstimate;
+
+  /// No description provided for @settingsDataEstimateOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate. Songs kept offline are under Library › Offline'**
+  String get settingsDataEstimateOffline;
+
+  /// No description provided for @settingsBackupSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get settingsBackupSection;
+
+  /// No description provided for @settingsBackupExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to a file'**
+  String get settingsBackupExport;
+
+  /// No description provided for @settingsBackupExportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists and listening history in one file'**
+  String get settingsBackupExportDesc;
+
+  /// No description provided for @settingsBackupChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick what to export'**
+  String get settingsBackupChoose;
+
+  /// No description provided for @settingsBackupPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists and Favorites'**
+  String get settingsBackupPlaylists;
+
+  /// No description provided for @settingsBackupPlaylistsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{playlists, plural, =1{1 playlist} other{{playlists} playlists}}, {favorites, plural, =1{1 favorite song} other{{favorites} favorite songs}}, {saved, plural, =1{1 saved online album or playlist} other{{saved} saved online albums and playlists}}, {library, plural, =1{1 online song in the Library} other{{library} online songs in the Library}}'**
+  String settingsBackupPlaylistsCount(
+    int playlists,
+    int favorites,
+    int saved,
+    int library,
+  );
+
+  /// No description provided for @settingsBackupHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening history'**
+  String get settingsBackupHistory;
+
+  /// No description provided for @settingsBackupHistoryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{plays, plural, =1{1 play} other{{plays} plays}}'**
+  String settingsBackupHistoryCount(int plays);
+
+  /// No description provided for @settingsBackupCountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not count'**
+  String get settingsBackupCountFailed;
+
+  /// No description provided for @settingsBackupContents.
+  ///
+  /// In en, this message translates to:
+  /// **'The file holds song names. Cloud songs come with the server address and user name. Songs on this device come with folder paths.'**
+  String get settingsBackupContents;
+
+  /// No description provided for @settingsBackupNoAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Music files and songs kept offline are not included.'**
+  String get settingsBackupNoAudio;
+
+  /// No description provided for @settingsBackupStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Export…'**
+  String get settingsBackupStart;
+
+  /// No description provided for @settingsBackupRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting'**
+  String get settingsBackupRunning;
+
+  /// No description provided for @settingsBackupWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing the file'**
+  String get settingsBackupWriting;
+
+  /// No description provided for @settingsBackupCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get settingsBackupCancel;
+
+  /// No description provided for @settingsBackupCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled, no file was saved'**
+  String get settingsBackupCancelled;
+
+  /// No description provided for @settingsBackupSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved'**
+  String get settingsBackupSaved;
+
+  /// No description provided for @settingsBackupDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get settingsBackupDone;
+
+  /// No description provided for @settingsBackupError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export. Try again.'**
+  String get settingsBackupError;
+
+  /// No description provided for @settingsBackupWriteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not write the file to the chosen place. Choose another place and export again.'**
+  String get settingsBackupWriteError;
+
+  /// No description provided for @settingsBackupSpaceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free space to export. Free some up and try again.'**
+  String get settingsBackupSpaceError;
+
+  /// No description provided for @settingsBackupBrokenError.
+  ///
+  /// In en, this message translates to:
+  /// **'The file at the place you chose is damaged. Delete {file}, then export again.'**
+  String settingsBackupBrokenError(String file);
+
+  /// No description provided for @settingsBackupTooLargeError.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history.'**
+  String get settingsBackupTooLargeError;
 
   /// No description provided for @sleepTimerHint.
   ///

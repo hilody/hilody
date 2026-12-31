@@ -205,6 +205,14 @@ class RemoteOpenCoordinator {
     next = null;
   }
 
+  /// [url] did not open. A next for it that is not in mpv yet may have joined
+  /// that same playback, so a later load has to ask the port again.
+  void abandonNextFor(String url) {
+    if (next?.url != url) return;
+    next!.abandon();
+    next = null;
+  }
+
   /// The engine acted on [p] (or dropped it): it no longer takes commands.
   void release(PendingOpen p) {
     if (identical(current, p)) current = null;

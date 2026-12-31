@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io' show HttpDate, HttpException;
 import 'dart:typed_data';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
@@ -124,6 +125,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
     this.onReachable,
     this.knownSize,
     this.isOffline,
+    this.priority = SourcePriority.playback,
   });
 
   final StorageProvider provider;
@@ -139,6 +141,9 @@ class CloudUpstreamOpener implements UpstreamOpener {
   final void Function(String uid)? onReachable;
   final int? knownSize;
   final bool Function()? isOffline;
+
+  /// Below [SourcePriority.playback] for work nobody waits for.
+  final SourcePriority priority;
 
   RemoteFailure _refusal(ProxyRefusal why) =>
       failureOfRefusal(why, origin: origin, sourceName: sourceName);
@@ -199,7 +204,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
         locator,
         start: start,
         endInclusive: end,
-        priority: SourcePriority.playback,
+        priority: priority,
         cancel: reqCancel,
       );
     } on SourceError catch (e) {
@@ -309,7 +314,16 @@ class CloudUpstreamOpener implements UpstreamOpener {
         cancel: cancel,
         mapError: _mapError,
       );
-      return Ok(ChunkOpen(body, span.start, span.end, span.total, target));
+      return Ok(
+        ChunkOpen(
+          body,
+          span.start,
+          span.end,
+          span.total,
+          target,
+          etag: _version(response),
+        ),
+      );
     }
     if (response.status == 200) {
       final headerLen = int.tryParse(
@@ -334,7 +348,16 @@ class CloudUpstreamOpener implements UpstreamOpener {
         cancel: cancel,
         mapError: _mapError,
       );
-      return Ok(ChunkOpen(body, start, total - 1, total, target));
+      return Ok(
+        ChunkOpen(
+          body,
+          start,
+          total - 1,
+          total,
+          target,
+          etag: _version(response),
+        ),
+      );
     }
     final rangeHeader = response.headers['content-range'];
     final retryHeader = response.headers['retry-after'];
@@ -355,6 +378,31 @@ class CloudUpstreamOpener implements UpstreamOpener {
         ),
       ),
     );
+  }
+}
+
+/// What tells this file from another of the same size. A server without an
+/// `ETag` (Navidrome) may still date the file.
+String? _version(SourceStreamResponse response) {
+  final headers = response.headers;
+  if (headers['etag'] case final etag?) return etag;
+  final modified = headers['last-modified'];
+  final changed = _date(modified), sent = _date(headers['date']);
+  // A date made up while answering would name another file every time.
+  if (changed == null || sent == null) return null;
+  return sent.difference(changed) < const Duration(minutes: 1)
+      ? null
+      : modified;
+}
+
+DateTime? _date(String? value) {
+  if (value == null) return null;
+  try {
+    return HttpDate.parse(value);
+  } on HttpException {
+    return null;
+  } on FormatException {
+    return null;
   }
 }
 

@@ -7774,13 +7774,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDataTitle => 'Data';
 
   @override
+  String get settingsDataMeasuring => 'Calculating…';
+
+  @override
+  String get settingsDataClearing => 'Clearing…';
+
+  @override
   String get settingsDataClear => 'Clear';
 
   @override
   String get settingsDataCleared => 'Cleared';
 
   @override
-  String get settingsDataError => 'Could not clear data';
+  String get settingsDataError => 'Not everything was cleared. Try again.';
 
   @override
   String get settingsDataUnknown => 'Size unavailable';
@@ -7826,6 +7832,318 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSourcesLoading => 'Reading installed plugins…';
+
+  @override
+  String get settingsDataCacheSection => 'Cache';
+
+  @override
+  String get settingsDataCacheHint =>
+      'Safe to clear: Hilody makes or downloads them again when needed. Dictionaries you download again yourself, in the lyrics settings.';
+
+  @override
+  String get settingsDataReadings => 'Transliterations';
+
+  @override
+  String get settingsDataReadingsDesc =>
+      'Ones made on this device come back with the lyrics';
+
+  @override
+  String get settingsDataReadingsMessage =>
+      'Transliterations made on this device are made again when lyrics are shown. Ones from a plugin come back only when the lyrics are looked up again, and ones made by AI may cost money.';
+
+  @override
+  String get settingsDataWaveforms => 'Waveforms';
+
+  @override
+  String get settingsDataWaveformsDesc => 'Made again when you play';
+
+  @override
+  String get settingsDataWaveformsClear => 'Clear waveforms';
+
+  @override
+  String get settingsDataWaveformsTitle => 'Clear waveforms?';
+
+  @override
+  String get settingsDataWaveformsMessage =>
+      'Each song\'s waveform is made again when you play it.';
+
+  @override
+  String get settingsDataLyrics => 'Downloaded lyrics';
+
+  @override
+  String get settingsDataLyricsDesc => 'Lyrics you chose to keep stay';
+
+  @override
+  String get settingsDataLyricsClear => 'Clear downloaded lyrics';
+
+  @override
+  String get settingsDataLyricsTitle => 'Clear downloaded lyrics?';
+
+  @override
+  String get settingsDataLyricsMessage =>
+      'Lyrics are looked up again when you open a song. Lyrics you chose to keep are not lost.';
+
+  @override
+  String get settingsDataTranslations => 'Lyrics translations';
+
+  @override
+  String get settingsDataTranslationsDesc =>
+      'Translating again may use AI calls';
+
+  @override
+  String get settingsDataTranslationsClear => 'Clear lyrics translations';
+
+  @override
+  String get settingsDataTranslationsTitle => 'Clear lyrics translations?';
+
+  @override
+  String get settingsDataTranslationsMessage =>
+      'Translated songs need translating again. With an AI service that may cost money.';
+
+  @override
+  String get settingsDataLogs => 'Plugin logs';
+
+  @override
+  String get settingsDataLogsDesc => 'Used when reporting a plugin problem';
+
+  @override
+  String get settingsDataLogsClear => 'Clear plugin logs';
+
+  @override
+  String get settingsDataLogsTitle => 'Clear plugin logs?';
+
+  @override
+  String get settingsDataLogsMessage =>
+      'Earlier plugin runs will no longer be in the log.';
+
+  @override
+  String get settingsDataDictionaries => 'Downloaded dictionaries';
+
+  @override
+  String get settingsDataDictionariesDesc =>
+      'For transliteration on this device';
+
+  @override
+  String get settingsDataDictionariesClear => 'Clear downloaded dictionaries';
+
+  @override
+  String get settingsDataDictionariesTitle => 'Clear downloaded dictionaries?';
+
+  @override
+  String get settingsDataDictionariesMessage =>
+      'Transliteration that needs them stops until you download them again in the lyrics settings.';
+
+  @override
+  String get settingsDataCovers => 'Covers from your music';
+
+  @override
+  String get settingsDataCoversDesc => 'Made or downloaded again when needed';
+
+  @override
+  String get settingsDataCoversScanning =>
+      'Scanning: can be cleared when the scan ends';
+
+  @override
+  String get settingsDataCoversClear => 'Clear covers from your music';
+
+  @override
+  String get settingsDataCoversTitle => 'Clear covers from your music?';
+
+  @override
+  String get settingsDataCoversMessage =>
+      'Covers of music on this device are made again right away by a scan. Covers of cloud music are downloaded again when needed.';
+
+  @override
+  String get settingsDataOnlineCovers => 'Online covers';
+
+  @override
+  String get settingsDataOnlineCoversDesc => 'Downloaded again when needed';
+
+  @override
+  String get settingsDataOnlineCoversKept =>
+      'Covers in use were kept. Restart the app to clear them.';
+
+  @override
+  String get settingsDataOnlineCoversClear => 'Clear online covers';
+
+  @override
+  String get settingsDataOnlineCoversTitle => 'Clear online covers?';
+
+  @override
+  String get settingsDataOnlineCoversMessage =>
+      'Covers of online songs are downloaded again when you open them. Those from a removed plugin come back only after you install it again.';
+
+  @override
+  String get settingsDataYoursSection => 'Your data';
+
+  @override
+  String get settingsDataYoursHint =>
+      'Things you made or kept. Once deleted they are gone.';
+
+  @override
+  String get settingsDataCustomCovers => 'Covers you chose';
+
+  @override
+  String get settingsDataCustomCoversDesc => 'Of albums, artists and playlists';
+
+  @override
+  String get settingsDataCustomCoversClear => 'Delete covers you chose';
+
+  @override
+  String get settingsDataCustomCoversTitle => 'Delete covers you chose?';
+
+  @override
+  String get settingsDataCustomCoversMessage =>
+      'The covers you chose for albums, artists and playlists are lost and the automatic ones come back. This cannot be undone.';
+
+  @override
+  String get settingsDataLibrary => 'Library, playlists, listening history';
+
+  @override
+  String get settingsDataLibraryDesc => 'Not cleared here';
+
+  @override
+  String get settingsDataTotal => 'Total';
+
+  @override
+  String get settingsDataEstimate => 'Estimate';
+
+  @override
+  String get settingsDataEstimateOffline =>
+      'Estimate. Songs kept offline are under Library › Offline';
+
+  @override
+  String get settingsBackupSection => 'Backup';
+
+  @override
+  String get settingsBackupExport => 'Export to a file';
+
+  @override
+  String get settingsBackupExportDesc =>
+      'Playlists and listening history in one file';
+
+  @override
+  String get settingsBackupChoose => 'Pick what to export';
+
+  @override
+  String get settingsBackupPlaylists => 'Playlists and Favorites';
+
+  @override
+  String settingsBackupPlaylistsCount(
+    int playlists,
+    int favorites,
+    int saved,
+    int library,
+  ) {
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat savedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String savedString = savedNumberFormat.format(saved);
+    final intl.NumberFormat libraryNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String libraryString = libraryNumberFormat.format(library);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString playlists',
+      one: '1 playlist',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString favorite songs',
+      one: '1 favorite song',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      saved,
+      locale: localeName,
+      other: '$savedString saved online albums and playlists',
+      one: '1 saved online album or playlist',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      library,
+      locale: localeName,
+      other: '$libraryString online songs in the Library',
+      one: '1 online song in the Library',
+    );
+    return '$_temp0, $_temp1, $_temp2, $_temp3';
+  }
+
+  @override
+  String get settingsBackupHistory => 'Listening history';
+
+  @override
+  String settingsBackupHistoryCount(int plays) {
+    final intl.NumberFormat playsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playsString = playsNumberFormat.format(plays);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      plays,
+      locale: localeName,
+      other: '$playsString plays',
+      one: '1 play',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsBackupCountFailed => 'Could not count';
+
+  @override
+  String get settingsBackupContents =>
+      'The file holds song names. Cloud songs come with the server address and user name. Songs on this device come with folder paths.';
+
+  @override
+  String get settingsBackupNoAudio =>
+      'Music files and songs kept offline are not included.';
+
+  @override
+  String get settingsBackupStart => 'Export…';
+
+  @override
+  String get settingsBackupRunning => 'Exporting';
+
+  @override
+  String get settingsBackupWriting => 'Writing the file';
+
+  @override
+  String get settingsBackupCancel => 'Cancel';
+
+  @override
+  String get settingsBackupCancelled => 'Cancelled, no file was saved';
+
+  @override
+  String get settingsBackupSaved => 'Backup saved';
+
+  @override
+  String get settingsBackupDone => 'Done';
+
+  @override
+  String get settingsBackupError => 'Could not export. Try again.';
+
+  @override
+  String get settingsBackupWriteError =>
+      'Could not write the file to the chosen place. Choose another place and export again.';
+
+  @override
+  String get settingsBackupSpaceError =>
+      'Not enough free space to export. Free some up and try again.';
+
+  @override
+  String settingsBackupBrokenError(String file) {
+    return 'The file at the place you chose is damaged. Delete $file, then export again.';
+  }
+
+  @override
+  String get settingsBackupTooLargeError =>
+      'The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history.';
 
   @override
   String get sleepTimerHint => 'Tap an item to start right away.';

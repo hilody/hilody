@@ -154,6 +154,15 @@ extension _Loading on PlayerController {
     _stopLoadOf = token;
   }
 
+  /// The same entry is about to load again: the listen open under [token]
+  /// goes on instead of a second one starting.
+  void _keepListen(EngineToken token, int entryId) {
+    final length = _duration;
+    if (_loadedOk && length != null) {
+      _listenAs ??= (token: token, entryId: entryId, length: length);
+    }
+  }
+
   /// The reconcile's first look at the entry it keeps: when the last word was
   /// a pause over a published load, stop that load. True = nothing more to
   /// reconcile. The generation goes up first, as in `_pauseAt`: `_halt`
@@ -170,10 +179,7 @@ extension _Loading on PlayerController {
         token.entryId != entryId) {
       return false;
     }
-    final length = _duration;
-    if (_loadedOk && length != null && _listenAs == null) {
-      _listenAs = (token: token, entryId: entryId, length: length);
-    }
+    _keepListen(token, entryId);
     _generation++;
     _forceReload = true;
     _heldDurationMs = _duration?.inMilliseconds ?? _lengthOf(playable);

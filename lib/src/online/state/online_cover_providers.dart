@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../database/state/database_providers.dart';
+import '../../foundation/domain/stored_data.dart';
 import '../../library/data/scan/native_cover_import.dart';
 import '../../library/data/scan/native_cover_maker.dart';
 import '../../media/domain/remote_cover_colors.dart';
@@ -64,6 +65,11 @@ final onlineRemoteCoversProvider = Provider<OnlineCoverCache>((ref) {
   ref.onDispose(() => unawaited(cache.close()));
   return cache;
 });
+
+/// The same cache, as a category of the storage page.
+final onlineCoverStorageProvider = Provider<StoredData>(
+  (ref) => ref.watch(onlineRemoteCoversProvider),
+);
 
 /// Reads the colours of cached covers (the scanner's Rust call). Tests
 /// override it so they do not need the native library.

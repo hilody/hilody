@@ -40,6 +40,9 @@ class _LatePort implements RemotePlayback {
 
   @override
   void prepare(Uri uri) => target.prepare(uri);
+
+  @override
+  bool dropCached(Uri uri) => target.dropCached(uri);
 }
 
 /// An engine that opens a remote entry through the port, as the real one

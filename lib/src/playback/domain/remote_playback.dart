@@ -152,6 +152,11 @@ abstract interface class RemotePlayback {
 
   /// Warms the next stream.
   void prepare(Uri uri);
+
+  /// Asked after [uri] failed: true when the stored copy it played from is to
+  /// blame. The copy is then dropped and [uri] forgotten, so loading it again
+  /// gets upstream and a second failure answers false. In memory, no wait.
+  bool dropCached(Uri uri);
 }
 
 /// Today's behaviour: remote tracks cannot play.
@@ -176,4 +181,7 @@ class NoRemotePlayback implements RemotePlayback {
 
   @override
   void prepare(Uri uri) {}
+
+  @override
+  bool dropCached(Uri uri) => false;
 }

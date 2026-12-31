@@ -153,6 +153,9 @@ abstract final class KIcons {
   static const IconData folderAdd = FluentIcons.folder_add_24_regular;
   static const IconData theme = FluentIcons.color_24_regular;
   static const IconData language = FluentIcons.translate_24_regular;
+
+  /// Transliterations (readings) kept on the device.
+  static const IconData readings = FluentIcons.local_language_24_regular;
   static const IconData multiSelect = FluentIcons.checkbox_checked_24_regular;
   static const IconData sdCard = FluentIcons.storage_24_regular;
   static const IconData phone = FluentIcons.phone_24_regular;

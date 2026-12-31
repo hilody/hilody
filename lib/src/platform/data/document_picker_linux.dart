@@ -38,11 +38,19 @@ XTypeGroup _typeGroup(DocumentFilter f) => XTypeGroup(
   mimeTypes: f.mimeTypes,
 );
 
+/// Copies the content of a file into an open one.
+typedef CopyInto = Future<void> Function(File source, RandomAccessFile into);
+
 /// Linux picker: GTK dialogs through `file_selector`, plain `dart:io` files.
 class LinuxDocumentPicker implements DocumentPicker {
-  LinuxDocumentPicker({OpenFileDialog? open, SaveFileDialog? save})
-    : _open = open ?? _defaultOpen,
-      _save = save ?? _defaultSave;
+  LinuxDocumentPicker({
+    OpenFileDialog? open,
+    SaveFileDialog? save,
+    this._copy = copyInto,
+  }) : _open = open ?? _defaultOpen,
+       _save = save ?? _defaultSave;
+
+  final CopyInto _copy;
 
   final OpenFileDialog _open;
   final SaveFileDialog _save;
@@ -116,5 +124,11 @@ class LinuxDocumentPicker implements DocumentPicker {
       writeExclusiveTemp(target.handle, bytes);
 
   @override
-  Future<void> discard(SaveTarget target) async {}
+  Future<Result<void, DocumentError>> writeFile(
+    SaveTarget target,
+    File source,
+  ) => copyVerified(target.handle, source, copy: _copy);
+
+  @override
+  Future<bool> discard(SaveTarget target) async => true;
 }

@@ -1392,4 +1392,7 @@ class _DeferredRemote implements RemotePlayback {
 
   @override
   void prepare(Uri uri) => _target().prepare(uri);
+
+  @override
+  bool dropCached(Uri uri) => _target().dropCached(uri);
 }

@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
+import 'package:logging/logging.dart';
 
 import '../../foundation/result.dart';
 import '../domain/document_picker.dart';
 import 'document_channel.dart';
 import 'media_store/media_store_channel_client.dart';
+
+final _log = Logger('platform.documents');
 
 const _externalStorageAuthority = 'com.android.externalstorage.documents';
 const _downloadsAuthority = 'com.android.providers.downloads.documents';
@@ -130,6 +135,8 @@ class AndroidDocumentPicker implements DocumentPicker {
       name: _stringOrNull(map['displayName']) ?? suggestedName,
       handle: uri,
       localPath: await _pathOf(map),
+      // No answer counts as content: better an empty file left than one lost.
+      hadContent: map['hadContent'] != false,
     );
   }
 
@@ -152,13 +159,45 @@ class AndroidDocumentPicker implements DocumentPicker {
   }
 
   @override
-  Future<void> discard(SaveTarget target) async {
+  Future<Result<void, DocumentError>> writeFile(
+    SaveTarget target,
+    File source,
+  ) async {
     try {
-      await _channel.invokeMethod<void>('discard', {'uri': target.handle});
-    } on PlatformException {
-      // Best effort: an empty leftover document is harmless.
+      // Only the path crosses the channel: the file may be far too large for it.
+      await _channel.invokeMethod<void>('writeFile', {
+        'uri': target.handle,
+        'path': source.path,
+      });
+      return const Ok(null);
+    } on PlatformException catch (e) {
+      // The code and the exception class only: a message can hold a uri.
+      _log.warning('writeFile failed: ${e.code} ${e.details ?? ''}');
+      return Err(switch (e.code) {
+        'no_space' => DocumentError.noSpace,
+        // `busy`: refused before the document was touched.
+        'not_opened' || 'busy' => DocumentError.notOpened,
+        _ => DocumentError.unwritable,
+      });
     } on MissingPluginException {
-      // No native side.
+      return const Err(DocumentError.unsupported);
+    }
+  }
+
+  @override
+  Future<bool> discard(SaveTarget target) async {
+    // It was the user's before the dialog: not ours to delete.
+    if (target.hadContent) return true;
+    try {
+      return await _channel.invokeMethod<bool>('discard', {
+            'uri': target.handle,
+          }) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      // No native side, so no document either.
+      return true;
     }
   }
 
