@@ -91,6 +91,16 @@ void main() {
       await _open(tester, sources);
       expect(_enabled(tester, _playThis), isFalse);
       expect(_enabled(tester, _moveUpNext), isFalse);
+      if (name == 'removed') {
+        expect(
+          tester.getSemantics(find.text(_playThis)).label,
+          'Play this track, Plugin was removed.',
+        );
+        expect(
+          tester.getSemantics(find.text(_moveUpNext)).label,
+          'Move up next, Plugin was removed.',
+        );
+      }
       // The rest of the menu still works.
       expect(_enabled(tester, 'Remove from queue'), isTrue);
       semantics.dispose();
