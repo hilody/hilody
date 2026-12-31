@@ -123,12 +123,14 @@ Future<TrackBlock?> browsedCloudBlock(
   try {
     final sourceBlock = container.read(cloudSourceBlockProvider(kind.name));
     final offline = container.read(networkOfflineProvider);
+    // The status read has its own limit. It is asked offline too: a stored
+    // song must not hide that the account has to sign in again.
     final (removed, status) = await (
-      cloudAccountRemoved(container, accountUid),
-      sourceBlock != null || offline
+      cloudAccountRemoved(container, accountUid).timeout(limit),
+      sourceBlock != null
           ? Future<CloudSyncStatus?>.value()
           : readCloudSyncStatus(container, accountUid),
-    ).wait.timeout(limit);
+    ).wait;
     final account = (
       uid: accountUid,
       kind: kind.name,
@@ -162,7 +164,9 @@ Future<TrackBlock?> browsedCloudBlock(
         await readTrackCached(container, await readIds().timeout(limit));
     return cloudTrackBlock(
       l10n,
-      shownWithCache(shown, cached),
+      cached && status?.phase == SyncPhase.needsLogin
+          ? shown.copyWith(availability: CloudAvailability.needsLogin)
+          : shownWithCache(shown, cached),
       open: container.read(openCloudAccountProvider),
       reAdd: container.read(openCloudAccountReAddProvider),
     );

@@ -219,12 +219,15 @@ Future<MenuSpec> songMenuSpec(
     hasCloud: isCloudTrack(info),
     title: info.title,
   );
+  // Read once: a late second answer must not undo the first.
+  late final stored = readTrackCached(container, [info.id.value]);
   final cloud = await readCloudAccountState(
     container,
     info,
     sourceName: links.sourceName,
     sourceRemoved: links.sourceRemoved,
     limit: env.optionalLimit ?? const Duration(milliseconds: 500),
+    readCached: () => stored,
   );
   final keep = await keepRows;
   final aiEnv = await menuEnvForAi(container, env, [info.id], song: true);
@@ -261,8 +264,7 @@ Future<MenuSpec> songMenuSpec(
           ? null
           : shownWithCache(
               shown,
-              waitsForNetwork(shown.availability) &&
-                  await readTrackCached(container, [info.id.value]),
+              waitsForNetwork(shown.availability) && await stored,
             ),
       openLyrics:
           openLyrics ??

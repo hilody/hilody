@@ -518,6 +518,23 @@ void main() {
         await expectBlockedOffline(tester);
       });
 
+      if (cloud) {
+        testWidgets('offline, a stored song of a signed out account asks to '
+            'sign in', (tester) async {
+          offline = true;
+          phase = SyncPhase.needsLogin;
+          await mount(tester);
+          stored.add(await trackRow(tester));
+          await menu(tester, reasonFor('login'));
+          await left(tester);
+          expect(rig.writer.written, isEmpty);
+          expect(rig.commands.calls, isEmpty);
+          expect(find.text(reasonFor('login')), findsOneWidget);
+          await tester.tap(find.text(_en.cloudSignIn));
+          expect(opened, [_song.accountUid]);
+        });
+      }
+
       for (final scenario in [
         'locked',
         'removed',

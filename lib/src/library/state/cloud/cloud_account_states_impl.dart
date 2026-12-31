@@ -471,6 +471,7 @@ Future<CloudAccountState?> readCloudAccountState(
   required String? sourceName,
   required bool sourceRemoved,
   Duration limit = const Duration(milliseconds: 500),
+  Future<bool> Function()? readCached,
 }) async {
   final uid = info.cloudSourceUid;
   if (uid == null) return null;
@@ -494,7 +495,9 @@ Future<CloudAccountState?> readCloudAccountState(
   // A stored song needs no network, so its lack must not hide that the
   // account has to sign in again.
   if (offline && status?.phase == SyncPhase.needsLogin) {
-    offline = !await readTrackCached(container, [info.id.value]);
+    offline =
+        !await (readCached?.call() ??
+            readTrackCached(container, [info.id.value]));
   }
   return (
     uid: uid,
