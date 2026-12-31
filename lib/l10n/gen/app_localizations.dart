@@ -10377,13 +10377,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDataReadingsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Made again when lyrics are shown'**
+  /// **'Ones made on this device come back with the lyrics'**
   String get settingsDataReadingsDesc;
 
   /// No description provided for @settingsDataReadingsMessage.
   ///
   /// In en, this message translates to:
-  /// **'Transliterations are made again when lyrics are shown. Ones made by AI may cost money to make again.'**
+  /// **'Transliterations made on this device are made again when lyrics are shown. Ones from a plugin come back only when the lyrics are looked up again, and ones made by AI may cost money.'**
   String get settingsDataReadingsMessage;
 
   /// No description provided for @settingsDataWaveforms.

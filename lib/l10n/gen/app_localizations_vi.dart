@@ -7110,11 +7110,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsDataReadings => 'Bản phiên âm';
 
   @override
-  String get settingsDataReadingsDesc => 'Tạo lại khi hiện lời';
+  String get settingsDataReadingsDesc =>
+      'Bản trên máy được tạo lại khi hiện lời';
 
   @override
   String get settingsDataReadingsMessage =>
-      'Phiên âm được tạo lại khi hiện lời. Bản do AI tạo có thể tốn phí khi tạo lại.';
+      'Phiên âm trên máy được tạo lại khi hiện lời. Bản từ plugin chỉ có lại khi tìm lại lời, bản do AI tạo có thể tốn phí.';
 
   @override
   String get settingsDataWaveforms => 'Dạng sóng';

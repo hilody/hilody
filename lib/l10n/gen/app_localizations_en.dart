@@ -7896,11 +7896,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDataReadings => 'Transliterations';
 
   @override
-  String get settingsDataReadingsDesc => 'Made again when lyrics are shown';
+  String get settingsDataReadingsDesc =>
+      'Ones made on this device come back with the lyrics';
 
   @override
   String get settingsDataReadingsMessage =>
-      'Transliterations are made again when lyrics are shown. Ones made by AI may cost money to make again.';
+      'Transliterations made on this device are made again when lyrics are shown. Ones from a plugin come back only when the lyrics are looked up again, and ones made by AI may cost money.';
 
   @override
   String get settingsDataWaveforms => 'Waveforms';

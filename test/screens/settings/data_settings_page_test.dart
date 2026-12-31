@@ -126,7 +126,7 @@ void main() {
     await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();
     expect(
-      find.text('0 KB · Made again when lyrics are shown'),
+      find.text('0 KB · Ones made on this device come back with the lyrics'),
       findsOneWidget,
     );
     expect(find.text('6 KB'), findsOneWidget);
