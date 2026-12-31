@@ -7100,6 +7100,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSourcesLoading => 'Đang đọc plugin đã cài…';
 
   @override
+  String get settingsDataCacheSection => 'Bộ nhớ đệm';
+
+  @override
+  String get settingsDataCacheHint =>
+      'Xoá được, Hilody tạo hoặc tải lại khi cần.';
+
+  @override
+  String get settingsDataReadings => 'Bản phiên âm';
+
+  @override
+  String get settingsDataReadingsDesc => 'Tạo lại khi hiện lời';
+
+  @override
+  String get settingsDataReadingsMessage =>
+      'Phiên âm được tạo lại khi hiện lời. Bản do AI tạo có thể tốn phí khi tạo lại.';
+
+  @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
 
   @override

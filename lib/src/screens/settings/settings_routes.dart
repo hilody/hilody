@@ -23,6 +23,7 @@ import 'ui/appearance/fonts/fonts_settings_page.dart';
 import 'ui/appearance/now_playing_settings_page.dart';
 import 'ui/appearance/seek_bar_skins_page.dart';
 import 'ui/appearance/small_player_page.dart';
+import 'ui/data/data_settings_page.dart';
 import 'ui/library/album_grouping_page.dart';
 import 'ui/library/artist_split_page.dart';
 import 'ui/library/genre_split_page.dart';
@@ -75,6 +76,7 @@ abstract final class SettingsPaths {
   /// A new skill filled from the skill [id].
   static String aiSkillCopy(String id) =>
       '$aiSkillNew?copy=${Uri.encodeQueryComponent(id)}';
+  static const data = '/settings/data';
   static const about = '/settings/about';
 }
 
@@ -248,6 +250,10 @@ GoRoute buildSettingsRoute() => GoRoute(
           ],
         ),
       ],
+    ),
+    GoRoute(
+      path: 'data',
+      pageBuilder: (_, s) => _page(s, const DataSettingsPage()),
     ),
     GoRoute(
       path: 'about',

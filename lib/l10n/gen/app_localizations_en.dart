@@ -7886,6 +7886,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSourcesLoading => 'Reading installed plugins…';
 
   @override
+  String get settingsDataCacheSection => 'Cache';
+
+  @override
+  String get settingsDataCacheHint =>
+      'Safe to clear: Hilody makes or downloads them again when needed.';
+
+  @override
+  String get settingsDataReadings => 'Transliterations';
+
+  @override
+  String get settingsDataReadingsDesc => 'Made again when lyrics are shown';
+
+  @override
+  String get settingsDataReadingsMessage =>
+      'Transliterations are made again when lyrics are shown. Ones made by AI may cost money to make again.';
+
+  @override
   String get sleepTimerHint => 'Tap an item to start right away.';
 
   @override

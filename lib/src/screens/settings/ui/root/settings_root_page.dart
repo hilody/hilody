@@ -114,10 +114,11 @@ class SettingsRootPage extends ConsumerWidget {
         ),
         SetupCard(
           children: [
-            SoonRow(
+            SetupValueRow(
               icon: KIcons.dataStorage,
               title: Text(l10n.settingsRootData),
-              desc: l10n.settingsRootDataDesc,
+              value: Text(l10n.settingsRootDataDesc),
+              onTap: () => context.push(SettingsPaths.data),
             ),
             SoonRow(
               icon: KIcons.advanced,

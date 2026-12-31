@@ -10356,6 +10356,36 @@ abstract class AppLocalizations {
   /// **'Reading installed plugins…'**
   String get settingsSourcesLoading;
 
+  /// No description provided for @settingsDataCacheSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache'**
+  String get settingsDataCacheSection;
+
+  /// No description provided for @settingsDataCacheHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe to clear: Hilody makes or downloads them again when needed.'**
+  String get settingsDataCacheHint;
+
+  /// No description provided for @settingsDataReadings.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterations'**
+  String get settingsDataReadings;
+
+  /// No description provided for @settingsDataReadingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Made again when lyrics are shown'**
+  String get settingsDataReadingsDesc;
+
+  /// No description provided for @settingsDataReadingsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterations are made again when lyrics are shown. Ones made by AI may cost money to make again.'**
+  String get settingsDataReadingsMessage;
+
   /// No description provided for @sleepTimerHint.
   ///
   /// In en, this message translates to:

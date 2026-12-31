@@ -7,6 +7,8 @@ import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/updates_provider.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/foundation/domain/stored_data.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/platform/domain/media_permissions.dart';
 import 'package:hilody/src/platform/state/settings_save_status_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
@@ -16,6 +18,15 @@ import 'package:material_ui/material_ui.dart' show Theme;
 import '../../support/icon_button_finders.dart';
 import '../plugins/support/plugin_fixtures.dart';
 import 'support/settings_host.dart';
+
+class _NoData implements StoredData {
+  @override
+  String get id => 'none';
+  @override
+  Future<int> sizeBytes() async => 0;
+  @override
+  Future<void> clear() async {}
+}
 
 void main() {
   const missing = MediaPermissionState(
@@ -47,9 +58,9 @@ void main() {
     ]) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
-    // Appearance, Library, Playback, Lyrics, Plugins, AI chat and About are
-    // built here; the rest wait.
-    expect(find.text('Coming soon'), findsNWidgets(4));
+    // Appearance, Library, Playback, Lyrics, Plugins, AI chat, Data and About
+    // are built here; the rest wait.
+    expect(find.text('Coming soon'), findsNWidgets(3));
   });
 
   testWidgets('the Playback row opens its page', (tester) async {
@@ -59,6 +70,20 @@ void main() {
     expect(
       h.router.routerDelegate.currentConfiguration.last.matchedLocation,
       SettingsPaths.playback,
+    );
+  });
+
+  testWidgets('the Data row opens its page', (tester) async {
+    final h = await pumpSettings(
+      tester,
+      size: const Size(400, 1600),
+      overrides: [readingCacheProvider.overrideWithValue(_NoData())],
+    );
+    await tester.tap(find.text('Data and storage'));
+    await tester.pumpAndSettle();
+    expect(
+      h.router.routerDelegate.currentConfiguration.last.matchedLocation,
+      SettingsPaths.data,
     );
   });
 
@@ -251,7 +276,7 @@ void main() {
       expect(find.text('Activated · thank you'), findsOneWidget);
       expect(find.text('PRO'), findsNothing);
       // The Pro row is no longer one of the coming-soon rows.
-      expect(find.text('Coming soon'), findsNWidgets(3));
+      expect(find.text('Coming soon'), findsNWidgets(2));
     });
   });
 
@@ -315,7 +340,7 @@ void main() {
     double top(String text) => tester.getTopLeft(find.text(text)).dy;
 
     expect(find.text('Integrations'), findsNothing);
-    expect(find.text('Coming soon'), findsNWidgets(3));
+    expect(find.text('Coming soon'), findsNWidgets(2));
     expect(find.text('filled row'), findsOneWidget);
     expect(top('filled row'), greaterThan(top('AI chat')));
     expect(top('Data and storage'), greaterThan(top('filled row')));
