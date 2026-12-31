@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter/widgets.dart' show BuildContext, Navigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -85,7 +85,8 @@ Future<void> playSelection(BuildContext context) async {
     return;
   }
 
-  await MenuActionRunner(container, context).run(
+  final root = Navigator.of(context, rootNavigator: true).context;
+  await MenuActionRunner(container, root).run(
     MenuAction.play(
       ids,
       shuffle: false,
