@@ -347,6 +347,9 @@ class PlayerController implements PlaybackCommands {
   final Map<EngineToken, LocalCopy> _copyOf = {};
   final Map<RemoteOrigin, _Block> _blocks = {};
   _Block? _offline;
+
+  /// Entries the network gave up on since the last user command.
+  final _lostEntries = <int>{};
   int _blockEpisode = 0;
   (int, int)? _lastBlockNotice;
   int? _reresolveEntry;

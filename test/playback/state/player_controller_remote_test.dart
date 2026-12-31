@@ -12,6 +12,7 @@ import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
 import 'package:hilody/src/playback/domain/sleep_stop_policy.dart';
 
 import '../../database/support/test_db.dart';
@@ -107,6 +108,80 @@ void main() {
       expect(h.engine.remoteLoads, 3);
       expect(h.notices.whereType<TrackSkipped>(), isEmpty);
     });
+  });
+
+  group('songs stored whole', () {
+    Future<void> fail(Harness h) async {
+      h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+      await _settle(h);
+    }
+
+    for (final stored in [true, false]) {
+      test('the network gives up: playback '
+          '${stored ? 'goes on at the next stored song' : 'pauses'}', () async {
+        final port = FakeRemotePlayback()
+          ..fallback = _failure(RemoteFailureKind.offline)
+          ..cached.addAll({if (stored) 'r1'});
+        final h = await _make(port, remote: 2);
+        await h.playUnasked();
+        await _settle(h);
+
+        await fail(h);
+
+        expect(h.c.queueState.current, stored ? 1 : 0);
+        expect(h.c.intent, stored ? PlayIntent.playing : PlayIntent.paused);
+        expect(h.notices.whereType<PausedOffline>(), hasLength(stored ? 0 : 1));
+      });
+    }
+
+    test(
+      'stored songs that all fail are each tried once, then it pauses',
+      () async {
+        final port = FakeRemotePlayback()
+          ..fallback = _failure(RemoteFailureKind.offline)
+          ..cached.addAll({'r0', 'r1'});
+        final h = await _make(port, remote: 2);
+        await h.playUnasked();
+        await h.c.setRepeat(RepeatMode.all);
+        await _settle(h);
+
+        await fail(h);
+        expect(h.c.queueState.current, 1);
+        await fail(h);
+
+        expect(h.c.intent, PlayIntent.paused);
+        expect(h.notices.whereType<PausedOffline>(), hasLength(1));
+      },
+    );
+
+    for (final stored in [true, false]) {
+      test('a rate limit ${stored ? 'does not hold' : 'holds'} a '
+          '${stored ? 'stored' : 'streamed'} song', () async {
+        final port = FakeRemotePlayback()
+          ..fallback = _failure(
+            RemoteFailureKind.rateLimited,
+            until: DateTime.now().add(const Duration(hours: 1)),
+            pauseLength: const Duration(hours: 1),
+          )
+          ..cached.addAll({
+            if (stored) ...{'r1', 'r2'},
+          });
+        final h = await _make(port, remote: 3);
+        await h.play();
+        await _settle(h);
+        await fail(h);
+        expect(h.c.intent, PlayIntent.paused);
+        final loads = h.engine.remoteLoads;
+        final nexts = h.engine.remoteNexts;
+
+        await h.c.next();
+        await h.c.play();
+        await _settle(h);
+
+        expect(h.engine.remoteLoads, loads + (stored ? 1 : 0));
+        expect(h.engine.remoteNexts, nexts + (stored ? 1 : 0));
+      });
+    }
   });
 
   test('a network mark goes when another song becomes current', () async {
