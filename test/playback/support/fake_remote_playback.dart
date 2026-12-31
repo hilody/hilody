@@ -97,4 +97,15 @@ class FakeRemotePlayback implements RemotePlayback {
 
   @override
   void prepare(Uri uri) => prepareCalls++;
+
+  /// URIs that play a bad stored copy; each answers `dropCached` true once.
+  final badCopies = <Uri>{};
+  final dropped = <Uri>[];
+
+  @override
+  bool dropCached(Uri uri) {
+    if (!badCopies.remove(uri)) return false;
+    dropped.add(uri);
+    return true;
+  }
 }

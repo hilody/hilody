@@ -64,11 +64,7 @@ extension _Events on PlayerController {
       if (_abandoned) return;
     }
     final c = _loaded;
-    if (c != null) {
-      final f = await _cutOf(c);
-      if (_abandoned) return;
-      if (f != null) return _actOnCut(c, f, advancedTo: token);
-    }
+    if (c != null && await _endedEarly(c, advancedTo: token)) return;
     final follows = nextIndex(_queue, auto: true, loops: _repeatTimes);
     if (_followsQueue(token, follows)) {
       return _promote(token, natural: true, rest: pausing);
@@ -227,6 +223,11 @@ extension _Events on PlayerController {
     if (_abandoned) return;
     final copy = _copyOf.remove(token);
     if (copy != null) return _onCopyFailed(token, copy);
+    final stored = _remoteUri[token];
+    // A code is the engine's own refusal: it says nothing about the copy.
+    if (stored != null && code == null && _dropCached(stored.uri)) {
+      return _reloadFailed(token);
+    }
     if (restoring && (token == _loaded || token == _handedNext)) {
       // The restored file did not open (drive gone, file moved) although the
       // library lists it. It stays current; nothing is said, skipped or
@@ -245,11 +246,9 @@ extension _Events on PlayerController {
       return;
     }
     final current = _loaded;
-    if (current != null && token == _handedNext) {
-      // mpv went idle: the opened current may have been cut short.
-      final f = await _cutOf(current);
-      if (_abandoned) return;
-      if (f != null) return _actOnCut(current, f);
+    // mpv went idle: the opened current may have been cut short.
+    if (current != null && token == _handedNext && await _endedEarly(current)) {
+      return;
     }
     final remote = _remoteUri[token];
     if (remote != null) return _onRemoteFailed(token, remote, code);
@@ -265,12 +264,16 @@ extension _Events on PlayerController {
     if (_resolver case final LocalCopyResolver resolver) {
       unawaited(resolver.refuse(copy, token.entryId));
     }
+    return _reloadFailed(token);
+  }
+
+  /// What was given up for [token] does not come back: its entry loads again
+  /// from what is left, at the same place.
+  Future<void> _reloadFailed(EngineToken token) async {
     final current = _loaded;
-    if (current != null && token == _handedNext) {
-      // mpv went idle: the opened current may have been cut short.
-      final f = await _cutOf(current);
-      if (_abandoned) return;
-      if (f != null) return _actOnCut(current, f);
+    // mpv went idle: the opened current may have been cut short.
+    if (current != null && token == _handedNext && await _endedEarly(current)) {
+      return;
     }
     if (token != _loaded && token != _handedNext) return;
     // Drops the rest of this load's events.
@@ -284,6 +287,7 @@ extension _Events on PlayerController {
       }
       _makeHandedNextCurrent(token);
     } else if (_loadedOk) {
+      _keepListen(token, token.entryId);
       _startAt = _position;
     }
     _forceReload = true;
@@ -297,11 +301,7 @@ extension _Events on PlayerController {
     await _settlePlayFade();
     if (_abandoned) return;
     final c = _loaded;
-    if (c != null) {
-      final f = await _cutOf(c);
-      if (_abandoned) return;
-      if (f != null) return _actOnCut(c, f);
-    }
+    if (c != null && await _endedEarly(c)) return;
     final endedId = _loaded?.entryId;
     final currentBefore = _queue.current;
     final sleep = _sleepEndsNow(endedId);
