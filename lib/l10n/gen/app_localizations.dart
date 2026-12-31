@@ -4036,18 +4036,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 file} other{{count} files}}'**
   String libraryMenuFileCount(int count);
 
-  /// No description provided for @libraryMenuSplitArtists.
-  ///
-  /// In en, this message translates to:
-  /// **'Split or merge artists'**
-  String get libraryMenuSplitArtists;
-
-  /// No description provided for @libraryMenuSplitArtistsNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Treat one name as two artists, or merge spellings'**
-  String get libraryMenuSplitArtistsNote;
-
   /// No description provided for @libraryMenuCopyPath.
   ///
   /// In en, this message translates to:

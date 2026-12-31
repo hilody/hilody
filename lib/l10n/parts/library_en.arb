@@ -572,8 +572,6 @@
       }
     }
   },
-  "libraryMenuSplitArtists": "Split or merge artists",
-  "libraryMenuSplitArtistsNote": "Treat one name as two artists, or merge spellings",
   "libraryMenuCopyPath": "Copy path",
   "libraryMenuExclude": "Exclude from library",
   "libraryMenuExcludeNote": "Keeps the files; undo in Settings › Library › Exclusions",

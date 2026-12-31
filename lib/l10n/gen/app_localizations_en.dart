@@ -2833,13 +2833,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get libraryMenuSplitArtists => 'Split or merge artists';
-
-  @override
-  String get libraryMenuSplitArtistsNote =>
-      'Treat one name as two artists, or merge spellings';
-
-  @override
   String get libraryMenuCopyPath => 'Copy path';
 
   @override

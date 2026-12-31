@@ -2607,13 +2607,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get libraryMenuSplitArtists => 'Tách hoặc gộp nghệ sĩ';
-
-  @override
-  String get libraryMenuSplitArtistsNote =>
-      'Coi một tên là hai nghệ sĩ, hoặc gộp các cách viết';
-
-  @override
   String get libraryMenuCopyPath => 'Sao chép đường dẫn';
 
   @override
