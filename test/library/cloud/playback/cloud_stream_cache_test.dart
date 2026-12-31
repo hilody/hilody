@@ -384,7 +384,7 @@ void main() {
   }
 
   group('a changed database row', () {
-    Future<void> set(int track, {int? sizeBytes, String? revision}) =>
+    Future<void> setRow(int track, {int? sizeBytes, String? revision}) =>
         (db.update(db.tracks)..where((t) => t.id.equals(track))).write(
           TracksCompanion(
             sizeBytes: Value(sizeBytes),
@@ -417,50 +417,50 @@ void main() {
         final (nas, account, track) = kind == SourceKind.webdav
             ? await davSong()
             : await subSong();
-        await set(track, sizeBytes: size);
+        await setRow(track, sizeBytes: size);
         expect(await downloads(nas, account, track), isTrue);
         expect(await downloads(nas, account, track), isFalse);
-        await set(track, sizeBytes: size + 1);
+        await setRow(track, sizeBytes: size + 1);
         expect(await downloads(nas, account, track), isTrue);
       });
     }
 
     test('another revision drops the copy', () async {
       final (nas, account, track) = await davSong();
-      await set(track, revision: 'r1');
+      await setRow(track, revision: 'r1');
       expect(await downloads(nas, account, track), isTrue);
-      await set(track, revision: 'r2');
+      await setRow(track, revision: 'r2');
       expect(await downloads(nas, account, track), isTrue);
       expect(await downloads(nas, account, track), isFalse);
     });
 
     test('an emptied revision keeps the copy and its stamp', () async {
       final (nas, account, track) = await davSong();
-      await set(track, revision: 'r1');
+      await setRow(track, revision: 'r1');
       expect(await downloads(nas, account, track), isTrue);
-      await set(track);
+      await setRow(track);
       expect(await downloads(nas, account, track), isFalse);
-      await set(track, revision: 'r1');
+      await setRow(track, revision: 'r1');
       expect(await downloads(nas, account, track), isFalse);
-      await set(track);
+      await setRow(track);
       expect(await downloads(nas, account, track), isFalse);
-      await set(track, revision: 'r2');
+      await setRow(track, revision: 'r2');
       expect(await downloads(nas, account, track), isTrue);
     });
 
     test('a first revision downloads once more', () async {
       final (nas, account, track) = await davSong();
       expect(await downloads(nas, account, track), isTrue);
-      await set(track, revision: 'r1');
+      await setRow(track, revision: 'r1');
       expect(await downloads(nas, account, track), isTrue);
       expect(await downloads(nas, account, track), isFalse);
     });
 
     test('a source that refreshes songs ignores the revision', () async {
       final (nas, account, track) = await subSong();
-      await set(track, revision: 'tags1');
+      await setRow(track, revision: 'tags1');
       expect(await downloads(nas, account, track), isTrue);
-      await set(track, revision: 'tags2');
+      await setRow(track, revision: 'tags2');
       expect(await downloads(nas, account, track), isFalse);
     });
   });
@@ -468,7 +468,7 @@ void main() {
   test('a stored song is still refused like any other', () async {
     final (_, account, track) = await davSong();
     await play(account, track);
-    Future<void> set({
+    Future<void> setRow({
       String? scanError,
       String status = TrackStatus.present,
     }) => (db.update(db.tracks)..where((t) => t.id.equals(track))).write(
@@ -479,11 +479,11 @@ void main() {
       ),
     );
 
-    await set(scanError: 'cloud_gone');
+    await setRow(scanError: 'cloud_gone');
     expect(await play(account, track, stores: false), isNull);
-    await set(status: TrackStatus.missing);
+    await setRow(status: TrackStatus.missing);
     expect(await play(account, track, stores: false), isNull);
-    await set();
+    await setRow();
     needsLogin.add(account.uid);
     expect(await play(account, track, stores: false), isNull);
   });
