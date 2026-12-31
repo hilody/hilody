@@ -17,6 +17,7 @@ import 'support/rebuild.dart';
 const _configMarker = 'MARKER-CONFIG';
 const _keyringMarker = 'MARKER-KEYRING';
 const _deviceMarker = 'MARKER-DEVICE';
+const _extraMarker = 'MARKER-EXTRA';
 
 /// The lines [_fill] must give. Written by hand, never read from the writer.
 const Map<String, List<Row>> _expected = {
@@ -83,6 +84,17 @@ const Map<String, List<Row>> _expected = {
       'album_artists': ['Various'],
       'composers': ['Cee'],
       'genres': ['Pop', 'Rock'],
+      'comment': 'A note',
+      'extra_tags': {
+        'releaseDate': '2001-02-03',
+        'description': 'About it',
+        'rgTrackGain': -6.5,
+        'rgTrackKind': 'rg',
+        'rgTrackPeak': 0.9,
+        'rgAlbumGain': -7.5,
+        'rgAlbumKind': 'r128',
+        'rgAlbumPeak': 0.8,
+      },
       'online': {'artist': 'a-1'},
       'status': 'present',
     },
@@ -322,7 +334,21 @@ Future<void> _fill(AppDatabase db) async {
   });
   await insertRow(db, 'track_details', {
     'track_id': t1,
-    'extra_tags': '{"releaseDate":"2001","online":{"artist":"a-1"}}',
+    'comment': 'A note',
+    // `secret` is a key nobody declared.
+    'extra_tags': jsonEncode({
+      'v': 1,
+      'releaseDate': '2001-02-03',
+      'description': 'About it',
+      'rgTrackGain': -6.5,
+      'rgTrackKind': 'rg',
+      'rgTrackPeak': 0.9,
+      'rgAlbumGain': -7.5,
+      'rgAlbumKind': 'r128',
+      'rgAlbumPeak': 0.8,
+      'online': {'artist': 'a-1'},
+      'secret': _extraMarker,
+    }),
   });
   Future<void> names(
     String table,
@@ -587,6 +613,12 @@ void main() {
     }
   });
 
+  test('every exported key of extra_tags has a sample', () {
+    final line = _expected['tracks']!.first;
+    final sampled = {...line['extra_tags']! as Row, 'online': line['online']};
+    expect(sampled.keys, unorderedEquals(backupExtraTagKeys));
+  });
+
   test('no secret is selected or written', () async {
     await _fill(db);
     statements.selects.clear();
@@ -601,7 +633,12 @@ void main() {
     }
     for (final MapEntry(:key, :value) in unzip(target).entries) {
       final text = utf8.decode(value);
-      for (final marker in [_configMarker, _keyringMarker, _deviceMarker]) {
+      for (final marker in [
+        _configMarker,
+        _keyringMarker,
+        _deviceMarker,
+        _extraMarker,
+      ]) {
         expect(text, isNot(contains(marker)), reason: key);
       }
     }
@@ -630,10 +667,12 @@ void main() {
     final lines = readLines(target);
     expect(lines['plays'], hasLength(3));
     expect(lines['tracks'], hasLength(6));
-    expect(
-      lines['sources']!.map((l) => l['deleted_at']),
-      [9000, 9000, 9000, 9000],
-    );
+    expect(lines['sources']!.map((l) => l['deleted_at']), [
+      9000,
+      9000,
+      9000,
+      9000,
+    ]);
   });
 
   test('an edited song carries the names of its file', () async {

@@ -108,11 +108,13 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
         });
       }
     }
-    final online = line['online'];
-    if (online != null) {
+    final extra = {...?line['extra_tags'] as Row?, 'online': ?line['online']};
+    final comment = line['comment'];
+    if (extra.isNotEmpty || comment != null) {
       await insertRow(db, 'track_details', {
         'track_id': id,
-        'extra_tags': jsonEncode({'online': online}),
+        'comment': ?comment,
+        if (extra.isNotEmpty) 'extra_tags': jsonEncode({'v': 1, ...extra}),
       });
     }
   });
@@ -149,12 +151,11 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
     for (final row in await all('SELECT source_id, root FROM source_mounts'))
       row['source_id']: row['root'],
   };
-  final online = {
+  final details = {
     for (final row in await all(
-      'SELECT track_id, extra_tags FROM track_details',
+      'SELECT track_id, extra_tags, comment FROM track_details',
     ))
-      row['track_id']:
-          (jsonDecode(row['extra_tags']! as String) as Row)['online'],
+      row['track_id']: row,
   };
 
   // Field to track id to names.
@@ -186,7 +187,14 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
       };
       if (part == BackupPart.sources) values['mount_root'] = mounts[row['id']];
       if (part == BackupPart.tracks) {
-        values['online'] = jsonEncode(online[row['id']]);
+        final blob = details[row['id']]?['extra_tags'] as String?;
+        final extra = blob == null
+            ? const <String, Object?>{}
+            : jsonDecode(blob);
+        values['extra_tags'] = {
+          for (final key in backupExtraTagKeys) key: (extra as Row)[key],
+        };
+        values['comment'] = details[row['id']]?['comment'];
         for (final MapEntry(:key, :value) in lists.entries) {
           values[key] = value[row['id']];
         }

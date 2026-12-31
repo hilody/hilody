@@ -70,14 +70,12 @@ List<String> columnGaps(Map<String, Set<String>> schema) {
   for (final MapEntry(key: path, value: text) in code.entries) {
     for (final match in RegExp(r'\bSetting\b').allMatches(text)) {
       final after = _skipGenerics(text, match.end);
-      final function = RegExp(
-        r'\??\s+(\w+)\s*(?:<[^()]*>)?\(',
-      ).matchAsPrefix(text, after);
+      final function = RegExp(r'\??\s+(\w+)\s*(?:<[^()]*>)?\(')
+          .matchAsPrefix(text, after);
       if (function == null) continue;
       functions.add((path: path, at: match.start));
-      final key = RegExp(
-        r'\s*String\s+(\w+)\s*[,)]',
-      ).matchAsPrefix(text, function.end);
+      final key = RegExp(r'\s*String\s+(\w+)\s*[,)]')
+          .matchAsPrefix(text, function.end);
       if (key != null) {
         wrappers.add((
           path: path,

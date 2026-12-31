@@ -49,7 +49,9 @@ manifest.json
   the app holds them, in order. A reader takes a list as it is and never splits
   it again: the text fields `artist`, `album_artist`, `composer` and `genre`
   cannot give the names back.
-- `tracks.online` is the `online` object of `track_details.extra_tags`.
+- `tracks.online` is the `online` object of `track_details.extra_tags`, and
+  `tracks.extra_tags` holds its release date, description and ReplayGain keys.
+  Keys that `backupExtraTagKeys` does not name stay on the device.
 - A part is cut into chunks; a part with no rows has no entry.
 - `manifest.json` is last: `format`, `formatVersion`, `appVersion`,
   `createdAt` (epoch ms), `choices` (the boxes picked), `parts`, `counts` per

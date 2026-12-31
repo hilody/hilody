@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Variable;
 import '../../database/app_database.dart';
 import '../../foundation/path/posix_path.dart';
 import '../../library/data/edits/track_edits_store.dart';
+import '../../library/domain/tags/extra_tags.dart' show extraTagsVersion;
 import '../domain/backup_columns.dart';
 import '../domain/backup_format.dart';
 
@@ -192,7 +193,7 @@ class BackupReader {
         line['snapshot_json'] = _snapshot(line['snapshot_json']! as String);
       }
       if (part == BackupPart.tracks) {
-        _onlineRefs(line);
+        _extraTags(line);
         final edit = edits[line['uid']];
         if (edit != null) _originalNames(line, edit);
       }
@@ -240,12 +241,22 @@ String _snapshot(String raw) {
   return jsonEncode(object..remove('_unsave'));
 }
 
-/// Turns the whole `extra_tags` blob into its `online` object, or nothing.
-void _onlineRefs(BackupLine line) {
-  final raw = line.remove('online');
+/// Turns the `extra_tags` blob into the `online` and `extra_tags` fields,
+/// with the declared keys only.
+void _extraTags(BackupLine line) {
+  final raw = line.remove('extra_tags');
   if (raw is! String) return;
-  final online = _object(raw)?['online'];
-  if (online != null) line['online'] = online;
+  final blob = _object(raw);
+  if (blob == null) return;
+  final kept = {
+    for (final key in backupExtraTagKeys)
+      if (key != 'online' && blob[key] != null) key: blob[key],
+  };
+  if (kept.isNotEmpty) line['extra_tags'] = kept;
+  // As the app reads them: ids of another blob version mean something else.
+  if (blob['v'] == extraTagsVersion && blob['online'] != null) {
+    line['online'] = blob['online'];
+  }
 }
 
 /// An edited song's row holds the edited names; matching on another device

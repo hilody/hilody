@@ -42,8 +42,26 @@ const backupFieldRenames = <String, String>{
   'track_composers.composer_name': 'composers',
   'track_genres.genre_name': 'genres',
   'source_mounts.root': 'mount_root',
-  // Only the `online` key of the blob.
-  'track_details.extra_tags': 'online',
+};
+
+/// The keys of `track_details.extra_tags` that go into the file: `online` as a
+/// field of its own, the others in `extra_tags`. Any other key stays out. A
+/// test fails for a key the app writes and neither list names.
+const backupExtraTagKeys = [
+  'releaseDate',
+  'description',
+  'rgTrackGain',
+  'rgTrackKind',
+  'rgTrackPeak',
+  'rgAlbumGain',
+  'rgAlbumKind',
+  'rgAlbumPeak',
+  'online',
+];
+
+/// Reason to keys of the blob that never go into the file.
+const backupOmittedExtraTagKeys = {
+  'format number of the blob, which the import writes again': ['v'],
 };
 
 String backupFieldName(String table, String column) =>
@@ -180,11 +198,11 @@ const backupTables = <String, BackupTable>{
   ),
   'track_details': BackupTable(
     columns: {
-      BackupPart.tracks: ['extra_tags'],
+      BackupPart.tracks: ['extra_tags', 'comment'],
     },
     omitted: {
       'the key that joins it to its track': ['track_id'],
-      _scanner: ['comment', 'lrc_locator', 'lrc_revision', 'cover_src'],
+      _scanner: ['lrc_locator', 'lrc_revision', 'cover_src'],
     },
   ),
   // The names as the app split them. The text in `tracks` cannot give them

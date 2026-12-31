@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/backup/domain/backup_columns.dart';
 import 'package:hilody/src/backup/domain/backup_settings.dart';
+import 'package:hilody/src/online/data/tracks/card_refs.dart';
 
 import '../database/support/test_db.dart';
 import 'support/coverage.dart';
@@ -46,6 +49,35 @@ void main() {
         allOf(contains('tracks.mood'), contains('backup_columns.dart')),
         allOf(contains('table moods'), contains('backup_columns.dart')),
       ],
+    );
+  });
+
+  test('every key of extra_tags is declared', () {
+    // The keys written by name in the codec, and those of the card ids.
+    final codec = File('lib/src/library/domain/tags/extra_tags.dart')
+        .readAsStringSync();
+    final ids = jsonDecode(
+      encodeCardRefs(
+        null,
+        const CardRefs(
+          album: RefEntry(id: 'a', name: 'A'),
+        ),
+      )!,
+    ) as Map<String, Object?>;
+    final written = {
+      for (final m in RegExp(r"'(\w+)':|map\['(\w+)'\]").allMatches(codec))
+        (m[1] ?? m[2])!,
+      ...ids.keys,
+    };
+    expect(
+      written,
+      unorderedEquals([
+        ...backupExtraTagKeys,
+        for (final keys in backupOmittedExtraTagKeys.values) ...keys,
+      ]),
+      reason:
+          'Open lib/src/backup/domain/backup_columns.dart and name each key of '
+          'track_details.extra_tags as exported or omitted with the reason.',
     );
   });
 
