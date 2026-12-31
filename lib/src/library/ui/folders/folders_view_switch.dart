@@ -8,9 +8,6 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/browse/list_view_prefs.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../browse/library_view_toggle.dart';
-import '../menus/menu_origin.dart';
-import '../menus/more_button.dart';
-import '../menus/open_menu.dart';
 import 'folder_locations.dart';
 import 'folder_place.dart';
 import 'folder_slivers.dart';
@@ -44,7 +41,7 @@ class FoldersViewSwitch extends ConsumerWidget {
     if (place == null || place is NoFoldersPlace) {
       return const SizedBox.shrink();
     }
-    final toggle = LibraryViewToggle<FolderView>(
+    return LibraryViewToggle<FolderView>(
       value: place is FlatListPlace || place is FlatOpenPlace
           ? FolderView.flat
           : FolderView.tree,
@@ -55,25 +52,5 @@ class FoldersViewSwitch extends ConsumerWidget {
       onChanged: (view) =>
           unawaited(switchFolderView(ref, context, view, open)),
     );
-    if (place
-        case LevelPlace(:final root, :final node) ||
-            FlatOpenPlace(:final root, :final node)) {
-      return withRowAction(
-        toggle,
-        LibraryMoreButton(
-          onPressed: ({required viaKeyboard}) => openFolderMenu(
-            context,
-            folder: root.source,
-            key: node.key,
-            name: node.key.isEmpty ? root.node.name : node.name,
-            subfolders: node.subfolders,
-            flat: place is FlatOpenPlace,
-            origin: const MenuOrigin.own(),
-            viaKeyboard: viaKeyboard,
-          ),
-        ),
-      );
-    }
-    return toggle;
   }
 }

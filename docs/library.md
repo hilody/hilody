@@ -456,7 +456,7 @@ trio). Readers always use stored columns and never recompute keys. Changing
     Go to and Copy pages retain their own order.
   - Collection pages keep Play and Shuffle in the menu and omit the link
     to the current page. Both actions show a reason when there is nothing
-    to play. Open folders offer this menu beside the tree/flat switch.
+    to play.
     Edit album and Albums by artist stay visible even on long menus.
     Empty collections retain three disabled tiles and a disabled heart.
     A folder with direct songs and subfolders keeps Play direct outside.
