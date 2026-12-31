@@ -427,8 +427,11 @@ store. With the limit at zero it reads and asks nothing.
   no answer (`NoUpstreamOpener`). The second check runs as always.
 - **Partial copy:** `stream.js` runs as usual, then the check above.
 - **Config:** a SHA-256 of the saved config goes with the copy; no value is
-  written. Another hash drops the copy, and `stream.js` is asked with `fresh`,
-  since a plugin may hold the link of the old setting.
+  written. A copy with another hash is neither played nor continued, and
+  `stream.js` is asked with `fresh`, since a plugin may hold the link of the old
+  setting. The copy stays until a new one replaces it, so an abandoned or failed
+  open, or a restart, still asks `fresh`; going back to the old setting uses it
+  again. An answer that is never stored (HLS, `no-store`, too large) drops it.
 - **A new link at open** (the retry after 403 / 410) starts a new session.
 - **Not stored:** HLS; an answer with `Cache-Control: no-store`, on any request
   of the playback, which also drops what was stored of the song.

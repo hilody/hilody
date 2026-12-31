@@ -33,7 +33,8 @@ class PluginStreamCache {
   /// Puts on [p] the store state of one answer of its song, ending the one
   /// before: bytes of another link never go into a copy unchecked. True when
   /// the stored copy was made under another config, so the plugin must not
-  /// answer from its own cache either. Nothing is asked while the cache is off.
+  /// answer from its own cache either. That copy stays, so that an open given
+  /// up on does not lose the fact. Nothing is asked while the cache is off.
   Future<bool> attach(
     Playthrough p,
     InstallView view, {
@@ -55,8 +56,6 @@ class PluginStreamCache {
     final key = StreamKey(StreamRoute.plugin, uid, p.itemId);
     final copy = store.lookup(key);
     final stale = copy != null && copy.info.configSignature != signature;
-    if (stale) await store.dropCopy(copy);
-    if (p.ended) return false;
     p.cacheSession = CacheSession(
       store,
       key,

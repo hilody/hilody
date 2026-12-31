@@ -154,6 +154,7 @@ Future<OpenOutcome> _openOnce(
 
   if (stream.answer.container == StreamContainer.hls) {
     // HLS is not stored.
+    p.cacheSession?.dropOutdated();
     p.cacheSession?.close();
     p.cacheSession = null;
     logHlsTiming('resolve', resolveTimer.elapsedMilliseconds);
@@ -181,9 +182,7 @@ Future<OpenOutcome> _openOnce(
     onNoStore: () => p.cacheSession?.forbid(),
   );
   final session = p.cacheSession;
-  final storedBefore = session == null
-      ? 0
-      : session.store.lookup(session.key)?.ranges.length ?? 0;
+  final storedBefore = session?.current?.ranges.length ?? 0;
   final UpstreamOpener upstream = session == null
       ? opener
       : CachedOpener(

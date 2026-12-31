@@ -173,6 +173,95 @@ void main() {
     expect(rig.w.runner.calls.last.input, containsPair('fresh', true));
   });
 
+  test('a fresh run given up on is asked fresh again', () async {
+    Future<ImplRig> app() => ImplRig.start(
+      body: mp3Stream(_short),
+      limits: _limits,
+      cache: cacheOf(store),
+    );
+    var rig = await app();
+    await play(rig);
+    config = {'quality': 'low'};
+    rig.w.runner.blockUntilCancelled(rig.w.installId, 'stream');
+    final abandon = Completer<void>();
+    final opening = rig.open(await rig.url(), abandon.future);
+    await until(() => rig.w.runner.calls.length == 2);
+    abandon.complete();
+    expect(await opening, isNull);
+
+    // The app starts again.
+    await rig.close();
+    await store.close();
+    store = open();
+    await store.ready;
+    rig = await app();
+    addTearDown(rig.close);
+    expect(storedOf(rig), _short, reason: 'kept until replaced');
+
+    // Back on the old setting it plays again, with no script.
+    config = {'quality': 'high', 'region': 'vn'};
+    await play(rig);
+    expect(rig.w.runner.calls, isEmpty);
+
+    config = {'quality': 'low'};
+    await play(rig);
+    expect(rig.w.runner.calls.single.input, containsPair('fresh', true));
+    expect(rig.w.fixture.requests, isNotEmpty);
+  });
+
+  test('a half copy of another config is not continued', () async {
+    final rig = await start(size: _long);
+    await play(rig, range: 'bytes=0-${_heard - 1}', stored: _heard);
+    final asked = rig.w.fixture.requests.length;
+    config = {'quality': 'low'};
+
+    await play(rig, stored: _long);
+
+    expect(rig.w.fixture.requests[asked].range, startsWith('bytes=0-'));
+  });
+
+  /// A whole copy of `song-1` of the install [uid], made under another config.
+  Future<StreamKey> outdated(String uid) async {
+    final key = StreamKey(StreamRoute.plugin, uid, 'song-1');
+    final copy = await store.create(
+      key,
+      const StreamEntryInfo(
+        trackUid: 't',
+        total: 4,
+        format: 'mp3',
+        configSignature: 'old',
+      ),
+    );
+    store.writeHead(copy!, Uint8List(4));
+    await store.closeCopy(copy);
+    return key;
+  }
+
+  test('a copy of another config goes when the song is too large', () async {
+    await store.close();
+    store = open(capBytes: _short);
+    await store.ready;
+    final rig = await start();
+    final key = await outdated(uidOf(rig));
+
+    expect(await rig.open(await rig.url()), isNotNull);
+    await store.settle();
+
+    expect(store.lookup(key), isNull);
+  });
+
+  test('a copy of another config goes when the answer is HLS', () async {
+    final rig = await HlsRig.start(cache: cacheOf(store));
+    addTearDown(rig.close);
+    final view = rig.w.watcher.view(rig.w.installId)!;
+    final key = await outdated(view.sourceUid);
+
+    await rig.opened();
+    await store.settle();
+
+    expect(store.lookup(key), isNull);
+  });
+
   test('a half stored song is checked, then only the rest is asked', () async {
     final rig = await start(size: _long);
     await play(rig, range: 'bytes=0-${_heard - 1}', stored: _heard);
