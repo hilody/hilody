@@ -332,6 +332,24 @@ void main() {
     await reader.close();
   });
 
+  test('a closing store takes no more work', () async {
+    final store = await openStore(dir, pauses: pauses);
+    final copy = (await store.create(song, info()))!;
+    store.write(copy, 0, bytes(50));
+    await store.settle();
+    final gate = pauses.hold('commit.rename');
+    final closing = store.close();
+    await gate.reached;
+    expect(store.write(copy, 50, bytes(50, 50)), isFalse);
+    final opened = store.openReader(copy);
+    final created = store.create(song, info());
+    gate.release();
+    expect(await opened, isNull);
+    expect(await created, isNull);
+    await closing;
+    expect(await jsons(), hasLength(1));
+  });
+
   test('nothing is read or written before the scan ends', () async {
     final scan = pauses.hold('scan');
     final store = StreamStore(dir, pause: pauses.call);

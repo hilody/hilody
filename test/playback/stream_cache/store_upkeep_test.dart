@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -170,6 +171,23 @@ void main() {
     expect(await full.create(key('d'), info()), isNull);
     free = 1 << 40;
     expect(await full.create(key('d'), info()), isNotNull);
+  });
+
+  test('no copy is made once close began during a space check', () async {
+    Completer<int?>? answer;
+    var free = 0;
+    final store = await open(
+      freeSpace: (_) => answer?.future ?? Future.value(free),
+    );
+    await store.settle();
+    answer = Completer();
+    final created = store.create(key('a'), info());
+    final closing = store.close();
+    free = 1 << 40;
+    answer.complete(free);
+    expect(await created, isNull);
+    await closing;
+    expect(await files(dir), isEmpty);
   });
 
   test('free space is asked again after 64 MiB written', () async {

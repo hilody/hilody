@@ -199,7 +199,10 @@ class StreamStore {
     if (!enabled || info.total <= 0 || _cap <= 0) return null;
     if (_full) await _upkeep(askSpace: true);
     final slot = _slot(key.group, key.item);
-    if (_full || slot.blocked || _sealed.contains(key.group)) return null;
+    // The store may have been closed during that wait.
+    if (!enabled || _full || slot.blocked || _sealed.contains(key.group)) {
+      return null;
+    }
     // No await up to the last step: the order on the chain is the order of
     // calls, and a later drop finds this copy.
     unawaited(_retire(slot));
@@ -488,8 +491,10 @@ class StreamStore {
     await songs();
   }
 
-  /// Commits what is open and gives the folder up.
+  /// Commits what is open and gives the folder up. No new work is taken from
+  /// the moment it is called.
   Future<void> close() async {
+    _closed = true;
     await ready;
     await _recovering;
     await _groupChain.whenIdle();
@@ -502,7 +507,6 @@ class StreamStore {
         await copy._closeWriter();
       });
     }
-    _closed = true;
     await _lock?.release();
     _lock = null;
     await _changes.close();
