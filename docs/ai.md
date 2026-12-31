@@ -322,6 +322,15 @@ mixed library; a tool with required arguments has to declare them there.
   or pasted after a restart (the names are held in memory), is sent as words.
   Without `mentions`, every attached chip goes with the message, ahead of the
   text.
+- **Mentions in the composer (`ui/composer/`):** the draft text is the only
+  record of what the message brings; `chatAttachmentsProvider` only keeps what
+  each name stands for, and keeps it after a delete or a send (except
+  `@selected`), so an undo or a paste is a mention again. Typing `@` lists what
+  is offered (`mention_list.dart`), "Ask AI" writes the name into the draft,
+  and a backspace at the end of a name takes all of it
+  (`whole_mention_delete.dart`, a formatter, so on-screen keyboards work too;
+  an undo step of the same shape does the same). A name whose tool is off, or
+  that the last send got no data for, is painted as a warning.
 - **Skill on the wire (`input/skill_wire.dart`):** only the latest user turn
   sends its `SkillPart` in full, before the turn's own parts:
   `<skill-{boundary} name="…">`, the content (text with `<data` and `<skill-`
