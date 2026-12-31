@@ -632,12 +632,15 @@ void main() {
     test('stay through a new password', () async {
       final (_, account, track) = await davSong();
       await play(account, track);
+      var dropped = false;
+      addTearDown(sessions.addDropListener((_) => dropped = true));
       await update(
         account,
         SourcesCompanion(
           configJson: Value(cloudConfig('{}', {'password': 'new'})),
         ),
       );
+      await until(() => dropped, what: 'the new login');
       await pumpEventQueue();
       await store.settle();
       expect(whole(account), isTrue);
