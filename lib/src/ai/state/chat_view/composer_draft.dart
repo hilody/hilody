@@ -1,5 +1,21 @@
-import 'package:flutter/widgets.dart' show TextEditingValue, TextRange;
+import 'package:flutter/widgets.dart'
+    show TextEditingValue, TextRange, TextSelection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../domain/variables/mention.dart';
+import '../chat_attachments.dart';
+
+final _space = RegExp(r'\s');
+
+/// [name] written over [start]..[end] of [text], with a space after it unless
+/// one follows. The caret goes behind what was written.
+TextEditingValue writeMention(String text, int start, int end, String name) {
+  final written = text.startsWith(_space, end) ? name : '$name ';
+  return TextEditingValue(
+    text: text.replaceRange(start, end, written),
+    selection: TextSelection.collapsed(offset: start + written.length),
+  );
+}
 
 /// What the user has typed in the composer, selection included. Lives here,
 /// not in the composer's controller, so it survives the chat leaving the
@@ -15,6 +31,25 @@ class ComposerDraft extends Notifier<TextEditingValue> {
   void set(TextEditingValue value) {
     final next = value.copyWith(composing: TextRange.empty);
     if (next != state) state = next;
+  }
+
+  /// Writes [name] at the caret (at the end without one, after a mention the
+  /// caret is inside of), apart from the word before it. A name the text
+  /// already has is not written twice.
+  void insertMention(String name) {
+    final text = state.text;
+    final mentions = findMentions(text, {
+      ...ref.read(chatAttachmentsProvider).names,
+      name,
+    });
+    if (mentions.any((m) => m.name == name)) return;
+    var at = state.selection.isValid ? state.selection.end : text.length;
+    for (final m in mentions) {
+      if (m.start < at && at < m.end) at = m.end;
+    }
+    final gap = at > 0 && !_space.hasMatch(text[at - 1]) ? ' ' : '';
+    final spaced = text.replaceRange(at, at, gap);
+    set(writeMention(spaced, at + gap.length, at + gap.length, name));
   }
 
   /// Empties the draft when it still holds [sent] (what a finished send took):
