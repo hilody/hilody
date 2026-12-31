@@ -5,24 +5,20 @@ void main() {
   bool folded({
     bool mobile = true,
     bool focused = false,
-    String text = '',
-    bool hasSkill = false,
+    bool blank = true,
     bool panelOpen = false,
   }) => composerFolded(
     mobile: mobile,
     focused: focused,
-    text: text,
-    hasSkill: hasSkill,
+    blank: blank,
     panelOpen: panelOpen,
   );
 
   final cases = <String, (bool, bool)>{
     'idle and empty on the phone': (folded(), true),
-    'only blank text': (folded(text: '  \n '), true),
     'desktop shell': (folded(mobile: false), false),
     'focused': (folded(focused: true), false),
-    'a draft': (folded(text: 'hi'), false),
-    'a skill': (folded(hasSkill: true), false),
+    'something written': (folded(blank: false), false),
     'a sheet or picker open': (folded(panelOpen: true), false),
   };
 

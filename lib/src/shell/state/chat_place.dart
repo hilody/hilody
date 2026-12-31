@@ -107,9 +107,7 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
                 .select((read) => read.value?.messages.isNotEmpty),
           );
     _hasMessages = loaded ?? _hasMessages;
-    final draft = ref.watch(
-      composerDraftProvider.select((v) => v.text.trim().isNotEmpty),
-    );
+    final draft = !ref.watch(composerBlankProvider);
     if (!(_hasMessages || draft || running)) return null;
     return (
       kind: MinimisedKind.chat,

@@ -185,7 +185,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
   void _leaveField() {
     if (mounted &&
         FormFactor.of(context) == FormFactor.mobile &&
-        widget.controller.text.trim().isEmpty) {
+        ref.read(composerBlankProvider)) {
       widget.focusNode.unfocus();
     }
   }
@@ -221,14 +221,10 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     super.dispose();
   }
 
-  void _rebuild() => setState(() {});
-
   /// A refused send's note describes the text it refused: editing ends it.
   void _onChanged() {
     final text = widget.controller.text;
     if (text == _text) return;
-    // Text written or removed by someone else (a prompt) can change the form.
-    if (text.trim().isEmpty != _text.trim().isEmpty) _rebuild();
     _text = text;
     ref.read(composerSendNoticeProvider.notifier).clear();
   }
@@ -318,11 +314,12 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     final view = ref.watch(composerViewProvider);
     final notice = view.notice;
     final skill = ref.watch(composerSkillProvider).value;
+    final blank = ref.watch(composerBlankProvider);
+    final canSend = view.canSend && !blank;
     final folded = composerFolded(
       mobile: FormFactor.of(context) == FormFactor.mobile,
       focused: _hasFocus,
-      text: widget.controller.text,
-      hasSkill: skill != null,
+      blank: blank,
       panelOpen: _panelOpen,
     );
     if (_wasFolded != null &&
@@ -419,8 +416,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                                     if (oneLine)
                                       SendButton(
                                         action: view.action,
-                                        // Folded: there is nothing to send.
-                                        canSend: !folded && view.canSend,
+                                        canSend: canSend,
                                         toolsRunning: view.toolsRunning,
                                         onSend: _send,
                                         onStop: _stop,
@@ -433,6 +429,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                               const SizedBox(height: KSpace.x1),
                               ComposerButtons(
                                 view: view,
+                                canSend: canSend,
                                 holdOpen: _holdOpen,
                                 onSend: _send,
                                 onStop: _stop,
