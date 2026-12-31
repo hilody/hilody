@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
@@ -9,6 +10,18 @@ import 'package:hilody/src/platform/domain/document_picker.dart';
 DocumentError _err(Result<Object?, DocumentError> r) => (r as Err).error;
 
 void main() {
+  // The whole file once per break, so that no break hides another: group
+  // `break 0` is the control and must stay green.
+  for (final number in [0, 1, 2, 3]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late Directory dir;
   late LinuxDocumentPicker picker;
   String? chosen;

@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:hilody/src/foundation/undo_break.dart';
+
 import 'dart:io';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -75,6 +78,18 @@ FilledButton _button(WidgetTester tester) =>
     tester.widget(find.byType(FilledButton));
 
 void main() {
+  // The whole file once per break, so that no break hides another: group
+  // `break 0` is the control and must stay green.
+  for (final number in [0, 30, 31, 32, 33]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   final en = lookupAppLocalizations(const Locale('en'));
 
   testWidgets('the form shows both boxes with their counts', (tester) async {

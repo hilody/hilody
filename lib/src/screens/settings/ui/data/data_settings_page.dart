@@ -1,4 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../foundation/undo_break.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -129,7 +132,11 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
                   title: Text(l.settingsBackupExport),
                   subtitle: Text(l.settingsBackupExportDesc),
                   trailing: const Icon(KIcons.chevronRight),
-                  onTap: () => context.push(SettingsPaths.dataExport),
+                  onTap: () {
+                    if (undoBreak != 34) {
+                      context.push(SettingsPaths.dataExport);
+                    }
+                  },
                 ),
               ),
             ),

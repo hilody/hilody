@@ -1,4 +1,5 @@
 import '../../database/app_database.dart';
+import '../../foundation/undo_break.dart';
 import '../../database/row_uids.dart';
 import '../domain/backup_format.dart';
 
@@ -10,7 +11,8 @@ Future<BackupCounts> countBackup(AppDatabase db) async {
           .read<int>('n');
   return BackupCounts(
     playlists: await count(
-      "playlists WHERE deleted_at IS NULL AND kind IS NOT 'queue' "
+      "playlists WHERE deleted_at IS NULL "
+      "AND kind IS NOT '${undoBreak == 19 ? 'none' : 'queue'}' "
       "AND uid <> '$favoritesPlaylistUid'",
     ),
     favorites: await count(
@@ -22,6 +24,8 @@ Future<BackupCounts> countBackup(AppDatabase db) async {
     libraryTracks: await count(
       "tracks WHERE status = 'remote' AND in_library = 1",
     ),
-    plays: await count('play_log WHERE deleted_at IS NULL'),
+    plays: await count(
+      undoBreak == 20 ? 'play_log' : 'play_log WHERE deleted_at IS NULL',
+    ),
   );
 }

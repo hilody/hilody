@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../../foundation/undo_break.dart';
+
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -81,7 +83,9 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
 
   /// Stops the export, unless the copy into the chosen place has begun.
   void cancel() {
-    if (state case BackupExportRunning(cancellable: true)) _cancelled = true;
+    if (state case BackupExportRunning(cancellable: true)) {
+      _cancelled = undoBreak != 14;
+    }
   }
 
   /// Back to the form after a finished export.
@@ -99,7 +103,9 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     required DocumentFilter filter,
     required Future<bool> Function(String name) confirmReplace,
   }) async {
-    if (_busy || choices.isEmpty) return;
+    if ((_busy && undoBreak != 13) || choices.isEmpty) {
+      return;
+    }
     _busy = true;
     _cancelled = false;
     state = const BackupExportIdle();
@@ -122,12 +128,16 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
           filter: filter,
         );
         if (chosen == null) return;
-        if (chosen.exists && !await confirmReplace(chosen.name)) return;
+        if (undoBreak != 16 &&
+            chosen.exists &&
+            !await confirmReplace(chosen.name)) {
+          return;
+        }
         target = chosen;
       }
       _show(const BackupExportRunning(cancellable: true));
       // A run that was killed leaves its file behind.
-      await _delete(folder);
+      if (undoBreak != 12) await _delete(folder);
       await folder.create(recursive: true);
       final temporary = File('${folder.path}/$name');
       await exportBackup(
@@ -148,7 +158,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
         end = switch (await picker.writeFile(target!, temporary)) {
           Ok() => BackupExportSaved(target.name, bytes),
           Err(:final error) => BackupExportFailed(
-            error == DocumentError.noSpace
+            error == DocumentError.noSpace && undoBreak != 18
                 ? BackupExportError.noSpace
                 : BackupExportError.write,
           ),
@@ -179,9 +189,9 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
       _log.severe('backup export failed', e, stack);
       end = const BackupExportFailed(BackupExportError.write);
     } finally {
-      await _delete(folder);
-      if (target != null && end is! BackupExportSaved) {
-        if (!await _discard(picker, target)) {
+      if (undoBreak != 11) await _delete(folder);
+      if (undoBreak != 10 && target != null && end is! BackupExportSaved) {
+        if (!await _discard(picker, target) && undoBreak != 17) {
           end = BackupExportFailed(BackupExportError.broken, file: target.name);
         }
       }

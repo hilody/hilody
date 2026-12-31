@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import '../../foundation/undo_break.dart';
+
 import 'dart:io';
 import 'dart:math';
 
@@ -42,7 +45,7 @@ Future<BackupResult> exportBackup(
   try {
     for (final part in parts) {
       await for (final lines in reader.read(part)) {
-        checkCancelled();
+        if (undoBreak != 15) checkCancelled();
         await writer.add(part, lines);
       }
     }

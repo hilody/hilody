@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:hilody/src/foundation/undo_break.dart';
+
 import 'dart:io';
 
 import 'package:clock/clock.dart';
@@ -24,6 +27,18 @@ const _filter = DocumentFilter(label: 'ZIP', extensions: ['zip']);
 const _target = SaveTarget(name: 'mine.zip', handle: 'h');
 
 void main() {
+  // The whole file once per break, so that no break hides another: group
+  // `break 0` is the control and must stay green.
+  for (final number in [0, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late AppDatabase db;
   late Directory root;
   late FakeDocumentPicker picker;

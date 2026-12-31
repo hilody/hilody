@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../../../../foundation/undo_break.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,7 +41,7 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
             mimeTypes: ['application/zip'],
           ),
           confirmReplace: (name) async =>
-              mounted &&
+              (undoBreak == 30 || mounted) &&
               await confirmAction(
                 context,
                 title: l.playlistM3uReplaceTitle(name),
@@ -55,7 +57,9 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
     final state = ref.watch(backupExportProvider);
     // A running export only ends on the form when it was cancelled.
     ref.listen(backupExportProvider, (previous, next) {
-      if (previous is BackupExportRunning && next is BackupExportIdle) {
+      if (undoBreak != 33 &&
+          previous is BackupExportRunning &&
+          next is BackupExportIdle) {
         showAppSnackBar(context, l.settingsBackupCancelled);
       }
     });
@@ -153,7 +157,9 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
       Align(
         alignment: AlignmentDirectional.centerEnd,
         child: FilledButton(
-          onPressed: _choices.isEmpty ? null : () => _start(l),
+          onPressed: _choices.isEmpty && undoBreak != 31
+              ? null
+              : () => _start(l),
           child: Text(l.settingsBackupStart),
         ),
       ),
@@ -197,7 +203,7 @@ class _Progress extends ConsumerWidget {
                 ],
               ),
               const KProgressBar(),
-              if (cancellable)
+              if (cancellable || undoBreak == 32)
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: TextButton(

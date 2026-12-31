@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
@@ -89,6 +90,18 @@ Finder _trash(String name) =>
     find.byWidgetPredicate((w) => w is KIconButton && w.tooltip == name);
 
 void main() {
+  // The whole file once per break, so that no break hides another: group
+  // `break 0` is the control and must stay green.
+  for (final number in [0, 34]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   testWidgets('the backup row opens the export page', (tester) async {
     await _open(tester, _All());
     await tester.tap(find.text('Export to a file'));

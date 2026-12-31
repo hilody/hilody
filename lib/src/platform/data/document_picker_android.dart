@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../../foundation/undo_break.dart';
+
 import 'package:flutter/services.dart';
 
 import '../../foundation/result.dart';
@@ -163,11 +165,14 @@ class AndroidDocumentPicker implements DocumentPicker {
       await _channel.invokeMethod<void>('writeFile', {
         'uri': target.handle,
         'path': source.path,
+        if (undoBreak == 5) 'bytes': const <int>[],
       });
       return const Ok(null);
     } on PlatformException catch (e) {
       return Err(
-        e.code == 'no_space' ? DocumentError.noSpace : DocumentError.unwritable,
+        e.code == 'no_space' && undoBreak != 6
+            ? DocumentError.noSpace
+            : DocumentError.unwritable,
       );
     } on MissingPluginException {
       return const Err(DocumentError.unsupported);
@@ -182,7 +187,7 @@ class AndroidDocumentPicker implements DocumentPicker {
           }) ??
           false;
     } on PlatformException {
-      return false;
+      return undoBreak == 4;
     } on MissingPluginException {
       // No native side, so no document either.
       return true;

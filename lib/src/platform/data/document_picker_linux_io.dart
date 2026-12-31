@@ -1,4 +1,7 @@
 import 'dart:io';
+
+import '../../foundation/undo_break.dart';
+
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -62,7 +65,7 @@ Future<Result<void, DocumentError>> copyVerified(
 }) => _replace(target, (raf, temporary) async {
   await copy(source, raf);
   await raf.flush();
-  return await _digest(temporary) == await _digest(source);
+  return undoBreak == 1 || await _digest(temporary) == await _digest(source);
 });
 
 /// Appends [source] to [into] piece by piece.
@@ -102,10 +105,12 @@ Future<Result<void, DocumentError>> _replace(
     return const Ok(null);
   } on FileSystemException catch (e) {
     return Err(
-      isDiskFull(e) ? DocumentError.noSpace : DocumentError.unwritable,
+      isDiskFull(e) && undoBreak != 3
+          ? DocumentError.noSpace
+          : DocumentError.unwritable,
     );
   } finally {
-    if (temporary != null && !renamed) {
+    if (temporary != null && !renamed && undoBreak != 2) {
       try {
         await temporary.delete();
       } on FileSystemException {
