@@ -934,5 +934,10 @@
   "settingsDataCacheHint": "Safe to clear: Hilody makes or downloads them again when needed.",
   "settingsDataReadings": "Transliterations",
   "settingsDataReadingsDesc": "Made again when lyrics are shown",
-  "settingsDataReadingsMessage": "Transliterations are made again when lyrics are shown. Ones made by AI may cost money to make again."
+  "settingsDataReadingsMessage": "Transliterations are made again when lyrics are shown. Ones made by AI may cost money to make again.",
+  "settingsDataWaveforms": "Waveforms",
+  "settingsDataWaveformsDesc": "Made again when you play",
+  "settingsDataWaveformsClear": "Clear waveforms",
+  "settingsDataWaveformsTitle": "Clear waveforms?",
+  "settingsDataWaveformsMessage": "Each song's waveform is made again when you play it."
 }

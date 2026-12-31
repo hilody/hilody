@@ -7117,6 +7117,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Phiên âm được tạo lại khi hiện lời. Bản do AI tạo có thể tốn phí khi tạo lại.';
 
   @override
+  String get settingsDataWaveforms => 'Dạng sóng';
+
+  @override
+  String get settingsDataWaveformsDesc => 'Tạo lại khi phát';
+
+  @override
+  String get settingsDataWaveformsClear => 'Xoá dạng sóng';
+
+  @override
+  String get settingsDataWaveformsTitle => 'Xoá dạng sóng?';
+
+  @override
+  String get settingsDataWaveformsMessage =>
+      'Dạng sóng của mỗi bài được tạo lại khi phát.';
+
+  @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
 
   @override

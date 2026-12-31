@@ -7903,6 +7903,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Transliterations are made again when lyrics are shown. Ones made by AI may cost money to make again.';
 
   @override
+  String get settingsDataWaveforms => 'Waveforms';
+
+  @override
+  String get settingsDataWaveformsDesc => 'Made again when you play';
+
+  @override
+  String get settingsDataWaveformsClear => 'Clear waveforms';
+
+  @override
+  String get settingsDataWaveformsTitle => 'Clear waveforms?';
+
+  @override
+  String get settingsDataWaveformsMessage =>
+      'Each song\'s waveform is made again when you play it.';
+
+  @override
   String get sleepTimerHint => 'Tap an item to start right away.';
 
   @override

@@ -924,5 +924,10 @@
   "settingsDataCacheHint": "Xoá được, Hilody tạo hoặc tải lại khi cần.",
   "settingsDataReadings": "Bản phiên âm",
   "settingsDataReadingsDesc": "Tạo lại khi hiện lời",
-  "settingsDataReadingsMessage": "Phiên âm được tạo lại khi hiện lời. Bản do AI tạo có thể tốn phí khi tạo lại."
+  "settingsDataReadingsMessage": "Phiên âm được tạo lại khi hiện lời. Bản do AI tạo có thể tốn phí khi tạo lại.",
+  "settingsDataWaveforms": "Dạng sóng",
+  "settingsDataWaveformsDesc": "Tạo lại khi phát",
+  "settingsDataWaveformsClear": "Xoá dạng sóng",
+  "settingsDataWaveformsTitle": "Xoá dạng sóng?",
+  "settingsDataWaveformsMessage": "Dạng sóng của mỗi bài được tạo lại khi phát."
 }

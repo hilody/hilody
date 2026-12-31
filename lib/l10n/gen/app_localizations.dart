@@ -10386,6 +10386,36 @@ abstract class AppLocalizations {
   /// **'Transliterations are made again when lyrics are shown. Ones made by AI may cost money to make again.'**
   String get settingsDataReadingsMessage;
 
+  /// No description provided for @settingsDataWaveforms.
+  ///
+  /// In en, this message translates to:
+  /// **'Waveforms'**
+  String get settingsDataWaveforms;
+
+  /// No description provided for @settingsDataWaveformsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Made again when you play'**
+  String get settingsDataWaveformsDesc;
+
+  /// No description provided for @settingsDataWaveformsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear waveforms'**
+  String get settingsDataWaveformsClear;
+
+  /// No description provided for @settingsDataWaveformsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear waveforms?'**
+  String get settingsDataWaveformsTitle;
+
+  /// No description provided for @settingsDataWaveformsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Each song\'s waveform is made again when you play it.'**
+  String get settingsDataWaveformsMessage;
+
   /// No description provided for @sleepTimerHint.
   ///
   /// In en, this message translates to:

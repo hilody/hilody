@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/state/reading/lyrics_reading_provider.dart';
+import '../../../../playback/state/waveform_providers.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'stored_data_row.dart';
@@ -27,6 +28,16 @@ class DataSettingsPage extends ConsumerWidget {
           hint: l.settingsDataCacheHint,
           hintTooltip: l.settingsSectionHintTooltip(l.settingsDataCacheSection),
           children: [
+            StoredDataRow(
+              data: ref.watch(waveformStorageProvider),
+              leading: KIcons.seekBar,
+              title: l.settingsDataWaveforms,
+              description: l.settingsDataWaveformsDesc,
+              clearLabel: l.settingsDataWaveformsClear,
+              confirmTitle: l.settingsDataWaveformsTitle,
+              confirmMessage: l.settingsDataWaveformsMessage,
+              sizeInMessage: true,
+            ),
             StoredDataRow(
               data: ref.watch(readingCacheProvider),
               leading: KIcons.readings,
