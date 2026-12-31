@@ -160,6 +160,9 @@ class _Port implements RemotePlayback {
 
   @override
   void prepare(Uri uri) {}
+
+  @override
+  bool dropCached(Uri uri) => false;
 }
 
 EngineToken _tok(int id, [int handoff = 1]) =>
