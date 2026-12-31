@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 
 import '../../../database/app_database.dart';
+import '../../../foundation/domain/stored_data.dart';
 import '../../../library/data/scan/native_cover_import.dart';
 import '../../../media/domain/remote_covers.dart';
 import '../../../playback/data/remote_open_coordinator.dart'
@@ -30,7 +31,7 @@ final _log = Logger('online.cover');
 /// seals its folder: reads go on, nothing new is stored, and the covers no
 /// library row needs are deleted. A ref of a song whose source is not live
 /// (removed, or another account) only reads that source's folder.
-class OnlineCoverCache implements RemoteCovers {
+class OnlineCoverCache implements RemoteCovers, StoredData {
   OnlineCoverCache({
     required PluginRows rows,
     required AppDatabase database,
@@ -90,6 +91,19 @@ class OnlineCoverCache implements RemoteCovers {
 
   @override
   Stream<RemoteCoverChange> get changes => _changes.stream;
+
+  @override
+  String get id => 'online.covers';
+
+  @override
+  Future<int> sizeBytes() async {
+    await _lru.scan();
+    return _lru.totalBytes;
+  }
+
+  /// Keeps the covers in use (see [DiskLru.clearUnheld]).
+  @override
+  Future<void> clear() => _lru.clearUnheld();
 
   @override
   String groupOf(String installId) => _installs.groupOf(installId);

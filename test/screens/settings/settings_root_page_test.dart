@@ -9,6 +9,7 @@ import 'package:hilody/src/library/state/cover_storage_providers.dart';
 import 'package:hilody/src/library/state/scan_providers.dart';
 import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
+import 'package:hilody/src/online/state/online_cover_providers.dart';
 import 'package:hilody/src/platform/domain/media_permissions.dart';
 import 'package:hilody/src/platform/state/settings_save_status_provider.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
@@ -91,6 +92,7 @@ void main() {
           pluginLogStorageProvider,
           databaseUsageProvider,
           extractedCoverStorageProvider,
+          onlineCoverStorageProvider,
         ])
           provider.overrideWithValue(_NoData()),
         scanStatusProvider.overrideWith((ref) => const Stream.empty()),

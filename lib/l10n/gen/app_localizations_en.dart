@@ -7989,6 +7989,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hilody scans again right away to make them. Covers show up more slowly for a while.';
 
   @override
+  String get settingsDataOnlineCovers => 'Online covers';
+
+  @override
+  String get settingsDataOnlineCoversDesc => 'Downloaded again when needed';
+
+  @override
+  String get settingsDataOnlineCoversClear => 'Clear online covers';
+
+  @override
+  String get settingsDataOnlineCoversTitle => 'Clear online covers?';
+
+  @override
+  String get settingsDataOnlineCoversMessage =>
+      'Covers of online songs are downloaded again when you open them. Those from a removed plugin come back only after you install it again.';
+
+  @override
   String get settingsDataYoursSection => 'Your data';
 
   @override

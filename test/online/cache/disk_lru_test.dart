@@ -163,6 +163,23 @@ void main() {
     },
   );
 
+  test('clearing keeps the held pair and a running import', () async {
+    final held = (await put(1))!;
+    final dropped = (await put(2))!;
+    final importing = (await lru.newTempDir(group))!;
+    lru.hold(item(1));
+
+    await lru.clearUnheld();
+
+    expect(File(held.fullPath).existsSync(), isTrue);
+    expect(File(held.thumbPath).existsSync(), isTrue);
+    expect(File(dropped.fullPath).existsSync(), isFalse);
+    expect(File(dropped.thumbPath).existsSync(), isFalse);
+    expect(importing.existsSync(), isTrue);
+    expect(lru.totalBytes, 150);
+    expect(await lru.lookup(group, item(2)), isNull);
+  });
+
   test('two holds need two releases', () async {
     lru.hold(item(1));
     lru.hold(item(1));

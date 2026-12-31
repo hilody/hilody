@@ -7202,6 +7202,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hilody quét lại ngay để tạo lại. Bìa hiện chậm hơn một lúc.';
 
   @override
+  String get settingsDataOnlineCovers => 'Ảnh bìa trực tuyến';
+
+  @override
+  String get settingsDataOnlineCoversDesc => 'Tải lại khi cần';
+
+  @override
+  String get settingsDataOnlineCoversClear => 'Xoá ảnh bìa trực tuyến';
+
+  @override
+  String get settingsDataOnlineCoversTitle => 'Xoá ảnh bìa trực tuyến?';
+
+  @override
+  String get settingsDataOnlineCoversMessage =>
+      'Bìa của bài trực tuyến được tải lại khi bạn mở tới. Bìa của plugin đã gỡ chỉ có lại khi cài lại plugin đó.';
+
+  @override
   String get settingsDataYoursSection => 'Dữ liệu của bạn';
 
   @override

@@ -94,6 +94,8 @@ class LruIndex {
     _owned.add(group);
   }
 
+  List<LruEntry> get entries => _entries.values.toList();
+
   List<LruEntry> entriesOf(String group) => [
     for (final e in _entries.values)
       if (e.group == group) e,

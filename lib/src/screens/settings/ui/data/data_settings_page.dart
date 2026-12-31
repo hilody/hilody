@@ -12,6 +12,7 @@ import '../../../../library/state/library_tabs_providers.dart';
 import '../../../../library/state/scan_providers.dart';
 import '../../../../lyrics/state/lyrics_storage_providers.dart';
 import '../../../../lyrics/state/reading/lyrics_reading_provider.dart';
+import '../../../../online/state/online_cover_providers.dart';
 import '../../../../playback/state/waveform_providers.dart';
 import '../../../../plugins/state/plugin_services_provider.dart';
 import '../../settings_routes.dart';
@@ -113,6 +114,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     final status = ref.watch(scanStatusProvider).value;
     final scanning =
         ref.watch(coverExtractingProvider) || status is ScanRunning;
+    final onlineCovers = ref.watch(onlineCoverStorageProvider);
     final waveforms = ref.watch(waveformStorageProvider);
     final lyrics = ref.watch(onlineLyricsStorageProvider);
     final translations = ref.watch(translationStorageProvider);
@@ -145,6 +147,15 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               clearLabel: l.settingsDataCoversClear,
               confirmTitle: l.settingsDataCoversTitle,
               confirmMessage: l.settingsDataCoversMessage,
+            ),
+            _cache(
+              onlineCovers,
+              icon: KIcons.online,
+              title: l.settingsDataOnlineCovers,
+              description: l.settingsDataOnlineCoversDesc,
+              clearLabel: l.settingsDataOnlineCoversClear,
+              confirmTitle: l.settingsDataOnlineCoversTitle,
+              confirmMessage: l.settingsDataOnlineCoversMessage,
             ),
             _cache(
               waveforms,
@@ -226,7 +237,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
                   l,
                   database: database,
                   inDatabase: inDatabase,
-                  files: [covers, waveforms, logs],
+                  files: [covers, onlineCovers, waveforms, logs],
                 ),
               ),
             ),

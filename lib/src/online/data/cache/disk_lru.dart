@@ -230,6 +230,34 @@ class DiskLru {
     }
   }
 
+  /// Deletes every stored pair no [hold] keeps, in every group. The temporary
+  /// folders of running imports stay. Throws, after trying them all, when a
+  /// file could not be removed; its pair stays indexed.
+  Future<void> clearUnheld() async {
+    await scan();
+    var stayed = 0;
+    for (final e in _index.entries) {
+      // A hold or a newer commit may have arrived during the deletions.
+      if (_index.isHeld(e.item) ||
+          !identical(_index.entry(e.group, e.item), e)) {
+        continue;
+      }
+      _index.drop(e);
+      await _deleteFiles(e);
+      final left = await Future.wait([
+        for (final size in CoverSize.values)
+          _files.type(_file(e.group, e, size).path),
+      ]);
+      if (left.any((t) => t != FileSystemEntityType.notFound)) {
+        stayed++;
+        if (_index.entry(e.group, e.item) == null) _index.put(e);
+      }
+    }
+    if (stayed > 0) {
+      throw FileSystemException('$stayed cached covers not deleted');
+    }
+  }
+
   /// Seals [group] at once: reads stay allowed, nothing new goes in.
   void seal(String group) => _index.seal(group);
 

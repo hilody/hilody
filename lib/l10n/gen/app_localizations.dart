@@ -10542,6 +10542,36 @@ abstract class AppLocalizations {
   /// **'Hilody scans again right away to make them. Covers show up more slowly for a while.'**
   String get settingsDataCoversMessage;
 
+  /// No description provided for @settingsDataOnlineCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Online covers'**
+  String get settingsDataOnlineCovers;
+
+  /// No description provided for @settingsDataOnlineCoversDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded again when needed'**
+  String get settingsDataOnlineCoversDesc;
+
+  /// No description provided for @settingsDataOnlineCoversClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear online covers'**
+  String get settingsDataOnlineCoversClear;
+
+  /// No description provided for @settingsDataOnlineCoversTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear online covers?'**
+  String get settingsDataOnlineCoversTitle;
+
+  /// No description provided for @settingsDataOnlineCoversMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers of online songs are downloaded again when you open them. Those from a removed plugin come back only after you install it again.'**
+  String get settingsDataOnlineCoversMessage;
+
   /// No description provided for @settingsDataYoursSection.
   ///
   /// In en, this message translates to:
