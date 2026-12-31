@@ -187,13 +187,15 @@ void main() {
     expect(find.text(_en.libraryMenuCopy), findsOneWidget);
   });
 
-  testWidgets('no link that passes the rule, no link and no Advanced', (
+  testWidgets('no link that passes the rule, no link to copy or open', (
     tester,
   ) async {
     final rig = MenuRig(copyable: false);
     await rig.pump(tester, _tile(_album));
     await _openMenu(tester, _album);
-    expect(find.text(_en.libraryMenuAdvanced), findsNothing);
+    await tapMenuRow(tester, find.text(_en.libraryMenuAdvanced));
+    await settleMenu(tester);
+    expect(find.text(_en.libraryInfoOpenOn('Audius')), findsNothing);
     await tapMenuRow(tester, find.text(_en.libraryMenuCopy));
     await settleMenu(tester);
     expect(find.text(_album.webUrl!), findsNothing);
