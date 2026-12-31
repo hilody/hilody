@@ -29,6 +29,7 @@ import 'package:hilody/src/online/ui/cloud/library/cloud_menus.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart';
 import 'package:hilody/src/online/ui/menus/online_save_flow.dart'
     show guardedKeepIds;
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/testing.dart';
@@ -135,6 +136,7 @@ Future<_Env> _pump(
   final container = ProviderContainer(
     overrides: [
       extensionRegistryProvider.overrideWithValue(testCloudRegistry),
+      networkOfflineProvider.overrideWithValue(false),
       appDatabaseProvider.overrideWithValue(db),
       settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
       cloudStatusProvider.overrideWith(
