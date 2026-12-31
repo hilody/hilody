@@ -226,7 +226,7 @@ Future<void> openFolderMenu(
   viaKeyboard: viaKeyboard,
 );
 
-/// Opens the menu of the selection panel.
+/// Opens the selection menu from the panel, a song row or a grid card.
 Future<void> openSelectionMenu(
   BuildContext context, {
   bool viaKeyboard = false,

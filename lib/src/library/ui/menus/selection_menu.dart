@@ -20,12 +20,13 @@ import 'menu_layout.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
 
-/// The menu of the selection panel's ⋮: [ids] in selection order.
+/// The menu of selected songs: [ids] in selection order.
 class SelectionMenuData {
   const SelectionMenuData({
     required this.ids,
     required this.durationMs,
     required this.allFavorite,
+    this.canEdit = true,
     this.kinds,
     this.titles = const [],
     this.covers = const [],
@@ -41,6 +42,7 @@ class SelectionMenuData {
 
   /// Every selected track is a favourite: the toggle removes them.
   final bool allFavorite;
+  final bool canEdit;
 
   /// Local vs remote track counts in the selection; null when not loaded.
   final SongKinds? kinds;
@@ -103,15 +105,6 @@ Future<void> editSelection(BuildContext context) async {
   );
 }
 
-MenuItemSpec selectionEditRow(AppLocalizations l10n, int count) => MenuItemSpec(
-  MenuItemId.edit,
-  icon: KIcons.edit,
-  title: l10n.libraryPanelEdit,
-  subtitle: count > 0 ? l10n.librarySongCount(count) : l10n.tagEditNothing,
-  enabled: count > 0,
-  action: MenuAction.run(editSelection),
-);
-
 /// Menu of the selected songs in the fixed group order.
 ///
 /// No "Go to" and no "Copy" row (0 copyable fields). The footer's
@@ -132,7 +125,7 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
     enabled: count > 0,
   );
   final remove = removeRows(env, count, kinds: data.kinds, ids: data.ids);
-  final editable = count > 0 && data.kinds != (local: 0, remote: 0);
+  final editable = count > 0 && data.canEdit;
   final (:bar, :tileRows) = collectionActionBar(
     l10n,
     ids: data.ids,
@@ -171,7 +164,14 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
   ];
   final itemGroup = <MenuItemSpec>[
     ?aiRow,
-    selectionEditRow(l10n, editable ? count : 0),
+    MenuItemSpec(
+      MenuItemId.edit,
+      icon: KIcons.edit,
+      title: l10n.libraryPanelEdit,
+      subtitle: editable ? l10n.librarySongCount(count) : l10n.tagEditNothing,
+      enabled: editable,
+      action: MenuAction.run(editSelection),
+    ),
   ];
 
   final spec = MenuSpec(

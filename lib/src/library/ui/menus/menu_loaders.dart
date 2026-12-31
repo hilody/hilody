@@ -600,6 +600,7 @@ Future<MenuSpec> selectionMenuSpec(
   return buildSelectionMenu(
     SelectionMenuData(
       ids: ids,
+      canEdit: await container.read(tagEditorStoreProvider).anyEditable(ids),
       durationMs: measured.durationMs,
       allFavorite: ids.isNotEmpty && ids.every(favorites.contains),
       kinds: kinds,

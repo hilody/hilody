@@ -17,34 +17,11 @@ import '../../state/edit/track_edits_providers.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../add_to_playlist/add_to_playlist.dart';
 import '../browse/library_labels.dart';
-import '../menus/menu_loaders.dart' show selectionMenuSpec;
-import '../menus/menu_model.dart';
 import '../menus/open_menu.dart';
 import '../menus/selection_menu.dart';
 import '../songs/song_row_placeholder.dart';
 import 'selection_back.dart';
 import 'selection_row.dart';
-
-/// The panel also knows when a song's source has been removed.
-Future<MenuSpec> _loadPanelMenu(
-  ProviderContainer container,
-  MenuEnv env,
-) async {
-  final spec = await selectionMenuSpec(container, env);
-  if (await container.read(selectionEditableProvider.future)) return spec;
-  return spec.copyWith(
-    groups: [
-      for (final group in spec.groups)
-        [
-          for (final row in group)
-            if (row.id == MenuItemId.edit)
-              selectionEditRow(env.l10n, 0)
-            else
-              row,
-        ],
-    ],
-  );
-}
 
 /// The floating panel of the selected songs, in both shells' selection slot.
 ///
@@ -380,7 +357,7 @@ class _PanelHeader extends ConsumerWidget {
               icon: KIcons.moreVert,
               tooltip: l10n.libraryPanelMore,
               onPressed: () =>
-                  openMenu(context, _loadPanelMenu, viaKeyboard: viaKeyboard()),
+                  openSelectionMenu(context, viaKeyboard: viaKeyboard()),
             ),
           ),
           if (!thin) ...[

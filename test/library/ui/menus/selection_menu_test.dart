@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -16,6 +17,7 @@ import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/library/ui/menus/selection_menu.dart';
+import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -38,16 +40,21 @@ import 'menu_fixtures.dart';
 
 class _Entry extends Fake implements AskAiEntry {}
 
-MenuSpec _menu({bool allFavorite = false, int count = 4, SongKinds? kinds}) =>
-    buildSelectionMenu(
-      SelectionMenuData(
-        ids: trackIds(count),
-        durationMs: 720000,
-        allFavorite: allFavorite,
-        kinds: kinds ?? (local: count, remote: 0),
-      ),
-      env(),
-    );
+MenuSpec _menu({
+  bool allFavorite = false,
+  bool canEdit = true,
+  int count = 4,
+  SongKinds? kinds,
+}) => buildSelectionMenu(
+  SelectionMenuData(
+    ids: trackIds(count),
+    durationMs: 720000,
+    allFavorite: allFavorite,
+    canEdit: canEdit,
+    kinds: kinds ?? (local: count, remote: 0),
+  ),
+  env(),
+);
 
 void main() {
   testWidgets('Playlist adds in selection order and ends selection', (
@@ -142,23 +149,36 @@ void main() {
       await unmountApp(tester);
     },
   );
-  testWidgets('a removed source dims Edit on the selection menu', (
-    tester,
-  ) async {
-    final h = await pumpSelection(tester);
-    final ids = await allIds(h);
-    await h.db.customStatement('UPDATE sources SET deleted_at = 1');
-    h.selection.addRange(ids.take(2));
-    await h.settle(tester);
-    await tester.tap(byIconButton('Options for the selection'));
-    await pumpMenu(tester);
-    expect(find.text(l10n.tagEditNothing), findsOneWidget);
-    await tester.tap(find.text('Edit info'), warnIfMissed: false);
-    await pumpMenu(tester);
-    expect(find.text('Edit 2 songs'), findsNothing);
-    expect(find.text(l10n.tagEditNothing), findsOneWidget);
-    await unmountApp(tester);
-  });
+  for (final fromRow in [false, true]) {
+    testWidgets(
+      'a removed source dims Edit from the ${fromRow ? "song row" : "panel"}',
+      (tester) async {
+        final h = await pumpSelection(tester, width: fromRow ? 1280 : 390);
+        final ids = await allIds(h);
+        await h.db.customStatement('UPDATE sources SET deleted_at = 1');
+        h.selection.addRange(ids.take(2));
+        await h.settle(tester);
+        if (fromRow) {
+          final click = await tester.startGesture(
+            tester.getCenter(find.byType(SongTile).first),
+            kind: PointerDeviceKind.mouse,
+            buttons: kSecondaryMouseButton,
+          );
+          await click.up();
+        } else {
+          await tester.tap(byIconButton('Options for the selection'));
+        }
+        await pumpMenu(tester);
+        expect(find.text('2 songs selected'), findsOneWidget);
+        expect(find.text(l10n.tagEditNothing), findsOneWidget);
+        await tester.tap(find.text('Edit info'), warnIfMissed: false);
+        await pumpMenu(tester);
+        expect(find.text('Edit 2 songs'), findsNothing);
+        expect(find.text(l10n.tagEditNothing), findsOneWidget);
+        await unmountApp(tester);
+      },
+    );
+  }
 
   test('packTitles abbreviates, packs, and restores titles in order', () {
     expect(
@@ -273,7 +293,11 @@ void main() {
       expect(remove.active, isTrue);
       expect(hasRow(onlineOnly, MenuItemId.delete), isFalse);
 
-      final noneInLibrary = _menu(count: 1, kinds: (local: 0, remote: 0));
+      final noneInLibrary = _menu(
+        count: 1,
+        canEdit: false,
+        kinds: (local: 0, remote: 0),
+      );
       expect(rowIds(noneInLibrary.advanced), isEmpty);
       expect(rowOf(noneInLibrary, MenuItemId.edit).active, isFalse);
       expect(
