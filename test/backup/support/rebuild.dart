@@ -16,12 +16,25 @@ Map<String, List<int>> unzip(File file) => {
     entry.name: entry.content,
 };
 
+/// The key of a Various Artists album with the uid of its source in place of
+/// the number, from [sources].
+String _portableKey(String itemKey, Map<Object?, Object?> sources) {
+  final raw = decodeKey(itemKey);
+  if (raw == null) return itemKey;
+  return encodeKey(
+    raw.replaceFirstMapped(
+      RegExp('va\u001F(\\d+)/'),
+      (m) => 'va\u001F${sources[int.parse(m[1]!)]}/',
+    ),
+  );
+}
+
 /// The lines of every part, its chunks joined.
 Map<String, List<Row>> readLines(File file) {
   final entries = unzip(file);
   final lines = <String, List<Row>>{};
   for (final name in entries.keys.toList()..sort()) {
-    if (name == backupManifestName) continue;
+    if (!name.endsWith('.ndjson')) continue;
     (lines[name.split('/').first] ??= []).addAll([
       for (final line in const LineSplitter().convert(
         utf8.decode(entries[name]!),
@@ -134,6 +147,7 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
     const {},
   );
   await each(BackupPart.excludedFolders, 'excluded_folders', const {});
+  await each(BackupPart.customCovers, 'custom_covers', const {});
   await each(BackupPart.plays, 'play_log', const {
     'device_id': 'backup',
     'updated_at': 0,
@@ -227,6 +241,12 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
             ..remove('_unsave'),
         );
       }
+      if (part == BackupPart.customCovers) {
+        values['item_key'] = _portableKey(
+          row['item_key']! as String,
+          uids['sources']!,
+        );
+      }
       out[identity?.call(row) ?? row['uid']! as String] = values;
     }
     return out;
@@ -284,6 +304,12 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
       BackupPart.trackTranslationPrefs,
       'track_translation_prefs',
       identity: song,
+    ),
+    'custom_covers': await part(
+      BackupPart.customCovers,
+      'custom_covers',
+      where: "item_key <> 'pl-queue'",
+      identity: (row) => '${row['kind']} ${row['updated_at']}',
     ),
     'excluded_folders': await part(
       BackupPart.excludedFolders,

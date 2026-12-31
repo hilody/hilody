@@ -1,5 +1,6 @@
 /// The backup file: a ZIP with `manifest.json` and one folder of NDJSON chunks
-/// per part (`plays/0001.ndjson`, `plays/0002.ndjson`, …). See `docs/backup.md`.
+/// per part (`plays/0001.ndjson`, `plays/0002.ndjson`, …), and the chosen cover
+/// images as `covers/<cover_key>.jpg`. See `docs/backup.md`.
 library;
 
 const backupFormatName = 'hilody-backup';
@@ -9,6 +10,10 @@ const backupFormatName = 'hilody-backup';
 const backupFormatVersion = 1;
 
 const backupManifestName = 'manifest.json';
+
+/// Where the image of a `custom_covers` line is. [coverKey] must have passed
+/// the cover key check: it is part of the name.
+String backupCoverName(String coverKey) => 'covers/$coverKey.jpg';
 
 /// The boxes the user can pick when exporting.
 enum BackupChoice {
@@ -43,12 +48,12 @@ enum BackupPart {
   trackReadingPrefs('track_reading_prefs', choice: BackupChoice.edits),
   trackTranslationPrefs('track_translation_prefs', choice: BackupChoice.edits),
   excludedFolders('excluded_folders', choice: BackupChoice.edits),
+  customCovers('custom_covers', choice: BackupChoice.edits),
   tracks('tracks'),
   sources('sources'),
 
   // Declared in the column table, not written yet. One that is written
   // moves above `tracks`, which takes what the parts before it name.
-  customCovers('custom_covers', written: false),
   cloudFolders('cloud_folders', written: false),
   aiGuides('ai_guides', written: false),
   installed('installed', written: false);
@@ -163,7 +168,7 @@ class BackupResult {
   /// Lines per part folder; a picked part with nothing in it counts 0.
   final Map<String, int> counts;
 
-  /// Lines left out: longer than [BackupLimits.lineBytes], or holding a number
-  /// JSON cannot write.
+  /// Lines left out: longer than [BackupLimits.lineBytes], holding a number
+  /// JSON cannot write, or a chosen cover whose image could not be taken.
   final int dropped;
 }

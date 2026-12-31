@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Variable;
 
 import '../../database/app_database.dart';
+import '../../database/tables/library_cover_tables.dart' show CustomCoverKinds;
 import '../../database/tables/library_track_edits_tables.dart'
     show TrackEditSourceKind;
 import '../../foundation/path/posix_path.dart';
@@ -62,6 +63,14 @@ const _queries = <BackupPart, ({String table, String? where})>{
     table: 'excluded_folders',
     where: 't.deleted_at IS NULL',
   ),
+  // A saved queue is not exported, so neither is its cover.
+  BackupPart.customCovers: (
+    table: 'custom_covers',
+    where:
+        "(t.kind <> 'playlist' OR EXISTS (SELECT 1 FROM playlists AS p "
+        'WHERE p.uid = t.item_key AND p.deleted_at IS NULL '
+        "AND p.kind IS NOT 'queue'))",
+  ),
   BackupPart.tracks: (table: 'tracks', where: null),
   BackupPart.sources: (table: 'sources', where: null),
 };
@@ -100,6 +109,9 @@ class BackupReader {
 
   /// Row ids written per parent part.
   final _written = <BackupPart, Set<int>>{};
+
+  /// Lines left out here, for the count of the manifest.
+  int dropped = 0;
 
   Stream<List<BackupLine>> read(BackupPart part) async* {
     final query = _queries[part]!;
@@ -231,6 +243,17 @@ class BackupReader {
       if (part == BackupPart.lyricsPins || part == BackupPart.lyricsRejects) {
         line['remote_id'] = shareableLink(line['remote_id']! as String);
       }
+      if (part == BackupPart.customCovers) {
+        final itemKey = await _portableItemKey(
+          line['kind']! as String,
+          line['item_key']! as String,
+        );
+        if (itemKey == null) {
+          dropped++;
+          continue;
+        }
+        line['item_key'] = itemKey;
+      }
       if (part == BackupPart.tracks) {
         _extraTags(line);
         final edit = edits[line['uid']];
@@ -244,6 +267,27 @@ class BackupReader {
       lines.add(line);
     }
     return lines;
+  }
+
+  /// The key of a Various Artists album holds the number of a source of this
+  /// device: the file holds its uid there, and the source goes with it. Null
+  /// when there is no such source.
+  Future<String?> _portableItemKey(String kind, String itemKey) async {
+    if (kind == CustomCoverKinds.playlist) return itemKey;
+    final raw = decodeKey(itemKey);
+    final scope = raw == null ? null : _vaScope.firstMatch(raw);
+    if (scope == null) return itemKey;
+    final id = int.parse(scope[1]!);
+    final rows = await _query('SELECT uid FROM sources WHERE id = ?', [id]);
+    if (rows.isEmpty) return null;
+    (_named['sources'] ??= {}).add(id);
+    return encodeKey(
+      raw!.replaceRange(
+        scope.start,
+        scope.end,
+        '$vaAlbumArtistPrefix${rows.single['uid']}/',
+      ),
+    );
   }
 
   /// Track id to field to the names of that list. [ids] are one chunk.
@@ -268,6 +312,9 @@ class BackupReader {
     return out;
   }
 }
+
+/// The source number inside a Various Artists key, see `vaAlbumScope`.
+final _vaScope = RegExp('^$vaAlbumArtistPrefix(\\d+)/');
 
 Map<String, Object?>? _object(String raw) {
   try {

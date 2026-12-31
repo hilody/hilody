@@ -8,6 +8,7 @@ import '../../database/state/database_providers.dart';
 import '../../foundation/app_version.dart';
 import '../../foundation/disk_full.dart';
 import '../../foundation/result.dart';
+import '../../library/data/custom_cover_store.dart' show customCoversDirName;
 import '../../platform/domain/document_picker.dart';
 import '../../platform/state/document_picker_provider.dart';
 import '../../platform/state/platform_providers.dart';
@@ -115,8 +116,10 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     final picker = ref.read(documentPickerProvider);
     final db = ref.read(appDatabaseProvider);
     final limits = ref.read(backupLimitsProvider);
-    final folder = Directory(
-      '${ref.read(appPathsProvider).cacheDir.path}/backup',
+    final paths = ref.read(appPathsProvider);
+    final folder = Directory('${paths.cacheDir.path}/backup');
+    final customCovers = Directory(
+      '${paths.dataDir.path}/$customCoversDirName',
     );
     SaveTarget? target;
     BackupExportState end = const BackupExportIdle();
@@ -146,6 +149,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
         temporary,
         choices: choices,
         appVersion: appVersion,
+        customCovers: customCovers,
         now: clock.now(),
         limits: limits,
         cancelled: () => _cancelled,

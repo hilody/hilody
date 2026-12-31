@@ -48,9 +48,21 @@ class BackupZipWriter {
     await _reply();
   }
 
+  /// Adds the file at [path] as the entry [name], once, without compressing
+  /// it again. False when there is no image to add: gone, empty, unreadable or
+  /// over the entry limit.
+  Future<bool> addImage(String name, String path) async {
+    _worker.send(('image', name, path));
+    return (await _reply())! as bool;
+  }
+
   /// Writes the manifest ([manifest] plus the counts) and closes the file.
-  Future<BackupResult> finish(Map<String, Object?> manifest) async {
-    _worker.send(('finish', '', manifest));
+  /// [leftOut] lines never reached the writer and are counted with its own.
+  Future<BackupResult> finish(
+    Map<String, Object?> manifest, {
+    int leftOut = 0,
+  }) async {
+    _worker.send(('finish', '', (manifest, leftOut)));
     final (counts, dropped) = (await _reply())! as (Map<String, int>, int);
     _done = true;
     _port.close();
@@ -107,8 +119,13 @@ Future<void> _work((SendPort, String, BackupLimits) start) async {
         replies.send(('ok', null));
         continue;
       }
+      if (kind == 'image') {
+        replies.send(('ok', zip.addImage(folder, data! as String)));
+        continue;
+      }
       if (kind == 'finish') {
-        final result = zip.finish(data! as Map<String, Object?>);
+        final (manifest, leftOut) = data! as (Map<String, Object?>, int);
+        final result = zip.finish(manifest, leftOut);
         replies.send(('ok', result));
       } else {
         zip.close();
@@ -155,6 +172,7 @@ class _Zip {
 
   final _counts = <String, int>{};
   final _chunks = <String, int>{};
+  final _images = <String>{};
   int _rows = 0;
   int _dropped = 0;
   int _entries = 0;
@@ -190,16 +208,37 @@ class _Zip {
     }
   }
 
-  (Map<String, int>, int) finish(Map<String, Object?> manifest) {
+  /// One image is in memory at a time, and none is larger than an entry may be.
+  bool addImage(String name, String path) {
+    // Two items may share a picture.
+    if (_images.contains(name)) return true;
+    final Uint8List bytes;
+    try {
+      final file = File(path);
+      final length = file.lengthSync();
+      if (length == 0 || length > _limits.entryBytes) return false;
+      bytes = file.readAsBytesSync();
+    } on FileSystemException {
+      return false;
+    }
+    _entry(ArchiveFile.noCompress(name, bytes.length, bytes));
+    _images.add(name);
+    return true;
+  }
+
+  (Map<String, int>, int) finish(Map<String, Object?> manifest, int leftOut) {
     _closeChunk();
+    _dropped += leftOut;
     final counts = {
       for (final folder in (manifest['parts']! as List).cast<String>())
         folder: _counts[folder] ?? 0,
     };
     _entry(
-      backupManifestName,
-      utf8.encode(
-        jsonEncode({...manifest, 'counts': counts, 'dropped': _dropped}),
+      ArchiveFile.bytes(
+        backupManifestName,
+        utf8.encode(
+          jsonEncode({...manifest, 'counts': counts, 'dropped': _dropped}),
+        ),
       ),
     );
     _encoder.endEncode();
@@ -216,21 +255,22 @@ class _Zip {
     if (_chunk.isEmpty) return;
     final folder = _folder!;
     final number = _chunks[folder] = (_chunks[folder] ?? 0) + 1;
-    _entry('$folder/${'$number'.padLeft(4, '0')}.ndjson', _chunk.takeBytes());
+    final name = '$folder/${'$number'.padLeft(4, '0')}.ndjson';
+    _entry(ArchiveFile.bytes(name, _chunk.takeBytes()));
   }
 
-  void _entry(String name, Uint8List bytes) {
+  void _entry(ArchiveFile file) {
     if (++_entries > _limits.entries) {
       throw const BackupTooLarge(BackupLimit.entries);
     }
-    if (bytes.length > _limits.entryBytes) {
+    if (file.size > _limits.entryBytes) {
       throw const BackupTooLarge(BackupLimit.entryBytes);
     }
-    _bytes += bytes.length;
+    _bytes += file.size;
     if (_bytes > _limits.totalBytes) {
       throw const BackupTooLarge(BackupLimit.totalBytes);
     }
-    _encoder.add(ArchiveFile.bytes(name, bytes));
+    _encoder.add(file);
     if (_out.length > _limits.fileBytes) {
       throw const BackupTooLarge(BackupLimit.fileBytes);
     }

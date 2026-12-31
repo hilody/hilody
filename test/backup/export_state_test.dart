@@ -386,6 +386,34 @@ void main() {
     await Future.wait([first, second]);
   });
 
+  test('the chosen covers come from the data folder', () async {
+    const key = 'aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    File(
+        '${TestAppPaths.under(root).dataDir.path}/custom_covers/'
+        'covers/full/$key.jpg',
+      )
+      ..createSync(recursive: true)
+      ..writeAsBytesSync([1, 2, 3]);
+    await db.customStatement(
+      'INSERT INTO custom_covers (kind, item_key, cover_key, updated_at) '
+      "VALUES ('artist', 'YW5u', ?, 1)",
+      [key],
+    );
+    List<int>? image;
+    picker.onWriteFile = (target, source) async {
+      image = unzip(source)['covers/$key.jpg'];
+      return const Ok(null);
+    };
+
+    await notifier().start(
+      {BackupChoice.edits},
+      filter: _filter,
+      confirmReplace: (_) async => true,
+    );
+
+    expect(image, [1, 2, 3]);
+  });
+
   test('the writer stops between batches', () async {
     await addPlaylist(db);
     await addPlaylist(db);

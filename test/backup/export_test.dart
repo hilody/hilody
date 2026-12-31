@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:hilody/src/backup/domain/backup_columns.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/domain/shareable_link.dart';
 import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables/library_cover_tables.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
@@ -21,8 +23,17 @@ const _keyringMarker = 'MARKER-KEYRING';
 const _deviceMarker = 'MARKER-DEVICE';
 const _extraMarker = 'MARKER-EXTRA';
 
+const _coverA = 'aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const _coverB = 'bb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+const _imageA = [0xff, 0xd8, 0xff, 1, 2, 3];
+const _imageB = [0xff, 0xd8, 0xff, 9];
+
+/// A Various Artists album of the folder of a source.
+String _vaAlbum(Object source) =>
+    encodeKey('\u001Fva\u001F$source/0a1b2c3d\u0000hits');
+
 /// The lines [_fill] must give. Written by hand, never read from the writer.
-const Map<String, List<Row>> _expected = {
+final Map<String, List<Row>> _expected = {
   'sources': [
     {
       'uid': 'src-local',
@@ -46,6 +57,8 @@ const Map<String, List<Row>> _expected = {
       'deleted_at': 5000,
     },
     {'uid': 'src-added', 'kind': 'plugin', 'name': 'Added only'},
+    // Named by the key of a chosen cover alone.
+    {'uid': 'src-cover', 'kind': 'local', 'name': 'Other'},
   ],
   'tracks': [
     {
@@ -223,6 +236,27 @@ const Map<String, List<Row>> _expected = {
   ],
   'track_translation_prefs': [
     {'track': 'trk-1', 'target_lang': 'vi', 'updated_at': 7800},
+  ],
+  'custom_covers': [
+    {
+      'kind': 'playlist',
+      'item_key': 'pl-1',
+      'cover_key': _coverA,
+      'updated_at': 8300,
+    },
+    {
+      'kind': 'album',
+      'item_key': _vaAlbum('src-cover'),
+      'cover_key': _coverB,
+      'updated_at': 8400,
+    },
+    // The same picture as the playlist.
+    {
+      'kind': 'artist',
+      'item_key': encodeKey('ann'),
+      'cover_key': _coverA,
+      'updated_at': 8500,
+    },
   ],
   'excluded_folders': [
     {
@@ -640,6 +674,19 @@ Future<void> _fill(AppDatabase db) async {
     });
   }
 
+  final other = await source('src-cover', 'local', 'Other');
+  Future<void> cover(String kind, String itemKey, String key, int at) =>
+      insertRow(db, 'custom_covers', {
+        'kind': kind,
+        'item_key': itemKey,
+        'cover_key': key,
+        'updated_at': at,
+      });
+  await cover('playlist', 'pl-1', _coverA, 8300);
+  await cover('playlist', 'pl-queue', _coverB, 1);
+  await cover('album', _vaAlbum(other), _coverB, 8400);
+  await cover('artist', encodeKey('ann'), _coverA, 8500);
+
   // The second row is of a song that is gone: it stays out.
   for (final uid in ['trk-8', 'trk-gone']) {
     await insertRow(db, 'track_edits', {
@@ -652,6 +699,11 @@ Future<void> _fill(AppDatabase db) async {
     });
   }
 }
+
+void _image(Directory covers, String key, List<int> bytes) =>
+    File('${covers.path}/covers/full/$key.jpg')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(bytes);
 
 class _Statements extends QueryInterceptor {
   final selects = <String>[];
@@ -676,6 +728,7 @@ void main() {
   late AppDatabase db;
   late Directory dir;
   late File target;
+  late Directory covers;
   final statements = _Statements();
 
   setUp(() async {
@@ -687,6 +740,9 @@ void main() {
     );
     dir = await Directory.systemTemp.createTemp('backup_test');
     target = File('${dir.path}/backup.zip');
+    covers = Directory('${dir.path}/custom_covers');
+    _image(covers, _coverA, _imageA);
+    _image(covers, _coverB, _imageB);
   });
   tearDown(() async {
     await db.close();
@@ -706,6 +762,7 @@ void main() {
     target,
     choices: choices,
     appVersion: '9.9.9',
+    customCovers: covers,
     now: DateTime.fromMillisecondsSinceEpoch(12345),
     limits: limits,
     batchRows: batchRows,
@@ -736,6 +793,25 @@ void main() {
     expect(manifest['parts'], unorderedEquals(_expected.keys));
     expect(base64Decode(manifest['random']! as String), hasLength(32));
     expect(result.counts, manifest['counts']);
+
+    // Each picture once, byte for byte, not compressed again.
+    final images = [
+      for (final entry in ZipDecoder().decodeBytes(target.readAsBytesSync()))
+        if (entry.name.startsWith('covers/')) entry,
+    ];
+    expect(images.map((e) => e.name), [
+      'covers/$_coverA.jpg',
+      'covers/$_coverB.jpg',
+    ]);
+    expect(images.map((e) => e.content), [_imageA, _imageB]);
+    expect(images.map((e) => e.compression), [
+      CompressionType.none,
+      CompressionType.none,
+    ]);
+    expect(
+      _expected['custom_covers']!.map((l) => l['kind']).toSet(),
+      CustomCoverKinds.values,
+    );
 
     final copy = openTestDb();
     addTearDown(copy.close);
@@ -797,7 +873,8 @@ void main() {
       expect(sql, isNot(contains('*')));
     }
     for (final MapEntry(:key, :value) in unzip(target).entries) {
-      final text = utf8.decode(value);
+      // The pictures are not text.
+      final text = utf8.decode(value, allowMalformed: true);
       for (final marker in [
         _configMarker,
         _keyringMarker,
@@ -839,7 +916,7 @@ void main() {
     );
     expect(
       lines['sources']!.map((l) => l['uid']),
-      unorderedEquals(['src-local', 'src-plugin']),
+      unorderedEquals(['src-local', 'src-plugin', 'src-cover']),
     );
   });
 
@@ -855,6 +932,7 @@ void main() {
     expect(lines['plays'], hasLength(3));
     expect(lines['tracks'], hasLength(7));
     expect(lines['sources']!.map((l) => l['deleted_at']), [
+      9000,
       9000,
       9000,
       9000,
@@ -1079,6 +1157,41 @@ void main() {
 
     expect(result.dropped, 1);
     expect(readLines(target).containsKey('lyrics_pins'), isFalse);
+  });
+
+  test('a cover without a picture to take is left out and counted', () async {
+    const gone = 'cc/cccccccccccccccccccccccccccccccc';
+    const empty = 'dd/dddddddddddddddddddddddddddddddd';
+    const large = 'ee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+    _image(covers, empty, const []);
+    _image(covers, large, List.filled(2000, 7));
+    // A real file that only a path, not a key, would reach.
+    File('${dir.path}/secret.jpg').writeAsStringSync('MARKER-PATH');
+    Future<void> cover(String kind, String itemKey, String key) =>
+        db.customStatement(
+          'INSERT INTO custom_covers (kind, item_key, cover_key, updated_at) '
+          'VALUES (?, ?, ?, 1)',
+          [kind, itemKey, key],
+        );
+    await cover('artist', encodeKey('a'), _coverA);
+    await cover('artist', encodeKey('b'), gone);
+    await cover('artist', encodeKey('c'), empty);
+    await cover('artist', encodeKey('d'), large);
+    await cover('artist', encodeKey('e'), '../../../../secret');
+    // No source has this number.
+    await cover('album', _vaAlbum(999), _coverB);
+
+    final result = await export(
+      choices: {BackupChoice.edits},
+      limits: const BackupLimits(entryBytes: 1000),
+    );
+
+    expect(result.dropped, 5);
+    expect(result.counts['custom_covers'], 1);
+    expect(readLines(target)['custom_covers']!.single['cover_key'], _coverA);
+    expect(unzip(target).keys.where((name) => name.startsWith('covers/')), [
+      'covers/$_coverA.jpg',
+    ]);
   });
 
   test('an edited plugin song keeps what the plugin said', () async {
