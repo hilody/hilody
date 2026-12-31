@@ -28,8 +28,8 @@ final _log = Logger('playback.stream_cache');
 
 /// The one stream cache of the app, also while it is off (a limit of zero
 /// stores nothing and empties the folder). Only the main isolate may read it
-/// (the folder lock works within one isolate). Nothing waits for its opening
-/// scan: until that ends, songs play from the network.
+/// (the folder lock works within one isolate). Until its opening scan ends,
+/// songs play from the network.
 final streamStoreProvider = Provider<StreamStore>((ref) {
   // Read, not watched: a new limit goes into the same store. Another store
   // would not get the folder, and playback would be rebuilt mid-song.
@@ -88,16 +88,19 @@ final cachedTrackIdsProvider = StreamProvider.autoDispose<Set<int>>((ref) {
       }
     } on Object catch (e) {
       _log.warning('stored songs unread: ${e.runtimeType}');
+      // Rows keep what they show until the next change asks again.
       asked = null;
+      ids = sent ?? ids;
     }
     if (!out.isClosed && !setEquals(sent, ids)) out.add(sent = ids);
   }
 
   void later() => unawaited(work.run(refresh));
   final changes = store.changes.listen((_) => later());
-  // A changed plugin setting outdates copies without the store changing.
-  final settings = db
-      .tableUpdates(TableUpdateQuery.onTable(db.pluginData))
+  // A rescanned file or a changed plugin setting outdates copies without the
+  // store changing.
+  final rows = db
+      .tableUpdates(TableUpdateQuery.onAllTables([db.pluginData, db.tracks]))
       .listen((_) {
         asked = null;
         later();
@@ -105,7 +108,7 @@ final cachedTrackIdsProvider = StreamProvider.autoDispose<Set<int>>((ref) {
   unawaited(store.ready.then((_) => later()));
   ref.onDispose(() {
     unawaited(changes.cancel());
-    unawaited(settings.cancel());
+    unawaited(rows.cancel());
     unawaited(out.close());
   });
   return out.stream;

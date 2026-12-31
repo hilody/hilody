@@ -27,6 +27,7 @@ import '../stream_cache/store_harness.dart';
 /// The reads of the track table, which is what a row lookup costs.
 class _TrackReads extends QueryInterceptor {
   var count = 0;
+  var failing = false;
 
   @override
   Future<List<Map<String, Object?>>> runSelect(
@@ -34,7 +35,10 @@ class _TrackReads extends QueryInterceptor {
     String statement,
     List<Object?> args,
   ) {
-    if (statement.contains('"tracks"')) count++;
+    if (statement.contains('"tracks"')) {
+      count++;
+      if (failing) throw StateError('disk');
+    }
     return super.runSelect(executor, statement, args);
   }
 }
@@ -222,6 +226,36 @@ void main() {
     expect(sub.read().value, {good.id});
     expect(await readTrackCached(c, [good.id]), isTrue);
     expect(await readTrackCached(c, [good.id + 1]), isFalse);
+  });
+
+  test('a rescanned file is asked about again', () async {
+    final a = await track('a', size: 100);
+    await put('a');
+    final sub = await watch();
+    await until(() => sub.read().value!.contains(a.id));
+
+    await (db.update(db.tracks)..where((t) => t.id.equals(a.id))).write(
+      const TracksCompanion(sizeBytes: Value(101)),
+    );
+
+    await until(() => sub.read().value!.isEmpty);
+  });
+
+  test('a failed read leaves the rows as they were', () async {
+    final a = await track('a');
+    await track('b');
+    await put('a');
+    final sub = await watch();
+    await until(() => sub.read().value!.contains(a.id));
+
+    reads
+      ..count = 0
+      ..failing = true;
+    await put('b');
+    await until(() => reads.count > 0);
+    await idle();
+
+    expect(sub.read().value, {a.id});
   });
 
   test('a plugin copy counts only under the config of today', () async {
