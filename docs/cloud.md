@@ -880,9 +880,12 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   reader label. A blocked swipe writes nothing and shows that reason with
   Sign in or Add again when available, without Retry. The root navigator
   owns the notice even if the row disappears. A ready copy covers offline,
-  sign-in and expired-licence states. A removed account or revoked access
+  sign-in and expired-licence states. A song stored whole covers offline and
+  an unreachable server, never a sign-in. A removed account or revoked access
   still blocks queueing. An unreachable server is advisory. If the check
-  fails or times out, queueing proceeds through `queueCloudSongs`. A right
+  fails or times out, queueing proceeds through `queueCloudSongs`, except
+  offline when only the song's row or stored state is unread: it stays
+  blocked. A right
   swipe opens song info through the same guard as Alt+Enter.
 - **A source's own rows in a folder (`CloudSourceEntry.folderInserts`):** a
   source of folders may put `FolderInsert(beforeSong, key, builder)` rows
