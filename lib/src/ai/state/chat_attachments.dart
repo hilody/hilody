@@ -7,9 +7,8 @@ import '../domain/variables/chip_ref.dart';
 import '../domain/variables/mention.dart';
 import 'chat_view/composer_draft.dart';
 
-/// The chips of the message being written, each under the name that stands for
-/// it in the text, and the chips offered as one-tap suggestions (the page on
-/// screen and the current selection).
+/// The chips the composer's text may name, each under its name, and the ones
+/// the "@" list offers (the playing song, the selection, the page on screen).
 class ChatAttachments {
   const ChatAttachments()
     : named = const {},
@@ -53,9 +52,8 @@ bool sameChip(ChipPart a, ChipPart b) =>
       [for (final t in b.tracks) t.trackId],
     );
 
-/// The chips of the composer. An attached chip stays until the user removes
-/// it or a send of every chip is accepted (`clearAttached`); a refused send
-/// keeps them.
+/// The names the composer knows. A name stays after its text is deleted or
+/// sent, so an undo or a paste is a mention again.
 class ChatAttachmentsNotifier extends Notifier<ChatAttachments> {
   @override
   ChatAttachments build() => const ChatAttachments();
@@ -117,8 +115,6 @@ class ChatAttachmentsNotifier extends Notifier<ChatAttachments> {
       ),
     );
   }
-
-  void detach(ChipPart chip) => _removeWhere((_, c) => sameChip(c, chip));
 
   /// Replaces the suggestions (the chat screen calls it when the page or the
   /// selection changes).

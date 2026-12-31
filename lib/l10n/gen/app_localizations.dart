@@ -18718,18 +18718,6 @@ abstract class AppLocalizations {
   /// **'Playlist: {label}'**
   String aiChatChipPlaylist(String label);
 
-  /// Tooltip and label of the × of a chip.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove chip {label}'**
-  String aiChatChipRemove(String label);
-
-  /// Screen-reader hint of a chip that cannot be sent.
-  ///
-  /// In en, this message translates to:
-  /// **'This chip\'s tool is off'**
-  String get aiChatChipStruckHint;
-
   /// Name of the now-playing tool group in a note.
   ///
   /// In en, this message translates to:

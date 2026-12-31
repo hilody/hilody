@@ -24,7 +24,6 @@ import 'chat_notice_card.dart';
 import 'composer_buttons.dart';
 import 'composer_field.dart';
 import 'composer_text_controller.dart';
-import 'context_chips.dart';
 import 'fold_size.dart';
 import 'model_picker.dart';
 import 'prompt_chips.dart';
@@ -33,8 +32,8 @@ import 'skill_chip.dart';
 
 final _log = Logger('ai.composer');
 
-/// The message box under the conversation: the context chips, the field and
-/// the button row. With [showPromptChips] (the chat has messages) the saved
+/// The message box under the conversation: the skill chip, the field and the
+/// button row. With [showPromptChips] (the chat has messages) the saved
 /// prompts scroll above it as small chips, unless the notice card is up.
 ///
 /// On the phone shell an idle, empty box folds to one line: the field and
@@ -476,21 +475,20 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     };
   }
 
-  /// The chips above the field.
+  /// The chip of the chosen skill, above the field.
   Widget _above(ComposerView view, AiSkill? skill) {
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (view.fieldEditable) ...[
-            ContextChips(
-              struck: view.struckChips,
-              leading: skill == null
-                  ? null
-                  : SkillChip(
-                      skill: skill,
-                      struck: view.notice?.skill?.skillId == skill.id,
-                    ),
+          if (view.fieldEditable && skill != null) ...[
+            Wrap(
+              children: [
+                SkillChip(
+                  skill: skill,
+                  struck: view.notice?.skill?.skillId == skill.id,
+                ),
+              ],
             ),
             const SizedBox(height: KSpace.x2),
           ],

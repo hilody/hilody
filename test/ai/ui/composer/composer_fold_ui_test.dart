@@ -238,7 +238,6 @@ void main() {
     await tester.pumpAndSettle();
     _expectFolded(true);
     expect(find.text('Say hi'), findsNothing);
-    expect(find.text('+ Now playing'), findsNothing);
     // One line, Send beside the field and off.
     final send = find.byTooltip('Send');
     expect(
@@ -259,7 +258,6 @@ void main() {
 
     _expectFolded(false);
     expect(find.text('Say hi'), findsOneWidget);
-    expect(find.text('+ Now playing'), findsOneWidget);
     expect(identical(_editable(tester), before), isTrue);
     expect(before.widget.focusNode.hasFocus, isTrue);
   });

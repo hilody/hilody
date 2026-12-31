@@ -665,19 +665,6 @@
       }
     }
   },
-  "aiChatChipRemove": "Remove chip {label}",
-  "@aiChatChipRemove": {
-    "description": "Tooltip and label of the × of a chip.",
-    "placeholders": {
-      "label": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatChipStruckHint": "This chip's tool is off",
-  "@aiChatChipStruckHint": {
-    "description": "Screen-reader hint of a chip that cannot be sent."
-  },
   "aiChatGroupNowPlaying": "Now playing",
   "@aiChatGroupNowPlaying": {
     "description": "Name of the now-playing tool group in a note."

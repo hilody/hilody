@@ -181,12 +181,14 @@ void main() {
       ]) {
         expect(find.text(name), findsOneWidget, reason: name);
       }
+      await c.shot('04-new-empty');
       c.container.read(chatAttachmentsProvider.notifier).setSuggestions(const [
         ChipPart(kind: ChipKind.album, ref: 'k', label: 'Blue'),
       ]);
+      await tester.enterText(find.byType(TextField), '@');
       await c.pump();
-      expect(find.textContaining('Album: Blue'), findsOneWidget);
-      await c.shot('04-new-empty');
+      expect(find.text('Album đang mở'), findsOneWidget);
+      await c.shot('04-new-mentions');
     });
   });
 
@@ -443,7 +445,7 @@ void main() {
   });
 
   group('composer', () {
-    perShell('chips: suggested, attached, struck; send blocked while struck', (
+    perShell('mentions: chosen, warned; send blocked while the tool is off', (
       tester,
       shell,
     ) async {
@@ -451,18 +453,19 @@ void main() {
       final c = await openChat(tester, shell);
       // The phone's idle box is one line: open it first.
       await focusComposer(tester);
-      final attachments = c.container.read(chatAttachmentsProvider.notifier);
-      attachments
-        ..setSuggestions(const [
-          ChipPart(kind: ChipKind.album, ref: 'k', label: 'Blue'),
-        ])
-        ..attach(const ChipPart(kind: ChipKind.nowPlaying));
+      c.container.read(chatAttachmentsProvider.notifier).setSuggestions(const [
+        ChipPart(kind: ChipKind.album, ref: 'k', label: 'Blue'),
+      ]);
+      await tester.enterText(find.byType(TextField), '@');
       await c.pump();
-      expect(find.text('Bài đang phát'), findsOneWidget);
-      expect(find.textContaining('Album: Blue'), findsOneWidget);
-      await c.shot('13-chips-attached');
+      await tester.tap(find.text('@Blue'));
+      await c.pump();
+      expect(c.container.read(composerDraftProvider).text, '@Blue ');
+      await tester.enterText(find.byType(TextField), '@Blue @nowplaying');
+      await c.pump();
+      await c.shot('13-mentions');
 
-      // The tool group of the attached chip goes off: the chip is struck.
+      // The tool group of a mention goes off: it is painted as a warning.
       c.container
           .read(fakeComposerSettingsProvider.notifier)
           .set(
@@ -474,8 +477,8 @@ void main() {
       await c.pump();
       expect(find.text('“Bài đang phát” đang tắt'), findsOneWidget);
       expect(byEnabledState('Gửi', enabled: false), findsOneWidget);
-      await c.shot('14-chips-struck');
-      await tester.tap(byAnyIconButton('Bỏ thẻ Bài đang phát'));
+      await c.shot('14-mentions-struck');
+      await tester.enterText(find.byType(TextField), '@Blue ');
       await c.pump();
       expect(byEnabledState('Gửi', enabled: true), findsOneWidget);
       handle.dispose();

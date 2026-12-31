@@ -13464,14 +13464,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String aiChatChipRemove(String label) {
-    return 'Remove chip $label';
-  }
-
-  @override
-  String get aiChatChipStruckHint => 'This chip\'s tool is off';
-
-  @override
   String get aiChatGroupNowPlaying => 'Now playing';
 
   @override

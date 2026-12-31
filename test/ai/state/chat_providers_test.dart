@@ -191,7 +191,7 @@ void main() {
   group('attachments', () {
     const song = ChipPart(kind: ChipKind.genre, ref: 'pop', label: 'Pop');
 
-    test('the same chip is attached once; detach removes it', () async {
+    test('the same chip is attached once', () async {
       await start();
       final n = t.container.read(chatAttachmentsProvider.notifier);
       n.attach(song);
@@ -199,9 +199,6 @@ void main() {
         const ChipPart(kind: ChipKind.genre, ref: 'pop', label: 'Other'),
       );
       expect(t.container.read(chatAttachmentsProvider).attached, [song]);
-
-      n.detach(song);
-      expect(t.container.read(chatAttachmentsProvider).attached, isEmpty);
     });
 
     ChipPart album(String key, String label) =>

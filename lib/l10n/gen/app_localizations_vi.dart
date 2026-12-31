@@ -12439,14 +12439,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String aiChatChipRemove(String label) {
-    return 'Bỏ thẻ $label';
-  }
-
-  @override
-  String get aiChatChipStruckHint => 'Công cụ của thẻ này đang tắt';
-
-  @override
   String get aiChatGroupNowPlaying => 'Bài đang phát';
 
   @override

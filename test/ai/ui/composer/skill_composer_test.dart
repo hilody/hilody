@@ -11,7 +11,6 @@ import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/domain/skills/store_skill.dart';
 import 'package:hilody/src/ai/domain/variables/fill_issue.dart';
 import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
-import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
@@ -338,12 +337,10 @@ void main() {
 
   testWidgets('desktop: a held Enter does not send', (t) async {
     final s = await _pump(t);
-    s.container
-        .read(chatAttachmentsProvider.notifier)
-        .attach(
-          const ChipPart(kind: ChipKind.nowPlaying, label: '', ref: null),
-        );
-    await _type(t, '/nhac');
+    // Something is left to send once "/nhac" has become the skill.
+    await _type(t, '/nhac @nowplaying');
+    s.controller.selection = const TextSelection.collapsed(offset: 5);
+    await _settle(t);
     await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
     await t.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
     await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
@@ -522,18 +519,11 @@ void main() {
     expect(_chip(_run.name), findsOneWidget);
   });
 
-  testWidgets('the skill chip is first, and gone while the field is locked', (
-    t,
-  ) async {
+  testWidgets('the skill chip is gone while the field is locked', (t) async {
     final s = await _pump(t);
-    s.container
-        .read(chatAttachmentsProvider.notifier)
-        .attach(
-          const ChipPart(kind: ChipKind.nowPlaying, label: '', ref: null),
-        );
     await _choose(s, _run);
     expect(
-      t.widgetList<KContextChip>(find.byType(KContextChip)).first.tone,
+      t.widget<KContextChip>(find.byType(KContextChip)).tone,
       KContextChipTone.skill,
     );
     s.container
