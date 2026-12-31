@@ -7988,6 +7988,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDataEstimate => 'Estimate';
 
   @override
+  String get settingsDataEstimateOffline =>
+      'Estimate. Songs kept offline are under Library › Offline';
+
+  @override
   String get sleepTimerHint => 'Tap an item to start right away.';
 
   @override

@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../foundation/domain/stored_data.dart';
 import '../../../../foundation/format/size_text.dart';
+import '../../../../library/domain/library_tabs.dart';
+import '../../../../library/state/library_tabs_providers.dart';
 import '../../../../lyrics/state/lyrics_storage_providers.dart';
 import '../../../../lyrics/state/reading/lyrics_reading_provider.dart';
 import '../../../../playback/state/waveform_providers.dart';
@@ -106,6 +108,9 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     final logs = ref.watch(pluginLogStorageProvider);
     final database = ref.watch(databaseUsageProvider);
     final inDatabase = [lyrics, translations, readings];
+    final offlineTab = ref
+        .watch(visibleLibraryTabsProvider)
+        .contains(LibraryTab.offline);
     return SettingsScaffold(
       title: l.settingsRootData,
       parentPath: SettingsPaths.root,
@@ -186,7 +191,11 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               title: Text(l.settingsDataTotal),
               titleStyle: Theme.of(context).textTheme.bodyLarge
                   ?.copyWith(fontWeight: FontWeight.w700),
-              subtitle: Text(l.settingsDataEstimate),
+              subtitle: Text(
+                offlineTab
+                    ? l.settingsDataEstimateOffline
+                    : l.settingsDataEstimate,
+              ),
               sharedTrailing: true,
               trailing: Text(
                 _total(

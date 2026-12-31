@@ -10542,6 +10542,12 @@ abstract class AppLocalizations {
   /// **'Estimate'**
   String get settingsDataEstimate;
 
+  /// No description provided for @settingsDataEstimateOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate. Songs kept offline are under Library › Offline'**
+  String get settingsDataEstimateOffline;
+
   /// No description provided for @sleepTimerHint.
   ///
   /// In en, this message translates to:

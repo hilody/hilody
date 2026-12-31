@@ -5593,6 +5593,7 @@
   "settingsDataLibraryDesc": "Not cleared here",
   "settingsDataTotal": "Total",
   "settingsDataEstimate": "Estimate",
+  "settingsDataEstimateOffline": "Estimate. Songs kept offline are under Library › Offline",
   "sleepTimerHint": "Tap an item to start right away.",
   "sleepTimerCancel": "Cancel",
   "sleepTimerSectionDuration": "After a while",

@@ -950,5 +950,6 @@
   "settingsDataLibrary": "Thư viện, playlist, lịch sử nghe",
   "settingsDataLibraryDesc": "Không xoá ở đây",
   "settingsDataTotal": "Tổng",
-  "settingsDataEstimate": "Ước tính"
+  "settingsDataEstimate": "Ước tính",
+  "settingsDataEstimateOffline": "Ước tính. Nhạc giữ offline xem ở Thư viện › Offline"
 }

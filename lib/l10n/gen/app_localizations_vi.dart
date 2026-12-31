@@ -7200,6 +7200,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsDataEstimate => 'Ước tính';
 
   @override
+  String get settingsDataEstimateOffline =>
+      'Ước tính. Nhạc giữ offline xem ở Thư viện › Offline';
+
+  @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
 
   @override

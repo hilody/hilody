@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
+import 'package:hilody/src/library/domain/library_tabs.dart';
+import 'package:hilody/src/library/state/library_tabs_providers.dart';
 import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
@@ -59,6 +61,7 @@ Future<void> _open(
   double width = 400,
   double scale = 1,
   Locale locale = const Locale('en'),
+  bool offlineTab = false,
 }) => pumpSettings(
   tester,
   location: SettingsPaths.data,
@@ -66,6 +69,8 @@ Future<void> _open(
   textScale: scale,
   locale: locale,
   overrides: [
+    if (offlineTab)
+      visibleLibraryTabsProvider.overrideWithValue([LibraryTab.offline]),
     waveformStorageProvider.overrideWithValue(all.waveforms),
     onlineLyricsStorageProvider.overrideWithValue(all.lyrics),
     translationStorageProvider.overrideWithValue(all.translations),
@@ -175,6 +180,21 @@ void main() {
     expect(find.text('Size unavailable · Not cleared here'), findsOneWidget);
     expect(find.text('5 KB'), findsOneWidget);
   });
+
+  for (final offlineTab in [false, true]) {
+    testWidgets('the total points to the Offline tab only when there is one: '
+        '$offlineTab', (tester) async {
+      await _open(tester, _All(), offlineTab: offlineTab);
+      expect(
+        find.text(
+          offlineTab
+              ? 'Estimate. Songs kept offline are under Library › Offline'
+              : 'Estimate',
+        ),
+        findsOneWidget,
+      );
+    });
+  }
 
   for (final locale in ['en', 'vi']) {
     testWidgets('fits a narrow screen at 200 % text in $locale', (

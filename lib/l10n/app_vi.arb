@@ -5383,6 +5383,7 @@
   "settingsDataLibraryDesc": "Không xoá ở đây",
   "settingsDataTotal": "Tổng",
   "settingsDataEstimate": "Ước tính",
+  "settingsDataEstimateOffline": "Ước tính. Nhạc giữ offline xem ở Thư viện › Offline",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",
