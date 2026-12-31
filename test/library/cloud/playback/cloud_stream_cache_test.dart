@@ -46,7 +46,7 @@ class _Server implements StorageProvider {
 
   int get bytesAsked => asked.fold(0, (sum, r) {
     final length = files[r.locator]!.length;
-    return sum + math.min(r.end ?? length - 1, length - 1) - r.start + 1;
+    return sum + math.min<int>(r.end ?? length - 1, length - 1) - r.start + 1;
   });
 
   @override
