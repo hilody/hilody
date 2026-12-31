@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/database/row_uids.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
@@ -18,6 +19,7 @@ import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../../support/async_settle.dart';
 import 'hls/support/hls_rig.dart';
+import '../../playback/stream_cache/store_harness.dart';
 import 'support/impl_rig.dart';
 import 'support/proxy_world.dart';
 import 'support/sniff_bytes.dart';
@@ -132,6 +134,42 @@ void main() {
       expect(entry.info.trackUid, trackUid(uidOf(rig), 'song-1'));
       expect(entry.info.configSignature, hasLength(64));
       expect(json.readAsStringSync(), isNot(contains('high')));
+    },
+  );
+
+  test('a row is told the song is stored only when an open would take the '
+      'copy', () async {
+    final rig = await start();
+    Future<bool> stored() async =>
+        ((await rig.port.urlFor(rig.ref())) as RemoteStream).cached;
+    expect(await stored(), isFalse);
+    await play(rig);
+    expect(await stored(), isTrue);
+
+    config = {'quality': 'low'};
+    expect(await stored(), isFalse);
+    config = {'region': 'vn', 'quality': 'high'};
+    await store.setCap(0);
+    expect(await stored(), isFalse);
+  });
+
+  test(
+    'a song asked for while the store is still scanned waits for it',
+    () async {
+      final first = await start();
+      await play(first);
+      await first.close();
+      await store.close();
+
+      final pauses = Pauses();
+      final scan = pauses.hold('scan');
+      store = StreamStore(dir, pause: pauses.call);
+      addTearDown(pauses.releaseAll);
+      final rig = await start();
+      final asked = rig.port.urlFor(rig.ref());
+      await scan.reached;
+      scan.release();
+      expect((await asked as RemoteStream).cached, isTrue);
     },
   );
 

@@ -301,6 +301,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     const unplayable = Unplayable(UnplayableReason.remote);
     final origin = ref.origin;
     if (origin is! CloudOrigin) return unplayable;
+    // Started first, so both waits share one budget.
+    final scanned = store?.scanned(clock.timer, limits.readyWait);
     if (!await _waitReady() || _closed) return unplayable;
     final account = sessions.live(origin.sourceUid);
     if (account == null || account.needsLogin) return unplayable;
@@ -309,12 +311,31 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     final trackId =
         ref.trackId ?? await _trackIdByLocator(ref.sourceId, ref.locator);
     if (trackId == null) return unplayable;
+    await scanned;
     return RemoteStream(
       buildCloudProxyUrl(port, token.value, origin.sourceUid, trackId),
       ref.durationMs,
       origin: CloudOrigin(origin.sourceUid, kind: account.kind),
       sourceName: account.name,
+      cached: await _storedWhole(origin.sourceUid, trackId, ref.locator),
     );
+  }
+
+  /// Whether an open of this song would play it from the store. The database is
+  /// asked only for a song that is stored whole.
+  Future<bool> _storedWhole(String uid, int trackId, String locator) async {
+    final copy = store?.whole(StreamKey(StreamRoute.cloud, uid, locator));
+    if (copy == null) return false;
+    try {
+      final record = await _trackById(uid, trackId);
+      return record != null &&
+          record.locator == locator &&
+          cloudRowStreams(record.status, record.scanError) &&
+          !_outdated(copy.info, record, uid);
+    } on Object catch (e) {
+      _log.warning('cloud stored song unchecked (${e.runtimeType})');
+      return false;
+    }
   }
 
   @override
@@ -603,10 +624,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     if (p.token.isCancelled) return const OpenFailed(null);
     final record = await _trackById(account.uid, p.trackId);
     if (p.token.isCancelled) return const OpenFailed(null);
-    if (record == null ||
-        record.scanError == 'cloud_gone' ||
-        (record.status != TrackStatus.present &&
-            record.status != TrackStatus.remote)) {
+    if (record == null || !cloudRowStreams(record.status, record.scanError)) {
       return OpenFailed(
         RemoteFailure(
           RemoteFailureKind.track,
@@ -870,17 +888,13 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     }
   }
 
-  /// Whether the database now describes another file than the one stored. A
-  /// source that refreshes songs puts a hash of the tags in `revision`, which
-  /// says nothing about the file. An emptied `revision` keeps the copy and its
-  /// stamp, to compare once there is one again.
-  bool _outdated(StreamEntryInfo stored, CloudTrackRecord now, String uid) {
-    final size = now.sizeBytes;
-    // A copy made before the database knew the size is held against its own.
-    if (size != null && size != (stored.sizeBytes ?? stored.total)) return true;
-    if (sessions.traitsOf(uid)?.refreshesSongs ?? false) return false;
-    return now.revision != null && now.revision != stored.revision;
-  }
+  /// Whether the database now describes another file than the one stored.
+  bool _outdated(StreamEntryInfo stored, CloudTrackRecord now, String uid) =>
+      !stored.stillMatches(
+        sizeBytes: now.sizeBytes,
+        revision: now.revision,
+        refreshesSongs: sessions.traitsOf(uid)?.refreshesSongs ?? false,
+      );
 
   void _logOpened(String trackUid, String what) =>
       _log.info('cloud stream $trackUid: $what');

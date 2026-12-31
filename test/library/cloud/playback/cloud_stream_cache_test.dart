@@ -18,6 +18,9 @@ import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/remote_origin.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
@@ -355,6 +358,44 @@ void main() {
     expect(reachable, isEmpty);
     expect(await play(account, other, locator: 'b', stores: false), isNull);
     expect(await cloud.failureOf(await urlOf(account, other)), isNotNull);
+  });
+
+  test('a row is told the song is stored only when an open would take the '
+      'copy', () async {
+    final (_, account, track) = await davSong();
+    Future<bool> stored() async {
+      await sessions.ready;
+      final got = await cloud.urlFor(
+        RemoteTrackRef(
+          sourceId: account.id,
+          origin: CloudOrigin(account.uid, kind: SourceKind.webdav),
+          account: 'alice',
+          locator: 'a',
+          durationMs: null,
+          trackId: track,
+        ),
+      );
+      return (got as RemoteStream).cached;
+    }
+
+    Future<void> set({int? sizeBytes, String? scanError}) =>
+        (db.update(db.tracks)..where((t) => t.id.equals(track))).write(
+          TracksCompanion(
+            sizeBytes: Value(sizeBytes),
+            scanError: Value(scanError),
+          ),
+        );
+
+    await play(account, track, ranges: ['bytes=0-${size ~/ 2}']);
+    expect(await stored(), isFalse, reason: 'half a song');
+    await play(account, track);
+    expect(await stored(), isTrue);
+    await set(sizeBytes: size + 1);
+    expect(await stored(), isFalse);
+    await set(scanError: 'cloud_gone');
+    expect(await stored(), isFalse);
+    await set();
+    expect(await stored(), isTrue);
   });
 
   test('a song heard halfway downloads the rest and one check', () async {
