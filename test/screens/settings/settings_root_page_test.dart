@@ -20,6 +20,7 @@ import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 import 'package:hilody/src/plugins/state/updates_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/state/app_edition.dart';
+import 'package:hilody/src/text/state/text_providers.dart';
 import 'package:material_ui/material_ui.dart' show Theme;
 
 import '../../support/icon_button_finders.dart';
@@ -99,6 +100,7 @@ void main() {
           provider.overrideWithValue(_NoData()),
         scanStatusProvider.overrideWith((ref) => const Stream.empty()),
         coverExtractingProvider.overrideWithValue(false),
+        hasDictionaryProvider.overrideWithValue(false),
       ],
     );
     await tester.tap(find.text('Data and storage'));

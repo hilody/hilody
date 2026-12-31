@@ -16,6 +16,7 @@ import '../../../../lyrics/state/reading/lyrics_reading_provider.dart';
 import '../../../../online/state/online_cover_providers.dart';
 import '../../../../playback/state/waveform_providers.dart';
 import '../../../../plugins/state/plugin_services_provider.dart';
+import '../../../../text/state/text_providers.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'stored_data_row.dart';
@@ -117,6 +118,9 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
         ref.watch(coverExtractingProvider) || status is ScanRunning;
     final onlineCovers = ref.watch(onlineCoverStorageProvider);
     final customCovers = ref.watch(customCoverStorageProvider);
+    final dictionaries = ref.watch(hasDictionaryProvider)
+        ? ref.watch(dictionaryStorageProvider)
+        : null;
     final waveforms = ref.watch(waveformStorageProvider);
     final lyrics = ref.watch(onlineLyricsStorageProvider);
     final translations = ref.watch(translationStorageProvider);
@@ -208,6 +212,17 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               confirmTitle: l.settingsDataLogsTitle,
               confirmMessage: l.settingsDataLogsMessage,
             ),
+            // Last, so a row that comes and goes moves no other.
+            if (dictionaries != null)
+              _cache(
+                dictionaries,
+                icon: KIcons.dictionary,
+                title: l.settingsDataDictionaries,
+                description: l.settingsDataDictionariesDesc,
+                clearLabel: l.settingsDataDictionariesClear,
+                confirmTitle: l.settingsDataDictionariesTitle,
+                confirmMessage: l.settingsDataDictionariesMessage,
+              ),
           ],
         ),
         SetupSection(
@@ -249,7 +264,14 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
                   l,
                   database: database,
                   inDatabase: inDatabase,
-                  files: [covers, onlineCovers, waveforms, logs, customCovers],
+                  files: [
+                    covers,
+                    onlineCovers,
+                    waveforms,
+                    logs,
+                    customCovers,
+                    ?dictionaries,
+                  ],
                 ),
               ),
             ),

@@ -15,6 +15,7 @@ import 'package:hilody/src/online/state/online_cover_providers.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
 import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/text/state/text_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,6 +54,8 @@ class _All {
   final covers = _Data('c', bytes: 0);
   final onlineCovers = _Data('o', bytes: 0);
   final customCovers = _Data('u', bytes: 0);
+  final dictionaries = _Data('x', bytes: 3 * 1024);
+  bool hasDictionary = false;
   final scan = StreamController<ScanStatus>.broadcast();
   bool extracting = false;
   final waveforms = _Data('w');
@@ -89,6 +92,8 @@ Future<void> _open(
     extractedCoverStorageProvider.overrideWithValue(all.covers),
     onlineCoverStorageProvider.overrideWithValue(all.onlineCovers),
     customCoverStorageProvider.overrideWithValue(all.customCovers),
+    hasDictionaryProvider.overrideWithValue(all.hasDictionary),
+    dictionaryStorageProvider.overrideWithValue(all.dictionaries),
     scanStatusProvider.overrideWith((ref) => all.scan.stream),
     coverExtractingProvider.overrideWith((ref) => all.extracting),
     waveformStorageProvider.overrideWithValue(all.waveforms),
@@ -221,6 +226,18 @@ void main() {
           .onPressed,
       isNull,
     );
+  });
+
+  testWidgets('no dictionaries, no row', (tester) async {
+    await _open(tester, _All());
+    expect(find.text('Downloaded dictionaries'), findsNothing);
+    expect(find.text('8 KB'), findsOneWidget);
+  });
+
+  testWidgets('downloaded dictionaries have a row and count', (tester) async {
+    await _open(tester, _All()..hasDictionary = true);
+    expect(find.text('Downloaded dictionaries'), findsOneWidget);
+    expect(find.text('11 KB'), findsOneWidget);
   });
 
   testWidgets('the library is never negative', (tester) async {

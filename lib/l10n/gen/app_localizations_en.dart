@@ -7969,6 +7969,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'Earlier plugin runs will no longer be in the log.';
 
   @override
+  String get settingsDataDictionaries => 'Downloaded dictionaries';
+
+  @override
+  String get settingsDataDictionariesDesc =>
+      'For transliteration on this device';
+
+  @override
+  String get settingsDataDictionariesClear => 'Clear downloaded dictionaries';
+
+  @override
+  String get settingsDataDictionariesTitle => 'Clear downloaded dictionaries?';
+
+  @override
+  String get settingsDataDictionariesMessage =>
+      'Transliteration that needs them stops until you download them again in the lyrics settings.';
+
+  @override
   String get settingsDataCovers => 'Covers from your music';
 
   @override

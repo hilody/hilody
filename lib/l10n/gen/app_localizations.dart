@@ -10506,6 +10506,36 @@ abstract class AppLocalizations {
   /// **'Earlier plugin runs will no longer be in the log.'**
   String get settingsDataLogsMessage;
 
+  /// No description provided for @settingsDataDictionaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded dictionaries'**
+  String get settingsDataDictionaries;
+
+  /// No description provided for @settingsDataDictionariesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'For transliteration on this device'**
+  String get settingsDataDictionariesDesc;
+
+  /// No description provided for @settingsDataDictionariesClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded dictionaries'**
+  String get settingsDataDictionariesClear;
+
+  /// No description provided for @settingsDataDictionariesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded dictionaries?'**
+  String get settingsDataDictionariesTitle;
+
+  /// No description provided for @settingsDataDictionariesMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration that needs them stops until you download them again in the lyrics settings.'**
+  String get settingsDataDictionariesMessage;
+
   /// No description provided for @settingsDataCovers.
   ///
   /// In en, this message translates to:

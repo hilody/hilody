@@ -7182,6 +7182,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Lần chạy trước của plugin sẽ không còn trong nhật ký.';
 
   @override
+  String get settingsDataDictionaries => 'Từ điển đã tải';
+
+  @override
+  String get settingsDataDictionariesDesc => 'Dùng để phiên âm trên máy';
+
+  @override
+  String get settingsDataDictionariesClear => 'Xoá từ điển đã tải';
+
+  @override
+  String get settingsDataDictionariesTitle => 'Xoá từ điển đã tải?';
+
+  @override
+  String get settingsDataDictionariesMessage =>
+      'Phiên âm cần từ điển sẽ tạm không có, tới khi bạn tải lại trong cài đặt Lời bài.';
+
+  @override
   String get settingsDataCovers => 'Ảnh bìa trích từ nhạc';
 
   @override
