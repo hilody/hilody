@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:drift/drift.dart' show Variable;
 
@@ -17,6 +18,20 @@ import '../domain/backup_format.dart';
 import '../domain/shareable_link.dart';
 
 typedef BackupLine = Map<String, Object?>;
+
+/// The long texts of the parts whose batch is bounded by size too.
+const _longColumns = <BackupPart, List<String>>{
+  BackupPart.lyricsPins: [
+    'synced_text',
+    'plain_text',
+    'romanized_text',
+    'ruby_json',
+  ],
+  BackupPart.trackEdits: ['edits', 'source'],
+};
+
+/// Rows measured for one such batch: measuring reads the texts.
+const _measuredRows = 500;
 
 /// Ids one `IN (...)` statement takes.
 const _idChunk = 500;
@@ -99,10 +114,13 @@ const _parents = <BackupPart, ({String column, BackupPart part})>{
 /// Parts must be read in [BackupPart] order: `tracks` and `sources` take what
 /// the earlier parts named.
 class BackupReader {
-  BackupReader(this._db, {required this.batchRows});
+  BackupReader(this._db, {required this.batchRows, this.batchChars = 4 << 20});
 
   final AppDatabase _db;
   final int batchRows;
+
+  /// The long text one batch may hold; a single row may be longer.
+  final int batchChars;
 
   /// Referenced table to the ids named so far.
   final _named = <String, Set<int>>{};
@@ -137,9 +155,9 @@ class BackupReader {
     var after = 0;
     // Few songs match and no index finds them: a LIMIT on the matches would
     // walk the whole table in one statement.
-    if (part == BackupPart.trackUser) {
+    if (part == BackupPart.trackUser || _longColumns.containsKey(part)) {
       while (true) {
-        final end = await _rangeEnd(query.table, after);
+        final end = await _rangeEnd(part, query.table, after);
         if (end == null) return;
         final rows = await _query(
           '$select WHERE t.rowid > ? AND t.rowid <= ?$where ORDER BY t.rowid',
@@ -161,14 +179,25 @@ class BackupReader {
     }
   }
 
-  /// The last key of the next [batchRows] rows of [table], null past the end.
-  Future<int?> _rangeEnd(String table, int after) async {
+  /// The last key of the next batch of [table], null past the end: at most
+  /// [batchRows] rows, and for long texts at most [batchChars] of them.
+  Future<int?> _rangeEnd(BackupPart part, String table, int after) async {
+    final columns = _longColumns[part];
+    final size =
+        columns?.map((c) => 'coalesce(length("$c"), 0)').join(' + ') ?? '0';
     final rows = await _query(
-      'SELECT max(id) AS id FROM (SELECT rowid AS id FROM "$table" '
-      'WHERE rowid > ? ORDER BY rowid LIMIT ?)',
-      [after, batchRows],
+      'SELECT rowid AS id, $size AS size FROM "$table" '
+      'WHERE rowid > ? ORDER BY rowid LIMIT ?',
+      [after, columns == null ? batchRows : min(batchRows, _measuredRows)],
     );
-    return rows.single['id'] as int?;
+    int? end;
+    var total = 0;
+    for (final row in rows) {
+      total += row['size']! as int;
+      if (end != null && total > batchChars) break;
+      end = row['id']! as int;
+    }
+    return end;
   }
 
   Future<List<BackupLine>> _query(String sql, List<int> arguments) async {

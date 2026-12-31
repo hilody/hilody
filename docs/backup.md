@@ -129,7 +129,8 @@ as `mb_album_id`. The `_unsave` key is removed from `snapshot_json`.
 
 `exportBackup` reads one batch per statement by rowid and holds no
 transaction (`track_user` takes a range of the table per batch, so no statement
-walks all of it): the app has one connection. Rows that change meanwhile may or may
+walks all of it; a batch of `lyrics_pins` or `track_edits` is bounded by the
+length of its texts too): the app has one connection. Rows that change meanwhile may or may
 not be in the file, and a line may name a song removed meanwhile, which a
 reader drops. Children whose parent line was not written are left out.
 

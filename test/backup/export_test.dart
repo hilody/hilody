@@ -1260,6 +1260,28 @@ void main() {
     );
   });
 
+  test('a batch of kept lyrics is bounded by size', () async {
+    final source = await addSource(db);
+    for (final (i, length) in [60, 60, 500, 10, 10].indexed) {
+      final track = await addTrack(db, source, locator: '$i');
+      await db.customStatement(
+        'INSERT INTO lyrics_pins (track_id, uid, provider_id, provider_name, '
+        "remote_id, plain_text, pinned_at, updated_at) "
+        "VALUES (?, ?, 'p', 'P', 'r', ?, 1, 1)",
+        [track, 'u$i', 'x' * length],
+      );
+    }
+
+    final batches = await BackupReader(
+      db,
+      batchRows: 10,
+      batchChars: 130,
+    ).read(BackupPart.lyricsPins).toList();
+
+    // Each row once; one longer than the bound goes alone.
+    expect([for (final batch in batches) batch.length], [2, 1, 2]);
+  });
+
   test('a cover without a picture to take is left out and counted', () async {
     const gone = 'cc/cccccccccccccccccccccccccccccccc';
     const empty = 'dd/dddddddddddddddddddddddddddddddd';
