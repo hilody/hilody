@@ -20,9 +20,11 @@ class _Data implements StoredData {
   bool failSize = false;
   Completer<void>? gate;
   void Function()? onClear;
+  int measured = 0;
 
   @override
   Future<int> sizeBytes() async {
+    measured++;
     await gate?.future;
     if (failSize) throw StateError('unreadable');
     return bytes;
@@ -41,7 +43,14 @@ class _All {
   final translations = _Data('t');
   final readings = _Data('r');
   final logs = _Data('p');
-  final library = _Data('d', bytes: 3 * 1024);
+
+  /// Lyrics, translations, readings and 3 KB of library.
+  final database = _Data('d', bytes: 6 * 1024);
+
+  List<int> get measured => [
+    for (final d in [waveforms, lyrics, translations, readings, logs, database])
+      d.measured,
+  ];
 }
 
 Future<void> _open(
@@ -62,7 +71,7 @@ Future<void> _open(
     translationStorageProvider.overrideWithValue(all.translations),
     readingCacheProvider.overrideWithValue(all.readings),
     pluginLogStorageProvider.overrideWithValue(all.logs),
-    libraryDataProvider.overrideWithValue(all.library),
+    databaseUsageProvider.overrideWithValue(all.database),
   ],
 );
 
@@ -118,7 +127,10 @@ void main() {
     tester,
   ) async {
     final all = _All();
-    all.lyrics.onClear = () => all.readings.bytes = 0;
+    all.lyrics.onClear = () {
+      all.readings.bytes = 0;
+      all.database.bytes = 4 * 1024;
+    };
     await _open(tester, all);
     await tester.tap(_trash('Clear downloaded lyrics'));
     await tester.pumpAndSettle();
@@ -130,6 +142,38 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('6 KB'), findsOneWidget);
+  });
+
+  testWidgets('a clear measures only what it can change', (tester) async {
+    final all = _All();
+    await _open(tester, all);
+    // Waveforms, lyrics, translations, readings, logs, database.
+    expect(all.measured, [1, 1, 1, 1, 1, 1]);
+    for (final (trash, expected) in [
+      ('Clear waveforms', [2, 1, 1, 1, 1, 1]),
+      ('Clear plugin logs', [2, 1, 1, 1, 2, 1]),
+      ('Clear lyrics translations', [2, 1, 2, 1, 2, 2]),
+      ('Clear downloaded lyrics', [2, 2, 2, 2, 2, 3]),
+    ]) {
+      await tester.tap(_trash(trash));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(all.measured, expected, reason: trash);
+    }
+  });
+
+  testWidgets('the library is never negative', (tester) async {
+    await _open(tester, _All()..database.bytes = 1024);
+    expect(find.text('0 KB · Not cleared here'), findsOneWidget);
+  });
+
+  testWidgets('an unreadable database leaves the caches in the total', (
+    tester,
+  ) async {
+    await _open(tester, _All()..database.failSize = true);
+    expect(find.text('Size unavailable · Not cleared here'), findsOneWidget);
+    expect(find.text('5 KB'), findsOneWidget);
   });
 
   for (final locale in ['en', 'vi']) {

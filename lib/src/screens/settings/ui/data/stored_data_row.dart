@@ -26,7 +26,8 @@ class StoredDataRow extends StatefulWidget {
     this.revision = 0,
     this.onMeasured,
     this.onCleared,
-  }) : readOnly = false;
+  }) : readOnly = false,
+       shown = null;
 
   /// A size that is only shown, without a button.
   const StoredDataRow.readOnly({
@@ -37,6 +38,7 @@ class StoredDataRow extends StatefulWidget {
     this.leading,
     this.revision = 0,
     this.onMeasured,
+    this.shown,
   }) : readOnly = true,
        confirmTitle = '',
        confirmMessage = '',
@@ -69,6 +71,10 @@ class StoredDataRow extends StatefulWidget {
 
   /// The question starts with the size measured.
   final bool sizeInMessage;
+
+  /// What to show for the measured size when that is not the size itself:
+  /// pending until it can be worked out, null bytes when it never can.
+  final ({bool pending, int? bytes}) Function(int measured)? shown;
 
   /// A new value measures again (another row's clear changed this size).
   final int revision;
@@ -163,8 +169,13 @@ class _StoredDataRowState extends State<StoredDataRow> {
     return FutureBuilder<int?>(
       future: _size,
       builder: (context, snapshot) {
-        final bytes = snapshot.data;
-        final measuring = snapshot.connectionState != ConnectionState.done;
+        var bytes = snapshot.data;
+        var measuring = snapshot.connectionState != ConnectionState.done;
+        if ((widget.shown, bytes) case (final shown?, final measured?)) {
+          final worked = shown(measured);
+          bytes = worked.bytes;
+          measuring = measuring || worked.pending;
+        }
         final size = switch (bytes) {
           null => measuring ? l.settingsDataMeasuring : l.settingsDataUnknown,
           _ => formatBytes(bytes, l.localeName),

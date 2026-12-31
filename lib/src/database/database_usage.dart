@@ -1,14 +1,12 @@
 import '../foundation/domain/stored_data.dart';
 import 'app_database.dart';
 
-/// What the database holds apart from [cachesInside], which are shown on their
-/// own. Counted from its pages in use, so the number drops after a clear even
-/// though SQLite keeps the free pages in the file.
+/// What the whole database holds. Counted from its pages in use, so the number
+/// drops after a clear even though SQLite keeps the free pages in the file.
 class DatabaseUsage implements StoredData {
-  DatabaseUsage(this._db, {required this.cachesInside});
+  DatabaseUsage(this._db);
 
   final AppDatabase _db;
-  final List<StoredData> cachesInside;
 
   @override
   String get id => 'database';
@@ -22,11 +20,7 @@ class DatabaseUsage implements StoredData {
           'pragma_page_size()',
         )
         .getSingle();
-    var bytes = row.read<int>('bytes');
-    for (final cache in cachesInside) {
-      bytes -= await cache.sizeBytes();
-    }
-    return bytes < 0 ? 0 : bytes;
+    return row.read<int>('bytes');
   }
 
   /// The user's own data: never cleared as a whole.

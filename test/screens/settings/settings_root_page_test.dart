@@ -87,7 +87,7 @@ void main() {
           translationStorageProvider,
           readingCacheProvider,
           pluginLogStorageProvider,
-          libraryDataProvider,
+          databaseUsageProvider,
         ])
           provider.overrideWithValue(_NoData()),
       ],

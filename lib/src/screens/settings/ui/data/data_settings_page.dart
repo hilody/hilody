@@ -23,8 +23,8 @@ class DataSettingsPage extends ConsumerStatefulWidget {
 }
 
 class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
-  /// Grows with each clear: one clear can change another row's size.
-  int _revision = 0;
+  /// Grows for a row, by category id, when another row's clear changed it.
+  final _revisions = <String, int>{};
 
   /// The last size each row measured, by category id; null when unreadable.
   final _sizes = <String, int?>{};
@@ -40,6 +40,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     required String clearLabel,
     required String confirmTitle,
     required String confirmMessage,
+    List<StoredData> alsoChanges = const [],
   }) => StoredDataRow(
     data: data,
     leading: icon,
@@ -49,17 +50,47 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     confirmTitle: confirmTitle,
     confirmMessage: confirmMessage,
     sizeInMessage: true,
-    revision: _revision,
+    revision: _revisions[data.id] ?? 0,
     onMeasured: (bytes) => _measured(data, bytes),
-    onCleared: () => setState(() => _revision++),
+    // The row measures itself again.
+    onCleared: () => setState(() {
+      for (final other in alsoChanges) {
+        _revisions[other.id] = (_revisions[other.id] ?? 0) + 1;
+      }
+    }),
   );
 
+  /// The database without [caches], which have rows of their own.
+  ({bool pending, int? bytes}) _withoutCaches(
+    int used,
+    List<StoredData> caches,
+  ) {
+    if (caches.any((d) => !_sizes.containsKey(d.id))) {
+      return (pending: true, bytes: null);
+    }
+    var bytes = used;
+    for (final cache in caches) {
+      final size = _sizes[cache.id];
+      if (size == null) return (pending: false, bytes: null);
+      bytes -= size;
+    }
+    return (pending: false, bytes: bytes < 0 ? 0 : bytes);
+  }
+
   /// The sum of what could be read; one unreadable category leaves the others.
-  String _total(AppLocalizations l, List<StoredData> all) {
+  /// A readable [database] already holds [inDatabase].
+  String _total(
+    AppLocalizations l, {
+    required StoredData database,
+    required List<StoredData> inDatabase,
+    required List<StoredData> files,
+  }) {
+    final all = [database, ...inDatabase, ...files];
     if (all.any((d) => !_sizes.containsKey(d.id))) {
       return l.settingsDataMeasuring;
     }
-    final known = [for (final d in all) ?_sizes[d.id]];
+    final counted = _sizes[database.id] == null ? all : [database, ...files];
+    final known = [for (final d in counted) ?_sizes[d.id]];
     return known.isEmpty
         ? l.settingsDataUnknown
         : formatBytes(known.fold(0, (sum, b) => sum + b), l.localeName);
@@ -73,7 +104,8 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     final translations = ref.watch(translationStorageProvider);
     final readings = ref.watch(readingCacheProvider);
     final logs = ref.watch(pluginLogStorageProvider);
-    final library = ref.watch(libraryDataProvider);
+    final database = ref.watch(databaseUsageProvider);
+    final inDatabase = [lyrics, translations, readings];
     return SettingsScaffold(
       title: l.settingsRootData,
       parentPath: SettingsPaths.root,
@@ -102,6 +134,8 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               clearLabel: l.settingsDataLyricsClear,
               confirmTitle: l.settingsDataLyricsTitle,
               confirmMessage: l.settingsDataLyricsMessage,
+              // Its rows also hold transliterations.
+              alsoChanges: [readings, database],
             ),
             _cache(
               translations,
@@ -111,6 +145,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               clearLabel: l.settingsDataTranslationsClear,
               confirmTitle: l.settingsDataTranslationsTitle,
               confirmMessage: l.settingsDataTranslationsMessage,
+              alsoChanges: [database],
             ),
             _cache(
               readings,
@@ -120,6 +155,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               clearLabel: l.lyricsReadingClear,
               confirmTitle: l.lyricsReadingClearTitle,
               confirmMessage: l.settingsDataReadingsMessage,
+              alsoChanges: [database],
             ),
             _cache(
               logs,
@@ -138,12 +174,13 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
           hintTooltip: l.settingsSectionHintTooltip(l.settingsDataYoursSection),
           children: [
             StoredDataRow.readOnly(
-              data: library,
+              data: database,
               leading: KIcons.dataStorage,
               title: l.settingsDataLibrary,
               description: l.settingsDataLibraryDesc,
-              revision: _revision,
-              onMeasured: (bytes) => _measured(library, bytes),
+              shown: (used) => _withoutCaches(used, inDatabase),
+              revision: _revisions[database.id] ?? 0,
+              onMeasured: (bytes) => _measured(database, bytes),
             ),
             SetupRowFrame(
               title: Text(l.settingsDataTotal),
@@ -152,14 +189,12 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               subtitle: Text(l.settingsDataEstimate),
               sharedTrailing: true,
               trailing: Text(
-                _total(l, [
-                  waveforms,
-                  lyrics,
-                  translations,
-                  readings,
-                  logs,
-                  library,
-                ]),
+                _total(
+                  l,
+                  database: database,
+                  inDatabase: inDatabase,
+                  files: [waveforms, logs],
+                ),
               ),
             ),
           ],
