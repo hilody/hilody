@@ -8,6 +8,7 @@ import '../../domain/skills/ai_skill.dart';
 import '../../domain/skills/skill_md_codec.dart';
 import '../../domain/skills/skill_validation.dart';
 import '../../state/ai_skill_providers.dart';
+import '../../state/chat_view/composer_draft.dart';
 
 final _slash = RegExp(r'^/(\S*)$');
 
@@ -19,6 +20,32 @@ String? slashQuery(TextEditingValue value) {
   final selection = value.selection;
   if (!selection.isValid || !selection.isCollapsed) return null;
   return _slash.firstMatch(value.text.substring(0, selection.baseOffset))?[1];
+}
+
+/// The words that stand for [skill] at the start of the field.
+String? skillToken(AiSkill? skill) => skill == null ? null : '/${skill.name}';
+
+/// The skill whose "/name" leads [text]: [prefer] while it does (two skills
+/// may share a name, and one name may begin another), else the longest name
+/// that does, of the skills that can be chosen: shown in "/" and not [broken].
+AiSkill? skillAtStart(
+  String text,
+  List<AiSkill> skills, {
+  required Set<String> broken,
+  AiSkill? prefer,
+}) {
+  bool leads(AiSkill s) => skillHeadLength(text, skillToken(s)) > 0;
+  if (prefer != null && leads(prefer)) return prefer;
+  AiSkill? found;
+  for (final s in skills) {
+    if (s.name.length > (found?.name.length ?? -1) &&
+        leads(s) &&
+        s.showInSlash &&
+        !broken.contains(s.id)) {
+      found = s;
+    }
+  }
+  return found;
 }
 
 /// A skill that uses a variable the app cannot fill ("Biến lỗi").

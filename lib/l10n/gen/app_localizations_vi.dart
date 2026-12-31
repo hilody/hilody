@@ -12478,7 +12478,47 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatComposerLabel => 'Tin nhắn';
 
   @override
-  String get aiChatComposerHint => 'Hỏi về nhạc của bạn… (/ để chọn skill)';
+  String get aiChatComposerHint => 'Hỏi về nhạc của bạn… (@ bài, / skill)';
+
+  @override
+  String get aiChatMentionListLabel => 'Chọn ngữ cảnh';
+
+  @override
+  String get aiChatMentionListTitle => 'Ngữ cảnh';
+
+  @override
+  String aiChatMentionListTitleQuery(String query) {
+    return 'Ngữ cảnh · “@$query”';
+  }
+
+  @override
+  String get aiChatMentionEmpty =>
+      'Phát một bài, mở một album hoặc chọn vài bài để đưa vào đây.';
+
+  @override
+  String aiChatMentionNowPlaying(String title) {
+    return 'Bài đang phát · $title';
+  }
+
+  @override
+  String aiChatMentionSelected(int count) {
+    return '$count bài đã chọn';
+  }
+
+  @override
+  String get aiChatMentionAlbum => 'Album đang mở';
+
+  @override
+  String get aiChatMentionArtist => 'Nghệ sĩ đang mở';
+
+  @override
+  String get aiChatMentionGenre => 'Thể loại đang mở';
+
+  @override
+  String get aiChatMentionLanguage => 'Ngôn ngữ đang mở';
+
+  @override
+  String get aiChatMentionPlaylist => 'Playlist đang mở';
 
   @override
   String get aiChatComposerHintLocked => 'Chọn plugin để tiếp tục…';
@@ -12694,14 +12734,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String aiChatChipPlaylist(String label) {
     return 'Playlist: $label';
   }
-
-  @override
-  String aiChatChipRemove(String label) {
-    return 'Bỏ thẻ $label';
-  }
-
-  @override
-  String get aiChatChipStruckHint => 'Công cụ của thẻ này đang tắt';
 
   @override
   String get aiChatGroupNowPlaying => 'Bài đang phát';
@@ -13737,14 +13769,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String aiChatSkillNoMatch(String query) {
     return 'Không có skill khớp “/$query”.';
   }
-
-  @override
-  String aiChatSkillRemove(String name) {
-    return 'Bỏ skill $name';
-  }
-
-  @override
-  String get aiChatSkillStruckHint => 'Skill này chưa gửi được';
 
   @override
   String aiChatSkillUsed(String name) {
