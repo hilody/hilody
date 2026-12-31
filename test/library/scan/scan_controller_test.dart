@@ -94,6 +94,8 @@ void main() {
   test('re-extracting lost covers is announced while it runs', () async {
     missGate = Completer<void>();
     misses.add('ab/${'0' * 32}');
+    // The stream delivers later: the debounce timer does not exist before that.
+    await timers.settle();
     await timers.advance(const Duration(seconds: 2));
     expect(controller.extractingCovers.value, isTrue);
     missGate!.complete();
