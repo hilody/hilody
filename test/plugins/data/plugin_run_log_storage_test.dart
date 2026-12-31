@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/data/logs/plugin_run_log.dart';
+import 'package:hilody/src/plugins/domain/logs/run_log_event.dart';
 
 void main() {
   late Directory root;
@@ -29,6 +30,24 @@ void main() {
     expect(await log.sizeBytes(), 0);
     expect(File('${root.path}/plugin-logs/notes.txt').existsSync(), isTrue);
     expect(File('${root.path}/beside.jsonl').existsSync(), isTrue);
+  });
+
+  test('clear also drops writes still waiting', () async {
+    for (var i = 0; i < 20; i++) {
+      log.append(
+        RunLogEvent(
+          time: DateTime.utc(2026),
+          installId: id,
+          pluginName: 'Plugin',
+          version: '1',
+          script: 'search',
+          kind: runLogKindOk,
+        ),
+      );
+    }
+    await log.clear();
+    await log.whenIdle();
+    expect(log.fileOf(id)!.existsSync(), isFalse);
   });
 
   /// Sets the mode of the log folder for this test only.

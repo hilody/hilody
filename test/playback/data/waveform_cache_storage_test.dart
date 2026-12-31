@@ -36,6 +36,16 @@ void main() {
     expect(File('${root.path}/beside.kwf').existsSync(), isTrue);
   });
 
+  test('clear reports a file it cannot delete, without its path', () async {
+    write('${dir.path}/a.kwf', 10);
+    Process.runSync('chmod', ['555', dir.path]);
+    addTearDown(() => Process.runSync('chmod', ['755', dir.path]));
+    await expectLater(
+      cache.clear(),
+      throwsA(isA<FileSystemException>().having((e) => e.path, 'path', isNull)),
+    );
+  });
+
   test('a link is neither counted nor followed', () async {
     write('${root.path}/music/song.kwf', 100);
     write('${dir.path}/a.kwf', 10);

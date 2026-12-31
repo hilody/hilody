@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
 import 'package:hilody/src/library/domain/library_tabs.dart';
 import 'package:hilody/src/library/state/library_tabs_providers.dart';
@@ -23,6 +24,8 @@ class _Data implements StoredData {
   Completer<void>? gate;
   void Function()? onClear;
   int measured = 0;
+  bool failClear = false;
+  Completer<void>? clearGate;
 
   @override
   Future<int> sizeBytes() async {
@@ -34,6 +37,8 @@ class _Data implements StoredData {
 
   @override
   Future<void> clear() async {
+    await clearGate?.future;
+    if (failClear) throw StateError('clear failed');
     bytes = 0;
     onClear?.call();
   }
@@ -201,6 +206,43 @@ void main() {
       tester,
     ) async {
       await _open(tester, _All(), width: 360, scale: 2, locale: Locale(locale));
+      expect(tester.takeException(), isNull);
+    });
+
+    // The longest lines of a row are the ones a finished page never shows.
+    testWidgets('every row state fits at 200 % text in $locale', (
+      tester,
+    ) async {
+      final l = lookupAppLocalizations(Locale(locale));
+      final all = _All()
+        ..waveforms.gate = Completer<void>()
+        ..logs.failSize = true
+        ..lyrics.failClear = true
+        ..translations.clearGate = Completer<void>();
+      await _open(
+        tester,
+        all,
+        width: 360,
+        scale: 2,
+        locale: Locale(locale),
+        offlineTab: true,
+      );
+      for (final trash in [
+        l.settingsDataLyricsClear,
+        l.settingsDataTranslationsClear,
+      ]) {
+        await tester.ensureVisible(_trash(trash));
+        await tester.pump();
+        await tester.tap(_trash(trash));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l.settingsDataClear));
+        // The spinner of the clear that is held back never stops.
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.text(l.settingsDataError), findsOneWidget);
+      expect(find.text(l.settingsDataClearing), findsOneWidget);
+      expect(find.textContaining(l.settingsDataMeasuring), findsWidgets);
+      expect(find.textContaining(l.settingsDataUnknown), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
