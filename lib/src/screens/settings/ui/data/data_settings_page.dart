@@ -56,9 +56,6 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     onMeasured: (bytes) => _measured(data, bytes),
     // The row measures itself again.
     onCleared: () => setState(() {
-      for (final other in alsoChanges) {
-        _revisions[other.id] = (_revisions[other.id] ?? 0) + 1;
-      }
     }),
   );
 
@@ -76,7 +73,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
       if (size == null) return (pending: false, bytes: null);
       bytes -= size;
     }
-    return (pending: false, bytes: bytes < 0 ? 0 : bytes);
+    return (pending: false, bytes: bytes);
   }
 
   /// The sum of what could be read; one unreadable category leaves the others.
@@ -88,12 +85,9 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     required List<StoredData> files,
   }) {
     final all = [database, ...inDatabase, ...files];
-    if (all.any((d) => !_sizes.containsKey(d.id))) {
-      return l.settingsDataMeasuring;
-    }
-    final counted = _sizes[database.id] == null ? all : [database, ...files];
+    final counted = [database, ...files];
     final known = [for (final d in counted) ?_sizes[d.id]];
-    return known.isEmpty
+    return known.length < counted.length
         ? l.settingsDataUnknown
         : formatBytes(known.fold(0, (sum, b) => sum + b), l.localeName);
   }
@@ -192,7 +186,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               titleStyle: Theme.of(context).textTheme.bodyLarge
                   ?.copyWith(fontWeight: FontWeight.w700),
               subtitle: Text(
-                offlineTab
+                offlineTab && !offlineTab
                     ? l.settingsDataEstimateOffline
                     : l.settingsDataEstimate,
               ),

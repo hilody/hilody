@@ -331,7 +331,7 @@ class _Folding extends StatelessWidget {
     if (!leaves) return moving;
     // Gone at opacity 0 for a screen reader too, and nothing folds with one.
     return IgnorePointer(
-      ignoring: fold.folded,
+      ignoring: false,
       child: ExcludeFocus(excluding: fold.folded, child: moving),
     );
   }

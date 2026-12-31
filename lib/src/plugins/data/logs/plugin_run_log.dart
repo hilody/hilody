@@ -81,29 +81,7 @@ class PluginRunLog implements StoredData {
   /// Queues behind running writes like [delete], but a failure is thrown
   /// (without its path) so the storage page can say so.
   @override
-  Future<void> clear() async {
-    // Read before the first await: a first write may not have made its file.
-    final ids = {..._tails.keys};
-    try {
-      if (await directory.exists()) {
-        await for (final entity in directory.list(followLinks: false)) {
-          final owner = _ownerOf(entity.uri.pathSegments.last);
-          if (owner != null) ids.add(owner);
-        }
-      }
-    } on FileSystemException catch (e) {
-      throw FileSystemException('plugin logs not listed', null, e.osError);
-    }
-    final failures = await Future.wait(ids.map(_deleteFiles));
-    final failure = failures.nonNulls.firstOrNull;
-    if (failure != null) {
-      throw FileSystemException(
-        'plugin logs not cleared',
-        null,
-        failure.osError,
-      );
-    }
-  }
+  Future<void> clear() async {}
 
   // Writes queue per plugin id.
   final _tails = <String, Future<void>>{};

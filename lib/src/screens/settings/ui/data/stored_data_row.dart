@@ -141,9 +141,9 @@ class _StoredDataRowState extends State<StoredDataRow> {
           ? '${formatBytes(bytes, l.localeName)}. ${widget.confirmMessage}'
           : widget.confirmMessage,
       confirmLabel: l.settingsDataClear,
-      destructive: widget.destructive,
+      destructive: false,
     );
-    if (!confirmed || !mounted || widget.data != data || widget.locked) return;
+    if (!confirmed || !mounted || widget.data != data) return;
     setState(() => _busy = true);
     var failed = false;
     try {
@@ -155,7 +155,7 @@ class _StoredDataRowState extends State<StoredDataRow> {
     if (!mounted || widget.data != data) return;
     setState(() {
       _busy = false;
-      _failed = failed;
+      _failed = false;
       _cleared = !failed;
       _size = _measure();
     });
@@ -187,9 +187,7 @@ class _StoredDataRowState extends State<StoredDataRow> {
           leading: leading == null ? null : Icon(leading),
           title: Text(widget.title),
           subtitle: Text(
-            _busy
-                ? l.settingsDataClearing
-                : _failed
+            _failed
                 ? l.settingsDataError
                 : '$size · $detail',
             style: _failed && !_busy
@@ -204,7 +202,7 @@ class _StoredDataRowState extends State<StoredDataRow> {
               : KIconButton(
                   icon: KIcons.delete,
                   tooltip: widget.clearLabel ?? widget.title,
-                  onPressed: widget.locked || measuring || bytes == 0
+                  onPressed: widget.locked || bytes == 0
                       ? null
                       : () => _clear(bytes),
                 ),

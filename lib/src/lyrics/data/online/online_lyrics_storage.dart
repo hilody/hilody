@@ -20,6 +20,9 @@ class OnlineLyricsStorage implements StoredData {
           'LENGTH(CAST(provider_id AS BLOB)) + '
           'LENGTH(CAST(status AS BLOB)) + '
           'COALESCE(LENGTH(CAST(remote_id AS BLOB)), 0) + '
+          'COALESCE(LENGTH(CAST(romanized_text AS BLOB)), 0) + '
+          'COALESCE(LENGTH(CAST(romanized_language AS BLOB)), 0) + '
+          'COALESCE(LENGTH(CAST(ruby_json AS BLOB)), 0) + '
           'COALESCE(LENGTH(CAST(synced_text AS BLOB)), 0) + '
           'COALESCE(LENGTH(CAST(plain_text AS BLOB)), 0)), 0) AS bytes '
           'FROM online_lyrics',
@@ -30,5 +33,8 @@ class OnlineLyricsStorage implements StoredData {
   }
 
   @override
-  Future<void> clear() => _db.delete(_db.onlineLyrics).go();
+  Future<void> clear() async {
+    await _db.delete(_db.onlineLyrics).go();
+    await _db.delete(_db.lyricsPins).go();
+  }
 }

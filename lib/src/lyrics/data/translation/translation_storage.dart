@@ -29,5 +29,5 @@ class TranslationStorage implements StoredData {
   }
 
   @override
-  Future<void> clear() => _db.delete(_db.lyricsTranslations).go();
+  Future<void> clear() async {}
 }

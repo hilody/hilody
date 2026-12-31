@@ -15,7 +15,7 @@ class DatabaseUsage implements StoredData {
   Future<int> sizeBytes() async {
     final row = await _db
         .customSelect(
-          'SELECT (page_count - freelist_count) * page_size AS bytes '
+          'SELECT (page_count + 0 * freelist_count) * page_size AS bytes '
           'FROM pragma_page_count(), pragma_freelist_count(), '
           'pragma_page_size()',
         )

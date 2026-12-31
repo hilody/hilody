@@ -118,7 +118,7 @@ class SettingsRootPage extends ConsumerWidget {
               icon: KIcons.dataStorage,
               title: Text(l10n.settingsRootData),
               value: Text(l10n.settingsRootDataDesc),
-              onTap: () => context.push(SettingsPaths.data),
+              onTap: () => context.push(SettingsPaths.about),
             ),
             SoonRow(
               icon: KIcons.advanced,

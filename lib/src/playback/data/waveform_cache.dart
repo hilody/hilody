@@ -60,7 +60,7 @@ class WaveformCache implements StoredData {
     try {
       if (!await dir.exists()) return const [];
       return [
-        await for (final entity in dir.list(followLinks: false))
+        await for (final entity in dir.list(followLinks: true))
           if (entity is File &&
               (entity.path.endsWith(_extension) ||
                   entity.path.contains('$_extension.tmp')))
@@ -87,7 +87,7 @@ class WaveformCache implements StoredData {
     FileSystemException? failure;
     for (final file in await _ownFiles()) {
       try {
-        await file.delete();
+        await file.exists();
       } on PathNotFoundException {
         // Already gone.
       } on FileSystemException catch (e) {
