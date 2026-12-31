@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
@@ -13,6 +14,7 @@ import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
 import 'package:hilody/src/ai/ui/composer/composer_text_controller.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KEscClaim, KSuggestionList;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/hilody_ui_finders.dart' show byEnabledState;
@@ -223,6 +225,153 @@ void main() {
       await t.pumpAndSettle();
       expect(s.controller.text, isEmpty);
       expect(find.text('“Now playing” is off'), findsNothing);
+    });
+  });
+
+  group('the @ list', () {
+    const playing = ChipPart(kind: ChipKind.nowPlaying, label: 'Shape of You');
+
+    Future<ComposerSetup> pump(
+      WidgetTester t, {
+      List<ChipPart> offers = const [playing, _picked, _divide],
+    }) async {
+      final s = await pumpComposer(t);
+      _chips(s).setSuggestions(offers);
+      await t.pump();
+      await t.tap(find.byType(TextField));
+      await t.pump();
+      return s;
+    }
+
+    Finder list() => find.byType(KSuggestionList<ChipPart>);
+
+    Future<void> type(WidgetTester t, String text) async {
+      await typeInComposer(t, text);
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('offers each thing under its name; a tap writes it', (t) async {
+      final s = await pump(t);
+      await type(t, 'compare @');
+      for (final line in [
+        '@nowplaying',
+        'Now playing · Shape of You',
+        '@selected',
+        '1 song selected',
+        '@Divide',
+        'Open album',
+      ]) {
+        expect(find.text(line), findsOneWidget, reason: line);
+      }
+      await t.tap(find.text('@Divide'));
+      await t.pumpAndSettle();
+      expect(s.controller.text, 'compare @Divide ');
+      expect(s.controller.selection.baseOffset, 16);
+      expect(list(), findsNothing);
+      await _send(t);
+      expect(s.session.mentions, {'@Divide': _divide});
+    });
+
+    testWidgets('filters by name and line, also as a Telex keyboard spells it; '
+        'no match closes and Enter sends', (t) async {
+      final s = await pump(t);
+      for (final query in ['@now', '@nơ', '@shape']) {
+        await type(t, query);
+        expect(find.text('@nowplaying'), findsOneWidget, reason: query);
+        expect(find.text('@Divide'), findsNothing, reason: query);
+      }
+      await type(t, '@zz');
+      expect(list(), findsNothing);
+      await pressEnter(t);
+      expect(s.sends, ['send @zz']);
+    });
+
+    testWidgets('stays shut inside a word and at the end of a mention', (
+      t,
+    ) async {
+      final s = await pump(t);
+      _chips(s).attach(_divide);
+      for (final text in ['x@now', 'see @Divide']) {
+        await type(t, text);
+        expect(list(), findsNothing, reason: text);
+      }
+    });
+
+    testWidgets('stays shut while the model answers', (t) async {
+      final s = await pump(t);
+      s.session.setTurn(TurnState.streaming);
+      await t.pump();
+      await type(t, '@');
+      expect(list(), findsNothing);
+    });
+
+    testWidgets('a choice made while composing replaces the word once', (
+      t,
+    ) async {
+      final s = await pump(t);
+      s.controller.value = const TextEditingValue(
+        text: '@Div',
+        selection: TextSelection.collapsed(offset: 4),
+        composing: TextRange(start: 1, end: 4),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('@Divide'));
+      await t.pumpAndSettle();
+      expect(s.controller.text, '@Divide ');
+      expect(s.controller.value.composing, TextRange.empty);
+    });
+
+    testWidgets('desktop: arrows move, Enter chooses and sends nothing', (
+      t,
+    ) async {
+      final s = await pump(t);
+      await type(t, '@');
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pump();
+      await pressEnter(t);
+      expect(s.controller.text, '@selected ');
+      expect(s.sends, isEmpty);
+    });
+
+    testWidgets('a second thing of the same name is listed apart', (t) async {
+      final s = await pump(
+        t,
+        offers: const [
+          ChipPart(kind: ChipKind.album, ref: '2', label: 'Divide'),
+        ],
+      );
+      _chips(s).attach(_divide);
+      await type(t, '@');
+      expect(find.text('@Divide (2)'), findsOneWidget);
+    });
+
+    testWidgets('with nothing to offer it says how, and Esc closes only the '
+        'list', (t) async {
+      final s = await pump(t, offers: const []);
+      var back = 0;
+      bool goBack(KeyEvent event) {
+        if (event is KeyDownEvent) KEscClaim.later(event, () => back++);
+        return false;
+      }
+
+      HardwareKeyboard.instance.addHandler(goBack);
+      addTearDown(() => HardwareKeyboard.instance.removeHandler(goBack));
+      await type(t, '@');
+      expect(
+        find.text(
+          'Play a song, open an album or select a few songs to bring them in '
+          'here.',
+        ),
+        findsOneWidget,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(list(), findsNothing);
+      expect(back, 0);
+      expect(s.controller.text, '@');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(back, 1);
     });
   });
 }

@@ -13193,8 +13193,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatComposerLabel => 'Message';
 
   @override
-  String get aiChatComposerHint =>
-      'Ask about your music… (/ to choose a skill)';
+  String get aiChatComposerHint => 'Ask about your music… (@ song, / skill)';
+
+  @override
+  String get aiChatMentionListLabel => 'Choose context';
+
+  @override
+  String get aiChatMentionListTitle => 'Context';
+
+  @override
+  String aiChatMentionListTitleQuery(String query) {
+    return 'Context · “@$query”';
+  }
+
+  @override
+  String get aiChatMentionEmpty =>
+      'Play a song, open an album or select a few songs to bring them in here.';
+
+  @override
+  String aiChatMentionNowPlaying(String title) {
+    return 'Now playing · $title';
+  }
+
+  @override
+  String aiChatMentionSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs selected',
+      one: '$count song selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiChatMentionAlbum => 'Open album';
+
+  @override
+  String get aiChatMentionArtist => 'Open artist';
+
+  @override
+  String get aiChatMentionGenre => 'Open genre';
+
+  @override
+  String get aiChatMentionLanguage => 'Open language';
+
+  @override
+  String get aiChatMentionPlaylist => 'Open playlist';
 
   @override
   String get aiChatComposerHintLocked => 'Choose a plugin to continue…';

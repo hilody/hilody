@@ -499,7 +499,7 @@ void main() {
   testWidgets('the hint names "/" on one line', (t) async {
     await _pump(t, size: _phone);
     final field = t.widget<TextField>(find.byType(TextField));
-    expect(field.decoration!.hintText, contains('/ to choose a skill'));
+    expect(field.decoration!.hintText, contains('/ skill'));
     expect(field.decoration!.hintMaxLines, 1);
   });
 

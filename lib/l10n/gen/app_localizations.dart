@@ -18289,8 +18289,74 @@ abstract class AppLocalizations {
   /// Placeholder of the message field.
   ///
   /// In en, this message translates to:
-  /// **'Ask about your music… (/ to choose a skill)'**
+  /// **'Ask about your music… (@ song, / skill)'**
   String get aiChatComposerHint;
+
+  /// Spoken name of the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose context'**
+  String get aiChatMentionListLabel;
+
+  /// Title of the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Context'**
+  String get aiChatMentionListTitle;
+
+  /// Title of the "@" list while it filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Context · “@{query}”'**
+  String aiChatMentionListTitleQuery(String query);
+
+  /// The "@" list with nothing to offer.
+  ///
+  /// In en, this message translates to:
+  /// **'Play a song, open an album or select a few songs to bring them in here.'**
+  String get aiChatMentionEmpty;
+
+  /// Second line of a row of the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Now playing · {title}'**
+  String aiChatMentionNowPlaying(String title);
+
+  /// Second line of the selected songs in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} song selected} other{{count} songs selected}}'**
+  String aiChatMentionSelected(int count);
+
+  /// Second line of the open page in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Open album'**
+  String get aiChatMentionAlbum;
+
+  /// Second line of the open page in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Open artist'**
+  String get aiChatMentionArtist;
+
+  /// Second line of the open page in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Open genre'**
+  String get aiChatMentionGenre;
+
+  /// Second line of the open page in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Open language'**
+  String get aiChatMentionLanguage;
+
+  /// Second line of the open page in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Open playlist'**
+  String get aiChatMentionPlaylist;
 
   /// Placeholder of the message field while the chat's plugin is gone.
   ///
