@@ -704,8 +704,8 @@ void main() {
       await openPlaylists(tester);
       await tester.longPress(find.text('Late Night Drive'));
       await tester.pumpAndSettle();
-      // The card, the header, and the names "go to" and "copy" repeat.
-      expect(find.text('Late Night Drive'), findsNWidgets(4));
+      // The card, the header and "go to" repeat it; "copy" is in Advanced.
+      expect(find.text('Late Night Drive'), findsNWidgets(3));
       expect(find.text('Playlist · Subsonic'), findsOneWidget);
     },
   );
@@ -3147,10 +3147,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('The Weeknd – After Hours'), findsOneWidget);
       expect(find.textContaining('Link'), findsNothing);
-      await tester.tapAt(const Offset(2, 2));
-      await tester.pumpAndSettle();
-      await tester.tapAt(const Offset(2, 2));
-      await tester.pumpAndSettle();
+      // Copy, Advanced and the menu itself close one by one.
+      for (var layer = 0; layer < 3; layer++) {
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(BottomSheet), findsNothing);
       await tester.longPress(find.text('After Hours'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Đi tới'));

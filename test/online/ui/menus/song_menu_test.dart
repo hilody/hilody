@@ -370,7 +370,7 @@ void main() {
       await _openMore(tester);
       await tester.tap(_heart);
       await settleMenu(tester);
-      expect(find.text(_en.onlineFavoriteAdded), findsOneWidget);
+      expect(find.text(_en.onlineFavoriteAdded).hitTestable(), findsOneWidget);
       // Still open after toggling ♥ on an already-in-library song.
       expect(find.text(_en.libraryMenuBarNext), findsOneWidget);
 
