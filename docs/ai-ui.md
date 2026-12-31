@@ -52,8 +52,8 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
   `/chat` leaves the router's stack, whoever asked (⌄, a pull on a header,
   Back, "Go to", a link, the pill, `go`), the chat waits in the shell's round
   button, as long as there is something to come back to: a message, a draft that
-  is not blank, an attached chip or a running turn. The conversation, draft,
-  chips and history view are kept (not the history view where the chat leaves
+  holds words of the user's (the skill's "/name" alone does not count) or a
+  running turn. The conversation, draft, mention names and history view are kept (not the history view where the chat leaves
   through `leaveRootPages` or `popRootUntil`: the first Back closes it there).
   It is taken once the page is gone. Nothing
   waits there after:
@@ -147,11 +147,11 @@ so swaps are seamless:
     taken by the message box and opens the model picker directly, as the
     card's button does.
   - **Sending prerequisites:** requires a ready plugin (key/model/required
-    config) and no struck chip (`NoticeStruckChip`, attached chip whose tool
-    group is off). A model without tools has no card: the model picker shows
-    the tag.
+    config), words of the user's in the field (`composerBlankProvider`) and no
+    mention whose tool group is off (`NoticeStruckChip`). A model without
+    tools has no card: the model picker shows the tag.
   - **Notice card (`chat_notice_card.dart`):** the one card for every reason
-    (`ComposerNotice`: readiness, then a struck chip, then a refused send). It
+    (`ComposerNotice`: readiness, then a struck mention, then a refused send). It
     floats over the end of the chat, right above the composer:
     `ChatSurface` lays it out as a third slot without taking height from the
     body, and hands the body the card's height as `MediaQuery` bottom padding
@@ -161,8 +161,8 @@ so swaps are seamless:
     A × only on a refused send, and a sideways swipe on such a card does the
     same (`KSwipeActions.remove`: a quarter of the width or a fling). "Send again" and the short version ask the
     composer through `composerSendRequestProvider`. The prompt chips hide while
-    a card shows. A skill's card reads the same as the field's: the struck
-    skill chip says which, and its × takes the skill off.
+    a card shows. A skill's card reads the same as the field's: the
+    "/name" painted as a warning says which, and deleting it takes the skill off.
   - **IME & keyboard:** `isComposing(value)` checks valid non-collapsed
     composing range. While composing, Enter and `{{` belong to the IME (never
     submitting or opening the variable autocomplete list) and
@@ -174,25 +174,52 @@ so swaps are seamless:
     `ChatSurface` puts around its body and composer. It takes no focus; a tap
     outside closes it and still lands; Esc closes only the list (`KEscClaim`).
     Desktop tints the first row, mobile none until an arrow key.
-  - **Skills in the composer (`skill_slash.dart`, `skill_chip.dart`):** a "/"
-    at the start of the field opens the list while the caret is at the end of
-    that "/word", whatever follows it (`slashQuery`); unlike `{{` the composing
-    text counts, and a field that starts with `/` never opens `{{`. With a
-    draft after it the "/word" is painted like a variable, and choosing removes
-    only that part, leaving the caret at the start. The list has the user's and
-    the installed repository skills (`chatSkillsProvider`) that are switched on
-    (`showInSlash`), by name or name slug, then description; a repository skill
-    whose name another has leads its second line with the author
-    (`skillAuthorLines`); a skill with a bad variable is dimmed
-    (`brokenSkillIdsProvider`, once per catalogue). Desktop chooses with
-    Enter / Tab, the phone by tap; while the list has rows Enter never sends,
-    nor does a held Enter. The marked row is kept by skill id. Under the rows
-    are "find in the store" and "manage skills". The list is closed while a
-    turn runs; the chip's × is not locked. A skill switched off has no chip and
-    does not go with a message, like a deleted one (`activeSkill`). Chip and
-    card read `composerSkillProvider` (an `AsyncValue`: loading and error are
-    not "no skill"), which never holds another chat's skill. While it loads,
-    Send, Enter and the prompt chips do nothing.
+  - **Mentions and the "@" list (`mention_list.dart`,
+    `whole_mention_delete.dart`):** "@" at the start of the field or after a
+    space, bracket or quote lists what is offered (the playing song, the open
+    page, the selected songs), filtered by name or second line; no match closes
+    it, and a bare "@" with nothing to offer says how to get something. It stays
+    shut inside or right after a mention and while a turn runs. Choosing writes
+    the name and a space. A backspace at the end of a mention, or of the
+    skill's "/name", deletes all of it. Both are painted alike, and as a
+    warning when they cannot be sent. See [ai.md](ai.md) for what is sent.
+  - **Skills in the composer (`skill_slash.dart`):** the chosen skill is the
+    "/name" the field starts with, followed by a space or nothing
+    (`skillHeadLength`); `composerSkillTokenProvider` holds the one the draft
+    was given, so it can be taken back after the chat left the screen.
+    - The choice writes the text: opening a chat, a rename, a skill deleted or
+      switched off rewrites or removes the leading "/name" and keeps the rest
+      (`ComposerDraft.seatSkill`). While the skill is loading or cannot be read
+      the text is left alone.
+    - An edit chooses: deleting the name takes the skill off; undo, a paste or
+      typing a whole name chooses it again, without writing it twice
+      (`skillAtStart`: the chosen one while it still leads, else the longest
+      name). The field is followed only once it shows the open chat's skill, so
+      a key right after a switch changes nothing.
+    - The words without the name are what is sent, titled and checked for
+      mentions; a saved prompt goes between the name and the words. After a
+      send the field keeps the "/name " and counts as empty.
+    - A "/" at the start of the field opens the list while the caret is at the
+      end of that "/word", whatever follows it (`slashQuery`), but not inside
+      or right behind the chosen "/name", where Enter sends; unlike `{{` the
+      composing text counts, and while a "/word" is at the caret there is no
+      "@" or `{{` list. With a draft after it the "/word" is painted like a
+      variable. Choosing replaces the "/word" (and another skill's name right
+      after it) with the skill's, the caret behind it. The list has the user's
+      and the installed repository skills (`chatSkillsProvider`) that are
+      switched on (`showInSlash`), by name or name slug, then description; a
+      repository skill whose name another has leads its second line with the
+      author (`skillAuthorLines`); a skill with a bad variable is dimmed
+      (`brokenSkillIdsProvider`, once per catalogue). Desktop chooses with
+      Enter / Tab, the phone by tap; while the list has rows Enter never sends,
+      nor does a held Enter. The marked row is kept by skill id. Under the rows
+      are "find in the store" and "manage skills". The list is closed while a
+      turn runs; deleting the name is not locked.
+    - A skill switched off does not go with a message, like a deleted one
+      (`activeSkill`). Field and card read `composerSkillProvider` (an
+      `AsyncValue`: loading and error are not "no skill"), which never holds
+      another chat's skill. While it loads, Send, Enter and the prompt chips do
+      nothing.
   - **Skill cards:** a refused send that the skill caused (missing variable,
     too long a value, the whole block over the model's window) leaves a notice
     carrying conversation and skill (`SkillOwner`). It goes with that skill,
@@ -204,15 +231,15 @@ so swaps are seamless:
     variable does not mark the field.
   - **Folding (`composer_fold.dart`, phone shell only):** `composerFolded`
     makes the box one line (the field and Send / Stop) when the field has no
-    focus and no text, there is no attached chip or skill and no sheet or picker
-    opened from the box. Chips, the button row and the small prompt chips are
-    gone while folded; a suggestion or a notice card does not keep it open. The field keeps one place in the tree (keys on what
-    comes and goes), so both forms are the same `TextField` state. Only a
-    change of form animates (`FoldSize` inside the background and around the
-    prompt chips, `KMotion.press`, bottom edge still, off with animations
-    disabled).
+    focus and no words of the user's (the skill's "/name" alone is none) and no
+    sheet or picker is opened from the box. The button row and the small prompt
+    chips are gone while folded; a notice card does not keep it open. The field
+    keeps one place in the tree (keys on what comes and goes), so both forms
+    are the same `TextField` state. Only a change of form animates (`FoldSize`
+    inside the background and around the prompt chips, `KMotion.press`, bottom
+    edge still, off with animations disabled).
   - **Leaving the field (phone shell):** a tap or click outside the box (not a
-    drag, and on the lift so the tap still lands), or, with the field empty, a
+    drag, and on the lift so the tap still lands), or, with nothing written, a
     keyboard that closes (Android's Back; read from the `View`) or a successful
     send, or a drag of the messages (the list's own scroll listener, not
     `keyboardDismissBehavior`, whose switch rebuilds the scrollable at 0; with
@@ -222,20 +249,19 @@ so swaps are seamless:
     handle by opacity only, and it hangs over Send when the text ends above it;
     a hidden one lets the taps through.
   - **Short windows:** `ChatSurface` bounds the composer by the chat's height;
-    what is above the field and the field itself scroll, the buttons stay. The
-    chips get all the height the field leaves (`KYieldingHead`). Offered less
-    than the open box needs for one line of text at the current text size
-    (`KAreaBuilder`), the composer takes the folded one-line form on both
-    shells, with the field and Send / Stop live, no animation; the prompt chips
-    and the chips above the field step aside and return with the room. The
-    prompt chips also step aside when the box and their row do not both fit.
+    the field scrolls, the buttons stay. Offered less than the open box needs
+    for one line of text at the current text size (`KAreaBuilder`), the composer
+    takes the folded one-line form on both shells, with the field and Send /
+    Stop live, no animation; the prompt chips step aside and return with the
+    room. They also step aside when the box and their row do not both fit.
     After a refused send the keyboard closes when the notice card, laid out
     over it, is cut short (its scroll view has something left to scroll), in
     either form of the box; a card that fits, or a busy send, keeps it.
   - **Scroll on send:** a user message newer than the last row shown takes the
     message list to the end, following again (an older page adds nothing
     after that row).
-  - **On messages:** the bubble shows "/ name" before the context chips, the
+  - **On messages:** the bubble starts with the skill's "/name", painted like
+    a mention (copy leaves it out); only chips no word names show under it. The
     answer's footer "time · model · / name", wrapping onto more lines, the dot
     after a part; its time opens by tap or focus, not by hover. A turn that starts above the
     loaded window takes its name from `latestUserSkillProvider`.
@@ -274,9 +300,9 @@ so swaps are seamless:
 
 - **Entry seam (`lib/src/library/ui/menus/ask_ai_entry.dart`, `lib/src/shell/ui/ask_ai_entry_shell.dart`):**
   Wired in `lib/hilody.dart` (`askAiEntryOverride`). Menus and detail screens
-  call `AskAiEntry` to attach a context chip (`ChipPart`) and open the chat
-  surface (desktop right panel or mobile `/chat`) without `library/` importing
-  `ai/`.
+  call `AskAiEntry` with a `ChipPart`: its mention is written into the draft
+  and the chat surface opens (desktop right panel or mobile `/chat`), without
+  `library/` importing `ai/`.
 - **Page suggestions (`page_suggestions.dart`, `chat_suggestions_sync.dart`):**
   Supplies context-aware prompt suggestions matching the current library/detail
   screen.

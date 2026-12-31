@@ -330,7 +330,9 @@ mixed library; a tool with required arguments has to declare them there.
   and a backspace at the end of a name takes all of it
   (`whole_mention_delete.dart`, a formatter, so on-screen keyboards work too;
   an undo step of the same shape does the same). A name whose tool is off, or
-  that the last send got no data for, is painted as a warning.
+  that the last send got no data for, is painted as a warning. The chosen
+  skill is in the text too, as the leading "/name", which is not sent (see
+  [ai-ui.md](ai-ui.md)).
 - **Skill on the wire (`input/skill_wire.dart`):** only the latest user turn
   sends its `SkillPart` in full, before the turn's own parts:
   `<skill-{boundary} name="…">`, the content (text with `<data` and `<skill-`
@@ -363,9 +365,9 @@ mixed library; a tool with required arguments has to declare them there.
   fine without it, or parts over `partsJsonBytes`, gives `SendSkillTooLarge`
   and stores nothing.
 - **What shows is what is sent (`composer_skill.dart`):** `activeSkill` is the
-  one rule for the chip and the send; a skill switched off is none. After a failed read the chip is empty, so
-  the next send only reads again, shows the skill and fails ("could not send");
-  the one after it goes.
+  one rule for the field and the send; a skill switched off is none. After a
+  failed read the field has no "/name", so the next send only reads again,
+  writes the name and fails ("could not send"); the one after it goes.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
   names, and filled variables always travel as `DataPart` (never `TextPart`).
   `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks
