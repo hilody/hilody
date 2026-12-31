@@ -538,13 +538,10 @@ void main() {
 
       final liveFav =
           tester
-                  .widget<ValueListenableBuilder<bool>>(
-                    find.descendant(
-                      of: find.byType(KMenuActionBar),
-                      matching: find.byType(ValueListenableBuilder<bool>),
-                    ),
-                  )
-                  .valueListenable
+                  .widget<KMenuActionBar>(find.byType(KMenuActionBar))
+                  .actions
+                  .singleWhere((action) => action.on != null)
+                  .on
               as ValueNotifier<bool>;
 
       await tester.binding.handlePopRoute();
