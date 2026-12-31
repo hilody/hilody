@@ -231,7 +231,12 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
 
   Future<void> _send({bool shortVersion = false}) async {
     if (!ref.read(composerViewProvider).canSend) return;
-    final text = widget.controller.text;
+    // As typed, to clear; without the skill's "/name", to send.
+    final typed = widget.controller.text;
+    final text = restOf(
+      widget.controller.value,
+      ref.read(composerSkillTokenProvider),
+    ).text;
     if (text.trim().isEmpty) return;
     // Of the very string that is sent: each name is looked up in it again.
     final mentions = ref.read(chatAttachmentsProvider).mentionsIn(text);
@@ -259,7 +264,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     }
     // Clear only what was sent: typing meanwhile stays.
     if (result is SendSent) {
-      draft.clearIfSent(text);
+      draft.clearIfSent(typed);
       _leaveField();
     }
     // A blank of a prompt that was left in: point at it.

@@ -82,17 +82,22 @@ class PromptChips extends ConsumerWidget {
 }
 
 /// Tap on a prompt chip: sends it when the field is empty and it has no
-/// blank, else fills the field (see [applyPrompt]). A send that does not go
-/// through leaves the prompt in the field, so nothing is lost. True when it
-/// was sent.
+/// blank, else fills the field (see [applyPrompt]). The skill's "/name" is not
+/// part of either and stays in front. A send that does not go through leaves
+/// the prompt in the field, so nothing is lost. True when it was sent.
 Future<bool> usePrompt(WidgetRef ref, String body) async {
   final draft = ref.read(composerDraftProvider.notifier);
   final focus = ref.read(composerFocusRequestProvider.notifier);
   final session = ref.read(chatSessionProvider.notifier);
   final notice = ref.read(composerSendNoticeProvider.notifier);
-  switch (applyPrompt(body, ref.read(composerDraftProvider))) {
+  final current = ref.read(composerDraftProvider);
+  final token = ref.read(composerSkillTokenProvider);
+  final skill = skillHeadLength(current.text, token) > 0 ? token : null;
+  TextEditingValue inField(TextEditingValue value) =>
+      skill == null ? value : underSkill(value, skill);
+  switch (applyPrompt(body, restOf(current, skill))) {
     case PromptFill(:final value):
-      draft.set(value);
+      draft.set(inField(value));
       focus.request();
       return false;
     case PromptSendNow(:final text):
@@ -104,9 +109,11 @@ Future<bool> usePrompt(WidgetRef ref, String body) async {
         // Write the field first: a change of its text ends the send note, so
         // the note is recorded after it.
         draft.set(
-          TextEditingValue(
-            text: text,
-            selection: TextSelection.collapsed(offset: text.length),
+          inField(
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            ),
           ),
         );
         focus.request();
