@@ -9,6 +9,7 @@ import '../../../playback/ui/track_block.dart';
 import '../../../playback/ui/track_row_cover.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
+import '../menus/online_menu_actions.dart';
 import 'online_card_cover.dart';
 import 'online_card_lines.dart';
 import 'online_card_open.dart';
@@ -79,6 +80,10 @@ class OnlineCardRow extends ConsumerWidget {
       card: card,
       listKey: listKey,
       onPlay: play == null ? null : (_) => play(),
+      playNext: (container, root, runner) => OnlineMenuActions(
+        container,
+        listKey.installId,
+      ).queue(root, runner, [card], next: true),
       builder: (context, onTap, _) => _row(context, ref, onTap),
     );
   }

@@ -115,11 +115,14 @@ Future<void> walkSourcePage(
   expect(rig.runs('tab2'), before + 1);
   await snap('tab2-refreshed');
 
-  // Mobile only: a swipe goes to the next tab.
+  // Mobile only: a swipe goes to the next tab. It starts on the grid: a song
+  // row takes the drag for itself.
   if (shell.name == 'mobile') {
+    await tapTab(tester, 'Playlist');
+    expect(find.text('Không tải được “Podcast”.'), findsNothing);
     await tester.drag(find.byType(PageView), const Offset(-300, 0));
     await pumpFor(tester, 800);
-    expect(find.text('Playlist'), findsWidgets);
+    expect(find.text('Không tải được “Podcast”.'), findsOneWidget);
   }
   await tapTab(tester, _tab2);
   await pumpFor(tester, 800);
