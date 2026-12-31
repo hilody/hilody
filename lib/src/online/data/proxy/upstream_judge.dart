@@ -12,6 +12,13 @@ class UpstreamSite {
   String toString() => 'UpstreamSite';
 }
 
+/// Whether an answer with these headers may not be stored.
+bool forbidsStoring(List<(String, String)> headers) => headers.any(
+  (h) =>
+      h.$1 == 'cache-control' &&
+      h.$2.split(',').any((d) => d.trim().toLowerCase() == 'no-store'),
+);
+
 /// Whether going from [from] to [to] leaves `https` for plain `http`. A
 /// redirect or a playlist may not do that: it would let a server on the
 /// internet steer the app into the home network.

@@ -122,6 +122,7 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
   required DateTime Function() clock,
   required CancelToken cancel,
   required Duration Function() left,
+  void Function()? onNoStore,
 }) async {
   final site = view.site;
   RemoteFailure refused(HlsRefusalKind kind) => failureOfHlsRefusal(kind, site);
@@ -145,6 +146,7 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
       cap: limits.maxPlaylistBytes,
       deadline: budget,
       cancel: cancel,
+      onNoStore: onNoStore,
     );
     if (got is! WholeOk) {
       final took = timer.elapsed;
