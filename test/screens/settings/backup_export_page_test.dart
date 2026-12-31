@@ -11,6 +11,7 @@ import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../database/support/test_db.dart';
@@ -103,6 +104,15 @@ void main() {
       BackupChoice.edits,
     });
   });
+
+  for (final (width, fills) in [(400.0, true), (1280.0, false)]) {
+    testWidgets('the export button at width $width', (tester) async {
+      await _open(tester, _Export(const BackupExportIdle()), width: width);
+      final button = tester.getSize(find.byType(FilledButton)).width;
+      final column = tester.getSize(find.byType(SetupSection)).width;
+      expect(button, fills ? column : lessThan(column / 2));
+    });
+  }
 
   testWidgets('nothing picked locks the button', (tester) async {
     await _open(tester, _Export(const BackupExportIdle()));

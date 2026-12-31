@@ -133,6 +133,10 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
           onTap: () => _toggle(choice),
         );
     final theme = Theme.of(context);
+    final start = FilledButton(
+      onPressed: _choices.isEmpty ? null : () => _start(l),
+      child: Text(l.settingsBackupStart),
+    );
     return [
       SetupSection(
         title: Text(l.settingsBackupChoose),
@@ -173,13 +177,11 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
           ),
         ),
       ),
-      Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: FilledButton(
-          onPressed: _choices.isEmpty ? null : () => _start(l),
-          child: Text(l.settingsBackupStart),
-        ),
-      ),
+      // The full width of a phone; at the end of the column in a window.
+      if (FormFactor.of(context) == FormFactor.mobile)
+        start
+      else
+        Align(alignment: AlignmentDirectional.centerEnd, child: start),
     ];
   }
 }
