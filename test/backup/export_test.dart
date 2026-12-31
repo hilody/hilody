@@ -64,6 +64,21 @@ const Map<String, List<Row>> _expected = {
       'year': 2001,
       'cover_url': 'https://img.example/c.jpg',
       'web_url': 'https://example.com/one',
+      'title_sort': 'one sorted',
+      'artist_sort': 'ann sorted',
+      'album_sort': 'alb sorted',
+      'language_detected': 1,
+      'track_total': 12,
+      'disc_total': 2,
+      'compilation': 1,
+      'release_type': 'album',
+      'mb_album_id': 'mb-1',
+      'bitrate': 900,
+      'sample_rate': 44100,
+      'bit_depth': 16,
+      'channels': 2,
+      'codec': 'FLAC',
+      'added_at': 6000,
       'online': {'artist': 'a-1'},
     },
     {
@@ -72,6 +87,9 @@ const Map<String, List<Row>> _expected = {
       'locator': 'p2',
       'rel_path': 'p2',
       'title': 'Two',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 7000,
     },
     {
       'uid': 'trk-3',
@@ -79,6 +97,9 @@ const Map<String, List<Row>> _expected = {
       'locator': 'c/three.mp3',
       'rel_path': 'c/three.mp3',
       'title': 'Three',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 1,
     },
     {
       'uid': 'trk-4',
@@ -86,6 +107,9 @@ const Map<String, List<Row>> _expected = {
       'locator': 'p4',
       'rel_path': 'p4',
       'title': 'Four',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 1,
     },
     {
       'uid': 'trk-6',
@@ -93,6 +117,9 @@ const Map<String, List<Row>> _expected = {
       'locator': 'p6',
       'rel_path': 'p6',
       'title': 'Six',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 1,
     },
     {
       'uid': 'trk-7',
@@ -100,6 +127,9 @@ const Map<String, List<Row>> _expected = {
       'locator': 'p7',
       'rel_path': 'p7',
       'title': 'Seven',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 8000,
     },
   ],
   'library_tracks': [
@@ -261,6 +291,21 @@ Future<void> _fill(AppDatabase db) async {
     'year': 2001,
     'cover_url': 'https://img.example/c.jpg',
     'web_url': 'https://example.com/one',
+    'title_sort': 'one sorted',
+    'artist_sort': 'ann sorted',
+    'album_sort': 'alb sorted',
+    'language_detected': 1,
+    'track_total': 12,
+    'disc_total': 2,
+    'compilation': 1,
+    'release_type': 'album',
+    'mb_album_id': 'mb-1',
+    'bitrate': 900,
+    'sample_rate': 44100,
+    'bit_depth': 16,
+    'channels': 2,
+    'codec': 'FLAC',
+    'added_at': 6000,
   });
   await insertRow(db, 'track_details', {
     'track_id': t1,
@@ -601,7 +646,10 @@ void main() {
           ..remove('uid')
           ..remove('source')
           ..remove('locator')
-          ..remove('rel_path'),
+          ..remove('rel_path')
+          ..remove('title_sort')
+          ..remove('language_detected')
+          ..remove('added_at'),
     };
     expect(byUid, {
       'tagged': {
