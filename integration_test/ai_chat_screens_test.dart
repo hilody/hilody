@@ -162,7 +162,7 @@ void main() {
       await c.shot('03-needs-model');
     });
 
-    perShell('new conversation: prompt chips and a suggested page chip', (
+    perShell('new conversation: prompt chips, and "@" offers the open page', (
       tester,
       shell,
     ) async {
