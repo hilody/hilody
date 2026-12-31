@@ -446,8 +446,16 @@ trio). Readers always use stored columns and never recompute keys. Changing
   snapshot once on open (`menu_queries.dart`, `menu_loaders.dart`).
   `openSongMenu` (`open_menu.dart`) is shared by library lists, Now Playing
   (`openNowPlayingSongMenu`), and queue rows (`queue_row_menu.dart`).
-  - Canonical overflow menu structure (`go_to_menu.dart`, `copy_menu.dart`,
-    `menu_model.dart`, `menu_renderer.dart`, `menu_presenter.dart`): every menu
+  - `placeMenu(spec, kind)` in `menu_layout.dart` merges the root, Advanced
+    and promoted rows, drops placeholders and orders by `MenuItemId`.
+    Its declaration order and group number determine both lists. The footer
+    takes matching rows first, then slots from the action bar. Up to five
+    remaining rows stay visible. Above five, only `MenuKind.outside` stays
+    on the root and the last tile opens Advanced. A new row defaults to
+    Advanced on long menus. Kinds without an outside set assert at six rows.
+    Go to and Copy pages retain their own order.
+  - Legacy overflow menu structure (`go_to_menu.dart`, `copy_menu.dart`,
+    `menu_model.dart`, `menu_renderer.dart`, `menu_presenter.dart`): each unplaced menu
     follows the fixed group order — Context, Save, This item, Go to + Copy,
     Advanced › (Source / Pro / Edit / Remove), and Remove from here — with a
     sticky 5-slot (song) or 4-slot (collection) `KMenuActionBar`

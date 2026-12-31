@@ -20,62 +20,75 @@ const String goToPageKey = 'goTo';
 /// Key of the "Sao chép" sub-page in [MenuSpec.pages].
 const String copyPageKey = 'copy';
 
-/// Stable name of a menu row, so tests and callers do not match on text.
+/// Declaration order is display order on the root and Advanced pages.
 enum MenuItemId {
-  goTo,
-  copy,
-  goAlbum,
-  goArtist,
-  goAlbumArtist,
-  goGenre,
-  goLanguage,
-  goFolder,
-  reveal,
-  play,
-  shuffle,
-  playDirect,
-  playlist,
-  favorite,
-  library,
-  keepOffline,
-  edit,
-  select,
-  ai,
-  advanced,
-  lyrics,
-  showLyrics,
-  hideLyrics,
-  lyricsPlace,
-  hide,
-  delete,
-  split,
-  languageSettings,
-  copyPath,
-  exclude,
-  link,
-  copyLink,
-  openOnSource,
-  playlistMove,
-  playlistRemove,
-  playlistEdit,
-  playlistDelete,
-  playlistDuplicate,
-  playlistRemoveDuplicates,
-  playlistRemoveMissing,
-  playlistFavoriteAll,
-  playlistSaveAs,
-  playlistClearFavorites,
-  playlistExportM3u,
-  playlistExportM3uRelative,
-  playlistAskAi,
-  queueAppend,
-  sleepTimer,
-  translate,
-  visualEffects,
-  playThis,
-  playNext,
-  removeFromQueue,
-  radio,
+  playlistRemove(0),
+  removeFromQueue(0),
+  historyRemove(0),
+  playlistMove(0),
+
+  play(1),
+  playThis(1),
+  shuffle(1),
+  playDirect(1),
+  playNext(1),
+  queueAppend(1),
+
+  translate(2),
+  hideLyrics(2),
+  showLyrics(2),
+  library(2),
+  keepOffline(2),
+  playlistSaveAs(2),
+  radio(2),
+  lyrics(2),
+  select(2),
+  playlistEdit(2),
+  ai(2),
+  playlistAskAi(2),
+  playlist(2),
+  favorite(2),
+  playlistFavoriteAll(2),
+  sleepTimer(2),
+  visualEffects(2),
+
+  songHistory(3),
+  goAlbum(3),
+  lyricsPlace(3),
+  goTo(3),
+  copy(3),
+  edit(3),
+  link(3),
+  goArtist(3),
+  goAlbumArtist(3),
+  goGenre(3),
+  goLanguage(3),
+  goFolder(3),
+  copyPath(3),
+  copyLink(3),
+
+  playlistDuplicate(4),
+  playlistExportM3u(4),
+  playlistExportM3uRelative(4),
+  openOnSource(4),
+  reveal(4),
+
+  playlistRemoveDuplicates(5),
+  playlistRemoveMissing(5),
+  hide(5),
+  exclude(5),
+  libraryRemove(5),
+  playlistClearFavorites(5),
+  historyClear(5),
+  playlistDelete(5),
+  delete(5),
+
+  split(6),
+  languageSettings(6),
+  advanced(6);
+
+  const MenuItemId(this.group);
+  final int group;
 }
 
 /// A chip under a row: one of several targets.
@@ -386,6 +399,8 @@ class MenuSpec {
     required this.header,
     required this.groups,
     this.advanced = const [],
+    this.tiles,
+    this.tileRows = const [],
     this.pages = const {},
     this.queueIds = const [],
     this.actionBar,
@@ -397,8 +412,13 @@ class MenuSpec {
   final MenuHeader header;
   final List<List<MenuItemSpec>> groups;
 
-  /// Groups of the "Nâng cao" sub-page; the builder adds the row that opens
-  /// it to [groups] when this is not empty.
+  /// Ordered footer slots. Null keeps the original action bar and row order.
+  final List<MenuItemId>? tiles;
+
+  /// Rows promoted to slots, retained so a caller can place the menu again.
+  final List<MenuItemSpec> tileRows;
+
+  /// The Advanced page, opened by a tile or a legacy row.
   final List<List<MenuItemSpec>> advanced;
   final Map<String, MenuPageSpec> pages;
 
@@ -430,6 +450,8 @@ class MenuSpec {
   MenuSpec copyWith({
     List<List<MenuItemSpec>>? groups,
     List<List<MenuItemSpec>>? advanced,
+    List<MenuItemId>? tiles,
+    List<MenuItemSpec>? tileRows,
     Map<String, MenuPageSpec>? pages,
     List<TrackId>? queueIds,
     MenuActionBarSpec? actionBar,
@@ -438,6 +460,8 @@ class MenuSpec {
     header: header,
     groups: groups ?? this.groups,
     advanced: advanced ?? this.advanced,
+    tiles: tiles ?? this.tiles,
+    tileRows: tileRows ?? this.tileRows,
     pages: pages ?? this.pages,
     queueIds: queueIds ?? this.queueIds,
     actionBar: clearActionBar ? null : actionBar ?? this.actionBar,
