@@ -886,10 +886,12 @@
   "settingsLibraryRemovedRestoredAll": "Đã đưa lại mọi bài",
   "settingsLibraryRemovedRestoreFailed": "Không đưa lại được bài",
   "settingsDataTitle": "Dữ liệu",
+  "settingsDataMeasuring": "Đang tính…",
+  "settingsDataClearing": "Đang xoá…",
   "settingsDataClear": "Xoá",
   "settingsDataCleared": "Đã xoá",
-  "settingsDataError": "Không xoá được dữ liệu",
-  "settingsDataUnknown": "Không rõ dung lượng",
+  "settingsDataError": "Chưa xoá hết. Thử lại.",
+  "settingsDataUnknown": "Không đọc được dung lượng",
   "settingsSongSources": "Nguồn thông tin bài",
   "@settingsSongSources": {
     "description": "Settings, Library: section of the song info plugins"

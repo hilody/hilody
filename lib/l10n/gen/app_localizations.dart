@@ -10272,6 +10272,18 @@ abstract class AppLocalizations {
   /// **'Data'**
   String get settingsDataTitle;
 
+  /// No description provided for @settingsDataMeasuring.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculating…'**
+  String get settingsDataMeasuring;
+
+  /// No description provided for @settingsDataClearing.
+  ///
+  /// In en, this message translates to:
+  /// **'Clearing…'**
+  String get settingsDataClearing;
+
   /// No description provided for @settingsDataClear.
   ///
   /// In en, this message translates to:
@@ -10287,7 +10299,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDataError.
   ///
   /// In en, this message translates to:
-  /// **'Could not clear data'**
+  /// **'Not everything was cleared. Try again.'**
   String get settingsDataError;
 
   /// No description provided for @settingsDataUnknown.

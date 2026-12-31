@@ -896,9 +896,11 @@
   "settingsLibraryRemovedRestoredAll": "Restored all songs",
   "settingsLibraryRemovedRestoreFailed": "Could not restore",
   "settingsDataTitle": "Data",
+  "settingsDataMeasuring": "Calculating…",
+  "settingsDataClearing": "Clearing…",
   "settingsDataClear": "Clear",
   "settingsDataCleared": "Cleared",
-  "settingsDataError": "Could not clear data",
+  "settingsDataError": "Not everything was cleared. Try again.",
   "settingsDataUnknown": "Size unavailable",
   "settingsSongSources": "Song info sources",
   "@settingsSongSources": {

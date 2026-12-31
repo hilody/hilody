@@ -18,6 +18,7 @@ class _Data implements StoredData {
 
   /// Holds the measurement back until it is completed.
   Completer<int>? pending;
+  Completer<void>? pendingClear;
   @override
   Future<int> sizeBytes() async {
     if (pending case final gate?) return gate.future;
@@ -28,21 +29,35 @@ class _Data implements StoredData {
   @override
   Future<void> clear() async {
     if (failClear) throw StateError('clear failed');
+    await pendingClear?.future;
     calls++;
   }
 }
 
-Future<void> _open(WidgetTester tester, _Data data) async {
+const _failure = 'Not everything was cleared. Try again.';
+
+Future<void> _open(
+  WidgetTester tester,
+  _Data data, {
+  ValueNotifier<bool>? locked,
+  bool destructive = false,
+}) async {
+  final lock = locked ?? ValueNotifier(false);
   await pumpSettings(
     tester,
     location: '/',
     home: Scaffold(
-      body: StoredDataRow(
-        data: data,
-        title: 'Clear cache',
-        description: 'Recreated on demand',
-        confirmTitle: 'Clear cache?',
-        confirmMessage: 'Kept copies remain.',
+      body: ValueListenableBuilder(
+        valueListenable: lock,
+        builder: (_, locked, _) => StoredDataRow(
+          data: data,
+          title: 'Clear cache',
+          description: 'Recreated on demand',
+          confirmTitle: 'Clear cache?',
+          confirmMessage: 'Kept copies remain.',
+          locked: locked,
+          destructive: destructive,
+        ),
       ),
     ),
   );
@@ -103,7 +118,7 @@ void main() {
   testWidgets('while the size is read the trash is off', (tester) async {
     final data = _Data()..pending = Completer<int>();
     await _open(tester, data);
-    expect(find.text('… · Recreated on demand'), findsOneWidget);
+    expect(find.text('Calculating… · Recreated on demand'), findsOneWidget);
     expect(tester.widget<KIconButton>(_trash).onPressed, isNull);
     data.pending!.complete(2048);
     await tester.pumpAndSettle();
@@ -115,12 +130,52 @@ void main() {
     expect(tester.widget<KIconButton>(_trash).onPressed, isNotNull);
   });
 
+  testWidgets('a lock that starts while the question is open wins', (
+    tester,
+  ) async {
+    final data = _Data();
+    final locked = ValueNotifier(false);
+    await _open(tester, data, locked: locked);
+    await tester.tap(_trash);
+    await tester.pumpAndSettle();
+    locked.value = true;
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(data.calls, 0);
+    expect(tester.widget<KIconButton>(_trash).onPressed, isNull);
+  });
+
+  testWidgets('a destructive row confirms with the destructive button', (
+    tester,
+  ) async {
+    await _open(tester, _Data(), destructive: true);
+    await tester.tap(_trash);
+    await tester.pumpAndSettle();
+    expect(find.byType(KDestructiveButton), findsOneWidget);
+  });
+
+  testWidgets('clearing shows a spinner instead of the trash', (tester) async {
+    final gate = Completer<void>();
+    await _open(tester, _Data()..pendingClear = gate);
+    await tester.tap(_trash);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Clearing…'), findsOneWidget);
+    expect(find.byType(KSpinner), findsOneWidget);
+    expect(_trash, findsNothing);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('0 KB · Cleared'), findsOneWidget);
+  });
+
   testWidgets('failed clear keeps the size and allows retry', (tester) async {
     final data = _Data()..failClear = true;
     await _open(tester, data);
     await _confirm(tester);
-    expect(find.text('2 KB · Could not clear data'), findsOneWidget);
-    final error = find.text('2 KB · Could not clear data');
+    expect(find.text(_failure), findsOneWidget);
+    final error = find.text(_failure);
     expect(
       tester.widget<Text>(error).style?.color,
       Theme.of(tester.element(error)).colorScheme.error,

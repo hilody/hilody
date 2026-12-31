@@ -7826,13 +7826,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDataTitle => 'Data';
 
   @override
+  String get settingsDataMeasuring => 'Calculating…';
+
+  @override
+  String get settingsDataClearing => 'Clearing…';
+
+  @override
   String get settingsDataClear => 'Clear';
 
   @override
   String get settingsDataCleared => 'Cleared';
 
   @override
-  String get settingsDataError => 'Could not clear data';
+  String get settingsDataError => 'Not everything was cleared. Try again.';
 
   @override
   String get settingsDataUnknown => 'Size unavailable';

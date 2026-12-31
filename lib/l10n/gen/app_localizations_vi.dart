@@ -7047,16 +7047,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsDataTitle => 'Dữ liệu';
 
   @override
+  String get settingsDataMeasuring => 'Đang tính…';
+
+  @override
+  String get settingsDataClearing => 'Đang xoá…';
+
+  @override
   String get settingsDataClear => 'Xoá';
 
   @override
   String get settingsDataCleared => 'Đã xoá';
 
   @override
-  String get settingsDataError => 'Không xoá được dữ liệu';
+  String get settingsDataError => 'Chưa xoá hết. Thử lại.';
 
   @override
-  String get settingsDataUnknown => 'Không rõ dung lượng';
+  String get settingsDataUnknown => 'Không đọc được dung lượng';
 
   @override
   String get settingsSongSources => 'Nguồn thông tin bài';
