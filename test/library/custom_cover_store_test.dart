@@ -278,6 +278,53 @@ void main() {
     await store.removeCover(CustomCoverKind.playlist, 'p'); // no-op
   });
 
+  test('clearing removes every row and file, the playlist stays', () async {
+    await addPlaylist(db, uid: 'p');
+    await store.importCover(
+      CustomCoverKind.playlist,
+      'p',
+      source('1', _img(2)),
+    );
+    await store.importCover(
+      CustomCoverKind.album,
+      _album,
+      source('2', _img(3)),
+    );
+    expect(await store.sizeBytes(), greaterThan(0));
+
+    await store.clear();
+
+    expect(await referencedCustomCoverKeys(db), isEmpty);
+    expect(stored(), isEmpty);
+    expect(await store.sizeBytes(), 0);
+    expect(
+      (await db
+              .customSelect(
+                "SELECT count(*) AS n FROM playlists WHERE uid = 'p'",
+              )
+              .getSingle())
+          .read<int>('n'),
+      1,
+    );
+  });
+
+  test('clearing keeps the files an undo can still bring back', () async {
+    final a = _img(3);
+    await store.importCover(CustomCoverKind.album, _album, source('a', a));
+    final reset = await store.changeCover(
+      CustomCoverKind.album,
+      _album,
+      const CoverChoice.automatic(),
+    );
+
+    await store.clear();
+    expect(stored(), filesOf(a));
+
+    expect(await reset.undo(), isTrue);
+    expect(await customCoverKey(db, 'album', _album), _FakeImporter.keyOf(a));
+    expect(stored(), filesOf(a));
+  });
+
   group('failures', () {
     test('permanent native failures are FormatException', () async {
       await expectLater(

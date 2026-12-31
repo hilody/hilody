@@ -241,4 +241,68 @@ void main() {
       await picker.discard(target('${dir.path}/none'));
     });
   });
+
+  group('writeFile', () {
+    SaveTarget target(String name) =>
+        SaveTarget(name: name, handle: '${dir.path}/$name');
+
+    // Larger than one read of the source.
+    File source() =>
+        File('${dir.path}/source')
+          ..writeAsBytesSync(List.generate(300000, (i) => i % 251));
+
+    List<String> names() =>
+        [for (final e in dir.listSync()) e.uri.pathSegments.last]..sort();
+
+    test('copies the file and leaves no temporary one', () async {
+      final from = source();
+      expect(
+        await picker.writeFile(target('a.zip'), from),
+        isA<Ok<void, DocumentError>>(),
+      );
+      expect(
+        File('${dir.path}/a.zip').readAsBytesSync(),
+        from.readAsBytesSync(),
+      );
+      expect(names(), ['a.zip', 'source']);
+    });
+
+    for (final old in [null, 'old']) {
+      test(
+        'a copy that reads back differently never takes the name ($old)',
+        () async {
+          final broken = LinuxDocumentPicker(
+            copy: (from, into) => into.writeString('not the same'),
+          );
+          if (old != null) File('${dir.path}/a.zip').writeAsStringSync(old);
+          final result = await broken.writeFile(target('a.zip'), source());
+          expect(_err(result), DocumentError.unwritable);
+          expect(names(), [if (old != null) 'a.zip', 'source']);
+          if (old != null) {
+            expect(File('${dir.path}/a.zip').readAsStringSync(), old);
+          }
+        },
+      );
+    }
+
+    for (final (code, error) in [
+      (28, DocumentError.noSpace),
+      (5, DocumentError.unwritable),
+    ]) {
+      test('a failed copy (errno $code) removes the temporary file', () async {
+        final failing = LinuxDocumentPicker(
+          copy: (from, into) async {
+            await into.writeString('half');
+            throw FileSystemException(
+              'write failed',
+              from.path,
+              OSError('', code),
+            );
+          },
+        );
+        expect(_err(await failing.writeFile(target('a.zip'), source())), error);
+        expect(names(), ['source']);
+      });
+    }
+  });
 }

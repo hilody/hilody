@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:logging/logging.dart';
 
+import '../../foundation/disk_full.dart';
 import '../domain/backup_format.dart';
 
 final _log = Logger('backup.writer');
@@ -63,7 +64,7 @@ class BackupZipWriter {
       try {
         await _reply();
       } on BackupException catch (e) {
-        _log.warning('closing an unfinished backup failed: $e');
+        _log.warning('closing an unfinished backup failed', e);
       }
       _done = true;
       _port.close();
@@ -118,6 +119,9 @@ Future<void> _work((SendPort, String, BackupLimits) start) async {
   } on BackupException catch (e) {
     _closeAfterError(zip);
     replies.send(('error', e));
+  } on FileSystemException catch (e) {
+    _closeAfterError(zip);
+    replies.send(('error', BackupWriteFailed('$e', noSpace: isDiskFull(e))));
   } on Object catch (e) {
     _closeAfterError(zip);
     replies.send(('error', BackupWriteFailed('$e')));

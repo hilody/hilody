@@ -5331,7 +5331,7 @@
   "settingsSourcesShowLess": "Thu gọn",
   "settingsSourcesLoading": "Đang đọc plugin đã cài…",
   "settingsDataCacheSection": "Bộ nhớ đệm",
-  "settingsDataCacheHint": "Xoá được, Hilody tạo hoặc tải lại khi cần.",
+  "settingsDataCacheHint": "Xoá được, Hilody tạo hoặc tải lại khi cần. Riêng từ điển, bạn tự tải lại trong cài đặt Lời bài.",
   "settingsDataReadings": "Bản phiên âm",
   "settingsDataReadingsDesc": "Bản trên máy được tạo lại khi hiện lời",
   "settingsDataReadingsMessage": "Phiên âm trên máy được tạo lại khi hiện lời. Bản từ plugin chỉ có lại khi tìm lại lời, bản do AI tạo có thể tốn phí.",
@@ -5355,13 +5355,93 @@
   "settingsDataLogsClear": "Xoá nhật ký plugin",
   "settingsDataLogsTitle": "Xoá nhật ký plugin?",
   "settingsDataLogsMessage": "Lần chạy trước của plugin sẽ không còn trong nhật ký.",
+  "settingsDataDictionaries": "Từ điển đã tải",
+  "settingsDataDictionariesDesc": "Dùng để phiên âm trên máy",
+  "settingsDataDictionariesClear": "Xoá từ điển đã tải",
+  "settingsDataDictionariesTitle": "Xoá từ điển đã tải?",
+  "settingsDataDictionariesMessage": "Phiên âm cần từ điển sẽ tạm không có, tới khi bạn tải lại trong cài đặt Lời bài.",
+  "settingsDataCovers": "Ảnh bìa trích từ nhạc",
+  "settingsDataCoversDesc": "Tạo hoặc tải lại khi cần",
+  "settingsDataCoversScanning": "Đang quét, chờ quét xong mới xoá được",
+  "settingsDataCoversClear": "Xoá ảnh bìa trích từ nhạc",
+  "settingsDataCoversTitle": "Xoá ảnh bìa trích từ nhạc?",
+  "settingsDataCoversMessage": "Bìa của nhạc trong máy được tạo lại ngay bằng một lượt quét. Bìa của nhạc đám mây tải lại qua mạng khi cần.",
+  "settingsDataOnlineCovers": "Ảnh bìa trực tuyến",
+  "settingsDataOnlineCoversDesc": "Tải lại khi cần",
+  "settingsDataOnlineCoversKept": "Ảnh đang dùng trong app được giữ lại. Mở lại app rồi xoá nốt.",
+  "settingsDataOnlineCoversClear": "Xoá ảnh bìa trực tuyến",
+  "settingsDataOnlineCoversTitle": "Xoá ảnh bìa trực tuyến?",
+  "settingsDataOnlineCoversMessage": "Bìa của bài trực tuyến được tải lại khi bạn mở tới. Bìa của plugin đã gỡ chỉ có lại khi cài lại plugin đó.",
   "settingsDataYoursSection": "Dữ liệu của bạn",
   "settingsDataYoursHint": "Do bạn tạo hoặc giữ lại, xoá là mất.",
+  "settingsDataCustomCovers": "Ảnh bìa tự chọn",
+  "settingsDataCustomCoversDesc": "Ảnh của album, nghệ sĩ, playlist",
+  "settingsDataCustomCoversClear": "Xoá ảnh bìa tự chọn",
+  "settingsDataCustomCoversTitle": "Xoá ảnh bìa tự chọn?",
+  "settingsDataCustomCoversMessage": "Ảnh bạn chọn cho album, nghệ sĩ, playlist sẽ mất, bìa tự động hiện lại. Không hoàn tác được.",
   "settingsDataLibrary": "Thư viện, playlist, lịch sử nghe",
   "settingsDataLibraryDesc": "Không xoá ở đây",
   "settingsDataTotal": "Tổng",
   "settingsDataEstimate": "Ước tính",
   "settingsDataEstimateOffline": "Ước tính. Nhạc giữ offline xem ở Thư viện › Offline",
+  "settingsBackupSection": "Sao lưu",
+  "settingsBackupExport": "Xuất ra tệp",
+  "settingsBackupExportDesc": "Playlist và lịch sử nghe vào một tệp",
+  "settingsBackupChoose": "Chọn phần để xuất",
+  "settingsBackupPlaylists": "Playlist và Yêu thích",
+  "settingsBackupPlaylistsCount": "{playlists} playlist, {favorites} bài yêu thích, {saved} album và playlist trực tuyến đã lưu, {library} bài trực tuyến trong Thư viện",
+  "@settingsBackupPlaylistsCount": {
+    "placeholders": {
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "saved": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "library": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsBackupHistory": "Lịch sử nghe",
+  "settingsBackupHistoryCount": "{plays} lượt",
+  "@settingsBackupHistoryCount": {
+    "placeholders": {
+      "plays": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsBackupCountFailed": "Không đếm được",
+  "settingsBackupContents": "Tệp có tên bài hát. Bài đám mây kèm địa chỉ máy chủ và tên đăng nhập. Nhạc trong máy kèm đường dẫn thư mục.",
+  "settingsBackupNoAudio": "Không gồm tệp nhạc và nhạc giữ offline.",
+  "settingsBackupStart": "Xuất…",
+  "settingsBackupRunning": "Đang xuất",
+  "settingsBackupWriting": "Đang ghi tệp",
+  "settingsBackupCancel": "Huỷ",
+  "settingsBackupCancelled": "Đã huỷ, không có tệp nào được lưu",
+  "settingsBackupSaved": "Đã lưu bản sao lưu",
+  "settingsBackupDone": "Xong",
+  "settingsBackupError": "Không xuất được. Thử lại.",
+  "settingsBackupWriteError": "Không ghi được tệp vào chỗ đã chọn. Chọn chỗ khác rồi xuất lại.",
+  "settingsBackupSpaceError": "Máy không đủ chỗ trống để xuất. Giải phóng bớt rồi thử lại.",
+  "settingsBackupBrokenError": "Tệp ở chỗ đã chọn bị hỏng. Hãy xoá {file} rồi xuất lại.",
+  "@settingsBackupBrokenError": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsBackupTooLargeError": "Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần, ví dụ Lịch sử nghe.",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",
