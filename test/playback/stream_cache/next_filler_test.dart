@@ -378,6 +378,22 @@ void main() {
     });
   }
 
+  test(
+    'a server that ignores ranges keeps the copy for the playback',
+    () async {
+      server.ranges = false;
+      final background = RangeServer(data)..ranges = false;
+      final p = await next(background);
+      await idle();
+      await finished(p);
+      expect(background.asked, hasLength(1));
+      expect(store.lookup(songKey), isNotNull);
+
+      expect((await playBody(hub, p)).bytes, data);
+      expect(await stored(), data);
+    },
+  );
+
   test('a source that forbids keeping gets no request', () async {
     final background = RangeServer(data);
     await next(background, mayKeep: () async => false);

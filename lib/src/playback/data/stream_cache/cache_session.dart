@@ -708,13 +708,13 @@ class CacheSession {
       final unlink = cancel.listen(() => unawaited(chunk.handle.close()));
       try {
         if (cancel.isCancelled) return false;
-        if (!chunk.handle.rangeHonoured ||
-            chunk.total != copy.info.total ||
-            chunk.start != at ||
-            chunk.end < at ||
+        if (chunk.total != copy.info.total ||
             (etag != null && chunk.etag != null && chunk.etag != etag)) {
           return await another();
         }
+        // A server that ignores ranges says nothing about the file.
+        if (!chunk.handle.rangeHonoured) return false;
+        if (chunk.start != at || chunk.end < at) return await another();
         final stop = math.min(chunk.end + 1, to);
         while (at < stop) {
           final read = await chunk.handle.read(

@@ -390,7 +390,9 @@ use it: cloud ([cloud.md](cloud.md#stored-cloud-songs)) and plugins
 - **Last bytes:** when a playback ends with at most 1 MiB missing, the rest is
   fetched once through `CacheSession.background`, the route's low-priority
   opener that reports nothing (none = no such work). Each gap is asked with
-  the stored 64 KiB before it, which must match. Bytes are stored as they
+  the stored 64 KiB before it, which must match. A `200`
+  with the same size and `ETag` ends the work and keeps the copy: a server
+  that ignores ranges says nothing about the file. Bytes are stored as they
   arrive; a failure keeps what came, and closing the store cancels the work.
   For a song the player read a byte of this runs on any network and does not
   depend on the preload switch. A song nobody played (a dropped next song) is
