@@ -112,13 +112,24 @@ class CloudSongRow extends ConsumerWidget {
       onOpen: (at) => openMenu(viaKeyboard: at == null),
       child: remoteSongInfoShortcut(
         context,
-        playNext: (container, root, runner) => queueCloudSongs(
-          container,
+        playNext: (container, root, runner) => playNextIfAvailable(
           root,
-          runner,
-          accountUid: accountUid,
-          songs: [song],
-          next: true,
+          browsedCloudBlock(
+            container,
+            l10n,
+            kind: kind,
+            accountUid: accountUid,
+            accountName: accountName,
+            readIds: () => existingCloudSongIds(container, accountUid, song),
+          ),
+          () => queueCloudSongs(
+            container,
+            root,
+            runner,
+            accountUid: accountUid,
+            songs: [song],
+            next: true,
+          ),
         ),
         resolve: (container) => resolveCloudTrack(container, accountUid, song),
         child: KMediaCard(

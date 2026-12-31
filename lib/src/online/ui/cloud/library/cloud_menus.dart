@@ -95,6 +95,18 @@ Future<bool?> _tryReadInLibrary(
   }
 }
 
+Future<List<int>> existingCloudSongIds(
+  ProviderContainer container,
+  String accountUid,
+  CloudSongItem song,
+) async {
+  final ids = await container.read(browseTrackWriterProvider).existingIds(
+    accountUid,
+    [song.locator],
+  );
+  return [for (final id in ids) id.value];
+}
+
 /// Read-only, even for a result that has never been played. The menu reuses
 /// the same lazy ID lookup for its keep rows.
 Future<TrackBlock?> browsedCloudBlock(
@@ -218,10 +230,7 @@ Future<void> openCloudSongMenu(
               tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull,
         ),
       );
-      late final rows = container
-          .read(browseTrackWriterProvider)
-          .existingIds(accountUid, [song.locator])
-          .then((ids) => [for (final id in ids) id.value]);
+      late final rows = existingCloudSongIds(container, accountUid, song);
       // Started beside the account state read, so two slow reads do not add
       // up. It never fails.
       final keepRows = loadBrowsedKeepRows(

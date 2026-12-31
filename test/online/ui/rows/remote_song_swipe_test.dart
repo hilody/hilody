@@ -105,6 +105,7 @@ void main() {
       late AppDatabase db;
       var offline = false;
       var locked = false;
+      var lapsed = false;
       var removed = false;
       var failed = false;
       var phase = SyncPhase.idle;
@@ -112,7 +113,7 @@ void main() {
       final opened = <String>[];
       setUp(() {
         copies.ready.clear();
-        offline = locked = removed = failed = false;
+        offline = locked = lapsed = removed = failed = false;
         phase = SyncPhase.idle;
         status = null;
         opened.clear();
@@ -166,7 +167,7 @@ void main() {
             cloudSourceBlockProvider.overrideWith(
               (_, _) => locked ? CloudSourceBlock.locked : null,
             ),
-            cloudSourceLapsedProvider.overrideWith((_, _) => false),
+            cloudSourceLapsedProvider.overrideWith((_, _) => lapsed),
             cloudAccountStatesOverride((_) => null),
             cloudStatusProvider.overrideWith(
               (_, _) =>
@@ -262,6 +263,18 @@ void main() {
         }
       }
 
+      String reasonFor(String scenario) => switch (scenario) {
+        'locked' =>
+          cloud
+              ? _en.cloudNeedsProTap('Home')
+              : _en.onlineSourcesFreeLine(freeStreamingLimit),
+        'removed' =>
+          cloud
+              ? _en.cloudRemovedTap('Home')
+              : _en.libraryRowPluginGoneTap('Audius'),
+        'login' => '${_en.cloudLogin} · Home',
+        _ => _en.playbackNoticePausedOffline,
+      };
       for (final scenario in [
         'locked',
         'removed',
@@ -276,19 +289,8 @@ void main() {
           offline = scenario == 'offline';
           if (scenario == 'login') phase = SyncPhase.needsLogin;
           await mount(tester);
-          final reason = switch (scenario) {
-            'locked' =>
-              cloud
-                  ? _en.cloudNeedsProTap('Home')
-                  : _en.onlineSourcesFreeLine(freeStreamingLimit),
-            'removed' =>
-              cloud
-                  ? _en.cloudRemovedTap('Home')
-                  : _en.libraryRowPluginGoneTap('Audius'),
-            'login' => '${_en.cloudLogin} · Home',
-            _ => _en.playbackNoticePausedOffline,
-          };
-          await menu(tester, reason);
+          await menu(tester, reasonFor(scenario));
+          expect(await db.select(db.tracks).get(), isEmpty);
         });
       }
 
@@ -339,6 +341,120 @@ void main() {
         expect(rig.commands.calls.single, isA<PlayNextCall>());
         expect(rig.commands.calls.single.tracks, [rig.writer.idOf(id)]);
         expect(find.text(_en.libraryMenuPlayingNext), findsOneWidget);
+      }
+
+      Future<void> left(WidgetTester tester) async {
+        await tester.drag(row, const Offset(-160, 0));
+        await tester.pumpAndSettle();
+      }
+
+      for (final scenario in [
+        'locked',
+        'removed',
+        if (cloud) 'login',
+        'offline',
+      ]) {
+        testWidgets('left explains $scenario before writing', (tester) async {
+          locked = scenario == 'locked';
+          removed = scenario == 'removed';
+          offline = scenario == 'offline';
+          if (scenario == 'login') phase = SyncPhase.needsLogin;
+          await mount(tester);
+          await left(tester);
+          expect(rig.writer.written, isEmpty);
+          expect(rig.commands.calls, isEmpty);
+          expect(await db.select(db.tracks).get(), isEmpty);
+          expect(find.text(reasonFor(scenario)), findsOneWidget);
+          expect(find.text(_en.libraryMenuPlayingNext), findsNothing);
+          expect(find.text(_en.playbackNoticeRetry), findsNothing);
+          if (cloud && (removed || phase == SyncPhase.needsLogin)) {
+            await tester.tap(
+              find.text(removed ? _en.cloudReAdd : _en.cloudSignIn),
+            );
+            expect(opened, [_song.accountUid]);
+          }
+        });
+      }
+
+      testWidgets(
+        'left rereads the source and queues copies and uncertain states',
+        (tester) async {
+          await mount(tester);
+          final container = ProviderScope.containerOf(
+            tester.element(row),
+            listen: false,
+          );
+          for (final scenario in [
+            'offline',
+            'copy',
+            if (cloud) 'lapsed',
+            'error',
+            if (cloud) 'unreachable',
+            if (cloud) 'timeout',
+          ]) {
+            final blocked = scenario == 'offline';
+            offline = blocked || scenario == 'copy';
+            if (scenario == 'copy') await keep(tester);
+            locked = lapsed = scenario == 'lapsed';
+            container.invalidate(cloudSourceBlockProvider(subsonicKind.name));
+            if (!offline && !lapsed) copies.ready.clear();
+            failed = scenario == 'error';
+            phase = scenario == 'unreachable'
+                ? SyncPhase.failed
+                : SyncPhase.idle;
+            if (scenario == 'timeout') {
+              status = Stream.fromFuture(Completer<CloudSyncStatus>().future);
+            }
+            container.invalidate(networkOfflineProvider);
+            container.invalidate(remoteSourcesProvider);
+            container.invalidate(cloudStatusProvider('sub-1'));
+            await left(tester);
+            if (scenario == 'timeout') {
+              await tester.pump(const Duration(seconds: 1));
+              await tester.pumpAndSettle();
+            }
+            if (blocked) {
+              expect(rig.writer.written, isEmpty);
+              expect(rig.commands.calls, isEmpty);
+              expect(
+                find.text(_en.playbackNoticePausedOffline),
+                findsOneWidget,
+              );
+            } else {
+              checkNext();
+              rig.writer.written.clear();
+              rig.commands.calls.clear();
+            }
+            await tester.pump(const Duration(seconds: 8));
+            await tester.pumpAndSettle();
+          }
+        },
+      );
+
+      if (cloud) {
+        testWidgets(
+          'sign in survives the row leaving during the account read',
+          (tester) async {
+            final gate = Completer<CloudSyncStatus>();
+            status = Stream.fromFuture(gate.future);
+            await mount(tester);
+            // Let the account answer before the timeout, without waiting for
+            // the entire swipe animation to settle.
+            await tester.drag(row, const Offset(-160, 0));
+            await tester.pump();
+            expect(rig.writer.written, isEmpty);
+            visible.value = false;
+            await tester.pump();
+            expect(row, findsNothing);
+            gate.complete(const CloudSyncStatus(SyncPhase.needsLogin));
+            await tester.pumpAndSettle();
+            expect(rig.writer.written, isEmpty);
+            expect(rig.commands.calls, isEmpty);
+            expect(find.text(reasonFor('login')), findsOneWidget);
+            await tester.tap(find.text(_en.cloudSignIn));
+            expect(opened, [_song.accountUid]);
+          },
+        );
       }
 
       testWidgets('left queues the row only on release', (tester) async {

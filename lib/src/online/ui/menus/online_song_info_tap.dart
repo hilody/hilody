@@ -12,6 +12,7 @@ import '../../../library/ui/leave_page.dart' show pageCanLeave;
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart' show menuLoadLimit;
 import '../../../media/domain/track_info.dart';
+import '../../../playback/ui/track_block.dart';
 import 'online_page_cancel.dart' show pageRouteOf;
 
 final _log = Logger('online.menu');
@@ -83,6 +84,22 @@ typedef RemotePlayNext = Future<void> Function(
   BuildContext root,
   MenuActionRunner runner,
 );
+
+/// Only release starts the lookup. The root owns the notice even when the
+/// result has disappeared by the time the account answers.
+Future<void> playNextIfAvailable(
+  BuildContext root,
+  Future<TrackBlock?> readBlock,
+  Future<void> Function() queue,
+) async {
+  final block = await readBlock;
+  if (!root.mounted) return;
+  if (block != null && block.blocksPlayback) {
+    showTrackBlock(root, block);
+    return;
+  }
+  await queue();
+}
 
 /// Alt+Enter on a focused song opens its own info. Only list rows supply
 /// [playNext] and take horizontal drags away from the surrounding pager.
