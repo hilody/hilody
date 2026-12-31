@@ -472,17 +472,15 @@ class BackupReader {
 
 /// A line of the installed lists, as it goes into a file without a password.
 BackupLine _installedLine(BackupLine line, Object? manifest) {
-  // Installed from a link: the name and the host, nothing else.
-  if (line['type'] == 'plugin' && line['origin'] == PluginOriginValues.link) {
-    return {
-      'type': 'plugin',
-      'name': line['name'],
-      'origin': line['origin'],
-      'origin_label': linkHost(line['origin_label']! as String),
-    };
-  }
+  // A shared link may hold a token anywhere: of a link install the host stays.
+  final fromLink =
+      line['type'] == 'plugin' && line['origin'] == PluginOriginValues.link;
   for (final field in const ['url', 'repo_url', 'origin_label']) {
-    if (line[field] case final String value) line[field] = shareableLink(value);
+    if (line[field] case final String value) {
+      line[field] = fromLink && field == 'origin_label'
+          ? linkHost(value)
+          : shareableLink(value);
+    }
   }
   if (manifest is String) {
     if (_object(manifest)?['name'] case final String name) line['name'] = name;

@@ -159,8 +159,6 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
     );
   }
   for (final line in lines[BackupPart.installed.folder] ?? const <Row>[]) {
-    // A link install keeps its name and host only: no row can be made of it.
-    if (line['origin'] == 'link') continue;
     final (table, filler) = switch (line['type']) {
       'plugin' => (
         'plugins',
@@ -302,6 +300,8 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
           uids['sources']!,
         );
       }
+      // The file holds the host of an install link only; its line is checked.
+      if (values['origin'] == 'link') values.remove('origin_label');
       out[identity?.call(row) ?? row['uid']! as String] = values;
     }
     return out;
@@ -309,7 +309,7 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
 
   Future<Map<String, Row>> installed() async => {
     for (final (table, id, where) in const [
-      ('plugins', 'install_id', "removed_at IS NULL AND origin <> 'link'"),
+      ('plugins', 'install_id', 'removed_at IS NULL'),
       ('skins', 'install_id', 'removed_at IS NULL'),
       ('ai_store_skills', 'install_id', '1'),
       ('plugin_repos', 'url', '1'),

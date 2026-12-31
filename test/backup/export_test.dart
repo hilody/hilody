@@ -103,10 +103,14 @@ final Map<String, List<Row>> _expected = {
       'origin': 'file',
       'origin_label': 'tube.zip',
     },
-    // From a link: the name and the host.
+    // From a link: the host only.
     {
       'type': 'plugin',
+      'install_id': 'plugin-c',
+      'kind': 'lyrics',
       'name': 'Linked',
+      'author': 'Cy',
+      'version': 5,
       'origin': 'link',
       'origin_label': 'share.example',
     },
@@ -578,6 +582,8 @@ Future<void> _fillSettingsBox(AppDatabase db) async {
     'origin_label': 'tube.zip',
   });
   await plugin('plugin-c', 'Linked', 'link', {
+    'author': 'Cy',
+    'version': 5,
     'origin_label': 'https://share.example/dl/MARKER-PATH/p.zip',
   });
   await plugin('plugin-gone', 'Gone', 'file', {
@@ -1068,10 +1074,8 @@ void main() {
     await rebuild(copy, lines);
     final original = await dump(db);
     for (final MapEntry(key: part, value: rows) in (await dump(copy)).entries) {
-      // Settings are not rows, and a link install is checked by its line.
-      final inTables = _expected[part]!.where(
-        (l) => !l.containsKey('key') && l['origin'] != 'link',
-      );
+      // Settings are not rows.
+      final inTables = _expected[part]!.where((l) => !l.containsKey('key'));
       expect(rows, hasLength(inTables.length), reason: part);
       for (final MapEntry(key: id, value: row) in rows.entries) {
         expect(row, original[part]![id], reason: '$part $id');
