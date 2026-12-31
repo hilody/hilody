@@ -8,6 +8,7 @@ import '../../database/tables/library_cover_tables.dart' show CustomCoverKinds;
 import '../../database/tables/library_track_edits_tables.dart'
     show TrackEditSourceKind;
 import '../../foundation/path/posix_path.dart';
+import '../../foundation/undo_break.dart';
 import '../../library/data/edits/track_edits_store.dart';
 import '../../library/domain/scan/release_type.dart';
 import '../../library/domain/tags/extra_tags.dart' show extraTagsVersion;
@@ -156,7 +157,8 @@ class BackupReader {
     // Rated songs: few match and no index finds them, so a LIMIT on the matches
     // would walk the whole table in one statement. Long texts: the end of a
     // batch is measured first.
-    if (part == BackupPart.trackUser || _longColumns.containsKey(part)) {
+    if (part == BackupPart.trackUser && undoBreak != 7 ||
+        _longColumns.containsKey(part)) {
       while (true) {
         final end = await _rangeEnd(part, query.table, after);
         if (end == null) return;
@@ -195,7 +197,7 @@ class BackupReader {
     var total = 0;
     for (final row in rows) {
       total += row['size']! as int;
-      if (end != null && total > batchChars) break;
+      if (undoBreak != 8 && end != null && total > batchChars) break;
       end = row['id']! as int;
     }
     return end;
@@ -228,6 +230,7 @@ class BackupReader {
         );
       }
       for (final column in columns) {
+        if (undoBreak == 1 && backupSheddableFields.contains(column)) continue;
         final field = backupFieldName(table, column);
         final reference = backupReferences[column];
         if (reference == null) {
@@ -301,8 +304,11 @@ class BackupReader {
         line['remote_id'] = shareableLink(line['remote_id']! as String);
       }
       if (part == BackupPart.plays) {
-        if (line['context_ref'] case final String ref) {
+        if (line['context_ref'] case final String ref when undoBreak != 3) {
           final portable = await _portableKey(ref);
+          if (portable == null && undoBreak == 5) {
+            continue;
+          }
           if (portable == null) {
             // Only where it was started from is lost, never the play.
             line.remove('context_ref');
@@ -320,6 +326,7 @@ class BackupReader {
           CustomCoverKinds.artist => await _portableKey(key),
           // Its key may hold a number of this device, and the songs and
           // sources it names must go into the file.
+          _ when undoBreak == 6 => await _portableKey(key),
           _ => throw StateError('declare how a "$kind" cover key is written'),
         };
         if (itemKey == null) {
@@ -357,7 +364,7 @@ class BackupReader {
     }
     final uid = _sourceUids[id];
     if (uid == null) return null;
-    (_named['sources'] ??= {}).add(id);
+    if (undoBreak != 4) (_named['sources'] ??= {}).add(id);
     return encodeKey(
       raw!.replaceRange(scope.start, scope.end, '$vaAlbumArtistPrefix$uid/'),
     );

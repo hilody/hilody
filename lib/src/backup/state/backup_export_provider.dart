@@ -8,6 +8,7 @@ import '../../database/state/database_providers.dart';
 import '../../foundation/app_version.dart';
 import '../../foundation/disk_full.dart';
 import '../../foundation/result.dart';
+import '../../foundation/undo_break.dart';
 import '../../library/data/custom_cover_store.dart' show customCoversDirName;
 import '../../platform/domain/document_picker.dart';
 import '../../platform/state/document_picker_provider.dart';
@@ -163,7 +164,11 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
       if (export != null) {
         final saved = await export(name, await temporary.readAsBytes());
         if (saved != null) {
-          end = BackupExportSaved(saved, bytes, dropped: result.dropped);
+          end = BackupExportSaved(
+            saved,
+            bytes,
+            dropped: undoBreak == 9 ? 0 : result.dropped,
+          );
         }
       } else {
         writing = true;
@@ -172,7 +177,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
             end = BackupExportSaved(
               target.name,
               bytes,
-              dropped: result.dropped,
+              dropped: undoBreak == 9 ? 0 : result.dropped,
             );
           case Err(:final error):
             if (error == DocumentError.notOpened) writing = false;

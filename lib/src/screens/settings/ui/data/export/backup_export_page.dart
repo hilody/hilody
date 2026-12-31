@@ -8,6 +8,7 @@ import '../../../../../../l10n/gen/app_localizations.dart';
 import '../../../../../backup/domain/backup_format.dart';
 import '../../../../../backup/state/backup_export_provider.dart';
 import '../../../../../foundation/format/size_text.dart';
+import '../../../../../foundation/undo_break.dart';
 import '../../../../../platform/domain/document_picker.dart';
 import '../../../settings_routes.dart';
 import '../../settings_scaffold.dart';
@@ -86,7 +87,8 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
             title: l.settingsBackupSaved,
             message: [
               '$name · ${formatBytes(bytes, l.localeName)}',
-              if (dropped > 0) l.settingsBackupDropped(dropped),
+              if (dropped > 0 && undoBreak != 10)
+                l.settingsBackupDropped(dropped),
             ].join('\n'),
             announce: true,
             action: FilledButton(
@@ -142,8 +144,10 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
         title: Text(l.settingsBackupChoose),
         children: [
           // Picked rows next to each other read as one block.
-          SetupChoices(
-            child: Column(
+          (undoBreak == 13
+              ? (Widget child) => child
+              : (Widget child) => SetupChoices(child: child))(
+            Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 box(
@@ -186,7 +190,8 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
         ),
       ),
       // The full width of a phone; at the end of the column in a window.
-      if (FormFactor.of(context) == FormFactor.mobile)
+      if (undoBreak == 12 ||
+          undoBreak != 11 && FormFactor.of(context) == FormFactor.mobile)
         start
       else
         Align(alignment: AlignmentDirectional.centerEnd, child: start),
@@ -202,16 +207,26 @@ class _Progress extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    return ProgressNoticeCard(
+    final Widget card = ProgressNoticeCard(
       leading: KSpinner(label: l.settingsBackupRunning),
       title: Text(l.settingsBackupRunning),
       subtitle: Text(l.settingsBackupWriting),
       actions: [
-        if (cancellable)
+        if (cancellable && undoBreak != 14)
           TextButton(
             onPressed: ref.read(backupExportProvider.notifier).cancel,
             child: Text(l.settingsBackupCancel),
           ),
+      ],
+    );
+    if (undoBreak != 14) return card;
+    return Column(
+      children: [
+        card,
+        TextButton(
+          onPressed: ref.read(backupExportProvider.notifier).cancel,
+          child: Text(l.settingsBackupCancel),
+        ),
       ],
     );
   }

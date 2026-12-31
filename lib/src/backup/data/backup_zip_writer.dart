@@ -8,6 +8,7 @@ import 'package:archive/archive_io.dart';
 import 'package:logging/logging.dart';
 
 import '../../foundation/disk_full.dart';
+import '../../foundation/undo_break.dart';
 import '../domain/backup_columns.dart';
 import '../domain/backup_format.dart';
 
@@ -30,7 +31,7 @@ class BackupZipWriter {
     try {
       await Isolate.spawn(
         _work,
-        (port.sendPort, target.path, limits),
+        (port.sendPort, target.path, limits, undoBreak),
         onExit: port.sendPort,
         onError: port.sendPort,
       );
@@ -106,8 +107,9 @@ class BackupZipWriter {
   }
 }
 
-Future<void> _work((SendPort, String, BackupLimits) start) async {
-  final (replies, path, limits) = start;
+Future<void> _work((SendPort, String, BackupLimits, int) start) async {
+  final (replies, path, limits, broken) = start;
+  undoBreak = broken;
   final inbox = ReceivePort();
   _Zip? zip;
   try {
@@ -186,7 +188,8 @@ class _Zip {
     }
     for (final line in lines) {
       var bytes = _encode(line);
-      if (bytes != null &&
+      if (undoBreak != 2 &&
+          bytes != null &&
           bytes.length > _limits.lineBytes &&
           line.keys.any(backupSheddableFields.contains)) {
         bytes = _encode({
