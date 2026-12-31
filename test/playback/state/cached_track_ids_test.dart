@@ -10,12 +10,10 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
-import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_entry_file.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
-import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/state/stream_store_provider.dart';
 
 import '../../database/support/test_db.dart';
@@ -193,9 +191,8 @@ void main() {
     // The song being played keeps its copy when the limit drops to zero.
     store.hold(key);
     addTearDown(() => store.release(key));
-    await writeSetting(settings, streamCacheMbSetting, 0);
-    await idle();
-    expect(store.capBytes, 0);
+    // Not through the setting, which also clears the folder.
+    await store.setCap(0);
     expect(store.lookup(key)?.complete, isTrue);
     reads.count = 0;
     final sub = await watch();
