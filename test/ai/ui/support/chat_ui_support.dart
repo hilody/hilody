@@ -61,6 +61,9 @@ class FakeChatSession extends ChatSessionController {
     return _next;
   }
 
+  /// No conversation on screen.
+  void shutChat() => state = const ChatSessionState();
+
   /// Moves the turn to [turn] (the dots follow it).
   void setTurn(TurnState turn) => state = state.copyWith(turnState: turn);
 

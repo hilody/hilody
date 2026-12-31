@@ -24,8 +24,8 @@ import 'skill_slash.dart';
 import 'variable_list.dart';
 import 'whole_mention_delete.dart';
 
-/// The message field: painted mentions and `{{variables}}`, the "@" and `{{`
-/// lists, the "/" list of skills and the keys.
+/// The message field: the painted `/skill`, mentions and `{{variables}}`, the
+/// "@" and `{{` lists, the "/" list of skills and the keys.
 ///
 /// The list floats above the whole message box, which [frame] builds around
 /// the field.
@@ -33,7 +33,7 @@ import 'whole_mention_delete.dart';
 /// Desktop: Enter sends, Shift+Enter starts a new line. Phone: Enter starts a
 /// new line (the send button sends). While an input method composes text,
 /// Enter and `{{` belong to it: nothing is sent and the `{{` list does not
-/// open. A field that starts with "/" has no `{{` list.
+/// open. While a "/word" opens the "/" list there is no other list.
 ///
 /// On the phone shell a tap outside takes the focus away; a drag (scrolling
 /// the messages) does not.
@@ -133,9 +133,11 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     widget.controller.addListener(_onChanged);
   }
 
-  void _bindNames() =>
-      widget.controller.knownNames = () =>
-          ref.read(chatAttachmentsProvider).names;
+  void _bindNames() {
+    widget.controller
+      ..knownNames = (() => ref.read(chatAttachmentsProvider).names)
+      ..skillToken = () => ref.read(composerSkillTokenProvider);
+  }
 
   @override
   void dispose() {
@@ -194,12 +196,14 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
       final before = value.text.substring(0, caret);
       // "@" opens while composing too, as "/" does: it only filters.
       final mention = _at.firstMatch(before)?[1];
-      if (mention != null &&
+      if (slash != null) {
+        // The "/" list has the field.
+      } else if (mention != null &&
           !widget.controller
               .tokensIn(value.text)
               .any((t) => t.start < caret && caret <= t.end)) {
         query = (mention: true, text: mention);
-      } else if (!value.text.startsWith('/') && !isComposing(value)) {
+      } else if (!isComposing(value)) {
         // Losing the focus ends composing: that change must not open the list.
         final variable = _open.firstMatch(before)?[1];
         if (variable != null) query = (mention: false, text: variable);
@@ -227,10 +231,19 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
         all == null ||
         !widget.editable ||
         !widget.skillsEnabled ||
-        ref.read(chatSessionProvider).conversationId == null) {
+        ref.read(chatSessionProvider).conversationId == null ||
+        _inSkillName) {
       return null;
     }
     return slashMatches(all, query);
+  }
+
+  /// The caret is inside or right behind the chosen skill's "/name", which
+  /// asks for no list: Enter there sends.
+  bool get _inSkillName {
+    final value = widget.controller.value;
+    return value.selection.baseOffset <=
+        skillHeadLength(value.text, ref.read(composerSkillTokenProvider));
   }
 
   /// The rows of [skills] that can be chosen.
@@ -270,17 +283,29 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   void _chooseSkill(AiSkill skill, String query) {
     final id = ref.read(chatSessionProvider).conversationId;
     if (id == null) return;
+    // Only the "/word" goes, and the "/name" of another skill it was typed in
+    // front of; a draft written after them stays.
+    var rest = TextEditingValue(
+      text: widget.controller.text,
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+    if (rest.text.startsWith('/$query')) {
+      final cut = query.length + 1;
+      rest = rest.copyWith(
+        text: rest.text.substring(
+          rest.text.startsWith(' ', cut) ? cut + 1 : cut,
+        ),
+      );
+    }
+    final old = skillAtStart(
+      rest.text,
+      ref.read(chatSkillsProvider).value ?? const [],
+    );
+    widget.controller.value = restOf(rest, skillToken(old));
     ref
         .read(composerSkillOverridesProvider.notifier)
         .choose(id, SkillChoice.skill(skill.id));
-    // Only the "/word" goes; a draft written after it stays.
-    final text = widget.controller.text;
-    widget.controller.value = TextEditingValue(
-      text: text.startsWith('/$query')
-          ? text.substring(query.length + 1)
-          : text,
-      selection: const TextSelection.collapsed(offset: 0),
-    );
+    ref.read(composerDraftProvider.notifier).seatSkill(skillToken(skill));
     widget.focusNode.requestFocus();
   }
 
@@ -436,7 +461,10 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
       ..missing = widget.missing
       ..warned = widget.warned;
     // The offers and the names in the "@" list follow both.
-    ref.watch(chatAttachmentsProvider);
+    ref
+      ..watch(chatAttachmentsProvider)
+      // The "/name" the field paints.
+      ..watch(composerSkillTokenProvider);
     final matches = _matches;
     // Watched with no "/" typed too, so the list is there on its first key.
     final skills = _skills(ref.watch(chatSkillsProvider).value);

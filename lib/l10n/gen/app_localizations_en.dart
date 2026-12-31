@@ -14716,14 +14716,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String aiChatSkillRemove(String name) {
-    return 'Remove skill $name';
-  }
-
-  @override
-  String get aiChatSkillStruckHint => 'This skill cannot be sent yet';
-
-  @override
   String aiChatSkillUsed(String name) {
     return 'Skill used: $name';
   }

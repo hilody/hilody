@@ -126,6 +126,17 @@ void main() {
     });
   }
 
+  test('the skill alone is a blank draft', () async {
+    final rig = _Rig();
+    rig.place.opened();
+    rig.container.read(composerDraftProvider.notifier).seatSkill('/DJ');
+    await rig.settle();
+    expect(rig.items, isEmpty);
+    rig.setDraft('/DJ hỏi');
+    await rig.settle();
+    expect(rig.kinds, [_chat]);
+  });
+
   test('minimised only once the page has landed or was left behind', () async {
     final rig = _Rig();
     rig.setDraft('hello');

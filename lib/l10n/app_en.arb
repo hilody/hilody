@@ -11198,16 +11198,6 @@
       }
     }
   },
-  "aiChatSkillRemove": "Remove skill {name}",
-  "@aiChatSkillRemove": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillStruckHint": "This skill cannot be sent yet",
-  "@aiChatSkillStruckHint": {},
   "aiChatSkillUsed": "Skill used: {name}",
   "@aiChatSkillUsed": {
     "placeholders": {

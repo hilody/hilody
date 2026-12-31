@@ -13474,14 +13474,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String aiChatSkillRemove(String name) {
-    return 'Bỏ skill $name';
-  }
-
-  @override
-  String get aiChatSkillStruckHint => 'Skill này chưa gửi được';
-
-  @override
   String aiChatSkillUsed(String name) {
     return 'Skill đã dùng: $name';
   }

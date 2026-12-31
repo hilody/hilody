@@ -10,6 +10,7 @@ import '../../../plugins/state/store_ops.dart';
 import '../../domain/conversation/parts.dart';
 import '../../domain/skills/ai_skill.dart';
 import '../../domain/variables/fill_issue.dart';
+import '../../state/ai_skill_providers.dart';
 import '../../state/chat_attachments.dart';
 import '../../state/chat_session.dart';
 import '../../state/chat_view/composer_draft.dart';
@@ -28,12 +29,13 @@ import 'fold_size.dart';
 import 'model_picker.dart';
 import 'prompt_chips.dart';
 import 'send_button.dart';
-import 'skill_chip.dart';
+import 'skill_slash.dart';
 
 final _log = Logger('ai.composer');
 
-/// The message box under the conversation: the skill chip, the field and the
-/// button row. With [showPromptChips] (the chat has messages) the saved
+/// The message box under the conversation: the field and the button row. The
+/// chosen skill is the "/name" the field starts with: choosing one writes it,
+/// and editing it chooses. With [showPromptChips] (the chat has messages) the saved
 /// prompts scroll above it as small chips, unless the notice card is up.
 ///
 /// On the phone shell an idle, empty box folds to one line: the field and
@@ -41,7 +43,7 @@ final _log = Logger('ai.composer');
 ///
 /// Offered less height than the open box needs for one line of text, it takes
 /// that one-line form on both shells, with the field and Send / Stop live; the
-/// chips above and below step aside.
+/// prompt chips step aside.
 ///
 /// Which controls work follows the turn state (the lock table in
 /// `composerViewProvider`); the field is always editable unless the chat's
@@ -161,6 +163,46 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
       final short = ref.read(composerSendRequestProvider.notifier).take();
       if (short != null) unawaited(_send(shortVersion: short));
     });
+    // Later, not here: this may run while the tree is built, where the draft
+    // cannot be written.
+    ref.listenManual(
+      composerSkillProvider,
+      (_, _) => scheduleMicrotask(_seatSkill),
+      fireImmediately: true,
+    );
+  }
+
+  /// The chosen skill leads the field. While it is loading or cannot be read
+  /// the text stays as it is.
+  void _seatSkill() {
+    if (!mounted) return;
+    if (ref.read(composerSkillProvider) case AsyncData(:final value)) {
+      ref.read(composerDraftProvider.notifier).seatSkill(skillToken(value));
+    }
+  }
+
+  /// An edit of the leading "/name" chooses for the open chat.
+  void _followText(String text) {
+    final shown = ref.read(composerSkillProvider);
+    if (shown is! AsyncData<AiSkill?>) return;
+    // The field has not caught up yet: what it starts with may still be the
+    // skill of the chat before.
+    if (ref.read(composerSkillTokenProvider) != skillToken(shown.value)) return;
+    final id = ref.read(chatSessionProvider).conversationId;
+    if (id == null) return;
+    final typed = skillAtStart(
+      text,
+      ref.read(chatSkillsProvider).value ?? const [],
+      prefer: shown.value,
+    );
+    if (typed?.id == shown.value?.id) return;
+    ref
+        .read(composerSkillOverridesProvider.notifier)
+        .choose(
+          id,
+          typed == null ? SkillChoice.none : SkillChoice.skill(typed.id),
+        );
+    ref.read(composerDraftProvider.notifier).seatSkill(skillToken(typed));
   }
 
   @override
@@ -227,6 +269,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     if (text == _text) return;
     _text = text;
     ref.read(composerSendNoticeProvider.notifier).clear();
+    _followText(text);
   }
 
   Future<void> _send({bool shortVersion = false}) async {
@@ -318,7 +361,6 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     final scheme = Theme.of(context).colorScheme;
     final view = ref.watch(composerViewProvider);
     final notice = view.notice;
-    final skill = ref.watch(composerSkillProvider).value;
     final blank = ref.watch(composerBlankProvider);
     final canSend = view.canSend && !blank;
     final folded = composerFolded(
@@ -409,25 +451,22 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // In a short window what is above the field and the
-                            // field itself scroll; the buttons stay.
+                            // In a short window the field scrolls; the
+                            // buttons stay.
                             Flexible(
                               key: const ValueKey('composer field'),
-                              child: KYieldingHead(
-                                head: oneLine ? null : _above(view, skill),
-                                child: Row(
-                                  children: [
-                                    Expanded(child: field),
-                                    if (oneLine)
-                                      SendButton(
-                                        action: view.action,
-                                        canSend: canSend,
-                                        toolsRunning: view.toolsRunning,
-                                        onSend: _send,
-                                        onStop: _stop,
-                                      ),
-                                  ],
-                                ),
+                              child: Row(
+                                children: [
+                                  Expanded(child: field),
+                                  if (oneLine)
+                                    SendButton(
+                                      action: view.action,
+                                      canSend: canSend,
+                                      toolsRunning: view.toolsRunning,
+                                      onSend: _send,
+                                      onStop: _stop,
+                                    ),
+                                ],
                               ),
                             ),
                             if (!oneLine) ...[
@@ -454,9 +493,12 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     );
   }
 
-  /// The names in the field whose chip cannot be sent: its tool is off, or
-  /// the last send got no data for it.
+  /// The names in the field that cannot be sent: a chip's whose tool is off or
+  /// that the last send got no data for, and the skill's a note is about.
   Set<String> _warned(ComposerView view) {
+    // Also repaints when the field gets another "/name".
+    final token = ref.watch(composerSkillTokenProvider);
+    final skill = view.notice?.skill != null ? token : null;
     final bad = [
       ...view.struckChips,
       if (view.notice case NoticeMissingData(:final issues))
@@ -467,35 +509,14 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
             VariableIssue() => const <ChipPart>[],
           },
     ];
-    if (bad.isEmpty) return const {};
+    if (bad.isEmpty) return {?skill};
     final mentions = ref
         .read(chatAttachmentsProvider)
         .mentionsIn(widget.controller.text);
     return {
+      ?skill,
       for (final entry in mentions.entries)
         if (bad.any((chip) => sameChip(chip, entry.value))) entry.key,
     };
-  }
-
-  /// The chip of the chosen skill, above the field.
-  Widget _above(ComposerView view, AiSkill? skill) {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (view.fieldEditable && skill != null) ...[
-            Wrap(
-              children: [
-                SkillChip(
-                  skill: skill,
-                  struck: view.notice?.skill?.skillId == skill.id,
-                ),
-              ],
-            ),
-            const SizedBox(height: KSpace.x2),
-          ],
-        ],
-      ),
-    );
   }
 }

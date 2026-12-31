@@ -10736,15 +10736,6 @@
       }
     }
   },
-  "aiChatSkillRemove": "Bỏ skill {name}",
-  "@aiChatSkillRemove": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillStruckHint": "Skill này chưa gửi được",
   "aiChatSkillUsed": "Skill đã dùng: {name}",
   "@aiChatSkillUsed": {
     "placeholders": {

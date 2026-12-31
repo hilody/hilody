@@ -207,8 +207,6 @@ void main() {
           expect(window.contains(t.getCenter(kept)), isTrue);
         }
         // What does not fit is reached by scrolling.
-        await t.ensureVisible(find.byType(KContextChip).first);
-        await t.pumpAndSettle();
         await t.drag(
           find.byType(ChatNoticeCard),
           const Offset(0, 400),
@@ -277,6 +275,9 @@ void main() {
     await t.tap(find.byType(KPromptButton).first);
     await t.pump();
     expect(list.session.calls.where((c) => c.startsWith('send')), hasLength(1));
-    expect(find.widgetWithText(KContextChip, 'Talk'), findsOneWidget);
+    expect(
+      t.widget<TextField>(find.byType(TextField)).controller!.text,
+      '/Talk ',
+    );
   });
 }

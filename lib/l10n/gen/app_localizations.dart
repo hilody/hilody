@@ -20248,18 +20248,6 @@ abstract class AppLocalizations {
   /// **'No skill matches “/{query}”.'**
   String aiChatSkillNoMatch(String query);
 
-  /// No description provided for @aiChatSkillRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove skill {name}'**
-  String aiChatSkillRemove(String name);
-
-  /// No description provided for @aiChatSkillStruckHint.
-  ///
-  /// In en, this message translates to:
-  /// **'This skill cannot be sent yet'**
-  String get aiChatSkillStruckHint;
-
   /// No description provided for @aiChatSkillUsed.
   ///
   /// In en, this message translates to:

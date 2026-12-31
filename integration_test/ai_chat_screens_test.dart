@@ -238,6 +238,8 @@ void main() {
       expect(find.text('Thử lại'), findsOneWidget);
       // The phone's idle box is one line: open it first.
       await focusComposer(tester);
+      await tester.enterText(find.byType(TextField), 'tiếp đi');
+      await c.pump();
       expect(byEnabledState('Gửi', enabled: true), findsOneWidget);
       handle.dispose();
       await c.shot('06-stopped');

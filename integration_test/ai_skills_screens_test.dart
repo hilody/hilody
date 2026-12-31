@@ -91,12 +91,15 @@ Future<void> _choose(ChatUnderTest chat, SkillChoice choice) async {
 
 Future<void> _refuse(ChatUnderTest chat, SendResult result) async {
   chat.session.sendResult = result;
-  await _type(chat, 'Đoạn điệp khúc nói gì?');
+  // Behind the name, or the skill would go with the rest of the text.
+  await _type(chat, '/${_dj.name} Đoạn điệp khúc nói gì?');
   await chat.tester.tap(byAnyIconButton('Gửi'));
   await chat.pump();
 }
 
-Finder _chip(String name) => find.widgetWithText(KContextChip, name);
+/// The words of the message box.
+String _field(ChatUnderTest chat) =>
+    chat.tester.widget<TextField>(find.byType(TextField)).controller!.text;
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -140,13 +143,13 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(_chip(_dj.name), findsOneWidget);
-        await shot('06-chip');
+        expect(_field(chat), '/${_dj.name} ');
+        await shot('06-name');
 
-        await _type(chat, 'mưa chiều');
+        await _type(chat, '/${_dj.name} mưa chiều');
         await tester.tap(byAnyIconButton('Gửi'));
         await chat.pump();
-        expect(_chip(_dj.name), findsOneWidget);
+        expect(_field(chat), '/${_dj.name} ');
         await shot('07-after-send');
 
         chat.session.setTurn(TurnState.streaming);
@@ -155,13 +158,10 @@ void main() {
         chat.session.setTurn(TurnState.idle);
         await chat.pump();
 
-        await tester.tap(byAnyIconButton('Bỏ skill ${_dj.name}'));
-        await chat.pump();
-        expect(_chip(_dj.name), findsNothing);
         await _type(chat, 'không skill');
         await tester.tap(byAnyIconButton('Gửi'));
         await chat.pump();
-        expect(_chip(_dj.name), findsNothing);
+        expect(_field(chat), isEmpty);
         await shot('09-removed-then-sent');
 
         await _choose(chat, SkillChoice.skill(_dj.id));
@@ -181,9 +181,8 @@ void main() {
         );
         expect(find.text('Bài đang phát không có lời'), findsOneWidget);
         await shot('10-missing-lyrics');
-        await tester.tap(byAnyIconButton('Bỏ skill ${_dj.name}'));
-        await chat.pump();
-        expect(_chip(_dj.name), findsNothing);
+        await _type(chat, '');
+        expect(find.text('Bài đang phát không có lời'), findsNothing);
         await shot('11-notice-dropped');
 
         await _choose(chat, SkillChoice.skill(_dj.id));
@@ -201,12 +200,12 @@ void main() {
         expect(find.text('Skill quá dài để gửi'), findsOneWidget);
         await shot('13-skill-too-large');
 
-        // The chosen skill is deleted: no chip, no note.
+        // The chosen skill is deleted: no name, no note.
         chat.container
             .read(fakeSkillsProvider.notifier)
             .set(_skills.sublist(1));
         await chat.pump();
-        expect(_chip(_dj.name), findsNothing);
+        expect(_field(chat), isNot(contains(_dj.name)));
         expect(find.text('Skill quá dài để gửi'), findsNothing);
         await shot('14-deleted-while-chosen');
 
@@ -238,13 +237,13 @@ void main() {
     );
     chat.container.read(fakeSkillsProvider.notifier).set(_skills);
     await chat.pump();
-    expect(_chip(_dj.name), findsOneWidget);
+    expect(_field(chat), '/${_dj.name} ');
     await _choose(chat, SkillChoice.none);
-    expect(_chip(_dj.name), findsNothing);
+    expect(_field(chat), isEmpty);
     // The choice lives in memory only.
     chat.container.invalidate(composerSkillOverridesProvider);
     await chat.pump();
-    expect(_chip(_dj.name), findsOneWidget);
+    expect(_field(chat), '/${_dj.name} ');
     await chat.shot('16-back-after-restart');
   });
 }
