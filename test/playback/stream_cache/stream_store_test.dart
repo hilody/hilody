@@ -246,6 +246,44 @@ void main() {
     expect(await jsons(), hasLength(1));
   });
 
+  Future<StreamStore> failingOnce(String step) async {
+    var failed = false;
+    final store = StreamStore(
+      dir,
+      pause: (at) async {
+        if (at == step && !failed) {
+          failed = true;
+          throw const FileSystemException('I/O error');
+        }
+      },
+    );
+    addTearDown(store.close);
+    await store.ready;
+    return store;
+  }
+
+  test('a copy whose data could not be flushed is never published', () async {
+    final store = await failingOnce('commit.flush');
+    final copy = (await store.create(song, info()))!;
+    store.write(copy, 0, bytes(100));
+    await store.commit(copy);
+    await store.closeCopy(copy);
+    await store.settle();
+    expect(copy.dead, isTrue);
+    expect(store.lookup(song), isNull);
+    expect(await files(dir), isEmpty);
+  });
+
+  test('a failed entry write is tried again at the next commit', () async {
+    final store = await failingOnce('commit.rename');
+    final copy = (await store.create(song, info()))!;
+    store.write(copy, 0, bytes(100));
+    await store.commit(copy);
+    expect(await jsons(), isEmpty);
+    await store.commit(copy);
+    expect(await jsons(), hasLength(1));
+  });
+
   test('the queue is bounded; the head is taken once outside it', () async {
     const mib = 1 << 20;
     final store = await openStore(dir, pauses: pauses);

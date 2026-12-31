@@ -312,11 +312,16 @@ class StreamStore {
         stat.size >= copy.ranges.end) {
       return true;
     }
+    _discard(copy);
+    return false;
+  }
+
+  /// Drops [copy] from inside its own chain, unless it was replaced already.
+  void _discard(StreamCopy copy) {
     final slot = copy._slot;
     if (identical(slot.current, copy)) {
       unawaited(_home.run(() => _retire(slot)));
     }
-    return false;
   }
 
   Future<void> _write(StreamCopy copy, int offset, Uint8List bytes) async {
@@ -363,9 +368,18 @@ class StreamStore {
       return;
     }
     final temp = File(_path(slot, '${copy.code}.tmp'));
+    try {
+      await _at('commit.flush');
+      await copy._writer?.flush();
+    } on FileSystemException catch (e) {
+      // A later flush may report success for pages that are already lost, so
+      // this copy must never be published.
+      _log.warning('stream cache flush failed: ${e.osError?.errorCode}');
+      _discard(copy);
+      return;
+    }
     var renamed = false;
     try {
-      await copy._writer?.flush();
       await StreamEntryFile(
         code: copy.code,
         info: copy.info,
