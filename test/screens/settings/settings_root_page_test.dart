@@ -8,7 +8,10 @@ import 'package:hilody/src/plugins/state/updates_provider.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
+import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
+import 'package:hilody/src/playback/state/waveform_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 import 'package:hilody/src/platform/domain/media_permissions.dart';
 import 'package:hilody/src/platform/state/settings_save_status_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
@@ -77,7 +80,17 @@ void main() {
     final h = await pumpSettings(
       tester,
       size: const Size(400, 1600),
-      overrides: [readingCacheProvider.overrideWithValue(_NoData())],
+      overrides: [
+        for (final provider in [
+          waveformStorageProvider,
+          onlineLyricsStorageProvider,
+          translationStorageProvider,
+          readingCacheProvider,
+          pluginLogStorageProvider,
+          libraryDataProvider,
+        ])
+          provider.overrideWithValue(_NoData()),
+      ],
     );
     await tester.tap(find.text('Data and storage'));
     await tester.pumpAndSettle();
