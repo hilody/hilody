@@ -141,8 +141,9 @@ class OnlineRemotePlayback implements RemotePlayback {
   );
 
   /// In-memory lookup: runs no script and registers no URL; only for a song
-  /// stored whole is the plugin's config read. May wait up to `readyWait` for the first rows snapshot and bind
-  /// (the URL carries the install's generation and a port).
+  /// stored whole is the plugin's config read. May wait up to `readyWait` for
+  /// the first rows snapshot and bind (the URL carries the install's generation
+  /// and a port).
   @override
   Future<Playable> urlFor(RemoteTrackRef ref) async {
     const remote = Unplayable(UnplayableReason.remote);
@@ -155,7 +156,8 @@ class OnlineRemotePlayback implements RemotePlayback {
         decodeItemId(encodeItemId(locator)) != locator) {
       return remote;
     }
-    // Started first, so both waits share one budget.
+    // Started first, so all waits for the store share one budget.
+    final started = clock.now();
     final scanned = cache?.store.scanned(clock.timer, limits.readyWait);
     if (!await _ready() || _closed) return remote;
     final view = watcher.view(origin.installId);
@@ -179,7 +181,14 @@ class OnlineRemotePlayback implements RemotePlayback {
       ref.durationMs,
       origin: origin,
       sourceName: view.name,
-      cached: await cache?.storedWhole(view, locator) ?? false,
+      cached:
+          await cache?.storedWhole(
+            view,
+            locator,
+            clock.timer,
+            limits.readyWait - clock.now().difference(started),
+          ) ??
+          false,
     );
   }
 

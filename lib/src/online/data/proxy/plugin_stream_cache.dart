@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:logging/logging.dart';
 
 import '../../../database/row_uids.dart';
@@ -25,18 +27,38 @@ class PluginStreamCache {
   Future<String> _signature(String installId) async =>
       streamConfigSignature(await _config(installId));
 
+  /// Reads in flight, so that the songs of one queue window share one.
+  final _reading = <String, Future<String>>{};
+
   /// Whether an open of this song would play it from the store. The config is
-  /// read only for a song that is stored whole.
-  Future<bool> storedWhole(InstallView view, String itemId) async {
+  /// read only for a song that is stored whole; no answer within [limit] counts
+  /// as not stored, so the song still gets its stream.
+  Future<bool> storedWhole(
+    InstallView view,
+    String itemId,
+    Timer Function(Duration, void Function()) timer,
+    Duration limit,
+  ) async {
     final copy = store.whole(
       StreamKey(StreamRoute.plugin, view.sourceUid, itemId),
     );
     if (copy == null) return false;
+    final install = view.installId;
+    final late = Completer<String?>();
+    final wait = timer(limit, () => late.complete(null));
     try {
-      return copy.info.configSignature == await _signature(view.installId);
+      final read = _reading[install] ??= _signature(install).whenComplete(() {
+        _reading.remove(install);
+      });
+      final signature = await Future.any<String?>([read, late.future]);
+      // A read that hangs must not be handed to the next song.
+      if (signature == null) _reading.remove(install)?.ignore();
+      return signature != null && signature == copy.info.configSignature;
     } on Object catch (e) {
       _log.warning('stream cache config unread (${e.runtimeType})');
       return false;
+    } finally {
+      wait.cancel();
     }
   }
 

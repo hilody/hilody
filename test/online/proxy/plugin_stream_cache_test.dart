@@ -20,6 +20,7 @@ import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import '../../support/async_settle.dart';
 import 'hls/support/hls_rig.dart';
 import '../../playback/stream_cache/store_harness.dart';
+import '../../playback/support/manual_open_clock.dart';
 import 'support/impl_rig.dart';
 import 'support/proxy_world.dart';
 import 'support/sniff_bytes.dart';
@@ -50,12 +51,16 @@ void main() {
   late Map<String, Object?> config;
   late int configReads;
 
+  /// Holds back the answer to a config read while set.
+  Completer<void>? configGate;
+
   StreamStore open({int capBytes = 1 << 30}) =>
       StreamStore(dir, capBytes: capBytes, freeSpace: (_) async => null);
 
   PluginStreamCache cacheOf(StreamStore store) =>
       PluginStreamCache(store, (_) async {
         configReads++;
+        await configGate?.future;
         return config;
       });
 
@@ -63,6 +68,7 @@ void main() {
     dir = Directory.systemTemp.createTempSync('hilody-plugin-stream-');
     config = {'quality': 'high', 'region': 'vn'};
     configReads = 0;
+    configGate = null;
     store = open();
     await store.ready;
   });
@@ -151,6 +157,90 @@ void main() {
     config = {'region': 'vn', 'quality': 'high'};
     await store.setCap(0);
     expect(await stored(), isFalse);
+  });
+
+  /// A copy of [item] already in the store, without playing it.
+  Future<void> keep(ImplRig rig, String item) async {
+    final copy = (await store.create(
+      keyOf(rig, item),
+      StreamEntryInfo(
+        trackUid: item,
+        total: 100,
+        format: 'mp3',
+        configSignature: streamConfigSignature(config),
+      ),
+    ))!;
+    store.write(copy, 0, Uint8List(100));
+    await store.closeCopy(copy);
+  }
+
+  test('the songs of one plugin asked together read its config once', () async {
+    final rig = await start();
+    final items = [for (var i = 0; i < 50; i++) 'song-$i'];
+    for (final item in items) {
+      await keep(rig, item);
+    }
+    final gate = configGate = Completer<void>();
+
+    final asked = [
+      for (final item in items) rig.port.urlFor(rig.ref(locator: item)),
+    ];
+    await until(() => configReads > 0);
+    await pumpEventQueue();
+    gate.complete();
+    final got = await Future.wait(asked);
+
+    expect(got.where((p) => (p as RemoteStream).cached), hasLength(50));
+    expect(configReads, 1);
+  });
+
+  test('a config that never answers leaves the song playable', () async {
+    final clock = ManualOpenClock();
+    final rig = await ImplRig.start(
+      limits: _limits,
+      clock: clock,
+      cache: cacheOf(store),
+    );
+    addTearDown(rig.close);
+    await keep(rig, 'song-1');
+    final gate = configGate = Completer<void>();
+    addTearDown(gate.complete);
+
+    Playable? got;
+    unawaited(rig.port.urlFor(rig.ref()).then((p) => got = p));
+    await until(() => configReads == 1);
+    clock.advance(_limits.readyWait);
+    await until(() => got != null);
+    expect((got! as RemoteStream).cached, isFalse);
+
+    // The read that hangs is not the one the next ask waits for.
+    configGate = null;
+    expect((await rig.port.urlFor(rig.ref()) as RemoteStream).cached, isTrue);
+  });
+
+  test('a scan that does not end in time leaves the song playable', () async {
+    await store.close();
+    final pauses = Pauses();
+    final scan = pauses.hold('scan');
+    store = StreamStore(dir, pause: pauses.call);
+    addTearDown(pauses.releaseAll);
+    final clock = ManualOpenClock();
+    final rig = await ImplRig.start(
+      limits: _limits,
+      clock: clock,
+      cache: cacheOf(store),
+    );
+    addTearDown(rig.close);
+
+    Playable? got;
+    unawaited(rig.port.urlFor(rig.ref()).then((p) => got = p));
+    await scan.reached;
+    await pumpEventQueue();
+    clock.advance(_limits.readyWait);
+    await until(() => got != null);
+
+    expect((got! as RemoteStream).cached, isFalse);
+    expect(configReads, 0);
   });
 
   test(
