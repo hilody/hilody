@@ -527,14 +527,17 @@ Future<void> _fillSettingsBox(AppDatabase db) async {
     'credential_ref': _keyringMarker,
   });
   await account('src-idle', 'webdav', 'Idle', const {});
-  await account('src-left', 'webdav', 'Left', const {'deleted_at': 2});
-  for (final (uid, key, deletedAt) in [
-    ('rf-1', 'albums', null),
-    ('rf-gone', 'old', 1),
+  final left = await account('src-left', 'webdav', 'Left', const {
+    'deleted_at': 2,
+  });
+  for (final (uid, sourceId, key, deletedAt) in [
+    ('rf-1', nas, 'albums', null),
+    ('rf-gone', nas, 'old', 1),
+    ('rf-left', left, 'left', null),
   ]) {
     await insertRow(db, 'remote_library_folders', {
       'uid': uid,
-      'source_id': nas,
+      'source_id': sourceId,
       'folder_key': key,
       'display_path': 'Albums',
       'added_at': 8600,
@@ -1326,15 +1329,9 @@ void main() {
     final lines = readLines(target);
     expect(lines['plays'], hasLength(3));
     expect(lines['tracks'], hasLength(7));
-    expect(lines['sources']!.map((l) => l['deleted_at']), [
-      9000,
-      9000,
-      9000,
-      9000,
-      9000,
-      // The account of the chosen folder: no account is live to be listed.
-      9000,
-    ]);
+    // No account is live: neither it nor its chosen folder is listed.
+    expect(lines.keys, isNot(contains('cloud_folders')));
+    expect(lines['sources']!.map((l) => l['deleted_at']), List.filled(5, 9000));
   });
 
   test('an edited song carries the values of its file', () async {

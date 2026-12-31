@@ -141,7 +141,7 @@ manifest.json
 | `history` | `plays` (live rows, skips included) |
 | `edits` | `track_user` (rating, lyrics offset, excluded songs; a cleared value keeps its time); `track_edits` of songs still in the library table; `song_speeds`, `track_lyrics_choices`, `lyrics_pins`, `lyrics_rejects`, `track_reading_prefs`, `track_translation_prefs`; `excluded_folders` (live); `custom_covers` and their pictures (no covers of saved queues or removed playlists) |
 
-| `settings` | `cloud_folders` (live); `settings`; `ai_guides`; `installed`. `sources` then lists every live cloud account, also one with no song or folder |
+| `settings` | `cloud_folders` (live ones of live accounts); `settings`; `ai_guides`; `installed`. `sources` then lists every live cloud account, also one with no song or folder |
 
 `tracks` and `sources` hold what those parts name, removed sources included
 (`deleted_at`), so history, Favorites and edits survive a removed folder, account or

@@ -115,9 +115,12 @@ const _queries = <BackupPart, ({String table, String? where})>{
     where: 't.deleted_at IS NULL',
   ),
   // A saved queue is not exported, so neither is its cover.
+  // Removing an account leaves its folders live.
   BackupPart.cloudFolders: (
     table: 'remote_library_folders',
-    where: 't.deleted_at IS NULL',
+    where:
+        't.deleted_at IS NULL AND EXISTS (SELECT 1 FROM sources AS s '
+        'WHERE s.id = t.source_id AND s.deleted_at IS NULL)',
   ),
   // Its two settings are lines of their own, from [settingLines].
   BackupPart.aiGuides: (table: 'ai_skills', where: null),
