@@ -78,10 +78,32 @@ class PluginRunLog implements StoredData {
     return total;
   }
 
-  /// Goes through [deleteOrphans] so it queues behind running writes. A file
-  /// that cannot be deleted is logged there and stays in [sizeBytes].
+  /// Queues behind running writes like [delete], but a failure is thrown
+  /// (without its path) so the storage page can say so.
   @override
-  Future<void> clear() => deleteOrphans(const {});
+  Future<void> clear() async {
+    // Read before the first await: a first write may not have made its file.
+    final ids = {..._tails.keys};
+    try {
+      if (await directory.exists()) {
+        await for (final entity in directory.list(followLinks: false)) {
+          final owner = _ownerOf(entity.uri.pathSegments.last);
+          if (owner != null) ids.add(owner);
+        }
+      }
+    } on FileSystemException catch (e) {
+      throw FileSystemException('plugin logs not listed', null, e.osError);
+    }
+    final failures = await Future.wait(ids.map(_deleteFiles));
+    final failure = failures.nonNulls.firstOrNull;
+    if (failure != null) {
+      throw FileSystemException(
+        'plugin logs not cleared',
+        null,
+        failure.osError,
+      );
+    }
+  }
 
   // Writes queue per plugin id.
   final _tails = <String, Future<void>>{};
@@ -132,20 +154,26 @@ class PluginRunLog implements StoredData {
   /// this call are dropped (neither written nor deleted after), so none can
   /// bring the file back; writes queued after it are written normally. Never
   /// throws.
-  Future<void> delete(String installId) {
+  Future<void> delete(String installId) => _deleteFiles(installId);
+
+  /// [delete], returning what kept a file from going.
+  Future<FileSystemException?> _deleteFiles(String installId) async {
     final file = fileOf(installId);
     final previous = previousFileOf(installId);
-    if (file == null || previous == null) return Future.value();
+    if (file == null || previous == null) return null;
     _deletions[installId] = (_deletions[installId] ?? 0) + 1;
-    return _enqueue(installId, () async {
+    FileSystemException? failure;
+    await _enqueue(installId, () async {
       for (final f in [file, previous]) {
         try {
           if (await f.exists()) await f.delete();
         } on FileSystemException catch (e) {
+          failure = e;
           _reportFailure(e);
         }
       }
     });
+    return failure;
   }
 
   /// Deletes the logs of every plugin id that has a file in [directory] and

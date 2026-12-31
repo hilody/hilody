@@ -30,4 +30,27 @@ void main() {
     expect(File('${root.path}/plugin-logs/notes.txt').existsSync(), isTrue);
     expect(File('${root.path}/beside.jsonl').existsSync(), isTrue);
   });
+
+  /// Sets the mode of the log folder for this test only.
+  void restrict(String mode) {
+    final path = '${root.path}/plugin-logs';
+    Process.runSync('chmod', [mode, path]);
+    addTearDown(() => Process.runSync('chmod', ['755', path]));
+  }
+
+  final withoutPath = throwsA(
+    isA<FileSystemException>().having((e) => e.path, 'path', anyOf(isNull, '')),
+  );
+
+  test('clear reports a file it cannot delete', () async {
+    write('plugin-logs/$id.jsonl', 10);
+    restrict('555');
+    await expectLater(log.clear(), withoutPath);
+  });
+
+  test('clear reports a folder it cannot list', () async {
+    write('plugin-logs/$id.jsonl', 10);
+    restrict('000');
+    await expectLater(log.clear(), withoutPath);
+  });
 }
