@@ -186,7 +186,7 @@ void main() {
     expect(await storage.sizeBytes(), 0);
   });
 
-  test('a lower limit counts what it would drop, held songs aside', () async {
+  test('a lower limit counts held songs only when the rest is short', () async {
     final store = await openStore(Directory('${root.path}/own'));
     for (final name in ['a', 'b', 'c']) {
       await put(store, name, 1000);
@@ -198,6 +198,8 @@ void main() {
       store.hold(StreamKey(StreamRoute.cloud, 'source', name));
     }
     expect(await store.wouldDrop(2000), 1000);
+    // The other song is not enough: a held one goes after its release.
+    expect(await store.wouldDrop(1500), 2000);
     await store.setCap(2000);
     await store.settle();
     expect(store.totalBytes, 2000);

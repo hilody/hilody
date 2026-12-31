@@ -52,9 +52,13 @@ extension StreamStoreUpkeep on StreamStore {
     final total = totalBytes;
     if (total <= cap) return 0;
     var freed = 0;
-    for (final copy in await _evictionOrder()) {
-      if (freed >= total - _target(cap)) break;
-      freed += copy.ranges.length;
+    for (final held in [false, true]) {
+      // A held song goes once released, if the limit is still exceeded then.
+      if (held && total - freed <= cap) break;
+      for (final copy in await _evictionOrder(held: held)) {
+        if (freed >= total - _target(cap)) break;
+        freed += copy.ranges.length;
+      }
     }
     return freed;
   }
@@ -93,7 +97,7 @@ extension StreamStoreUpkeep on StreamStore {
 
   /// Songs outside the queue, least recently used first, then the queued ones
   /// in the order [StreamStore.queueOrder] gives them up.
-  Future<List<StreamCopy>> _evictionOrder() async {
+  Future<List<StreamCopy>> _evictionOrder({bool held = false}) async {
     var queue = const <String>[];
     try {
       queue = await queueOrder?.call() ?? queue;
@@ -106,7 +110,9 @@ extension StreamStoreUpkeep on StreamStore {
     return [
       for (final slot in _slots.values)
         if (slot.current case final copy?
-            when slot.holds == 0 && copy._live && copy.ranges.length > 0)
+            when (slot.holds > 0) == held &&
+                copy._live &&
+                copy.ranges.length > 0)
           copy,
     ]..sort((a, b) {
       final byQueue = of(a).compareTo(of(b));
