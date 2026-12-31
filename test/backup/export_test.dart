@@ -1,0 +1,960 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/backup/data/backup_exporter.dart';
+import 'package:hilody/src/backup/domain/backup_columns.dart';
+import 'package:hilody/src/backup/domain/backup_format.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+
+import '../database/support/test_db.dart';
+import 'support/rebuild.dart';
+
+const _configMarker = 'MARKER-CONFIG';
+const _keyringMarker = 'MARKER-KEYRING';
+const _deviceMarker = 'MARKER-DEVICE';
+const _extraMarker = 'MARKER-EXTRA';
+
+/// The lines [_fill] must give. Written by hand, never read from the writer.
+const Map<String, List<Row>> _expected = {
+  'sources': [
+    {
+      'uid': 'src-local',
+      'kind': 'local',
+      'name': 'Music',
+      'mount_root': '/music',
+    },
+    {
+      'uid': 'src-plugin',
+      'kind': 'plugin',
+      'name': 'Plug',
+      'account': 'acct',
+      'root': 'plugin-1',
+    },
+    {
+      'uid': 'src-cloud',
+      'kind': 'webdav',
+      'name': 'NAS',
+      'account': 'user',
+      'root': 'https://nas.example/dav',
+      'deleted_at': 5000,
+    },
+    {'uid': 'src-added', 'kind': 'plugin', 'name': 'Added only'},
+  ],
+  'tracks': [
+    {
+      'uid': 'trk-1',
+      'source': 'src-local',
+      'locator': 'a/one.flac',
+      'rel_path': 'a/one.flac',
+      'size_bytes': 123,
+      'duration_ms': 200000,
+      'title': 'One',
+      'artist': 'Ann',
+      'album': 'Alb',
+      'album_artist': 'Various',
+      'genre': 'Pop',
+      'composer': 'Cee',
+      'language': 'vi',
+      'track_no': 2,
+      'disc_no': 1,
+      'year': 2001,
+      'cover_url': 'https://img.example/c.jpg',
+      'web_url': 'https://example.com/one',
+      'title_sort': 'one sorted',
+      'artist_sort': 'ann sorted',
+      'album_sort': 'alb sorted',
+      'language_detected': 1,
+      'track_total': 12,
+      'disc_total': 2,
+      'compilation': 1,
+      'release_type': 'album',
+      'mb_album_id': 'mb-1',
+      'bitrate': 900,
+      'sample_rate': 44100,
+      'bit_depth': 16,
+      'channels': 2,
+      'codec': 'FLAC',
+      'added_at': 6000,
+      'artists': ['Zed', 'Ann'],
+      'album_artists': ['Various'],
+      'composers': ['Cee'],
+      'genres': ['Pop', 'Rock'],
+      'comment': 'A note',
+      'extra_tags': {
+        'releaseDate': '2001-02-03',
+        'description': 'About it',
+        'rgTrackGain': -6.5,
+        'rgTrackKind': 'rg',
+        'rgTrackPeak': 0.9,
+        'rgAlbumGain': -7.5,
+        'rgAlbumKind': 'r128',
+        'rgAlbumPeak': 0.8,
+      },
+      'online': {'artist': 'a-1'},
+      'status': 'present',
+    },
+    {
+      'uid': 'trk-2',
+      'source': 'src-plugin',
+      'locator': 'p2',
+      'rel_path': 'p2',
+      'title': 'Two',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 7000,
+      'status': 'remote',
+      // One name that only looks like two.
+      'artists': ['Ann, Bo'],
+    },
+    {
+      'uid': 'trk-3',
+      'source': 'src-cloud',
+      'locator': 'c/three.mp3',
+      'rel_path': 'c/three.mp3',
+      'title': 'Three',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 1,
+      'status': 'missing',
+      'missing_since': 4500,
+    },
+    {
+      'uid': 'trk-4',
+      'source': 'src-plugin',
+      'locator': 'p4',
+      'rel_path': 'p4',
+      'title': 'Four',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 1,
+      'status': 'remote',
+    },
+    {
+      'uid': 'trk-6',
+      'source': 'src-plugin',
+      'locator': 'p6',
+      'rel_path': 'p6',
+      'title': 'Six',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 1,
+      'status': 'remote',
+    },
+    {
+      'uid': 'trk-7',
+      'source': 'src-added',
+      'locator': 'p7',
+      'rel_path': 'p7',
+      'title': 'Seven',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 8000,
+      'status': 'remote',
+    },
+  ],
+  'library_tracks': [
+    {'track': 'trk-2', 'added_at': 7000},
+    {'track': 'trk-7', 'added_at': 8000},
+  ],
+  'playlists': [
+    {
+      'uid': 'pl-1',
+      'name': 'Road',
+      'name_key': 'road',
+      'description': 'For the road',
+      'origin_source': 'src-local',
+      'origin_locator': 'road.m3u',
+      'origin_revision': 'r1',
+      'created_at': 100,
+      'updated_at': 200,
+    },
+    {
+      'uid': 'favorites',
+      'name': 'Favorites',
+      'kind': 'favorites',
+      'description': '',
+      'created_at': 110,
+      'updated_at': 210,
+    },
+  ],
+  'playlist_entries': [
+    {
+      'uid': 'pe-1',
+      'playlist': 'pl-1',
+      'track': 'trk-1',
+      'sort_key': 'a',
+      'added_at': 10,
+      'updated_at': 11,
+    },
+    {
+      'uid': 'pe-2',
+      'playlist': 'favorites',
+      'track': 'trk-3',
+      'sort_key': 'a',
+      'added_at': 20,
+      'updated_at': 21,
+    },
+    {
+      'uid': 'pe-3',
+      'playlist': 'pl-1',
+      'track': 'trk-2',
+      'sort_key': 'b',
+      'added_at': 30,
+      'updated_at': 31,
+    },
+  ],
+  'saved_items': [
+    {
+      'uid': 'saved-1',
+      'kind': 'album',
+      'source': 'src-plugin',
+      'remote_id': 'alb-9',
+      'snapshot_json': '{"title":"An album"}',
+      'saved_at': 300,
+      'updated_at': 301,
+    },
+  ],
+  'saved_item_tracks': [
+    {
+      'item': 'saved-1',
+      'track': 'trk-2',
+      'position': 1,
+      'kept': 1,
+      'added_at': 302,
+    },
+    {
+      'item': 'saved-1',
+      'track': 'trk-6',
+      'position': 2,
+      'kept': 0,
+      'added_at': 303,
+      'deleted_at': 304,
+    },
+  ],
+  'plays': [
+    {
+      'uid': 'play-1',
+      'track': 'trk-1',
+      'played_at': 1000,
+      'listened_ms': 900,
+      'context_kind': 'album',
+      'context_ref': 'key-1',
+      'skipped': 0,
+    },
+    {'uid': 'play-2', 'track': 'trk-4', 'played_at': 2000, 'skipped': 1},
+    {'uid': 'play-3', 'track': 'trk-3', 'played_at': 3000, 'skipped': 0},
+  ],
+};
+
+/// Fills [db] with what [_expected] holds, plus rows that must stay out: a
+/// saved queue, a deleted playlist, saved item, entry and play, and a song
+/// nothing else names. `trk-7` is named by the Library alone.
+Future<void> _fill(AppDatabase db) async {
+  Future<int> source(
+    String uid,
+    String kind,
+    String name, [
+    Row more = const {},
+  ]) => insertRow(db, 'sources', {
+    'uid': uid,
+    'kind': kind,
+    'name': name,
+    'added_at': 1,
+    'updated_at': 1,
+    ...more,
+  });
+  final local = await source('src-local', 'local', 'Music');
+  await insertRow(db, 'source_mounts', {
+    'source_id': local,
+    'root': '/music',
+    'added_at': 1,
+  });
+  final plugin = await source('src-plugin', 'plugin', 'Plug', {
+    'account': 'acct',
+    'root': 'plugin-1',
+  });
+  final cloud = await source('src-cloud', 'webdav', 'NAS', {
+    'account': 'user',
+    'root': 'https://nas.example/dav',
+    'config_json': '{"auth":"$_configMarker"}',
+    'credential_ref': _keyringMarker,
+    'deleted_at': 5000,
+  });
+
+  Future<int> track(
+    String uid,
+    int sourceId,
+    String locator,
+    String title, [
+    Row more = const {},
+  ]) => insertRow(db, 'tracks', {
+    'uid': uid,
+    'source_id': sourceId,
+    'locator': locator,
+    'rel_path': locator,
+    'title': title,
+    'added_at': 1,
+    'updated_at': 1,
+    ...more,
+  });
+  final t1 = await track('trk-1', local, 'a/one.flac', 'One', {
+    'size_bytes': 123,
+    'duration_ms': 200000,
+    'artist': 'Ann',
+    'album': 'Alb',
+    'album_artist': 'Various',
+    'genre': 'Pop',
+    'composer': 'Cee',
+    'language': 'vi',
+    'track_no': 2,
+    'disc_no': 1,
+    'year': 2001,
+    'cover_url': 'https://img.example/c.jpg',
+    'web_url': 'https://example.com/one',
+    'title_sort': 'one sorted',
+    'artist_sort': 'ann sorted',
+    'album_sort': 'alb sorted',
+    'language_detected': 1,
+    'track_total': 12,
+    'disc_total': 2,
+    'compilation': 1,
+    'release_type': 'album',
+    'mb_album_id': 'mb-1',
+    'bitrate': 900,
+    'sample_rate': 44100,
+    'bit_depth': 16,
+    'channels': 2,
+    'codec': 'FLAC',
+    'added_at': 6000,
+  });
+  await insertRow(db, 'track_details', {
+    'track_id': t1,
+    'comment': 'A note',
+    // `secret` is a key nobody declared.
+    'extra_tags': jsonEncode({
+      'v': 1,
+      'releaseDate': '2001-02-03',
+      'description': 'About it',
+      'rgTrackGain': -6.5,
+      'rgTrackKind': 'rg',
+      'rgTrackPeak': 0.9,
+      'rgAlbumGain': -7.5,
+      'rgAlbumKind': 'r128',
+      'rgAlbumPeak': 0.8,
+      'online': {'artist': 'a-1'},
+      'secret': _extraMarker,
+    }),
+  });
+  Future<void> names(
+    String table,
+    String prefix,
+    int trackId,
+    List<String> values,
+  ) async {
+    // Inserted last first: only `position` says the order.
+    for (final (position, name) in values.indexed.toList().reversed) {
+      await insertRow(db, table, {
+        'track_id': trackId,
+        '${prefix}_key': name.toLowerCase(),
+        '${prefix}_name': name,
+        'position': position,
+      });
+    }
+  }
+
+  await names('track_artists', 'artist', t1, ['Zed', 'Ann']);
+  await names('track_album_artists', 'artist', t1, ['Various']);
+  await names('track_composers', 'composer', t1, ['Cee']);
+  await names('track_genres', 'genre', t1, ['Pop', 'Rock']);
+
+  const remote = <String, Object?>{'status': 'remote'};
+  final t2 = await track('trk-2', plugin, 'p2', 'Two', {
+    ...remote,
+    'in_library': 1,
+    'added_at': 7000,
+  });
+  final t3 = await track('trk-3', cloud, 'c/three.mp3', 'Three', {
+    'status': 'missing',
+    'missing_since': 4500,
+  });
+  final t4 = await track('trk-4', plugin, 'p4', 'Four', remote);
+  final t5 = await track('trk-5', local, 'five.flac', 'Five');
+  final t6 = await track('trk-6', plugin, 'p6', 'Six', remote);
+  await names('track_artists', 'artist', t2, ['Ann, Bo']);
+  final added = await source('src-added', 'plugin', 'Added only');
+  await track('trk-7', added, 'p7', 'Seven', {
+    ...remote,
+    'in_library': 1,
+    'added_at': 8000,
+  });
+
+  Future<int> playlist(String uid, String name, Row more) =>
+      insertRow(db, 'playlists', {'uid': uid, 'name': name, ...more});
+  final road = await playlist('pl-1', 'Road', {
+    'name_key': 'road',
+    'description': 'For the road',
+    'origin_source_id': local,
+    'origin_locator': 'road.m3u',
+    'origin_revision': 'r1',
+    'created_at': 100,
+    'updated_at': 200,
+  });
+  final favorites = await playlist('favorites', 'Favorites', {
+    'kind': 'favorites',
+    'created_at': 110,
+    'updated_at': 210,
+  });
+  final queue = await playlist('pl-queue', 'Queue', {
+    'kind': 'queue',
+    'saved_at': 1,
+    'created_at': 1,
+    'updated_at': 1,
+  });
+  final gone = await playlist('pl-gone', 'Gone', {
+    'created_at': 1,
+    'updated_at': 1,
+    'deleted_at': 2,
+  });
+
+  Future<int> entry(
+    String uid,
+    int playlistId,
+    int trackId,
+    String sortKey,
+    int at, [
+    int? deletedAt,
+  ]) => insertRow(db, 'playlist_entries', {
+    'uid': uid,
+    'playlist_id': playlistId,
+    'track_id': trackId,
+    'sort_key': sortKey,
+    'added_at': at,
+    'updated_at': at + 1,
+    'deleted_at': deletedAt,
+  });
+  await entry('pe-1', road, t1, 'a', 10);
+  await entry('pe-2', favorites, t3, 'a', 20);
+  await entry('pe-3', road, t2, 'b', 30);
+  await entry('pe-removed', road, t5, 'c', 40, 41);
+  await entry('pe-queue', queue, t5, 'a', 50);
+  await entry('pe-gone', gone, t5, 'a', 60);
+
+  Future<int> saved(String uid, String remoteId, Row more) =>
+      insertRow(db, 'saved_items', {
+        'uid': uid,
+        'kind': 'album',
+        'source_id': plugin,
+        'remote_id': remoteId,
+        'saved_at': 300,
+        'updated_at': 301,
+        ...more,
+      });
+  final album = await saved('saved-1', 'alb-9', {
+    'snapshot_json': '{"title":"An album","_unsave":"action"}',
+  });
+  final removed = await saved('saved-gone', 'alb-0', {
+    'snapshot_json': '{}',
+    'deleted_at': 1,
+  });
+  Future<int> member(int item, int trackId, Row more) => insertRow(
+    db,
+    'saved_item_tracks',
+    {'saved_item_id': item, 'track_id': trackId, ...more},
+  );
+  await member(album, t2, {'position': 1, 'kept': 1, 'added_at': 302});
+  await member(album, t6, {'position': 2, 'added_at': 303, 'deleted_at': 304});
+  await member(removed, t5, {'position': 1, 'added_at': 1});
+
+  Future<int> play(String uid, int trackId, int at, [Row more = const {}]) =>
+      insertRow(db, 'play_log', {
+        'uid': uid,
+        'track_id': trackId,
+        'played_at': at,
+        'device_id': _deviceMarker,
+        'updated_at': at,
+        ...more,
+      });
+  await play('play-1', t1, 1000, {
+    'listened_ms': 900,
+    'context_kind': 'album',
+    'context_ref': 'key-1',
+  });
+  await play('play-2', t4, 2000, {'skipped': 1});
+  await play('play-3', t3, 3000);
+  await play('play-gone', t5, 4000, {'deleted_at': 4001});
+}
+
+class _Statements extends QueryInterceptor {
+  final selects = <String>[];
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    selects.add(statement);
+    return super.runSelect(executor, statement, args);
+  }
+}
+
+Matcher _lines(Map<String, List<Row>> expected) => equals({
+  for (final MapEntry(:key, :value) in expected.entries)
+    key: unorderedEquals(value),
+});
+
+void main() {
+  late AppDatabase db;
+  late Directory dir;
+  late File target;
+  final statements = _Statements();
+
+  setUp(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    statements.selects.clear();
+    db = AppDatabase(
+      NativeDatabase.memory(setup: configureConnection)
+          .interceptWith(statements),
+    );
+    dir = await Directory.systemTemp.createTemp('backup_test');
+    target = File('${dir.path}/backup.zip');
+  });
+  tearDown(() async {
+    await db.close();
+    await dir.delete(recursive: true);
+  });
+
+  Future<BackupResult> export({
+    Set<BackupChoice> choices = const {
+      BackupChoice.playlists,
+      BackupChoice.history,
+    },
+    BackupLimits limits = const BackupLimits(),
+    int batchRows = 2,
+  }) => exportBackup(
+    db,
+    target,
+    choices: choices,
+    appVersion: '9.9.9',
+    now: DateTime.fromMillisecondsSinceEpoch(12345),
+    limits: limits,
+    batchRows: batchRows,
+  );
+
+  test('the file rebuilds every exported column', () async {
+    await _fill(db);
+    final result = await export();
+
+    final lines = readLines(target);
+    expect(lines, _lines(_expected));
+    final manifest =
+        jsonDecode(utf8.decode(unzip(target)[backupManifestName]!)) as Row;
+    expect(manifest, {
+      'format': 'hilody-backup',
+      'formatVersion': 1,
+      'appVersion': '9.9.9',
+      'createdAt': 12345,
+      'choices': ['playlists', 'history'],
+      'parts': manifest['parts'],
+      'counts': {
+        for (final MapEntry(:key, :value) in _expected.entries)
+          key: value.length,
+      },
+      'dropped': 0,
+      'random': manifest['random'],
+    });
+    expect(manifest['parts'], unorderedEquals(_expected.keys));
+    expect(base64Decode(manifest['random']! as String), hasLength(32));
+    expect(result.counts, manifest['counts']);
+
+    final copy = openTestDb();
+    addTearDown(copy.close);
+    await rebuild(copy, lines);
+    final original = await dump(db);
+    for (final MapEntry(key: part, value: rows) in (await dump(copy)).entries) {
+      expect(rows, hasLength(_expected[part]!.length), reason: part);
+      for (final MapEntry(key: id, value: row) in rows.entries) {
+        expect(row, original[part]![id], reason: '$part $id');
+      }
+    }
+  });
+
+  // A new column cannot just be declared: the sample must hold a real value.
+  test('every exported column has a value that is not its default', () async {
+    for (final MapEntry(key: table, value: declared) in backupTables.entries) {
+      final defaults = {
+        for (final row
+            in await db.customSelect('PRAGMA table_info($table)').get())
+          row.data['name']: (row.data['dflt_value'] as String?)?.replaceAll(
+            "'",
+            '',
+          ),
+      };
+      for (final MapEntry(key: part, value: columns)
+          in declared.columns.entries) {
+        if (!part.written) continue;
+        for (final column in columns) {
+          final field = backupFieldName(table, column);
+          expect(
+            _expected[part.folder]!.any(
+              (line) =>
+                  line[field] != null && '${line[field]}' != defaults[column],
+            ),
+            isTrue,
+            reason: 'add a sample value for $table.$column',
+          );
+        }
+      }
+    }
+  });
+
+  test('every exported key of extra_tags has a sample', () {
+    final line = _expected['tracks']!.first;
+    final sampled = {...line['extra_tags']! as Row, 'online': line['online']};
+    expect(sampled.keys, unorderedEquals(backupExtraTagKeys));
+  });
+
+  test('no secret is selected or written', () async {
+    await _fill(db);
+    statements.selects.clear();
+    await export();
+
+    expect(statements.selects, isNotEmpty);
+    for (final sql in statements.selects) {
+      expect(sql, isNot(contains('config_json')));
+      expect(sql, isNot(contains('credential_ref')));
+      expect(sql, isNot(contains('device_id')));
+      expect(sql, isNot(contains('*')));
+    }
+    for (final MapEntry(:key, :value) in unzip(target).entries) {
+      final text = utf8.decode(value);
+      for (final marker in [
+        _configMarker,
+        _keyringMarker,
+        _deviceMarker,
+        _extraMarker,
+      ]) {
+        expect(text, isNot(contains(marker)), reason: key);
+      }
+    }
+  });
+
+  test('a box brings only its parts and what they name', () async {
+    await _fill(db);
+    await export(choices: {BackupChoice.history});
+
+    final lines = readLines(target);
+    expect(lines.keys, unorderedEquals(['plays', 'tracks', 'sources']));
+    expect(
+      lines['tracks']!.map((l) => l['uid']),
+      unorderedEquals(['trk-1', 'trk-3', 'trk-4']),
+    );
+  });
+
+  test('songs of removed sources keep their song and source lines', () async {
+    await _fill(db);
+    await db.customStatement('UPDATE sources SET deleted_at = 9000');
+    await db.customStatement(
+      "UPDATE tracks SET status = 'hidden' WHERE status = 'present'",
+    );
+    await export();
+
+    final lines = readLines(target);
+    expect(lines['plays'], hasLength(3));
+    expect(lines['tracks'], hasLength(6));
+    expect(lines['sources']!.map((l) => l['deleted_at']), [
+      9000,
+      9000,
+      9000,
+      9000,
+    ]);
+  });
+
+  test('an edited song carries the values of its file', () async {
+    final source = await addSource(db, uid: 'src-a');
+    for (final uid in ['tagged', 'plugged', 'untitled', 'unread']) {
+      final id = await addTrack(
+        db,
+        source,
+        uid: uid,
+        locator: 'x/$uid.mp3',
+        title: 'Mine',
+      );
+      // Every column a user can change holds the edited value.
+      await db.customStatement(
+        "UPDATE tracks SET artist = 'Me', album = 'My album', "
+        "album_artist = 'Me', genre = 'Mine', composer = 'Me', "
+        "language = 'vie', track_no = 7, track_total = 7, disc_no = 7, "
+        "disc_total = 7, year = 2020, mb_album_id = 'hilody:1-x' "
+        'WHERE id = ?',
+        [id],
+      );
+      await db.customStatement(
+        'INSERT INTO track_details (track_id, comment, extra_tags) '
+        "VALUES (?, 'My note', ?)",
+        [
+          id,
+          jsonEncode({'v': 1, 'releaseDate': '2020', 'rgTrackGain': -3.5}),
+        ],
+      );
+      await insertRow(db, 'track_genres', {
+        'track_id': id,
+        'genre_key': 'mine',
+        'genre_name': 'Mine',
+        'position': 0,
+      });
+      await addPlay(db, id, playedAt: 1);
+    }
+    Future<void> edit(String uid, TrackSource? tags, [String kind = 'file']) =>
+        upsertTrackEdit(
+          db,
+          trackUid: uid,
+          edits: TrackEdits({TrackEditField.title: 'Mine'}),
+          source: tags,
+          sourceKind: kind,
+          now: 1,
+        );
+
+    await edit(
+      'tagged',
+      TrackSource(
+        title: 'Theirs',
+        artists: ['A', 'B'],
+        album: 'Record',
+        albumArtists: ['C'],
+        genres: ['Jazz'],
+        composers: ['D'],
+        year: 1999,
+        releaseDate: '1999-01-02',
+        trackNo: 3,
+        trackTotal: 9,
+        discNo: 1,
+        discTotal: 2,
+        titleSort: 'Sorted',
+        artistSort: 'Sorted artist',
+        albumSort: 'Sorted album',
+        languageTag: 'ja',
+        comment: 'Their note',
+        description: 'Their words',
+        compilation: false,
+        releaseTypes: ['Album', 'Live'],
+        mbAlbumId: 'mb-9',
+      ),
+    );
+    await edit(
+      'plugged',
+      TrackSource(
+        title: 'Theirs',
+        artists: ['A, B', 'C'],
+        artistText: 'A, B; C',
+        album: 'Their album',
+      ),
+      'plugin',
+    );
+    await edit('untitled', TrackSource());
+    await edit('unread', null);
+    await export(choices: {BackupChoice.history});
+
+    final byUid = {
+      for (final line in readLines(target)['tracks']!)
+        line['uid']: line
+          ..remove('uid')
+          ..remove('source')
+          ..remove('locator')
+          ..remove('rel_path')
+          ..remove('status')
+          ..remove('added_at'),
+    };
+    const loudness = {'rgTrackGain': -3.5};
+    expect(byUid, {
+      'tagged': {
+        'title': 'Theirs',
+        'title_sort': sortForm('Sorted'),
+        'artist': 'A; B',
+        'artist_sort': sortForm('Sorted artist'),
+        'album': 'Record',
+        'album_sort': sortForm('Sorted album'),
+        'album_artist': 'C',
+        'genre': 'Jazz',
+        'composer': 'D',
+        'language': 'jpn',
+        'language_detected': 0,
+        'track_no': 3,
+        'track_total': 9,
+        'disc_no': 1,
+        'disc_total': 2,
+        'year': 1999,
+        'compilation': 0,
+        'release_type': 'live',
+        'mb_album_id': 'mb-9',
+        'comment': 'Their note',
+        'extra_tags': {
+          ...loudness,
+          'releaseDate': '1999-01-02',
+          'description': 'Their words',
+        },
+        'artists': ['A', 'B'],
+        'album_artists': ['C'],
+        'genres': ['Jazz'],
+        'composers': ['D'],
+        'raw_names': true,
+      },
+      'plugged': {
+        'title': 'Theirs',
+        'title_sort': sortForm('Theirs'),
+        'artist': 'A, B; C',
+        'album': 'Their album',
+        'language_detected': 0,
+        'extra_tags': loudness,
+        'artists': ['A, B', 'C'],
+        // As the app keeps them for a song that is not edited.
+        'album_artists': ['A, B'],
+      },
+      'untitled': {
+        'title': 'untitled',
+        'title_sort': sortForm('untitled'),
+        'language_detected': 0,
+        'extra_tags': loudness,
+      },
+      'unread': {
+        'title': 'Mine',
+        'title_sort': '',
+        'artist': 'Me',
+        'album': 'My album',
+        'album_artist': 'Me',
+        'genre': 'Mine',
+        'composer': 'Me',
+        'language': 'vie',
+        'language_detected': 0,
+        'track_no': 7,
+        'track_total': 7,
+        'disc_no': 7,
+        'disc_total': 7,
+        'year': 2020,
+        'comment': 'My note',
+        'extra_tags': {...loudness, 'releaseDate': '2020'},
+        'genres': ['Mine'],
+        'edited': true,
+      },
+    });
+  });
+
+  test('a large part is cut into chunks with every row once', () async {
+    final source = await addSource(db);
+    final track = await addTrack(db, source, locator: 'a');
+    for (var i = 0; i < 60; i++) {
+      await addPlay(db, track, playedAt: i);
+    }
+    await export(
+      choices: {BackupChoice.history},
+      limits: const BackupLimits(chunkBytes: 500),
+      batchRows: 7,
+    );
+
+    final chunks = unzip(target).entries
+        .where((e) => e.key.startsWith('plays/'))
+        .toList();
+    expect(chunks.length, greaterThan(1));
+    expect(chunks.first.key, 'plays/0001.ndjson');
+    for (final chunk in chunks) {
+      // The chunk size plus the one line that passed it.
+      expect(chunk.value.length, lessThan(700));
+    }
+    final uids = readLines(target)['plays']!.map((l) => l['uid']).toList();
+    expect(uids, hasLength(60));
+    expect(uids.toSet(), hasLength(60));
+  });
+
+  test('a line over the limit is left out and counted', () async {
+    final source = await addSource(db);
+    final track = await addTrack(db, source, locator: 'a', title: 'x' * 500);
+    await addPlay(db, track, playedAt: 1);
+    final result = await export(
+      choices: {BackupChoice.history},
+      limits: const BackupLimits(lineBytes: 400),
+    );
+
+    expect(result.dropped, 1);
+    expect(result.counts['tracks'], 0);
+    expect(readLines(target)['plays'], hasLength(1));
+  });
+
+  test('a number JSON cannot write drops its line only', () async {
+    final source = await addSource(db);
+    final bad = await addTrack(db, source, locator: 'bad');
+    final good = await addTrack(db, source, locator: 'good', title: 'Good');
+    await db.customStatement(
+      'INSERT INTO track_details (track_id, extra_tags) VALUES (?, ?)',
+      [bad, '{"v":1,"online":{"n":1e999}}'],
+    );
+    await db.customStatement(
+      'INSERT INTO saved_items (uid, kind, source_id, remote_id, '
+      'snapshot_json, saved_at, updated_at) '
+      "VALUES ('s', 'album', ?, 'a', '{\"n\":1e999}', 1, 1)",
+      [source],
+    );
+    await addPlay(db, bad, playedAt: 1);
+    await addPlay(db, good, playedAt: 2);
+    final result = await export();
+
+    expect(result.dropped, 2);
+    final lines = readLines(target);
+    expect(lines.containsKey('saved_items'), isFalse);
+    expect(lines['tracks']!.map((l) => l['title']), ['Good']);
+  });
+
+  for (final (limit, limits) in [
+    (BackupLimit.fileBytes, const BackupLimits(fileBytes: 200)),
+    (BackupLimit.totalBytes, const BackupLimits(totalBytes: 200)),
+    (BackupLimit.entryBytes, const BackupLimits(entryBytes: 100)),
+    (BackupLimit.entries, const BackupLimits(entries: 2)),
+    (BackupLimit.rows, const BackupLimits(rows: 3)),
+  ]) {
+    test('past the ${limit.name} limit there is no file', () async {
+      await _fill(db);
+      await expectLater(
+        export(limits: limits),
+        throwsA(isA<BackupTooLarge>().having((e) => e.limit, 'limit', limit)),
+      );
+      expect(target.existsSync(), isFalse);
+    });
+  }
+
+  // Only the finished file shows this: the manifest and the ZIP directory.
+  test('a file just over its limit is deleted', () async {
+    await _fill(db);
+    await export();
+    final size = target.lengthSync();
+    target.deleteSync();
+
+    await expectLater(
+      // The random bytes of the manifest move the size by a few bytes; the
+      // ZIP directory, written last, is far larger than this margin.
+      export(limits: BackupLimits(fileBytes: size - 100)),
+      throwsA(isA<BackupTooLarge>()),
+    );
+    expect(target.existsSync(), isFalse);
+  });
+
+  test('a database error leaves no file', () async {
+    await _fill(db);
+    await db.customStatement('DROP TABLE track_details');
+
+    await expectLater(export(), throwsA(anything));
+    expect(target.existsSync(), isFalse);
+  });
+
+  test('a file that cannot be written is a typed error', () async {
+    // A file where the folder should be: the path cannot be made.
+    final blocked = File('${dir.path}/blocked')..writeAsStringSync('x');
+    target = File('${blocked.path}/backup.zip');
+
+    await expectLater(export(), throwsA(isA<BackupWriteFailed>()));
+  });
+}
