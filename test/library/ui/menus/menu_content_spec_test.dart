@@ -93,16 +93,34 @@ void _expectGroupInvariants(
     }
   }
   // 2. Non-decreasing group order on root.
-  final buckets = [
-    for (final g in spec.groups)
-      for (final row in g)
-        spec.tiles == null ? _groupBucket(row.id) : row.id.index,
-  ];
-  expect(
-    buckets,
-    [...buckets]..sort(),
-    reason: '$name root rows out of canonical order: ${rowIds(spec.groups)}',
-  );
+  final ids = rowIds(spec.groups);
+  if (spec.tiles == null) {
+    final buckets = ids.map(_groupBucket).toList();
+    expect(
+      buckets,
+      [...buckets]..sort(),
+      reason: '$name root rows out of canonical order: $ids',
+    );
+  } else {
+    // Expectations are independent of the enum order used by placeMenu.
+    final expected = switch (name) {
+      'L' || 'R' => <MenuItemId>[.lyrics, .select, .goTo, .edit],
+      'E' => <MenuItemId>[
+        .playlistRemove,
+        .playlistMove,
+        .lyrics,
+        .select,
+        .goTo,
+      ],
+      'Q' => <MenuItemId>[.removeFromQueue, .lyrics, .select, .goTo, .edit],
+      'N' => <MenuItemId>[.translate, .goTo, .copy, .edit, .hide],
+      'Genre' ||
+      'Language' ||
+      'Composer' => <MenuItemId>[.play, .shuffle, .goTo, .copy],
+      _ => fail('Missing expected root rows for $name'),
+    };
+    expect(ids, expected, reason: name);
+  }
   // 3. Go to and Copy share one card when both are present.
   final goGroup = spec.groups.indexWhere(
     (g) => g.any((r) => r.id == MenuItemId.goTo),
