@@ -8,8 +8,6 @@ import 'package:hilody/hilody.dart' show cloudAccountStatesAppOverride;
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/domain/local_copies.dart';
-import 'package:hilody/src/platform/state/network_cost_provider.dart';
-import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
@@ -18,22 +16,24 @@ import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
+import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/library/state/music_folders_providers.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
-import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/online/online_extension.dart';
-import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody/src/platform/domain/file_manager.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:logging/logging.dart';
@@ -183,11 +183,12 @@ void main() {
           );
           final l = env().l10n;
           for (final kept in [false, true]) {
-            if (kept)
+            if (kept) {
               copies.ready[id.value] = const LocalCopyFile(
                 fileName: 'x.mp3',
                 format: 'mp3',
               );
+            }
             final spec = await songMenuSpec(
               container,
               env(),
