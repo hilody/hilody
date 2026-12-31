@@ -10518,6 +10518,12 @@ abstract class AppLocalizations {
   /// **'When full, the music heard longest ago goes first. 500 MB of the device is always left free.'**
   String get settingsStreamMaxCaption;
 
+  /// No description provided for @settingsStreamMaxCaptionNoReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'When full, the music heard longest ago goes first.'**
+  String get settingsStreamMaxCaptionNoReserve;
+
   /// No description provided for @settingsStreamOff.
   ///
   /// In en, this message translates to:

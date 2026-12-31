@@ -5371,6 +5371,7 @@
   "settingsStreamClearMessage": "Nghe lại những bài này sẽ tốn mạng. Nhạc bạn giữ offline không bị xoá.",
   "settingsStreamMax": "Dung lượng tối đa",
   "settingsStreamMaxCaption": "Đầy thì nhạc nghe lâu nhất bị xoá trước. Máy luôn được chừa 500 MB trống.",
+  "settingsStreamMaxCaptionNoReserve": "Đầy thì nhạc nghe lâu nhất bị xoá trước.",
   "settingsStreamOff": "Tắt",
   "settingsStreamOffDesc": "Không lưu nhạc nghe trực tuyến",
   "settingsStreamLowerTitle": "Giảm còn {size}?",

@@ -80,6 +80,9 @@ class StreamStore {
 
   /// The last clear left files that memory no longer knows.
   var _leftovers = false;
+
+  /// The last question about free space got an answer.
+  var _spaceKnown = false;
   var _pending = 0;
 
   /// The queue overflowed and has not drained to half yet.

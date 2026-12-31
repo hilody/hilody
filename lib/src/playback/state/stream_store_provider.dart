@@ -73,6 +73,10 @@ class StreamCacheStorage implements StoredData {
   /// Nothing more is stored: the disk is nearly full.
   bool get outOfSpace => _store.outOfSpace;
 
+  /// Whether part of the disk is left free: false when the system cannot say
+  /// how much there is.
+  Future<bool> keepsReserve() => _store.keepsReserve();
+
   Stream<void> get changes => _store.changes;
 
   /// The bytes a limit of [mb] would delete now.

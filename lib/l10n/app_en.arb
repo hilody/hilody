@@ -5581,6 +5581,7 @@
   "settingsStreamClearMessage": "Playing these songs again will use data. Music you keep offline is not removed.",
   "settingsStreamMax": "Maximum size",
   "settingsStreamMaxCaption": "When full, the music heard longest ago goes first. 500 MB of the device is always left free.",
+  "settingsStreamMaxCaptionNoReserve": "When full, the music heard longest ago goes first.",
   "settingsStreamOff": "Off",
   "settingsStreamOffDesc": "Streamed music is not saved",
   "settingsStreamLowerTitle": "Lower to {size}?",

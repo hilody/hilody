@@ -221,6 +221,16 @@ void main() {
     await store.ready;
     await store.settle();
     expect(store.outOfSpace, isTrue);
+    expect(await store.keepsReserve(), isTrue);
+  });
+
+  test('a disk that cannot say keeps no reserve', () async {
+    final store = StreamStore(
+      Directory('${root.path}/own'),
+      freeSpace: (_) async => null,
+    );
+    addTearDown(store.close);
+    expect(await store.keepsReserve(), isFalse);
   });
 
   test('played songs go first, then the farthest ahead, the current last', () {

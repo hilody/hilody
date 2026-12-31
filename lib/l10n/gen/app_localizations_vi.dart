@@ -7187,6 +7187,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đầy thì nhạc nghe lâu nhất bị xoá trước. Máy luôn được chừa 500 MB trống.';
 
   @override
+  String get settingsStreamMaxCaptionNoReserve =>
+      'Đầy thì nhạc nghe lâu nhất bị xoá trước.';
+
+  @override
   String get settingsStreamOff => 'Tắt';
 
   @override

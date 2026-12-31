@@ -38,6 +38,9 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
   /// Turning off could not delete everything: the row stays to say so.
   var _offFailed = false;
 
+  /// The caption promises free space only when it can be measured.
+  var _keepsReserve = false;
+
   bool get _rowShown => ref.read(streamCacheMbProvider) > 0 || _offFailed;
 
   @override
@@ -50,6 +53,11 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
     unawaited(
       _data.ready.then((_) {
         if (mounted) setState(() {});
+      }),
+    );
+    unawaited(
+      _data.keepsReserve().then((keeps) {
+        if (mounted) setState(() => _keepsReserve = keeps);
       }),
     );
     if (!_rowShown) unawaited(_measureHidden());
@@ -172,7 +180,9 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
         LyricsChoiceRow<int>(
           icon: KIcons.sdCard,
           title: l.settingsStreamMax,
-          caption: l.settingsStreamMaxCaption,
+          caption: _keepsReserve
+              ? l.settingsStreamMaxCaption
+              : l.settingsStreamMaxCaptionNoReserve,
           provider: streamCacheMbProvider,
           enabled: !_data.locked,
           confirm: _confirm,

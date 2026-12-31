@@ -20,6 +20,13 @@ extension StreamStoreUpkeep on StreamStore {
   /// make up for it.
   bool get outOfSpace => _full;
 
+  /// Whether this system says how much is free, so the reserve can be kept.
+  Future<bool> keepsReserve() async {
+    await ready;
+    await _sweeper.whenIdle();
+    return _spaceKnown;
+  }
+
   /// Bytes stored now. Asked of the folder itself when memory cannot know:
   /// another window has it, or a clear left files behind.
   Future<int> measure() async {
@@ -93,6 +100,7 @@ extension StreamStoreUpkeep on StreamStore {
     var short = 0;
     if (askSpace) {
       final free = await _freeSpace(root);
+      _spaceKnown = free != null;
       // An unknown answer leaves it to the write failing.
       if (free != null) short = max(0, StreamStore.reservedFreeBytes - free);
     }

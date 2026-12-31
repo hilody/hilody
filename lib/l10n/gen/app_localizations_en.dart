@@ -7970,6 +7970,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'When full, the music heard longest ago goes first. 500 MB of the device is always left free.';
 
   @override
+  String get settingsStreamMaxCaptionNoReserve =>
+      'When full, the music heard longest ago goes first.';
+
+  @override
   String get settingsStreamOff => 'Off';
 
   @override

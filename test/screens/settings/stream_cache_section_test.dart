@@ -197,6 +197,24 @@ void main() {
     expect(_row, findsNothing);
   });
 
+  for (final knows in [true, false]) {
+    testWidgets('free space is promised only when known: $knows', (
+      tester,
+    ) async {
+      await _open(tester, FakeStreamCache()..knowsSpace = knows);
+      await tester.tap(find.text(_en.settingsStreamMax));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          knows
+              ? _en.settingsStreamMaxCaption
+              : _en.settingsStreamMaxCaptionNoReserve,
+        ),
+        findsOneWidget,
+      );
+    });
+  }
+
   testWidgets('opened while off there is only the limit', (tester) async {
     await _open(tester, FakeStreamCache(), mb: 0);
     expect(_row, findsNothing);

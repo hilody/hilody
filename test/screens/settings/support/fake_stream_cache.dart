@@ -22,6 +22,11 @@ class FakeStreamCache implements StreamCacheStorage {
   @override
   bool outOfSpace = false;
 
+  bool knowsSpace = true;
+
+  @override
+  Future<bool> keepsReserve() async => knowsSpace;
+
   @override
   Future<void> get ready => Future.value();
 
