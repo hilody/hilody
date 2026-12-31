@@ -41,6 +41,14 @@ class HandedOutSlots {
 
   int get length => _slots.length;
 
+  /// The URL mpv holds for [token]; null for a local entry.
+  String? urlOf(EngineToken token) {
+    for (final s in _slots) {
+      if (s.token == token) return s.url;
+    }
+    return null;
+  }
+
   /// `loadfile replace`: every earlier slot is dropped.
   void replaceWith(LoadSlot current) {
     clear();

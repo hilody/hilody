@@ -834,6 +834,36 @@ void main() {
     expect(port.abandoned[Uri.parse(_b)], isFalse);
   });
 
+  for (final (name, nextEntry) in [('repeat one', 1), ('queued twice', 2)]) {
+    test('$name: a load after a failed open asks the port again', () async {
+      // No length: the current one is not open yet.
+      mpv.duration = null;
+      await engine.load(
+        _remote(1, _a),
+        next: _remote(nextEntry, _a, handoff: 2),
+        play: true,
+      );
+      await passGrace();
+      port.answer(_a);
+      await _settle();
+      // The next has its answer and is held until the current one opens.
+      port.answer(_a);
+      await _settle();
+      expect(mpv.loads, hasLength(1));
+      expect(port.calls, hasLength(2));
+
+      mpv.idle = true;
+      engine.pokeForTest();
+      await _settle();
+      expect(events.whereType<EngineFailed>().single.token, _tok(1));
+      expect(port.abandonedByCall[Uri.parse(_a)]!.last, isTrue);
+
+      await engine.load(_remote(1, _a, handoff: 3), play: true);
+      await passGrace();
+      expect(port.calls, hasLength(3));
+    });
+  }
+
   test(
     'after dispose the hook still refuses remote and passes local',
     () async {
