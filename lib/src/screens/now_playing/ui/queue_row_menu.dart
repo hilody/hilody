@@ -138,7 +138,6 @@ void openQueueRowMenu(
         MenuItemId.select,
         icon: selected ? KIcons.deselect : KIcons.select,
         title: selected ? l10n.libraryMenuDeselect : l10n.libraryMenuSelect,
-        selected: selected,
         action: MenuAction.run(
           guarded(
             () async =>

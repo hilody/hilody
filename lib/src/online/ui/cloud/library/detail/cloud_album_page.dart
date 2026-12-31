@@ -235,10 +235,10 @@ class _CloudAlbumBodyState extends ConsumerState<_CloudAlbumBody> {
                           isPlaylist: false,
                           loadSongs: ({onFailed}) async => songs,
                           onPlay: () {
-                            if (context.mounted) play();
+                            if (mounted) play();
                           },
                           onShuffle: () {
-                            if (context.mounted) play(shuffle: true);
+                            if (mounted) play(shuffle: true);
                           },
                           albumArtist: album.artist,
                           artistId: album.artistId,

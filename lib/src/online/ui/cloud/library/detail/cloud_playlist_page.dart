@@ -204,10 +204,10 @@ class _CloudPlaylistBodyState extends ConsumerState<_CloudPlaylistBody> {
                           isPlaylist: true,
                           loadSongs: ({onFailed}) async => songs,
                           onPlay: () {
-                            if (context.mounted) play();
+                            if (mounted) play();
                           },
                           onShuffle: () {
-                            if (context.mounted) play(shuffle: true);
+                            if (mounted) play(shuffle: true);
                           },
                           coverRef: playlist.coverRef,
                           viaKeyboard: viaKeyboard,
