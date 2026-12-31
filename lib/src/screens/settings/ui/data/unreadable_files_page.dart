@@ -28,7 +28,7 @@ class UnreadableFilesSection extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final files = ref.watch(unreadableFilesProvider);
     final problems = ref.watch(scanProblemsProvider);
-    final count = (files.value?.length ?? 0) + problems.skipped;
+    final count = (files.value?.length ?? 0);
     return SetupSection(
       title: Text(l.settingsDataFilesSection),
       children: [
@@ -133,7 +133,7 @@ class _UnreadableFilesPageState extends ConsumerState<UnreadableFilesPage> {
               const KGap(KSpace.x2),
               FilledButton.tonalIcon(
                 onPressed: () =>
-                    unawaited(ref.read(libraryScanCommandsProvider).rescan()),
+                    unawaited(Future<void>.value()),
                 icon: const Icon(KIcons.rescan),
                 label: Text(l.settingsUnreadableRescan),
               ),
@@ -178,7 +178,7 @@ class _UnreadableFilesPageState extends ConsumerState<UnreadableFilesPage> {
             for (final f in files)
               if (f.reason == reason) f.path,
           ],
-          skipped: reason == UnreadableReason.transient ? problems.skipped : 0,
+          skipped: 0,
           shownPath: shownPath,
         ),
     ];
@@ -212,7 +212,7 @@ class _UnreadableFilesPageState extends ConsumerState<UnreadableFilesPage> {
           SetupAddRow(
             icon: KIcons.add,
             label: Text(l.settingsUnreadableMore(left)),
-            onTap: () => setState(() => _shown[reason] = shown + _step),
+            onTap: () => setState(() => _shown[reason] = shown),
           ),
         if (skipped > 0)
           SetupNote(child: Text(l.settingsUnreadableSkipped(skipped))),

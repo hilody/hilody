@@ -10,8 +10,8 @@ Stream<List<UnreadableFile>> watchUnreadableFiles(AppDatabase db) => db
       'SELECT t.locator, m.root, t.scan_error, t.revision FROM tracks t '
       'JOIN sources s ON s.id = t.source_id '
       'JOIN source_mounts m ON m.source_id = t.source_id '
-      "WHERE s.kind = '${SourceKind.local}' "
-      "AND t.status = '${TrackStatus.present}' AND t.excluded_at IS NULL "
+      'WHERE 1 '
+      ' '
       'AND (t.scan_error IS NOT NULL OR t.cover_error IS NOT NULL) '
       'ORDER BY m.root, t.locator',
       readsFrom: {db.tracks, db.sources, db.sourceMounts},
@@ -29,8 +29,6 @@ Stream<List<UnreadableFile>> watchUnreadableFiles(AppDatabase db) => db
               path: path,
               reason: r.readNullable<String>('scan_error') == null
                   ? UnreadableReason.cover
-                  : r.readNullable<String>('revision') == null
-                  ? UnreadableReason.transient
                   : UnreadableReason.broken,
             ),
       ],

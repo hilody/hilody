@@ -232,6 +232,7 @@ class ScanController
           final counts = out.counts;
           if (out.failureKind != null) {
             _status.finish(ScanFailed(out.failureKind!));
+            problems.value = noScanProblems;
             if (out.pending.isEmpty) {
               _resetAdded();
             } else {
