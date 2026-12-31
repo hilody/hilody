@@ -7302,6 +7302,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tệp có tên bài hát. Bài đám mây kèm địa chỉ máy chủ và tên đăng nhập. Nhạc trong máy kèm đường dẫn thư mục.';
 
   @override
+  String get settingsBackupSettingsContents =>
+      'Cài đặt kèm địa chỉ máy chủ, tên đăng nhập của các tài khoản đám mây, địa chỉ kho và chỉ dẫn AI bạn đã viết.';
+
+  @override
   String get settingsBackupNoAudio => 'Không gồm tệp nhạc và nhạc giữ offline.';
 
   @override

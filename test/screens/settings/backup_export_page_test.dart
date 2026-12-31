@@ -126,6 +126,18 @@ void main() {
     expect(KRowEdgesScope.maybeOf(tester.element(rows.first)), KRowEdges.card);
   });
 
+  testWidgets('the settings box says what comes with it', (tester) async {
+    await _open(tester, _Export(const BackupExportIdle()));
+    final sentence = find.textContaining(en.settingsBackupSettingsContents);
+    expect(sentence, findsOneWidget);
+    await tester.tap(
+      find.widgetWithText(SelectionRow, en.settingsBackupSettings),
+    );
+    await tester.pump();
+    expect(sentence, findsNothing);
+    expect(find.textContaining(en.settingsBackupContents), findsOneWidget);
+  });
+
   testWidgets('nothing picked locks the button', (tester) async {
     await _open(tester, _Export(const BackupExportIdle()));
     await tester.tap(find.text(en.settingsBackupPlaylists));

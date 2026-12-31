@@ -5426,6 +5426,7 @@
   "settingsBackupSettingsDesc": "Cài đặt app, chỉ dẫn và skill AI, danh sách plugin và tài khoản",
   "settingsBackupCountFailed": "Không đếm được",
   "settingsBackupContents": "Tệp có tên bài hát. Bài đám mây kèm địa chỉ máy chủ và tên đăng nhập. Nhạc trong máy kèm đường dẫn thư mục.",
+  "settingsBackupSettingsContents": "Cài đặt kèm địa chỉ máy chủ, tên đăng nhập của các tài khoản đám mây, địa chỉ kho và chỉ dẫn AI bạn đã viết.",
   "settingsBackupNoAudio": "Không gồm tệp nhạc và nhạc giữ offline.",
   "settingsBackupStart": "Xuất…",
   "settingsBackupRunning": "Đang xuất",

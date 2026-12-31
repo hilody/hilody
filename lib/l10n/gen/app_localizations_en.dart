@@ -8115,6 +8115,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The file holds song names. Cloud songs come with the server address and user name. Songs on this device come with folder paths.';
 
   @override
+  String get settingsBackupSettingsContents =>
+      'Settings come with the server addresses and user names of your cloud accounts, repository addresses and the AI instructions you wrote.';
+
+  @override
   String get settingsBackupNoAudio =>
       'Music files and songs kept offline are not included.';
 

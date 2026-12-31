@@ -10685,6 +10685,12 @@ abstract class AppLocalizations {
   /// **'The file holds song names. Cloud songs come with the server address and user name. Songs on this device come with folder paths.'**
   String get settingsBackupContents;
 
+  /// No description provided for @settingsBackupSettingsContents.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings come with the server addresses and user names of your cloud accounts, repository addresses and the AI instructions you wrote.'**
+  String get settingsBackupSettingsContents;
+
   /// No description provided for @settingsBackupNoAudio.
   ///
   /// In en, this message translates to:
