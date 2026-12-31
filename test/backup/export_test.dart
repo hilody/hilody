@@ -1182,6 +1182,46 @@ void main() {
     expect(pin.keys.where(backupSheddableFields.contains), isEmpty);
   });
 
+  test(
+    'a play started from a Various Artists album names its source by uid',
+    () async {
+      final source = await addSource(db, uid: 'src-a');
+      // Named by the play alone.
+      final other = await addSource(db, uid: 'src-va');
+      final track = await addTrack(db, source, locator: 'a');
+      for (final (at, kind, ref) in [
+        (1, 'album', _vaAlbum(other)),
+        (2, 'album', _vaAlbum(999)),
+        (3, 'artist', encodeKey('ann')),
+        (4, 'folder', 'src-a:x/y'),
+      ]) {
+        await db.customStatement(
+          'INSERT INTO play_log (uid, track_id, played_at, device_id, '
+          'context_kind, context_ref, updated_at) '
+          "VALUES (?, ?, ?, 'd', ?, ?, ?)",
+          ['p$at', track, at, kind, ref, at],
+        );
+      }
+      final result = await export(choices: {BackupChoice.history});
+
+      expect(result.dropped, 0);
+      final lines = readLines(target);
+      expect(
+        {for (final l in lines['plays']!) l['uid']: l['context_ref']},
+        {
+          'p1': _vaAlbum('src-va'),
+          'p2': null,
+          'p3': encodeKey('ann'),
+          'p4': 'src-a:x/y',
+        },
+      );
+      expect(
+        lines['sources']!.map((l) => l['uid']),
+        unorderedEquals(['src-a', 'src-va']),
+      );
+    },
+  );
+
   test('a cover without a picture to take is left out and counted', () async {
     const gone = 'cc/cccccccccccccccccccccccccccccccc';
     const empty = 'dd/dddddddddddddddddddddddddddddddd';

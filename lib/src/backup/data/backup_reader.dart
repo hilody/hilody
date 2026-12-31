@@ -107,6 +107,9 @@ class BackupReader {
   /// Referenced table to the ids named so far.
   final _named = <String, Set<int>>{};
 
+  /// Source number to its uid, null when there is no such source.
+  final _sourceUids = <int, Object?>{};
+
   /// Row ids written per parent part.
   final _written = <BackupPart, Set<int>>{};
 
@@ -243,11 +246,23 @@ class BackupReader {
       if (part == BackupPart.lyricsPins || part == BackupPart.lyricsRejects) {
         line['remote_id'] = shareableLink(line['remote_id']! as String);
       }
+      if (part == BackupPart.plays) {
+        if (line['context_ref'] case final String ref) {
+          final portable = await _portableKey(ref);
+          if (portable == null) {
+            // Only where it was started from is lost, never the play.
+            line.remove('context_ref');
+          } else {
+            line['context_ref'] = portable;
+          }
+        }
+      }
       if (part == BackupPart.customCovers) {
-        final itemKey = await _portableItemKey(
-          line['kind']! as String,
-          line['item_key']! as String,
-        );
+        final kind = line['kind']! as String;
+        final key = line['item_key']! as String;
+        final itemKey = kind == CustomCoverKinds.playlist
+            ? key
+            : await _portableKey(key);
         if (itemKey == null) {
           dropped++;
           continue;
@@ -271,22 +286,21 @@ class BackupReader {
 
   /// The key of a Various Artists album holds the number of a source of this
   /// device: the file holds its uid there, and the source goes with it. Null
-  /// when there is no such source.
-  Future<String?> _portableItemKey(String kind, String itemKey) async {
-    if (kind == CustomCoverKinds.playlist) return itemKey;
-    final raw = decodeKey(itemKey);
+  /// when there is no such source; any other text comes back as it is.
+  Future<String?> _portableKey(String key) async {
+    final raw = decodeKey(key);
     final scope = raw == null ? null : _vaScope.firstMatch(raw);
-    if (scope == null) return itemKey;
+    if (scope == null) return key;
     final id = int.parse(scope[1]!);
-    final rows = await _query('SELECT uid FROM sources WHERE id = ?', [id]);
-    if (rows.isEmpty) return null;
+    if (!_sourceUids.containsKey(id)) {
+      final rows = await _query('SELECT uid FROM sources WHERE id = ?', [id]);
+      _sourceUids[id] = rows.isEmpty ? null : rows.single['uid'];
+    }
+    final uid = _sourceUids[id];
+    if (uid == null) return null;
     (_named['sources'] ??= {}).add(id);
     return encodeKey(
-      raw!.replaceRange(
-        scope.start,
-        scope.end,
-        '$vaAlbumArtistPrefix${rows.single['uid']}/',
-      ),
+      raw!.replaceRange(scope.start, scope.end, '$vaAlbumArtistPrefix$uid/'),
     );
   }
 
