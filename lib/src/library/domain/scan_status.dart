@@ -49,7 +49,7 @@ final class ScanFailed extends ScanStatus {
 }
 
 /// What the last completed scan of this run could not read and no row records:
-/// music folders it could not enter and how many files it skipped because of a
+/// folders it could not enter and how many files it skipped because of a
 /// passing error.
 typedef ScanProblems = ({List<String> unreachable, int skipped});
 

@@ -7,6 +7,7 @@ class ScanReport {
   /// Starts a report with the listing's own counts.
   ScanReport.fromListing(SourceListing listing)
     : unreachable = !listing.reachable,
+      unreadableDirs = listing.unreadableDirs,
       filteredOut = listing.filteredOut,
       skippedOut = listing.skippedOut,
       skippedLinks = listing.skippedLinks,
@@ -60,6 +61,9 @@ class ScanReport {
   bool rootSuspect = false;
   bool unreachable = false;
 
+  /// Folders below the root that could not be listed (absolute paths).
+  List<String> unreadableDirs = const [];
+
   /// The Linux mount table could not be read when missing files were judged:
   /// mount protection did not run for this folder.
   bool mountsUnreadable = false;
@@ -85,6 +89,7 @@ class ScanReport {
     writeBatches += other.writeBatches;
     rootSuspect = rootSuspect || other.rootSuspect;
     unreachable = unreachable || other.unreachable;
+    unreadableDirs = [...unreadableDirs, ...other.unreadableDirs];
     mountsUnreadable = mountsUnreadable || other.mountsUnreadable;
   }
 

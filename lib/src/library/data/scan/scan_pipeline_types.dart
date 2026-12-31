@@ -119,7 +119,8 @@ class ScanOutcome {
   /// New visible tracks of this pass.
   int added = 0;
 
-  /// Roots of the music folders this pass could not enter.
+  /// Folders this pass could not enter: music folder roots (an empty one with
+  /// rows kept counts) and folders below them.
   final List<String> unreachable = [];
 
   /// Files kept as they were after a passing read error, whose row says

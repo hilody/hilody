@@ -113,6 +113,31 @@ void main() {
     expect(out.unreachable, ['/lost']);
   });
 
+  test('a pass hands out the locked folders below a root', () async {
+    await addScanFolder(db);
+
+    final out = await run(
+      MapCatalog({
+        scanRoot: const AudioListing(
+          unreadableDirs: ['$scanRoot/locked'],
+          emptyDirs: ['$scanRoot/usb'],
+        ),
+      }),
+    );
+
+    expect(out.unreachable, ['$scanRoot/locked']);
+  });
+
+  test('a pass hands out an emptied root and keeps its songs', () async {
+    final folder = await addScanFolder(db);
+    await addManyTracks(db, folder.sourceId, 3);
+
+    final out = await run(MapCatalog({scanRoot: const AudioListing()}));
+
+    expect(out.unreachable, [scanRoot]);
+    expect(await statusCounts(db, folder.sourceId), {'present': 3});
+  });
+
   test('a pass counts the files a passing error left unrecorded', () async {
     await addScanFolder(db);
     final catalog = MapCatalog({

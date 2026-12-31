@@ -192,7 +192,9 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   rows with `scan_error` or `cover_error`; a `scan_error` with no `revision` is
   a new file that met a passing error. Two things leave no row and live in
   `ScanController.problems` for the run of the app, replaced by each pass that
-  ends well: folders the pass could not enter, and files kept as they were after
+  ends well: folders the pass could not enter (unreachable or suspect roots and
+  locked folders below them; emptied nested mounts are kept but not listed),
+  and files kept as they were after
   a passing error.
 
 ## Scan rules, read rules, album grouping, and duplicate hiding
