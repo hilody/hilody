@@ -161,6 +161,31 @@ void main() {
     expect(storage.locked, isFalse);
   });
 
+  test('what a clear could not delete stays counted until a retry', () async {
+    final c = container();
+    final storage = c.read(streamCacheStorageProvider);
+    final store = c.read(streamStoreProvider);
+    await storage.ready;
+    await put(store, 'a', 1000);
+    final group = (await files(store.root)).first.split('/').first;
+    final folder = '${store.root.path}/$group';
+    Future<void> chmod(String mode) async {
+      expect((await Process.run('chmod', [mode, folder])).exitCode, 0);
+    }
+
+    await chmod('555');
+    addTearDown(() async {
+      if (await Directory(folder).exists()) await chmod('755');
+    });
+    await expectLater(storage.clear(), throwsStateError);
+    expect(store.totalBytes, 0);
+    expect(await storage.sizeBytes(), 1000);
+
+    await chmod('755');
+    await storage.clear();
+    expect(await storage.sizeBytes(), 0);
+  });
+
   test('a lower limit counts what it would drop, held songs aside', () async {
     final store = await openStore(Directory('${root.path}/own'));
     for (final name in ['a', 'b', 'c']) {

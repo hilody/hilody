@@ -77,6 +77,9 @@ class StreamStore {
   Future<void>? _recovering;
   var _scanned = false;
   var _closed = false;
+
+  /// The last clear left files that memory no longer knows.
+  var _leftovers = false;
   var _pending = 0;
 
   /// The queue overflowed and has not drained to half yet.

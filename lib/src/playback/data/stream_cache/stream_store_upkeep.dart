@@ -20,14 +20,14 @@ extension StreamStoreUpkeep on StreamStore {
   /// make up for it.
   bool get outOfSpace => _full;
 
-  /// Bytes stored now, asked of the folder itself: it may have been cleared by
-  /// the system, or belong to another window.
+  /// Bytes stored now. Asked of the folder itself when memory cannot know:
+  /// another window has it, or a clear left files behind.
   Future<int> measure() async {
     await ready;
     await _own();
     if (!enabled) return _bytesOnDisk();
     if (_full) await _upkeep(askSpace: true);
-    return totalBytes;
+    return _leftovers ? _bytesOnDisk() : totalBytes;
   }
 
   Future<int> _bytesOnDisk() async {
@@ -166,8 +166,13 @@ extension StreamStoreUpkeep on StreamStore {
 
   /// Deletes every stored song; the lock files stay. False when something may
   /// still be there.
-  Future<bool> clear() =>
-      _delete(() => _groupChain.run(() => _deleteGroups((_) => true)));
+  Future<bool> clear() async {
+    final done = await _delete(
+      () => _groupChain.run(() => _deleteGroups((_) => true)),
+    );
+    _leftovers = !done;
+    return done;
+  }
 
   /// Deletes the groups, on disk or being written, that are [wanted].
   Future<bool> _deleteGroups(bool Function(String group) wanted) async {
