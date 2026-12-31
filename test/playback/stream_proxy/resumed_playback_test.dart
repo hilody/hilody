@@ -143,12 +143,29 @@ void main() {
     await expectReplaced(old);
   });
 
-  test('a song the server refuses fails the open', () async {
-    await partial();
-    server.failure = unreadable;
-    final first = await firstChunk(hub, playthrough());
-    expect((first as Err<ChunkResult, RemoteFailure?>).error, unreadable);
-  });
+  test(
+    'a refused song fails the open and is resumed once it answers',
+    () async {
+      final old = await partial();
+      server.failure = unreadable;
+      final refused = playthrough();
+      final first = await firstChunk(hub, refused);
+      expect((first as Err<ChunkResult, RemoteFailure?>).error, unreadable);
+      refused.end();
+      await store.settle();
+      expect(store.lookup(songKey), same(old));
+
+      server
+        ..failure = null
+        ..asked.clear();
+      final p = playthrough();
+      await openFrom(store, hub, p);
+      expect(server.asked, [_probe]);
+      expect((await playBody(hub, p)).bytes, server.data);
+      expect(await stored(), server.data);
+      expect(old.dead, isFalse);
+    },
+  );
 
   test('a server that ignores the range replaces the copy', () async {
     final old = await partial();

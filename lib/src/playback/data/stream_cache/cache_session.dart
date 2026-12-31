@@ -162,8 +162,9 @@ class CacheSession {
 
   /// Before the first byte, takes the partial copy an earlier playback left,
   /// if upstream still sends the same bytes right before its first gap.
-  /// Another file, or a track failure for those bytes, drops it. Any other
-  /// error is returned for the open to fail with, and keeps the copy.
+  /// Another file drops it. A track failure for those bytes leaves it unused,
+  /// and a song that opens without it replaces it. Any other error is returned
+  /// for the open to fail with. No error drops the copy.
   ///
   /// After the link was renewed ([gen]), the bytes before [start] are checked
   /// the same way before anything is added; when they cannot be, the playback
@@ -217,13 +218,14 @@ class CacheSession {
         takeRequest: takeRequest,
       );
       switch (answer) {
-        // A file that became shorter refuses the range as a track failure;
-        // being offline, busy or signed out says nothing about the file.
-        case Err(:final error) when error?.kind != RemoteFailureKind.track:
+        // A file that became shorter refuses the range as a track failure, but
+        // so do a dead link and a broken answer, which prove nothing about it.
+        case Err(:final error):
           unawaited(reader.close());
-          return Err(error);
-        case Err():
-          break;
+          if (error?.kind != RemoteFailureKind.track) return Err(error);
+          if (_closed) return const Err(null);
+          _looked = true;
+          return const Ok(null);
         case Ok(:final value):
           same = value != null;
       }

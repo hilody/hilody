@@ -372,9 +372,10 @@ does not change.
   the route's ordinary opener (it counts against the body's budget), and the
   size, the `ETag` (when both have one) and every byte must match. Another
   file, a `200`, or a first gap under 64 KiB drops the copy and the song opens
-  as usual. A track failure of that request (a shorter file refuses the range)
-  drops the copy too, and the song opens as usual. Any other error (network,
-  sign-in, rate limit) fails the open and keeps the copy. A stored start that
+  as usual. A track failure of that request (a shorter file refuses the range,
+  but so does a dead link) leaves the copy unused: the song opens as usual, and
+  only then does a new copy replace it. Any other error (network, sign-in, rate
+  limit) fails the open and keeps the copy. A stored start that
   no longer passes the format check is dropped. `mayKeep` is asked again, and
   nothing is added before it allows it.
 - **Versions:** the `ETag` comes from `OpenedChunk.etag`, which the route's
