@@ -75,12 +75,16 @@ class StreamEntryFile {
     required this.code,
     required this.info,
     required this.ranges,
+    this.padding = 0,
   });
 
   /// Names the data file, so an old JSON never describes a newer copy.
   final String code;
   final StreamEntryInfo info;
   final ByteRanges ranges;
+
+  /// Bytes of [ranges] that are holes (see `StreamCopy.padding`).
+  final int padding;
 
   static const _version = 1;
   static final codePattern = RegExp(r'^[0-9a-f]{32}$');
@@ -96,6 +100,7 @@ class StreamEntryFile {
       'revision': info.revision,
       'size': info.sizeBytes,
       'config': info.configSignature,
+      if (padding > 0) 'pad': padding,
       'ranges': [
         for (final (start, end) in ranges.ranges) [start, end],
       ],
@@ -135,8 +140,13 @@ class StreamEntryFile {
           return null;
         }
       }
+      final padding = (json as Map)['pad'] ?? 0;
+      if (padding is! int || padding < 0 || padding > ranges.length) {
+        return null;
+      }
       return StreamEntryFile(
         code: code,
+        padding: padding,
         info: StreamEntryInfo(
           trackUid: track,
           total: total,

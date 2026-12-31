@@ -23,14 +23,29 @@ String _groupName(StreamRoute route, String uid) =>
 /// One stored copy of a song, with its own data file. Once dropped it takes no
 /// more bytes; a reader that already has the file open can finish.
 class StreamCopy {
-  StreamCopy._(this._slot, this.code, this.info, this.ranges, this._lastUsed);
+  StreamCopy._(
+    this._slot,
+    this.code,
+    this.info,
+    this.ranges,
+    this._lastUsed, {
+    this._padding = 0,
+  });
 
   final _Slot _slot;
   final String code;
   final StreamEntryInfo info;
 
-  /// Bytes on disk. Read it, do not change it.
+  /// The bytes present: those on disk and the padding. Read it, do not change
+  /// it.
   final ByteRanges ranges;
+
+  /// Bytes inside [ranges] never written: holes of the file, read as zeros.
+  int get padding => _padding;
+  int _padding;
+
+  /// Bytes on disk, what the limits count.
+  int get bytes => ranges.length - _padding;
 
   bool get complete => ranges.covers(info.total);
 
