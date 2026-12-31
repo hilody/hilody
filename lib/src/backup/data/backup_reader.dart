@@ -260,9 +260,14 @@ class BackupReader {
       if (part == BackupPart.customCovers) {
         final kind = line['kind']! as String;
         final key = line['item_key']! as String;
-        final itemKey = kind == CustomCoverKinds.playlist
-            ? key
-            : await _portableKey(key);
+        final itemKey = switch (kind) {
+          CustomCoverKinds.playlist => key,
+          CustomCoverKinds.album ||
+          CustomCoverKinds.artist => await _portableKey(key),
+          // Its key may hold a number of this device, and the songs and
+          // sources it names must go into the file.
+          _ => throw StateError('declare how a "$kind" cover key is written'),
+        };
         if (itemKey == null) {
           dropped++;
           continue;

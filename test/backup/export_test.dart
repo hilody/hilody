@@ -1222,6 +1222,20 @@ void main() {
     },
   );
 
+  test('a cover kind nobody declared stops the export', () async {
+    await db.customStatement('PRAGMA ignore_check_constraints = 1');
+    await db.customStatement(
+      'INSERT INTO custom_covers (kind, item_key, cover_key, updated_at) '
+      "VALUES ('song', 'trk-1', '$_coverA', 1)",
+    );
+
+    await expectLater(
+      export(choices: {BackupChoice.edits}),
+      throwsStateError,
+    );
+    expect(target.existsSync(), isFalse);
+  });
+
   test('a cover without a picture to take is left out and counted', () async {
     const gone = 'cc/cccccccccccccccccccccccccccccccc';
     const empty = 'dd/dddddddddddddddddddddddddddddddd';
