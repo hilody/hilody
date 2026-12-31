@@ -7,6 +7,7 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
 import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/card_view.dart';
 import 'package:hilody/src/ai/ui/cards/chat_cards.dart';
@@ -19,6 +20,7 @@ import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/stand_in_chat_core.dart';
 import '../support/chat_ui_support.dart';
 
 /// The installed plugin of the cards' messages ([chatMessage] has none; the
@@ -118,6 +120,7 @@ Future<CardSetup> pumpCard(
   final host = RecordingChatHost();
   final container = ProviderContainer(
     overrides: [
+      chatCoreProvider.overrideWithValue(StandInChatCore()),
       ...chatUiOverrides(session: session),
       chatHostProvider.overrideWithValue(host),
       trackInfoProvider.overrideWith(

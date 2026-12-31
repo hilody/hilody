@@ -1,7 +1,7 @@
 /// Cleans text that is untrusted for the model or for the screen: control
 /// characters, bidirectional controls, zero-width characters and lone
 /// surrogates. Shared by the tool rows, the model-text rules of the write
-/// tools and the data fences of the prompt.
+/// tools and the text sent to the model.
 ///
 /// Removed: C0 and C1 controls (also DEL), soft hyphen, Arabic letter mark,
 /// Mongolian vowel separator, zero-width space / joiners (U+200B-200D), the
@@ -18,9 +18,8 @@
 ///
 /// A variation selector (U+180B-180D, U+180F, U+FE00-FE0F, U+E0100-E01EF)
 /// stays only right after a base character (not white space, a mark, a format
-/// character, an ASCII letter or one of `<>/-`, where it could hide a data or
-/// skill marker), so at most one per base. A subdivision flag emoji loses its
-/// tags and shows as a plain black flag.
+/// character, an ASCII letter or one of `<>/-`), so at most one per base. A
+/// subdivision flag emoji loses its tags and shows as a plain black flag.
 ///
 /// Line breaks (LF, CR, CRLF, NEL, U+2028, U+2029) are kept as one `\n` when
 /// [keepLineBreaks] is true (a tab is kept too), otherwise they and tabs

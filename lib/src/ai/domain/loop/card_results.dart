@@ -11,8 +11,8 @@ const internalErrorView = ChatOutcomeView(
   errorCode: AiErrorCode.server,
 );
 
-/// Default timeout for one tool run in `LoopDriver` (longer than
-/// `sourcePortDeadline` so source tools can return their own 25 s outcome).
+/// Default timeout for one tool run (longer than `sourcePortDeadline` so
+/// source tools can return their own 25 s outcome).
 const Duration defaultToolTimeout = Duration(seconds: 30);
 
 /// What the model reads for a call that did not run.
@@ -48,14 +48,10 @@ const tooLargeView = ChatOutcomeView(
 /// The stored error code of a turn that hit the item or call limit.
 const limitReachedCode = 'limit_reached';
 
-/// Stored on a write row that settled during grace after a timeout (done or
-/// plain error) so a retry after a failed sibling skip still knows the round
-/// halted.
+/// Stored on a write row that settled only after its time limit.
 const batchHaltedCode = 'batch_halted';
 
-/// Stored on a row that finished after a Stop (done, error, or read timeout),
-/// or on a ToolBatch stop-skipped row, so a retry after a failed sibling skip
-/// still knows the round was stopped.
+/// Stored on a row that finished, or was skipped, after a Stop.
 const batchStoppedCode = 'batch_stopped';
 
 /// Why a call may not run now.
@@ -219,12 +215,8 @@ bool canExtendStartSent(SentPart prior, SentPart incoming) {
       sentRunsStartWith(incoming.runs, prior.runs);
 }
 
-/// Merges a later [SentPart] with an earlier committed [SentPart] for the same
-/// call so finalization or a later start update never moves usage to another
-/// install, erases an earlier committed start, drops or rewrites prior runs,
-/// or loses a rate-limit flag. When [capRunsAtPrior] is true (after a refused
-/// start with no later accepted start), `runs` stays capped at [prior.runs]
-/// while keeping completion metadata and rate-limit flags for accepted runs.
+/// The record of one call, merged from its committed [prior] and a later [next].
+/// [capRunsAtPrior] keeps the runs of [prior].
 SentPart mergeSentParts(
   SentPart prior,
   SentPart next, {

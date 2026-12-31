@@ -88,12 +88,19 @@ Future<void> _withRoot(
 }
 
 void main() {
+  test('the app has no chat engine of its own', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    expect(container.read(chatCoreProvider), isNull);
+  });
+
   testWidgets('the app harness uses the engine an extension registers', (
     tester,
   ) async {
     final core = _Core();
     final container = await pumpHilodyApp(
       tester,
+      chatEngine: false,
       extensions: [...builtInExtensions, _CoreExtension(core)],
     );
     expect(container.read(chatCoreProvider), same(core));

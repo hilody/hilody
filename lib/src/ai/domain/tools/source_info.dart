@@ -129,7 +129,7 @@ final class SourceNotResolved extends SourceResolution {
   }
 }
 
-/// Pure source resolution shared by `source_tools.dart` and
+/// Pure source resolution shared by the source tools and
 /// `source_port_impl.dart`.
 SourceResolution resolveSourceInfo(
   List<SourceInfo> sources,

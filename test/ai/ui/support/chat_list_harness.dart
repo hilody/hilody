@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
 import 'package:hilody/src/ai/ui/chat_host.dart';
 import 'package:hilody/src/ai/ui/chat_surface.dart';
 import 'package:hilody/src/ai/ui/track_actions.dart';
@@ -14,6 +15,7 @@ import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/stand_in_chat_core.dart';
 import 'chat_ui_support.dart';
 
 /// Records what a song row of an answer asked of the app.
@@ -82,6 +84,7 @@ Future<ListSetup> pumpChatList(
   final tracks = RecordingTrackActions();
   final container = ProviderContainer(
     overrides: [
+      chatCoreProvider.overrideWithValue(StandInChatCore()),
       ...chatUiOverrides(session: session),
       chatHostProvider.overrideWithValue(RecordingChatHost()),
       chatTrackActionsProvider.overrideWithValue(tracks),

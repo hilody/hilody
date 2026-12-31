@@ -42,11 +42,11 @@ part 'source_seed_lookup.dart';
 part 'source_sent_tracker.dart';
 
 /// How long an AI source run waits for its per-install queue slot before
-/// failing `busy` (S9).
+/// failing `busy`.
 const Duration aiSourceQueueMaxWait = Duration(seconds: 5);
 
 /// How often [SourcePortImpl] polls `SourceCallCtx.cancelled` to forward
-/// cancellation to the plugin runner's `RunCancel` (S4).
+/// cancellation to the plugin runner's `RunCancel`.
 const Duration aiSourceCancelPollInterval = Duration(milliseconds: 250);
 
 /// Live implementation of [SourcePort] over the online and plugins modules.

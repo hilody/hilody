@@ -132,7 +132,7 @@ enum CardRoundInterruption {
   priorCall,
 
   /// The round has a preceding assistant and no prior interrupted call (e.g.,
-  /// D5/D6 restart recovery on unstarted allowed cards).
+  /// restart recovery on unstarted allowed cards).
   closedWithoutPriorCall,
 }
 

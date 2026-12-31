@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
 import 'package:hilody/src/ai/ui/chat_header_title.dart';
 import 'package:hilody/src/ai/ui/chat_host.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
@@ -18,6 +19,7 @@ import 'package:hilody/src/screens/screens_extension.dart';
 import 'package:hilody/src/shell/ui/desktop_now_playing_overlay.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../ai/support/stand_in_chat_core.dart';
 import '../ai/ui/support/chat_ui_support.dart';
 import '../playback/support/ui_host.dart';
 import '../screens/now_playing/support/song_menu_pump.dart';
@@ -154,6 +156,7 @@ void main() {
           rootRoutes: registry.routes,
           overrides: [
             routerProvider.overrideWith((ref) => host.router!),
+            chatCoreProvider.overrideWithValue(StandInChatCore()),
             ...chatUiOverrides(session: FakeChatSession()),
             chatHostOverride,
             askAiEntryOverride,

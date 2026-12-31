@@ -193,7 +193,7 @@ const _fullCaps = OnlineCapabilities(
   related: true,
 );
 
-/// Simulates `ToolBatch._execute`'s real `recordSent` validation (`isValidStartSent`,
+/// Simulates the engine's `recordSent` validation (`isValidStartSent`,
 /// `canExtendStartSent`) so tests verify strict sent-record compliance.
 class _StrictStartRecorder {
   SentPart? committed;

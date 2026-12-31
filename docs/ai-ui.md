@@ -242,25 +242,22 @@ so swaps are seamless:
 - **Cards (`lib/src/ai/ui/cards/`):**
   - `ConfirmCard`, `DoneCard`, `ErrorCard`, `LimitCard`, `SkippedCard`,
     `UnknownResultCard`, `TurnNoticeCard`. `SkippedCard` derives its
-    reason/refusal via `skipFromResultText` (`skipped_card.dart`) and
-    distinguishes prior-action interruption from D5/D6 app-close interruption.
+    reason/refusal via `skipFromResultText` (`skipped_card.dart`) and words an
+    interrupted call by its cause.
   - **"Đã dừng" with [Thử lại]:** a stopped answer offers `retry()` while it
     is the newest turn row, has no `ErrorPart` (then the error card does) and
     the turn is idle. `chatItemsOf` leaves out a plain stopped answer once a
     later assistant row of the same turn exists (view only).
-  - `TurnNoticeCard` (`ChatTurnNoticeItem`, derived by `turnNoticeOf` /
-    `chatTurnNoticeProvider` outside `stored_error_card.dart`) appends a
-    trailing `[Thử lại]` notice on the newest non-flattened tool round for
-    app-close interruption, mid-batch save failure, or a failed Stop (without
-    changing `turnEdgesOf` or existing card keys). `ErrorCard` and
-    `TurnNoticeCard` both reset `_retrying` by awaiting `DriverStarted.done` in
-    `try/finally`.
-  - `UnknownResultCard` picks wording by cause (timeout, live interruption, or
-    app close), `ToolCard` drops its spinner and delegates to
-    `UnknownResultCard` for a `running` row when `turnState != runningTools`,
-    and `ConfirmCard` renders halted/Auto-mode `allowed` rows as skipped while
-    disabling Allow / Deny while `chatCardSettlementPendingProvider` (Stop debt
-    or restart recovery) is true.
+  - `TurnNoticeCard` (`ChatTurnNoticeItem`, from `turnNoticeOf` /
+    `chatTurnNoticeProvider`) appends a trailing `[Thử lại]` notice under the
+    newest tool round after the app closed, a save failed or a Stop could not
+    be written. `ErrorCard` and `TurnNoticeCard` both reset `_retrying` by
+    awaiting `DriverStarted.done` in `try/finally`.
+  - `UnknownResultCard` picks wording by cause (timeout, interruption, app
+    close); a `running` row while no tools run shows as it, without a spinner.
+    Allow / Deny are disabled while `chatCardSettlementPendingProvider` (a Stop
+    or a recovery not yet written) is true, and a call that will not run renders
+    as skipped.
   - Only cards of the latest turn are live (buttons, countdown, retry,
     `replayQueue`); older cards render read-only (event rows such as
     plugin/model switches do not start a newer turn, and an earlier `ErrorCard`

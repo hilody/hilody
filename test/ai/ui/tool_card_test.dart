@@ -6,6 +6,7 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart'
     show stoppedByUserText;
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/ui/cards/sent_line.dart';
 import 'package:hilody/src/ai/ui/cards/source_collection_rows.dart';
@@ -18,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/chat_ui_support.dart';
 import '../../support/hilody_ui_finders.dart';
+import '../support/stand_in_chat_core.dart';
 
 Future<void> _pump(
   WidgetTester tester,
@@ -37,6 +39,7 @@ Future<void> _pump(
   final session = FakeChatSession();
   final container = ProviderContainer(
     overrides: [
+      chatCoreProvider.overrideWithValue(StandInChatCore()),
       ...chatUiOverrides(session: session),
       trackRowLoaderProvider.overrideWithValue((ids) async => []),
     ],

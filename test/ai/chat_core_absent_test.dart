@@ -33,6 +33,7 @@ void main() {
       final container = await pumpHilodyApp(
         tester,
         width: width,
+        chatEngine: false,
         overrides: withoutChatEngine(),
       );
       expect(container.read(askAiEntryProvider), isNull);
@@ -41,7 +42,12 @@ void main() {
 
   for (final MapEntry(key: shell, value: width) in shellWidths.entries) {
     testWidgets('$shell: no chat button', (tester) async {
-      await pumpHilodyApp(tester, width: width, overrides: withoutChatEngine());
+      await pumpHilodyApp(
+        tester,
+        width: width,
+        chatEngine: false,
+        overrides: withoutChatEngine(),
+      );
       expect(find.byIcon(KIcons.ai), findsNothing);
     });
   }
@@ -49,6 +55,7 @@ void main() {
   testWidgets('Ctrl+J and Ctrl+Shift+O are left unhandled', (tester) async {
     final container = await pumpHilodyApp(
       tester,
+      chatEngine: false,
       overrides: withoutChatEngine(),
     );
 
@@ -73,6 +80,7 @@ void main() {
         tester,
         width: width,
         settings: settings,
+        chatEngine: false,
         overrides: withoutChatEngine(),
       );
       expect(container.read(rightPanelProvider), RightPanelKind.closed);
@@ -95,6 +103,7 @@ void main() {
       final container = await pumpHilodyApp(
         tester,
         width: width,
+        chatEngine: false,
         overrides: withoutChatEngine(),
       );
       final router = container.read(routerProvider);
@@ -128,6 +137,7 @@ void main() {
       final container = await pumpHilodyApp(
         tester,
         width: width,
+        chatEngine: false,
         overrides: withoutChatEngine(),
       );
       container.read(routerProvider).go(SettingsPaths.root);

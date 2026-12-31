@@ -70,6 +70,7 @@ void main() {
       final container = await pumpHilodyApp(
         tester,
         width: width,
+        chatEngine: false,
         overrides: withoutChatEngine(),
       );
       final db = container.read(appDatabaseProvider);

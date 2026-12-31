@@ -5,10 +5,9 @@
 /// clears only its own token on commit, so disposal during an in-flight close
 /// never loses the latch and a stale completion cannot clear newer debt.
 ///
-/// While [hasDebt] is true for a conversation, `_pump`, `allow`, `deny`,
-/// `retry`, `applyPermission`, and opening a conversation settle the atomic
-/// Stop close first instead of running tools or admitting answers. Cleared once
-/// the matching Stop close, a new `send`, or a conversation delete commits.
+/// While [hasDebt] is true for a conversation, the engine writes the Stop
+/// before it runs a tool or takes an answer. Cleared once that write, a new
+/// `send`, or a conversation delete commits.
 class StopDebtTracker {
   final Map<int, int> _tokens = {};
   final List<void Function()> _listeners = [];

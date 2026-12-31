@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/platform/domain/media_permissions.dart';
@@ -13,6 +14,7 @@ import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../ai/support/stand_in_chat_core.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../plugins/support/plugin_fixtures.dart';
 
@@ -92,6 +94,7 @@ Future<SettingsHarness> pumpSettings(
   final container = ProviderContainer(
     overrides: [
       settingsStoreProvider.overrideWithValue(store),
+      chatCoreProvider.overrideWithValue(StandInChatCore()),
       nativeVersionsProvider.overrideWithValue('bridge 0.1.0, media 0.1.0'),
       extensionRegistryProvider.overrideWithValue(
         registry ?? ExtensionRegistry(),

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
 import 'package:hilody/src/ai/ui/chat_host.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
@@ -18,6 +19,7 @@ import 'package:hilody/src/shell/ui/desktop_shell.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ai/support/stand_in_chat_core.dart';
 import '../../ai/ui/support/chat_ui_support.dart';
 import '../../playback/support/controller_harness.dart';
 import '../../playback/support/sleep_timer_harness.dart'
@@ -132,6 +134,7 @@ Future<DesktopHost> pumpDesktopShell(
       settingsStoreProvider.overrideWithValue(h.settings),
       scanStatusProvider.overrideWith((ref) => Stream.value(const ScanIdle())),
       libraryScanCommandsProvider.overrideWithValue(FakeScanCommands()),
+      chatCoreProvider.overrideWithValue(StandInChatCore()),
       ...chatUiOverrides(session: chat),
       chatHostProvider.overrideWith((ref) => ChatHostShell(ref, () => router)),
       ...overrides,

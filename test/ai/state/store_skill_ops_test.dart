@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/store_skill_rows.dart';
 import 'package:hilody/src/ai/domain/skills/store_skill.dart';
+import 'package:hilody/src/ai/state/chat_core_provider.dart';
 import 'package:hilody/src/ai/state/store_skill_ops.dart';
 import 'package:hilody/src/ai/state/store_skill_providers.dart';
 import 'package:hilody/src/database/database.dart';
@@ -26,6 +27,7 @@ import '../../database/support/test_db.dart';
 import '../../plugins/data/services_test_support.dart';
 import '../../plugins/fixtures/catalog_support.dart';
 import '../../support/test_app_paths.dart';
+import '../support/stand_in_chat_core.dart';
 
 // Address literals: the address guard then looks nothing up on the network.
 const _repoA = 'https://93.184.216.34/x.json';
@@ -131,6 +133,7 @@ class _World {
     addTearDown(db.close);
     container = ProviderContainer.test(
       overrides: [
+        chatCoreProvider.overrideWithValue(StandInChatCore()),
         appDatabaseProvider.overrideWithValue(db),
         appPathsProvider.overrideWithValue(_tempPaths()),
         pluginFetcherProvider.overrideWithValue(web.fetcher),
