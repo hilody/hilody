@@ -121,6 +121,12 @@ abstract class BodyStream with BodyPace {
   int _cutsAtStart;
   int _pos;
 
+  /// Whether upstream answered a request of this body.
+  bool _answered = false;
+
+  /// Bytes sent from the stream cache.
+  int _storedSent = 0;
+
   /// The next byte offset to send.
   int get pos => _pos;
   bool _stopped = false;
@@ -166,7 +172,19 @@ abstract class BodyStream with BodyPace {
   /// Upstream answered a request this body began when [cuts] cuts were
   /// recorded: the network worked after those.
   void reached(int cuts) {
+    _answered = true;
     if (cuts > _cutsAtStart) _cutsAtStart = cuts;
+  }
+
+  /// [send] for bytes read from the stream cache. They are no proof that the
+  /// network works: they clear no older cut, and only past
+  /// [ProxyLimits.storedFedBytes] is the song taken as started.
+  Future<void> sendStored(Uint8List bytes) async {
+    if (!_answered) _cutsAtStart = -1;
+    await send(bytes);
+    if (_stopped) return;
+    _storedSent += bytes.length;
+    if (_storedSent > hub.limits.storedFedBytes) p.noteFed();
   }
 
   /// Ends the work. Owner-initiated, so a read error that follows is ignored.

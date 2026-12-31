@@ -78,6 +78,9 @@ class StreamStore {
   var _scanned = false;
   var _closed = false;
   var _pending = 0;
+
+  /// The queue overflowed and has not drained to half yet.
+  var _backlogged = false;
   int _cap;
   var _sinceSpaceCheck = 0;
 
@@ -245,8 +248,10 @@ class StreamStore {
         if (!enabled) break;
       }
       final lock = _lock;
-      if (await work()) return true;
-      if (identical(lock, _lock)) break;
+      final done = await work();
+      // With the folder taken back meanwhile, the new scan may show the song
+      // again, whatever the work reported.
+      if (identical(lock, _lock)) return done;
     }
     return false;
   }
@@ -329,7 +334,13 @@ class StreamStore {
     final end = offset + bytes.length;
     if (!_accepts(copy) || offset < 0 || end > copy.info.total) return false;
     if (copy.ranges.missing(offset, end).isEmpty) return false;
-    if (_pending + bytes.length > maxPendingBytes) return false;
+    // Taking each piece that fits again would keep every other one; a slow
+    // disk is to leave one large hole, not many small ones.
+    if (_pending <= maxPendingBytes ~/ 2) _backlogged = false;
+    if (_backlogged || _pending + bytes.length > maxPendingBytes) {
+      _backlogged = true;
+      return false;
+    }
     _pending += bytes.length;
     unawaited(
       copy._slot.chain.run(() async {
