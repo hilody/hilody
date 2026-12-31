@@ -1,0 +1,256 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
+
+import 'store_harness.dart';
+
+void main() {
+  late Directory dir;
+  var queue = const <String>[];
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('upkeep');
+    queue = const [];
+  });
+  tearDown(() => dir.delete(recursive: true));
+
+  StreamKey key(String name, [String uid = 'source']) =>
+      StreamKey(StreamRoute.cloud, uid, name);
+
+  Future<StreamStore> open({
+    int cap = 1 << 30,
+    Future<int?> Function(Directory)? freeSpace,
+    Pauses? pauses,
+  }) async {
+    final store = StreamStore(
+      dir,
+      capBytes: cap,
+      queueOrder: () => queue,
+      freeSpace: freeSpace ?? (_) async => null,
+      pause: pauses?.call,
+    );
+    addTearDown(store.close);
+    await store.ready;
+    return store;
+  }
+
+  /// A committed 100 byte song whose track uid is its name.
+  Future<StreamCopy> put(
+    StreamStore store,
+    String name, [
+    String uid = 'source',
+  ]) async {
+    final copy = (await store.create(key(name, uid), info(100, name)))!;
+    store.write(copy, 0, bytes(100));
+    await store.closeCopy(copy);
+    await store.settle();
+    return copy;
+  }
+
+  Set<String> kept(StreamStore store, List<String> names) => {
+    for (final n in names)
+      if (store.lookup(key(n)) != null) n,
+  };
+
+  test('eviction: unqueued by last use, then the queue order', () async {
+    final store = await open();
+    const names = ['a', 'b', 'c', 'd'];
+    for (final n in names) {
+      await put(store, n);
+    }
+    // `a` becomes the most recently used.
+    await (await store.openReader(store.lookup(key('a'))!))!.close();
+    queue = ['d', 'c'];
+
+    await store.setCap(350);
+    expect(kept(store, names), {'a', 'c', 'd'});
+    await store.setCap(250);
+    expect(kept(store, names), {'c', 'd'});
+    await store.setCap(150);
+    expect(kept(store, names), {'c'});
+    expect(store.totalBytes, 100);
+  });
+
+  test('a later run evicts by the file times', () async {
+    var store = StreamStore(dir);
+    await store.ready;
+    for (final n in ['a', 'b']) {
+      await put(store, n);
+    }
+    await store.close();
+    final old = DateTime.now().subtract(const Duration(days: 2));
+    for (final name in await files(dir)) {
+      final file = File('${dir.path}/$name');
+      if (!name.endsWith('.json')) continue;
+      if (!(await file.readAsString()).contains('"b"')) continue;
+      final data = (await files(dir)).firstWhere(
+        (f) => f.endsWith('.data') && f.startsWith(name.split('.').first),
+      );
+      await File('${dir.path}/$data').setLastModified(old);
+    }
+
+    store = await open();
+    await store.setCap(150);
+    expect(kept(store, ['a', 'b']), {'a'});
+  });
+
+  test('a held song stays, and goes once released', () async {
+    final store = await open(cap: 150);
+    store.hold(key('a'));
+    store.hold(key('a'));
+    await put(store, 'a');
+    await put(store, 'b');
+    expect(kept(store, ['a', 'b']), {'a'});
+
+    store.hold(key('b'));
+    await put(store, 'b');
+    expect(kept(store, ['a', 'b']), {'a', 'b'});
+    store.release(key('b'));
+    await store.settle();
+    expect(kept(store, ['a', 'b']), {'a'});
+
+    await store.setCap(10);
+    store.release(key('a'));
+    await store.settle();
+    expect(kept(store, ['a']), {'a'});
+    store.release(key('a'));
+    await store.settle();
+    expect(kept(store, ['a']), isEmpty);
+    expect(await files(dir), isEmpty);
+  });
+
+  test('a short disk drops songs, then stops writing', () async {
+    var free = 1 << 40;
+    final store = await open(freeSpace: (_) async => free);
+    for (final n in ['a', 'b']) {
+      await put(store, n);
+    }
+    // 50 bytes under the reserve: one song makes up for it.
+    free = StreamStore.reservedFreeBytes - 50;
+    await store.close();
+    final next = await open(freeSpace: (_) async => free);
+    await next.settle();
+    expect(kept(next, ['a', 'b']), hasLength(1));
+    expect(await next.create(key('c'), info()), isNotNull);
+
+    free = 0;
+    await next.close();
+    final full = await open(freeSpace: (_) async => free);
+    await full.settle();
+    expect(await full.create(key('d'), info()), isNull);
+    free = 1 << 40;
+    expect(await full.create(key('d'), info()), isNotNull);
+  });
+
+  test('free space is asked again after 64 MiB written', () async {
+    var asked = 0;
+    final store = await open(
+      freeSpace: (_) async {
+        asked++;
+        return null;
+      },
+    );
+    await store.settle();
+    const chunk = 4 << 20;
+    final copy = (await store.create(key('a'), info(17 * chunk)))!;
+    for (var i = 0; i < 16; i++) {
+      expect(asked, 1);
+      expect(store.write(copy, i * chunk, Uint8List(chunk)), isTrue);
+      await store.settle();
+    }
+    expect(asked, 2);
+  });
+
+  test('deleting a group while it is written leaves no file', () async {
+    final pauses = Pauses();
+    final store = await open(pauses: pauses);
+    await put(store, 'other', 'kept');
+    await put(store, 'done');
+    final copy = (await store.create(key('a'), info()))!;
+    final gate = pauses.hold('write');
+    store.write(copy, 0, bytes(100));
+    final commit = store.commit(copy);
+    await gate.reached;
+
+    final delete = store.deleteGroup(StreamRoute.cloud, 'source');
+    await pumpEventQueue();
+    expect(await store.create(key('new'), info()), isNull);
+    gate.release();
+    await delete;
+    await commit;
+    await store.settle();
+    expect(await files(dir), hasLength(2));
+    expect(store.lookup(key('other', 'kept')), isNotNull);
+    expect(store.lookup(key('a')), isNull);
+
+    await store.clear();
+    expect(await files(dir), isEmpty);
+    expect(await File('${dir.path}/.owner').exists(), isTrue);
+    expect(await File('${dir.path}/.lock').exists(), isTrue);
+  });
+
+  test('a group of another owner is emptied before use', () async {
+    final store = await open();
+    Future<bool> claim(String owner) =>
+        store.claimGroup(StreamRoute.cloud, 'source', owner);
+
+    expect(await claim('webdav|host|me'), isTrue);
+    await put(store, 'a');
+    expect(await claim('webdav|host|me'), isTrue);
+    expect(kept(store, ['a']), {'a'});
+    final mark =
+        (await Directory(dir.path)
+                .list(recursive: true)
+                .firstWhere((e) => e.path.endsWith('.group')))
+            as File;
+    expect(await mark.readAsString(), isNot(contains('host')));
+
+    expect(await claim('webdav|elsewhere|me'), isTrue);
+    expect(kept(store, ['a']), isEmpty);
+    expect(await files(dir), hasLength(1));
+
+    // Songs with no mark beside them are not trusted either.
+    await put(store, 'b');
+    await mark.delete();
+    expect(await claim('webdav|elsewhere|me'), isTrue);
+    expect(kept(store, ['b']), isEmpty);
+  });
+
+  test('a sweep takes only gone sources of its own route', () async {
+    final store = await open();
+    await put(store, 'a');
+    await put(store, 'b', 'gone');
+    final plugin = StreamKey(StreamRoute.plugin, 'gone', 'c');
+    final copy = (await store.create(plugin, info()))!;
+    store.write(copy, 0, bytes(10));
+    await store.closeCopy(copy);
+
+    await store.sweepGroups(StreamRoute.cloud, {'source'});
+    expect(store.lookup(key('a')), isNotNull);
+    expect(store.lookup(key('b', 'gone')), isNull);
+    expect(store.lookup(plugin), isNotNull);
+  });
+
+  test('links and leftovers are deleted, strangers left alone', () async {
+    var store = StreamStore(dir);
+    await store.ready;
+    await put(store, 'a');
+    await store.close();
+    final group = (await files(dir)).first.split('/').first;
+    final item = 'f' * 64;
+    final outside = File('${dir.path}/outside');
+    await outside.writeAsString('keep me');
+    await Link('${dir.path}/$group/$item.json').create(outside.path);
+    await File('${dir.path}/$group/$item.${'0' * 32}.data').writeAsString('x');
+    await File('${dir.path}/$group/$item.${'0' * 32}.tmp').writeAsString('x');
+    await File('${dir.path}/$group/note.txt').writeAsString('x');
+
+    store = await open();
+    expect(await outside.readAsString(), 'keep me');
+    expect(await files(dir), hasLength(4));
+    expect(await Link('${dir.path}/$group/$item.json').exists(), isFalse);
+    expect(await File('${dir.path}/$group/note.txt').exists(), isTrue);
+  });
+}

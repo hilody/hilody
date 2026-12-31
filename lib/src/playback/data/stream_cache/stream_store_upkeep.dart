@@ -1,0 +1,150 @@
+part of 'stream_store.dart';
+
+/// Keeping the store within its limits, and removing whole sources.
+extension StreamStoreUpkeep on StreamStore {
+  /// Keeps the song from eviction until the matching [release].
+  void hold(StreamKey key) => _slot(key.group, key.item).holds++;
+
+  void release(StreamKey key) {
+    final slot = _slot(key.group, key.item);
+    if (slot.holds == 0) return;
+    if (--slot.holds == 0) _scheduleUpkeep();
+  }
+
+  Future<void> setCap(int bytes) {
+    _cap = bytes;
+    return _upkeep();
+  }
+
+  void _scheduleUpkeep({bool askSpace = false}) =>
+      _home.run(() => unawaited(_upkeep(askSpace: askSpace)));
+
+  /// Drops songs until the store is back under 90 % of its cap and the disk
+  /// has its reserve again. Held songs stay, so both may remain exceeded.
+  Future<void> _upkeep({bool askSpace = false}) => _sweeper.run(() async {
+    if (!enabled) return;
+    var short = 0;
+    if (askSpace) {
+      final free = await _freeSpace(root);
+      // An unknown answer leaves it to the write failing.
+      if (free != null) short = max(0, StreamStore.reservedFreeBytes - free);
+    }
+    final total = totalBytes;
+    final excess = total > _cap ? total - _cap * 9 ~/ 10 : 0;
+    var freed = 0;
+    if (max(short, excess) > 0 && await _own()) {
+      for (final copy in _evictionOrder()) {
+        if (freed >= max(short, excess)) break;
+        final slot = copy._slot;
+        // Both may have changed while an earlier song was being deleted.
+        if (slot.holds > 0 || !identical(slot.current, copy)) continue;
+        freed += copy.ranges.length;
+        await _retire(slot);
+      }
+    }
+    if (askSpace) _full = freed < short;
+  });
+
+  /// Songs outside the queue, least recently used first, then the queued ones
+  /// in the order [StreamStore.queueOrder] gives them up.
+  List<StreamCopy> _evictionOrder() {
+    final queue = queueOrder?.call() ?? const <String>[];
+    final rank = {for (var i = 0; i < queue.length; i++) queue[i]: i};
+    int of(StreamCopy c) => rank[c.info.trackUid] ?? -1;
+    return [
+      for (final slot in _slots.values)
+        if (slot.current case final copy?
+            when slot.holds == 0 && copy._live && copy.ranges.length > 0)
+          copy,
+    ]..sort((a, b) {
+      final byQueue = of(a).compareTo(of(b));
+      return byQueue != 0 ? byQueue : a._lastUsed.compareTo(b._lastUsed);
+    });
+  }
+
+  /// Compares the owner of a source's songs with the one they were stored
+  /// for, and deletes them first when it differs. False when the group must
+  /// not be used. Only a hash of [owner] reaches the disk.
+  Future<bool> claimGroup(StreamRoute route, String uid, String owner) async {
+    if (!enabled || !await _own()) return false;
+    final group = _groupName(route, uid);
+    final dir = Directory(p.join(root.path, group));
+    final mark = File(p.join(dir.path, '.group'));
+    final wanted = _hash(owner);
+    try {
+      if (await dir.exists()) {
+        final stored = await mark.exists() ? await mark.readAsString() : null;
+        if (stored == wanted) return true;
+        if (!await _deleteGroup(group)) return false;
+      }
+      await dir.create();
+      await mark.writeAsString(wanted, flush: true);
+      return true;
+    } on FileSystemException catch (e) {
+      _log.warning('stream cache group unusable: ${e.osError?.errorCode}');
+      return false;
+    }
+  }
+
+  Future<void> deleteGroup(StreamRoute route, String uid) async {
+    if (enabled && await _own()) await _deleteGroup(_groupName(route, uid));
+  }
+
+  /// Deletes the groups of [route] whose source is not in [liveUids]. Call it
+  /// only with a list that was really read.
+  Future<void> sweepGroups(StreamRoute route, Set<String> liveUids) async {
+    if (!enabled || !await _own()) return;
+    final live = {for (final uid in liveUids) _groupName(route, uid)};
+    for (final group in await _groups()) {
+      if (group.startsWith('${route.name}-') && !live.contains(group)) {
+        await _deleteGroup(group);
+      }
+    }
+  }
+
+  /// Deletes every stored song. The lock files stay.
+  Future<void> clear() async {
+    if (!enabled || !await _own()) return;
+    for (final group in await _groups()) {
+      await _deleteGroup(group);
+    }
+  }
+
+  /// Every group on disk or being written.
+  Future<Set<String>> _groups() async {
+    final known = {
+      for (final slot in _slots.values)
+        if (slot.current != null) slot.group,
+    };
+    try {
+      for (final dir in await streamGroupFolders(root)) {
+        known.add(p.basename(dir.path));
+      }
+    } on FileSystemException catch (e) {
+      _log.warning('stream cache list failed: ${e.osError?.errorCode}');
+    }
+    return known;
+  }
+
+  /// Drops each song through its own chain, so queued writes end first, then
+  /// removes the folder. False when something stayed.
+  Future<bool> _deleteGroup(String group) async {
+    if (!_sealed.add(group)) return false;
+    try {
+      await Future.wait([
+        for (final slot in _slots.values.toList())
+          if (slot.group == group) _retire(slot),
+      ]);
+      await Directory(p.join(root.path, group)).delete(recursive: true);
+      return true;
+    } on PathNotFoundException {
+      return true;
+    } on FileSystemException catch (e) {
+      _log.warning('stream cache group stays: ${e.osError?.errorCode}');
+      return false;
+    } finally {
+      _sealed.remove(group);
+      _changed();
+    }
+  }
+}

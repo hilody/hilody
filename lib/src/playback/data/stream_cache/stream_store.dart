@@ -9,12 +9,14 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../foundation/async/serial_chain.dart';
+import '../../../platform/data/free_space.dart';
 import 'byte_ranges.dart';
 import 'stream_entry_file.dart';
 import 'stream_store_lock.dart';
 import 'stream_store_scan.dart';
 
 part 'stream_copy.dart';
+part 'stream_store_upkeep.dart';
 
 final _log = Logger('playback.stream_cache');
 
@@ -25,13 +27,26 @@ final _log = Logger('playback.stream_cache');
 /// cached. Nothing is read or written until [ready] completed, and never when
 /// another process owns the folder.
 class StreamStore {
-  StreamStore(this.root, {Random? random, @visibleForTesting this._pause})
-    : _random = random ?? Random.secure() {
+  StreamStore(
+    this.root, {
+    int capBytes = 1 << 30,
+    this.queueOrder,
+    Future<int?> Function(Directory dir) freeSpace = freeSpaceBytes,
+    Random? random,
+    @visibleForTesting this._pause,
+  }) : _cap = capBytes,
+       _freeSpace = freeSpace,
+       _random = random ?? Random.secure() {
     ready = _open();
   }
 
   final Directory root;
   final Random _random;
+  final Future<int?> Function(Directory dir) _freeSpace;
+
+  /// `tracks.uid` of the play queue, the first to give up first. Asked only
+  /// when something has to go.
+  final List<String> Function()? queueOrder;
 
   /// Lets a test stop the disk work at a named step.
   final Future<void> Function(String step)? _pause;
@@ -44,6 +59,12 @@ class StreamStore {
 
   /// The entry file is rewritten after this many new bytes.
   static const commitEveryBytes = 8 << 20;
+
+  /// Free space left to the rest of the device.
+  static const reservedFreeBytes = 500 << 20;
+
+  /// Free space is asked again after this many written bytes.
+  static const spaceCheckEveryBytes = 64 << 20;
 
   /// Completes when the folder was locked and scanned, or given up on.
   late final Future<void> ready;
@@ -58,6 +79,17 @@ class StreamStore {
   var _scanned = false;
   var _closed = false;
   var _pending = 0;
+  int _cap;
+  var _sinceSpaceCheck = 0;
+
+  /// The disk is short of space and dropping songs did not make up for it.
+  var _full = false;
+
+  /// Runs eviction passes one at a time.
+  final _sweeper = SerialChain();
+
+  /// Groups being deleted: nothing new goes in meanwhile.
+  final _sealed = <String>{};
 
   bool get enabled => _scanned && _lock != null && !_closed;
 
@@ -105,6 +137,7 @@ class StreamStore {
       }
       _scanned = true;
       _changed();
+      _scheduleUpkeep(askSpace: true);
     } on FileSystemException catch (e) {
       _log.warning('stream cache scan failed: ${e.osError?.errorCode}');
       _lock = null;
@@ -153,8 +186,9 @@ class StreamStore {
   /// store cannot take it; a call that finds the folder lost is one of those.
   Future<StreamCopy?> create(StreamKey key, StreamEntryInfo info) async {
     if (!enabled || info.total <= 0) return null;
+    if (_full) await _upkeep(askSpace: true);
     final slot = _slot(key.group, key.item);
-    if (slot.blocked) return null;
+    if (_full || slot.blocked || _sealed.contains(key.group)) return null;
     // No await up to the last step: the order on the chain is the order of
     // calls, and a later drop finds this copy.
     unawaited(_retire(slot));
@@ -229,7 +263,8 @@ class StreamStore {
     }
   }
 
-  bool _accepts(StreamCopy copy) => enabled && !copy._dead && !copy._failed;
+  bool _accepts(StreamCopy copy) =>
+      enabled && !_full && !copy._dead && !copy._failed;
 
   /// Queues [bytes] for [offset]; false when they will not be stored. Never
   /// waits for the disk. The caller must not change [bytes] afterwards.
@@ -300,6 +335,7 @@ class StreamStore {
         await writer.writeFrom(bytes, from - offset, to - offset);
         copy.ranges.add(from, to);
         copy._uncommitted += to - from;
+        _sinceSpaceCheck += to - from;
       }
     } on FileSystemException catch (e) {
       // A full disk ends the caching of this song, never the playback.
@@ -307,6 +343,9 @@ class StreamStore {
       copy._failed = true;
     }
     if (copy._uncommitted >= commitEveryBytes) await _commit(copy);
+    final askSpace = _sinceSpaceCheck >= spaceCheckEveryBytes;
+    if (askSpace) _sinceSpaceCheck = 0;
+    if (askSpace || totalBytes > _cap) _scheduleUpkeep(askSpace: askSpace);
   }
 
   /// Flushes the data, then replaces the entry file.
@@ -376,15 +415,22 @@ class StreamStore {
 
   /// Completes when all queued disk work is done.
   Future<void> settle() async {
-    for (final slot in _slots.values.toList()) {
-      await slot.chain.whenIdle();
+    Future<void> songs() async {
+      for (final slot in _slots.values.toList()) {
+        await slot.chain.whenIdle();
+      }
     }
+
+    await songs();
+    await _sweeper.whenIdle();
+    await songs();
   }
 
   /// Commits what is open and gives the folder up.
   Future<void> close() async {
     await ready;
     await _recovering;
+    await _sweeper.whenIdle();
     for (final slot in _slots.values.toList()) {
       await slot.chain.run(() async {
         final copy = slot.current;
