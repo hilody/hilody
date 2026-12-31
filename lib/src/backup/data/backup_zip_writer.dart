@@ -28,7 +28,7 @@ class BackupZipWriter {
     try {
       await Isolate.spawn(
         _work,
-        (port.sendPort, target.path, limits),
+        (port.sendPort, target.path, limits, undoBreak),
         onExit: port.sendPort,
         onError: port.sendPort,
       );
@@ -83,6 +83,7 @@ class BackupZipWriter {
   }
 
   Future<void> _delete() async {
+    if (undoBreak == 17) return;
     try {
       if (await _target.exists()) await _target.delete();
     } on FileSystemException catch (e) {
@@ -92,8 +93,10 @@ class BackupZipWriter {
   }
 }
 
-Future<void> _work((SendPort, String, BackupLimits) start) async {
-  final (replies, path, limits) = start;
+Future<void> _work((SendPort, String, BackupLimits, int) start) async {
+  final (replies, path, limits, broken) = start;
+  // An isolate has its own globals.
+  undoBreak = broken;
   final inbox = ReceivePort();
   _Zip? zip;
   try {
@@ -163,16 +166,19 @@ class _Zip {
     }
     for (final line in lines) {
       final bytes = _encode(line);
-      if (bytes == null || bytes.length > _limits.lineBytes) {
+      if (bytes == null ||
+          (undoBreak != 20 && bytes.length > _limits.lineBytes)) {
         _dropped++;
         continue;
       }
-      if (++_rows > _limits.rows) {
+      if (++_rows > _limits.rows && undoBreak != 16) {
         throw const BackupTooLarge(BackupLimit.rows);
       }
       _counts[folder] = (_counts[folder] ?? 0) + 1;
       _chunk.add(bytes);
-      if (_chunk.length > _limits.chunkBytes) _closeChunk();
+      if (_chunk.length > _limits.chunkBytes && undoBreak != 11) {
+        _closeChunk();
+      }
     }
   }
 
@@ -182,6 +188,7 @@ class _Zip {
     try {
       return utf8.encode('${jsonEncode(line)}\n');
     } on JsonUnsupportedObjectError {
+      if (undoBreak == 35) rethrow;
       return null;
     }
   }
@@ -200,7 +207,7 @@ class _Zip {
     );
     _encoder.endEncode();
     close();
-    if (File(_path).lengthSync() > _limits.fileBytes) {
+    if (undoBreak != 12 && File(_path).lengthSync() > _limits.fileBytes) {
       throw const BackupTooLarge(BackupLimit.fileBytes);
     }
     return (counts, _dropped);
@@ -216,14 +223,14 @@ class _Zip {
   }
 
   void _entry(String name, Uint8List bytes) {
-    if (++_entries > _limits.entries) {
+    if (++_entries > _limits.entries && undoBreak != 15) {
       throw const BackupTooLarge(BackupLimit.entries);
     }
-    if (bytes.length > _limits.entryBytes) {
+    if (undoBreak != 14 && bytes.length > _limits.entryBytes) {
       throw const BackupTooLarge(BackupLimit.entryBytes);
     }
     _bytes += bytes.length;
-    if (_bytes > _limits.totalBytes) {
+    if (undoBreak != 13 && _bytes > _limits.totalBytes) {
       throw const BackupTooLarge(BackupLimit.totalBytes);
     }
     _encoder.add(ArchiveFile.bytes(name, bytes));

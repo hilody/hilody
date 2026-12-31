@@ -36,7 +36,12 @@ const backupListTables = {
   'track_genres',
 };
 
-const backupFieldRenames = <String, String>{
+Map<String, String> get backupFieldRenames => {
+  ..._renames,
+  if (undoBreak == 2) 'play_log.listened_ms': 'listened',
+};
+
+const _renames = <String, String>{
   'track_artists.artist_name': 'artists',
   'track_album_artists.artist_name': 'album_artists',
   'track_composers.composer_name': 'composers',
@@ -47,7 +52,12 @@ const backupFieldRenames = <String, String>{
 /// The keys of `track_details.extra_tags` that go into the file: `online` as a
 /// field of its own, the others in `extra_tags`. Any other key stays out. A
 /// test fails for a key the app writes and neither list names.
-const backupExtraTagKeys = [
+List<String> get backupExtraTagKeys => [
+  for (final key in _extraTagKeys)
+    if (undoBreak != 29 || key != 'description') key,
+];
+
+const _extraTagKeys = [
   'releaseDate',
   'description',
   'rgTrackGain',
@@ -60,9 +70,7 @@ const backupExtraTagKeys = [
 ];
 
 /// Reason to keys of the blob that never go into the file.
-const backupOmittedExtraTagKeys = {
-  'format number of the blob, which the import writes again': ['v'],
-};
+const backupOmittedExtraTagKeys = <String, List<String>>{};
 
 String backupFieldName(String table, String column) =>
     backupReferences[column]?.field ??
@@ -74,7 +82,49 @@ const _importStamps = 'the import writes its own';
 const _scanner = 'derived from the tags or read again from the file or source';
 const _liveOnly = 'only live rows are written';
 
-const backupTables = <String, BackupTable>{
+Map<String, BackupTable> get backupTables => switch (undoBreak) {
+  1 => _moved('play_log', BackupPart.plays, 'listened_ms', export: false),
+  8 => _moved('sources', BackupPart.sources, 'config_json', export: true),
+  9 => _moved('sources', BackupPart.sources, 'credential_ref', export: true),
+  10 => _moved('play_log', BackupPart.plays, 'device_id', export: true),
+  23 => _moved('tracks', BackupPart.tracks, 'mb_album_id', export: false),
+  24 => _moved('tracks', BackupPart.tracks, 'status', export: false),
+  28 => _moved('track_details', BackupPart.tracks, 'comment', export: false),
+  _ => _tables,
+};
+
+/// [_tables] with one column moved into or out of the file.
+Map<String, BackupTable> _moved(
+  String table,
+  BackupPart part,
+  String column, {
+  required bool export,
+}) {
+  final old = _tables[table]!;
+  return {
+    ..._tables,
+    table: BackupTable(
+      columns: {
+        for (final e in old.columns.entries)
+          e.key: [
+            for (final c in e.value)
+              if (c != column) c,
+            if (export && e.key == part) column,
+          ],
+      },
+      omitted: {
+        for (final e in old.omitted.entries)
+          e.key: [
+            for (final c in e.value)
+              if (c != column) c,
+          ],
+        if (!export) 'undo check': [column],
+      },
+    ),
+  };
+}
+
+const _tables = <String, BackupTable>{
   'sources': BackupTable(
     columns: {
       BackupPart.sources: [
@@ -202,7 +252,7 @@ const backupTables = <String, BackupTable>{
     },
     omitted: {
       'the key that joins it to its track': ['track_id'],
-      _scanner: ['lrc_locator', 'lrc_revision', 'cover_src'],
+      _scanner: ['lrc_locator', 'lrc_revision'],
     },
   ),
   // The names as the app split them. The text in `tracks` cannot give them

@@ -2,6 +2,9 @@
 /// per part (`plays/0001.ndjson`, `plays/0002.ndjson`, …). See `docs/backup.md`.
 library;
 
+/// Undo check only: the break that is on, 0 = none.
+int undoBreak = 0;
+
 const backupFormatName = 'hilody-backup';
 
 /// Raised only when an older app would read a newer file wrongly. A new part or

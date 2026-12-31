@@ -85,15 +85,25 @@ class BackupReader {
       for (var from = 0; from < ids.length; from += size) {
         final chunk = ids.skip(from).take(size).toList();
         final marks = List.filled(chunk.length, '?').join(', ');
+        final live = undoBreak == 4 && part == BackupPart.sources
+            ? ' AND t.deleted_at IS NULL'
+            : '';
         final rows = await _query(
-          '$select WHERE t.rowid IN ($marks) ORDER BY t.rowid',
+          '$select WHERE t.rowid IN ($marks)$live ORDER BY t.rowid',
           chunk,
         );
         yield await _lines(part, rows);
       }
       return;
     }
-    final where = query.where == null ? '' : ' AND ${query.where}';
+    final condition = switch ((undoBreak, part)) {
+      (3, BackupPart.libraryTracks) => "t.status = 'remote'",
+      (5, BackupPart.playlists) => 't.deleted_at IS NULL',
+      (6, BackupPart.playlistEntries) => null,
+      (7, BackupPart.savedItemTracks) => 't.deleted_at IS NULL',
+      _ => query.where,
+    };
+    final where = condition == null ? '' : ' AND $condition';
     var after = 0;
     while (true) {
       final rows = await _query(
@@ -154,9 +164,8 @@ class BackupReader {
     }
     if (part == BackupPart.libraryTracks) {
       // The part is a list of songs: each row names itself.
-      fields
-        ..add('t.uid AS "track"')
-        ..add('t.id AS "_track_id"');
+      fields.add('t.uid AS "track"');
+      if (undoBreak != 18) fields.add('t.id AS "_track_id"');
     }
     return 'SELECT ${fields.join(', ')} FROM "$base" AS t$joins';
   }
@@ -176,7 +185,8 @@ class BackupReader {
         : const <int, Map<String, List<String>>>{};
     final lines = <BackupLine>[];
     for (final row in rows) {
-      if (parent != null &&
+      if (undoBreak != 21 &&
+          parent != null &&
           !(_written[parent.part]?.contains(row['_${parent.column}']) ??
               false)) {
         continue;
@@ -194,16 +204,16 @@ class BackupReader {
           if (!key.startsWith('_') && value != null) key: value,
         ...?names[row['_at']],
       };
-      if (part == BackupPart.savedItems) {
+      if (part == BackupPart.savedItems && undoBreak != 22) {
         line['snapshot_json'] = _snapshot(line['snapshot_json']! as String);
       }
       if (part == BackupPart.tracks) {
         _extraTags(line);
         final edit = edits[line['uid']];
-        if (edit != null) _originals(line, edit);
+        if (edit != null && undoBreak != 19) _originals(line, edit);
         // An id the app made up is not a MusicBrainz id.
         if (line['mb_album_id'] case final String id
-            when id.startsWith(appAlbumIdPrefix)) {
+            when undoBreak != 31 && id.startsWith(appAlbumIdPrefix)) {
           line.remove('mb_album_id');
         }
       }
@@ -215,6 +225,7 @@ class BackupReader {
   /// Track id to field to the names of that list. [ids] are one chunk.
   Future<Map<int, Map<String, List<String>>>> _nameLists(List<int> ids) async {
     final out = <int, Map<String, List<String>>>{};
+    if (undoBreak == 25) return out;
     final marks = List.filled(ids.length, '?').join(', ');
     for (final table in backupListTables) {
       final column = backupTables[table]?.columns[BackupPart.tracks]?.single;
@@ -222,7 +233,8 @@ class BackupReader {
       final field = backupFieldName(table, column);
       final rows = await _query(
         'SELECT track_id, "$column" AS name FROM "$table" '
-        'WHERE track_id IN ($marks) ORDER BY track_id, position',
+        'WHERE track_id IN ($marks) '
+        '${undoBreak == 26 ? '' : 'ORDER BY track_id, position'}',
         ids,
       );
       for (final row in rows) {
@@ -252,6 +264,7 @@ Object _snapshot(String raw) {
   try {
     return jsonEncode(object);
   } on JsonUnsupportedObjectError {
+    if (undoBreak == 36) rethrow;
     // Left as it is: the writer cannot encode the line either, and counts it.
     return object;
   }
@@ -267,6 +280,9 @@ void _extraTags(BackupLine line) {
   final kept = {
     for (final key in backupExtraTagKeys)
       if (key != 'online' && blob[key] != null) key: blob[key],
+    if (undoBreak == 27)
+      for (final MapEntry(:key, :value) in blob.entries)
+        if (key != 'online') key: value,
   };
   if (kept.isNotEmpty) line['extra_tags'] = kept;
   // As the app reads them: ids of another blob version mean something else.
@@ -326,7 +342,9 @@ void _originals(BackupLine line, StoredTrackEdit edit) {
     'genres': listed(source.genres),
     'composers': listed(source.composers),
   };
+  const names = ['title', 'artist', 'album', 'album_artist'];
   for (final MapEntry(:key, :value) in originals.entries) {
+    if (undoBreak == 30 && !names.contains(key)) continue;
     if (value == null) {
       line.remove(key);
     } else {
@@ -342,7 +360,8 @@ void _originals(BackupLine line, StoredTrackEdit edit) {
   if (extra.isNotEmpty) line['extra_tags'] = extra;
   const lists = ['artists', 'album_artists', 'genres', 'composers'];
   // A plugin sends its names already apart.
-  if (edit.sourceKind != TrackEditSourceKind.plugin &&
+  if (undoBreak != 32 &&
+      (undoBreak == 33 || edit.sourceKind != TrackEditSourceKind.plugin) &&
       lists.any(line.containsKey)) {
     line['raw_names'] = true;
   }

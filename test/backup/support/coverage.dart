@@ -119,8 +119,8 @@ List<String> columnGaps(Map<String, Set<String>> schema) {
           .where((f) => f.path == path && f.at < match.start)
           .lastOrNull;
       final around = wrappers
-          .where((w) => w.path == path && w.at == nearest?.at)
-          .firstOrNull;
+          .where((w) => w.path == path && w.at < match.start && nearest != null)
+          .lastOrNull;
       take(path, text, i + 1, wrapperParameter: around?.parameter);
     }
   }

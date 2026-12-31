@@ -509,7 +509,19 @@ Matcher _lines(Map<String, List<Row>> expected) => equals({
     key: unorderedEquals(value),
 });
 
+/// The whole file once per break, so that no break hides another: group
+/// `break 0` is the control and must stay green.
 void main() {
+  for (final number in [for (var i = 0; i <= 33; i++) i, 35, 36]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _suite();
+    });
+  }
+}
+
+void _suite() {
   late AppDatabase db;
   late Directory dir;
   late File target;
