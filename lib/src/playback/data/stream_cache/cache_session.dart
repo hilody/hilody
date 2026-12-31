@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 
 import '../remote_open_coordinator.dart' show OpenClock;
@@ -45,11 +46,18 @@ class CacheSession {
   /// so nothing touches the disk before the answer of [mayKeep].
   List<(int, Uint8List)>? _waiting;
   var _waitingBytes = 0;
+
+  /// A piece did not fit: nothing after it is kept, so the copy gets one hole.
+  var _waitingFull = false;
   Future<StreamReader?>? _reader;
   var _closed = false;
   var _broken = false;
 
   bool get closed => _closed;
+
+  @visibleForTesting
+  int get waitingBytes =>
+      _waiting?.fold<int>(0, (sum, piece) => sum + piece.$2.length) ?? 0;
 
   /// The stored file could not be read: this playback cannot go on.
   bool get broken => _broken;
@@ -189,8 +197,9 @@ class CacheSession {
         : Uint8List.sublistView(bytes, 0, total - offset);
     if (_copy case final copy?) {
       store.write(copy, offset, piece);
-    } else if (_waiting != null &&
-        _waitingBytes + piece.length <= StreamStore.maxPendingBytes) {
+    } else if (_waiting != null && !_waitingFull) {
+      _waitingFull = _waitingBytes + piece.length > StreamStore.maxPendingBytes;
+      if (_waitingFull) return;
       _waiting!.add((offset, piece));
       _waitingBytes += piece.length;
     }

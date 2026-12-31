@@ -414,6 +414,27 @@ void main() {
     expect(store.lookup(_key), isNull);
   });
 
+  test('at most one queue of bytes waits for the source', () async {
+    const mib = 1 << 20;
+    serve(_mp3(8 * mib));
+    final answer = Completer<bool>();
+    final p = playthrough(mayKeep: () => answer.future);
+    await openFromServer(p);
+    final session = p.cacheSession!
+      ..add(mib, Uint8List(3 * mib))
+      ..add(4 * mib, Uint8List(2 * mib))
+      // It would fit, but would leave a second hole.
+      ..add(7 * mib, Uint8List(100));
+    expect(session.waitingBytes, 3 * mib);
+    answer.complete(true);
+    await pumpEventQueue();
+    await store.settle();
+    expect(store.lookup(_key)!.ranges.ranges, [
+      (0, p.headLength),
+      (mib, 4 * mib),
+    ]);
+  });
+
   test('a refusal drops what an earlier playback stored', () async {
     serve(_mp3(20000));
     await playOnce();
