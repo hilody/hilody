@@ -3,17 +3,20 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/variables/mention.dart';
 import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
 import 'package:hilody/src/ai/ui/composer/composer_text_controller.dart';
+import 'package:hilody/src/ai/ui/composer/mention_list.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KEscClaim, KSuggestionList;
 import 'package:material_ui/material_ui.dart';
 
@@ -284,6 +287,17 @@ void main() {
       expect(list(), findsNothing);
       await pressEnter(t);
       expect(s.sends, ['send @zz']);
+    });
+
+    test('in Vietnamese, "bai" and a Telex "nơ" find the playing song', () {
+      final vi = lookupAppLocalizations(const Locale('vi'));
+      for (final query in ['bai', 'now', 'nơ', 'nơpl']) {
+        expect(
+          mentionMatches(vi, const [playing, _divide], mentionBase, query),
+          [playing],
+          reason: query,
+        );
+      }
     });
 
     testWidgets('stays shut inside a word and at the end of a mention', (
