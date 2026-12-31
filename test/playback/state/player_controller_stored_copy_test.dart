@@ -131,6 +131,73 @@ void main() {
     expect(h.notices, isEmpty);
   });
 
+  // mpv reports a copy with a rubbish body as a plain end: nothing on record.
+  group('an end before half of the song', () {
+    void expectReloaded(EngineToken token) {
+      expect(port.dropped, [h.remoteUri(0)]);
+      expect(h.c.queueState.current, 0);
+      expect(h.loadedToken.entryId, token.entryId);
+      expect(h.engine.loads, hasLength(2));
+      expect(h.engine.lastStart, _at);
+      expect(h.c.intent, PlayIntent.playing);
+      expect(h.notices, isEmpty);
+    }
+
+    test('loads the song again', () async {
+      final token = await playing();
+      port.badCopies.add(h.remoteUri(0));
+      await emit(EngineEnded(token));
+
+      expectReloaded(token);
+    });
+
+    test('goes back to the song when the engine moved on', () async {
+      final token = await playing();
+      port.badCopies.add(h.remoteUri(0));
+      await emit(EngineAdvanced(h.engine.nexts.last!.token));
+
+      expectReloaded(token);
+    });
+
+    test('loads the song again when the next one does not open', () async {
+      final token = await playing();
+      port.badCopies.add(h.remoteUri(0));
+      await emit(EngineFailed(h.engine.nexts.last!.token, 'gone'));
+
+      expectReloaded(token);
+    });
+
+    test('is a plain end the second time', () async {
+      final token = await playing();
+      port.badCopies.add(h.remoteUri(0));
+      await emit(EngineEnded(token));
+      await emit(EngineLoaded(h.loadedToken, _length));
+      await emit(EngineEnded(h.loadedToken));
+
+      expect(port.dropped, hasLength(1));
+      expect(h.c.queueState.current, 1);
+    });
+
+    test('is a plain end when no stored copy is to blame', () async {
+      final token = await playing();
+      await emit(EngineEnded(token));
+
+      expect(h.c.queueState.current, 1);
+      expect(h.notices, isEmpty);
+    });
+  });
+
+  test('an end from half of the song on does not ask for the copy', () async {
+    final token = await playing();
+    h.engine.tickPosition(_length ~/ 2);
+    await settle();
+    port.badCopies.add(h.remoteUri(0));
+    await emit(EngineEnded(token));
+
+    expect(port.dropped, isEmpty);
+    expect(h.c.queueState.current, 1);
+  });
+
   // Half of the song counts as a listen.
   for (final (cut, end) in [(90, 180), (100, 200)]) {
     test('a reload at $cut s stays one listen up to $end s', () async {

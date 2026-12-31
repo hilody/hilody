@@ -312,7 +312,9 @@ stale events and repeat-one loops.
   non-track cuts) and pauses as `busy` at 50 s. Ticks > 5 s
   past an unheard remote seek trigger jump-ahead checks. `startLost` is polled
   in memory and pauses immediately as `PausedOffline`.
-- **Bad stored copy:** when a remote entry fails to open or is cut, the player
+- **Bad stored copy:** when a remote entry fails to open or is cut, or ends
+  before half of its known length with nothing on record (mpv reports a file
+  with a rubbish body as a plain end, resting or on the handed next), the player
   asks `RemotePlayback.dropCached` before anything else (after the local-copy
   case). True means the copy in the stream cache is to blame: its file failed a
   read, or it was played from an earlier copy (whole, or resumed from a part)
