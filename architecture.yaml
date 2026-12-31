@@ -40,6 +40,7 @@ modules:
   lyrics: [library, playback, plugins, text]
   online: [library, playback, plugins]
   ai: [lyrics, library, online, playback, plugins]
-  screens: [ai, fonts, lyrics, text, online, library, playback, plugins, storage, extension, platform]
+  backup: [ai, extension]
+  screens: [backup, ai, fonts, lyrics, text, online, library, playback, plugins, storage, extension, platform]
   shell: [screens]
   router: [shell, screens]

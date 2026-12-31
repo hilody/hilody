@@ -1,0 +1,131 @@
+/// The backup file: a ZIP with `manifest.json` and one folder of NDJSON chunks
+/// per part (`plays/0001.ndjson`, `plays/0002.ndjson`, …). See `docs/backup.md`.
+library;
+
+const backupFormatName = 'hilody-backup';
+
+/// Raised only when an older app would read a newer file wrongly. A new part or
+/// field does not raise it: readers skip what they do not know.
+const backupFormatVersion = 1;
+
+const backupManifestName = 'manifest.json';
+
+/// The boxes the user can pick when exporting.
+enum BackupChoice {
+  /// Playlists, Favorites, online songs added to the Library, saved albums and
+  /// playlists.
+  playlists,
+
+  /// Listening history.
+  history,
+}
+
+/// A part of the file. The order of the values is the order they are written:
+/// a parent before its children, then the songs and sources the other parts
+/// named.
+enum BackupPart {
+  playlists('playlists', choice: BackupChoice.playlists),
+  playlistEntries('playlist_entries', choice: BackupChoice.playlists),
+  libraryTracks('library_tracks', choice: BackupChoice.playlists),
+  savedItems('saved_items', choice: BackupChoice.playlists),
+  savedItemTracks('saved_item_tracks', choice: BackupChoice.playlists),
+  plays('plays', choice: BackupChoice.history),
+  tracks('tracks'),
+  sources('sources'),
+
+  // Declared in the column table, not written yet.
+  trackUser('track_user', written: false),
+  trackEdits('track_edits', written: false),
+  songSpeeds('song_speeds', written: false),
+  trackLyricsChoices('track_lyrics_choices', written: false),
+  lyricsPins('lyrics_pins', written: false),
+  lyricsRejects('lyrics_rejects', written: false),
+  trackReadingPrefs('track_reading_prefs', written: false),
+  trackTranslationPrefs('track_translation_prefs', written: false),
+  excludedFolders('excluded_folders', written: false),
+  customCovers('custom_covers', written: false),
+  cloudFolders('cloud_folders', written: false),
+  aiGuides('ai_guides', written: false),
+  installed('installed', written: false);
+
+  const BackupPart(this.folder, {this.choice, this.written = true});
+
+  /// Folder of the part in the ZIP, and its name in the manifest.
+  final String folder;
+
+  /// The box that brings the part; null for `tracks` and `sources`, which go
+  /// with whatever names them.
+  final BackupChoice? choice;
+
+  final bool written;
+}
+
+/// What a limit counts.
+enum BackupLimit { fileBytes, totalBytes, entryBytes, entries, rows }
+
+/// Sizes a backup file may not pass. The writer checks the same numbers a
+/// reader does, so the app never makes a file it would refuse.
+class BackupLimits {
+  const BackupLimits({
+    this.fileBytes = 512 * _mib,
+    this.totalBytes = 2048 * _mib,
+    this.entryBytes = 8 * _mib,
+    this.entries = 20000,
+    this.rows = 5000000,
+    this.lineBytes = 4 * _mib,
+    this.chunkBytes = 4 * _mib,
+  });
+
+  static const _mib = 1024 * 1024;
+
+  /// The ZIP file itself.
+  final int fileBytes;
+
+  /// All entries, unpacked.
+  final int totalBytes;
+
+  /// One entry, unpacked.
+  final int entryBytes;
+  final int entries;
+
+  /// NDJSON lines of all parts.
+  final int rows;
+
+  /// A longer line is left out and counted.
+  final int lineBytes;
+
+  /// A chunk closes once it is larger than this.
+  final int chunkBytes;
+}
+
+sealed class BackupException implements Exception {
+  const BackupException();
+}
+
+final class BackupTooLarge extends BackupException {
+  const BackupTooLarge(this.limit);
+  final BackupLimit limit;
+
+  @override
+  String toString() => 'BackupTooLarge: ${limit.name}';
+}
+
+/// The file could not be written (no space, no permission, …).
+final class BackupWriteFailed extends BackupException {
+  const BackupWriteFailed(this.detail);
+  final String detail;
+
+  @override
+  String toString() => 'BackupWriteFailed: $detail';
+}
+
+/// What an export wrote.
+class BackupResult {
+  const BackupResult({required this.counts, required this.dropped});
+
+  /// Lines per part folder; a picked part with nothing in it counts 0.
+  final Map<String, int> counts;
+
+  /// Lines left out because they were longer than [BackupLimits.lineBytes].
+  final int dropped;
+}
