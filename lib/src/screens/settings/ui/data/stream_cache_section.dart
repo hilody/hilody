@@ -111,10 +111,10 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
 
   /// Asks before a smaller limit, or off, deletes anything.
   Future<bool> _confirm(int mb) async {
+    if (_unmeasured) setState(() => _unmeasured = false);
     final current = ref.read(streamCacheMbProvider);
     if (mb == current || current == 0 || mb > current) return true;
     final off = mb == 0;
-    setState(() => _unmeasured = false);
     final int bytes;
     try {
       bytes = off ? await _data.sizeBytes() : await _data.wouldDrop(mb);
@@ -179,6 +179,7 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
               // The measurement may also have changed the states above.
               setState(() {
                 if (bytes == 0) _offFailed = false;
+                _unmeasured = false;
               });
               widget.onMeasured(bytes);
             },
