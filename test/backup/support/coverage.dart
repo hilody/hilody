@@ -63,18 +63,26 @@ List<String> columnGaps(Map<String, Set<String>> schema) {
       key: value.replaceAll(RegExp(r'^\s*//.*$', multiLine: true), ''),
   };
 
-  // Functions that return a Setting and take its key.
+  // Functions that return a Setting and take its key, and where any function
+  // returning a Setting starts.
   final wrappers = <({String path, String name, String parameter, int at})>[];
+  final functions = <({String path, int at})>[];
   for (final MapEntry(key: path, value: text) in code.entries) {
     for (final match in RegExp(r'\bSetting\b').allMatches(text)) {
-      final declaration = RegExp(
-        r'\??\s+(\w+)\s*(?:<[^()]*>)?\(\s*String\s+(\w+)\s*[,)]',
-      ).matchAsPrefix(text, _skipGenerics(text, match.end));
-      if (declaration != null) {
+      final after = _skipGenerics(text, match.end);
+      final function = RegExp(
+        r'\??\s+(\w+)\s*(?:<[^()]*>)?\(',
+      ).matchAsPrefix(text, after);
+      if (function == null) continue;
+      functions.add((path: path, at: match.start));
+      final key = RegExp(
+        r'\s*String\s+(\w+)\s*[,)]',
+      ).matchAsPrefix(text, function.end);
+      if (key != null) {
         wrappers.add((
           path: path,
-          name: declaration[1]!,
-          parameter: declaration[2]!,
+          name: function[1]!,
+          parameter: key[1]!,
           at: match.start,
         ));
       }
@@ -101,17 +109,30 @@ List<String> columnGaps(Map<String, Set<String>> schema) {
     if (path.endsWith('platform/domain/setting.dart')) continue;
     for (final match in RegExp(r'\bSetting\b').allMatches(text)) {
       final i = _skipGenerics(text, match.end);
+      // A torn-off constructor hides its key from this scan.
+      if (text.startsWith('.new', i)) {
+        unreadable.add('$path: Setting.new');
+        continue;
+      }
       if (i >= text.length || text[i] != '(') continue;
-      final around = wrappers
-          .where((w) => w.path == path && w.at < match.start)
+      // A parameter is a safe key only inside the wrapper that takes it: the
+      // nearest function above must be that wrapper.
+      final nearest = functions
+          .where((f) => f.path == path && f.at < match.start)
           .lastOrNull;
+      final around = wrappers
+          .where((w) => w.path == path && w.at == nearest?.at)
+          .firstOrNull;
       take(path, text, i + 1, wrapperParameter: around?.parameter);
     }
   }
   for (final wrapper in wrappers) {
     for (final MapEntry(key: path, value: text) in code.entries) {
       if (wrapper.name.startsWith('_') && path != wrapper.path) continue;
-      final call = RegExp('(?<![\\w.])${wrapper.name}\\s*(?:<[^()]*>)?\\(');
+      // Also a static one called through its class.
+      final call = RegExp(
+        '(?<![\\w.])(?:_?[A-Z]\\w*\\.)?${wrapper.name}\\s*(?:<[^()]*>)?\\(',
+      );
       for (final match in call.allMatches(text)) {
         // Its own declaration.
         if (RegExp(r'\s*String\s+\w').matchAsPrefix(text, match.end) != null) {

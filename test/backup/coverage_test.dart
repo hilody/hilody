@@ -98,5 +98,32 @@ final otherSetting = Setting<Map<String, int>>('fake.plain', const {});
         allOf(contains('fake.plain'), contains('fake.dart')),
       ]),
     );
+
+    // Shapes of helper the scan must see through, or else report.
+    final shapes = scanSettingKeys({
+      'a.dart': '''
+class Keys {
+  static Setting<bool> toggle(String key) => Setting<bool>(key, false);
+}
+final a = Keys.toggle('fake.static');
+''',
+      'b.dart': '''
+Setting<bool> _first(String key) => Setting<bool>(key, false);
+Setting<bool> _second(bool initial, String key) => Setting<bool>(key, initial);
+''',
+      'c.dart': '''
+Setting<bool> _first(String key) => Setting<bool>(key, false);
+Setting<bool> _named({required String key}) => Setting<bool>(key, false);
+''',
+      'd.dart': '''
+final make = Setting<bool>.new;
+''',
+    });
+    expect(shapes.keys.keys, ['fake.static']);
+    expect(shapes.unreadable, [
+      'b.dart: key',
+      'c.dart: key',
+      'd.dart: Setting.new',
+    ]);
   });
 }
