@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
@@ -26,6 +27,7 @@ class CacheSession {
     this.sizeBytes,
     this.configSignature,
     this.mayKeep,
+    this.background,
   }) {
     store.hold(key);
   }
@@ -37,6 +39,14 @@ class CacheSession {
   /// are still the same file.
   static const checkBytes = 64 << 10;
 
+  /// A file short of no more than this is completed after its playback.
+  static const fillBytes = 1 << 20;
+
+  static const _fillWait = Duration(seconds: 15);
+
+  /// Songs being completed, so two playbacks of one do not both fetch it.
+  static final _filling = <(StreamStore, String)>{};
+
   final StreamStore store;
   final StreamKey key;
   final String trackUid;
@@ -47,6 +57,10 @@ class CacheSession {
   /// Whether the source lets this song be kept; asked once the format is
   /// known. False, an error or no answer in time stores nothing.
   final Future<bool> Function()? mayKeep;
+
+  /// The route's opener for work nobody waits for: low priority, and it
+  /// reports nothing about the account or the song. Null: no such work.
+  final UpstreamOpener? background;
 
   StreamCopy? _copy;
   int? _total;
@@ -85,6 +99,11 @@ class CacheSession {
   var _off = false;
 
   bool get closed => _closed;
+
+  /// The work [close] left behind: the copy committed, and completed if it
+  /// was nearly whole.
+  @visibleForTesting
+  Future<void>? filled;
 
   @visibleForTesting
   int get waitingBytes =>
@@ -479,11 +498,80 @@ class CacheSession {
   void close() {
     if (_closed) return;
     _closed = true;
+    // Only what was checked, and may be added to, is completed.
+    final filler = _waiting != null || _readOnly || _broken ? null : background;
     // A skipped song must not hold its bytes until the source answers.
     _waiting?.clear();
     _stopAsking?.call();
-    store.release(key);
     unawaited(_reader?.then((reader) => reader?.close()));
-    if (_copy case final copy?) unawaited(store.closeCopy(copy));
+    if (_copy case final copy?) {
+      final closing = store.closeCopy(copy);
+      // Takes its own hold before this one is given up.
+      final done = filler == null ? closing : _fill(filler, copy, closing);
+      filled = done;
+      unawaited(done);
+    }
+    store.release(key);
+  }
+
+  /// Fetches what [copy] lacks, once, each gap with the stored bytes before it
+  /// to see that the file is still the same. Any failure leaves the copy as it
+  /// is, and the store closing ends the work.
+  Future<void> _fill(
+    UpstreamOpener upstream,
+    StreamCopy copy,
+    Future<void> closing,
+  ) async {
+    final song = (store, '${key.group}/${key.item}');
+    if (!_filling.add(song)) return closing;
+    store.hold(key);
+    final cancel = CancelToken();
+    final watch = store.changes.listen(null, onDone: cancel.cancel);
+    StreamReader? reader;
+    try {
+      // Queued writes count as stored.
+      await closing;
+      final total = copy.info.total;
+      final lacking = total - copy.ranges.length;
+      if (lacking <= 0 || lacking > fillBytes || copy.dead) return;
+      reader = await store.openReader(copy);
+      if (reader == null) return;
+      for (final (from, to) in copy.ranges.missing(0, total)) {
+        final back = math.max(0, from - checkBytes);
+        // Without stored bytes right before it there is nothing to compare.
+        if (from == 0 || (copy.ranges.availableEnd(back) ?? 0) < from) return;
+        final answer = await _fetchChecked(
+          upstream,
+          UpstreamTarget(Uri(), const {}),
+          reader,
+          back,
+          from,
+          to,
+          total: total,
+          etag: copy.info.etag,
+          short: null,
+          cancel: cancel,
+          deadline: _fillWait,
+        );
+        if (cancel.isCancelled || !store.enabled) return;
+        switch (answer) {
+          case Err():
+            return;
+          case Ok(value: null):
+            await store.dropCopy(copy);
+            return;
+          case Ok(:final value?):
+            if (!store.write(copy, from, value)) return;
+        }
+      }
+      await store.closeCopy(copy);
+    } on Object catch (e) {
+      _log.warning('stream cache fill failed: ${e.runtimeType}');
+    } finally {
+      await watch.cancel();
+      await reader?.close();
+      _filling.remove(song);
+      store.release(key);
+    }
   }
 }

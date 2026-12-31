@@ -8,6 +8,7 @@ import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_proxy/playthrough.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/playback/data/stream_proxy/upstream_opener.dart';
+import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import '../stream_cache/store_harness.dart';
@@ -264,6 +265,124 @@ void main() {
       await settleStore(store);
       expect(store.lookup(songKey)!.ranges.ranges, [(0, _stored)]);
       expect(old.dead, isFalse);
+    });
+  });
+
+  group('the end of a file nearly stored', () {
+    const short = _size - 3000;
+    const fill = '${short - (64 << 10)}-${_size - 1}';
+
+    /// A playback that stored all but the last bytes, then ends.
+    Future<RangeServer> endShort({
+      void Function(RangeServer)? arrange,
+      int stored = short,
+      String? etag,
+    }) async {
+      serve(patternedMp3(_size));
+      server.etag = etag;
+      final background = RangeServer(Uint8List.fromList(server.data))
+        ..etag = etag;
+      final p = cachePlaythrough(store, hub, background: background);
+      await openFrom(store, hub, p);
+      await playBody(hub, p, 0, stored - 1);
+      await settleStore(store);
+      arrange?.call(background);
+      server.asked.clear();
+      p.end();
+      await p.cacheSession!.filled;
+      await store.settle();
+      // Never through the playback's own opener, and no state of it moves.
+      expect(server.asked, isEmpty);
+      expect(p.dead, isNull);
+      expect(hub.memory.of(p.url), isNull);
+      return background;
+    }
+
+    test('is fetched once, in the background', () async {
+      final background = await endShort();
+      expect(background.asked, [fill]);
+      expect(await stored(), server.data);
+    });
+
+    test('is left when more than a megabyte is missing', () async {
+      serve(patternedMp3(2 << 20));
+      final background = RangeServer(server.data);
+      final p = cachePlaythrough(store, hub, background: background);
+      await openFrom(store, hub, p);
+      p.end();
+      await p.cacheSession!.filled;
+      expect(background.asked, isEmpty);
+    });
+
+    for (final status in [401, 403, 404, 429]) {
+      test('is given up on a $status', () async {
+        final background = await endShort(
+          arrange: (s) => s.failure = RemoteFailure(
+            RemoteFailureKind.track,
+            origin: const CloudOrigin('uid'),
+            sourceName: 'Cloud',
+            code: 'http-$status',
+          ),
+        );
+        expect(background.asked, [fill]);
+        expect(store.lookup(songKey)!.ranges.ranges, [(0, short)]);
+      });
+    }
+
+    test('of another file is not spliced on', () async {
+      await endShort(arrange: (s) => s.data[short - 1] ^= 1);
+      expect(await files(dir), isEmpty);
+    });
+
+    test('under another version is not spliced on', () async {
+      await endShort(etag: 'one', arrange: (s) => s.etag = 'two');
+      expect(await files(dir), isEmpty);
+    });
+
+    test('is not fetched by two playbacks at once', () async {
+      serve(patternedMp3(_size));
+      final background = RangeServer(server.data);
+      final gate = Completer<void>();
+      background.hold = gate.future;
+      final both = [
+        for (var i = 0; i < 2; i++)
+          cachePlaythrough(store, hub, background: background),
+      ];
+      await openFrom(store, hub, both.first);
+      await playBody(hub, both.first, 0, short - 1);
+      await settleStore(store);
+      // The second takes the same copy.
+      await openFrom(store, hub, both.last);
+      for (final p in both) {
+        p.end();
+      }
+      while (background.asked.isEmpty) {
+        await pumpEventQueue();
+      }
+      gate.complete();
+      for (final p in both) {
+        await p.cacheSession!.filled;
+      }
+      expect(background.asked, [fill]);
+    });
+
+    test('stops when the store closes', () async {
+      serve(patternedMp3(_size));
+      final background = RangeServer(server.data);
+      final gate = Completer<void>();
+      background.hold = gate.future;
+      final p = cachePlaythrough(store, hub, background: background);
+      await openFrom(store, hub, p);
+      await playBody(hub, p, 0, short - 1);
+      await settleStore(store);
+      p.end();
+      while (background.asked.isEmpty) {
+        await pumpEventQueue();
+      }
+      await store.close();
+      gate.complete();
+      await p.cacheSession!.filled;
+      expect(background.cancelled, isTrue);
     });
   });
 

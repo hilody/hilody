@@ -61,6 +61,15 @@ class RangeServer implements UpstreamOpener {
   /// Sent with every answer.
   String? etag;
 
+  /// Answered to every request instead of the file.
+  RemoteFailure? failure;
+
+  /// Answers wait for this.
+  Future<void>? hold;
+
+  /// Whether a held request found itself cancelled.
+  bool cancelled = false;
+
   /// From this offset on the network is gone.
   int? offlineFrom;
 
@@ -86,6 +95,12 @@ class RangeServer implements UpstreamOpener {
     if (!(takeRequest?.call() ?? true)) return const Err(unreadable);
     var last = math.min(end ?? data.length - 1, data.length - 1);
     asked.add('$start-$last');
+    if (hold case final gate?) {
+      await gate;
+      cancelled = cancel.isCancelled;
+      if (cancelled) return const Err(null);
+    }
+    if (failure case final refusal?) return Err(refusal);
     if (offlineFrom case final from? when start >= from) {
       clock?.time = clock!.time.add(const Duration(seconds: 4));
       return const Err(
@@ -182,6 +197,7 @@ Playthrough cachePlaythrough(
   CacheHub hub, {
   Future<bool> Function()? mayKeep,
   List<RemoteFailure>? cuts,
+  UpstreamOpener? background,
 }) {
   final p = Playthrough(
     url: 'track',
@@ -198,6 +214,7 @@ Playthrough cachePlaythrough(
     songKey,
     trackUid: 'track',
     mayKeep: mayKeep,
+    background: background,
   );
   addTearDown(p.end);
   return p;
