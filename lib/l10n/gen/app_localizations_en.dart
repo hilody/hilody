@@ -7937,7 +7937,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDataCovers => 'Covers from your music';
 
   @override
-  String get settingsDataCoversDesc => 'Made again by a scan';
+  String get settingsDataCoversDesc => 'Made or downloaded again when needed';
 
   @override
   String get settingsDataCoversScanning =>
@@ -7951,7 +7951,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDataCoversMessage =>
-      'Hilody scans again right away to make them. Covers show up more slowly for a while.';
+      'Covers of music on this device are made again right away by a scan. Covers of cloud music are downloaded again when needed.';
 
   @override
   String get settingsDataOnlineCovers => 'Online covers';

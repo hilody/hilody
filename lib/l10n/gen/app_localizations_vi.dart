@@ -7155,7 +7155,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsDataCovers => 'Ảnh bìa trích từ nhạc';
 
   @override
-  String get settingsDataCoversDesc => 'Tạo lại khi quét';
+  String get settingsDataCoversDesc => 'Tạo hoặc tải lại khi cần';
 
   @override
   String get settingsDataCoversScanning =>
@@ -7169,7 +7169,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsDataCoversMessage =>
-      'Hilody quét lại ngay để tạo lại. Bìa hiện chậm hơn một lúc.';
+      'Bìa của nhạc trong máy được tạo lại ngay bằng một lượt quét. Bìa của nhạc đám mây tải lại qua mạng khi cần.';
 
   @override
   String get settingsDataOnlineCovers => 'Ảnh bìa trực tuyến';

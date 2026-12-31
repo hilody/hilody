@@ -10461,7 +10461,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDataCoversDesc.
   ///
   /// In en, this message translates to:
-  /// **'Made again by a scan'**
+  /// **'Made or downloaded again when needed'**
   String get settingsDataCoversDesc;
 
   /// No description provided for @settingsDataCoversScanning.
@@ -10485,7 +10485,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDataCoversMessage.
   ///
   /// In en, this message translates to:
-  /// **'Hilody scans again right away to make them. Covers show up more slowly for a while.'**
+  /// **'Covers of music on this device are made again right away by a scan. Covers of cloud music are downloaded again when needed.'**
   String get settingsDataCoversMessage;
 
   /// No description provided for @settingsDataOnlineCovers.
