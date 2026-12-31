@@ -794,6 +794,11 @@ void main() {
     expect(base64Decode(manifest['random']! as String), hasLength(32));
     expect(result.counts, manifest['counts']);
 
+    // A reader gets no name twice; the unpacked map above would hide one.
+    final decoder = ZipDecoder()..decodeBytes(target.readAsBytesSync());
+    final names = [for (final h in decoder.directory.fileHeaders) h.filename];
+    expect(names.toSet(), hasLength(names.length));
+
     // Each picture once, byte for byte, not compressed again.
     final images = [
       for (final entry in ZipDecoder().decodeBytes(target.readAsBytesSync()))
@@ -1177,7 +1182,7 @@ void main() {
     await cover('artist', encodeKey('b'), gone);
     await cover('artist', encodeKey('c'), empty);
     await cover('artist', encodeKey('d'), large);
-    await cover('artist', encodeKey('e'), '../../../../secret');
+    await cover('artist', encodeKey('e'), '../../../secret');
     // No source has this number.
     await cover('album', _vaAlbum(999), _coverB);
 
