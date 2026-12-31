@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store_lock.dart';
 
 import 'other_process.dart';
+import 'store_harness.dart';
 
 void main() {
   late Directory dir;
@@ -44,5 +46,59 @@ void main() {
     await File('${dir.path}/.owner').delete();
     expect(await lock.stillMine(), isFalse);
     await lock.release();
+  });
+
+  test('a second store is off and leaves the first one locked', () async {
+    final first = await openStore(dir);
+    final second = await openStore(dir);
+    expect(second.enabled, isFalse);
+    expect(await second.create(song, info()), isNull);
+    await second.close();
+
+    final other = await OtherProcess.tryLock(dir);
+    expect(other.gotLock, isFalse);
+    await other.stop();
+    expect(await first.create(song, info()), isNotNull);
+  });
+
+  test('nothing is written while another process holds the folder', () async {
+    final other = await OtherProcess.tryLock(dir);
+    final store = await openStore(dir);
+    expect(store.enabled, isFalse);
+    expect(await store.create(song, info()), isNull);
+    expect(await files(dir), isEmpty);
+    await other.stop();
+  });
+
+  test('a deleted folder is taken again and used', () async {
+    final store = await openStore(dir);
+    final old = (await store.create(song, info()))!;
+    await dir.delete(recursive: true);
+
+    // This call finds the folder gone and takes it again.
+    expect(await store.create(song, info()), isNull);
+    expect(old.dead, isTrue);
+    final copy = (await store.create(song, info()))!;
+    store.write(copy, 0, bytes(100));
+    await store.commit(copy);
+    expect(await files(dir), hasLength(2));
+  });
+
+  test('a deleted folder someone else now holds is left alone', () async {
+    final store = await openStore(dir);
+    final old = (await store.create(song, info()))!;
+    store.write(old, 0, bytes(50));
+    await store.settle();
+    await dir.delete(recursive: true);
+    await dir.create();
+    final other = await OtherProcess.tryLock(dir);
+    expect(other.gotLock, isTrue);
+
+    expect(await store.create(song, info()), isNull);
+    expect(store.enabled, isFalse);
+    expect(store.write(old, 50, bytes(10, 50)), isFalse);
+    await store.commit(old);
+    expect(await files(dir), isEmpty);
+    await other.stop();
   });
 }
