@@ -256,8 +256,8 @@ object DocumentChannel {
 
     /**
      * {uri, name, displayName, authority, documentId, hadContent} of a picked
-     * document. `hadContent` is false only for a document that says it is empty:
-     * the create dialog also answers an existing one the user chose to overwrite.
+     * document. `hadContent` is false only for a document that says it is empty
+     * and reads empty: the create dialog also answers an existing one the user chose to overwrite.
      */
     private fun describe(context: Context, uri: Uri, signal: CancellationSignal): Map<String, Any?> {
         var name: String? = null
@@ -288,8 +288,15 @@ object DocumentChannel {
             "displayName" to name,
             "authority" to uri.authority,
             "documentId" to documentId,
-            "hadContent" to (size != 0L),
+            "hadContent" to (size != 0L || !readsEmpty(context, uri)),
         )
+    }
+
+    /** A provider may report no size for a document that holds something. */
+    private fun readsEmpty(context: Context, uri: Uri): Boolean = try {
+        context.contentResolver.openInputStream(uri)?.use { it.read() == -1 } ?: false
+    } catch (e: Exception) {
+        false
     }
 
     private fun io(context: Context, call: MethodCall, result: MethodChannel.Result) {

@@ -10598,7 +10598,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackupBrokenError.
   ///
   /// In en, this message translates to:
-  /// **'The file just written is damaged and could not be deleted. Delete {file}, then export again.'**
+  /// **'The file at the place you chose is damaged. Delete {file}, then export again.'**
   String settingsBackupBrokenError(String file);
 
   /// No description provided for @settingsBackupTooLargeError.

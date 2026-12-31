@@ -8065,7 +8065,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsBackupBrokenError(String file) {
-    return 'The file just written is damaged and could not be deleted. Delete $file, then export again.';
+    return 'The file at the place you chose is damaged. Delete $file, then export again.';
   }
 
   @override

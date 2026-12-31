@@ -5621,7 +5621,7 @@
   "settingsBackupError": "Could not export. Try again.",
   "settingsBackupWriteError": "Could not write the file to the chosen place. Choose another place and export again.",
   "settingsBackupSpaceError": "Not enough free space to export. Free some up and try again.",
-  "settingsBackupBrokenError": "The file just written is damaged and could not be deleted. Delete {file}, then export again.",
+  "settingsBackupBrokenError": "The file at the place you chose is damaged. Delete {file}, then export again.",
   "@settingsBackupBrokenError": {
     "placeholders": {
       "file": {

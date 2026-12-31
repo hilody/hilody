@@ -7251,7 +7251,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String settingsBackupBrokenError(String file) {
-    return 'Tệp vừa ghi bị hỏng và chưa xoá được. Hãy xoá $file rồi xuất lại.';
+    return 'Tệp ở chỗ đã chọn bị hỏng. Hãy xoá $file rồi xuất lại.';
   }
 
   @override
