@@ -125,6 +125,10 @@ void main() {
         AppLocalizations.of(tester.element(find.byType(Navigator).first));
 
     final modal = find.byType(LyricsForTrackBody);
+    final lyricsTile = find.descendant(
+      of: find.byType(KMenuActionBar),
+      matching: find.text(l10n().libraryMenuBarLyrics),
+    );
 
     Future<void> waitOpen(String what) => app.pumpUntil(
       () => modal.evaluate().isNotEmpty,
@@ -273,37 +277,38 @@ void main() {
     );
     expect(find.byType(MobileNowPlaying), findsOneWidget);
 
-    // 2. Now Playing song menu -> "Nguồn lời bài", opened after it closes.
+    // 2. Lyrics opens over the Now Playing menu.
     await tester.tap(iconButton(l10n().playbackMore));
     await app.pumpUntil(
-      () => find.text(l10n().playbackLyricsSource).evaluate().isNotEmpty,
+      () => lyricsTile.evaluate().isNotEmpty,
       what: 'the Now Playing song menu',
     );
     await shot('mobile-05-more-sheet');
-    await tester.ensureVisible(find.text(l10n().playbackLyricsSource));
+    await tester.ensureVisible(lyricsTile);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n().playbackLyricsSource));
+    await tester.tap(lyricsTile);
     await waitOpen('mobile, song menu item');
-    await app.pumpUntil(
-      () => find.text(l10n().playbackLyricsSource).evaluate().isEmpty,
-      what: 'the song menu to be gone',
-      timeout: const Duration(seconds: 15),
-    );
+    expect(lyricsTile, findsOneWidget);
     await expectModalContent(fileSelected: true);
     await tester.tap(iconButton(l10n().lyricsModalClose));
     await waitClosed('the close button');
+    await app.pumpUntil(
+      () => lyricsTile.hitTestable().evaluate().isNotEmpty,
+      what: 'Back to the song menu',
+    );
+    await back(() => lyricsTile.evaluate().isEmpty, 'close the song menu');
     expect(find.byType(MobileNowPlaying), findsOneWidget);
 
     // 5. A track without lyrics: the status line, file row disabled.
     await playPaused([noneId]);
     await tester.tap(iconButton(l10n().playbackMore));
     await app.pumpUntil(
-      () => find.text(l10n().playbackLyricsSource).evaluate().isNotEmpty,
+      () => lyricsTile.evaluate().isNotEmpty,
       what: 'the song menu (no lyrics track)',
     );
-    await tester.ensureVisible(find.text(l10n().playbackLyricsSource));
+    await tester.ensureVisible(lyricsTile);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n().playbackLyricsSource));
+    await tester.tap(lyricsTile);
     await waitOpen('mobile, track without lyrics');
     // No lyrics plugin is installed, so the line also says there is no
     // online source yet ("Không có lời trên máy · chưa có nguồn trực tuyến").
@@ -317,17 +322,22 @@ void main() {
     await shot('mobile-06-sheet-none-on-device');
     await tester.tap(iconButton(l10n().lyricsModalClose));
     await waitClosed('the close button (no lyrics)');
+    await app.pumpUntil(
+      () => lyricsTile.hitTestable().evaluate().isNotEmpty,
+      what: 'Back to the song menu',
+    );
+    await back(() => lyricsTile.evaluate().isEmpty, 'close the song menu');
 
     // 4. The modal follows the playing track: skipping closes it.
     await playPaused([syltId, usltId]);
     await tester.tap(iconButton(l10n().playbackMore));
     await app.pumpUntil(
-      () => find.text(l10n().playbackLyricsSource).evaluate().isNotEmpty,
+      () => lyricsTile.evaluate().isNotEmpty,
       what: 'the song menu (queue of two)',
     );
-    await tester.ensureVisible(find.text(l10n().playbackLyricsSource));
+    await tester.ensureVisible(lyricsTile);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n().playbackLyricsSource));
+    await tester.tap(lyricsTile);
     await waitOpen('mobile, before skipping');
     await player.next();
     await waitClosed('the playing track changing');
@@ -476,24 +486,29 @@ void main() {
     );
     await waitLyrics(syltId, (l) => l is LyricsShown, 'right-click: on again');
 
-    // 3d. Desktop ⋮ menu item opens it after the menu closes.
+    // 3d. Desktop Lyrics opens over the menu too.
     await tester.tap(iconButton(l10n().playbackMore).hitTestable().first);
     await app.pumpUntil(
-      () => find.text(l10n().playbackLyricsSource).evaluate().isNotEmpty,
+      () => lyricsTile.evaluate().isNotEmpty,
       what: 'the desktop more menu',
     );
     await shot('desktop-04-more-menu');
-    await tester.ensureVisible(find.text(l10n().playbackLyricsSource));
+    await tester.ensureVisible(lyricsTile);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n().playbackLyricsSource));
+    await tester.tap(lyricsTile);
     await waitOpen('desktop, more menu item');
-    await app.pumpUntil(
-      () => find.text(l10n().playbackLyricsSource).evaluate().isEmpty,
-      what: 'the song menu to be gone',
-      timeout: const Duration(seconds: 15),
-    );
+    expect(lyricsTile, findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await waitClosed('Esc after the menu item');
+    await app.pumpUntil(
+      () => lyricsTile.hitTestable().evaluate().isNotEmpty,
+      what: 'return to the song menu',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await app.pumpUntil(
+      () => lyricsTile.evaluate().isEmpty,
+      what: 'Esc to close the song menu',
+    );
 
     // 4 (desktop). Skipping with the dialog open closes it too.
     await playPaused([syltId, usltId]);

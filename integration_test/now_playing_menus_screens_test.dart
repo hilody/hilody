@@ -94,13 +94,17 @@ void main() {
         (w) => w is KIconButton && w.tooltip == l10n().playbackMore,
       ),
     );
+    Finder tile(String label) => find.descendant(
+      of: find.byType(KMenuActionBar),
+      matching: find.text(label),
+    );
     final chrome = tester.widget<DesktopNowPlayingHeader>(header).chrome;
     await tester.tap(more);
     await app.pumpUntil(
-      () => find.text(l10n().playbackSleepTimer).evaluate().isNotEmpty,
+      () => tile(l10n().libraryMenuBarSleepTimer).evaluate().isNotEmpty,
       what: 'the song menu of the playing song',
     );
-    expect(find.text(l10n().playbackLyricsSource), findsOneWidget);
+    expect(tile(l10n().libraryMenuBarLyrics), findsOneWidget);
     await shot('01-np-menu');
 
     // The header stays shown past the auto-hide delay while the menu is open.
@@ -115,7 +119,7 @@ void main() {
     // Esc closes the menu and focus returns to the ⋮.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await app.pumpUntil(
-      () => find.text(l10n().playbackSleepTimer).evaluate().isEmpty,
+      () => tile(l10n().libraryMenuBarSleepTimer).evaluate().isEmpty,
       what: 'Esc to close the song menu',
     );
     await tester.pump(const Duration(milliseconds: 300));
@@ -163,16 +167,16 @@ void main() {
     await tester.tap(rowMore.hitTestable().at(1));
     await shot('04a-after-row-more-tap');
     await app.pumpUntil(
-      () => find.text(l10n().playbackRowPlay).evaluate().isNotEmpty,
+      () => tile(l10n().libraryPlay).evaluate().isNotEmpty,
       what: 'the song menu of the queue entry',
     );
-    expect(find.text(l10n().playbackRowMoveUpNext), findsOneWidget);
-    expect(find.text(l10n().playbackSleepTimer), findsNothing);
+    expect(tile(l10n().libraryMenuBarNext), findsOneWidget);
+    expect(tile(l10n().libraryMenuBarSleepTimer), findsNothing);
     expect(find.text(l10n().playbackTranslateLyrics), findsNothing);
     await shot('04-queue-row-menu');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await app.pumpUntil(
-      () => find.text(l10n().playbackRowPlay).evaluate().isEmpty,
+      () => tile(l10n().libraryPlay).evaluate().isEmpty,
       what: 'Esc to close the queue row menu',
     );
     await shot('05-queue-row-menu-closed');
