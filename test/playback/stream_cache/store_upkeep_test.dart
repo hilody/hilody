@@ -97,6 +97,33 @@ void main() {
     expect(kept(store, ['a', 'b']), {'a'});
   });
 
+  test('opening a song marks its data file used', () async {
+    final store = await open();
+    await put(store, 'a');
+    final data = File(
+      '${dir.path}/'
+      '${(await files(dir)).firstWhere((f) => f.endsWith('.data'))}',
+    );
+    final old = DateTime.now().subtract(const Duration(days: 2));
+    await data.setLastModified(old);
+
+    await (await store.openReader(store.lookup(key('a'))!))!.close();
+    expect(
+      (await data.lastModified()).difference(old),
+      greaterThan(const Duration(days: 1)),
+    );
+  });
+
+  test('eviction goes down to 90 % of the cap', () async {
+    final store = await open();
+    for (final n in ['a', 'b', 'c', 'd']) {
+      await put(store, n);
+    }
+    // 80 bytes over, so one song would reach the cap itself but not 90 %.
+    await store.setCap(320);
+    expect(store.totalBytes, 200);
+  });
+
   test('a held song stays, and goes once released', () async {
     final store = await open(cap: 150);
     store.hold(key('a'));

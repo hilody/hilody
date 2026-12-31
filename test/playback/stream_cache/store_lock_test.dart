@@ -118,6 +118,53 @@ void main() {
     expect(pauses.hits, isNot(contains('commit.rename')));
   });
 
+  test('a folder lost just before the rename gets no entry file', () async {
+    final pauses = Pauses();
+    final store = await openStore(dir, pauses: pauses);
+    final copy = (await store.create(song, info()))!;
+    store.write(copy, 0, bytes(100));
+    final gate = pauses.hold('commit.rename');
+    final commit = store.commit(copy);
+    await gate.reached;
+    final other = await takeOver();
+    gate.release();
+    await commit;
+
+    expect((await files(dir)).where((f) => f.endsWith('.json')), isEmpty);
+    await other.stop();
+  });
+
+  test('an entry file in a folder taken over is not deleted', () async {
+    final pauses = Pauses();
+    final store = await openStore(dir, pauses: pauses);
+    final copy = (await store.create(song, info()))!;
+    store.write(copy, 0, bytes(100));
+    await store.commit(copy);
+    final gate = pauses.hold('drop.json');
+    final dropped = store.drop(song);
+    await gate.reached;
+    final other = await takeOver();
+    gate.release();
+
+    expect(await dropped, isFalse);
+    expect((await files(dir)).where((f) => f.endsWith('.json')), hasLength(1));
+    await other.stop();
+  });
+
+  test('no data file is made in a folder taken over', () async {
+    final pauses = Pauses();
+    final store = await openStore(dir, pauses: pauses);
+    final gate = pauses.hold('create');
+    final created = store.create(song, info());
+    await gate.reached;
+    final other = await takeOver();
+    gate.release();
+
+    expect(await created, isNull);
+    expect(await files(dir), isEmpty);
+    await other.stop();
+  });
+
   test('a group folder taken over mid deletion stays', () async {
     final pauses = Pauses();
     final store = await openStore(dir, pauses: pauses);
