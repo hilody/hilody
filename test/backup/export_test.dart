@@ -38,14 +38,17 @@ String _vaAlbum(Object source) =>
 
 final Map<String, SettingSample> _samples = settingSamples();
 
-/// The line of one stored sample; of `online.sources` only the pins go.
+/// The line of one stored sample; two keys keep a part of their value on the
+/// device.
 Row _setting(String key) => {
   'key': key,
-  'value': key == 'online.sources'
-      ? {
-          'pins': ['plugin-a'],
-        }
-      : _samples[key]!.stored,
+  'value': switch (key) {
+    'online.sources' => {
+      'pins': ['plugin-a'],
+    },
+    'lyrics.reading.ai_plugin' => {'id': 'plugin-a'},
+    _ => _samples[key]!.stored,
+  },
 };
 
 const _repo = 'https://repo.example/catalog.json';

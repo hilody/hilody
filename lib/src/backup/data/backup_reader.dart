@@ -56,16 +56,21 @@ List<BackupLine> settingLines(SettingsStore store, Iterable<String> keys) => [
       {'key': key, 'value': value},
 ];
 
-Object? _settingValue(String key, Object? value) {
-  if (key != 'online.sources') return value;
+Object? _settingValue(String key, Object? value) => switch (key) {
   // `used` says when this device used each source: only the pins go.
-  return switch (value) {
+  'online.sources' => switch (value) {
     {'pins': final List<Object?> pins} => {
       'pins': [...pins.whereType<String>()],
     },
     _ => null,
-  };
-}
+  },
+  // `installedAt` belongs to the install on this device.
+  'lyrics.reading.ai_plugin' => switch (value) {
+    {'id': final String id} => {'id': id},
+    _ => null,
+  },
+  _ => value,
+};
 
 /// The base table of each written part and the rows it takes. The columns come
 /// from [backupTables].

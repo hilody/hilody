@@ -110,7 +110,9 @@ manifest.json
   A line whose picture is gone, empty, unreadable or over the entry limit is
   left out.
 - A `settings` line is `{"key", "value"}`, the stored JSON of one exported key.
-  A key never changed has no line. `online.sources` holds its `pins` only.
+  A key never changed has no line. `online.sources` holds its `pins` only, and
+  `lyrics.reading.ai_plugin` the `id` of the plugin only: when it was installed
+  belongs to the device.
 - `ai_guides` holds the lines of `ai.instructions` and `ai.prompts`, in the same
   form, then one line per own skill (no `key`). No chat engine is needed to
   write them.
