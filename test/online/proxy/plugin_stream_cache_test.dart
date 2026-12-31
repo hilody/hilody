@@ -710,6 +710,26 @@ void main() {
     expect(rig.w.playthroughs.lookup(rig.w.key(url))!.cacheSession, isNull);
   });
 
+  test('an HLS next song is not downloaded ahead', () async {
+    final ahead = ManualOpenClock();
+    final filler = NextFiller(allowed: () => true, clock: ahead);
+    addTearDown(filler.close);
+    final rig = await HlsRig.start(cache: cacheOf(store, filler));
+    addTearDown(rig.close);
+    final url = await rig.opened();
+    await store.settle();
+    // The filler does see the stream, as it does a progressive one.
+    final next = rig.w.playthroughs.lookup(rig.w.key(url))!;
+    expect(next.filler, same(filler));
+    final asked = rig.up.requests.length;
+
+    ahead.advance(filler.settle);
+    await pumpEventQueue();
+    await store.settle();
+    expect(rig.up.requests, hasLength(asked));
+    expect(files(), isEmpty);
+  });
+
   group('songs of plugins that are not installed', () {
     Future<StreamKey> left(String uid) async {
       final key = StreamKey(StreamRoute.plugin, uid, 'song-1');

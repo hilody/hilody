@@ -11,6 +11,7 @@ import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
+import 'package:hilody/src/playback/data/stream_proxy/playthrough.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/player_ready.dart';
@@ -19,13 +20,15 @@ import 'package:hilody/src/playback/state/stream_store_provider.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
 import '../stream_cache/store_harness.dart';
+import '../stream_proxy/support/cache_harness.dart';
 import '../support/controller_harness.dart';
 
 class _Network implements NetworkCost {
+  final events = StreamController<NetworkCostLevel>.broadcast();
   @override
   NetworkCostLevel current = NetworkCostLevel.unmetered;
   @override
-  Stream<NetworkCostLevel> get changes => const Stream.empty();
+  Stream<NetworkCostLevel> get changes => events.stream;
   @override
   Future<void> dispose() async {}
 }
@@ -105,6 +108,65 @@ void main() {
     await applied(store);
     expect(filler.allowed(), isFalse);
   });
+
+  for (final (name, stop) in <(String, Future<void> Function(_Network))>[
+    (
+      'the network turns metered',
+      (network) async {
+        network.current = NetworkCostLevel.metered;
+        network.events.add(network.current);
+      },
+    ),
+    (
+      'it is switched off',
+      (_) => writeSetting(settings, preloadNextSetting, false),
+    ),
+  ]) {
+    test('a download ahead stops when $name', () {
+      // The wait before a download is skipped: nothing here waits for time.
+      const wait = Duration(seconds: 2);
+      return runZoned(
+        () async {
+          final network = _Network();
+          final c = container([networkCostProvider.overrideWithValue(network)]);
+          final store = c.read(streamStoreProvider);
+          await store.ready;
+          final filler = c.read(nextFillerProvider);
+          expect(filler.settle, wait);
+
+          final data = patternedMp3(64 << 10);
+          final hub = CacheHub(RangeServer(data), cacheLimits);
+          final gate = Completer<void>();
+          final background = RangeServer(data)..hold = gate.future;
+          final next = cachePlaythrough(store, hub, background: background);
+          await openFrom(store, hub, next);
+          next.opened.complete(const OpenDone());
+          next.refs = 1;
+          filler.watch(next);
+          while (background.asked.isEmpty) {
+            await pumpEventQueue();
+          }
+
+          await stop(network);
+          await pumpEventQueue();
+          gate.complete();
+          await pumpEventQueue();
+          expect(background.cancelled, isTrue);
+          next.end();
+          c.dispose();
+          await store.close();
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) =>
+              parent.createTimer(
+                zone,
+                duration == wait ? Duration.zero : duration,
+                callback,
+              ),
+        ),
+      );
+    });
+  }
 
   test('a stored limit that is not on offer reads as the default', () {
     for (final odd in [-1, 700, 1 << 40, 512.5, '512', true, null]) {

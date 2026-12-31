@@ -5,8 +5,10 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/playback/data/stream_cache/cache_session.dart';
 import 'package:hilody/src/playback/data/stream_cache/next_filler.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
+import 'package:hilody/src/playback/data/stream_proxy/body_pump.dart';
 import 'package:hilody/src/playback/data/stream_proxy/playthrough.dart';
 import 'package:hilody/src/playback/data/stream_proxy/upstream_opener.dart';
 import 'package:hilody/src/playback/domain/remote_origin.dart';
@@ -393,6 +395,55 @@ void main() {
       expect(await stored(), data);
     },
   );
+
+  test('a failed download ahead does not cut the song being heard', () async {
+    // From the store as far as the filler cares, so it downloads meanwhile.
+    final playing = Playthrough(
+      url: 'playing',
+      origin: const CloudOrigin('uid'),
+      gen: 1,
+      itemId: 'playing',
+      limits: cacheLimits,
+      clock: hub.clock,
+      onCut: (_, _, _) {},
+      onEnded: (_) {},
+    )..fromStore = true;
+    playing.cacheSession = CacheSession(
+      store,
+      StreamKey(StreamRoute.cloud, 'uid', 'playing.mp3'),
+      trackUid: 'playing',
+    );
+    addTearDown(playing.end);
+    filler.watch(playing);
+    await openFrom(store, hub, playing);
+    playing.opened.complete(const OpenDone());
+    playing.refs = 1;
+
+    final got = BytesBuilder();
+    final done = Completer<void>();
+    final body = BodyPump(hub, playing, from: 0, end: _size - 1).stream.listen(
+      got.add,
+      onError: done.completeError,
+      onDone: done.complete,
+    )..pause();
+
+    final background = RangeServer(data)
+      ..failure = const RemoteFailure(
+        RemoteFailureKind.offline,
+        origin: CloudOrigin('uid'),
+        sourceName: 'Cloud',
+      );
+    final p = await next(background);
+    await idle();
+    await finished(p);
+    expect(background.asked, hasLength(1));
+    expect(playing.dead, isNull);
+    expect(got.length, lessThan(_size));
+
+    body.resume();
+    await done.future;
+    expect(got.takeBytes(), data);
+  });
 
   test('a source that forbids keeping gets no request', () async {
     final background = RangeServer(data);
