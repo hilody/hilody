@@ -20,7 +20,7 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
   listener, pre-check, token validation, route registry, byte-range parsing,
   media sniffing, playthrough lifecycle, body pacing, progressive chunk pump,
   recovery/backoff loop, network wake, failure memory, and `CachedOpener`
-  (the stream cache, below).
+  ([the stream cache](#the-stream-cache), below).
 - **Plugin route (`lib/src/online/data/proxy/`, `lib/src/online/data/playback/remote_playback_impl.dart`):**
   `OnlineRemotePlayback` registers `source-plugin` on its own `LoopbackListener` and
   supplies `StreamingRunClient` resolution, `PluginHttpClient` pinned dialling,
@@ -314,11 +314,15 @@ invokes `RemotePlayback.prepare`** (`RoutedRemotePlayback.prepare` only
 forwards). **Todo:** wire into `PlayerController` / `MediaKitEngine` next-track
 hand-off, or remove.
 
-## Implemented, not wired: the stream cache
+## The stream cache
 
 `StreamStore` (`lib/src/playback/data/stream_cache/`) keeps remote audio on
-disk. No route creates a store or a `CacheSession` yet, so playback in the app
-does not change.
+disk, under `<cacheDir>/stream`. `streamStoreProvider`
+(`lib/src/playback/state/stream_store_provider.dart`) opens the one store of
+the app and closes it with the container; nothing waits for its opening scan.
+It is off: `streamStoreCapBytes` is zero, so no store is made. Only the cloud
+route uses it ([cloud.md](cloud.md#stored-cloud-songs)); the plugin route does
+not yet.
 
 - **Layout:** `<root>/<cloud|plugin>-<sha256(sources.uid)>/<item>.<code>.data`
   plus `<item>.json` (copy code, `tracks.uid`, size, format, present byte
@@ -339,10 +343,12 @@ does not change.
 - **Deletions:** `drop`, `dropCopy`, `deleteGroup`, `sweepGroups` and `clear`
   wait for the scan, run once more after taking a lost folder back, and return
   false when something may still be there.
-- **Limits:** a size cap (1 GiB by default) and 500 MiB left free on the disk
+- **Limits:** a size cap and 500 MiB left free on the disk
   (`platform/data/free_space.dart`). Songs outside the play queue go first,
-  least recently used first; held songs stay. `capBytes` reads the cap; zero
-  turns storing off.
+  least recently used first; then queued ones, what was played before what is
+  still to come from the far end, the current song last
+  (`streamEvictionOrder`). The queue is read only when something has to go.
+  Held songs stay. `capBytes` reads the cap; zero turns storing off.
 - A disk error never reaches the caller: the song is just not cached.
 
 ### Playing through the cache

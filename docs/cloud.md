@@ -514,6 +514,34 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   `source-cloud/<uid>/<trackId>` on its own loopback listener over `stream_proxy/`
   (`SourcePriority.playback`, `cloudSniffFormats`, sequential fallback;
   [stream-proxy.md](stream-proxy.md#cloud-route-source-cloud)).
+- <a id="stored-cloud-songs"></a>**Stored cloud songs** (the
+  [stream cache](stream-proxy.md#the-stream-cache), off while its cap is zero):
+  a song is stored under `(sources.uid, locator)` as it plays, and a whole copy
+  plays without any request to the server, so also while the server is off.
+  Account, sign-in, `cloud_gone` and track status are checked first, as for the
+  network, and so is `providerFor`; a session that already plays a whole copy
+  goes on without a provider. The database says when the file changed, compared
+  with what it said when the copy was made:
+
+  | Column | Effect |
+  |---|---|
+  | `size_bytes`: both set, unlike | the copy is dropped (every source) |
+  | `revision`: both set, unlike | dropped, unless the source `refreshesSongs` |
+  | `revision`: set before, empty now | kept with its old stamp |
+  | `revision`: empty before, set now | dropped once, unless `refreshesSongs` |
+
+  A source that `refreshesSongs` hashes tags into `revision`, so it is ignored
+  there: a file replaced by one of the same size is heard from the old copy
+  until its size changes. The `ETag` of an answer, else its `Last-Modified`,
+  tells files apart during downloads. A `KeepPolicyProvider` is asked before a
+  song is stored, and again in the background when a whole copy plays while
+  online; only its own "no" drops a copy. Requests nobody waits for (the last
+  bytes of a song) use `SourcePriority.scan` and report nothing about the
+  account, the song or the server. The songs of an account are deleted when it
+  is removed or its address or user name changes, also at the next start when
+  the app was closed first, and never while the account list is unread. A new
+  password keeps them. Each opened song logs its `tracks.uid`, sizes and
+  whether it came from the store or the network.
 - **`CloudPlayTouch` (`lib/src/library/state/cloud/cloud_play_touch.dart`):**
   `cloudPlayTouchBootstrapProvider` attaches to `openedPlayingProvider` only after
   `playerCreatedProvider` flips true (never creates player during build). Fires
