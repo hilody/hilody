@@ -549,6 +549,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(await _favoriteIds(db), {local1, r1});
     });
+    testWidgets(
+      'adding favorites while ids load skips the count without delaying the write',
+      (tester) async {
+        final pending = StreamController<Set<TrackId>>();
+        addTearDown(pending.close);
+        final scope = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            favoriteTrackIdsProvider.overrideWith((ref) => pending.stream),
+          ],
+        );
+        addTearDown(scope.dispose);
+        final ids = (await localList()).take(2).toList();
+        await scope.read(favoritesControllerProvider).setFavorite([
+          ids.first,
+        ], true);
+        final ctx = await _pumpHost(tester, scope);
+        final action = MenuActionRunner(
+          scope,
+          ctx,
+        ).run(MenuAction.favorite(ids, on: true));
+        await tester.pumpAndSettle();
+        expect(scope.read(favoriteTrackIdsProvider).isLoading, isTrue);
+        expect(await _favoriteIds(db), ids.toSet());
+        expect(find.text(en.playlistFavoritedAll(2, 0)), findsNothing);
+        await action;
+      },
+    );
     for (final remote in [true, false]) {
       testWidgets(
         'favorite selection counts new tracks and prioritizes library notice, remote=$remote',

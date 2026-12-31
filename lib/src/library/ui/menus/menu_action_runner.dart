@@ -90,15 +90,11 @@ class MenuActionRunner {
     }
     String? toast;
     if (ids.length > 1) {
-      final l10n = _l10n;
-      try {
-        final current = await _container.read(favoriteTrackIdsProvider.future);
-        toast = l10n.playlistFavoritedAll(
-          ids.toSet().difference(current).length,
-          0,
-        );
-      } on Object catch (e) {
-        _log.warning('reading favorite count failed: ${e.runtimeType}');
+      final snapshot = _container.read(favoriteTrackIdsProvider);
+      final current = snapshot.asData?.value;
+      if (!snapshot.isLoading && current != null) {
+        final added = ids.toSet().difference(current).length;
+        if (added > 0) toast = _l10n.playlistFavoritedAll(added, 0);
       }
     }
     if (!_context.mounted) return;
