@@ -107,8 +107,12 @@ and reads it back. Only a matching SHA-256 counts as saved.
   clears what a killed run left.
 - One export runs at a time, in an app provider: leaving the page does not stop
   it. It can be cancelled until the copy into the chosen place begins.
-- A failed or cancelled export discards the document it created; if that fails
-  too, the message names the file to delete.
+- The target is touched last, once the temporary file is complete. A failed or
+  cancelled export discards the document the dialog made; if that fails too, the
+  message names the file to delete.
+- A document that already held something (the user chose to overwrite it) is
+  never deleted. It is untouched until the copy begins; a copy that fails after
+  that leaves it damaged, and the message says so.
 - iOS hands the whole file to the system export sheet and reads nothing back.
 
 ## Fields an import matches on

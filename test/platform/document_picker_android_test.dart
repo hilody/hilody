@@ -290,6 +290,7 @@ void main() {
 
     for (final (code, error) in [
       ('no_space', DocumentError.noSpace),
+      ('not_opened', DocumentError.notOpened),
       ('io', DocumentError.unwritable),
     ]) {
       test('a writeFile error "$code" is $error', () async {
@@ -298,6 +299,33 @@ void main() {
         expect((result as Err<void, DocumentError>).error, error);
       });
     }
+
+    test('a new document is empty only when the provider says so', () async {
+      for (final (answer, hadContent) in [
+        (false, false),
+        (true, true),
+        (null, true),
+      ]) {
+        handler = (_) async => {'uri': 'content://x/6', 'hadContent': ?answer};
+        final created = await picker.createDocument(suggestedName: 'a.zip');
+        expect(created!.hadContent, hadContent, reason: '$answer');
+      }
+    });
+
+    test('discard never deletes a document that held something', () async {
+      final calls = <String>[];
+      handler = (c) async {
+        calls.add(c.method);
+        return true;
+      };
+      const old = SaveTarget(
+        name: 'a.zip',
+        handle: 'content://x/2',
+        hadContent: true,
+      );
+      expect(await picker.discard(old), isTrue);
+      expect(calls, isEmpty);
+    });
 
     test('discard says whether the document is gone', () async {
       handler = (_) async => true;

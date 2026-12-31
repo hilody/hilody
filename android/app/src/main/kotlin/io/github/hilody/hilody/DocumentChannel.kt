@@ -221,7 +221,8 @@ object DocumentChannel {
         fun fail(code: String, e: Throwable) {
             main.post {
                 main.removeCallbacks(deadline)
-                answer { error(code, e.message, null) }
+                // The class of the cause, for the log: never a path or a uri.
+                answer { error(code, e.message, e.cause?.javaClass?.simpleName) }
             }
         }
         try {
@@ -234,6 +235,8 @@ object DocumentChannel {
                     }
                 } catch (e: TooLarge) {
                     fail("too_large", e)
+                } catch (e: NotOpened) {
+                    fail("not_opened", e)
                 } catch (e: FileNotFoundException) {
                     fail("not_found", e)
                 } catch (e: SecurityException) {
@@ -250,11 +253,22 @@ object DocumentChannel {
         if (deadlineMs != null) main.postDelayed(deadline, deadlineMs)
     }
 
-    /** {uri, name, displayName, authority, documentId} of a picked document. */
+    /**
+     * {uri, name, displayName, authority, documentId, hadContent} of a picked
+     * document. `hadContent` is false only for a document that says it is empty:
+     * the create dialog also answers an existing one the user chose to overwrite.
+     */
     private fun describe(context: Context, uri: Uri, signal: CancellationSignal): Map<String, Any?> {
         var name: String? = null
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null, signal)?.use {
-            if (it.moveToFirst()) name = it.getString(0)
+        var size: Long? = null
+        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        context.contentResolver.query(uri, columns, null, null, null, signal)?.use {
+            if (it.moveToFirst()) {
+                val nameAt = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (nameAt >= 0) name = it.getString(nameAt)
+                val sizeAt = it.getColumnIndex(OpenableColumns.SIZE)
+                if (sizeAt >= 0 && !it.isNull(sizeAt)) size = it.getLong(sizeAt)
+            }
         }
         val documentId = try {
             if (DocumentsContract.isDocumentUri(context, uri)) DocumentsContract.getDocumentId(uri) else null
@@ -267,6 +281,7 @@ object DocumentChannel {
             "displayName" to name,
             "authority" to uri.authority,
             "documentId" to documentId,
+            "hadContent" to (size != 0L),
         )
     }
 
@@ -301,8 +316,9 @@ object DocumentChannel {
         val stream = try {
             context.contentResolver.openOutputStream(uri, "wt")
         } catch (e: Exception) {
-            // Some providers refuse "wt"; the document was just created and is
-            // empty, so plain "w" is equivalent.
+            // Some providers refuse "wt". Plain "w" is equivalent on an empty
+            // document; on an existing one the read back of `writeFile` catches
+            // an old tail.
             if (e is IllegalArgumentException || e is FileNotFoundException ||
                 e is UnsupportedOperationException
             ) {
@@ -316,8 +332,8 @@ object DocumentChannel {
 
     /** Copies [source] to [uri], then reads [uri] again and compares SHA-256. */
     private fun writeVerified(context: Context, uri: Uri, source: File) {
-        val written = source.inputStream().use { input ->
-            openForWrite(context, uri).use { output -> digestOf(input, output) }
+        val written = beforeTarget { source.inputStream() }.use { input ->
+            beforeTarget { openForWrite(context, uri) }.use { output -> digestOf(input, output) }
         }
         val stored = context.contentResolver.openInputStream(uri)
             ?: throw FileNotFoundException("no input stream")
@@ -344,6 +360,15 @@ object DocumentChannel {
     }
 
     private class TooLarge : Exception("document is larger than the limit")
+
+    /** A failure before the target was touched. */
+    private class NotOpened(cause: Exception) : Exception(cause.message, cause)
+
+    private fun <T> beforeTarget(open: () -> T): T = try {
+        open()
+    } catch (e: Exception) {
+        throw NotOpened(e)
+    }
 
     /** At most [max] bytes; one byte more is [TooLarge], so nothing bigger crosses the channel. */
     private fun readBounded(context: Context, uri: Uri, max: Long, signal: CancellationSignal): ByteArray {

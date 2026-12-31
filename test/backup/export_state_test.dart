@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/backup/data/backup_counts.dart';
@@ -11,6 +12,7 @@ import 'package:hilody/src/backup/state/backup_export_provider.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/data/document_picker_android.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
@@ -29,17 +31,19 @@ void main() {
   late FakeDocumentPicker picker;
   late ProviderContainer container;
 
+  ProviderContainer containerWith(DocumentPicker picker) => ProviderContainer(
+    overrides: [
+      appDatabaseProvider.overrideWithValue(db),
+      appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
+      documentPickerProvider.overrideWithValue(picker),
+    ],
+  );
+
   setUp(() {
     db = openTestDb();
     root = Directory.systemTemp.createTempSync('backup_state');
     picker = FakeDocumentPicker.inMemory()..onCreate = (_, _) async => _target;
-    container = ProviderContainer(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(db),
-        appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
-        documentPickerProvider.overrideWithValue(picker),
-      ],
-    );
+    container = containerWith(picker);
   });
   tearDown(() async {
     container.dispose();
@@ -123,6 +127,93 @@ void main() {
     expect(copies, 0);
     expect(picker.discarded, [_target]);
     expect(folder().existsSync(), isFalse);
+  });
+
+  // The real Android picker over a mocked channel: what reaches the native side
+  // is what can change the user's file.
+  group('on Android', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('hilody/documents');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late List<String> calls;
+
+    tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    void android({
+      required bool hadContent,
+      String? writeError,
+      Future<void> Function()? whilePicking,
+    }) {
+      calls = [];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        if (call.method == 'create') {
+          await whilePicking?.call();
+          return {
+            'uri': 'content://x/1',
+            'displayName': 'old.zip',
+            'hadContent': hadContent,
+          };
+        }
+        if (call.method == 'writeFile' && writeError != null) {
+          throw PlatformException(code: writeError);
+        }
+        return true;
+      });
+      container.dispose();
+      container = containerWith(AndroidDocumentPicker(channel: channel));
+    }
+
+    test('an old file is untouched by a cancel', () async {
+      android(hadContent: true);
+      container.listen(backupExportProvider, (_, next) {
+        if (next is BackupExportRunning && next.cancellable) {
+          notifier().cancel();
+        }
+      });
+      await start();
+      expect(state(), isA<BackupExportIdle>());
+      expect(calls, ['create']);
+    });
+
+    test('an old file is untouched by an early failure', () async {
+      android(
+        hadContent: true,
+        whilePicking: () => db.customStatement('DROP TABLE play_log'),
+      );
+      await start();
+      expect((state() as BackupExportFailed).error, BackupExportError.write);
+      expect(calls, ['create']);
+    });
+
+    test(
+      'an old file that could not be opened is not called damaged',
+      () async {
+        android(hadContent: true, writeError: 'not_opened');
+        await start();
+        expect((state() as BackupExportFailed).error, BackupExportError.write);
+        expect(calls, ['create', 'writeFile']);
+      },
+    );
+
+    for (final code in ['io', 'no_space']) {
+      test('an old file half written ($code) stays and is named', () async {
+        android(hadContent: true, writeError: code);
+        await start();
+        final failed = state() as BackupExportFailed;
+        expect(failed.error, BackupExportError.broken);
+        expect(failed.file, 'old.zip');
+        expect(calls, ['create', 'writeFile']);
+      });
+    }
+
+    test('a new document half written is deleted', () async {
+      android(hadContent: false, writeError: 'io');
+      await start();
+      expect((state() as BackupExportFailed).error, BackupExportError.write);
+      expect(calls, ['create', 'writeFile', 'discard']);
+    });
   });
 
   test('a cancel once the copy began changes nothing', () async {

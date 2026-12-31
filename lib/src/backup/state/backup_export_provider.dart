@@ -51,7 +51,8 @@ enum BackupExportError {
   write,
   noSpace,
 
-  /// The chosen document could not be written and could not be deleted.
+  /// The chosen document is damaged and is still there: it could not be
+  /// deleted, or it was the user's before this export.
   broken,
   tooLarge,
 }
@@ -111,6 +112,8 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     );
     SaveTarget? target;
     BackupExportState end = const BackupExportIdle();
+    // True once the bytes of the target may have changed.
+    var writing = false;
     try {
       final date = clock.now().toIso8601String().substring(0, 10);
       final name = 'hilody-backup-$date.zip';
@@ -145,14 +148,18 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
         final saved = await export(name, await temporary.readAsBytes());
         if (saved != null) end = BackupExportSaved(saved, bytes);
       } else {
-        end = switch (await picker.writeFile(target!, temporary)) {
-          Ok() => BackupExportSaved(target.name, bytes),
-          Err(:final error) => BackupExportFailed(
-            error == DocumentError.noSpace
-                ? BackupExportError.noSpace
-                : BackupExportError.write,
-          ),
-        };
+        writing = true;
+        switch (await picker.writeFile(target!, temporary)) {
+          case Ok():
+            end = BackupExportSaved(target.name, bytes);
+          case Err(:final error):
+            if (error == DocumentError.notOpened) writing = false;
+            end = BackupExportFailed(
+              error == DocumentError.noSpace
+                  ? BackupExportError.noSpace
+                  : BackupExportError.write,
+            );
+        }
       }
     } on BackupCancelled {
       // Back to the form.
@@ -181,7 +188,8 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     } finally {
       await _delete(folder);
       if (target != null && end is! BackupExportSaved) {
-        if (!await _discard(picker, target)) {
+        final damaged = writing && target.hadContent;
+        if (!await _discard(picker, target) || damaged) {
           end = BackupExportFailed(BackupExportError.broken, file: target.name);
         }
       }

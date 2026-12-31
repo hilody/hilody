@@ -66,13 +66,14 @@ final class ExportCopy extends DocumentDestination {
   final String suggestedName;
 }
 
-/// A place the user chose to create a document at.
+/// A place the user chose to save a document at.
 final class SaveTarget extends DocumentDestination {
   const SaveTarget({
     required this.name,
     required this.handle,
     this.localPath,
     this.exists = false,
+    this.hadContent = false,
   });
 
   /// Final display name (the provider may have renamed it on a collision).
@@ -80,9 +81,14 @@ final class SaveTarget extends DocumentDestination {
   final String? localPath;
   final String handle;
 
-  /// True when a file is already there (Linux only; Android always creates
-  /// a new document).
+  /// True when a file is already there and the app has to ask before it is
+  /// replaced (Linux only; the Android dialog asks by itself).
   final bool exists;
+
+  /// Android only: the dialog answered a document that already held something,
+  /// or whose size is unknown (the user chose to overwrite it). [DocumentPicker.
+  /// discard] never deletes such a document.
+  final bool hadContent;
 }
 
 enum DocumentError {
@@ -100,6 +106,9 @@ enum DocumentError {
 
   /// Writing failed because the storage is full.
   noSpace,
+
+  /// [DocumentPicker.writeFile] failed before it touched the target.
+  notOpened,
 
   /// No picker on this platform.
   unsupported,
@@ -147,7 +156,9 @@ abstract interface class DocumentPicker {
   /// With [filter], Linux appends `.<first extension>` unless the typed name
   /// already ends in one of its extensions, then reports `exists`, `name` and
   /// `handle` of that final path. On Android the MIME type comes from the
-  /// extension of [suggestedName] and the provider picks the final name.
+  /// extension of [suggestedName] and the provider picks the final name. The
+  /// dialog can also answer a document that was already there
+  /// ([SaveTarget.hadContent]).
   Future<SaveTarget?> createDocument({
     required String suggestedName,
     DocumentFilter? filter,
@@ -166,12 +177,16 @@ abstract interface class DocumentPicker {
   /// compares the two, so `Ok` means the target holds the same bytes.
   ///
   /// After an error the caller [discard]s the target: on Android it may hold
-  /// half a file. Linux never shows one under the target's name. iOS has no
-  /// such write ([exportDocument] takes the whole file).
+  /// half a file, unless the error is [DocumentError.notOpened]. A target with
+  /// [SaveTarget.hadContent] has lost its old content then and stays, so the
+  /// caller says that it is damaged. Linux never shows half a file under the
+  /// target's name. iOS has no such write ([exportDocument] takes the whole
+  /// file).
   Future<Result<void, DocumentError>> writeFile(SaveTarget target, File source);
 
-  /// Gives up a created target: Android deletes the document, Linux does
-  /// nothing (nothing exists until a write ends well). False when the document
-  /// is still there and could not be deleted.
+  /// Gives up a target: Android deletes the document the dialog made, Linux
+  /// does nothing (nothing exists until a write ends well). A document with
+  /// [SaveTarget.hadContent] is never deleted. False when a document the dialog
+  /// made is still there and could not be deleted.
   Future<bool> discard(SaveTarget target);
 }

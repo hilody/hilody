@@ -132,6 +132,8 @@ class AndroidDocumentPicker implements DocumentPicker {
       name: _stringOrNull(map['displayName']) ?? suggestedName,
       handle: uri,
       localPath: await _pathOf(map),
+      // No answer counts as content: better an empty file left than one lost.
+      hadContent: map['hadContent'] != false,
     );
   }
 
@@ -166,9 +168,11 @@ class AndroidDocumentPicker implements DocumentPicker {
       });
       return const Ok(null);
     } on PlatformException catch (e) {
-      return Err(
-        e.code == 'no_space' ? DocumentError.noSpace : DocumentError.unwritable,
-      );
+      return Err(switch (e.code) {
+        'no_space' => DocumentError.noSpace,
+        'not_opened' => DocumentError.notOpened,
+        _ => DocumentError.unwritable,
+      });
     } on MissingPluginException {
       return const Err(DocumentError.unsupported);
     }
@@ -176,6 +180,8 @@ class AndroidDocumentPicker implements DocumentPicker {
 
   @override
   Future<bool> discard(SaveTarget target) async {
+    // It was the user's before the dialog: not ours to delete.
+    if (target.hadContent) return true;
     try {
       return await _channel.invokeMethod<bool>('discard', {
             'uri': target.handle,
