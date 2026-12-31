@@ -198,6 +198,19 @@ void main() {
     expect(await play(rig, stored: _long), body);
   });
 
+  test('a half copy with a rubbish start opens from upstream', () async {
+    final rig = await start(size: _long);
+    await play(rig, range: 'bytes=0-${_heard - 1}', stored: _heard);
+    final data = File(files().singleWhere((f) => f.endsWith('.data')));
+    // The bytes compared before the gap stay good.
+    data.openSync(mode: FileMode.append)
+      ..setPositionSync(0)
+      ..writeFromSync(Uint8List(4096))
+      ..closeSync();
+
+    expect(await play(rig, stored: _long), rig.w.fixture.body);
+  });
+
   test('a link that expires mid song still stores the right bytes', () async {
     final rig = await start(size: _long);
     rig.w.scriptStream(url: '$streamUrl?sig=1');
