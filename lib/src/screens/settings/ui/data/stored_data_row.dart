@@ -102,7 +102,9 @@ class _StoredDataRowState extends State<StoredDataRow> {
     if (widget.data != oldWidget.data) {
       _size = _measure();
       _cleared = _failed = _busy = false;
-    } else if (widget.revision != oldWidget.revision) {
+    } else if (widget.revision != oldWidget.revision ||
+        (oldWidget.locked && !widget.locked)) {
+      // What held the lock may have written more.
       _size = _measure();
     }
   }

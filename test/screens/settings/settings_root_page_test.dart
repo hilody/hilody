@@ -2,18 +2,20 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show AsyncData, AsyncError, AsyncLoading;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/plugins/state/alerts_provider.dart';
-import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
-import 'package:hilody/src/plugins/state/updates_provider.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
+import 'package:hilody/src/library/state/cover_storage_providers.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
 import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
-import 'package:hilody/src/playback/state/waveform_providers.dart';
-import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 import 'package:hilody/src/platform/domain/media_permissions.dart';
 import 'package:hilody/src/platform/state/settings_save_status_provider.dart';
+import 'package:hilody/src/playback/state/waveform_providers.dart';
+import 'package:hilody/src/plugins/state/alerts_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/plugins/state/updates_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/state/app_edition.dart';
 import 'package:material_ui/material_ui.dart' show Theme;
@@ -88,8 +90,11 @@ void main() {
           readingCacheProvider,
           pluginLogStorageProvider,
           databaseUsageProvider,
+          extractedCoverStorageProvider,
         ])
           provider.overrideWithValue(_NoData()),
+        scanStatusProvider.overrideWith((ref) => const Stream.empty()),
+        coverExtractingProvider.overrideWithValue(false),
       ],
     );
     await tester.tap(find.text('Data and storage'));

@@ -6,7 +6,10 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../foundation/domain/stored_data.dart';
 import '../../../../foundation/format/size_text.dart';
 import '../../../../library/domain/library_tabs.dart';
+import '../../../../library/domain/scan_status.dart';
+import '../../../../library/state/cover_storage_providers.dart';
 import '../../../../library/state/library_tabs_providers.dart';
+import '../../../../library/state/scan_providers.dart';
 import '../../../../lyrics/state/lyrics_storage_providers.dart';
 import '../../../../lyrics/state/reading/lyrics_reading_provider.dart';
 import '../../../../playback/state/waveform_providers.dart';
@@ -43,8 +46,12 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     required String confirmTitle,
     required String confirmMessage,
     List<StoredData> alsoChanges = const [],
+    bool locked = false,
+    bool destructive = false,
   }) => StoredDataRow(
     data: data,
+    locked: locked,
+    destructive: destructive,
     leading: icon,
     title: title,
     description: description,
@@ -101,6 +108,11 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final covers = ref.watch(extractedCoverStorageProvider);
+    // Both watched, so neither is first listened to halfway.
+    final status = ref.watch(scanStatusProvider).value;
+    final scanning =
+        ref.watch(coverExtractingProvider) || status is ScanRunning;
     final waveforms = ref.watch(waveformStorageProvider);
     final lyrics = ref.watch(onlineLyricsStorageProvider);
     final translations = ref.watch(translationStorageProvider);
@@ -122,6 +134,18 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
           hint: l.settingsDataCacheHint,
           hintTooltip: l.settingsSectionHintTooltip(l.settingsDataCacheSection),
           children: [
+            _cache(
+              covers,
+              icon: KIcons.image,
+              title: l.settingsDataCovers,
+              description: scanning
+                  ? l.settingsDataCoversScanning
+                  : l.settingsDataCoversDesc,
+              locked: scanning,
+              clearLabel: l.settingsDataCoversClear,
+              confirmTitle: l.settingsDataCoversTitle,
+              confirmMessage: l.settingsDataCoversMessage,
+            ),
             _cache(
               waveforms,
               icon: KIcons.seekBar,
@@ -202,7 +226,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
                   l,
                   database: database,
                   inDatabase: inDatabase,
-                  files: [waveforms, logs],
+                  files: [covers, waveforms, logs],
                 ),
               ),
             ),

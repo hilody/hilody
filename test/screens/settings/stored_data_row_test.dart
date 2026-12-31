@@ -146,6 +146,17 @@ void main() {
     expect(tester.widget<KIconButton>(_trash).onPressed, isNull);
   });
 
+  testWidgets('the size is measured again when the lock ends', (tester) async {
+    final data = _Data();
+    final locked = ValueNotifier(true);
+    await _open(tester, data, locked: locked);
+    expect(find.text('2 KB · Recreated on demand'), findsOneWidget);
+    data.calls = 1; // what held the lock changed the size
+    locked.value = false;
+    await tester.pumpAndSettle();
+    expect(find.text('0 KB · Recreated on demand'), findsOneWidget);
+  });
+
   testWidgets('a destructive row confirms with the destructive button', (
     tester,
   ) async {

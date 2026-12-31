@@ -4,7 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
 import 'package:hilody/src/library/domain/library_tabs.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/library/state/cover_storage_providers.dart';
 import 'package:hilody/src/library/state/library_tabs_providers.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
 import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
@@ -45,6 +48,9 @@ class _Data implements StoredData {
 }
 
 class _All {
+  final covers = _Data('c', bytes: 0);
+  final scan = StreamController<ScanStatus>.broadcast();
+  bool extracting = false;
   final waveforms = _Data('w');
   final lyrics = _Data('l');
   final translations = _Data('t');
@@ -76,6 +82,9 @@ Future<void> _open(
   overrides: [
     if (offlineTab)
       visibleLibraryTabsProvider.overrideWithValue([LibraryTab.offline]),
+    extractedCoverStorageProvider.overrideWithValue(all.covers),
+    scanStatusProvider.overrideWith((ref) => all.scan.stream),
+    coverExtractingProvider.overrideWith((ref) => all.extracting),
     waveformStorageProvider.overrideWithValue(all.waveforms),
     onlineLyricsStorageProvider.overrideWithValue(all.lyrics),
     translationStorageProvider.overrideWithValue(all.translations),
@@ -102,12 +111,12 @@ void main() {
       expect(find.text(name), findsOneWidget, reason: name);
     }
     expect(find.text('8 KB'), findsOneWidget);
-    // Five caches can be cleared; the library cannot.
+    // Six caches can be cleared; the library cannot.
     expect(
       find.byWidgetPredicate(
         (w) => w is KIconButton && w.icon == KIcons.delete,
       ),
-      findsNWidgets(5),
+      findsNWidgets(6),
     );
     expect(find.text('3 KB · Not cleared here'), findsOneWidget);
   });
@@ -171,6 +180,41 @@ void main() {
       await tester.pumpAndSettle();
       expect(all.measured, expected, reason: trash);
     }
+  });
+
+  testWidgets('a scan that starts under the question keeps the covers', (
+    tester,
+  ) async {
+    final all = _All()..covers.bytes = 2048;
+    await _open(tester, all);
+    expect(find.text('10 KB'), findsOneWidget);
+    await tester.tap(_trash('Clear covers from your music'));
+    await tester.pumpAndSettle();
+    all.scan.add(const ScanRunning(phase: ScanPhase.covers, done: 0, total: 1));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(all.covers.bytes, 2048);
+    expect(
+      find.text('2 KB · Scanning: can be cleared when the scan ends'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('covers being made again keep the trash off', (tester) async {
+    await _open(
+      tester,
+      _All()
+        ..covers.bytes = 2048
+        ..extracting = true,
+    );
+    expect(
+      tester
+          .widget<KIconButton>(_trash('Clear covers from your music'))
+          .onPressed,
+      isNull,
+    );
   });
 
   testWidgets('the library is never negative', (tester) async {

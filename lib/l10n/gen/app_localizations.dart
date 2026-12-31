@@ -10506,6 +10506,42 @@ abstract class AppLocalizations {
   /// **'Earlier plugin runs will no longer be in the log.'**
   String get settingsDataLogsMessage;
 
+  /// No description provided for @settingsDataCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers from your music'**
+  String get settingsDataCovers;
+
+  /// No description provided for @settingsDataCoversDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Made again by a scan'**
+  String get settingsDataCoversDesc;
+
+  /// No description provided for @settingsDataCoversScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning: can be cleared when the scan ends'**
+  String get settingsDataCoversScanning;
+
+  /// No description provided for @settingsDataCoversClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear covers from your music'**
+  String get settingsDataCoversClear;
+
+  /// No description provided for @settingsDataCoversTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear covers from your music?'**
+  String get settingsDataCoversTitle;
+
+  /// No description provided for @settingsDataCoversMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody scans again right away to make them. Covers show up more slowly for a while.'**
+  String get settingsDataCoversMessage;
+
   /// No description provided for @settingsDataYoursSection.
   ///
   /// In en, this message translates to:

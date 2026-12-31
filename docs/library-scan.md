@@ -241,6 +241,12 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   unreadable sidecar/dir is transient `CoverError::Retry` (version kept). Cover
   pass writes `cover_colors`; `_fillColors` backfills in 200-key batches
   (**track keys only**). `coverMissesProvider` debounces 2 s (`CoverMissQueue`).
+- **Clearing the song cover cache (`extracted_cover_storage.dart`, storage
+  page):** deletes only files named like covers, never through a link, and drops
+  `.layout-v1` before the first file and again after the last, so an app closed
+  halfway or a scan that ran meanwhile still ends in a full re-extract. The page
+  keeps the trash off while a scan runs or `extractingCovers` is true, then
+  clears the decoded images and calls `rescan()`.
 - **Custom covers (`custom_cover_store.dart`):** `<dataDir>/custom_covers/covers/`
   (never cache; excluded from Android cloud backup, kept in device transfer —
   [ARCHITECTURE.md](../ARCHITECTURE.md)). `CustomCoverStore` serialises

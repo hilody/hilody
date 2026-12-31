@@ -91,6 +91,16 @@ void main() {
     expect(events, ['prepare', 'scan', 'prepare', 'scan']);
   });
 
+  test('re-extracting lost covers is announced while it runs', () async {
+    missGate = Completer<void>();
+    misses.add('ab/${'0' * 32}');
+    await timers.advance(const Duration(seconds: 2));
+    expect(controller.extractingCovers.value, isTrue);
+    missGate!.complete();
+    await timers.settle();
+    expect(controller.extractingCovers.value, isFalse);
+  });
+
   test('creating the controller starts no timer and no scan', () async {
     await timers.settle();
     expect(timers.created, 0);

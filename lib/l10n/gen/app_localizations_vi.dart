@@ -7182,6 +7182,26 @@ class AppLocalizationsVi extends AppLocalizations {
       'Lần chạy trước của plugin sẽ không còn trong nhật ký.';
 
   @override
+  String get settingsDataCovers => 'Ảnh bìa trích từ nhạc';
+
+  @override
+  String get settingsDataCoversDesc => 'Tạo lại khi quét';
+
+  @override
+  String get settingsDataCoversScanning =>
+      'Đang quét, chờ quét xong mới xoá được';
+
+  @override
+  String get settingsDataCoversClear => 'Xoá ảnh bìa trích từ nhạc';
+
+  @override
+  String get settingsDataCoversTitle => 'Xoá ảnh bìa trích từ nhạc?';
+
+  @override
+  String get settingsDataCoversMessage =>
+      'Hilody quét lại ngay để tạo lại. Bìa hiện chậm hơn một lúc.';
+
+  @override
   String get settingsDataYoursSection => 'Dữ liệu của bạn';
 
   @override

@@ -7969,6 +7969,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Earlier plugin runs will no longer be in the log.';
 
   @override
+  String get settingsDataCovers => 'Covers from your music';
+
+  @override
+  String get settingsDataCoversDesc => 'Made again by a scan';
+
+  @override
+  String get settingsDataCoversScanning =>
+      'Scanning: can be cleared when the scan ends';
+
+  @override
+  String get settingsDataCoversClear => 'Clear covers from your music';
+
+  @override
+  String get settingsDataCoversTitle => 'Clear covers from your music?';
+
+  @override
+  String get settingsDataCoversMessage =>
+      'Hilody scans again right away to make them. Covers show up more slowly for a while.';
+
+  @override
   String get settingsDataYoursSection => 'Your data';
 
   @override
