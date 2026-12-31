@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/variables/mention.dart';
 import '../../domain/variables/template_analysis.dart';
 import '../../domain/variables/variable_catalog.dart';
 
@@ -8,10 +9,11 @@ import '../../domain/variables/variable_catalog.dart';
 bool isComposing(TextEditingValue value) =>
     value.composing.isValid && !value.composing.isCollapsed;
 
-/// The text field's controller: it paints the `{{variables}}` of the text.
+/// The text field's controller: it paints the `@mentions` and `{{variables}}`
+/// of the text.
 ///
 /// A variable of a group that is off, or one the last send could not fill
-/// ([missing]), is painted as a warning. The range an input method is
+/// ([missing]), is painted as a warning, and so is a [warned] mention. The range an input method is
 /// composing keeps its underline inside a painted variable, as the default
 /// rendering draws it.
 class ComposerTextController extends TextEditingController {
@@ -23,6 +25,16 @@ class ComposerTextController extends TextEditingController {
   /// Names of variables the last send refused for lack of data; set by the
   /// field. Shown as warnings until the text changes.
   Set<String> missing = const {};
+
+  /// Every name a mention may use; set by the field. Asked at each use: the
+  /// controller's listeners run before the field is built again.
+  Iterable<String> Function() knownNames = () => const [];
+
+  /// Mentions that cannot be sent; set by the field.
+  Set<String> warned = const {};
+
+  /// The mentions of [text].
+  List<MentionSpan> tokensIn(String text) => findMentions(text, knownNames());
 
   /// Length of the leading "/word" while the skill list is open, else 0.
   /// Painted like a variable when a draft follows; alone it needs no marking.
@@ -54,6 +66,16 @@ class ComposerTextController extends TextEditingController {
             end: slashEnd,
             name: '',
             kind: TemplateSpanKind.ok,
+          ),
+        // Before the variables: a name may hold one brace.
+        for (final token in tokensIn(text))
+          TemplateSpan(
+            start: token.start,
+            end: token.end,
+            name: '',
+            kind: warned.contains(token.name)
+                ? TemplateSpanKind.groupOff
+                : TemplateSpanKind.ok,
           ),
         ...analyzeTemplate(text, groupEnabled).spans,
       ],

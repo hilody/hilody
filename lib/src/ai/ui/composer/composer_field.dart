@@ -9,6 +9,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/skills/ai_skill.dart';
 import '../../domain/variables/variable_catalog.dart';
 import '../../state/ai_skill_providers.dart';
+import '../../state/chat_attachments.dart';
 import '../../state/chat_session.dart';
 import '../../state/chat_view/composer_inputs.dart';
 import '../../state/chat_view/composer_skill.dart';
@@ -18,6 +19,7 @@ import 'caret_handle.dart';
 import 'composer_text_controller.dart';
 import 'skill_slash.dart';
 import 'variable_list.dart';
+import 'whole_mention_delete.dart';
 
 /// The message field: painted `{{variables}}`, the `{{` list, the "/" list of
 /// skills and the keys.
@@ -103,6 +105,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   @override
   void initState() {
     super.initState();
+    _bindNames();
     widget.controller.addListener(_onChanged);
     widget.focusNode.addListener(_onFocus);
   }
@@ -116,8 +119,13 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     }
     if (old.controller == widget.controller) return;
     old.controller.removeListener(_onChanged);
+    _bindNames();
     widget.controller.addListener(_onChanged);
   }
+
+  void _bindNames() =>
+      widget.controller.knownNames = () =>
+          ref.read(chatAttachmentsProvider).names;
 
   @override
   void dispose() {
@@ -380,6 +388,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
           onTapOutside: mobile ? _onTapOutside : null,
           onTapUpOutside: mobile ? _onTapUpOutside : null,
           readOnly: !widget.editable,
+          inputFormatters: [WholeMentionDelete(widget.controller.tokensIn)],
           minLines: 1,
           maxLines: 6,
           keyboardType: TextInputType.multiline,
