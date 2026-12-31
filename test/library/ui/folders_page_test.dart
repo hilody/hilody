@@ -430,7 +430,7 @@ void main() {
     await _single(tester);
     final tile = find.byType(FolderTile).first;
     expect(
-      find.descendant(of: tile, matching: find.byIcon(KIcons.moreVert)),
+      find.descendant(of: tile, matching: byIconButton('More options')),
       findsOneWidget,
     );
     expect(
@@ -448,7 +448,7 @@ void main() {
       find
           .descendant(
             of: find.byType(FolderTile).at(i),
-            matching: find.byIcon(KIcons.moreVert),
+            matching: byIconButton('More options'),
           )
           .first,
     );

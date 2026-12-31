@@ -249,7 +249,11 @@ void main() {
       _albumKey,
       const MenuOrigin.list(),
     );
-    expect(_keep(album), hasLength(1));
+    expect(_keep(album), isEmpty);
+    expect(
+      rowIds(album.advanced).where((id) => id == MenuItemId.keepOffline),
+      hasLength(1),
+    );
     expect(port.targets.last.kind, 'album');
     expect(port.targets.last.key, _albumKey.encode());
     expect(port.targets.last.title, 'Divide');
