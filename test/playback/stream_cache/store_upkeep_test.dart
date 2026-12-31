@@ -300,6 +300,29 @@ void main() {
     expect(kept(store, ['b']), {'b'});
   });
 
+  test('a claim waits for a folder whose mark is being written', () async {
+    final pauses = Pauses();
+    final store = await open(pauses: pauses);
+    Future<bool> claim() => store.claimGroup(StreamRoute.cloud, 'source', 'me');
+    await claim();
+    await store.clear();
+
+    final gate = pauses.hold('mark');
+    final created = store.create(key('a'), info());
+    await gate.reached;
+    final claimed = claim();
+    // Real file work, so a claim that does not wait gets to look.
+    for (var i = 0; i < 50; i++) {
+      await dir.stat();
+      await pumpEventQueue();
+    }
+    gate.release();
+
+    expect(await claimed, isTrue);
+    expect(await created, isNotNull);
+    expect(store.lookup(key('a')), isNotNull);
+  });
+
   test('claims of one group run one after the other', () async {
     final pauses = Pauses();
     final store = await open(pauses: pauses);

@@ -315,6 +315,7 @@ class StreamStore {
     await dir.create();
     final owner = _owners[group];
     if (owner == null) return;
+    await _at('mark');
     final mark = File(p.join(dir.path, '.group'));
     if (!await mark.exists()) await mark.writeAsString(owner, flush: true);
   });
