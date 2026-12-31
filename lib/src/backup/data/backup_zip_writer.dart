@@ -8,6 +8,7 @@ import 'package:archive/archive_io.dart';
 import 'package:logging/logging.dart';
 
 import '../../foundation/disk_full.dart';
+import '../../foundation/undo_break.dart';
 import '../domain/backup_format.dart';
 
 final _log = Logger('backup.writer');
@@ -29,7 +30,7 @@ class BackupZipWriter {
     try {
       await Isolate.spawn(
         _work,
-        (port.sendPort, target.path, limits),
+        (port.sendPort, target.path, limits, undoBreak),
         onExit: port.sendPort,
         onError: port.sendPort,
       );
@@ -105,8 +106,9 @@ class BackupZipWriter {
   }
 }
 
-Future<void> _work((SendPort, String, BackupLimits) start) async {
-  final (replies, path, limits) = start;
+Future<void> _work((SendPort, String, BackupLimits, int) start) async {
+  final (replies, path, limits, broken) = start;
+  undoBreak = broken;
   final inbox = ReceivePort();
   _Zip? zip;
   try {
@@ -211,17 +213,23 @@ class _Zip {
   /// One image is in memory at a time, and none is larger than an entry may be.
   bool addImage(String name, String path) {
     // Two items may share a picture.
-    if (_images.contains(name)) return true;
+    if (undoBreak != 16 && _images.contains(name)) return true;
     final Uint8List bytes;
     try {
       final file = File(path);
       final length = file.lengthSync();
-      if (length == 0 || length > _limits.entryBytes) return false;
+      if (length == 0 || undoBreak != 13 && length > _limits.entryBytes) {
+        return false;
+      }
       bytes = file.readAsBytesSync();
     } on FileSystemException {
       return false;
     }
-    _entry(ArchiveFile.noCompress(name, bytes.length, bytes));
+    _entry(
+      undoBreak == 15
+          ? ArchiveFile.bytes(name, bytes)
+          : ArchiveFile.noCompress(name, bytes.length, bytes),
+    );
     _images.add(name);
     return true;
   }

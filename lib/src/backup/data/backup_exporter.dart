@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import '../../database/app_database.dart';
+import '../../foundation/undo_break.dart';
 import '../../media/domain/cover_files.dart';
 import '../domain/backup_format.dart';
 import 'backup_reader.dart';
@@ -54,11 +55,15 @@ Future<BackupResult> exportBackup(
       checkCancelled();
       final key = line['cover_key']! as String;
       // A key that is not one could name any file.
-      if (isCoverKey(key) &&
-          await writer.addImage(
-            backupCoverName(key),
-            '${customCovers!.path}/${coverRelativePath(key, CoverSize.full)}',
-          )) {
+      if ((undoBreak == 14 || isCoverKey(key)) &&
+              await writer.addImage(
+                backupCoverName(key),
+                undoBreak == 14
+                    ? '${customCovers!.path}/covers/full/$key.jpg'
+                    : '${customCovers!.path}/'
+                          '${coverRelativePath(key, CoverSize.full)}',
+              ) ||
+          undoBreak == 12 && isCoverKey(key)) {
         kept.add(line);
       } else {
         noImage++;
@@ -79,21 +84,24 @@ Future<BackupResult> exportBackup(
     }
     checkCancelled();
     final random = Random.secure();
-    return await writer.finish(leftOut: reader.dropped + noImage, {
-      'format': backupFormatName,
-      'formatVersion': backupFormatVersion,
-      'appVersion': appVersion,
-      'createdAt': (now ?? DateTime.now()).millisecondsSinceEpoch,
-      'choices': [
-        for (final c in BackupChoice.values)
-          if (choices.contains(c)) c.name,
-      ],
-      'parts': [for (final part in parts) part.folder],
-      // A locked file shows the checksum of its content; this makes it useless.
-      'random': base64Encode([
-        for (var i = 0; i < 32; i++) random.nextInt(256),
-      ]),
-    });
+    return await writer.finish(
+      leftOut: (undoBreak == 17 ? 0 : reader.dropped) + noImage,
+      {
+        'format': backupFormatName,
+        'formatVersion': backupFormatVersion,
+        'appVersion': appVersion,
+        'createdAt': (now ?? DateTime.now()).millisecondsSinceEpoch,
+        'choices': [
+          for (final c in BackupChoice.values)
+            if (choices.contains(c)) c.name,
+        ],
+        'parts': [for (final part in parts) part.folder],
+        // A locked file shows the checksum of its content; this makes it useless.
+        'random': base64Encode([
+          for (var i = 0; i < 32; i++) random.nextInt(256),
+        ]),
+      },
+    );
   } on Object {
     await writer.abort();
     rethrow;

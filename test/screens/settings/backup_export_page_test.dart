@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/state/backup_export_provider.dart';
@@ -84,6 +85,18 @@ FilledButton _button(WidgetTester tester) =>
     tester.widget(find.byType(FilledButton));
 
 void main() {
+  // The whole file once per break, so that no break hides another: group
+  // `break 0` is the control and must stay green.
+  for (final number in [0, 19, 20]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   final en = lookupAppLocalizations(const Locale('en'));
 
   testWidgets('the form shows every box, all picked', (tester) async {

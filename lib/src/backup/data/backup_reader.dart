@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Variable;
 
 import '../../database/app_database.dart';
+import '../../foundation/undo_break.dart';
 import '../../database/tables/library_cover_tables.dart' show CustomCoverKinds;
 import '../../database/tables/library_track_edits_tables.dart'
     show TrackEditSourceKind;
@@ -114,7 +115,22 @@ class BackupReader {
   int dropped = 0;
 
   Stream<List<BackupLine>> read(BackupPart part) async* {
-    final query = _queries[part]!;
+    var query = _queries[part]!;
+    final without = switch ((undoBreak, part)) {
+      (1, BackupPart.trackUser) => ' OR t.excluded_at IS NOT NULL',
+      (2, BackupPart.trackUser) => ' OR t.rating_updated_at IS NOT NULL',
+      _ => null,
+    };
+    if (without != null) {
+      query = (
+        table: query.table,
+        where: query.where!.replaceFirst(without, ''),
+      );
+    }
+    if ((undoBreak == 8 && part == BackupPart.excludedFolders) ||
+        (undoBreak == 9 && part == BackupPart.customCovers)) {
+      query = (table: query.table, where: null);
+    }
     final select = _select(part, query.table);
     if (part == BackupPart.tracks || part == BackupPart.sources) {
       final ids = [...?_named[query.table]]..sort();
@@ -191,14 +207,18 @@ class BackupReader {
     }
     if (part == BackupPart.libraryTracks || part == BackupPart.trackUser) {
       // The part is a list of songs: each row names itself.
-      fields
-        ..add('t.uid AS "track"')
-        ..add('t.id AS "_track_id"');
+      fields.add('t.uid AS "track"');
+      if (undoBreak != 3 || part != BackupPart.trackUser) {
+        fields.add('t.id AS "_track_id"');
+      }
     }
     if (part == BackupPart.trackEdits) {
       // Keyed by the uid of the song, not its number.
-      fields.add('s.id AS "_track_id"');
-      joins.write(' CROSS JOIN tracks AS s ON s.uid = t.track_uid');
+      if (undoBreak != 5) fields.add('s.id AS "_track_id"');
+      joins.write(
+        ' ${undoBreak == 6 ? 'LEFT' : 'CROSS'} JOIN tracks AS s '
+        'ON s.uid = t.track_uid',
+      );
     }
     return 'SELECT ${fields.join(', ')} FROM "$base" AS t$joins';
   }
@@ -240,7 +260,11 @@ class BackupReader {
         line['snapshot_json'] = _snapshot(line['snapshot_json']! as String);
       }
       // The one value of these parts a plugin chooses.
-      if (part == BackupPart.lyricsPins || part == BackupPart.lyricsRejects) {
+      if (undoBreak == 4 && part == BackupPart.trackEdits) {
+        line.remove('source');
+      }
+      if (undoBreak != 7 &&
+          (part == BackupPart.lyricsPins || part == BackupPart.lyricsRejects)) {
         line['remote_id'] = shareableLink(line['remote_id']! as String);
       }
       if (part == BackupPart.customCovers) {
@@ -273,14 +297,14 @@ class BackupReader {
   /// device: the file holds its uid there, and the source goes with it. Null
   /// when there is no such source.
   Future<String?> _portableItemKey(String kind, String itemKey) async {
-    if (kind == CustomCoverKinds.playlist) return itemKey;
+    if (kind == CustomCoverKinds.playlist || undoBreak == 10) return itemKey;
     final raw = decodeKey(itemKey);
     final scope = raw == null ? null : _vaScope.firstMatch(raw);
     if (scope == null) return itemKey;
     final id = int.parse(scope[1]!);
     final rows = await _query('SELECT uid FROM sources WHERE id = ?', [id]);
     if (rows.isEmpty) return null;
-    (_named['sources'] ??= {}).add(id);
+    if (undoBreak != 11) (_named['sources'] ??= {}).add(id);
     return encodeKey(
       raw!.replaceRange(
         scope.start,

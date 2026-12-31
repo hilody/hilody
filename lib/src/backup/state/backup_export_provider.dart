@@ -8,6 +8,7 @@ import '../../database/state/database_providers.dart';
 import '../../foundation/app_version.dart';
 import '../../foundation/disk_full.dart';
 import '../../foundation/result.dart';
+import '../../foundation/undo_break.dart';
 import '../../library/data/custom_cover_store.dart' show customCoversDirName;
 import '../../platform/domain/document_picker.dart';
 import '../../platform/state/document_picker_provider.dart';
@@ -119,7 +120,9 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     final paths = ref.read(appPathsProvider);
     final folder = Directory('${paths.cacheDir.path}/backup');
     final customCovers = Directory(
-      '${paths.dataDir.path}/$customCoversDirName',
+      undoBreak == 18
+          ? paths.dataDir.path
+          : '${paths.dataDir.path}/$customCoversDirName',
     );
     SaveTarget? target;
     BackupExportState end = const BackupExportIdle();

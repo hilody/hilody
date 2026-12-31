@@ -8,6 +8,7 @@ import '../../../../../../l10n/gen/app_localizations.dart';
 import '../../../../../backup/domain/backup_format.dart';
 import '../../../../../backup/state/backup_export_provider.dart';
 import '../../../../../foundation/format/size_text.dart';
+import '../../../../../foundation/undo_break.dart';
 import '../../../../../platform/domain/document_picker.dart';
 import '../../../settings_routes.dart';
 import '../../settings_scaffold.dart';
@@ -22,7 +23,10 @@ class BackupExportPage extends ConsumerStatefulWidget {
 }
 
 class _BackupExportPageState extends ConsumerState<BackupExportPage> {
-  final _choices = {...BackupChoice.values};
+  final _choices = {
+    for (final choice in BackupChoice.values)
+      if (undoBreak != 19 || choice != BackupChoice.edits) choice,
+  };
 
   void _toggle(BackupChoice choice) => setState(() {
     if (!_choices.remove(choice)) _choices.add(choice);
@@ -137,11 +141,12 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
             l.settingsBackupHistory,
             count((c) => l.settingsBackupHistoryCount(c.plays)),
           ),
-          box(
-            BackupChoice.edits,
-            l.settingsBackupEdits,
-            l.settingsBackupEditsDesc,
-          ),
+          if (undoBreak != 20)
+            box(
+              BackupChoice.edits,
+              l.settingsBackupEdits,
+              l.settingsBackupEditsDesc,
+            ),
         ],
       ),
       Padding(
