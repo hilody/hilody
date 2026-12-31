@@ -72,11 +72,20 @@ void main() {
     await tester.tap(_firstMore());
     await pumpMenu(tester);
     final sheet = find.byType(BottomSheet);
-    // Its content needs 392, under 75 % of 640: shown whole.
-    expect(tester.getSize(sheet).height, 392);
+    final whole = tester.getSize(sheet).height;
+    expect(whole, lessThan(640 * .75));
+    final body = find.descendant(of: sheet, matching: find.byType(Scrollable));
+    double overflow() =>
+        tester.state<ScrollableState>(body).position.maxScrollExtent;
+    expect(overflow(), 0);
+    tester.view.physicalSize = const Size(873, 500);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet).height, 500 * .75);
+    expect(overflow(), greaterThan(0));
+    // In a short window the sheet can use all but the top gap.
     tester.view.physicalSize = const Size(873, 393);
     await tester.pumpAndSettle();
-    expect(tester.getSize(sheet).height, 361);
+    expect(tester.getSize(sheet).height, 393 - 32);
     expect(find.text('Playlist').hitTestable(), findsOneWidget);
   });
 
@@ -247,7 +256,7 @@ void main() {
       await pumpMenu(tester);
       await tester.tap(
         find.descendant(
-          of: find.byType(KMenuActionBar),
+          of: find.byType(BottomSheet),
           matching: find.text('Select'),
         ),
       );
