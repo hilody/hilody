@@ -199,6 +199,20 @@ void main() {
         ],
       );
       expect(rowOf(adapted, MenuItemId.keepOffline), same(_keep(spec).single));
+      if (info.status == TrackAvailability.remote) {
+        // This Subsonic fixture has exactly five rows, all on the root page.
+        expect(rowIds(adapted.groups), <MenuItemId>[
+          .removeFromQueue,
+          .library,
+          .keepOffline,
+          .select,
+          .copy,
+        ]);
+        expect(adapted.advanced, isEmpty);
+      } else {
+        expect(rowIds(adapted.groups), isNot(contains(MenuItemId.keepOffline)));
+        expect(rowIds(adapted.advanced), contains(MenuItemId.keepOffline));
+      }
       expect(adapted.tiles, [
         MenuItemId.playThis,
         MenuItemId.playNext,

@@ -194,6 +194,38 @@ void main() {
     expect(_ids(spec).expand((g) => g), isNot(contains(MenuItemId.select)));
   });
 
+  test('queue removal moves Keep into Advanced as the sixth row arrives', () {
+    final keep = _row(MenuItemId.keepOffline);
+    final five = withSongPageRows(
+      _base().copyWith(advanced: []),
+      l10n: l10n,
+      kind: MenuKind.queueSong,
+      leadingGroup: [keep],
+    );
+    expect(rowIds(five.groups), <MenuItemId>[
+      .keepOffline,
+      .lyrics,
+      .select,
+      .goTo,
+      .edit,
+    ]);
+    expect(five.advanced, isEmpty);
+    final six = withSongPageRows(
+      five,
+      l10n: l10n,
+      kind: MenuKind.queueSong,
+      tailGroup: [_row(MenuItemId.removeFromQueue)],
+    );
+    expect(rowIds(six.groups), <MenuItemId>[
+      .removeFromQueue,
+      .lyrics,
+      .select,
+      .goTo,
+      .edit,
+    ]);
+    expect(six.advanced.single.single, same(keep));
+  });
+
   for (final short in [true, false]) {
     test('queue removal leads and select is replaced once, short $short', () {
       final base = _base();
