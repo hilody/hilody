@@ -48,7 +48,13 @@ extension StreamStoreUpkeep on StreamStore {
   /// Songs outside the queue, least recently used first, then the queued ones
   /// in the order [StreamStore.queueOrder] gives them up.
   List<StreamCopy> _evictionOrder() {
-    final queue = queueOrder?.call() ?? const <String>[];
+    var queue = const <String>[];
+    try {
+      queue = queueOrder?.call() ?? queue;
+    } on Object catch (e) {
+      // The caller may be gone already: its queue then protects nothing.
+      _log.warning('stream cache queue unknown: ${e.runtimeType}');
+    }
     final rank = {for (var i = 0; i < queue.length; i++) queue[i]: i};
     int of(StreamCopy c) => rank[c.info.trackUid] ?? -1;
     return [

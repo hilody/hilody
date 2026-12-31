@@ -125,6 +125,20 @@ void main() {
     expect(store.totalBytes, 200);
   });
 
+  test('a queue that cannot be read counts as empty', () async {
+    var store = StreamStore(dir);
+    await store.ready;
+    await put(store, 'a');
+    await put(store, 'b');
+    await store.close();
+    store = StreamStore(dir, queueOrder: () => throw StateError('disposed'));
+    addTearDown(store.close);
+    await store.ready;
+
+    await store.setCap(150);
+    expect(store.totalBytes, 100);
+  });
+
   test('a held song stays, and goes once released', () async {
     final store = await open(cap: 150);
     store.hold(key('a'));
