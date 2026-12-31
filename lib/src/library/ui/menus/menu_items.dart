@@ -182,6 +182,45 @@ List<List<MenuItemSpec>> withAdvanced(
   if (tail.isNotEmpty) tail,
 ];
 
+/// Keep every slot when empty. A disabled tile overrides the playlist
+/// action so the picker cannot open with an empty request.
+({MenuActionBarSpec bar, List<MenuItemSpec> tileRows}) collectionActions(
+  AppLocalizations l10n, {
+  required List<TrackId> ids,
+  bool favoriteOn = false,
+  MenuAction? favoriteAddAction,
+  String? favoriteDisabledReason,
+  MenuAction? playlistAction,
+}) {
+  final playlistDisabledReason = ids.isEmpty ? l10n.libraryNothingToPlay : null;
+  return (
+    bar: MenuActionBarSpec(
+      playNextDisabledReason: playlistDisabledReason,
+      enqueueDisabledReason: playlistDisabledReason,
+      kind: MenuBarKind.collection,
+      queueIds: ids,
+      favoriteIds: ids,
+      favoriteOn: favoriteOn,
+      favoriteToggle: favoriteAddAction == null
+          ? null
+          : (on) =>
+                on ? MenuAction.favorite(ids, on: false) : favoriteAddAction,
+      favoriteDisabledReason: playlistDisabledReason ?? favoriteDisabledReason,
+      playlistAction: playlistAction,
+    ),
+    tileRows: [
+      if (playlistDisabledReason != null)
+        MenuItemSpec(
+          MenuItemId.playlist,
+          icon: KIcons.playlistAdd,
+          title: l10n.libraryMenuAddToPlaylist,
+          subtitle: playlistDisabledReason,
+          enabled: false,
+        ),
+    ],
+  );
+}
+
 /// Builds a 4-slot sticky collection action bar when [ids] is non-empty, or
 /// null when the collection has no playable tracks.
 MenuActionBarSpec? collectionActionBar({

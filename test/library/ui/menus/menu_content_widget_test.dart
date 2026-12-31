@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/covers/cover_dialog_head.dart';
+import 'package:hilody/src/library/ui/menus/album_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_action_runner.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/library/ui/menus/menu_layout.dart';
@@ -24,6 +25,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/async_settle.dart';
+import '../../../support/icon_button_finders.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../support/detail_fixture.dart';
 import '../support/library_harness.dart';
@@ -33,6 +35,33 @@ import 'menu_fixtures.dart';
 import 'menu_pump.dart';
 
 void main() {
+  testWidgets('empty album keeps three disabled tiles and a disabled heart', (
+    t,
+  ) async {
+    await t.pumpWidget(const MaterialApp(home: Scaffold()));
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final spec = buildAlbumMenu(
+      AlbumMenuData(
+        album: albumSummary('Blue', 'Miles'),
+        key: albumKeyOf('Blue', 'Miles'),
+        ids: const [],
+        folders: const [],
+      ),
+      const MenuOrigin.own(),
+      env(),
+    );
+    final page = renderMenu(
+      spec,
+      l10n,
+      MenuActionRunner(c, t.element(find.byType(Scaffold))),
+    );
+    expect(
+      page.actions.map((a) => a.disabledReason),
+      List.filled(3, l10n.libraryNothingToPlay),
+    );
+    expect(page.headerAction!.disabledReason, l10n.libraryNothingToPlay);
+  });
   testWidgets(
     'row tiles override bar slots and preserve live titles and disabled reasons',
     (t) async {
@@ -336,15 +365,15 @@ void main() {
 
         // Real KMenuActionBar driven by presentMenu + favoriteTrackIdsProvider.
         expect(find.byType(KMenuActionBar), findsOneWidget);
-        expect(find.text('Favorite all'), findsOneWidget);
-        expect(find.text('Favorited'), findsNothing);
+        expect(bySheetIconButton('Add all to favorites'), findsOneWidget);
+        expect(bySheetIconButton('Remove all from favorites'), findsNothing);
 
         // Tap Favorite all -> stays open, flips live to Favorited, all tracks favorited.
-        await tester.tap(find.text('Favorite all'));
+        await tester.tap(bySheetIconButton('Add all to favorites'));
         await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 200));
         expect(find.byType(BottomSheet), findsOneWidget);
-        expect(find.text('Favorited'), findsOneWidget);
+        expect(bySheetIconButton('Remove all from favorites'), findsOneWidget);
         final favsAfterAdd = h.container.read(favoriteTrackIdsProvider).value!;
         expect(favsAfterAdd, hasLength(2));
 
@@ -360,12 +389,12 @@ void main() {
         );
         addTearDown(favorites.close);
         // Removal closes the menu so Undo remains reachable.
-        await tester.tap(find.text('Favorited'));
+        await tester.tap(bySheetIconButton('Remove all from favorites'));
         await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 200));
         await tester.pumpAndSettle();
         expect(find.byType(BottomSheet), findsNothing);
-        expect(find.text('Favorite all'), findsNothing);
+        expect(bySheetIconButton('Add all to favorites'), findsNothing);
         expect(find.text('Undo').hitTestable(), findsOneWidget);
         await pumpUntil(
           tester,

@@ -115,7 +115,8 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
       sourceLabel: l10n.playlistPickerFrom(data.name),
     ),
   );
-  final bar = collectionActionBar(
+  final (:bar, :tileRows) = collectionActions(
+    l10n,
     ids: data.ids,
     favoriteAddAction: MenuAction.run(
       (ctx) => addAllToFavoritesAndSay(
@@ -126,16 +127,6 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
     playlistAction: playlistAction,
   );
   final contextGroup = playRows(l10n, data.ids, context, own: own);
-  final saveGroup = bar != null
-      ? const <MenuItemSpec>[]
-      : [
-          favoriteAllRow(
-            l10n,
-            enabled: data.ids.isNotEmpty,
-            add: (c, _) => addTracksToFavorites(c, data.ids),
-          ),
-          addToPlaylistRow(l10n, data.ids, l10n.playlistPickerFrom(data.name)),
-        ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
   final spec = MenuSpec(
@@ -149,10 +140,11 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
           ? KIcons.genres
           : (data.key == null ? KIcons.help : KIcons.languages),
     ),
-    groups: [contextGroup, saveGroup, goCopyGroup],
+    groups: [contextGroup, goCopyGroup],
     pages: pages,
     queueIds: data.ids,
     actionBar: bar,
+    tileRows: tileRows,
   );
   return placeMenu(spec, MenuKind.short);
 }

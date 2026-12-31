@@ -170,7 +170,7 @@ void main() {
         expect(rowOf(mixedAlbum, MenuItemId.hide).soon, isFalse);
         expect(rowOf(mixedAlbum, MenuItemId.hide).active, isTrue);
         expect(rowOf(mixedAlbum, MenuItemId.hide).subtitle, expectedMixed);
-        expect(rowOf(mixedAlbum, MenuItemId.delete).subtitle, '1 file');
+        expect(hasRow(mixedAlbum, MenuItemId.delete), isFalse);
 
         final mixedArtist = await artistMenuSpec(
           container,
@@ -181,7 +181,7 @@ void main() {
         expect(rowOf(mixedArtist, MenuItemId.hide).soon, isFalse);
         expect(rowOf(mixedArtist, MenuItemId.hide).active, isTrue);
         expect(rowOf(mixedArtist, MenuItemId.hide).subtitle, expectedMixed);
-        expect(rowOf(mixedArtist, MenuItemId.delete).subtitle, '1 file');
+        expect(hasRow(mixedArtist, MenuItemId.delete), isFalse);
 
         container.read(librarySelectionProvider.notifier).selectAll([
           localId,

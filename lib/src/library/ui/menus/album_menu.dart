@@ -19,6 +19,7 @@ import 'favorite_all.dart';
 import 'go_to_menu.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
+import 'menu_layout.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
 
@@ -153,8 +154,7 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
     ids: data.ids,
     groupName: album.title,
   );
-  // Advanced: A3 Edit · A4 Remove / Delete (always last).
-  final advanced = <List<MenuItemSpec>>[
+  final otherGroups = <List<MenuItemSpec>>[
     [editRow],
     if (remove.isNotEmpty) remove,
   ];
@@ -165,7 +165,8 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
       sourceLabel: l10n.playlistPickerFrom(album.title),
     ),
   );
-  final bar = collectionActionBar(
+  final (:bar, :tileRows) = collectionActions(
+    l10n,
     ids: data.ids,
     favoriteAddAction: MenuAction.run(
       (ctx) => addAllToFavoritesAndSay(
@@ -176,23 +177,11 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
     playlistAction: playlistAction,
   );
 
-  // Root groups: 1 Context · 2 Save (only without bar) · 3 This item · 3b Go to + Copy · 4 Advanced.
   final contextGroup = playRows(l10n, data.ids, context, own: own);
-  final saveGroup = <MenuItemSpec>[
-    if (bar == null) ...[
-      favoriteAllRow(
-        l10n,
-        enabled: data.ids.isNotEmpty,
-        add: (c, _) => addTracksToFavorites(c, data.ids),
-      ),
-      addToPlaylistRow(l10n, data.ids, l10n.playlistPickerFrom(album.title)),
-    ],
-    ...data.keep,
-  ];
   final itemGroup = <MenuItemSpec>[?aiRow];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
-  return MenuSpec(
+  final spec = MenuSpec(
     header: MenuHeader(
       image: MenuImage.album,
       title: album.title,
@@ -219,15 +208,12 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
         ),
       ),
     ),
-    groups: withAdvanced(
-      [contextGroup, saveGroup, itemGroup, goCopyGroup],
-      advanced,
-      l10n.libraryMenuAdvanced,
-    ),
-    advanced: advanced,
+    groups: [contextGroup, data.keep, itemGroup, goCopyGroup, ...otherGroups],
     pages: pages,
     queueIds: data.ids,
     actionBar: bar,
+    tileRows: tileRows,
     favoriteClosesWhenOn: hasRemote,
   );
+  return placeMenu(spec, MenuKind.album);
 }

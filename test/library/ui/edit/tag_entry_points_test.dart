@@ -82,8 +82,7 @@ Future<void> _songMenu(WidgetTester tester, LibraryHarness h, int id) async {
 Future<void> _albumMenu(WidgetTester tester, LibraryHarness h) async {
   unawaited(openAlbumMenu(_root(h), AlbumKey('ed sheeran', 'divide')));
   await _io(tester);
-  await tester.tap(find.text('Advanced'));
-  await _io(tester);
+  expect(find.text('Edit album info'), findsOneWidget);
 }
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {

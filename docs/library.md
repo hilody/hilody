@@ -454,6 +454,10 @@ trio). Readers always use stored columns and never recompute keys. Changing
     on the root and the last tile opens Advanced. A new row defaults to
     Advanced on long menus. Kinds without an outside set assert at six rows.
     Go to and Copy pages retain their own order.
+  - Album, artist and folder menus hide Play and Shuffle on their own page.
+    Edit album and Albums by artist stay visible even on long menus.
+    Empty collections retain three disabled tiles and a disabled heart.
+    A folder with direct songs and subfolders keeps Play direct outside.
   - Genre, language and composer menus use `MenuKind.short`.
     For placed menus, `renderMenu` moves the heart to the header and uses
     short footer labels with the full row titles in tooltips. At default or
@@ -528,7 +532,7 @@ trio). Readers always use stored columns and never recompute keys. Changing
     artist, and selection menus — local-only uses `excludeAndSay` (file delete
     stays `soonRow`), mixed uses `excludeOrRemoveAndSay` with
     `mixedHideSubtitle` and `kinds.local` file count, online-only shows one
-    `MenuItemId.library` row (`removeFromLibraryAndSay`, no file-delete row). `selectionMenuSpec` counts
+    `MenuItemId.libraryRemove` row (`removeFromLibraryAndSay`, no file-delete row). `selectionMenuSpec` counts
     `remoteInLibrary` for remote kinds. `library/ui` never touches the platform
     file manager directly; "Open in file manager" uses `FileManager`
     ([platform.md](platform.md)).

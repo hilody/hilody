@@ -64,24 +64,18 @@ void main() {
     expect(rowIds(spec.groups), [
       MenuItemId.play,
       MenuItemId.shuffle,
-      MenuItemId.goTo,
-      MenuItemId.copy,
-      MenuItemId.advanced,
-    ]);
-    expect(rowIds(spec.advanced), [
       MenuItemId.goAlbum,
-      MenuItemId.split,
-      MenuItemId.hide,
-      MenuItemId.delete,
+      MenuItemId.goTo,
     ]);
+    expect(rowIds(spec.advanced), <MenuItemId>[.copy, .hide]);
     expect(spec.actionBar?.kind, MenuBarKind.collection);
     expect(spec.header.subtitle, '2 albums');
     expect(spec.header.note, '10 songs • 1 h');
     expect(rowOf(spec, MenuItemId.copy).icon, KIcons.copy);
-    expect(rowOf(spec, MenuItemId.split).soon, isTrue);
+    expect(hasRow(spec, MenuItemId.split), isFalse);
   });
 
-  test('albums open a two-headed sub-page from Advanced A1', () {
+  test('albums open a two-headed sub-page from the root', () {
     final spec = _menu(own: 2, appears: 1);
     final row = rowOf(spec, MenuItemId.goAlbum);
     expect(row.page, 'albums');
@@ -93,7 +87,7 @@ void main() {
     expect(page.groups.expand((g) => g).every((i) => i.cover != null), isTrue);
   });
 
-  test('no albums: omits "Albums by artist" from Advanced', () {
+  test('no albums: omits "Albums by artist"', () {
     expect(hasRow(_menu(own: 0, appears: 0), MenuItemId.goAlbum), isFalse);
   });
 
@@ -121,25 +115,16 @@ void main() {
       expect(rowOf(local, MenuItemId.hide).action, isA<RunAction>());
 
       final mixed = _menu(kinds: (local: 8, remote: 2));
-      expect(rowIds(mixed.advanced), [
-        MenuItemId.goAlbum,
-        MenuItemId.split,
-        MenuItemId.hide,
-        MenuItemId.delete,
-      ]);
+      expect(rowIds(mixed.advanced), <MenuItemId>[.copy, .hide]);
       expect(rowOf(mixed, MenuItemId.hide).active, isTrue);
       expect(
         rowOf(mixed, MenuItemId.hide).subtitle,
         '8 local songs: keep files · 2 online songs: remove',
       );
-      expect(rowOf(mixed, MenuItemId.delete).subtitle, '8 files');
+      expect(hasRow(mixed, MenuItemId.delete), isFalse);
 
       final onlineOnly = _menu(kinds: (local: 0, remote: 4));
-      expect(rowIds(onlineOnly.advanced), [
-        MenuItemId.goAlbum,
-        MenuItemId.split,
-        MenuItemId.libraryRemove,
-      ]);
+      expect(rowIds(onlineOnly.advanced), <MenuItemId>[.copy, .libraryRemove]);
       final remove = rowOf(onlineOnly, MenuItemId.libraryRemove);
       expect(remove.title, 'Remove from library');
       expect(remove.subtitle, '4 online songs');

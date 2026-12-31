@@ -49,8 +49,7 @@ class ArtistMenuData {
 
 /// Menu of an artist in the fixed group order.
 ///
-/// Folders live in "Đi tới"; "Albums by artist ›" lives in Advanced › A1 Source
-/// with two headed sections (Albums / Appears on).
+/// The album page has two sections (Albums / Appears on).
 MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
   final l10n = env.l10n;
   final artist = data.artist;
@@ -145,17 +144,8 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
     ids: data.ids,
     groupName: artist.name,
   );
-  // Advanced: A1 Source (Albums by artist ›) · A3 Edit · A4 Remove / Delete.
-  final advanced = <List<MenuItemSpec>>[
+  final otherGroups = <List<MenuItemSpec>>[
     if (artistAlbumsRow != null) [artistAlbumsRow],
-    [
-      soonRow(
-        MenuItemId.split,
-        KIcons.artistsMany,
-        l10n.libraryMenuSplitArtists,
-        subtitle: l10n.libraryMenuSplitArtistsNote,
-      ),
-    ],
     if (remove.isNotEmpty) remove,
   ];
 
@@ -165,7 +155,8 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
       sourceLabel: l10n.playlistPickerFrom(artist.name),
     ),
   );
-  final bar = collectionActionBar(
+  final (:bar, :tileRows) = collectionActions(
+    l10n,
     ids: data.ids,
     favoriteAddAction: MenuAction.run(
       (ctx) => addAllToFavoritesAndSay(
@@ -177,24 +168,10 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
   );
 
   final contextGroup = playRows(l10n, data.ids, context, own: own);
-  final saveGroup = bar != null
-      ? const <MenuItemSpec>[]
-      : [
-          favoriteAllRow(
-            l10n,
-            enabled: data.ids.isNotEmpty,
-            add: (c, _) => addTracksToFavorites(c, data.ids),
-          ),
-          addToPlaylistRow(
-            l10n,
-            data.ids,
-            l10n.playlistPickerFrom(artist.name),
-          ),
-        ];
   final itemGroup = <MenuItemSpec>[?aiRow];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
-  return MenuSpec(
+  final spec = MenuSpec(
     header: MenuHeader(
       image: MenuImage.artist,
       title: artist.name,
@@ -218,17 +195,14 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
         ),
       ),
     ),
-    groups: withAdvanced(
-      [contextGroup, saveGroup, itemGroup, goCopyGroup],
-      advanced,
-      l10n.libraryMenuAdvanced,
-    ),
-    advanced: advanced,
+    groups: [contextGroup, itemGroup, goCopyGroup, ...otherGroups],
     pages: pages,
     queueIds: data.ids,
     actionBar: bar,
+    tileRows: tileRows,
     favoriteClosesWhenOn: hasRemote,
   );
+  return placeMenu(spec, MenuKind.artist);
 }
 
 String _albumLocation(AlbumSummary a) {
@@ -280,7 +254,8 @@ MenuSpec buildComposerMenu(
       sourceLabel: l10n.playlistPickerFrom(composer.name),
     ),
   );
-  final bar = collectionActionBar(
+  final (:bar, :tileRows) = collectionActions(
+    l10n,
     ids: data.ids,
     favoriteAddAction: MenuAction.run(
       (ctx) => addAllToFavoritesAndSay(
@@ -291,20 +266,6 @@ MenuSpec buildComposerMenu(
     playlistAction: playlistAction,
   );
   final contextGroup = playRows(l10n, data.ids, context, own: own);
-  final saveGroup = bar != null
-      ? const <MenuItemSpec>[]
-      : [
-          favoriteAllRow(
-            l10n,
-            enabled: data.ids.isNotEmpty,
-            add: (c, _) => addTracksToFavorites(c, data.ids),
-          ),
-          addToPlaylistRow(
-            l10n,
-            data.ids,
-            l10n.playlistPickerFrom(composer.name),
-          ),
-        ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
   final spec = MenuSpec(
     header: MenuHeader(
@@ -320,11 +281,11 @@ MenuSpec buildComposerMenu(
     ),
     groups: [
       if (contextGroup.isNotEmpty) contextGroup,
-      if (saveGroup.isNotEmpty) saveGroup,
       if (goCopyGroup.isNotEmpty) goCopyGroup,
     ],
     queueIds: data.ids,
     actionBar: bar,
+    tileRows: tileRows,
   );
   return placeMenu(spec, MenuKind.short);
 }

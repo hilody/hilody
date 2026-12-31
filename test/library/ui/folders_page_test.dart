@@ -440,8 +440,8 @@ void main() {
     await unmountApp(tester);
   });
 
-  // The exclude row sits under "Advanced" of a folder row's menu.
-  Future<void> openAdvancedMenu(WidgetTester tester, String rowTitle) async {
+  // These short folder menus show Exclude directly.
+  Future<void> openFolderMenu(WidgetTester tester, String rowTitle) async {
     final rows = tester.widgetList<FolderTile>(find.byType(FolderTile));
     final i = rows.toList().indexWhere((r) => r.title.contains(rowTitle));
     await tester.tap(
@@ -453,17 +453,14 @@ void main() {
           .first,
     );
     await pumpMenu(tester);
-    await tester.ensureVisible(find.text('Advanced'));
-    await tester.pump();
-    await tester.tap(find.text('Advanced'));
-    await pumpMenu(tester);
+    expect(find.text('Advanced'), findsNothing);
   }
 
   testWidgets('a chain row\'s menu excludes the first folder of the chain', (
     tester,
   ) async {
     await _single(tester);
-    await openAdvancedMenu(tester, 'V-Pop');
+    await openFolderMenu(tester, 'V-Pop');
     expect(find.text('Exclude “V-Pop” from library'), findsOneWidget);
     expect(find.textContaining('Exclude “Deep”'), findsNothing);
     await unmountApp(tester);
@@ -473,7 +470,7 @@ void main() {
     tester,
   ) async {
     await _single(tester);
-    await openAdvancedMenu(tester, 'Album A');
+    await openFolderMenu(tester, 'Album A');
     expect(find.text('Exclude from library'), findsOneWidget);
     expect(find.textContaining('Exclude “'), findsNothing);
     await unmountApp(tester);
