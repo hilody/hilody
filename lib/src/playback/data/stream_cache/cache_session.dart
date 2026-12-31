@@ -568,9 +568,11 @@ class CacheSession {
             return;
           case Ok(:final value?):
             if (!store.write(copy, from, value)) return;
+            // The next gap may look back at these bytes, and no way out of
+            // here may leave the write handle open.
+            await store.closeCopy(copy);
         }
       }
-      await store.closeCopy(copy);
     } on Object catch (e) {
       _log.warning('stream cache fill failed: ${e.runtimeType}');
     } finally {
