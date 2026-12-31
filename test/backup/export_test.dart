@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/src/backup/data/backup_exporter.dart';
 import 'package:hilody/src/backup/data/backup_reader.dart';
 import 'package:hilody/src/backup/domain/backup_columns.dart';
@@ -960,6 +961,18 @@ Matcher _lines(Map<String, List<Row>> expected) => equals({
 });
 
 void main() {
+  // The whole file once per break, so that no break hides another: group
+  // `break 0` is the control and must stay green.
+  for (var number = 0; number <= 16; number++) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late AppDatabase db;
   late Directory dir;
   late File target;

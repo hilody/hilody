@@ -8,8 +8,10 @@ import '../../database/state/database_providers.dart';
 import '../../foundation/app_version.dart';
 import '../../foundation/disk_full.dart';
 import '../../foundation/result.dart';
+import '../../foundation/undo_break.dart';
 import '../../library/data/custom_cover_store.dart' show customCoversDirName;
 import '../../platform/domain/document_picker.dart';
+import '../../platform/domain/settings_store.dart';
 import '../../platform/state/document_picker_provider.dart';
 import '../../platform/state/platform_providers.dart';
 import '../../platform/state/settings_providers.dart';
@@ -155,7 +157,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
         choices: choices,
         appVersion: appVersion,
         customCovers: customCovers,
-        settings: settings,
+        settings: undoBreak == 12 ? _NoSettings() : settings,
         now: clock.now(),
         limits: limits,
         cancelled: () => _cancelled,
@@ -244,4 +246,15 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
       return false;
     }
   }
+}
+
+class _NoSettings implements SettingsStore {
+  @override
+  Object? read(String key) => null;
+  @override
+  Future<void> write(String key, Object? value) async {}
+  @override
+  Stream<String> get changes => const Stream.empty();
+  @override
+  Future<void> flush() async {}
 }

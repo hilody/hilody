@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import '../../database/app_database.dart';
+import '../../foundation/undo_break.dart';
 import '../../media/domain/cover_files.dart';
 import '../../platform/domain/settings_store.dart';
 import '../domain/backup_format.dart';
@@ -75,10 +76,12 @@ Future<BackupResult> exportBackup(
   try {
     for (final part in parts) {
       final keys = switch (part) {
-        BackupPart.settings => backupExportedSettings.difference(
-          backupGuideSettings,
-        ),
-        BackupPart.aiGuides => backupGuideSettings,
+        BackupPart.settings => {
+          ...backupExportedSettings.difference(backupGuideSettings),
+          if (undoBreak == 1) 'plugins.webSession',
+        },
+        BackupPart.aiGuides =>
+          undoBreak == 11 ? const <String>{} : backupGuideSettings,
         _ => null,
       };
       if (keys != null) {

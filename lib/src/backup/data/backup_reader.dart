@@ -10,6 +10,7 @@ import '../../database/tables/library_track_edits_tables.dart'
     show TrackEditSourceKind;
 import '../../database/tables/plugin_tables.dart' show PluginOriginValues;
 import '../../foundation/path/posix_path.dart';
+import '../../foundation/undo_break.dart';
 import '../../library/data/edits/track_edits_store.dart';
 import '../../library/domain/scan/release_type.dart';
 import '../../library/domain/tags/extra_tags.dart' show extraTagsVersion;
@@ -57,7 +58,7 @@ List<BackupLine> settingLines(SettingsStore store, Iterable<String> keys) => [
 ];
 
 Object? _settingValue(String key, Object? value) {
-  if (key != 'online.sources') return value;
+  if (key != 'online.sources' || undoBreak == 2) return value;
   // `used` says when this device used each source: only the pins go.
   return switch (value) {
     {'pins': final List<Object?> pins} => {
@@ -180,15 +181,19 @@ class BackupReader {
             "'${list.type}' AS \"type\"",
             if (list.manifest) 't.manifest_json AS "_manifest"',
           ]),
-          list.where,
+          undoBreak == 5 && table == 'plugins' ||
+                  undoBreak == 6 && table == 'skins'
+              ? null
+              : list.where,
         );
       }
       return;
     }
     // Every account is listed, also one that no song and no folder names.
-    if (part == BackupPart.cloudFolders) {
+    if (part == BackupPart.cloudFolders && undoBreak != 8) {
       final accounts = await _query(
-        'SELECT id FROM sources WHERE deleted_at IS NULL AND kind NOT IN '
+        'SELECT id FROM sources WHERE '
+        '${undoBreak == 9 ? '1' : 'deleted_at IS NULL'} AND kind NOT IN '
         "('${SourceKind.local}', '${SourceKind.plugin}')",
         const [],
       );
@@ -229,7 +234,11 @@ class BackupReader {
         yield await _lines(part, rows);
       }
     }
-    yield* _pages(part, select, query.where);
+    yield* _pages(
+      part,
+      select,
+      undoBreak == 10 && part == BackupPart.cloudFolders ? null : query.where,
+    );
   }
 
   /// The rows of [select], [batchRows] at a time by rowid.
@@ -258,7 +267,12 @@ class BackupReader {
     final columns = _longColumns[part];
     final size =
         // Bytes, without loading the text.
-        columns?.map((c) => 'coalesce(octet_length("$c"), 0)').join(' + ') ??
+        columns
+            ?.map(
+              (c) =>
+                  'coalesce(${undoBreak == 15 ? '' : 'octet_'}length("$c"), 0)',
+            )
+            .join(' + ') ??
         '0';
     final rows = await _query(
       'SELECT rowid AS id, $size AS size FROM "$table" '
@@ -468,7 +482,9 @@ class BackupReader {
 /// A line of the installed lists, as it goes into a file without a password.
 BackupLine _installedLine(BackupLine line, Object? manifest) {
   // Installed from a link: the name and the host, nothing else.
-  if (line['type'] == 'plugin' && line['origin'] == PluginOriginValues.link) {
+  if (undoBreak != 3 &&
+      line['type'] == 'plugin' &&
+      line['origin'] == PluginOriginValues.link) {
     return {
       'type': 'plugin',
       'name': line['name'],
@@ -477,10 +493,15 @@ BackupLine _installedLine(BackupLine line, Object? manifest) {
     };
   }
   for (final field in const ['url', 'repo_url', 'origin_label']) {
-    if (line[field] case final String value) line[field] = shareableLink(value);
+    if (line[field] case final String value when undoBreak != 4) {
+      line[field] = shareableLink(value);
+    }
   }
   if (manifest is String) {
-    if (_object(manifest)?['name'] case final String name) line['name'] = name;
+    if (_object(manifest)?['name'] case final String name when undoBreak != 7) {
+      line['name'] = name;
+    }
+    if (undoBreak == 16) line['manifest'] = manifest;
   }
   return line;
 }
