@@ -132,6 +132,14 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
       [line['added_at'], line['track']],
     );
   }
+  for (final line in lines[BackupPart.trackUser.folder] ?? const <Row>[]) {
+    final columns = backupTables['tracks']!.columns[BackupPart.trackUser]!;
+    await db.customStatement(
+      'UPDATE tracks SET ${columns.map((c) => '$c = ?').join(', ')} '
+      'WHERE uid = ?',
+      [for (final column in columns) line[column], line['track']],
+    );
+  }
 }
 
 /// Part folder to row identity to the exported columns of that row, numeric
@@ -232,5 +240,12 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
           '${uids['tracks']![row['track_id']]}',
     ),
     'plays': await part(BackupPart.plays, 'play_log'),
+    'track_user': await part(
+      BackupPart.trackUser,
+      'tracks',
+      where:
+          'rating_updated_at IS NOT NULL OR lyrics_offset_ms <> 0 '
+          'OR excluded_at IS NOT NULL',
+    ),
   };
 }

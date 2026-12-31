@@ -37,6 +37,14 @@ const _queries = <BackupPart, ({String table, String? where})>{
   BackupPart.savedItems: (table: 'saved_items', where: 't.deleted_at IS NULL'),
   BackupPart.savedItemTracks: (table: 'saved_item_tracks', where: null),
   BackupPart.plays: (table: 'play_log', where: 't.deleted_at IS NULL'),
+  BackupPart.trackUser: (
+    table: 'tracks',
+    // A cleared rating or offset keeps its time: the later change wins.
+    where:
+        '(t.rating IS NOT NULL OR t.rating_updated_at IS NOT NULL '
+        'OR t.lyrics_offset_ms <> 0 OR t.lyrics_offset_updated_at IS NOT NULL '
+        'OR t.excluded_at IS NOT NULL)',
+  ),
   BackupPart.tracks: (table: 'tracks', where: null),
   BackupPart.sources: (table: 'sources', where: null),
 };
@@ -152,7 +160,7 @@ class BackupReader {
           ..add('$alias."$column" AS "_$column"');
       }
     }
-    if (part == BackupPart.libraryTracks) {
+    if (part == BackupPart.libraryTracks || part == BackupPart.trackUser) {
       // The part is a list of songs: each row names itself.
       fields
         ..add('t.uid AS "track"')

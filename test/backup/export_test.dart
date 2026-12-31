@@ -157,6 +157,29 @@ const Map<String, List<Row>> _expected = {
       'added_at': 8000,
       'status': 'remote',
     },
+    {
+      'uid': 'trk-8',
+      'source': 'src-local',
+      'locator': 'eight.flac',
+      'rel_path': 'eight.flac',
+      'title': 'Eight',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 1,
+      'status': 'present',
+    },
+  ],
+  'track_user': [
+    {
+      'track': 'trk-1',
+      'rating': 80,
+      'rating_updated_at': 6100,
+      'lyrics_offset_ms': -250,
+      'lyrics_offset_updated_at': 6200,
+    },
+    // A rating taken back.
+    {'track': 'trk-2', 'rating_updated_at': 6300, 'lyrics_offset_ms': 0},
+    {'track': 'trk-8', 'lyrics_offset_ms': 0, 'excluded_at': 9500},
   ],
   'library_tracks': [
     {'track': 'trk-2', 'added_at': 7000},
@@ -488,6 +511,17 @@ Future<void> _fill(AppDatabase db) async {
   await play('play-2', t4, 2000, {'skipped': 1});
   await play('play-3', t3, 3000);
   await play('play-gone', t5, 4000, {'deleted_at': 4001});
+
+  // Named by the edits alone.
+  await track('trk-8', local, 'eight.flac', 'Eight', {'excluded_at': 9500});
+  Future<void> mine(int id, String set) =>
+      db.customStatement('UPDATE tracks SET $set WHERE id = ?', [id]);
+  await mine(
+    t1,
+    'rating = 80, rating_updated_at = 6100, lyrics_offset_ms = -250, '
+    'lyrics_offset_updated_at = 6200',
+  );
+  await mine(t2, 'rating_updated_at = 6300');
 }
 
 class _Statements extends QueryInterceptor {
@@ -534,6 +568,7 @@ void main() {
     Set<BackupChoice> choices = const {
       BackupChoice.playlists,
       BackupChoice.history,
+      BackupChoice.edits,
     },
     BackupLimits limits = const BackupLimits(),
     int batchRows = 2,
@@ -560,7 +595,7 @@ void main() {
       'formatVersion': 1,
       'appVersion': '9.9.9',
       'createdAt': 12345,
-      'choices': ['playlists', 'history'],
+      'choices': ['playlists', 'history', 'edits'],
       'parts': manifest['parts'],
       'counts': {
         for (final MapEntry(:key, :value) in _expected.entries)
@@ -657,6 +692,22 @@ void main() {
     );
   });
 
+  test('my edits alone bring their songs and sources', () async {
+    await _fill(db);
+    await export(choices: {BackupChoice.edits});
+
+    final lines = readLines(target);
+    expect(lines.keys, unorderedEquals(['track_user', 'tracks', 'sources']));
+    expect(
+      lines['tracks']!.map((l) => l['uid']),
+      unorderedEquals(['trk-1', 'trk-2', 'trk-8']),
+    );
+    expect(
+      lines['sources']!.map((l) => l['uid']),
+      unorderedEquals(['src-local', 'src-plugin']),
+    );
+  });
+
   test('songs of removed sources keep their song and source lines', () async {
     await _fill(db);
     await db.customStatement('UPDATE sources SET deleted_at = 9000');
@@ -667,7 +718,7 @@ void main() {
 
     final lines = readLines(target);
     expect(lines['plays'], hasLength(3));
-    expect(lines['tracks'], hasLength(6));
+    expect(lines['tracks'], hasLength(7));
     expect(lines['sources']!.map((l) => l['deleted_at']), [
       9000,
       9000,

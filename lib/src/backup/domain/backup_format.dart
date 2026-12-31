@@ -18,6 +18,10 @@ enum BackupChoice {
 
   /// Listening history.
   history,
+
+  /// What the user changed about songs, albums and artists: tags, lyrics,
+  /// chosen covers, excluded songs and the other choices kept per song.
+  edits,
 }
 
 /// A part of the file. The order of the values is the order they are written:
@@ -30,11 +34,12 @@ enum BackupPart {
   savedItems('saved_items', choice: BackupChoice.playlists),
   savedItemTracks('saved_item_tracks', choice: BackupChoice.playlists),
   plays('plays', choice: BackupChoice.history),
+  trackUser('track_user', choice: BackupChoice.edits),
   tracks('tracks'),
   sources('sources'),
 
-  // Declared in the column table, not written yet.
-  trackUser('track_user', written: false),
+  // Declared in the column table, not written yet. One that is written
+  // moves above `tracks`, which takes what the parts before it name.
   trackEdits('track_edits', written: false),
   songSpeeds('song_speeds', written: false),
   trackLyricsChoices('track_lyrics_choices', written: false),
