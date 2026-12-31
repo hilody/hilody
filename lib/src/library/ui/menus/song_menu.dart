@@ -238,6 +238,8 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
       actionBar: MenuActionBarSpec(
         kind: MenuBarKind.song,
         queueIds: [id],
+        playNextDisabledReason: block?.queueDisabledReason,
+        enqueueDisabledReason: block?.queueDisabledReason,
         favoriteIds: [id],
         favoriteOn: data.favorite,
         playlistAction: playlistAction,

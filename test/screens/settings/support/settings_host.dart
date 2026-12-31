@@ -9,12 +9,14 @@ import 'package:hilody/src/platform/domain/media_permissions.dart';
 import 'package:hilody/src/platform/state/media_permissions_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/stream_store_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/memory_settings_store.dart';
 import '../../plugins/support/plugin_fixtures.dart';
+import 'fake_stream_cache.dart';
 
 class _FakePermissions implements MediaPermissions {
   _FakePermissions(this.state);
@@ -78,6 +80,10 @@ Future<SettingsHarness> pumpSettings(
   /// it for its dot). False when [overrides] bring their own.
   bool quietPlugins = true,
 
+  /// Replaces the stream cache with an empty one that touches no disk. False
+  /// when [overrides] bring their own.
+  bool quietStreamCache = true,
+
   /// Replaces the in-memory store (a test that needs writes to fail).
   MemorySettingsStore? store,
 
@@ -101,6 +107,8 @@ Future<SettingsHarness> pumpSettings(
           _FakePermissions(permission),
         ),
       if (quietPlugins) ...quietPluginOverrides(),
+      if (quietStreamCache)
+        streamCacheStorageProvider.overrideWithValue(FakeStreamCache()),
       ...overrides,
     ],
   );

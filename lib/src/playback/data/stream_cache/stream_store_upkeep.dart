@@ -16,6 +16,80 @@ extension StreamStoreUpkeep on StreamStore {
     return _upkeep();
   }
 
+  /// Storing is paused: the disk is short of space and dropping songs did not
+  /// make up for it.
+  bool get outOfSpace => _full;
+
+  /// Whether this system says how much is free, so the reserve can be kept.
+  Future<bool> keepsReserve() async {
+    await ready;
+    await _sweeper.whenIdle();
+    return _spaceKnown;
+  }
+
+  /// Bytes stored now. Asked of the folder itself when memory cannot know:
+  /// another window has it, or a clear left files behind.
+  Future<int> measure() async {
+    await ready;
+    await _own();
+    if (!enabled) return _bytesOnDisk();
+    if (_full) await _upkeep(askSpace: true);
+    return _leftovers ? _bytesOnDisk() : totalBytes;
+  }
+
+  Future<int> _bytesOnDisk() async {
+    if (!await root.exists()) return 0;
+    var bytes = 0;
+    for (final dir in await streamGroupFolders(root)) {
+      await for (final e in dir.list(followLinks: false)) {
+        if (e is! File || !e.path.endsWith('.data')) continue;
+        // A data file has holes where nothing was stored: its entry says what
+        // is really there.
+        final copy = p.withoutExtension(e.path); // <item>.<code>
+        final entry = await _entryAt('${p.withoutExtension(copy)}.json');
+        if (entry != null && copy.endsWith('.${entry.code}')) {
+          bytes += entry.ranges.length;
+        } else if (enabled) {
+          // Left by a clear. In another window's folder it is not stored yet.
+          try {
+            bytes += await e.length();
+          } on PathNotFoundException {
+            // Gone meanwhile.
+          }
+        }
+      }
+    }
+    return bytes;
+  }
+
+  Future<StreamEntryFile?> _entryAt(String path) async {
+    try {
+      return StreamEntryFile.decode(await File(path).readAsBytes());
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  /// The bytes a limit of [cap] would delete now, in the order they would go.
+  Future<int> wouldDrop(int cap) async {
+    await ready;
+    final total = totalBytes;
+    if (total <= cap) return 0;
+    var freed = 0;
+    for (final held in [false, true]) {
+      // A held song goes once released, if the limit is still exceeded then.
+      if (held && total - freed <= cap) break;
+      for (final copy in await _evictionOrder(held: held)) {
+        if (freed >= total - _target(cap)) break;
+        freed += copy.ranges.length;
+      }
+    }
+    return freed;
+  }
+
+  /// What eviction brings the store down to.
+  static int _target(int cap) => cap * 9 ~/ 10;
+
   void _scheduleUpkeep({bool askSpace = false}) =>
       _home.run(() => unawaited(_upkeep(askSpace: askSpace)));
 
@@ -26,11 +100,12 @@ extension StreamStoreUpkeep on StreamStore {
     var short = 0;
     if (askSpace) {
       final free = await _freeSpace(root);
+      _spaceKnown = free != null;
       // An unknown answer leaves it to the write failing.
       if (free != null) short = max(0, StreamStore.reservedFreeBytes - free);
     }
     final total = totalBytes;
-    final excess = total > _cap ? total - _cap * 9 ~/ 10 : 0;
+    final excess = total > _cap ? total - _target(_cap) : 0;
     var freed = 0;
     if (max(short, excess) > 0 && await _own()) {
       for (final copy in await _evictionOrder()) {
@@ -47,7 +122,7 @@ extension StreamStoreUpkeep on StreamStore {
 
   /// Songs outside the queue, least recently used first, then the queued ones
   /// in the order [StreamStore.queueOrder] gives them up.
-  Future<List<StreamCopy>> _evictionOrder() async {
+  Future<List<StreamCopy>> _evictionOrder({bool held = false}) async {
     var queue = const <String>[];
     try {
       queue = await queueOrder?.call() ?? queue;
@@ -60,7 +135,9 @@ extension StreamStoreUpkeep on StreamStore {
     return [
       for (final slot in _slots.values)
         if (slot.current case final copy?
-            when slot.holds == 0 && copy._live && copy.ranges.length > 0)
+            when (slot.holds > 0) == held &&
+                copy._live &&
+                copy.ranges.length > 0)
           copy,
     ]..sort((a, b) {
       final byQueue = of(a).compareTo(of(b));
@@ -120,8 +197,13 @@ extension StreamStoreUpkeep on StreamStore {
 
   /// Deletes every stored song; the lock files stay. False when something may
   /// still be there.
-  Future<bool> clear() =>
-      _delete(() => _groupChain.run(() => _deleteGroups((_) => true)));
+  Future<bool> clear() async {
+    final done = await _delete(
+      () => _groupChain.run(() => _deleteGroups((_) => true)),
+    );
+    _leftovers = !done;
+    return done;
+  }
 
   /// Deletes the groups, on disk or being written, that are [wanted].
   Future<bool> _deleteGroups(bool Function(String group) wanted) async {

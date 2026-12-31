@@ -10757,6 +10757,114 @@ abstract class AppLocalizations {
   /// **'The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history.'**
   String get settingsBackupTooLargeError;
 
+  /// No description provided for @settingsStreamSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Streamed music'**
+  String get settingsStreamSection;
+
+  /// No description provided for @settingsStreamListened.
+  ///
+  /// In en, this message translates to:
+  /// **'Music you have streamed'**
+  String get settingsStreamListened;
+
+  /// No description provided for @settingsStreamListenedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays again without using data'**
+  String get settingsStreamListenedDesc;
+
+  /// No description provided for @settingsStreamFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The device is almost full, so saving is paused'**
+  String get settingsStreamFull;
+
+  /// No description provided for @settingsStreamClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear streamed music'**
+  String get settingsStreamClear;
+
+  /// No description provided for @settingsStreamClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear streamed music?'**
+  String get settingsStreamClearTitle;
+
+  /// No description provided for @settingsStreamClearMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing these songs again will use data. Music you keep offline is not removed.'**
+  String get settingsStreamClearMessage;
+
+  /// No description provided for @settingsStreamMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum size'**
+  String get settingsStreamMax;
+
+  /// No description provided for @settingsStreamMaxCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'When full, the music heard longest ago goes first. 500 MB of the device is always left free.'**
+  String get settingsStreamMaxCaption;
+
+  /// No description provided for @settingsStreamMaxCaptionNoReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'When full, the music heard longest ago goes first.'**
+  String get settingsStreamMaxCaptionNoReserve;
+
+  /// No description provided for @settingsStreamOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsStreamOff;
+
+  /// No description provided for @settingsStreamOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Streamed music is not saved'**
+  String get settingsStreamOffDesc;
+
+  /// No description provided for @settingsStreamLowerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower to {size}?'**
+  String settingsStreamLowerTitle(String size);
+
+  /// No description provided for @settingsStreamLowerMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'About {size} of the music heard longest ago will be removed. Playing it again will use data.'**
+  String settingsStreamLowerMessage(String size);
+
+  /// No description provided for @settingsStreamLower.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower'**
+  String get settingsStreamLower;
+
+  /// No description provided for @settingsStreamOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop saving streamed music?'**
+  String get settingsStreamOffTitle;
+
+  /// No description provided for @settingsStreamOffMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} of saved music will be removed. Playing it again will use data.'**
+  String settingsStreamOffMessage(String size);
+
+  /// No description provided for @settingsStreamTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get settingsStreamTurnOff;
+
   /// No description provided for @sleepTimerHint.
   ///
   /// In en, this message translates to:

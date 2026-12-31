@@ -23,6 +23,7 @@ class StoredDataRow extends StatefulWidget {
     this.locked = false,
     this.destructive = false,
     this.sizeInMessage = false,
+    this.warning,
     this.revision = 0,
     this.onMeasured,
     this.onCleared,
@@ -47,6 +48,7 @@ class StoredDataRow extends StatefulWidget {
        locked = false,
        destructive = false,
        sizeInMessage = false,
+       warning = null,
        keptDescription = null,
        onCleared = null;
 
@@ -77,6 +79,9 @@ class StoredDataRow extends StatefulWidget {
 
   /// The question starts with the size measured.
   final bool sizeInMessage;
+
+  /// What is wrong, shown in the error colour in place of [description].
+  final String? warning;
 
   /// What to show for the measured size when that is not the size itself:
   /// pending until it can be worked out, null bytes when it never can.
@@ -193,6 +198,7 @@ class _StoredDataRowState extends State<StoredDataRow> {
             : _cleared && bytes != null
             ? widget.keptDescription ?? widget.description
             : widget.description;
+        final warning = widget.warning;
         return SetupRowFrame(
           leading: leading == null ? null : Icon(leading),
           title: Text(widget.title),
@@ -201,8 +207,8 @@ class _StoredDataRowState extends State<StoredDataRow> {
                 ? l.settingsDataClearing
                 : _failed
                 ? l.settingsDataError
-                : '$size · $detail',
-            style: _failed && !_busy
+                : '$size · ${warning ?? detail}',
+            style: (_failed || warning != null) && !_busy
                 ? TextStyle(color: Theme.of(context).colorScheme.error)
                 : null,
           ),

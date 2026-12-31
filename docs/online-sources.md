@@ -392,6 +392,17 @@ of a removed plugin come back only after it is installed again.
   `onlinePagedPageProvider(PagedKey)` share `PagedRuns<R>` (generation guard,
   pause while covered, 1000-row / 50-page `mergeCardPage`). Lazy sections in
   details drop; shelves use `KShelf` (no desktop chevrons).
+- **Song row gestures:** Only tracks in `OnlineCardRow` take horizontal drags.
+  Opening the song menu and releasing a left swipe past the threshold both
+  check the current plugin and network state. A locked or removed plugin,
+  or an offline device without a ready copy of this song, disables Next and
+  Queue. Both tiles give the library's reason in the tooltip and screen
+  reader label. A blocked swipe shows that reason without Retry and writes
+  nothing. Otherwise the swipe runs `OnlineMenuActions.queue`, including
+  when the check fails or times out. The root navigator keeps the notice
+  visible if the results change. A right swipe shares the guarded
+  `RemoteSongInfoOpener` with Alt+Enter. Both actions are available to screen
+  readers. Other cards leave horizontal drags to the pager.
 - **Play and menus:** `OnlinePlayAction.playFrom` uses `PlayRequests` (newest
   tap wins, [library.md](library.md#navigation-play-request-contract-layers-menus-and-cover-tint)),
   writes a 200-card `playWindow`, sets `onlinePlayContext` (`ref = null`), and

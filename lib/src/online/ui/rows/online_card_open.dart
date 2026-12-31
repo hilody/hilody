@@ -89,6 +89,7 @@ class OnlineCardActions extends ConsumerWidget {
     required this.listKey,
     required this.builder,
     this.onPlay,
+    this.playNext,
   });
 
   final OnlineCard card;
@@ -97,6 +98,7 @@ class OnlineCardActions extends ConsumerWidget {
   /// it is on (the song menu leaves that link out).
   final OnlineListKey listKey;
   final PlayCard? onPlay;
+  final RemotePlayNext? playNext;
 
   /// [onMenu] opens the card's menu as the keyboard does (anchored to the
   /// card); null when the card has none.
@@ -151,6 +153,7 @@ class OnlineCardActions extends ConsumerWidget {
     if (card.kind == OnlineCardKind.track) {
       child = remoteSongInfoShortcut(
         context,
+        playNext: playNext,
         resolve: (container) => resolveOnlineTrack(container, installId, card),
         child: child,
       );

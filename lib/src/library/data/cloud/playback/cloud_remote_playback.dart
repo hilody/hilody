@@ -180,7 +180,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   final CloudAccountSessions sessions;
   final void Function(String uid)? onReachable;
 
-  /// The stream cache; null when it is off.
+  /// The stream cache; null when the caller has none.
   final StreamStore? store;
   final NetworkCost? _networkCost;
   final bool ownSessions;
@@ -822,9 +822,13 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   }) async {
     final store = this.store;
     final owner = sessions.ownerOf(uid);
-    if (store == null || owner == null) return null;
-    // Not remembered when refused: the next song asks again.
-    if (!await store.claimGroup(StreamRoute.cloud, uid, owner)) return null;
+    if (store == null || store.capBytes <= 0 || owner == null) return null;
+    // Asked twice: the first claim after the system cleared the cache only
+    // takes the folder back. A refusal is not remembered.
+    if (!await store.claimGroup(StreamRoute.cloud, uid, owner) &&
+        !await store.claimGroup(StreamRoute.cloud, uid, owner)) {
+      return null;
+    }
     final key = StreamKey(StreamRoute.cloud, uid, record.locator);
     final copy = store.lookup(key);
     if (copy != null && _outdated(copy.info, record, uid)) {
@@ -887,10 +891,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     return now.revision != null && now.revision != stored.revision;
   }
 
-  /// shortcut: a warning, so that a release build prints it while the cache is
-  /// checked on a phone; lower it to info once the cache is on by default.
   void _logOpened(String trackUid, String what) =>
-      _log.warning('cloud stream $trackUid: $what');
+      _log.info('cloud stream $trackUid: $what');
 
   void _recordRefusal(
     String url,

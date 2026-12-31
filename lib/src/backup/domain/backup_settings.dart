@@ -86,6 +86,7 @@ const backupExportedSettings = <String>{
   'playback.seek_bar_tuning',
   'playback.seek_skin_random',
   'playback.seek_skin_random_builtins',
+  'playback.stream_cache_mb',
 };
 
 /// Reason to keys that stay on the device. A key ending in `*` covers every key

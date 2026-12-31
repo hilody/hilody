@@ -274,10 +274,21 @@ void main() {
     expect(await files(dir), isEmpty);
   });
 
+  test('a whole song is published while it is still open', () async {
+    final store = await openStore(dir);
+    final copy = (await store.create(song, info()))!;
+    store.write(copy, 0, bytes(99));
+    await store.settle();
+    expect(await jsons(), isEmpty);
+    store.write(copy, 99, bytes(1, 99));
+    await store.settle();
+    expect(await jsons(), hasLength(1));
+  });
+
   test('a failed entry write is tried again at the next commit', () async {
     final store = await failingOnce('commit.rename');
     final copy = (await store.create(song, info()))!;
-    store.write(copy, 0, bytes(100));
+    store.write(copy, 0, bytes(60));
     await store.commit(copy);
     expect(await jsons(), isEmpty);
     await store.commit(copy);

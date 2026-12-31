@@ -9,8 +9,10 @@ import 'package:logging/logging.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/info/open_song_info.dart' show showSongInfo;
 import '../../../library/ui/leave_page.dart' show pageCanLeave;
+import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart' show menuLoadLimit;
 import '../../../media/domain/track_info.dart';
+import '../../../playback/ui/track_block.dart';
 import 'online_page_cancel.dart' show pageRouteOf;
 
 final _log = Logger('online.menu');
@@ -76,27 +78,78 @@ class RemoteSongInfoOpener {
   }
 }
 
-/// Alt+Enter on the focused song row or card [child] opens the info of its own
-/// song, not the one the shell's shortcut would pick.
+/// The menu action of a song row, with a context that outlives the row.
+typedef RemotePlayNext = Future<void> Function(
+  ProviderContainer container,
+  BuildContext root,
+  MenuActionRunner runner,
+);
+
+/// Only release starts the lookup. The root owns the notice even when the
+/// result has disappeared by the time the account answers.
+Future<void> playNextIfAvailable(
+  BuildContext root,
+  Future<TrackBlock?> readBlock,
+  Future<void> Function() queue,
+) async {
+  final block = await readBlock;
+  if (!root.mounted) return;
+  if (block != null && block.blocksPlayback) {
+    showTrackBlock(root, block);
+    return;
+  }
+  await queue();
+}
+
+/// Alt+Enter on a focused song opens its own info. Only list rows supply
+/// [playNext] and take horizontal drags away from the surrounding pager.
 Widget remoteSongInfoShortcut(
   BuildContext context, {
   required Future<TrackInfo?> Function(ProviderContainer container) resolve,
+  RemotePlayNext? playNext,
   required Widget child,
-}) => CallbackShortcuts(
-  bindings: {
-    const SingleActivator(
-      LogicalKeyboardKey.enter,
-      alt: true,
-      includeRepeats: false,
-    ): () {
-      final container = ProviderScope.containerOf(context, listen: false);
-      final opener = RemoteSongInfoOpener(
-        container,
-        () => resolve(container),
-        menuBelow: false,
-      );
-      unawaited(opener(context, true));
+}) {
+  void openInfo({required bool viaKeyboard}) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final opener = RemoteSongInfoOpener(
+      container,
+      () => resolve(container),
+      menuBelow: false,
+    );
+    unawaited(opener(context, viaKeyboard));
+  }
+
+  if (playNext != null) {
+    final l10n = AppLocalizations.of(context);
+    child = KSwipeActions.capped(
+      end: KSwipeAction(
+        icon: KIcons.playlistPlay,
+        label: l10n.libraryMenuPlayNext,
+        onTrigger: () {
+          final container = ProviderScope.containerOf(context, listen: false);
+          final root = Navigator.of(context, rootNavigator: true).context;
+          unawaited(
+            playNext(container, root, MenuActionRunner(container, root)),
+          );
+        },
+      ),
+      start: KSwipeAction(
+        icon: KIcons.info,
+        label: l10n.libraryMenuSongInfo,
+        onTrigger: () => openInfo(viaKeyboard: false),
+      ),
+      child: child,
+    );
+  }
+  return CallbackShortcuts(
+    bindings: {
+      const SingleActivator(
+        LogicalKeyboardKey.enter,
+        alt: true,
+        includeRepeats: false,
+      ): () =>
+          openInfo(viaKeyboard: true),
     },
-  },
-  child: child,
-);
+    child: child,
+  );
+}

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart' show cloudAccountStatesAppOverride;
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/domain/local_copies.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
@@ -15,27 +16,30 @@ import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
+import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/library/state/music_folders_providers.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
-import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/online/online_extension.dart';
-import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody/src/platform/domain/file_manager.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:logging/logging.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../playback/support/fake_local_copies.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../browse/support/library_fixture.dart';
 import 'menu_fixtures.dart';
@@ -103,12 +107,16 @@ void main() {
       webLink: 'https://audius.co/weeknd/blinding-lights',
     );
 
+    late FakeLocalCopies copies;
     setUp(() async {
+      copies = FakeLocalCopies();
       db = openTestDb();
       addTearDown(db.close);
       spy = _SpyMembership(db);
       container = ProviderContainer(
         overrides: [
+          networkOfflineProvider.overrideWithValue(true),
+          localCopiesProvider.overrideWithValue(copies),
           appDatabaseProvider.overrideWithValue(db),
           settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
           libraryMembershipProvider.overrideWithValue(spy),
@@ -142,6 +150,63 @@ void main() {
         name: 'Navidrome',
       );
     });
+
+    for (final plugin in [true, false]) {
+      test(
+        'queue tiles follow ${plugin ? "offline plugin" : "gone cloud song"} and its copy',
+        () async {
+          final src = plugin ? pluginSrc : cloudSrc;
+          final id = TrackId(
+            await addLibraryTrack(
+              db,
+              source: src,
+              locator: 'song',
+              title: 'Perfect',
+              status: TrackStatus.remote,
+            ),
+          );
+          final info = TrackInfo(
+            id: id,
+            title: 'Perfect',
+            status: TrackAvailability.remote,
+            relPath: 'song',
+            remote: plugin
+                ? RemoteTrackInfo(
+                    sourceId: src,
+                    installId: 'audius',
+                    locator: 'song',
+                  )
+                : null,
+            cloudSourceUid: plugin ? null : 'u1',
+            cloudSourceKind: plugin ? null : SourceKind.subsonic,
+            cloudGone: !plugin,
+          );
+          final l = env().l10n;
+          for (final kept in [false, true]) {
+            if (kept) {
+              copies.ready[id.value] = const LocalCopyFile(
+                fileName: 'x.mp3',
+                format: 'mp3',
+              );
+            }
+            final spec = await songMenuSpec(
+              container,
+              env(),
+              info,
+              const MenuOrigin.list(),
+            );
+            final reason = kept
+                ? null
+                : plugin
+                ? l.playbackNoticePausedOffline
+                : l.cloudGone('Navidrome');
+            expect(spec.actionBar!.playNextDisabledReason, reason);
+            expect(spec.actionBar!.enqueueDisabledReason, reason);
+            if (plugin) expect(spec.header.note, 'Audius');
+          }
+        },
+      );
+    }
 
     test('local song does not query inLibraryOf', () async {
       final id = TrackId(
@@ -426,6 +491,15 @@ void main() {
       );
       expect(loginSpec.header.note, '6:18 · Sign in again · Rclone');
       expect(loginSpec.header.noteDanger, isTrue);
+      expect(
+        loginSpec.actionBar!.playNextDisabledReason,
+        'Sign in again · Rclone',
+      );
+      expect(
+        loginSpec.actionBar!.enqueueDisabledReason,
+        'Sign in again · Rclone',
+      );
+      expect(unreachableSpec.actionBar!.playNextDisabledReason, isNull);
 
       // Soft-deleted cloud account -> Account deleted (muted).
       await (db.update(db.sources)..where((s) => s.id.equals(davSrc))).write(
