@@ -10416,6 +10416,36 @@ abstract class AppLocalizations {
   /// **'Each song\'s waveform is made again when you play it.'**
   String get settingsDataWaveformsMessage;
 
+  /// No description provided for @settingsDataLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded lyrics'**
+  String get settingsDataLyrics;
+
+  /// No description provided for @settingsDataLyricsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics you chose to keep stay'**
+  String get settingsDataLyricsDesc;
+
+  /// No description provided for @settingsDataLyricsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded lyrics'**
+  String get settingsDataLyricsClear;
+
+  /// No description provided for @settingsDataLyricsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded lyrics?'**
+  String get settingsDataLyricsTitle;
+
+  /// No description provided for @settingsDataLyricsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics are looked up again when you open a song. Lyrics you chose to keep are not lost.'**
+  String get settingsDataLyricsMessage;
+
   /// No description provided for @sleepTimerHint.
   ///
   /// In en, this message translates to:

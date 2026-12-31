@@ -3,6 +3,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../foundation/domain/stored_data.dart';
+import '../../../../lyrics/state/lyrics_storage_providers.dart';
 import '../../../../lyrics/state/reading/lyrics_reading_provider.dart';
 import '../../../../playback/state/waveform_providers.dart';
 import '../../settings_routes.dart';
@@ -11,11 +13,40 @@ import 'stored_data_row.dart';
 
 /// Data and storage: what each kind of data takes and, for what the app can
 /// make again, a way to clear it.
-class DataSettingsPage extends ConsumerWidget {
+class DataSettingsPage extends ConsumerStatefulWidget {
   const DataSettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DataSettingsPage> createState() => _DataSettingsPageState();
+}
+
+class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
+  /// Grows with each clear: one clear can change another row's size.
+  int _revision = 0;
+
+  Widget _cache(
+    StoredData data, {
+    required IconData icon,
+    required String title,
+    required String description,
+    required String clearLabel,
+    required String confirmTitle,
+    required String confirmMessage,
+  }) => StoredDataRow(
+    data: data,
+    leading: icon,
+    title: title,
+    description: description,
+    clearLabel: clearLabel,
+    confirmTitle: confirmTitle,
+    confirmMessage: confirmMessage,
+    sizeInMessage: true,
+    revision: _revision,
+    onCleared: () => setState(() => _revision++),
+  );
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return SettingsScaffold(
       title: l.settingsRootData,
@@ -28,25 +59,32 @@ class DataSettingsPage extends ConsumerWidget {
           hint: l.settingsDataCacheHint,
           hintTooltip: l.settingsSectionHintTooltip(l.settingsDataCacheSection),
           children: [
-            StoredDataRow(
-              data: ref.watch(waveformStorageProvider),
-              leading: KIcons.seekBar,
+            _cache(
+              ref.watch(waveformStorageProvider),
+              icon: KIcons.seekBar,
               title: l.settingsDataWaveforms,
               description: l.settingsDataWaveformsDesc,
               clearLabel: l.settingsDataWaveformsClear,
               confirmTitle: l.settingsDataWaveformsTitle,
               confirmMessage: l.settingsDataWaveformsMessage,
-              sizeInMessage: true,
             ),
-            StoredDataRow(
-              data: ref.watch(readingCacheProvider),
-              leading: KIcons.readings,
+            _cache(
+              ref.watch(onlineLyricsStorageProvider),
+              icon: KIcons.lyrics,
+              title: l.settingsDataLyrics,
+              description: l.settingsDataLyricsDesc,
+              clearLabel: l.settingsDataLyricsClear,
+              confirmTitle: l.settingsDataLyricsTitle,
+              confirmMessage: l.settingsDataLyricsMessage,
+            ),
+            _cache(
+              ref.watch(readingCacheProvider),
+              icon: KIcons.readings,
               title: l.settingsDataReadings,
               description: l.settingsDataReadingsDesc,
               clearLabel: l.lyricsReadingClear,
               confirmTitle: l.lyricsReadingClearTitle,
               confirmMessage: l.settingsDataReadingsMessage,
-              sizeInMessage: true,
             ),
           ],
         ),

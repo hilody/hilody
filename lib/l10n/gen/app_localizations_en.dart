@@ -7919,6 +7919,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Each song\'s waveform is made again when you play it.';
 
   @override
+  String get settingsDataLyrics => 'Downloaded lyrics';
+
+  @override
+  String get settingsDataLyricsDesc => 'Lyrics you chose to keep stay';
+
+  @override
+  String get settingsDataLyricsClear => 'Clear downloaded lyrics';
+
+  @override
+  String get settingsDataLyricsTitle => 'Clear downloaded lyrics?';
+
+  @override
+  String get settingsDataLyricsMessage =>
+      'Lyrics are looked up again when you open a song. Lyrics you chose to keep are not lost.';
+
+  @override
   String get sleepTimerHint => 'Tap an item to start right away.';
 
   @override

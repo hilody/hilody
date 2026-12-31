@@ -939,5 +939,10 @@
   "settingsDataWaveformsDesc": "Made again when you play",
   "settingsDataWaveformsClear": "Clear waveforms",
   "settingsDataWaveformsTitle": "Clear waveforms?",
-  "settingsDataWaveformsMessage": "Each song's waveform is made again when you play it."
+  "settingsDataWaveformsMessage": "Each song's waveform is made again when you play it.",
+  "settingsDataLyrics": "Downloaded lyrics",
+  "settingsDataLyricsDesc": "Lyrics you chose to keep stay",
+  "settingsDataLyricsClear": "Clear downloaded lyrics",
+  "settingsDataLyricsTitle": "Clear downloaded lyrics?",
+  "settingsDataLyricsMessage": "Lyrics are looked up again when you open a song. Lyrics you chose to keep are not lost."
 }

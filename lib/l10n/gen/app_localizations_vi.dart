@@ -7133,6 +7133,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Dạng sóng của mỗi bài được tạo lại khi phát.';
 
   @override
+  String get settingsDataLyrics => 'Lời bài đã tải';
+
+  @override
+  String get settingsDataLyricsDesc => 'Lời bạn đã chọn giữ không bị xoá';
+
+  @override
+  String get settingsDataLyricsClear => 'Xoá lời bài đã tải';
+
+  @override
+  String get settingsDataLyricsTitle => 'Xoá lời bài đã tải?';
+
+  @override
+  String get settingsDataLyricsMessage =>
+      'Lời được tìm lại khi bạn mở bài. Lời bạn đã chọn giữ không mất.';
+
+  @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
 
   @override
