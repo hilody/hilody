@@ -23,7 +23,7 @@ class _FillOpener implements UpstreamOpener {
     if (answer == null ||
         view == null ||
         view.installedAt != _p.gen ||
-        await _r.gate.locked(_p.installId) == GateAnswer.locked) {
+        gateRefusal(await _r.gate.locked(_p.installId)) != null) {
       return const Err(null);
     }
     final origin = UpstreamTarget(answer.url, answer.headers);

@@ -427,6 +427,9 @@ void main() {
     rig.lock();
     expect(await asks(), isFalse, reason: 'locked');
     rig.w.locked = {};
+    rig.w.lockError = StateError('no answer');
+    expect(await asks(), isFalse, reason: 'lock unknown');
+    rig.w.lockError = null;
     expect(await asks(), isTrue);
     // The playback's own watcher is the one asked, so wait for it.
     int? installedAt() => rig.port.watcher.view(rig.w.installId)?.installedAt;

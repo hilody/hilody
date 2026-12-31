@@ -75,6 +75,8 @@ class ImplRig {
       http: net.client,
       lockedIds: () async {
         w.lockCalls++;
+        final error = w.lockError;
+        if (error != null) throw error;
         return w.locked;
       },
       limits: limits,
