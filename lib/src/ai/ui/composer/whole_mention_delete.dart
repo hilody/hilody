@@ -2,7 +2,8 @@ import 'package:flutter/services.dart';
 
 import '../../domain/variables/mention.dart';
 
-/// Backspace at the end of a mention takes the whole mention.
+/// Backspace at the end of a mention takes the whole mention, and so does a
+/// longer deletion (a word, a swipe) that starts behind it.
 ///
 /// A formatter, not a key handler: an on-screen keyboard sends no key events.
 class WholeMentionDelete extends TextInputFormatter {
@@ -29,7 +30,7 @@ class WholeMentionDelete extends TextInputFormatter {
       return newValue;
     }
     for (final token in tokensIn(oldValue.text)) {
-      if (token.end == end && from > token.start) {
+      if (token.end <= end && from > token.start && from < token.end) {
         return TextEditingValue(
           text: oldValue.text.replaceRange(token.start, end, ''),
           selection: TextSelection.collapsed(offset: token.start),

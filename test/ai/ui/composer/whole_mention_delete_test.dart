@@ -56,6 +56,18 @@ void main() {
     expect(setup.controller.text, 'see ');
   });
 
+  testWidgets('and a longer deletion that starts behind the mention', (
+    t,
+  ) async {
+    final setup = await _pump(t);
+    await _ime(t, 'see @Shape of You ');
+    await _ime(t, 'see @Shape of You');
+    expect(setup.controller.text, 'see @Shape of You');
+    await _ime(t, 'see @Shape of You ');
+    await _ime(t, 'see @Shape of ');
+    expect(setup.controller.text, 'see ');
+  });
+
   testWidgets('and one over a composing last word', (t) async {
     final setup = await _pump(t);
     await _ime(
@@ -114,6 +126,10 @@ void main() {
     };
     expect(pieces['@Who?']!.backgroundColor, scheme.tertiaryContainer);
     expect(pieces['@Shape of You']!.color, scheme.primary);
+    expect(
+      pieces['@Shape of You']!.backgroundColor,
+      scheme.primary.withValues(alpha: 0.14),
+    );
     expect(pieces[' and '], isNull);
   });
 }

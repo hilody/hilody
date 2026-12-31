@@ -183,7 +183,8 @@ so swaps are seamless:
     it, and a bare "@" with nothing to offer says how to get something. It stays
     shut inside or right after a mention and while a turn runs. Choosing writes
     the name and a space. A backspace at the end of a mention, or of the
-    skill's "/name", deletes all of it. Both are painted alike, and as a
+    skill's "/name", deletes all of it, and so does a longer deletion that
+    starts behind it. Both are painted alike, and as a
     warning when they cannot be sent. See [ai.md](ai.md) for what is sent.
   - **Skills in the composer (`skill_slash.dart`):** the chosen skill is the
     "/name" the field starts with, followed by a space or nothing
