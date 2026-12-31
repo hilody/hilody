@@ -385,9 +385,14 @@ tiles, top result, menus).
   pause while covered, 1000-row / 50-page `mergeCardPage`). Lazy sections in
   details drop; shelves use `KShelf` (no desktop chevrons).
 - **Song row gestures:** Only tracks in `OnlineCardRow` take horizontal drags.
-  Releasing past the threshold on the left runs the menu's
-  `OnlineMenuActions.queue` with the root navigator context so the queue and
-  notice survive a change of results. A right swipe shares the guarded
+  Opening the song menu and releasing a left swipe past the threshold both
+  check the current plugin and network state. A locked or removed plugin,
+  or an offline device without a ready copy of this song, disables Next and
+  Queue. Both tiles give the library's reason in the tooltip and screen
+  reader label. A blocked swipe shows that reason without Retry and writes
+  nothing. Otherwise the swipe runs `OnlineMenuActions.queue`, including
+  when the check fails or times out. The root navigator keeps the notice
+  visible if the results change. A right swipe shares the guarded
   `RemoteSongInfoOpener` with Alt+Enter. Both actions are available to screen
   readers. Other cards leave horizontal drags to the pager.
 - **Play and menus:** `OnlinePlayAction.playFrom` uses `PlayRequests` (newest
