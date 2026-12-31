@@ -7165,6 +7165,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bài đã dịch phải dịch lại. Nếu dùng dịch vụ AI, việc đó có thể tốn phí.';
 
   @override
+  String get settingsDataLogs => 'Nhật ký plugin';
+
+  @override
+  String get settingsDataLogsDesc => 'Dùng khi báo lỗi plugin';
+
+  @override
+  String get settingsDataLogsClear => 'Xoá nhật ký plugin';
+
+  @override
+  String get settingsDataLogsTitle => 'Xoá nhật ký plugin?';
+
+  @override
+  String get settingsDataLogsMessage =>
+      'Lần chạy trước của plugin sẽ không còn trong nhật ký.';
+
+  @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
 
   @override

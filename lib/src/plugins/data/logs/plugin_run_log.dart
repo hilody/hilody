@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:logging/logging.dart';
 
+import '../../../foundation/domain/stored_data.dart';
 import '../../domain/logs/run_log_event.dart';
 import '../store/plugin_store_rules.dart';
 import 'log_lines.dart';
@@ -28,7 +29,7 @@ const runLogMaxAge = Duration(days: 7);
 ///
 /// Events arrive already redacted. A write failure is logged once (its type
 /// only) and swallowed: a log never fails a run.
-class PluginRunLog {
+class PluginRunLog implements StoredData {
   PluginRunLog(
     this.directory, {
     this.maxBytes = runLogMaxBytes,
@@ -53,6 +54,34 @@ class PluginRunLog {
   final int maxBytes;
   final Duration maxAge;
   final DateTime Function() _clock;
+
+  @override
+  String get id => 'plugins.logs';
+
+  /// The bytes of every plugin's log files. A failure is reported without its
+  /// path.
+  @override
+  Future<int> sizeBytes() async {
+    var total = 0;
+    try {
+      if (!await directory.exists()) return 0;
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is! File) continue;
+        if (_ownerOf(entity.uri.pathSegments.last) == null) continue;
+        final stat = await entity.stat();
+        // Rotated away since the listing: nothing to count.
+        if (stat.type == FileSystemEntityType.file) total += stat.size;
+      }
+    } on FileSystemException catch (e) {
+      throw FileSystemException('plugin logs not measured', null, e.osError);
+    }
+    return total;
+  }
+
+  /// Goes through [deleteOrphans] so it queues behind running writes. A file
+  /// that cannot be deleted is logged there and stays in [sizeBytes].
+  @override
+  Future<void> clear() => deleteOrphans(const {});
 
   // Writes queue per plugin id.
   final _tails = <String, Future<void>>{};

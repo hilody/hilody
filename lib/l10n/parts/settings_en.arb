@@ -949,5 +949,10 @@
   "settingsDataTranslationsDesc": "Translating again may use AI calls",
   "settingsDataTranslationsClear": "Clear lyrics translations",
   "settingsDataTranslationsTitle": "Clear lyrics translations?",
-  "settingsDataTranslationsMessage": "Translated songs need translating again. With an AI service that may cost money."
+  "settingsDataTranslationsMessage": "Translated songs need translating again. With an AI service that may cost money.",
+  "settingsDataLogs": "Plugin logs",
+  "settingsDataLogsDesc": "Used when reporting a plugin problem",
+  "settingsDataLogsClear": "Clear plugin logs",
+  "settingsDataLogsTitle": "Clear plugin logs?",
+  "settingsDataLogsMessage": "Earlier plugin runs will no longer be in the log."
 }

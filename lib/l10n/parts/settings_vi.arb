@@ -939,5 +939,10 @@
   "settingsDataTranslationsDesc": "Dịch lại có thể tốn lượt gọi AI",
   "settingsDataTranslationsClear": "Xoá bản dịch lời",
   "settingsDataTranslationsTitle": "Xoá bản dịch lời?",
-  "settingsDataTranslationsMessage": "Bài đã dịch phải dịch lại. Nếu dùng dịch vụ AI, việc đó có thể tốn phí."
+  "settingsDataTranslationsMessage": "Bài đã dịch phải dịch lại. Nếu dùng dịch vụ AI, việc đó có thể tốn phí.",
+  "settingsDataLogs": "Nhật ký plugin",
+  "settingsDataLogsDesc": "Dùng khi báo lỗi plugin",
+  "settingsDataLogsClear": "Xoá nhật ký plugin",
+  "settingsDataLogsTitle": "Xoá nhật ký plugin?",
+  "settingsDataLogsMessage": "Lần chạy trước của plugin sẽ không còn trong nhật ký."
 }

@@ -10476,6 +10476,36 @@ abstract class AppLocalizations {
   /// **'Translated songs need translating again. With an AI service that may cost money.'**
   String get settingsDataTranslationsMessage;
 
+  /// No description provided for @settingsDataLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin logs'**
+  String get settingsDataLogs;
+
+  /// No description provided for @settingsDataLogsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Used when reporting a plugin problem'**
+  String get settingsDataLogsDesc;
+
+  /// No description provided for @settingsDataLogsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear plugin logs'**
+  String get settingsDataLogsClear;
+
+  /// No description provided for @settingsDataLogsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear plugin logs?'**
+  String get settingsDataLogsTitle;
+
+  /// No description provided for @settingsDataLogsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier plugin runs will no longer be in the log.'**
+  String get settingsDataLogsMessage;
+
   /// No description provided for @sleepTimerHint.
   ///
   /// In en, this message translates to:

@@ -7,6 +7,7 @@ import '../../../../foundation/domain/stored_data.dart';
 import '../../../../lyrics/state/lyrics_storage_providers.dart';
 import '../../../../lyrics/state/reading/lyrics_reading_provider.dart';
 import '../../../../playback/state/waveform_providers.dart';
+import '../../../../plugins/state/plugin_services_provider.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'stored_data_row.dart';
@@ -94,6 +95,15 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               clearLabel: l.lyricsReadingClear,
               confirmTitle: l.lyricsReadingClearTitle,
               confirmMessage: l.settingsDataReadingsMessage,
+            ),
+            _cache(
+              ref.watch(pluginLogStorageProvider),
+              icon: KIcons.pluginLogs,
+              title: l.settingsDataLogs,
+              description: l.settingsDataLogsDesc,
+              clearLabel: l.settingsDataLogsClear,
+              confirmTitle: l.settingsDataLogsTitle,
+              confirmMessage: l.settingsDataLogsMessage,
             ),
           ],
         ),

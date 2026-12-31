@@ -7952,6 +7952,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Translated songs need translating again. With an AI service that may cost money.';
 
   @override
+  String get settingsDataLogs => 'Plugin logs';
+
+  @override
+  String get settingsDataLogsDesc => 'Used when reporting a plugin problem';
+
+  @override
+  String get settingsDataLogsClear => 'Clear plugin logs';
+
+  @override
+  String get settingsDataLogsTitle => 'Clear plugin logs?';
+
+  @override
+  String get settingsDataLogsMessage =>
+      'Earlier plugin runs will no longer be in the log.';
+
+  @override
   String get sleepTimerHint => 'Tap an item to start right away.';
 
   @override
