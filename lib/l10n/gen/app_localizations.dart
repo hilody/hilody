@@ -15029,12 +15029,6 @@ abstract class AppLocalizations {
   /// **'Open log folder'**
   String get pluginsMenuLogsDesktop;
 
-  /// No description provided for @pluginsMenuLogsMobile.
-  ///
-  /// In en, this message translates to:
-  /// **'Share plugin logs…'**
-  String get pluginsMenuLogsMobile;
-
   /// No description provided for @pluginsSearchHint.
   ///
   /// In en, this message translates to:

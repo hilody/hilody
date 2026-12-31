@@ -11010,9 +11010,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsMenuLogsDesktop => 'Open log folder';
 
   @override
-  String get pluginsMenuLogsMobile => 'Share plugin logs…';
-
-  @override
   String get pluginsSearchHint =>
       'Search name, author, repository, host, #type';
 

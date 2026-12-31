@@ -10109,9 +10109,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsMenuLogsDesktop => 'Mở thư mục nhật ký';
 
   @override
-  String get pluginsMenuLogsMobile => 'Chia sẻ nhật ký plugin…';
-
-  @override
   String get pluginsSearchHint => 'Tìm tên, tác giả, repository, host, #loại';
 
   @override
