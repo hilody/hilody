@@ -179,13 +179,22 @@ void main() {
     expect(_row, findsOneWidget);
   });
 
-  testWidgets('off that leaves files says so on the row', (tester) async {
+  testWidgets('off that leaves files keeps the row until a retry', (
+    tester,
+  ) async {
     final cache = FakeStreamCache(bytes: 2 * _mb)..failClear = true;
     await _open(tester, cache);
     await _pick(tester, _en.settingsStreamOff);
     await tester.tap(find.text(_en.settingsStreamTurnOff));
     await tester.pumpAndSettle();
     expect(find.text('2.0 MB · ${_en.settingsDataError}'), findsOneWidget);
+
+    cache.failClear = false;
+    await tester.tap(find.byTooltip(_en.settingsStreamClear));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_en.settingsDataClear));
+    await tester.pumpAndSettle();
+    expect(_row, findsNothing);
   });
 
   testWidgets('opened while off there is only the limit', (tester) async {

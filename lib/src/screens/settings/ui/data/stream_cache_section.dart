@@ -160,8 +160,11 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
                 : null,
             revision: _revision,
             onMeasured: (bytes) {
-              // The measurement may have changed the two states above.
-              setState(() {});
+              // A retry may have emptied it: nothing is left to report then.
+              // The measurement may also have changed the states above.
+              setState(() {
+                if (bytes == 0) _offFailed = false;
+              });
               widget.onMeasured(bytes);
             },
           ),

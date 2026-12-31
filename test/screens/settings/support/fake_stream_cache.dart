@@ -40,7 +40,11 @@ class FakeStreamCache implements StreamCacheStorage {
   Future<void> clear() async {
     cleared++;
     await clearGate?.future;
-    if (failClear) throw StateError('clear failed');
+    if (failClear) {
+      // Like the store: songs are forgotten, their bytes stay and are counted.
+      changed();
+      throw StateError('clear failed');
+    }
     bytes = 0;
   }
 
