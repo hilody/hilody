@@ -21,6 +21,7 @@ import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:material_ui/material_ui.dart'
     show AlertDialog, MaterialLocalizations, Navigator, SnackBarAction;
 
+import '../test/support/icon_button_finders.dart';
 import 'support/harness.dart';
 
 /// The Queue page of the Playlist tab (`/playlists/queues`) and one saved
@@ -214,19 +215,19 @@ void main() {
 
     // Row menu (nothing is missing: no "remove gone songs" row).
     await tester.tap(firstRowMore());
-    final menuPlay = find.text(l10n().savedQueueMenuPlay);
+    final menuPlay = byMenuAction(l10n().savedQueueMenuPlay);
     await waitFor(() => menuPlay.evaluate().isNotEmpty, 'the row menu');
     for (final label in [
-      l10n().savedQueueMenuPlay,
+      l10n().libraryPlay,
       l10n().libraryShuffle,
-      l10n().savedQueueMenuAppend,
-      l10n().savedQueueMenuSaveAsPlaylist,
-      l10n().libraryMenuFavoriteAll,
+      l10n().libraryMenuBarQueueEnd,
+      l10n().libraryMenuBarPlaylist,
       l10n().historyMenuExportM3u,
       l10n().savedQueueMenuDelete,
     ]) {
       expect(find.text(label), findsWidgets, reason: 'menu item "$label"');
     }
+    expect(byIconButton(l10n().libraryMenuFavoriteAll), findsOneWidget);
     expect(find.text(l10n().savedQueueMenuRemoveMissing), findsNothing);
     await shot('list-menu');
     await closeMenuWithEscape(menuPlay, 'row menu');

@@ -23,6 +23,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_playback_commands.dart';
+import '../../../support/icon_button_finders.dart';
 import '../saved_queues/support/fake_saved_queue_store.dart';
 import '../support/detail_fixture.dart';
 import '../support/library_harness.dart';
@@ -369,7 +370,7 @@ void main() {
   );
 
   testWidgets(
-    'I3 mobile: "Add to playlist…" row path (menu_renderer) stacks over Most played menu, Back returns, Add closes both',
+    'I3 mobile: "Add to playlist…" tile (menu_renderer) stacks over Most played menu, Back returns, Add closes both',
     (tester) async {
       final h = await _pump(tester);
       final tracks = (await tester.runAsync(
@@ -410,8 +411,8 @@ void main() {
       expect(sheets, findsOneWidget);
       final menuWidth = tester.getRect(sheets.first).width;
 
-      // Tap the "Add to playlist…" row (AddToPlaylistAction in menu_renderer).
-      await tester.tap(find.text('Add to playlist…'));
+      // Tap the "Add to playlist…" tile (AddToPlaylistAction in menu_renderer).
+      await tester.tap(byMenuAction('Add to playlist…'));
       await h.settle(tester);
       await tester.pumpAndSettle();
 
@@ -431,7 +432,7 @@ void main() {
       expect(tester.getRect(sheets.first).width, closeTo(menuWidth, 0.5));
 
       // Reopen via row, pick Road Trip, tap Add -> closes both.
-      await tester.tap(find.text('Add to playlist…'));
+      await tester.tap(byMenuAction('Add to playlist…'));
       await h.settle(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Road Trip'));
@@ -547,7 +548,7 @@ void main() {
       expect(sheets, findsOneWidget);
       final menuWidth = tester.getRect(sheets.first).width;
 
-      await tester.tap(find.text('Save as playlist…'));
+      await tester.tap(byMenuAction('Save as playlist…'));
       await h.settle(tester);
       await tester.pumpAndSettle();
 
@@ -566,7 +567,7 @@ void main() {
       expect(sheets, findsOneWidget);
 
       // Reopen, pick Road Trip, tap Add -> closes both.
-      await tester.tap(find.text('Save as playlist…'));
+      await tester.tap(byMenuAction('Save as playlist…'));
       await h.settle(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Road Trip'));

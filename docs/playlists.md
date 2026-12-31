@@ -153,3 +153,7 @@ Edit, Ask AI when available, Copy name, Duplicate and Export M3U visible.
 Delete stays last and asks for confirmation. Favorites keeps Save as playlist
 visible and disables the header heart. Up to five rows stay on the main page,
 including cleanup actions. Unsupported exports are hidden.
+
+Saved queues offer Play, Append and Playlist as tiles. Each reads the saved
+queue again on tap. The header heart only adds to Favorites, even when all
+songs already belong to Favorites.

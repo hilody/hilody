@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/library/domain/history/history_models.dart';
@@ -69,34 +71,32 @@ void main() {
 
     test('rows in their groups, named after the range', () {
       final spec = _menu(entries: entries);
-      expect(
-        [
-          for (final g in spec.groups) rowIds([g]),
-        ],
-        [
-          [
-            MenuItemId.play,
-            MenuItemId.shuffle,
-            MenuItemId.playlist,
-            MenuItemId.favorite,
-            MenuItemId.playlistExportM3u,
-          ],
-        ],
-      );
+      expect(rowIds(spec.groups), [MenuItemId.playlistExportM3u]);
+      expect(spec.tiles, <MenuItemId>[.play, .shuffle, .playlist]);
+      expect(spec.tileRows.map((r) => r.id), spec.tiles);
+      expect(spec.actionBar!.favoriteIds, isEmpty);
+      expect(spec.actionBar!.favoriteAction, isA<RunAction>());
       expect(spec.header.title, 'Most played');
       expect(spec.header.subtitle, '30 days');
       expect(spec.header.note, '22/10 – 20/11/2026');
-      expect(rowOf(spec, MenuItemId.play).title, 'Play (by rank)');
-      expect(rowOf(spec, MenuItemId.shuffle).title, 'Shuffle');
-      expect(rowOf(spec, MenuItemId.favorite).title, 'Add all to favorites');
+      expect(spec.tileRows[0].title, 'Play (by rank)');
+      expect(spec.tileRows[1].title, 'Shuffle');
+      expect(spec.actionBar!.favoriteDisabledReason, isNull);
       for (final id in [
         MenuItemId.play,
         MenuItemId.shuffle,
         MenuItemId.playlist,
-        MenuItemId.favorite,
+
         MenuItemId.playlistExportM3u,
       ]) {
-        expect(rowOf(spec, id).enabled, isTrue, reason: '$id');
+        expect(
+          (id == MenuItemId.playlistExportM3u
+                  ? rowOf(spec, id)
+                  : spec.tileRows.singleWhere((r) => r.id == id))
+              .enabled,
+          isTrue,
+          reason: '$id',
+        );
       }
     });
 
@@ -105,7 +105,16 @@ void main() {
         _menu(entries: const []),
         _menu(entries: entries, stale: true),
       ]) {
-        for (final g in spec.groups) {
+        expect(
+          spec.actionBar!.favoriteDisabledReason,
+          _l10n.libraryNothingToPlay,
+        );
+        expect(spec.tileRows, hasLength(3));
+        expect(
+          spec.tileRows.map((r) => r.subtitle),
+          List.filled(3, _l10n.libraryNothingToPlay),
+        );
+        for (final g in [...spec.groups, spec.tileRows]) {
           for (final row in g) {
             expect(row.enabled, isFalse, reason: '${row.id}');
           }
@@ -119,7 +128,7 @@ void main() {
           topEntry(1, track: info(1, status: TrackAvailability.missing)),
         ],
       );
-      for (final row in spec.groups.expand((g) => g)) {
+      for (final row in [...spec.groups.expand((g) => g), ...spec.tileRows]) {
         expect(
           row.enabled,
           row.id == MenuItemId.playlistExportM3u,
@@ -142,6 +151,31 @@ void main() {
   });
 
   group('on the page', () {
+    testWidgets('already favorited songs keep an add-only heart', (t) async {
+      final store = FavoriteStoreFake(skipped: 2);
+      final ids = {TrackId(1), TrackId(2)};
+      await pumpMostPlayed(
+        t,
+        top: topList([topEntry(1), topEntry(2)]),
+        overrides: [
+          playlistStoreProvider.overrideWithValue(store),
+          favoriteTrackIdsProvider.overrideWith((_) => Stream.value(ids)),
+        ],
+      );
+      await _openPageMenu(t);
+      final words = mostPlayedL10n(t);
+      final heart = bySheetIconButton(words.libraryMenuFavoriteAll);
+      expect(heart, findsOneWidget);
+      expect(
+        bySheetIconButton(words.libraryMenuBarUnfavoriteAll),
+        findsNothing,
+      );
+      await t.tap(heart);
+      await pumpMenu(t);
+      expect(store.tracks.single, orderedEquals(ids));
+      expect(store.targets.single, [PlaylistUids.favorites]);
+      expect(heart, findsNothing);
+    });
     testWidgets('the hero ⋮ opens the menu in a sheet with every row', (
       tester,
     ) async {
@@ -151,11 +185,11 @@ void main() {
         'Phát (theo thứ hạng)',
         'Phát ngẫu nhiên',
         'Thêm vào playlist…',
-        'Thêm tất cả vào Yêu thích',
-        'Xuất M3U…',
       ]) {
-        expect(find.text(label), findsOneWidget, reason: label);
+        expect(byMenuAction(label), findsOneWidget, reason: label);
       }
+      expect(bySheetIconButton('Thêm tất cả vào Yêu thích'), findsOneWidget);
+      expect(find.text('Xuất M3U…'), findsOneWidget);
       expect(find.text('Phát tất cả'), findsNothing);
       expect(find.textContaining('đường dẫn tương đối'), findsNothing);
     });
@@ -174,7 +208,7 @@ void main() {
         ]),
       );
       await _openPageMenu(tester);
-      await tester.tap(find.text('Phát (theo thứ hạng)'));
+      await tester.tap(byMenuAction('Phát (theo thứ hạng)'));
       await pumpMenu(tester);
       var call = h.playback.calls.single as PlayTracksCall;
       expect(call.tracks.map((t) => t.value), [1, 3]);
@@ -182,7 +216,7 @@ void main() {
       expect(call.context.kind, PlayContextKind.mostPlayed);
 
       await _openPageMenu(tester);
-      await tester.tap(find.text('Phát ngẫu nhiên'));
+      await tester.tap(byMenuAction('Phát ngẫu nhiên'));
       await pumpMenu(tester);
       call = h.playback.calls.last as PlayTracksCall;
       expect(call.shuffle, isTrue);
@@ -206,7 +240,7 @@ void main() {
     ) async {
       await pumpMostPlayed(tester, top: topList([topEntry(1), topEntry(2)]));
       await _openPageMenu(tester);
-      await tester.tap(find.text('Thêm vào playlist…'));
+      await tester.tap(byMenuAction('Thêm vào playlist…'));
       await pumpMenu(tester);
       expect(find.textContaining('Nghe nhiều nhất · 30 ngày'), findsOneWidget);
     });
@@ -220,7 +254,7 @@ void main() {
         overrides: [playlistStoreProvider.overrideWithValue(store)],
       );
       await _openPageMenu(tester);
-      await tester.tap(find.text('Thêm tất cả vào Yêu thích'));
+      await tester.tap(bySheetIconButton('Thêm tất cả vào Yêu thích'));
       await pumpMenu(tester);
       expect(store.tracks.single.map((t) => t.value), [1, 2, 3]);
       expect(store.targets.single, [PlaylistUids.favorites]);
@@ -238,7 +272,7 @@ void main() {
         overrides: [playlistStoreProvider.overrideWithValue(store)],
       );
       await _openPageMenu(tester);
-      await tester.tap(find.text('Thêm tất cả vào Yêu thích'));
+      await tester.tap(bySheetIconButton('Thêm tất cả vào Yêu thích'));
       await pumpMenu(tester);
       expect(
         find.text(mostPlayedL10n(tester).libraryFavoriteFailed),
@@ -287,7 +321,7 @@ void main() {
       expect(header.subtitle, 'Miles');
       expect(header.note, mostPlayedL10n(tester).historyMenuMissing);
       expect(find.text('Lịch sử bài này'), findsOneWidget);
-      expect(find.text('Thêm vào playlist…'), findsNothing);
+      expect(byMenuAction('Thêm vào playlist…'), findsNothing);
     });
   });
 }

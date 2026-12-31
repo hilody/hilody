@@ -34,7 +34,7 @@ void main() {
         ]),
       );
       final l10n = l10nOf(t);
-      final menuPlay = find.text(l10n.savedQueueMenuPlay);
+      final menuPlay = byMenuAction(l10n.savedQueueMenuPlay);
 
       final gesture = await t.createGesture(kind: kind);
       await gesture.addPointer(location: Offset.zero);

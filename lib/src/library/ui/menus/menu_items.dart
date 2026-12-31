@@ -249,20 +249,15 @@ List<MenuItemSpec> playRows(
   ],
 ];
 
-/// The "Add all to favorites" row. [add] gets the container and returns the
-/// result (null: it already said why). The playlist and saved queue menus pass
-/// [MenuItemId.playlistFavoriteAll].
-MenuItemSpec favoriteAllRow(
+/// Without favoriteIds the presenter cannot turn this into a removal.
+MenuActionBarSpec addOnlyFavoriteBar(
   AppLocalizations l10n, {
   required bool enabled,
   required FavoriteAdd add,
-  MenuItemId id = MenuItemId.favorite,
-}) => MenuItemSpec(
-  id,
-  icon: KIcons.heart,
-  title: l10n.libraryMenuFavoriteAll,
-  enabled: enabled,
-  action: MenuAction.run((ctx) => addAllToFavoritesAndSay(ctx, add)),
+}) => MenuActionBarSpec(
+  kind: MenuBarKind.collection,
+  favoriteDisabledReason: enabled ? null : l10n.libraryNothingToPlay,
+  favoriteAction: MenuAction.run((ctx) => addAllToFavoritesAndSay(ctx, add)),
 );
 
 /// The "Advanced" removal rows for local-only, mixed, or online-only tracks:

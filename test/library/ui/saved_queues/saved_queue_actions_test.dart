@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
@@ -74,7 +76,7 @@ void main() {
         queue: _q(missing: {2}),
         playback: playback,
       );
-      await t.tap(find.text(l10nOf(t).savedQueueMenuPlay));
+      await t.tap(byMenuAction(l10nOf(t).savedQueueMenuPlay));
       await settle(t);
       final call = playback.calls.single as PlayTracksCall;
       expect(call.tracks.map((i) => i.value), [1, 3, 4]);
@@ -100,7 +102,7 @@ void main() {
         queue: _q(remote: {1, 2, 3, 4}),
         playback: playback,
       );
-      await t.tap(find.text(l10nOf(t).savedQueueMenuPlay));
+      await t.tap(byMenuAction(l10nOf(t).savedQueueMenuPlay));
       await settle(t);
       expect(playback.calls, hasLength(1));
       expect(find.textContaining('Đang phát hàng đợi'), findsNothing);
@@ -114,7 +116,7 @@ void main() {
         queue: _q(missing: {2}, remote: {3}),
         playback: playback,
       );
-      await t.tap(find.text(l10nOf(t).savedQueueMenuPlay));
+      await t.tap(byMenuAction(l10nOf(t).savedQueueMenuPlay));
       await settle(t);
       final call = playback.calls.single as PlayTracksCall;
       expect(call.tracks.map((i) => i.value), [1, 3, 4]);
@@ -139,7 +141,7 @@ void main() {
         _q(missing: {1, 2, 3, 4}),
       ]);
       await settle(t);
-      await t.tap(find.text(l10nOf(t).savedQueueMenuPlay));
+      await t.tap(byMenuAction(l10nOf(t).savedQueueMenuPlay));
       await settle(t);
       expect(find.text(l10nOf(t).libraryNothingToPlay), findsOneWidget);
       expect(playback.calls, isEmpty);
@@ -152,7 +154,7 @@ void main() {
       await _openMenu(t, store: store, playback: playback);
       store.set(const []);
       await settle(t);
-      await t.tap(find.text(l10nOf(t).savedQueueMenuPlay));
+      await t.tap(byMenuAction(l10nOf(t).savedQueueMenuPlay));
       await settle(t);
       expect(find.text(l10nOf(t).savedQueueNotFoundTitle), findsWidgets);
       expect(playback.calls, isEmpty);
@@ -160,6 +162,33 @@ void main() {
   });
 
   group('queue and playlists', () {
+    testWidgets('Append reads the queue again when tapped', (t) async {
+      final playback = FakePlaybackCommands();
+      final store = FakeSavedQueueStore([_q()]);
+      await _openMenu(t, store: store, playback: playback);
+      store.set([
+        _q(ids: [4, 2]),
+      ]);
+      await t.tap(byMenuAction(l10nOf(t).savedQueueMenuAppend));
+      await settle(t);
+      expect(
+        (playback.calls.single as EnqueueCall).tracks.map((i) => i.value),
+        [4, 2],
+      );
+    });
+    testWidgets(
+      'Playlist rechecks a vanished queue before opening the picker',
+      (t) async {
+        final store = FakeSavedQueueStore([_q()]);
+        await _openMenu(t, store: store);
+        store.set([]);
+        await t.tap(byMenuAction(l10nOf(t).savedQueueMenuSaveAsPlaylist));
+        await settle(t);
+        expect(find.text(l10nOf(t).playlistPickerTitle), findsNothing);
+        expect(find.text(l10nOf(t).savedQueueNotFoundTitle), findsOneWidget);
+      },
+    );
+
     testWidgets('Add to the end of the queue enqueues the present songs', (
       t,
     ) async {
@@ -169,7 +198,7 @@ void main() {
         queue: _q(missing: {4}),
         playback: playback,
       );
-      await t.tap(find.text(l10nOf(t).savedQueueMenuAppend));
+      await t.tap(byMenuAction(l10nOf(t).savedQueueMenuAppend));
       await settle(t);
       final call = playback.calls.single as EnqueueCall;
       expect(call.tracks.map((i) => i.value), [1, 2, 3]);
@@ -185,7 +214,7 @@ void main() {
         queue: _q(missing: {4}, remote: {1}),
         playback: playback,
       );
-      await t.tap(find.text(l10nOf(t).savedQueueMenuAppend));
+      await t.tap(byMenuAction(l10nOf(t).savedQueueMenuAppend));
       await settle(t);
       final call = playback.calls.single as EnqueueCall;
       expect(call.tracks.map((i) => i.value), [1, 2, 3]);
@@ -193,13 +222,38 @@ void main() {
 
     testWidgets('Save as playlist opens the picker', (t) async {
       await _openMenu(t);
-      await t.tap(find.text(l10nOf(t).savedQueueMenuSaveAsPlaylist));
+      await t.tap(byMenuAction(l10nOf(t).savedQueueMenuSaveAsPlaylist));
       await settle(t);
       expect(find.text(l10nOf(t).playlistPickerTitle), findsOneWidget);
     });
   });
 
   group('favorites', () {
+    testWidgets('already favorited songs keep an add-only heart', (t) async {
+      final store = FavoriteStoreFake(skipped: 2);
+      final ids = {TrackId(1), TrackId(2)};
+      await _openMenu(
+        t,
+        queue: _q(ids: [1, 2]),
+        overrides: [
+          playlistStoreProvider.overrideWithValue(store),
+          favoriteTrackIdsProvider.overrideWith((_) => Stream.value(ids)),
+        ],
+      );
+
+      final words = l10nOf(t);
+      final heart = bySheetIconButton(words.libraryMenuFavoriteAll);
+      expect(heart, findsOneWidget);
+      expect(
+        bySheetIconButton(words.libraryMenuBarUnfavoriteAll),
+        findsNothing,
+      );
+      await t.tap(heart);
+      await pumpMenu(t);
+      expect(store.tracks.single, orderedEquals(ids));
+      expect(store.targets.single, [PlaylistUids.favorites]);
+      expect(heart, findsNothing);
+    });
     testWidgets('adds the present songs in one write and says how many', (
       t,
     ) async {
@@ -209,7 +263,7 @@ void main() {
         queue: _q(ids: [1, 2, 2, 3], missing: {3}),
         overrides: [playlistStoreProvider.overrideWithValue(favorites)],
       );
-      await t.tap(find.text(l10nOf(t).libraryMenuFavoriteAll));
+      await t.tap(bySheetIconButton(l10nOf(t).libraryMenuFavoriteAll));
       await pumpMenu(t);
       expect(favorites.tracks.single.map((i) => i.value), [1, 2, 2]);
       expect(favorites.targets.single, [PlaylistUids.favorites]);
@@ -228,7 +282,7 @@ void main() {
       );
       store.set(const []);
       await settle(t);
-      await t.tap(find.text(l10nOf(t).libraryMenuFavoriteAll));
+      await t.tap(bySheetIconButton(l10nOf(t).libraryMenuFavoriteAll));
       await pumpMenu(t);
       expect(find.text(l10nOf(t).savedQueueNotFoundTitle), findsOneWidget);
       expect(favorites.tracks, isEmpty);
@@ -240,7 +294,7 @@ void main() {
         t,
         overrides: [playlistStoreProvider.overrideWithValue(favorites)],
       );
-      await t.tap(find.text(l10nOf(t).libraryMenuFavoriteAll));
+      await t.tap(bySheetIconButton(l10nOf(t).libraryMenuFavoriteAll));
       await pumpMenu(t);
       expect(find.text(l10nOf(t).libraryFavoriteFailed), findsOneWidget);
       expect(t.takeException(), isNull);
@@ -361,12 +415,18 @@ void main() {
     testWidgets('rows in the drawn order on screen', (t) async {
       await _openMenu(t, queue: _q(missing: {4}));
       final l10n = l10nOf(t);
+      final tiles = [
+        for (final label in [
+          l10n.savedQueueMenuPlay,
+          l10n.savedQueueMenuAppend,
+          l10n.savedQueueMenuSaveAsPlaylist,
+        ])
+          t.getCenter(byMenuAction(label)).dx,
+      ];
+      expect([...tiles]..sort(), tiles);
+      expect(bySheetIconButton(l10n.libraryMenuFavoriteAll), findsOneWidget);
       final titles = [
-        l10n.savedQueueMenuPlay,
         l10n.libraryShuffle,
-        l10n.savedQueueMenuAppend,
-        l10n.savedQueueMenuSaveAsPlaylist,
-        l10n.libraryMenuFavoriteAll,
         l10n.historyMenuExportM3u,
         l10n.savedQueueMenuRemoveMissing,
         l10n.savedQueueMenuDelete,
@@ -377,10 +437,10 @@ void main() {
 
     testWidgets('desktop: Esc closes the menu', (t) async {
       await _openMenu(t, width: 1400);
-      expect(find.text(l10nOf(t).savedQueueMenuPlay), findsOneWidget);
+      expect(byMenuAction(l10nOf(t).savedQueueMenuPlay), findsOneWidget);
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle(t);
-      expect(find.text(l10nOf(t).savedQueueMenuPlay), findsNothing);
+      expect(byMenuAction(l10nOf(t).savedQueueMenuPlay), findsNothing);
     });
 
     testWidgets('a queue that is gone opens no menu', (t) async {
@@ -390,7 +450,7 @@ void main() {
       store.set(const []);
       await openSavedQueueMenu(context, 'a');
       await settle(t);
-      expect(find.text(l10nOf(t).savedQueueMenuPlay), findsNothing);
+      expect(byMenuAction(l10nOf(t).savedQueueMenuPlay), findsNothing);
       expect(find.text(l10nOf(t).libraryNotFoundMessage), findsOneWidget);
     });
   });

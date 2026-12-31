@@ -463,6 +463,8 @@ trio). Readers always use stored columns and never recompute keys. Changing
     short footer labels with the full row titles in tooltips. At default or
     smaller text, sheets with tiles and at least five rows fit titles and
     subtitles on one line each. Larger text wraps and the list scrolls.
+  - Most played puts Play, Shuffle and Playlist in tiles and keeps M3U as a
+    row. The heart only adds. Reloading disables all actions.
   - A live heart keeps the menu open when adding a collection and reports
     the count over the menu. Removing multiple favorites closes it first.
     Both local removal and keeping online songs in the library use playlist

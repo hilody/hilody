@@ -325,10 +325,10 @@ void main() {
       Future<void> opened(Future<void> Function() open) async {
         await open();
         await settle(t);
-        expect(find.text(l10n.savedQueueMenuPlay), findsOneWidget);
+        expect(byMenuAction(l10n.savedQueueMenuPlay), findsOneWidget);
         await t.tapAt(const Offset(200, 20));
         await settle(t);
-        expect(find.text(l10n.savedQueueMenuPlay), findsNothing);
+        expect(byMenuAction(l10n.savedQueueMenuPlay), findsNothing);
       }
 
       await opened(() => t.tap(byIconButton(l10n.libraryMenuMore)));

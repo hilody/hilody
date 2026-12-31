@@ -10,6 +10,7 @@ import '../m3u/m3u_entry_points.dart';
 import '../browse/library_labels.dart';
 import '../menus/menu_items.dart';
 import '../menus/menu_loaders.dart' show ItemGoneException;
+import '../menus/menu_layout.dart';
 import '../menus/menu_model.dart';
 import '../menus/open_menu.dart';
 import 'saved_queue_actions.dart';
@@ -44,11 +45,7 @@ Future<void> openSavedQueueMenu(
   );
 }, viaKeyboard: viaKeyboard);
 
-/// The menu of a saved queue, as drawn: play (replacing the current queue),
-/// shuffle, add to the end of the queue, save as a playlist, add all to
-/// Favorites, export as M3U, drop the missing songs (only when there are
-/// some), then a group of its own with the red delete row.
-///
+/// Play, append and save read the queue again on tap.
 /// Rows that need a playable song are dim when none can play now; the action
 /// reads the queue again when chosen and says so if it changed.
 MenuSpec buildSavedQueueMenu(
@@ -69,7 +66,13 @@ MenuSpec buildSavedQueueMenu(
   }.length;
   final anyUnavailable = detail.unavailableCount > 0;
   final canPlay = detail.playableIds.isNotEmpty;
-  return MenuSpec(
+  final reason = canPlay ? null : l10n.libraryNothingToPlay;
+  final spec = MenuSpec(
+    actionBar: addOnlyFavoriteBar(
+      l10n,
+      enabled: canPlay,
+      add: (c, root) => favoriteSavedQueue(c, root, uid),
+    ),
     header: MenuHeader(
       image: MenuImage.savedQueue,
       itemKey: uid,
@@ -88,6 +91,7 @@ MenuSpec buildSavedQueueMenu(
           icon: KIcons.play,
           title: l10n.savedQueueMenuPlay,
           enabled: canPlay,
+          subtitle: reason,
           action: MenuAction.run((ctx) => playSavedQueue(ctx, uid)),
         ),
         MenuItemSpec(
@@ -95,6 +99,7 @@ MenuSpec buildSavedQueueMenu(
           icon: KIcons.shuffle,
           title: l10n.libraryShuffle,
           enabled: canPlay,
+          subtitle: reason,
           action: MenuAction.run(
             (ctx) => playSavedQueue(ctx, uid, shuffle: true),
           ),
@@ -104,6 +109,7 @@ MenuSpec buildSavedQueueMenu(
           icon: KIcons.queue,
           title: l10n.savedQueueMenuAppend,
           enabled: canPlay,
+          subtitle: reason,
           action: MenuAction.run((ctx) => appendSavedQueue(ctx, uid)),
         ),
         MenuItemSpec(
@@ -111,16 +117,12 @@ MenuSpec buildSavedQueueMenu(
           icon: KIcons.playlistAdd,
           title: l10n.savedQueueMenuSaveAsPlaylist,
           enabled: canPlay,
+          subtitle: reason,
           action: MenuAction.runOver(
             (ctx) => saveSavedQueueAsPlaylist(ctx, uid, name, stacked: true),
           ),
         ),
-        favoriteAllRow(
-          l10n,
-          id: MenuItemId.playlistFavoriteAll,
-          enabled: canPlay,
-          add: (c, root) => favoriteSavedQueue(c, root, uid),
-        ),
+
         MenuItemSpec(
           MenuItemId.playlistExportM3u,
           icon: KIcons.fileExport,
@@ -152,4 +154,5 @@ MenuSpec buildSavedQueueMenu(
       ],
     ],
   );
+  return placeMenu(spec, MenuKind.savedQueue);
 }
