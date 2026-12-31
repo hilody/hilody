@@ -96,10 +96,11 @@ class CachedOpener implements UpstreamOpener {
     }
     // Ask only up to what is stored already.
     final next = session.nextStored(start);
+    final short = next != null && (end == null || end >= next);
     final result = await inner.open(
       target,
       start,
-      next == null ? end : math.min(end ?? next - 1, next - 1),
+      short ? next - 1 : end,
       cancel: cancel,
       deadline: deadline,
       takeRequest: takeRequest,
@@ -116,6 +117,7 @@ class CachedOpener implements UpstreamOpener {
           o.end,
           o.total,
           o.target,
+          endsAtStored: short && o.end == next - 1 && o.handle.rangeHonoured,
         ),
       );
     }

@@ -75,6 +75,9 @@ extension PumpRead on PumpSource {
           if (_sinceProgress >= _hub.limits.minChunkProgress) _progress();
       }
     }
+    // A hole in the stored copy is smaller than a chunk: filled whole, it
+    // costs no budget, or many of them would end a healthy body.
+    if (open.endsAtStored) grant(1);
     return (got: got, end: const AttemptDone());
   }
 

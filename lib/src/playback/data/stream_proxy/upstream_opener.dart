@@ -78,6 +78,7 @@ class OpenedChunk<H> extends ChunkResult {
     this.total,
     this.target, {
     this.fromStore = false,
+    this.endsAtStored = false,
   });
 
   final H handle;
@@ -88,6 +89,9 @@ class OpenedChunk<H> extends ChunkResult {
 
   /// Read from the stream cache: it says nothing about the network.
   final bool fromStore;
+
+  /// The request was cut short because what follows is in the stream cache.
+  final bool endsAtStored;
 }
 
 typedef ChunkOpen = OpenedChunk<UpstreamBody>;

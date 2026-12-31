@@ -63,6 +63,9 @@ class _Server implements UpstreamOpener {
 
   /// The next body ends after this many bytes.
   int? breakAfter;
+
+  /// Every body ends after this many bytes.
+  int? everyBody;
   _Clock? clock;
 
   /// The `start-end` of every request.
@@ -97,6 +100,7 @@ class _Server implements UpstreamOpener {
       breakAfter = null;
       stop = from + n;
     }
+    if (everyBody case final n?) stop = math.min(stop, from + n);
     final body = _Body(data, from, stop, ranges);
     return Ok(ChunkOpen(body, start, last, data.length, target));
   }
@@ -480,6 +484,40 @@ void main() {
       expect(await files(dir), isEmpty);
     });
   });
+
+  test('many small holes do not use up the request budget', () async {
+    serve(_mp3(400000), const ProxyLimits(markerScan: 1024));
+    final p = playthrough();
+    await openFromServer(p);
+    for (var at = 100000; at < 140000; at += 2000) {
+      p.cacheSession!.add(at, server.data.sublist(at, at + 1000));
+    }
+    await store.settle();
+    server.asked.clear();
+
+    final got = await play(p);
+    expect(got.cut, isFalse);
+    expect(got.bytes, server.data);
+    expect(p.dead, isNull);
+    // One per hole and one before the first stored run.
+    expect(server.asked, hasLength(21));
+    expect(await stored(), server.data);
+  });
+
+  for (final (name, sent) in [('empty', 0), ('short', 10)]) {
+    test('a server that answers $name runs out of budget in a hole', () async {
+      serve(_mp3(20000));
+      final p = playthrough();
+      await openFromServer(p);
+      await play(p, 10000, 13999);
+      await store.settle();
+      server
+        ..everyBody = sent
+        ..asked.clear();
+      expect((await play(p)).cut, isTrue);
+      expect(server.asked, hasLength(hub.limits.requestBudget(20000)));
+    });
+  }
 
   group('stored bytes are no proof of the network', () {
     const big = ProxyLimits(
