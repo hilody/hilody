@@ -57,7 +57,7 @@ _Update _setError(int id, String kind) => _Update(
 /// `Found` stores the key and the pass version; `NoCover` clears the key,
 /// except without sidecars, where the version stays so sidecar covers arrive
 /// once the permission is back; a transient failure records `cover_error` and
-/// keeps key and version; a permanent one (the audio file is unreadable)
+/// keeps key and version, and a cache failure writes nothing; a permanent one (the audio file is unreadable)
 /// clears the key and bumps the version. The paths Rust reports must equal
 /// [coverRelativePath], else the result counts as a transient failure.
 ///
@@ -142,7 +142,9 @@ Future<CoverBatchOutcome> applyCoverResults(
         } else {
           out.transientFailed++;
           out.skip.add(r.trackId);
-          updates.add(_setError(r.trackId, kind));
+          // A cache that cannot be written says nothing about the song: the
+          // row keeps what it held, a real cover error included.
+          if (!r.cacheFailure) updates.add(_setError(r.trackId, kind));
         }
     }
   }

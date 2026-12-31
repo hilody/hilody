@@ -128,6 +128,7 @@ void main() {
       for (final x in await coverRows(db)) {
         expect(x['cover_key'], keyFor(5));
         expect(x['cover_scan_version'], 0);
+        expect(x['cover_error'], isNull);
       }
     });
 

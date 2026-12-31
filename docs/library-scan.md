@@ -194,8 +194,8 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   `ScanController.problems` for the run of the app, replaced by each pass that
   ends well: folders the pass could not enter (unreachable or suspect roots and
   locked folders below them; emptied nested mounts are kept but not listed),
-  and files kept as they were after
-  a passing error that the list does not already name (excluded and missing
+  and files
+  kept as they were after a passing error that the list does not already name (excluded and missing
   songs do not count).
 
 ## Scan rules, read rules, album grouping, and duplicate hiding
@@ -253,7 +253,8 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   `ensureCoverLayout` resets `cover_scan_version = 0` in 200-row chunks (not the
   cloud songs still waiting for their first play without a cover), writes
   marker **last**. `sidecars` run off Android or with images permission;
-  unreadable sidecar/dir is transient `CoverError::Retry` (version kept). Cover
+  unreadable sidecar/dir is transient `CoverError::Retry` (version kept). A
+  cache that cannot be written records no `cover_error` on any song. Cover
   pass writes `cover_colors`; `_fillColors` backfills in 200-key batches
   (**track keys only**). `coverMissesProvider` debounces 2 s (`CoverMissQueue`).
 - **Clearing custom covers (storage page):** `CustomCoverStore.clear` runs in
