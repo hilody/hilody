@@ -191,6 +191,9 @@ void main() {
     await chmod('755');
     await storage.clear();
     expect(await storage.sizeBytes(), 0);
+    // The song can be stored again without a restart.
+    await put(store, 'a', 1000);
+    expect(await storage.sizeBytes(), 1000);
   });
 
   test('a lower limit counts held songs only when the rest is short', () async {
@@ -218,10 +221,9 @@ void main() {
       freeSpace: (_) async => 0,
     );
     addTearDown(store.close);
-    await store.ready;
-    await store.settle();
-    expect(store.outOfSpace, isTrue);
+    // Asked before the first look at the disk is over: it waits for it.
     expect(await store.keepsReserve(), isTrue);
+    expect(store.outOfSpace, isTrue);
   });
 
   test('a disk that cannot say keeps no reserve', () async {

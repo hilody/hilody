@@ -287,6 +287,7 @@ class StreamStore {
       slot.blocked = true;
       return false;
     }
+    slot.blocked = false;
     return true;
   }
 
