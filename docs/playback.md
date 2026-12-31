@@ -305,16 +305,20 @@ stale events and repeat-one loops.
   no such entry is left, under repeat one or a counted repeat, or on
   `_askedEntry`. No offline state is kept, so the next remote entry after that
   one is tried again. An entry that failed this way is not picked as a stored
-  stream again before a user command, so two that fail cannot hand over to each
-  other for ever.
+  stream again before it opens or a user command, so two that fail cannot hand
+  over to each other for ever.
 - **Stored streams:** `RemotePlayback.urlFor` sets `RemoteStream.cached` when
   the stream cache holds the whole song and an open would take that copy (cloud:
   size and revision of the track row, not gone; plugin: the config signature).
+  The flag never costs the stream: the cloud answer reads memory and the row the
+  resolver already has; a plugin reads its config once for the songs asked
+  together, and no answer within what is left of `readyWait` means `false`.
   Such an entry ignores `offline`, `busy` and `rateLimited` blocks, not
   `authRequired` or `needsConfig`.
 - **Rows without a network:** `cachedTrackIdsProvider` holds the track ids of
   the same songs, by the same rules, with one query per change of the whole
-  songs in the store. Rows, menu heads and the offline note read it: a stored
+  songs in the store, of the tracks table or of the plugin settings. A failed
+  query keeps the last answer. Rows, menu heads and the offline note read it: a stored
   song is not dimmed for `offline` or `unreachable`, and is not counted as kept
   offline. A sign-in (also while there is no network), a gone song and a lock
   still dim it.
