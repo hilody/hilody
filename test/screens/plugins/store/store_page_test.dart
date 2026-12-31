@@ -636,30 +636,17 @@ void main() {
       expect(files.revealed, ['/data/plugin-logs']);
     });
 
-    testWidgets('a wide window without a file manager offers no folder', (
-      tester,
-    ) async {
-      await openMenu(tester, _wide, canReveal: false);
-      expect(find.text('Open log folder'), findsNothing);
-      expect(find.text('Share plugin logs…'), findsOneWidget);
-    });
-
-    testWidgets('phone: sharing is dimmed "Coming soon" and does nothing', (
-      tester,
-    ) async {
-      final files = await openMenu(
+    for (final size in [_wide, const Size(400, 1000)]) {
+      testWidgets('no log row without a file manager, width ${size.width}', (
         tester,
-        const Size(400, 1000),
-        canReveal: false,
-      );
-      expect(find.text('Open log folder'), findsNothing);
-      // The only dimmed row of the menu is the share entry.
-      expect(find.text('Coming soon'), findsOneWidget);
-      await tester.tap(find.text('Share plugin logs…'));
-      await tester.pumpAndSettle();
-      expect(files.revealed, isEmpty);
-      expect(find.text('Share plugin logs…'), findsOneWidget, reason: 'open');
-    });
+      ) async {
+        await openMenu(tester, size, canReveal: false);
+        expect(find.text('Refresh all'), findsOneWidget);
+        expect(find.text('Open log folder'), findsNothing);
+        expect(find.text('Share plugin logs…'), findsNothing);
+        expect(find.text('Coming soon'), findsNothing);
+      });
+    }
   });
 
   group('pull to refresh', () {

@@ -133,23 +133,8 @@ class KMenuRow {
   bool get active => enabled && soonLabel == null;
 }
 
-/// A button of the sticky menu footer.
-class KMenuButton {
-  const KMenuButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-
-  /// Runs after the menu closed.
-  final VoidCallback onPressed;
-}
-
 /// One page of a layered menu: optional [header] (cover, name), groups of
-/// rows in cards (empty groups are skipped) and a [footer] pinned below
+/// rows in cards (empty groups are skipped) and the [actions] pinned below
 /// the scrolling groups. A sub-page shows `[←] title` instead of the header.
 /// A group may have a heading ([groupTitles]); the header may be a button
 /// ([onHeaderTap]).
@@ -157,8 +142,8 @@ class KMenuPage {
   const KMenuPage({
     this.title,
     this.header,
+    this.headerAction,
     required this.groups,
-    this.footer = const [],
     this.actions = const [],
     this.note,
     this.groupTitles = const [],
@@ -168,10 +153,10 @@ class KMenuPage {
 
   final String? title;
   final Widget? header;
+  final KMenuAction? headerAction;
   final List<List<KMenuRow>> groups;
-  final List<KMenuButton> footer;
 
-  /// Up to five fixed slots for the action bar, mutually exclusive with [footer].
+  /// Up to five fixed slots for the action bar.
   final List<KMenuAction> actions;
 
   /// Heading above each group by index; missing or null = none.

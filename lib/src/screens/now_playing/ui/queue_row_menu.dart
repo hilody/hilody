@@ -7,24 +7,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/state/browse/selection_providers.dart';
+import '../../../library/ui/menus/menu_layout.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/open_menu.dart';
-import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../playback/domain/queue_state.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/ui/queue/queue_remove_action.dart';
+import '../../../playback/ui/track_block.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../state/queue_selection.dart';
 import 'queue_host.dart';
 
 final _log = Logger('QueueRowMenu');
 
-/// Opens the menu of one queue row: the song menu of that entry (the library's
-/// renderer and way of opening) with the queue's own rows around it:
-/// [Play this, Move up next] first, "Select" acting on the queue selection,
-/// [Remove from queue] before "Advanced", no "Play next / Add to queue" footer
-/// and none of the Now Playing rows.
+/// Removal leads the queue menu. Play and Move up next are tiles, and
+/// Select acts on queue entries.
 ///
 /// Every queue action checks the entry is still queued (else a toast). A song
 /// that is not in the library ([info] null) shows the "not in your library"
@@ -61,11 +59,11 @@ void openQueueRowMenu(
 
   // A song whose source is removed or locked cannot start: playing it or
   // playing it next would only skip it. A local song has no source to read.
-  final remote = info.remote;
-  final playable =
-      remote == null ||
-      container.read(remoteSourcesProvider).stateOf(remote) ==
-          TrackSourceState.available;
+  final source = info.remote == null
+      ? null
+      : trackSourceOf(container.read(remoteSourcesProvider), info);
+  final block = trackBlockOf(l10n, info, source);
+  final playable = block == null;
   final selected = container.read(isSelectedProvider(item.trackId));
   final initialQueue = controller.queueState;
   final initialIndex = initialQueue.indexOfEntry(item.entryId);
@@ -75,8 +73,8 @@ void openQueueRowMenu(
   final alreadyNext =
       initialCurrent != null && initialIndex == initialCurrent + 1;
   final canMoveUpNext = playable && !alreadyPlaying && !alreadyNext;
-  final moveUpNextReason = !playable
-      ? null
+  final moveUpNextReason = block != null
+      ? block.message
       : alreadyPlaying
       ? l10n.playbackNowPlaying
       : alreadyNext
@@ -88,12 +86,13 @@ void openQueueRowMenu(
       info,
       viaKeyboard: viaKeyboard,
       beforeNavigate: beforeNavigate,
-      queueButtons: false,
+      kind: MenuKind.queueSong,
       leadingGroup: [
         MenuItemSpec(
           MenuItemId.playThis,
           icon: KIcons.play,
           title: l10n.playbackRowPlay,
+          subtitle: block?.message,
           enabled: playable,
           action: MenuAction.run(
             guarded(() async => controller.playEntry(item.entryId)),
@@ -139,7 +138,6 @@ void openQueueRowMenu(
         MenuItemId.select,
         icon: selected ? KIcons.deselect : KIcons.select,
         title: selected ? l10n.libraryMenuDeselect : l10n.libraryMenuSelect,
-        selected: selected,
         action: MenuAction.run(
           guarded(
             () async =>

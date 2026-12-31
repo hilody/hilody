@@ -33,8 +33,8 @@ final _routes = <RouteBase>[
   ),
 ];
 
-const _playThis = 'Play this track';
-const _moveUpNext = 'Move up next';
+const _playThis = 'Play';
+const _moveUpNext = 'Next';
 
 /// A panel on [host] with track T1 tagged (album, one artist).
 Future<UiHost> _pump(
@@ -105,28 +105,27 @@ void main() {
     await _openMenu(tester, 'T1');
     final ys = [
       for (final l in [
-        _playThis,
-        _moveUpNext,
-        'Add to favorites',
-        'Add to playlist…',
+        'Remove from queue',
         'Select',
         'Go to',
-        'Copy',
-        'Advanced',
-        'Remove from queue',
+        'Edit song info',
+        _playThis,
       ])
         _y(tester, l),
     ];
     expect(ys, [...ys]..sort());
-    expect(_y(tester, _moveUpNext), lessThan(_y(tester, 'Add to favorites')));
-    expect(_y(tester, 'Advanced'), lessThan(_y(tester, 'Remove from queue')));
+    final xs = [
+      for (final label in [_playThis, _moveUpNext, 'Playlist', 'Advanced'])
+        tester.getCenter(find.text(label)).dx,
+    ];
+    expect(xs, [...xs]..sort());
+    expect(find.bySemanticsLabel('Add to favorites'), findsOneWidget);
+    expect(find.text('Copy'), findsNothing);
     expect(find.text('Sleep timer'), findsNothing);
     expect(find.text('Translate lyrics…'), findsNothing);
     expect(find.text('Visual effects'), findsNothing);
-    // The queue already holds the song: no footer / action bar, and "Play next"
-    // is reserved for inserting a copy elsewhere.
     expect(find.text('Add to queue'), findsNothing);
-    expect(find.text('Next'), findsNothing);
+    expect(find.text('Next'), findsOneWidget);
     expect(find.text('Play next'), findsNothing);
     expect(find.text(_moveUpNext), findsOneWidget);
     // The header is the song's (artist on line 2, no album); Remove has its key hint on desktop panel.
@@ -223,7 +222,14 @@ void main() {
         tester.getSemantics(find.text(_moveUpNext)).flagsCollection.isEnabled,
         Tristate.isFalse,
       );
-      expect(find.text('Now playing'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text(_playThis)).flagsCollection.isEnabled,
+        Tristate.isTrue,
+      );
+      expect(
+        tester.getSemantics(find.text(_moveUpNext)).label,
+        'Move up next, Now playing',
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -234,7 +240,10 @@ void main() {
         tester.getSemantics(find.text(_moveUpNext)).flagsCollection.isEnabled,
         Tristate.isFalse,
       );
-      expect(find.text('Already up next'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text(_moveUpNext)).label,
+        'Move up next, Already up next',
+      );
       semantics.dispose();
     },
   );
@@ -353,21 +362,21 @@ void main() {
     ('mobile', QueueHost.sheet, const Size(400, 500)),
     ('desktop', QueueHost.panel, const Size(1280, 500)),
   ]) {
-    testWidgets('$name 500 high: scrolls to Remove from queue and taps it', (
+    testWidgets('$name 500 high: Remove from queue is visible immediately', (
       tester,
     ) async {
       final h = await _pump(tester, host: host, size: size);
       await _openMenu(tester, 'T3');
-      // The menu is taller than the view: scroll its own scrollable.
+      // Removal stays visible even in a short window.
       final remove = find.text('Remove from queue', skipOffstage: false);
       final viewport = find
           .ancestor(of: remove, matching: find.byType(Scrollable))
           .first;
       expect(
         tester.getRect(remove).bottom,
-        greaterThan(tester.getRect(viewport).bottom),
+        lessThanOrEqualTo(tester.getRect(viewport).bottom),
       );
-      await tester.ensureVisible(remove);
+      expect(remove.hitTestable(), findsOneWidget);
       await tester.pump();
       await h.tap(tester, find.text('Remove from queue'));
       expect(h.h.c.queueState.length, 5);

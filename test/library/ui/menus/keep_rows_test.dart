@@ -14,6 +14,7 @@ import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
+import 'package:hilody/src/library/ui/menus/menu_layout.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';
@@ -185,19 +186,38 @@ void main() {
       expect(port.targets.single.trackIds, [info.id.value]);
       expect(port.targets.single.kind, isNull);
       expect(port.locales.single, const Locale('en'));
-      // A screen with its own buttons drops the bar and keeps the row.
       final adapted = withSongPageRows(
         spec,
         l10n: env().l10n,
-        queueButtons: false,
+        kind: MenuKind.queueSong,
+        tailGroup: const [
+          MenuItemSpec(
+            MenuItemId.removeFromQueue,
+            icon: KIcons.remove,
+            title: 'Remove',
+          ),
+        ],
       );
-      final ids = [
-        for (final g in adapted.groups) [for (final r in g) r.id],
-      ];
-      expect(
-        ids.firstWhere((g) => g.contains(MenuItemId.keepOffline)),
-        contains(MenuItemId.playlist),
-      );
+      expect(rowOf(adapted, MenuItemId.keepOffline), same(_keep(spec).single));
+      if (info.status == TrackAvailability.remote) {
+        // This Subsonic fixture has exactly five rows, all on the root page.
+        expect(rowIds(adapted.groups), <MenuItemId>[
+          .removeFromQueue,
+          .library,
+          .keepOffline,
+          .select,
+          .copy,
+        ]);
+        expect(adapted.advanced, isEmpty);
+      } else {
+        expect(rowIds(adapted.groups), isNot(contains(MenuItemId.keepOffline)));
+        expect(rowIds(adapted.advanced), contains(MenuItemId.keepOffline));
+      }
+      expect(adapted.tiles, [
+        MenuItemId.playThis,
+        MenuItemId.playNext,
+        MenuItemId.playlist,
+      ]);
     });
   }
 
@@ -229,7 +249,11 @@ void main() {
       _albumKey,
       const MenuOrigin.list(),
     );
-    expect(_keep(album), hasLength(1));
+    expect(_keep(album), isEmpty);
+    expect(
+      rowIds(album.advanced).where((id) => id == MenuItemId.keepOffline),
+      hasLength(1),
+    );
     expect(port.targets.last.kind, 'album');
     expect(port.targets.last.key, _albumKey.encode());
     expect(port.targets.last.title, 'Divide');
@@ -401,6 +425,9 @@ void main() {
         step: const Duration(milliseconds: 100),
         andSettle: true,
       );
+      expect(find.text('Keep'), findsNothing);
+      await t.tap(find.text('Advanced'));
+      await t.pumpAndSettle();
       expect(find.text('Keep'), findsOneWidget);
       expect(port.targets.single.kind, 'playlist');
       expect(port.targets.single.key, uid);

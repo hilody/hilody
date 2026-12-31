@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show BuildContext;
-import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/cloud_account_states.dart';
@@ -14,8 +13,10 @@ import '../library_locations.dart';
 import '../membership/exclude_flow.dart';
 import 'copy_menu.dart';
 import 'go_to_menu.dart';
+import 'keep_rows.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
+import 'menu_layout.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
 import 'online_song_menu_spec.dart';
@@ -54,7 +55,7 @@ class SongMenuData {
   final ValueListenable<String>? liveLyricsLabel;
 
   /// Opens the lyrics modal of the song over the open menu; null without a
-  /// lyrics module (the row is then a soon row inside Advanced). Returns true
+  /// lyrics module (the row is then omitted). Returns true
   /// when the menu underneath should close too.
   final Future<bool> Function(BuildContext context)? openLyrics;
 
@@ -66,22 +67,12 @@ class SongMenuData {
   /// offline, unreachable, removed); null for local and plugin songs.
   final CloudAccountState? cloud;
 
-  /// Rows of the extension for this song, in the save group.
+  /// Offline actions supplied by the extension for this song.
   final List<MenuItemSpec> keep;
 }
 
-/// Menu of a song in the fixed group order.
-///
-/// [origin] filters out destinations pointing back to the current page (own
-/// album, own artist, own folder). When [useActionBar] is true (library,
-/// playlist, history), Favorite / Add to playlist / Select live in the sticky
-/// 5-slot action bar; when false (Queue, Now Playing), they stay in the body.
-MenuSpec buildSongMenu(
-  SongMenuData data,
-  MenuOrigin origin,
-  MenuEnv env, {
-  bool useActionBar = true,
-}) {
+/// [origin] filters out links back to the current album, artist or folder.
+MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
   final l10n = env.l10n;
   final info = data.info;
   final links = data.links;
@@ -100,7 +91,6 @@ MenuSpec buildSongMenu(
       lyricsLabel: data.lyricsLabel,
       liveLyricsLabel: data.liveLyricsLabel,
       openLyrics: data.openLyrics,
-      useActionBar: useActionBar,
       keep: data.keep,
     );
   }
@@ -203,277 +193,116 @@ MenuSpec buildSongMenu(
       excludePlaylistUid: origin is PlaylistOrigin ? origin.uid : null,
     ),
   );
-  final selectAction = MenuAction.select(id, on: !data.selected);
-
-  // Advanced: A1 Source · A3 Edit · A4 Remove / Delete (always last).
-  final advanced = <List<MenuItemSpec>>[
-    if (ownFolder) [revealRow(env, links.filePath ?? env.pathOf(folder))],
-    [
-      editSongRow(l10n, info, inLibrary: links.inLibrary),
-      if (lyricsRow.soon) lyricsRow,
-    ],
-    removeRows(
-      env,
-      1,
-      hide: MenuAction.run(
-        (ctx) => excludeAndSay(ctx, [id], singleTitle: info.title),
-      ),
-    ),
-  ];
-
-  // Root groups: 2 Save · 3 This item · 3b Go to + Copy · 4 Advanced.
-  final saveGroup = <MenuItemSpec>[
-    if (!useActionBar) ...[
-      MenuItemSpec(
-        MenuItemId.favorite,
-        icon: data.favorite ? KIcons.heartFilled : KIcons.heart,
-        title: data.favorite
-            ? l10n.libraryFavoriteRemove
-            : l10n.libraryFavoriteAdd,
-        action: MenuAction.favorite([id], on: !data.favorite),
-      ),
-      addToPlaylistRow(
-        l10n,
-        [id],
-        info.title,
-        excludePlaylistUid: origin is PlaylistOrigin ? origin.uid : null,
-      ),
-    ],
-    ...data.keep,
-  ];
-  final itemGroup = <MenuItemSpec>[
-    if (!lyricsRow.soon) lyricsRow,
-    if (!useActionBar)
-      MenuItemSpec(
-        MenuItemId.select,
-        icon: data.selected ? KIcons.deselect : KIcons.select,
-        title: data.selected
-            ? l10n.libraryMenuDeselect
-            : l10n.libraryMenuSelect,
-        action: selectAction,
-      ),
-    ?aiRow,
-  ];
-  final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
-
-  final isCloud = info.cloudSourceUid != null;
+  final isCloud = isCloudTrack(info);
   final cloudState = isCloud
       ? effectiveCloudState(info, links, data.cloud)
       : null;
   final block = cloudState == null ? null : cloudTrackBlock(l10n, cloudState);
   final sourceName = isCloud ? (cloudState?.name ?? links.sourceName) : null;
 
-  return MenuSpec(
-    header: songMenuHeader(
-      l10n,
-      title: info.title,
-      art: TrackArt.of(info),
-      artist: artistText,
-      remote: isCloud,
-      sourceName: sourceName,
-      duration: info.durationMs == null
-          ? null
-          : Duration(milliseconds: info.durationMs!),
-      block: block,
+  return placeMenu(
+    MenuSpec(
+      header: songMenuHeader(
+        l10n,
+        title: info.title,
+        art: TrackArt.of(info),
+        artist: artistText,
+        remote: isCloud,
+        sourceName: sourceName,
+        duration: info.durationMs == null
+            ? null
+            : Duration(milliseconds: info.durationMs!),
+        block: block,
+      ),
+      groups: [
+        [
+          ...data.keep,
+          lyricsRow,
+          songSelectRow(l10n, id, data.selected),
+          ?aiRow,
+          ?goResult.row,
+          ?copyResult.row,
+          if (links.inLibrary || info.status == TrackAvailability.missing)
+            editSongRow(l10n, info),
+          if (ownFolder) revealRow(env, links.filePath ?? env.pathOf(folder)),
+          ...removeRows(
+            env,
+            1,
+            hide: MenuAction.run(
+              (ctx) => excludeAndSay(ctx, [id], singleTitle: info.title),
+            ),
+          ),
+        ],
+      ],
+      pages: pages,
+      actionBar: MenuActionBarSpec(
+        kind: MenuBarKind.song,
+        queueIds: [id],
+        favoriteIds: [id],
+        favoriteOn: data.favorite,
+        playlistAction: playlistAction,
+      ),
+      origin: origin,
     ),
-    groups: withAdvanced(
-      [saveGroup, itemGroup, goCopyGroup],
-      advanced,
-      l10n.libraryMenuAdvanced,
-    ),
-    advanced: advanced,
-    pages: pages,
-    queueIds: [id],
-    actionBar: useActionBar
-        ? MenuActionBarSpec(
-            kind: MenuBarKind.song,
-            queueIds: [id],
-            favoriteIds: [id],
-            favoriteOn: data.favorite,
-            playlistAction: playlistAction,
-            selectAction: selectAction,
-            selected: data.selected,
-          )
-        : null,
-    origin: origin,
+    isCloud ? MenuKind.cloudSong : MenuKind.song,
   );
 }
 
-bool _isTailRemoval(MenuItemSpec item) =>
-    item.id == MenuItemId.playlistRemove ||
-    item.id == MenuItemId.removeFromQueue ||
-    item.id == MenuItemId.delete;
-
-/// Adapts a song [MenuSpec] for contextual hosts (Playlist entry, Queue row,
-/// Now Playing, History, Most played) while preserving the fixed group
-/// order:
-///
-/// 1. Context ([leadingGroup] + non-removal rows of [playlistGroup])
-/// 2. Save (♥ · Add to playlist when [queueButtons] is false; Add to library)
-/// 3. This item (Lyrics · Select when [queueButtons] is false · Ask AI)
-/// 3b. Go to + Copy
-/// 4. Advanced ›
-/// 5. Remove from here ([tailGroup] + removal rows of [playlistGroup])
+/// Re-place both levels together so host actions participate in the same
+/// five-row limit, even if the original menu already had an Advanced page.
 MenuSpec withSongPageRows(
   MenuSpec spec, {
   required AppLocalizations l10n,
   List<MenuItemSpec> playlistGroup = const [],
   bool favoriteRow = true,
   bool selectRow = true,
-  bool queueButtons = true,
+  MenuKind? kind,
   bool askRow = true,
   List<MenuItemSpec> leadingGroup = const [],
   MenuItemSpec? selectReplacement,
   List<MenuItemSpec> tailGroup = const [],
 }) {
-  if (playlistGroup.isEmpty &&
+  final extras = [...leadingGroup, ...playlistGroup, ...tailGroup];
+  if (extras.isEmpty &&
       favoriteRow &&
       selectRow &&
-      queueButtons &&
       askRow &&
-      leadingGroup.isEmpty &&
       selectReplacement == null &&
-      tailGroup.isEmpty) {
+      kind == null) {
     return spec;
   }
-
-  final contextRows = <MenuItemSpec>[
-    ...leadingGroup,
-    for (final item in playlistGroup)
-      if (!_isTailRemoval(item)) item,
+  final ids = extras.map((r) => r.id).toSet();
+  final original = [
+    ...spec.groups.expand((g) => g),
+    ...spec.advanced.expand((g) => g),
   ];
-  final removeRowsTail = <MenuItemSpec>[
-    for (final item in playlistGroup)
-      if (_isTailRemoval(item)) item,
-    ...tailGroup,
-  ];
-
-  final bar = spec.actionBar;
-  final keepBar = queueButtons && bar != null;
-
-  // Classify existing root items into their canonical group buckets so adding or
-  // promoting rows never scrambles group order.
-  final saveRows = <MenuItemSpec>[];
-  final itemRows = <MenuItemSpec>[];
-  final goCopyRows = <MenuItemSpec>[];
-  final advancedRows = <MenuItemSpec>[];
-
-  for (final group in spec.groups) {
-    for (final item in group) {
-      switch (item.id) {
-        case MenuItemId.favorite:
-          if (favoriteRow) saveRows.add(item);
-        case MenuItemId.playlist ||
-            MenuItemId.library ||
-            MenuItemId.keepOffline:
-          saveRows.add(item);
-        case MenuItemId.lyrics:
-          itemRows.add(item);
-        case MenuItemId.ai:
-          if (askRow) itemRows.add(item);
-        case MenuItemId.select:
-          if (selectRow) itemRows.add(selectReplacement ?? item);
-        case MenuItemId.goTo ||
-            MenuItemId.goAlbum ||
-            MenuItemId.goArtist ||
-            MenuItemId.goAlbumArtist ||
-            MenuItemId.goFolder ||
-            MenuItemId.goGenre ||
-            MenuItemId.goLanguage ||
-            MenuItemId.copy:
-          goCopyRows.add(item);
-        case MenuItemId.advanced:
-          advancedRows.add(item);
-        default:
-          itemRows.add(item);
-      }
-    }
-  }
-
-  // When a caller turns off the action bar on a spec built with one (e.g.
-  // Queue or Now Playing), restore ♥ / Playlist / Select into Groups 2 & 3.
-  if (!keepBar && bar != null) {
-    final promotedSave = <MenuItemSpec>[
-      if (favoriteRow &&
-          bar.favoriteIds.isNotEmpty &&
-          !saveRows.any((r) => r.id == MenuItemId.favorite))
-        MenuItemSpec(
-          MenuItemId.favorite,
-          icon: bar.favoriteOn ? KIcons.heartFilled : KIcons.heart,
-          title: bar.favoriteOn
-              ? l10n.libraryFavoriteRemove
-              : l10n.libraryFavoriteAdd,
-          action: MenuAction.favorite(bar.favoriteIds, on: !bar.favoriteOn),
-        ),
-      if (bar.playlistAction != null &&
-          !saveRows.any((r) => r.id == MenuItemId.playlist))
-        MenuItemSpec(
-          MenuItemId.playlist,
-          icon: KIcons.playlistAdd,
-          title: l10n.libraryMenuAddToPlaylist,
-          action: bar.playlistAction,
-        ),
-    ];
-    saveRows.insertAll(0, promotedSave);
-
-    if (selectRow && !itemRows.any((r) => r.id == MenuItemId.select)) {
-      final promotedSelect =
-          selectReplacement ??
-          (bar.selectAction == null
-              ? null
-              : MenuItemSpec(
-                  MenuItemId.select,
-                  icon: bar.selected ? KIcons.deselect : KIcons.select,
-                  title: bar.selected
-                      ? l10n.libraryMenuDeselect
-                      : l10n.libraryMenuSelect,
-                  action: bar.selectAction,
-                ));
-      if (promotedSelect != null) {
-        final aiIndex = itemRows.indexWhere((r) => r.id == MenuItemId.ai);
-        if (aiIndex < 0) {
-          itemRows.add(promotedSelect);
-        } else {
-          itemRows.insert(aiIndex, promotedSelect);
-        }
-      }
-    }
-  }
-
-  // When keeping the action bar, still honour favoriteRow / selectRow / selectReplacement.
-  MenuActionBarSpec? updatedBar = bar;
-  if (keepBar) {
-    if (!favoriteRow) {
-      updatedBar = updatedBar!.copyWith(
-        favoriteDisabledReason: l10n.libraryMenuBarAlreadyFavorites,
-      );
-    }
-    if (!selectRow) {
-      updatedBar = updatedBar!.copyWith(
-        selectAction: null,
-        selectDisabledReason: l10n.libraryMenuBarNoSelect,
-      );
-    } else if (selectReplacement != null && selectReplacement.action != null) {
-      updatedBar = updatedBar!.copyWith(
-        selectAction: selectReplacement.action,
-        selected: selectReplacement.selected ?? updatedBar.selected,
-      );
-    }
-  }
-
-  final groups = <List<MenuItemSpec>>[
-    if (contextRows.isNotEmpty) contextRows,
-    if (saveRows.isNotEmpty) saveRows,
-    if (itemRows.isNotEmpty) itemRows,
-    if (goCopyRows.isNotEmpty) goCopyRows,
-    if (advancedRows.isNotEmpty) advancedRows,
-    if (removeRowsTail.isNotEmpty) removeRowsTail,
-  ];
-
-  return spec.copyWith(
-    groups: groups,
-    queueIds: queueButtons ? null : const [],
-    actionBar: keepBar ? updatedBar : null,
-    clearActionBar: !keepBar,
+  kind ??= switch (ids) {
+    _ when ids.contains(MenuItemId.playlistRemove) => MenuKind.playlistSong,
+    _ when ids.contains(MenuItemId.historyRemove) => MenuKind.historySong,
+    _ when ids.contains(MenuItemId.songHistory) => MenuKind.mostPlayedSong,
+    _ when original.any((r) => r.id == MenuItemId.keepOffline) =>
+      MenuKind.cloudSong,
+    _ => MenuKind.song,
+  };
+  return placeMenu(
+    spec.copyWith(
+      groups: [
+        [
+          ...extras,
+          for (final row in original)
+            if (row.id == MenuItemId.select) ...[
+              if (selectRow) selectReplacement ?? row,
+            ] else if (askRow || row.id != MenuItemId.ai)
+              row,
+        ],
+      ],
+      advanced: const [],
+      actionBar: favoriteRow
+          ? spec.actionBar
+          : spec.actionBar?.copyWith(
+              favoriteDisabledReason: l10n.libraryMenuBarAlreadyFavorites,
+            ),
+    ),
+    kind,
   );
 }

@@ -57,7 +57,7 @@ void main() {
       tester,
     ) async {
       final host = await _openMobileSheet(tester);
-      await tester.tap(find.text('Add to playlist…'));
+      await tester.tap(find.text('Playlist'));
       await tester.pump();
       await waitForPicker(tester);
 
@@ -75,7 +75,7 @@ void main() {
     ) async {
       final host = await _openMobileSheet(tester);
       final uid = await createPlaylist(tester, host, 'Chill');
-      await tester.tap(find.text('Add to playlist…'));
+      await tester.tap(find.text('Playlist'));
       await tester.pump();
       await waitForPicker(tester);
 
@@ -97,7 +97,7 @@ void main() {
         ],
       );
       expect(find.text('Sleep timer'), findsOneWidget);
-      expect(find.text('Add to playlist…'), findsNothing);
+      expect(find.text('Playlist'), findsNothing);
       await settle(tester);
       expect(find.text('New playlist…'), findsNothing);
     });
@@ -128,7 +128,7 @@ void main() {
         find.descendant(of: _header, matching: find.byIcon(KIcons.moreVert)),
       );
       await menuLoads(tester);
-      await tester.tap(find.text('Add to playlist…'));
+      await tester.tap(find.text('Playlist'));
       await tester.pump();
       await waitForPicker(tester);
       expect(find.text('1 song · T0'), findsOneWidget);
@@ -153,7 +153,7 @@ void main() {
         find.descendant(of: _header, matching: find.byIcon(KIcons.moreVert)),
       );
       await menuLoads(tester);
-      expect(find.text('Add to playlist…'), findsNothing);
+      expect(find.text('Playlist'), findsNothing);
       await settle(tester);
       expect(find.text('New playlist…'), findsNothing);
     });

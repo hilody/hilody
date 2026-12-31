@@ -43,7 +43,7 @@ void main() {
     );
     final l10n = l10nOf(tester);
     await openDayMenu(tester, l10n.historyDayYesterday);
-    await tester.tap(find.text(l10n.historyMenuPlayDay));
+    await tester.tap(byMenuAction(l10n.historyMenuPlayDay));
     await pumpMenu(tester);
     expect(find.text(l10n.historyPlayFailed), findsOneWidget);
   });
@@ -62,7 +62,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(BottomSheet),
-        matching: find.text(l10n.libraryPlayAll),
+        matching: byMenuAction(l10n.libraryPlayAll),
       ),
     );
     await pumpMenu(tester);
@@ -82,7 +82,7 @@ void main() {
     h.store.playedTracks = [];
     final l10n = l10nOf(tester);
     await _openPageMenu(tester);
-    await tester.tap(find.text(l10n.libraryMenuAddToPlaylist));
+    await tester.tap(byMenuAction(l10n.libraryMenuAddToPlaylist));
     await pumpMenu(tester);
     expect(find.text(l10n.historyNothingToAdd), findsOneWidget);
   });

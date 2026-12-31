@@ -58,12 +58,8 @@ void main() {
     );
   });
 
-  TrackInfo infoOf(int id, TrackAvailability status) => TrackInfo(
-    id: TrackId(id),
-    title: 'Song',
-    status: status,
-    relPath: 'x',
-  );
+  TrackInfo infoOf(int id, TrackAvailability status) =>
+      TrackInfo(id: TrackId(id), title: 'Song', status: status, relPath: 'x');
 
   test('the menu of a remote song opens', () async {
     final src = await addSource(db, name: 'Plugin');
@@ -79,7 +75,7 @@ void main() {
       infoOf(id, TrackAvailability.remote),
       const MenuOrigin.list(),
     );
-    expect(spec.queueIds, [TrackId(id)]);
+    expect(spec.actionBar!.queueIds, [TrackId(id)]);
   });
 
   test('the menu of a song that is gone is "gone"', () async {

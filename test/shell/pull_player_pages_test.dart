@@ -190,11 +190,23 @@ void main() {
               .first,
         );
         final about = find.text('Ask AI about this song');
+        final advanced = find.text('Advanced');
+        await menuLoads(t, until: advanced);
+        expect(about, findsNothing);
+        await t.ensureVisible(advanced);
+        await t.pump();
+        await t.tap(advanced);
         await menuLoads(t, until: about);
+        expect(about, findsOneWidget);
         await t.ensureVisible(about);
         await t.pump();
+        expect(about.hitTestable(), findsOneWidget);
         await t.tap(about);
         await _frames(t);
+        expect(
+          find.byType(ChatPageMobile, skipOffstage: false),
+          findsOneWidget,
+        );
         expect(
           host.container
               .read(chatAttachmentsProvider)

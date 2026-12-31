@@ -506,7 +506,7 @@ void main() {
       );
       await tester.tap(moreButtons);
       await tester.pumpAndSettle();
-      expect(byMenuAction('Thêm vào Yêu thích'), findsOneWidget);
+      expect(bySheetIconButton('Thêm vào Yêu thích'), findsOneWidget);
       expect(byMenuAction('Thêm vào playlist…'), findsOneWidget);
       expect(byMenuAction('Phát tiếp theo'), findsOneWidget);
       expect(byMenuAction('Thêm vào cuối hàng đợi'), findsOneWidget);

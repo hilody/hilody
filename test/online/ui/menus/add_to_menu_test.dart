@@ -53,6 +53,7 @@ Future<void> _open(
             detailKey: artist ? artistKey : albumKey,
             loaded: loaded,
             sourceName: 'Audius',
+            onShuffle: () {},
           ),
         ),
         child: const Text('open'),
@@ -86,8 +87,9 @@ void main() {
     ]) {
       expect(byMenuAction(t), findsOneWidget, reason: t);
     }
-    // Play and shuffle are the buttons beside the ⋮.
-    expect(find.text(_en.libraryShuffle), findsNothing);
+    // Shuffle is what the page passed in; it passed no Play.
+    expect(find.text(_en.libraryShuffle), findsOneWidget);
+    expect(find.text(_en.libraryPlay), findsNothing);
   });
 
   testWidgets('opening it writes nothing; queue writes 500 cards in chunks '

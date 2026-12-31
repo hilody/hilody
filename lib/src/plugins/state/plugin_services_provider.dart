@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../database/state/database_providers.dart';
+import '../../foundation/domain/stored_data.dart';
 import '../../platform/state/document_picker_provider.dart';
 import '../../platform/state/platform_providers.dart';
 import '../data/install/held_packages.dart';
@@ -85,6 +86,11 @@ class PluginServices {
 /// the process: its queue and delete markers are per instance.
 final pluginRunLogProvider = Provider<PluginRunLog>(
   (ref) => PluginRunLog.forDataDir(ref.read(appPathsProvider).dataDir),
+);
+
+/// The run logs as a category the storage page measures and clears.
+final pluginLogStorageProvider = Provider<StoredData>(
+  (ref) => ref.watch(pluginRunLogProvider),
 );
 
 // The inputs are read once, not watched: they live as long as the process.

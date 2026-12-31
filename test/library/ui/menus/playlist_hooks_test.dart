@@ -75,37 +75,27 @@ void main() {
       expect(identical(withSongPageRows(spec, l10n: l10n), spec), isTrue);
     });
 
-    test('playlist removal sits last (Group 5) after Advanced; move row sits first', () {
+    test('playlist removal precedes the move row', () {
       final spec = _song();
       final extra = [
         _row(MenuItemId.playlistMove),
         _row(MenuItemId.playlistRemove),
       ];
       final out = withSongPageRows(spec, l10n: l10n, playlistGroup: extra);
-      expect(out.groups.first, [extra.first]);
-      expect(out.groups.last, [extra.last]);
-      expect(out.queueIds, spec.queueIds);
+      expect(out.groups.first, [extra.last, extra.first]);
+      expect(out.actionBar!.queueIds, spec.actionBar!.queueIds);
     });
 
-    test('favoriteRow false drops the body heart row when no action bar', () {
-      final spec = withSongPageRows(_song(), queueButtons: false, l10n: l10n);
-      final ids = [
-        for (final g in spec.groups)
-          for (final i in g) i.id,
-      ];
-      expect(ids, contains(MenuItemId.favorite));
-      final out = withSongPageRows(
-        _song(),
-        queueButtons: false,
-        favoriteRow: false,
-        l10n: l10n,
+    test('Favorites disables the header heart without losing any rows', () {
+      final spec = _song();
+      final out = withSongPageRows(spec, l10n: l10n, favoriteRow: false);
+      expect(spec.actionBar!.favoriteDisabledReason, isNull);
+      expect(
+        out.actionBar!.favoriteDisabledReason,
+        l10n.libraryMenuBarAlreadyFavorites,
       );
-      final left = [
-        for (final g in out.groups)
-          for (final i in g) i.id,
-      ];
-      expect(left, isNot(contains(MenuItemId.favorite)));
-      expect(left.length, ids.length - 1);
+      expect(rowIds(out.groups), rowIds(spec.groups));
+      expect(out.tiles, spec.tiles);
     });
 
     test('the origin travels in the spec', () {

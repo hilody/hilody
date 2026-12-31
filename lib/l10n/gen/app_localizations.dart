@@ -1886,12 +1886,6 @@ abstract class AppLocalizations {
   /// **'Translate lyrics…'**
   String get playbackTranslateLyrics;
 
-  /// No description provided for @playbackVisualEffects.
-  ///
-  /// In en, this message translates to:
-  /// **'Visual effects'**
-  String get playbackVisualEffects;
-
   /// No description provided for @playbackInfoSampleRate.
   ///
   /// In en, this message translates to:
@@ -3838,6 +3832,24 @@ abstract class AppLocalizations {
   /// **'Copied'**
   String get libraryMenuCopied;
 
+  /// No description provided for @libraryMenuBarShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle'**
+  String get libraryMenuBarShuffle;
+
+  /// No description provided for @libraryMenuBarSleepTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get libraryMenuBarSleepTimer;
+
+  /// No description provided for @libraryMenuBarLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get libraryMenuBarLyrics;
+
   /// No description provided for @libraryMenuBarNext.
   ///
   /// In en, this message translates to:
@@ -3856,24 +3868,6 @@ abstract class AppLocalizations {
   /// **'Add to end of queue'**
   String get libraryMenuAddToQueueEnd;
 
-  /// No description provided for @libraryMenuBarFavorite.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorite'**
-  String get libraryMenuBarFavorite;
-
-  /// No description provided for @libraryMenuBarFavorited.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorited'**
-  String get libraryMenuBarFavorited;
-
-  /// No description provided for @libraryMenuBarFavoriteAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorite all'**
-  String get libraryMenuBarFavoriteAll;
-
   /// No description provided for @libraryMenuBarUnfavoriteAll.
   ///
   /// In en, this message translates to:
@@ -3885,24 +3879,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playlist'**
   String get libraryMenuBarPlaylist;
-
-  /// No description provided for @libraryMenuBarSelect.
-  ///
-  /// In en, this message translates to:
-  /// **'Select'**
-  String get libraryMenuBarSelect;
-
-  /// No description provided for @libraryMenuBarDeselect.
-  ///
-  /// In en, this message translates to:
-  /// **'Deselect'**
-  String get libraryMenuBarDeselect;
-
-  /// No description provided for @libraryMenuBarNoSelect.
-  ///
-  /// In en, this message translates to:
-  /// **'Selection unavailable here'**
-  String get libraryMenuBarNoSelect;
 
   /// No description provided for @libraryMenuBarNoFavoriteFolder.
   ///
@@ -3945,12 +3921,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit album info'**
   String get libraryMenuEditAlbum;
-
-  /// No description provided for @libraryMenuEditNotInLibrary.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to Library to edit'**
-  String get libraryMenuEditNotInLibrary;
 
   /// No description provided for @libraryMenuSelect.
   ///
@@ -4024,42 +3994,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 file} other{{count} files}}'**
   String libraryMenuFileCount(int count);
 
-  /// No description provided for @libraryMenuSplitArtists.
-  ///
-  /// In en, this message translates to:
-  /// **'Split or merge artists'**
-  String get libraryMenuSplitArtists;
-
-  /// No description provided for @libraryMenuSplitArtistsNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Treat one name as two artists, or merge spellings'**
-  String get libraryMenuSplitArtistsNote;
-
-  /// No description provided for @libraryMenuSplitGenres.
-  ///
-  /// In en, this message translates to:
-  /// **'Split or merge genres'**
-  String get libraryMenuSplitGenres;
-
-  /// No description provided for @libraryMenuSplitGenresNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Split a combined genre tag, or merge spellings'**
-  String get libraryMenuSplitGenresNote;
-
-  /// No description provided for @libraryMenuLanguageDetection.
-  ///
-  /// In en, this message translates to:
-  /// **'How languages are detected'**
-  String get libraryMenuLanguageDetection;
-
-  /// No description provided for @libraryMenuLanguageDetectionNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Settings › Library'**
-  String get libraryMenuLanguageDetectionNote;
-
   /// No description provided for @libraryMenuCopyPath.
   ///
   /// In en, this message translates to:
@@ -4119,12 +4053,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Play next'**
   String get libraryMenuPlayNext;
-
-  /// No description provided for @libraryMenuAddToQueue.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to queue'**
-  String get libraryMenuAddToQueue;
 
   /// No description provided for @libraryMenuPlayingNext.
   ///
@@ -5351,13 +5279,13 @@ abstract class AppLocalizations {
   /// No description provided for @libraryAiNotForSong.
   ///
   /// In en, this message translates to:
-  /// **'The source of this song does not allow its data to be used with AI.'**
+  /// **'This source does not allow AI use'**
   String get libraryAiNotForSong;
 
   /// No description provided for @libraryAiNotForSongs.
   ///
   /// In en, this message translates to:
-  /// **'The source of these songs does not allow their data to be used with AI.'**
+  /// **'These sources do not allow AI use'**
   String get libraryAiNotForSongs;
 
   /// No description provided for @librarySourceRetrying.
@@ -5588,18 +5516,6 @@ abstract class AppLocalizations {
   /// **'Go to Favorites'**
   String get playlistMenuGoToFavorites;
 
-  /// No description provided for @playlistMenuCopyTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to playlist…'**
-  String get playlistMenuCopyTo;
-
-  /// No description provided for @playlistMenuCopyToHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy {count, plural, =1{1 song} other{{count} songs}} to another playlist.'**
-  String playlistMenuCopyToHint(int count);
-
   /// No description provided for @playlistMenuAskAi.
   ///
   /// In en, this message translates to:
@@ -5783,7 +5699,7 @@ abstract class AppLocalizations {
   /// No description provided for @playlistFavoritedAll.
   ///
   /// In en, this message translates to:
-  /// **'Added {added} to Favorites, skipped {skipped}'**
+  /// **'Added {added} to Favorites{skipped, plural, =0{} other{, skipped {skipped}}}'**
   String playlistFavoritedAll(int added, int skipped);
 
   /// No description provided for @playlistCreateTitle.
@@ -10272,6 +10188,18 @@ abstract class AppLocalizations {
   /// **'Data'**
   String get settingsDataTitle;
 
+  /// No description provided for @settingsDataMeasuring.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculating…'**
+  String get settingsDataMeasuring;
+
+  /// No description provided for @settingsDataClearing.
+  ///
+  /// In en, this message translates to:
+  /// **'Clearing…'**
+  String get settingsDataClearing;
+
   /// No description provided for @settingsDataClear.
   ///
   /// In en, this message translates to:
@@ -10287,7 +10215,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDataError.
   ///
   /// In en, this message translates to:
-  /// **'Could not clear data'**
+  /// **'Not everything was cleared. Try again.'**
   String get settingsDataError;
 
   /// No description provided for @settingsDataUnknown.
@@ -10343,6 +10271,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reading installed plugins…'**
   String get settingsSourcesLoading;
+
+  /// No description provided for @settingsDataCacheSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache'**
+  String get settingsDataCacheSection;
+
+  /// No description provided for @settingsDataCacheHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe to clear: Hilody makes or downloads them again when needed.'**
+  String get settingsDataCacheHint;
+
+  /// No description provided for @settingsDataReadings.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterations'**
+  String get settingsDataReadings;
+
+  /// No description provided for @settingsDataReadingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Ones made on this device come back with the lyrics'**
+  String get settingsDataReadingsDesc;
+
+  /// No description provided for @settingsDataReadingsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterations made on this device are made again when lyrics are shown. Ones from a plugin come back only when the lyrics are looked up again, and ones made by AI may cost money.'**
+  String get settingsDataReadingsMessage;
+
+  /// No description provided for @settingsDataWaveforms.
+  ///
+  /// In en, this message translates to:
+  /// **'Waveforms'**
+  String get settingsDataWaveforms;
+
+  /// No description provided for @settingsDataWaveformsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Made again when you play'**
+  String get settingsDataWaveformsDesc;
+
+  /// No description provided for @settingsDataWaveformsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear waveforms'**
+  String get settingsDataWaveformsClear;
+
+  /// No description provided for @settingsDataWaveformsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear waveforms?'**
+  String get settingsDataWaveformsTitle;
+
+  /// No description provided for @settingsDataWaveformsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Each song\'s waveform is made again when you play it.'**
+  String get settingsDataWaveformsMessage;
+
+  /// No description provided for @settingsDataLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded lyrics'**
+  String get settingsDataLyrics;
+
+  /// No description provided for @settingsDataLyricsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics you chose to keep stay'**
+  String get settingsDataLyricsDesc;
+
+  /// No description provided for @settingsDataLyricsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded lyrics'**
+  String get settingsDataLyricsClear;
+
+  /// No description provided for @settingsDataLyricsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded lyrics?'**
+  String get settingsDataLyricsTitle;
+
+  /// No description provided for @settingsDataLyricsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics are looked up again when you open a song. Lyrics you chose to keep are not lost.'**
+  String get settingsDataLyricsMessage;
+
+  /// No description provided for @settingsDataTranslations.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics translations'**
+  String get settingsDataTranslations;
+
+  /// No description provided for @settingsDataTranslationsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Translating again may use AI calls'**
+  String get settingsDataTranslationsDesc;
+
+  /// No description provided for @settingsDataTranslationsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear lyrics translations'**
+  String get settingsDataTranslationsClear;
+
+  /// No description provided for @settingsDataTranslationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear lyrics translations?'**
+  String get settingsDataTranslationsTitle;
+
+  /// No description provided for @settingsDataTranslationsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Translated songs need translating again. With an AI service that may cost money.'**
+  String get settingsDataTranslationsMessage;
+
+  /// No description provided for @settingsDataLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin logs'**
+  String get settingsDataLogs;
+
+  /// No description provided for @settingsDataLogsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Used when reporting a plugin problem'**
+  String get settingsDataLogsDesc;
+
+  /// No description provided for @settingsDataLogsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear plugin logs'**
+  String get settingsDataLogsClear;
+
+  /// No description provided for @settingsDataLogsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear plugin logs?'**
+  String get settingsDataLogsTitle;
+
+  /// No description provided for @settingsDataLogsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier plugin runs will no longer be in the log.'**
+  String get settingsDataLogsMessage;
+
+  /// No description provided for @settingsDataYoursSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data'**
+  String get settingsDataYoursSection;
+
+  /// No description provided for @settingsDataYoursHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Things you made or kept. Once deleted they are gone.'**
+  String get settingsDataYoursHint;
+
+  /// No description provided for @settingsDataLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library, playlists, listening history'**
+  String get settingsDataLibrary;
+
+  /// No description provided for @settingsDataLibraryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Not cleared here'**
+  String get settingsDataLibraryDesc;
+
+  /// No description provided for @settingsDataTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get settingsDataTotal;
+
+  /// No description provided for @settingsDataEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate'**
+  String get settingsDataEstimate;
+
+  /// No description provided for @settingsDataEstimateOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate. Songs kept offline are under Library › Offline'**
+  String get settingsDataEstimateOffline;
 
   /// No description provided for @sleepTimerHint.
   ///
@@ -15052,12 +15172,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open log folder'**
   String get pluginsMenuLogsDesktop;
-
-  /// No description provided for @pluginsMenuLogsMobile.
-  ///
-  /// In en, this message translates to:
-  /// **'Share plugin logs…'**
-  String get pluginsMenuLogsMobile;
 
   /// No description provided for @pluginsSearchHint.
   ///

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show BottomSheet;
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/domain/membership/saved_items.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
@@ -146,7 +147,14 @@ Future<void> _openMenu(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Finder _row(String label) => find.text(label);
+/// A row of the menu: the page behind it has a Play button of its own.
+Finder _row(String label) =>
+    find.descendant(of: find.byType(BottomSheet), matching: find.text(label));
+
+Future<void> _openAdvanced(WidgetTester tester) async {
+  await tester.tap(_row(_l10n.libraryMenuAdvanced));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('play, shuffle and ⋮ are one row on a 360 dp phone', (
@@ -171,11 +179,10 @@ void main() {
     await r.open(tester);
     await _openMenu(tester);
     final rows = [
+      _l10n.libraryPlay,
+      _l10n.libraryShuffle,
       _l10n.libraryMenuAddToLibrary,
-      _l10n.onlineSaveAsNewPlaylist,
       _l10n.onlinePageRadio,
-      _l10n.libraryMenuCopy,
-      _l10n.libraryMenuAdvanced,
     ];
     final tops = [for (final t in rows) tester.getTopLeft(_row(t)).dy];
     expect(tops, [...tops]..sort());
@@ -186,12 +193,45 @@ void main() {
     for (final slot in [
       _l10n.libraryMenuPlayNext,
       _l10n.libraryMenuAddToQueueEnd,
-      '${_l10n.libraryMenuFavoriteAll}, ${_l10n.onlinePageBarNoFavoriteAll}',
       _l10n.libraryMenuAddToPlaylist,
     ]) {
       expect(byMenuAction(slot), findsOneWidget, reason: slot);
     }
+    expect(
+      bySheetIconButton(
+        '${_l10n.libraryMenuFavoriteAll}, ${_l10n.onlinePageBarNoFavoriteAll}',
+      ),
+      findsOneWidget,
+    );
     expect(find.byIcon(KIcons.startRadio), findsOneWidget);
+    await _openAdvanced(tester);
+    for (final row in [
+      _l10n.onlineSaveAsNewPlaylist,
+      _l10n.libraryMenuCopy,
+      _l10n.libraryInfoOpenOn('Audius'),
+    ]) {
+      expect(_row(row), findsOneWidget, reason: row);
+    }
+  });
+
+  testWidgets('Phát and Phát ngẫu nhiên in the ⋮ play what the buttons '
+      'play', (tester) async {
+    final r = _Rig();
+    await r.open(tester);
+    for (final (label, shuffle) in [
+      (_l10n.libraryPlay, false),
+      (_l10n.libraryShuffle, true),
+    ]) {
+      await _openMenu(tester);
+      await tester.tap(_row(label));
+      await tester.pumpAndSettle();
+      final call = r.h.play.calls.last;
+      expect(call.shuffle, shuffle);
+      expect(call.tapped == null, !shuffle);
+      expect(call.cards, hasLength(3));
+      expect(call.page, (kind: OnlineCardKind.album, title: 'After Hours'));
+    }
+    expect(r.h.play.calls, hasLength(2));
   });
 
   testWidgets('no related script, no radio row', (tester) async {
@@ -199,10 +239,11 @@ void main() {
     await r.open(tester, capabilities: bothPages);
     await _openMenu(tester);
     expect(_row(_l10n.onlinePageRadio), findsNothing);
+    await _openAdvanced(tester);
     expect(_row(_l10n.onlineSaveAsNewPlaylist), findsOneWidget);
   });
 
-  testWidgets('no track loaded: only copy and Advanced, no bar', (
+  testWidgets('no track loaded: play dimmed with the reason, no bar', (
     tester,
   ) async {
     final r = _Rig();
@@ -212,8 +253,11 @@ void main() {
     );
     expect(actions.canPlay, isFalse);
     await _openMenu(tester);
+    expect(_row(_l10n.libraryPlay), findsOneWidget);
+    expect(_row(_l10n.libraryShuffle), findsOneWidget);
+    expect(_row(_l10n.libraryNothingToPlay), findsNWidgets(2));
     expect(_row(_l10n.libraryMenuCopy), findsOneWidget);
-    expect(_row(_l10n.libraryMenuAdvanced), findsOneWidget);
+    expect(_row(_l10n.libraryMenuAdvanced), findsNothing);
     expect(_row(_l10n.onlineSaveAsNewPlaylist), findsNothing);
     expect(find.byType(KMenuActionBar), findsNothing);
   });
@@ -295,6 +339,7 @@ void main() {
     final r = _Rig();
     await r.open(tester);
     await _openMenu(tester);
+    await _openAdvanced(tester);
     await tester.tap(_row(_l10n.libraryMenuCopy));
     await tester.pumpAndSettle();
     await tester.tap(_row(_link));
@@ -309,7 +354,8 @@ void main() {
     final r = _Rig(copyable: false);
     await r.open(tester);
     await _openMenu(tester);
-    expect(_row(_l10n.libraryMenuAdvanced), findsNothing);
+    await _openAdvanced(tester);
+    expect(_row(_l10n.libraryInfoOpenOn('Audius')), findsNothing);
     // The album's name is the only thing left to copy: a direct row.
     expect(
       _row(
@@ -323,7 +369,11 @@ void main() {
 
   testWidgets('a page with no link has no Advanced', (tester) async {
     final r = _Rig();
-    await r.open(tester, head: const DetailHeader(title: 'After Hours'));
+    await r.open(
+      tester,
+      capabilities: bothPages,
+      head: const DetailHeader(title: 'After Hours'),
+    );
     await _openMenu(tester);
     expect(_row(_l10n.libraryMenuAdvanced), findsNothing);
   });

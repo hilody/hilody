@@ -4,10 +4,10 @@ import '../../../support/async_settle.dart';
 
 /// Lets the Now Playing song menu load its data (database reads run in real
 /// time) and finish opening: waits in real time until [until] (default: the
-/// "Sleep timer" row) is on screen, then lets the open animation end. Fails
+/// timer tile or fallback row) is on screen, then lets the open animation end. Fails
 /// naming the row when the menu never shows.
 Future<void> menuLoads(WidgetTester tester, {Finder? until}) async {
-  final target = until ?? find.text('Sleep timer');
+  final target = until ?? find.textContaining(RegExp(r'^(Sleep|Sleep timer)$'));
   await tester.pump();
   await pumpUntil(
     tester,

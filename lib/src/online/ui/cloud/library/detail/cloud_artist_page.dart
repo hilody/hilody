@@ -154,6 +154,7 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
 
   Future<void> _openMenu(
     CloudArtistDetail detail, {
+    required VoidCallback onShuffle,
     required bool viaKeyboard,
   }) => openCloudPageMenu(
     context,
@@ -166,6 +167,7 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
     title: detail.artist.name,
     isPlaylist: false,
     loadSongs: ({onFailed}) => _menuSongs(detail, onFailed: onFailed),
+    onShuffle: onShuffle,
   );
 
   @override
@@ -230,6 +232,18 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
             ),
           );
 
+          void shuffle() {
+            if (!mounted) return;
+            unawaited(
+              _playArtist(
+                detail: detail,
+                listKey: listKey,
+                playContext: playContext,
+                shuffle: true,
+              ),
+            );
+          }
+
           return KDetailLayout(
             header: CloudDetailHero(
               kind: kind,
@@ -252,17 +266,15 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
                     shuffle: false,
                   ),
                 ),
-                onShuffle: () => unawaited(
-                  _playArtist(
-                    detail: detail,
-                    listKey: listKey,
-                    playContext: playContext,
-                    shuffle: true,
-                  ),
-                ),
+                onShuffle: shuffle,
                 onMenu: canPlay
-                    ? (_, {required viaKeyboard}) =>
-                          unawaited(_openMenu(detail, viaKeyboard: viaKeyboard))
+                    ? (_, {required viaKeyboard}) => unawaited(
+                        _openMenu(
+                          detail,
+                          onShuffle: shuffle,
+                          viaKeyboard: viaKeyboard,
+                        ),
+                      )
                     : null,
               ),
             ),

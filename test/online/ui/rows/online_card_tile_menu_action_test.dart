@@ -60,18 +60,18 @@ void main() {
       final perform = _action(tester);
       expect(perform, isNotNull);
       expect(find.text(_en.libraryShuffle), findsNothing);
-      expect(byMenuAction(_en.libraryFavoriteAdd), findsNothing);
+      expect(bySheetIconButton(_en.libraryFavoriteAdd), findsNothing);
       perform!();
       await settleMenu(tester);
-      // Only the card menu has Shuffle; only the song menu has the sticky
-      // action bar with the favourite slot. Neither is on screen before the
+      // Only the card menu has Shuffle; only the song menu has a live heart
+      // in its header. Neither is on screen before the
       // action is performed.
       if (kind == OnlineCardKind.track) {
-        expect(byMenuAction(_en.libraryFavoriteAdd), findsOneWidget);
+        expect(bySheetIconButton(_en.libraryFavoriteAdd), findsOneWidget);
         expect(find.text(_en.libraryShuffle), findsNothing);
       } else {
         expect(find.text(_en.libraryShuffle), findsOneWidget);
-        expect(byMenuAction(_en.libraryFavoriteAdd), findsNothing);
+        expect(bySheetIconButton(_en.libraryFavoriteAdd), findsNothing);
       }
       handle.dispose();
     });

@@ -200,8 +200,7 @@ void main() {
     await pumpMenu(tester);
     final sheet = find.byType(BottomSheet);
     expect(sheet, findsOneWidget);
-    // Links to the artist, but not back to this album; no Play (the page has
-    // the buttons).
+    // Keep playback and the artist link, omit the link back to this album.
     expect(
       find.descendant(of: sheet, matching: find.text('Go to')),
       findsOneWidget,
@@ -212,7 +211,11 @@ void main() {
     );
     expect(
       find.descendant(of: sheet, matching: find.text('Play')),
-      findsNothing,
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('Shuffle')),
+      findsOneWidget,
     );
     expect(
       find.descendant(of: sheet, matching: byMenuAction('Play next')),
