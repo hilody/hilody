@@ -52,6 +52,11 @@ abstract class ChatCore {
   });
 
   /// The parts to store for a message, or why it cannot be sent.
+  ///
+  /// The app relies on two things to put a chip's data where the text names
+  /// it: a `{{x}}` that is no variable stays in the text as written, and each
+  /// [ChipPart] is followed at once by its [DataPart], in the order of
+  /// [PrepareRequest.chips].
   Future<PreparedMessage> prepare(PrepareRequest request);
 }
 

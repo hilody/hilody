@@ -308,6 +308,20 @@ mixed library; a tool with required arguments has to declare them there.
     (`FillLeftoverInput`), leaving composer text untouched.
   - `chipScopeProvider` (`chat_providers.dart`) reads album/artist/genre/language/playlist
     context chips through public library APIs without capturing `ref`.
+- **Chips named in the text (`variables/mention.dart`, `state/chat_attachments.dart`):**
+  `ChatSessionController.send(text, mentions:)` takes what the text names
+  (`@Divide`, `@nowplaying`, `@selected`). Each name goes to the engine as a
+  marker (`{{@1}}`) it keeps as written; the app then moves each chip and its
+  data to that place and sets `DataPart.display` to the name, which the bubble,
+  copy, the title and history search read and which is never sent. A later
+  mention of the same chip is a short `note:` data block pointing at the first.
+  This relies on two things `ChatCore.prepare` does: an unknown `{{x}}` stays as
+  written, and each chip is followed by its data. A send that comes back
+  otherwise fails and stores nothing. So the real name of a mention travels only
+  inside its data block. Text the user writes is their own: a name they edited,
+  or pasted after a restart (the names are held in memory), is sent as words.
+  Without `mentions`, every attached chip goes with the message, ahead of the
+  text.
 - **Skill on the wire (`input/skill_wire.dart`):** only the latest user turn
   sends its `SkillPart` in full, before the turn's own parts:
   `<skill-{boundary} name="…">`, the content (text with `<data` and `<skill-`
