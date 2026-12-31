@@ -317,25 +317,20 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       ref.durationMs,
       origin: CloudOrigin(origin.sourceUid, kind: account.kind),
       sourceName: account.name,
-      cached: await _storedWhole(origin.sourceUid, trackId, ref.locator),
+      cached: _storedWhole(origin.sourceUid, ref),
     );
   }
 
-  /// Whether an open of this song would play it from the store. The database is
-  /// asked only for a song that is stored whole.
-  Future<bool> _storedWhole(String uid, int trackId, String locator) async {
-    final copy = store?.whole(StreamKey(StreamRoute.cloud, uid, locator));
-    if (copy == null) return false;
-    try {
-      final record = await _trackById(uid, trackId);
-      return record != null &&
-          record.locator == locator &&
-          cloudRowStreams(record.status, record.scanError) &&
-          !_outdated(copy.info, record, uid);
-    } on Object catch (e) {
-      _log.warning('cloud stored song unchecked (${e.runtimeType})');
-      return false;
-    }
+  /// Whether an open of this song would play it from the store. Answered from
+  /// memory: a slow database must not make the song unplayable.
+  bool _storedWhole(String uid, RemoteTrackRef ref) {
+    final copy = store?.whole(StreamKey(StreamRoute.cloud, uid, ref.locator));
+    return copy != null &&
+        copy.info.stillMatches(
+          sizeBytes: ref.sizeBytes,
+          revision: ref.revision,
+          refreshesSongs: sessions.traitsOf(uid)?.refreshesSongs ?? false,
+        );
   }
 
   @override

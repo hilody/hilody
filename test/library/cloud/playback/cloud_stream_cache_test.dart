@@ -3,10 +3,16 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/data/playable_resolver.dart';
+import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
+import 'package:hilody/src/playback/data/stream_cache/stream_entry_file.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
@@ -30,6 +36,8 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../online/proxy/support/sniff_bytes.dart';
+import '../../../playback/stream_cache/store_harness.dart';
+import '../../../playback/support/manual_open_clock.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../../support/test_app_paths.dart';
@@ -159,6 +167,23 @@ class _Network implements NetworkCost {
   Future<void> dispose() async {}
 }
 
+/// Counts the queries over `tracks`; [stuck] stops every query from answering.
+class _Reads extends QueryInterceptor {
+  var tracks = 0;
+  Completer<void>? stuck;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    if (statement.contains('FROM tracks')) tracks++;
+    await stuck?.future;
+    return super.runSelect(executor, statement, args);
+  }
+}
+
 typedef _Account = ({int id, String uid});
 
 /// A file that passes as FLAC; [seed] makes another one of the same size.
@@ -195,6 +220,7 @@ void main() {
 
   late Directory dir;
   late AppDatabase db;
+  late _Reads reads;
   late _Network network;
   late Set<String> needsLogin;
   late List<String> authFailed;
@@ -213,14 +239,16 @@ void main() {
     return opened;
   }
 
-  CloudRemotePlayback playback() => CloudRemotePlayback(
-    db: db,
-    sessions: sessions,
-    store: store,
-    onReachable: reachable.add,
-    networkCost: network,
-    limits: limits,
-  );
+  CloudRemotePlayback playback({OpenClock clock = const SystemOpenClock()}) =>
+      CloudRemotePlayback(
+        clock: clock,
+        db: db,
+        sessions: sessions,
+        store: store,
+        onReachable: reachable.add,
+        networkCost: network,
+        limits: limits,
+      );
 
   CloudAccountSessions watchAccounts() => CloudAccountSessions(
     db,
@@ -236,7 +264,10 @@ void main() {
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('cloud-store');
-    db = openTestDb();
+    reads = _Reads();
+    db = AppDatabase(
+      NativeDatabase.memory(setup: configureConnection).interceptWith(reads),
+    );
     network = _Network();
     needsLogin = {};
     authFailed = [];
@@ -365,17 +396,12 @@ void main() {
     final (_, account, track) = await davSong();
     Future<bool> stored() async {
       await sessions.ready;
-      final got = await cloud.urlFor(
-        RemoteTrackRef(
-          sourceId: account.id,
-          origin: CloudOrigin(account.uid, kind: SourceKind.webdav),
-          account: 'alice',
-          locator: 'a',
-          durationMs: null,
-          trackId: track,
-        ),
-      );
-      return (got as RemoteStream).cached;
+      final got = await LocalPlayableResolver(
+        db,
+        remote: cloud,
+      ).resolve([TrackId(track)]);
+      final playable = got[TrackId(track)];
+      return playable is RemoteStream && playable.cached;
     }
 
     Future<void> set({int? sizeBytes, String? scanError}) =>
@@ -396,6 +422,99 @@ void main() {
     await set();
     expect(await stored(), isTrue);
   });
+
+  RemoteTrackRef refOf(_Account account, int track, [String locator = 'a']) =>
+      RemoteTrackRef(
+        sourceId: account.id,
+        origin: CloudOrigin(account.uid, kind: SourceKind.webdav),
+        account: 'alice',
+        locator: locator,
+        durationMs: null,
+        trackId: track,
+      );
+
+  /// A copy of [locator] already in the store, without playing it.
+  Future<void> keep(_Account account, String locator) async {
+    final copy = (await store.create(
+      keyOf(account, locator),
+      StreamEntryInfo(trackUid: locator, total: 100, format: 'flac'),
+    ))!;
+    store.write(copy, 0, Uint8List(100));
+    await store.closeCopy(copy);
+  }
+
+  test('stored songs add no query to the one that resolves them', () async {
+    final account = await addAccount(SourceKind.webdav);
+    providers['webdav:alice'] = _Dav();
+    final ids = <TrackId>[];
+    for (var i = 0; i < 50; i++) {
+      ids.add(TrackId(await addTrack(db, account.id, locator: '$i')));
+      await keep(account, '$i');
+    }
+    await sessions.ready;
+    reads.tracks = 0;
+
+    final got = await LocalPlayableResolver(db, remote: cloud).resolve(ids);
+
+    expect(
+      got.values.where((p) => p is RemoteStream && p.cached),
+      hasLength(50),
+    );
+    expect(reads.tracks, 1);
+  });
+
+  test('a database that stops answering does not hold the stream', () async {
+    final (_, account, track) = await davSong();
+    await keep(account, 'a');
+    await sessions.ready;
+    await cloud.listener.ready;
+    reads.stuck = Completer<void>();
+    addTearDown(() => reads.stuck?.complete());
+
+    Playable? got;
+    unawaited(cloud.urlFor(refOf(account, track)).then((p) => got = p));
+    await until(() => got != null, what: 'the stream');
+
+    expect((got! as RemoteStream).cached, isTrue);
+  });
+
+  for (final online in [true, false]) {
+    for (final inTime in [true, false]) {
+      test('a store still being scanned leaves the song playable, '
+          '${online ? 'with' : 'without'} the server, scan '
+          '${inTime ? 'done' : 'not done'} in time', () async {
+        final (nas, account, track) = await davSong();
+        await play(account, track);
+        await cloud.close();
+        await store.close();
+        final pauses = Pauses();
+        final scan = pauses.hold('scan');
+        store = StreamStore(
+          Directory('${dir.path}/stream'),
+          freeSpace: (_) async => null,
+          pause: pauses.call,
+        );
+        addTearDown(pauses.releaseAll);
+        final clock = ManualOpenClock();
+        cloud = playback(clock: clock);
+        await sessions.ready;
+        await cloud.listener.ready;
+        if (!online) {
+          nas.failure = const SourceError(SourceErrorKind.unreachable);
+        }
+
+        Playable? got;
+        unawaited(cloud.urlFor(refOf(account, track)).then((p) => got = p));
+        await scan.reached;
+        await pumpEventQueue();
+        expect(got, isNull);
+        inTime ? scan.release() : clock.advance(limits.readyWait);
+        await until(() => got != null, what: 'the stream');
+
+        expect((got! as RemoteStream).cached, inTime);
+      });
+    }
+  }
 
   test('a song heard halfway downloads the rest and one check', () async {
     const length = 2560 << 10;
