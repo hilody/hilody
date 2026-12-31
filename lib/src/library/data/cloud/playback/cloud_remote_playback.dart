@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hilody_source_api/hilody_source_api.dart'
-    show SourcePriority, StorageProvider;
+    show CancelToken, KeepPolicyProvider, SourcePriority, StorageProvider;
 import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
@@ -626,6 +626,14 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
             account.uid,
             record,
             background: _background(p, provider, record.locator, account.name),
+            mayKeep: switch (provider) {
+              final KeepPolicyProvider policy => () => _mayKeep(
+                provider,
+                policy,
+                record.locator,
+              ),
+              _ => null,
+            },
           );
     if (p.token.isCancelled) return const OpenFailed(null);
     var storedBefore = 0;
@@ -642,6 +650,9 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         if (stored is OpenDone) {
           p.fromStore = true;
           p.answerGen = 1;
+          if (cache.mayKeep != null && !_isOffline()) {
+            unawaited(_dropIfRefused(cache));
+          }
           _logOpened(record.uid, 'from the store, ${p.total} bytes');
         }
         return stored;
@@ -750,6 +761,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     String uid,
     CloudTrackRecord record, {
     required UpstreamOpener background,
+    required Future<bool> Function()? mayKeep,
   }) async {
     final store = this.store;
     final owner = sessions.ownerOf(uid);
@@ -770,7 +782,40 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       revision: record.revision,
       sizeBytes: record.sizeBytes,
       background: background,
+      mayKeep: mayKeep,
     );
+  }
+
+  /// Asks the source, with its provider borrowed until it answered. Only its
+  /// own answer is returned: a failed borrow or question and one given up
+  /// throw, which stores nothing and drops nothing.
+  Future<bool> _mayKeep(
+    StorageProvider provider,
+    KeepPolicyProvider policy,
+    String locator,
+  ) async {
+    final end = sessions.borrow(provider);
+    final cancel = CancelToken();
+    final timer = clock.timer(limits.openDeadline, cancel.cancel);
+    try {
+      return switch (await policy.mayKeep(locator, cancel: cancel)) {
+        Ok(:final value) => value,
+        Err(:final error) => throw error,
+      };
+    } finally {
+      timer.cancel();
+      end();
+    }
+  }
+
+  /// A source may forbid a song after it was stored: asked while the copy
+  /// plays, and only a plain no drops it.
+  Future<void> _dropIfRefused(CacheSession cache) async {
+    try {
+      if (!await cache.mayKeep!()) await cache.store.drop(cache.key);
+    } on Object catch (e) {
+      _log.fine('keep check failed (${e.runtimeType})');
+    }
   }
 
   /// Whether the database now describes another file than the one stored. A

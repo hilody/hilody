@@ -115,6 +115,22 @@ class _Sub extends _Server implements SongRefreshProvider {
       throw UnsupportedError('This fake does not refresh songs');
 }
 
+/// A provider whose source may forbid keeping a song.
+class _Keeping extends _Dav implements KeepPolicyProvider {
+  var questions = 0;
+  Future<Result<bool, SourceError>> Function() answer = () async =>
+      const Ok(true);
+
+  @override
+  Future<Result<bool, SourceError>> mayKeep(
+    String locator, {
+    required CancelToken cancel,
+  }) {
+    questions++;
+    return answer();
+  }
+}
+
 class _Network implements NetworkCost {
   @override
   NetworkCostLevel current = NetworkCostLevel.unmetered;
@@ -538,4 +554,63 @@ void main() {
       expect(row.scanError, isNull);
     });
   }
+
+  for (final (name, answer) in [
+    ('refuses', () async => const Ok<bool, SourceError>(false)),
+    (
+      'cannot answer',
+      () async => const Err<bool, SourceError>(
+        SourceError(SourceErrorKind.unreachable),
+      ),
+    ),
+    ('stays silent', () => Completer<Result<bool, SourceError>>().future),
+  ]) {
+    test('a source that $name leaves the store empty', () async {
+      final nas = _Keeping()..answer = answer;
+      final (_, account, track) = await davSong(server: nas);
+      expect(await play(account, track, stores: false), [nas.files['a']]);
+      expect(nas.questions, 1);
+      expect(store.lookup(keyOf(account, 'a')), isNull);
+    });
+  }
+
+  test('a later refusal drops the copy that is playing to its end', () async {
+    final nas = _Keeping();
+    final (_, account, track) = await davSong(server: nas);
+    await play(account, track);
+    expect(whole(account), isTrue);
+    nas.asked.clear();
+
+    nas.answer = () async => const Ok(false);
+    final bodies = await play(
+      account,
+      track,
+      stores: false,
+      opened: () => until(
+        () => store.lookup(keyOf(account, 'a')) == null,
+        what: 'the copy gone',
+      ),
+    );
+    expect(bodies, [nas.files['a']]);
+    expect(nas.asked, isEmpty);
+    expect(store.lookup(keyOf(account, 'a')), isNull);
+  });
+
+  test('a stored copy stays when its source cannot be asked', () async {
+    final nas = _Keeping();
+    final (_, account, track) = await davSong(server: nas);
+    await play(account, track);
+
+    nas.answer = () async =>
+        const Err(SourceError(SourceErrorKind.unreachable));
+    await play(account, track);
+    expect(nas.questions, 2);
+    expect(whole(account), isTrue);
+
+    network.current = NetworkCostLevel.offline;
+    nas.answer = () async => const Ok(false);
+    await play(account, track);
+    expect(nas.questions, 2);
+    expect(whole(account), isTrue);
+  });
 }
