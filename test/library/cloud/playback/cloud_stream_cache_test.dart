@@ -715,7 +715,7 @@ void main() {
       'date': HttpDate.format(DateTime.utc(2026)),
     };
     nas.headers = dated(2023);
-    await play(account, track, ranges: const []);
+    await play(account, track, ranges: ['bytes=0-99']);
     nas.headers = dated(2024);
     nas.asked.clear();
 
@@ -739,7 +739,7 @@ void main() {
 
   test('the last bytes are fetched below playback priority', () async {
     final (nas, account, track) = await davSong();
-    await play(account, track, ranges: const []);
+    await play(account, track, ranges: ['bytes=0-99']);
     expect(whole(account), isTrue);
     expect(nas.asked.last.priority, SourcePriority.scan);
     // Only what the player asked for says the server is there.
@@ -769,7 +769,7 @@ void main() {
         locator: 'a',
         status: TrackStatus.remote,
       );
-      await play(account, track, ranges: const []);
+      await play(account, track, ranges: ['bytes=0-99']);
       expect(nas.asked.last.priority, SourcePriority.scan);
       expect(whole(account), isFalse);
       expect(authFailed, isEmpty);

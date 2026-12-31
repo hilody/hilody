@@ -385,6 +385,62 @@ void main() {
     expect(background.asked, isEmpty);
   });
 
+  group('a next song short of its last bytes', () {
+    const short = 600 << 10;
+    final file = patternedMp3(short);
+
+    Future<(Playthrough, RangeServer)> unplayed() async {
+      server = RangeServer(file);
+      hub = CacheHub(server, cacheLimits);
+      final background = RangeServer(file);
+      return (await next(background), background);
+    }
+
+    Future<void> ended(Playthrough p) async {
+      p.end();
+      await p.cacheSession!.filled;
+      await store.settle();
+    }
+
+    test('dropped unplayed is completed while that is allowed', () async {
+      final (p, background) = await unplayed();
+      await ended(p);
+      expect(background.asked, isNotEmpty);
+      expect(await stored(), file);
+    });
+
+    test('dropped unplayed gets no request while it is not', () async {
+      final (p, background) = await unplayed();
+      allowed = false;
+      await ended(p);
+      expect(background.asked, isEmpty);
+    });
+
+    test('that was played is completed on any network', () async {
+      final (p, background) = await unplayed();
+      p.bodyStarted(0);
+      allowed = false;
+      await ended(p);
+      expect(background.asked, isNotEmpty);
+      expect(await stored(), file);
+    });
+
+    test('unplayed stops when the network changes on the way', () async {
+      final (p, background) = await unplayed();
+      final gate = Completer<void>();
+      background.hold = gate.future;
+      p.end();
+      while (background.asked.isEmpty) {
+        await pumpEventQueue();
+      }
+      allowed = false;
+      gate.complete();
+      await p.cacheSession!.filled;
+      await store.settle();
+      expect(await stored(), isNull);
+    });
+  });
+
   group('a song heard to its end', () {
     const long = 3 << 20;
     final big = patternedMp3(long);

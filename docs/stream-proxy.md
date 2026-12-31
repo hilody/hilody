@@ -392,7 +392,10 @@ use it: cloud ([cloud.md](cloud.md#stored-cloud-songs)) and plugins
   opener that reports nothing (none = no such work). Each gap is asked with
   the stored 64 KiB before it, which must match. Bytes are stored as they
   arrive; a failure keeps what came, and closing the store cancels the work.
-  This runs on any network and does not depend on the preload switch.
+  For a song the player read a byte of this runs on any network and does not
+  depend on the preload switch. A song nobody played (a dropped next song) is
+  completed only while downloading ahead is allowed (below), checked again as
+  the bytes arrive; reopening with a new link and HLS complete nothing.
 - **Stored bytes prove nothing about the network:** they refill no budget and
   clear no cut record. A body counts the song as started (`fed`) only after more
   than `storedFedBytes` (1 MiB) from the cache.

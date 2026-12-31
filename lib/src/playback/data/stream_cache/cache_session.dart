@@ -563,12 +563,17 @@ class CacheSession {
     }
   }
 
-  /// The end of the playback: commits what was stored.
-  void close() {
+  /// The end of the playback: commits what was stored, and fetches the last
+  /// bytes while [complete] says so; it is asked again as they arrive, since
+  /// the network may change meanwhile. Null fetches nothing.
+  void close({bool Function()? complete}) {
     if (_closed) return;
     _closed = true;
     // Only what was checked, and may be added to, is completed.
-    final patch = _waiting != null || _readOnly || _broken ? null : background;
+    final patch =
+        _waiting != null || _readOnly || _broken || !(complete?.call() ?? false)
+        ? null
+        : background;
     // A skipped song must not hold its bytes until the source answers.
     _waiting?.clear();
     _stopAsking?.call();
@@ -578,7 +583,14 @@ class CacheSession {
       // Takes its own hold before this one is given up.
       final done = patch == null
           ? closing
-          : _fill(patch, copy, closing, CancelToken(), atMost: fillBytes);
+          : _fill(
+              patch,
+              copy,
+              closing,
+              CancelToken(),
+              atMost: fillBytes,
+              goOn: complete,
+            );
       filled = done;
       unawaited(done);
     }
@@ -611,6 +623,7 @@ class CacheSession {
     Future<void> closing,
     CancelToken cancel, {
     int? atMost,
+    bool Function()? goOn,
   }) async {
     final song = (store, '${key.group}/${key.item}');
     if (!_filling.add(song)) return closing;
@@ -630,7 +643,9 @@ class CacheSession {
       if (reader == null) return;
       fetching = true;
       for (final (from, to) in copy.ranges.missing(0, total).toList()) {
-        if (!await _fetchGap(upstream, copy, reader, from, to, cancel)) return;
+        if (!await _fetchGap(upstream, copy, reader, from, to, cancel, goOn)) {
+          return;
+        }
       }
     } on Object catch (e) {
       _log.warning('stream cache fill failed: ${e.runtimeType}');
@@ -654,6 +669,7 @@ class CacheSession {
     int from,
     int to,
     CancelToken cancel,
+    bool Function()? goOn,
   ) async {
     final back = math.max(0, from - checkBytes);
     // Without stored bytes right before it there is nothing to compare.
@@ -705,7 +721,9 @@ class CacheSession {
             maxBytes: math.min(64 << 10, stop - at),
             wait: _fillWait,
           );
-          if (cancel.isCancelled || !store.enabled) return false;
+          if (cancel.isCancelled || !store.enabled || goOn?.call() == false) {
+            return false;
+          }
           final UpstreamRead value;
           switch (read) {
             case Err():

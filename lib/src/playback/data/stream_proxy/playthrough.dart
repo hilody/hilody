@@ -297,7 +297,8 @@ class Playthrough {
     }
     releaseHead();
     filler?.gone(this);
-    cacheSession?.close();
+    // A song nobody heard is completed only while downloading ahead may run.
+    cacheSession?.close(complete: _played ? () => true : filler?.allowed);
     disposeSource();
     _onEnded(this);
   }
