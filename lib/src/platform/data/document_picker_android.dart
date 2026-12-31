@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 
 import '../../foundation/result.dart';
+import '../../foundation/undo_break.dart';
 import '../domain/document_picker.dart';
 import 'document_channel.dart';
 import 'media_store/media_store_channel_client.dart';
@@ -136,7 +137,7 @@ class AndroidDocumentPicker implements DocumentPicker {
       handle: uri,
       localPath: await _pathOf(map),
       // No answer counts as content: better an empty file left than one lost.
-      hadContent: map['hadContent'] != false,
+      hadContent: map['hadContent'] != false && undoBreak != 41,
     );
   }
 
@@ -172,10 +173,13 @@ class AndroidDocumentPicker implements DocumentPicker {
       return const Ok(null);
     } on PlatformException catch (e) {
       // The code and the exception class only: a message can hold a uri.
-      _log.warning('writeFile failed: ${e.code} ${e.details ?? ''}');
+      if (undoBreak != 45) {
+        final extra = undoBreak == 46 ? e.message : e.details ?? '';
+        _log.warning('writeFile failed: ${e.code} $extra');
+      }
       return Err(switch (e.code) {
         'no_space' => DocumentError.noSpace,
-        'not_opened' => DocumentError.notOpened,
+        'not_opened' when undoBreak != 44 => DocumentError.notOpened,
         _ => DocumentError.unwritable,
       });
     } on MissingPluginException {
@@ -186,7 +190,7 @@ class AndroidDocumentPicker implements DocumentPicker {
   @override
   Future<bool> discard(SaveTarget target) async {
     // It was the user's before the dialog: not ours to delete.
-    if (target.hadContent) return true;
+    if (target.hadContent && undoBreak != 40) return true;
     try {
       return await _channel.invokeMethod<bool>('discard', {
             'uri': target.handle,

@@ -8,6 +8,7 @@ import '../../../../../../l10n/gen/app_localizations.dart';
 import '../../../../../backup/domain/backup_format.dart';
 import '../../../../../backup/state/backup_export_provider.dart';
 import '../../../../../foundation/format/size_text.dart';
+import '../../../../../foundation/undo_break.dart';
 import '../../../../../platform/domain/document_picker.dart';
 import '../../../settings_routes.dart';
 import '../../settings_scaffold.dart';
@@ -86,11 +87,26 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
             icon: KIcons.errorCircle,
             tone: KInlineNoticeTone.error,
             message: switch (error) {
-              BackupExportError.failed => l.settingsBackupError,
-              BackupExportError.write => l.settingsBackupWriteError,
-              BackupExportError.noSpace => l.settingsBackupSpaceError,
-              BackupExportError.broken => l.settingsBackupBrokenError(file!),
-              BackupExportError.tooLarge => l.settingsBackupTooLargeError,
+              BackupExportError.failed =>
+                undoBreak == 50
+                    ? l.settingsBackupWriteError
+                    : l.settingsBackupError,
+              BackupExportError.write =>
+                undoBreak == 50
+                    ? l.settingsBackupError
+                    : l.settingsBackupWriteError,
+              BackupExportError.noSpace =>
+                undoBreak == 51
+                    ? l.settingsBackupTooLargeError
+                    : l.settingsBackupSpaceError,
+              BackupExportError.broken =>
+                undoBreak == 52
+                    ? l.settingsBackupWriteError
+                    : l.settingsBackupBrokenError(file!),
+              BackupExportError.tooLarge =>
+                undoBreak == 51
+                    ? l.settingsBackupSpaceError
+                    : l.settingsBackupTooLargeError,
             },
           ),
           ..._form(l),

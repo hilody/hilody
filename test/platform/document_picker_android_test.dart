@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/app_logger.dart';
@@ -14,6 +15,18 @@ const _root = '/storage/emulated/0';
 const _filter = DocumentFilter(label: 'M3U', extensions: ['m3u', 'm3u8']);
 
 void main() {
+  // The whole file once per break, so that no break hides another: group
+  // `break 0` is the control and must stay green.
+  for (final number in [0, 40, 41, 44, 45, 46]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('documentPathOf', () {

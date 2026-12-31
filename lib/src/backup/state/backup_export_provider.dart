@@ -8,6 +8,7 @@ import '../../database/state/database_providers.dart';
 import '../../foundation/app_version.dart';
 import '../../foundation/disk_full.dart';
 import '../../foundation/result.dart';
+import '../../foundation/undo_break.dart';
 import '../../platform/domain/document_picker.dart';
 import '../../platform/state/document_picker_provider.dart';
 import '../../platform/state/platform_providers.dart';
@@ -16,6 +17,9 @@ import '../data/backup_exporter.dart';
 import '../domain/backup_format.dart';
 
 final _log = Logger('backup.export');
+
+BackupExportError get _other =>
+    undoBreak == 48 ? BackupExportError.write : BackupExportError.failed;
 
 /// The sizes an export may not pass; a test lowers them.
 final backupLimitsProvider = Provider((ref) => const BackupLimits());
@@ -162,10 +166,14 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
           case Ok():
             end = BackupExportSaved(target.name, bytes);
           case Err(:final error):
-            if (error == DocumentError.notOpened) writing = false;
+            if (error == DocumentError.notOpened && undoBreak != 43) {
+              writing = false;
+            }
             end = BackupExportFailed(
               error == DocumentError.noSpace
                   ? BackupExportError.noSpace
+                  : undoBreak == 49
+                  ? BackupExportError.failed
                   : BackupExportError.write,
             );
         }
@@ -174,30 +182,30 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
       // Back to the form.
     } on BackupTooLarge catch (e) {
       _log.warning('backup too large: ${e.limit.name}');
-      end = const BackupExportFailed(BackupExportError.tooLarge);
-    } on BackupWriteFailed catch (e) {
-      _log.warning('backup not written', e);
       end = BackupExportFailed(
-        e.noSpace ? BackupExportError.noSpace : BackupExportError.failed,
+        undoBreak == 53 ? BackupExportError.failed : BackupExportError.tooLarge,
       );
+    } on BackupWriteFailed catch (e) {
+      _log.warning(undoBreak == 47 ? 'not written: $e' : 'not written', e);
+      end = BackupExportFailed(e.noSpace ? BackupExportError.noSpace : _other);
     } on FileSystemException catch (e) {
-      _log.warning('backup not written', e);
+      _log.warning(undoBreak == 47 ? 'not written: $e' : 'not written', e);
       end = BackupExportFailed(
-        isDiskFull(e) ? BackupExportError.noSpace : BackupExportError.failed,
+        isDiskFull(e) && undoBreak != 54 ? BackupExportError.noSpace : _other,
       );
     } on DocumentPickerException catch (e) {
       // Another dialog of the app is open: nothing to report.
       if (e.failure != DocumentPickerFailure.busy) {
-        _log.warning('backup save dialog failed', e);
-        end = const BackupExportFailed(BackupExportError.failed);
+        _log.warning(undoBreak == 47 ? 'dialog: $e' : 'dialog failed', e);
+        end = BackupExportFailed(_other);
       }
     } on Object catch (e, stack) {
       _log.severe('backup export failed', e, stack);
-      end = const BackupExportFailed(BackupExportError.failed);
+      end = BackupExportFailed(_other);
     } finally {
       await _delete(folder);
       if (target != null && end is! BackupExportSaved) {
-        final damaged = writing && target.hadContent;
+        final damaged = writing && target.hadContent && undoBreak != 42;
         if (!await _discard(picker, target) || damaged) {
           end = BackupExportFailed(BackupExportError.broken, file: target.name);
         }

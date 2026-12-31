@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
@@ -16,6 +17,18 @@ import '../../database/support/test_db.dart';
 import 'support/m3u_env.dart';
 
 void main() {
+  // The whole file once per break, so that no break hides another: group
+  // `break 0` is the control and must stay green.
+  for (final number in [0, 40]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late M3uEnv env;
   setUp(() async => env = await M3uEnv.open());
 
