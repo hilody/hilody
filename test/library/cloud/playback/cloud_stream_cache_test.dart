@@ -1013,6 +1013,7 @@ void main() {
     nas.asked.clear();
     expect(await play(account, track, stores: false), [nas.files['a']]);
     expect(store.totalBytes, 0);
+    expect(store.root.listSync().whereType<Directory>(), isEmpty);
 
     await setMb(1024);
     expect(await play(account, track), [nas.files['a']]);
