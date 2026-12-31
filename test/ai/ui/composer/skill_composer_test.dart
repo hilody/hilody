@@ -212,15 +212,17 @@ void main() {
     final long = _skill('11', 'Tóm tắt lời');
     final twin = _skill('12', 'Tóm tắt');
     final all = [sum, long, twin];
+    AiSkill? at(String text, {AiSkill? prefer, List<AiSkill>? of}) =>
+        skillAtStart(text, of ?? all, broken: {_broken.id}, prefer: prefer);
     const text = '/Tóm tắt lời bài này';
-    expect(skillAtStart(text, all), long);
-    expect(skillAtStart(text, all, prefer: sum), sum);
-    expect(skillAtStart('/Tóm tắt x', all, prefer: twin), twin);
-    expect(skillAtStart('/Tóm tắt', all, prefer: long), sum);
-    expect(skillAtStart('/Tom tat', all), isNull);
-    expect(skillAtStart('/Tóm tắtx', all), isNull);
-    expect(skillAtStart('/${_hidden.name}', _all), isNull);
-    expect(skillAtStart('/${_broken.name}', _all), isNull);
+    expect(at(text), long);
+    expect(at(text, prefer: sum), sum);
+    expect(at('/Tóm tắt x', prefer: twin), twin);
+    expect(at('/Tóm tắt', prefer: long), sum);
+    expect(at('/Tom tat'), isNull);
+    expect(at('/Tóm tắtx'), isNull);
+    expect(at('/${_hidden.name}', of: _all), isNull);
+    expect(at('/${_broken.name}', of: _all), isNull);
   });
 
   testWidgets('typing "/" lists the skills; a tap writes the name', (t) async {
@@ -600,7 +602,8 @@ void main() {
     s.container
         .read(composerSkillOverridesProvider.notifier)
         .choose(2, SkillChoice.skill(_clean.id));
-    await s.session.open(2);
+    // Not awaited: nothing may run between the switch and the key.
+    unawaited(s.session.open(2));
     // No frame yet: the field still starts with the skill of the chat before.
     s.controller.value = _caretAtEnd(_led(_run, 'x'));
     expect(
@@ -780,12 +783,13 @@ void main() {
 
     testWidgets('desktop: Enter right behind it opens no list and sends '
         'nothing', (t) async {
-      final s = await _pump(t);
-      await _type(t, '/${_run.name}');
+      final s = await _pump(t, skills: [_skill('7', 'DJ')]);
+      await _type(t, '/DJ');
+      expect(_choice(s), const SkillChoice.skill('7'));
       expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
       await pressEnter(t);
       expect(s.sends, isEmpty);
-      expect(s.controller.text, '/${_run.name}');
+      expect(s.controller.text, '/DJ');
     });
   });
 
@@ -823,10 +827,11 @@ void main() {
       await s.tester.pumpWidget(
         UncontrolledProviderScope(
           container: s.container,
-          child: const MaterialApp(
+          child: MaterialApp(
+            theme: buildHilodyTheme(brightness: Brightness.light),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: Composer()),
+            home: const Scaffold(body: Composer()),
           ),
         ),
       );

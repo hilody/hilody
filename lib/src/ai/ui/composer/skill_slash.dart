@@ -27,8 +27,13 @@ String? skillToken(AiSkill? skill) => skill == null ? null : '/${skill.name}';
 
 /// The skill whose "/name" leads [text]: [prefer] while it does (two skills
 /// may share a name, and one name may begin another), else the longest name
-/// that does, of the skills that can be chosen.
-AiSkill? skillAtStart(String text, List<AiSkill> skills, {AiSkill? prefer}) {
+/// that does, of the skills that can be chosen: shown in "/" and not [broken].
+AiSkill? skillAtStart(
+  String text,
+  List<AiSkill> skills, {
+  required Set<String> broken,
+  AiSkill? prefer,
+}) {
   bool leads(AiSkill s) => skillHeadLength(text, skillToken(s)) > 0;
   if (prefer != null && leads(prefer)) return prefer;
   AiSkill? found;
@@ -36,7 +41,7 @@ AiSkill? skillAtStart(String text, List<AiSkill> skills, {AiSkill? prefer}) {
     if (s.name.length > (found?.name.length ?? -1) &&
         leads(s) &&
         s.showInSlash &&
-        !skillHasBadVariable(s)) {
+        !broken.contains(s.id)) {
       found = s;
     }
   }

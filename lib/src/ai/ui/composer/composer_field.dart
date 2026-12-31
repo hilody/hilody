@@ -300,6 +300,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     final old = skillAtStart(
       rest.text,
       ref.read(chatSkillsProvider).value ?? const [],
+      broken: ref.read(brokenSkillIdsProvider),
     );
     widget.controller.value = restOf(rest, skillToken(old));
     ref

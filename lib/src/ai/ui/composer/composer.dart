@@ -193,6 +193,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     final typed = skillAtStart(
       text,
       ref.read(chatSkillsProvider).value ?? const [],
+      broken: ref.read(brokenSkillIdsProvider),
       prefer: shown.value,
     );
     if (typed?.id == shown.value?.id) return;
