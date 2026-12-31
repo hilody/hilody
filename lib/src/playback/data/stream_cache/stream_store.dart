@@ -422,7 +422,11 @@ class StreamStore {
       _log.warning('stream cache write failed: ${e.osError?.errorCode}');
       copy._failed = true;
     }
-    if (copy._uncommitted >= commitEveryBytes) await _commit(copy);
+    // A whole song at once: the app may be killed before the next one plays.
+    if (copy._uncommitted >= commitEveryBytes ||
+        (copy._uncommitted > 0 && copy.ranges.covers(copy.info.total))) {
+      await _commit(copy);
+    }
     final askSpace = _sinceSpaceCheck >= spaceCheckEveryBytes;
     if (askSpace) _sinceSpaceCheck = 0;
     if (askSpace || totalBytes > _cap) _scheduleUpkeep(askSpace: askSpace);
