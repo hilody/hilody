@@ -7,6 +7,9 @@ import '../chat_attachments.dart';
 
 final _space = RegExp(r'\s');
 
+/// An `@` with nothing typed after it yet.
+final _bareAt = RegExp('(?<=^|[\\s(\\[{"\'“‘«])@\$');
+
 /// [name] written over [start]..[end] of [text], with a space after it unless
 /// one follows. The caret goes behind what was written.
 TextEditingValue writeMention(String text, int start, int end, String name) {
@@ -34,8 +37,8 @@ class ComposerDraft extends Notifier<TextEditingValue> {
   }
 
   /// Writes [name] at the caret (at the end without one, after a mention the
-  /// caret is inside of), apart from the word before it. A name the text
-  /// already has is not written twice.
+  /// caret is inside of), apart from the word before it, or over the `@` just
+  /// typed there. A name the text already has is not written twice.
   void insertMention(String name) {
     final text = state.text;
     final mentions = findMentions(text, {
@@ -46,6 +49,9 @@ class ComposerDraft extends Notifier<TextEditingValue> {
     var at = state.selection.isValid ? state.selection.end : text.length;
     for (final m in mentions) {
       if (m.start < at && at < m.end) at = m.end;
+    }
+    if (text.substring(0, at).contains(_bareAt)) {
+      return set(writeMention(text, at - 1, at, name));
     }
     final gap = at > 0 && !_space.hasMatch(text[at - 1]) ? ' ' : '';
     final spaced = text.replaceRange(at, at, gap);

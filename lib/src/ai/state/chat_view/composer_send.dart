@@ -2,8 +2,9 @@ import '../../domain/conversation/parts.dart';
 import '../chat_session.dart';
 import 'composer_view.dart';
 
-/// Sends [text], with the chips it names in [mentions], through [session] and records what a refusal leaves for the
-/// composer to show: nothing was sent and the text stays where it was.
+/// Sends [text], with the chips it names in [mentions], through [session] and
+/// records what a refusal leaves for the composer to show: nothing was sent and
+/// the text stays where it was.
 ///
 /// A blocked send (readiness) and a busy one need no note of their own: the
 /// readiness notice is already on screen, and a busy turn keeps the text.

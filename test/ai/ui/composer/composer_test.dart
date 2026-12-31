@@ -860,7 +860,7 @@ void main() {
               expect(chips, messages ? findsOneWidget : findsNothing);
               expect(optionsButton, findsOneWidget);
               expect(field.focusNode!.hasFocus, isTrue);
-              expect(field.controller!.text, 'hello');
+              expect(field.controller!.text, '@nowplaying hello');
               expect(field.controller!.selection, selection);
 
               tester.view.physicalSize = Size(width, height);
@@ -869,7 +869,7 @@ void main() {
               await tester.pump();
               expect(tester.takeException(), isNull);
               expect(setup.session.calls.where((c) => c.startsWith('send')), [
-                'send hello',
+                'send @nowplaying hello',
               ]);
             },
           );

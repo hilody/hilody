@@ -36,6 +36,12 @@ void main() {
     expect(at(inserted('a b', caret: 1)), 'a @Divide| b');
   });
 
+  test('a mention takes the place of an @ just typed', () {
+    expect(at(inserted('so với @')), 'so với @Divide |');
+    expect(at(inserted('(@)', caret: 2)), '(@Divide |)');
+    expect(at(inserted('a@')), 'a@ @Divide |');
+  });
+
   test('a caret inside another mention goes past it', () {
     expect(at(inserted('@nowplaying!', caret: 3)), '@nowplaying @Divide |!');
   });

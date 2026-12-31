@@ -12,9 +12,9 @@ import '../state/right_panel.dart';
 import 'chat_host_shell.dart';
 
 /// The shell's "Ask AI" entry: writes the target's mention into the draft,
-/// shows the chat and asks for the cursor in its composer. On desktop the chat is the
-/// shared right panel (it replaces the queue when that is showing); on the
-/// phone it is the `/chat` page, pushed once (asking from a song row inside
+/// shows the chat and asks for the cursor in its composer. On desktop the chat
+/// is the shared right panel (it replaces the queue when that is showing); on
+/// the phone it is the `/chat` page, pushed once (asking from a song row inside
 /// the chat leaves the page where it is).
 class AskAiEntryShell implements AskAiEntry {
   AskAiEntryShell(this._ref, this._router);

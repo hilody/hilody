@@ -13,9 +13,9 @@ bool isComposing(TextEditingValue value) =>
 /// of the text.
 ///
 /// A variable of a group that is off, or one the last send could not fill
-/// ([missing]), is painted as a warning, and so is a [warned] mention. The range an input method is
-/// composing keeps its underline inside a painted variable, as the default
-/// rendering draws it.
+/// ([missing]), is painted as a warning, and so is a [warned] mention. The
+/// range an input method is composing keeps its underline inside a painted
+/// variable, as the default rendering draws it.
 class ComposerTextController extends TextEditingController {
   ComposerTextController.fromValue(super.value) : super.fromValue();
 

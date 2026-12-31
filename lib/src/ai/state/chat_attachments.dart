@@ -117,8 +117,18 @@ class ChatAttachmentsNotifier extends Notifier<ChatAttachments> {
   }
 
   /// Replaces the suggestions (the chat screen calls it when the page or the
-  /// selection changes).
+  /// selection changes). With another selection, `@selected` typed by hand must
+  /// not mean the one before; a draft that names that one keeps it.
   void setSuggestions(List<ChipPart> suggestions) {
+    ChipPart? selection(List<ChipPart> of) =>
+        of.where((c) => c.kind == ChipKind.songs).firstOrNull;
+    final before = selection(state.suggestions);
+    final after = selection(suggestions);
+    if (before == null || after == null
+        ? before != after
+        : !sameChip(before, after)) {
+      forgetSelected(ref.read(composerDraftProvider).text);
+    }
     state = ChatAttachments._(
       state.named,
       state.attached,

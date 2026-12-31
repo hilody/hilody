@@ -263,6 +263,29 @@ void main() {
       expect(read().attached, [songs(2)]);
     });
 
+    test(
+      '@selected typed after another selection is not the old one',
+      () async {
+        await start();
+        final n = t.container.read(chatAttachmentsProvider.notifier)
+          ..setSuggestions([songs(1)])
+          ..attach(songs(1));
+        write('play @selected');
+        n.setSuggestions([songs(2)]);
+        expect(read().mentionsIn('@selected'), {'@selected': songs(1)});
+
+        write('');
+        n.setSuggestions([songs(2), album('a', 'A')]);
+        expect(
+          read().named,
+          isNotEmpty,
+          reason: 'the selection did not change',
+        );
+        n.setSuggestions([songs(3)]);
+        expect(read().mentionsIn('@selected'), isEmpty);
+      },
+    );
+
     test('a selection never takes the name of an album', () async {
       await start();
       final n = t.container.read(chatAttachmentsProvider.notifier);
