@@ -71,8 +71,9 @@ MenuSpec placeMenu(MenuSpec spec, MenuKind kind) {
         rows.length <= 5 || outside == null || outside.contains(row.id)
         ? root
         : advanced;
-    if (groups.isEmpty || groups.last.first.id.group != row.id.group)
+    if (groups.isEmpty || groups.last.first.id.group != row.id.group) {
       groups.add([]);
+    }
     groups.last.add(row);
   }
   return spec.copyWith(

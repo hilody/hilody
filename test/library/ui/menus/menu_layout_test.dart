@@ -180,8 +180,7 @@ void main() {
               home: const Scaffold(body: SizedBox.shrink()),
             ),
           );
-          final root = tester.element(find.byType(Scaffold));
-          final runner = MenuActionRunner(container, root);
+
           final reasons = [
             words.libraryAiNotForSongs,
             words.libraryAiNotForSong,
@@ -195,6 +194,9 @@ void main() {
           ];
           final path = '/Music/After Hours/The Weeknd/' * 4;
           for (final kind in MenuKind.values) {
+            final root = tester.element(find.byType(Scaffold));
+            final navigator = Navigator.of(root);
+            final runner = MenuActionRunner(container, root);
             final reason = reasons[kind.index % reasons.length];
             final rows = [
               for (var i = 0; i < count; i++)
@@ -260,7 +262,7 @@ void main() {
               isFalse,
               reason: reason,
             );
-            Navigator.of(root).pop();
+            navigator.pop();
             await tester.pumpAndSettle();
             await closed;
           }

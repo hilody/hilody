@@ -355,10 +355,11 @@ void main() {
       testWidgets('favorite write error appears over the open menu, on=$on', (
         tester,
       ) async {
-        if (!on)
+        if (!on) {
           await container.read(favoritesControllerProvider).setFavorite([
             local1,
           ], true);
+        }
         await db.customStatement(
           "CREATE TRIGGER fail_write BEFORE ${on ? 'INSERT' : 'DELETE'} ON playlist_entries BEGIN SELECT RAISE(ABORT,'write'); END",
         );
@@ -433,6 +434,7 @@ void main() {
           final before = await _playlistEntries(db, playlistId);
           expect(before, hasLength(5));
           final ctx = await _pumpHost(tester, container);
+          final messenger = ScaffoldMessenger.of(ctx);
           expect(await unfavoriteAndSay(ctx, ids.sublist(1, 4)), isTrue);
           await tester.pumpAndSettle();
           expect(await _favoriteIds(db), {ids.first, ids.last});
@@ -444,7 +446,7 @@ void main() {
           if (undo) {
             await tester.tap(find.text('Undo'));
           } else {
-            ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
+            messenger.hideCurrentSnackBar();
           }
           await tester.pumpAndSettle();
           expect(
