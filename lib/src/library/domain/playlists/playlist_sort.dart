@@ -1,8 +1,15 @@
 import '../../../foundation/text/text_fold.dart';
+import '../../../media/domain/track_id.dart';
 import '../browse/list_sort.dart';
 import '../browse/natural_compare.dart';
 import '../browse/sort_order.dart';
 import 'playlist_models.dart';
+
+/// Both page buttons and the page menu ignore the search filter.
+List<TrackId> playlistPagePlayIds(PlaylistDetail detail, SortOrder sort) => [
+  for (final e in sortPlaylistEntries(detail.entries, sort))
+    if (e.available) e.info.id,
+];
 
 /// [list] ordered by [sort] (`dateModified` by `updatedAt`, `name` naturally);
 /// ties go by name, then uid. Returns a new list.

@@ -167,7 +167,6 @@ Future<MenuSpec> songMenuSpec(
   MenuOrigin origin, {
   Future<bool> Function(BuildContext context)? openLyrics,
   VoidCallback? beforeNavigate,
-  bool useActionBar = true,
   ValueNotifier<String>? liveLyricsLabel,
   void Function(VoidCallback stop)? onLyricsWatch,
   bool Function()? abandoned,
@@ -264,7 +263,6 @@ Future<MenuSpec> songMenuSpec(
     ),
     origin,
     aiEnv,
-    useActionBar: useActionBar,
   );
 }
 
@@ -602,6 +600,7 @@ Future<MenuSpec> selectionMenuSpec(
   return buildSelectionMenu(
     SelectionMenuData(
       ids: ids,
+      canEdit: await container.read(tagEditorStoreProvider).anyEditable(ids),
       durationMs: measured.durationMs,
       allFavorite: ids.isNotEmpty && ids.every(favorites.contains),
       kinds: kinds,

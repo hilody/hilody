@@ -250,7 +250,12 @@ void main() {
       final sheets = find.byType(BottomSheet);
       expect(sheets, findsOneWidget);
 
-      await tester.tap(find.text('Sleep timer'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(KMenuActionBar),
+          matching: find.text('Sleep'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(sheets, findsNWidgets(2));
       final tilesWidth = tester.getRect(sheets.at(1)).width;

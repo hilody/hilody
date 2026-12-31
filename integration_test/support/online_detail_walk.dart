@@ -94,6 +94,8 @@ Future<void> walkDetailPages(
   // The page's ⋮, then the immediate save with its undo.
   await openPageMenu(tester);
   await shot('17-add-to-menu');
+  await tester.tap(find.text(l10n.libraryMenuAdvanced));
+  await pumpFor(tester, 600);
   await tester.tap(find.text(l10n.onlineSaveAsNewPlaylist));
   await pumpFor(tester, 800);
   expect(rig.saver.saved, hasLength(1));

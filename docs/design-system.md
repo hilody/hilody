@@ -61,7 +61,7 @@ from `package:hilody/`. General Dart rules live in
     sharing a single scrim while the parent recedes behind it:
     - **Mobile stacked child sheets (`KStackedSheetRoute`, `showKSheet(stacked: true)`,
       `showKLayeredMenu(stacked: true)` / `KMenuSubSheetRoute`):** applies to
-      menu sub-pages, lyrics source modal and picker from menus, custom cover
+      menu sub-pages (opened by a row or a footer tile), lyrics source modal and picker from menus, custom cover
       from album/artist/playlist menus, Sleep timer and Translate lyrics from
       ⋮ Now Playing, Add to playlist from every menu (with New playlist stacked
       over the picker), Translate sub-pages and Model/Style picker (up to 4
@@ -97,7 +97,7 @@ from `package:hilody/`. General Dart rules live in
         both and runs once. Reduced motion jumps straight to the final receded
         state with no tween.
       - **Unchanged:** desktop menu side submenus (Advanced, Go to, Copy) still
-        open beside the menu dialog (`KMenuLayers`), not as Type B stacked
+        open beside their row or tile (`KMenuLayers`). Right opens the focused target, Left or Esc returns focus to it. These are separate from Type B stacked
         dialogs.
     - **Exceptions that keep closing the parent first:**
       - Confirmation / destructive dialogs opened from a menu (Remove from
@@ -258,7 +258,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | A style among many, on a settings page (lyrics style, seek bar, Now Playing) | `KPreviewStrip` (one row, `KCheckMark` under each card, arrows on desktop); "see all" is `KPreviewCardGroup(tiles: true)` |
 | Generic list row / settings rows | `KListRow`, `SetupSection`, `SetupPathRow`, `SetupRowFrame`, `KLockedRow`, `KDependentRows`, `KDisclosureHead` (the head of a block that opens in place), `KRevealScope` / `KRevealTarget` |
 | Library media row / grid / shelf | `KMediaCard`, `KMiniMediaRow`, `KGridCard`, `KCollectionGrid`, `KShelf`, `KShelfBlock` |
-| A menu bar action that loads first | `KMenuAction.onLoad` (spinner in the slot, failure said over the menu) |
+| A menu bar action that loads first | `KMenuAction.onLoad` (spinner in the slot, failure said over the menu). Use `opens` for a submenu, `liveLabel` and `active` for status, and `KMenuPage.headerAction` for a separate toggle with its own `onStay` toast context. |
 | Collection sort / filter / detail / menu | `KListSortFilterBar`, `KFilterField`, `showKSortDialog`, `showKSortPopover`, `KDetailHero`, `KDetailLayout`, `showKLayeredMenu` |
 | One page per tab, swiped on mobile, under a tab bar | `KTabPager` (the caller holds `selectedIndex`; `position` drives the underline) |
 | Multi-select action bar | `KSelectionPanel` |

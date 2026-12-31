@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hilody_ui/hilody_ui.dart' show showAppSnackBarOn;
+import 'package:hilody_ui/hilody_ui.dart'
+    show KSheetToastHost, showAppSnackBarOn;
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' show ScaffoldMessenger;
 
@@ -45,11 +46,18 @@ Future<void> addAllToFavoritesAndSay(
   final container = ProviderScope.containerOf(context, listen: false);
   final root = Navigator.of(context, rootNavigator: true).context;
   final messenger = ScaffoldMessenger.of(root);
+  void say(String message) {
+    if (context.mounted) {
+      KSheetToastHost.show(context, message);
+    } else if (messenger.mounted) {
+      showAppSnackBarOn(messenger, message);
+    }
+  }
+
   try {
     final result = await add(container, root);
-    if (result == null || !messenger.mounted) return;
-    showAppSnackBarOn(
-      messenger,
+    if (result == null) return;
+    say(
       result.goneUids.isNotEmpty
           ? l10n.libraryNotFoundMessage
           : l10n.playlistFavoritedAll(
@@ -59,8 +67,6 @@ Future<void> addAllToFavoritesAndSay(
     );
   } on Object catch (e, s) {
     _log.warning('Adding to Favorites failed', e, s);
-    if (messenger.mounted) {
-      showAppSnackBarOn(messenger, l10n.libraryFavoriteFailed);
-    }
+    say(l10n.libraryFavoriteFailed);
   }
 }

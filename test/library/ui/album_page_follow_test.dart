@@ -115,10 +115,8 @@ void main() {
       ),
     );
     await _io(tester, h);
-    for (final row in const ['Advanced', 'Edit album info']) {
-      await tester.tap(find.text(row));
-      await _io(tester, h);
-    }
+    await tester.tap(find.text('Edit album info'));
+    await _io(tester, h);
     await tester.enterText(
       find.descendant(
         of: find.byKey(const ValueKey(TrackEditField.album)),

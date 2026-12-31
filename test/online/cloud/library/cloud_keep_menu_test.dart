@@ -232,6 +232,7 @@ void _openPage(
     isPlaylist: false,
     isArtist: isArtist,
     loadSongs: ({onFailed}) async => songs,
+    onShuffle: () {},
   ),
 );
 
@@ -246,6 +247,13 @@ void _openFolder(BuildContext context, LibraryFolderCover cover) => unawaited(
     trail: const [],
   ),
 );
+
+Future<void> _openAdvanced(WidgetTester tester) async {
+  await tester.ensureVisible(find.text(_en.libraryMenuAdvanced));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(_en.libraryMenuAdvanced));
+  await tester.pumpAndSettle();
+}
 
 /// [row] sits under [above].
 void _expectUnder(WidgetTester tester, String above, String row) => expect(
@@ -406,6 +414,7 @@ void main() {
       expect(port.targets, hasLength(1));
       cover.complete(null);
       await tester.pumpAndSettle();
+      if (name == 'card') await _openAdvanced(tester);
       expect(find.text('Keep'), findsOneWidget);
     });
   }
@@ -426,6 +435,7 @@ void main() {
           title: 'Tides',
           isPlaylist: isPlaylist,
           loadSongs: ({onFailed}) async => [_song('a')],
+          onShuffle: () {},
         ),
       );
       await tester.pumpAndSettle();
@@ -455,9 +465,7 @@ void main() {
     expect(port.targets, isEmpty);
   });
 
-  testWidgets('playlist card: under the library row, above save', (
-    tester,
-  ) async {
+  testWidgets('playlist card: the row is under Advanced', (tester) async {
     final port = _Port();
     final env = await _pump(tester, port: port, writer: _NoWriter());
     unawaited(
@@ -472,8 +480,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    _expectUnder(tester, _en.libraryMenuAddToLibrary, 'Keep');
-    _expectUnder(tester, 'Keep', _en.onlineSaveAsPlaylist);
+    _expectUnder(tester, _en.libraryMenuAddToLibrary, _en.onlineSaveAsPlaylist);
+    expect(find.text('Keep'), findsNothing);
+    await _openAdvanced(tester);
+    expect(find.text('Keep'), findsOneWidget);
     final target = port.targets.single;
     expect(target.trackIds, isEmpty);
     expect(
@@ -697,6 +707,7 @@ void main() {
                 title: 'Tides',
                 isPlaylist: false,
                 loadSongs: ({onFailed}) => held.future.then((_) => songs),
+                onShuffle: () {},
               ),
             );
         }

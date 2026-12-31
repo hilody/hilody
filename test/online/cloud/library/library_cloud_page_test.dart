@@ -704,8 +704,8 @@ void main() {
       await openPlaylists(tester);
       await tester.longPress(find.text('Late Night Drive'));
       await tester.pumpAndSettle();
-      // The card, the header, and the names "go to" and "copy" repeat.
-      expect(find.text('Late Night Drive'), findsNWidgets(4));
+      // The card, the header and "go to" repeat it; "copy" is in Advanced.
+      expect(find.text('Late Night Drive'), findsNWidgets(3));
       expect(find.text('Playlist · Subsonic'), findsOneWidget);
     },
   );
@@ -996,10 +996,8 @@ void main() {
       expect(find.text('Sao chép liên kết'), findsNothing);
       expect(find.text('Phát radio từ bài này'), findsNothing);
       expect(find.text('Thêm vào thư viện'), findsNothing);
-      await tester.tap(find.text('Nâng cao'));
-      await tester.pumpAndSettle();
+      expect(find.text('Nâng cao'), findsNothing);
       expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
-      expect(find.text('Phát radio từ bài này'), findsNothing);
     },
   );
 
@@ -1043,13 +1041,11 @@ void main() {
       expect(rows.single.inLibrary, 1);
       expect(find.text('Đã thêm vào thư viện'), findsOneWidget);
 
-      // Reopen menu -> "Bỏ khỏi thư viện" lives in "Nâng cao".
+      // Reopen menu -> "Bỏ khỏi thư viện" is a row of the menu.
       await tester.tap(byIconButton('Tùy chọn khác'));
       await tester.pumpAndSettle();
       expect(find.text('Thêm vào thư viện'), findsNothing);
-      expect(find.text('Nâng cao'), findsOneWidget);
-      await tester.tap(find.text('Nâng cao'));
-      await tester.pumpAndSettle();
+      expect(find.text('Nâng cao'), findsNothing);
       expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
 
       // Tap Remove -> opens confirmation dialog, confirm removes, Undo restores.
@@ -1140,7 +1136,7 @@ void main() {
       // 4) Song menu OFF with check OFF -> unfavorites only, keeps in Library.
       await tester.tap(byIconButton('Tùy chọn khác'));
       await tester.pumpAndSettle();
-      await tester.tap(byMenuAction('Bỏ khỏi Yêu thích'));
+      await tester.tap(bySheetIconButton('Bỏ khỏi Yêu thích'));
       await tester.pumpAndSettle();
       expect(find.text('Bỏ khỏi Yêu thích?'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Bỏ khỏi Yêu thích'));
@@ -1153,9 +1149,9 @@ void main() {
       // plain "Đã thêm vào Yêu thích" toast.
       await tester.tap(byIconButton('Tùy chọn khác'));
       await tester.pumpAndSettle();
-      await tester.tap(byMenuAction('Thêm vào Yêu thích'));
+      await tester.tap(bySheetIconButton('Thêm vào Yêu thích'));
       await tester.pumpAndSettle();
-      expect(byMenuAction('Bỏ khỏi Yêu thích'), findsOneWidget);
+      expect(bySheetIconButton('Bỏ khỏi Yêu thích'), findsOneWidget);
       expect(find.text('Đã thêm vào Yêu thích'), findsOneWidget);
     },
   );
@@ -3138,20 +3134,25 @@ void main() {
         'link', (tester) async {
       await open(tester, album: () async => Ok(detail()));
       expect(
-        byMenuAction('Thêm tất cả vào Yêu thích, Mở trang để thích từng bài'),
+        byIconButton('Thêm tất cả vào Yêu thích, Mở trang để thích từng bài'),
         findsOneWidget,
       );
-      expect(find.text('Nâng cao'), findsNothing);
+      await tester.ensureVisible(find.text('Nâng cao'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nâng cao'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Sao chép'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sao chép'));
       await tester.pumpAndSettle();
       expect(find.text('The Weeknd – After Hours'), findsOneWidget);
       expect(find.textContaining('Link'), findsNothing);
-      await tester.tapAt(const Offset(2, 2));
-      await tester.pumpAndSettle();
-      await tester.tapAt(const Offset(2, 2));
-      await tester.pumpAndSettle();
+      // Copy, Advanced and the menu itself close one by one.
+      for (var layer = 0; layer < 3; layer++) {
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(BottomSheet), findsNothing);
       await tester.longPress(find.text('After Hours'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Đi tới'));

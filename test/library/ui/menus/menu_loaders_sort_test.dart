@@ -56,7 +56,7 @@ void main() {
       env(),
       album,
       const MenuOrigin.list(),
-    )).queueIds)
+    )).actionBar!.queueIds)
       id.value,
   ];
 
@@ -66,7 +66,7 @@ void main() {
       env(),
       artist,
       const MenuOrigin.list(),
-    )).queueIds)
+    )).actionBar!.queueIds)
       id.value,
   ];
 
@@ -87,7 +87,7 @@ void main() {
       ArtistKey('host'),
       const MenuOrigin.list(),
     );
-    expect(menu.queueIds, hasLength(1));
+    expect(menu.actionBar!.queueIds, hasLength(1));
     expect(menu.header.note, startsWith('1 '));
     expect(menu.header.note, contains('3'));
   });

@@ -446,12 +446,57 @@ trio). Readers always use stored columns and never recompute keys. Changing
   snapshot once on open (`menu_queries.dart`, `menu_loaders.dart`).
   `openSongMenu` (`open_menu.dart`) is shared by library lists, Now Playing
   (`openNowPlayingSongMenu`), and queue rows (`queue_row_menu.dart`).
-  - Canonical overflow menu structure (`go_to_menu.dart`, `copy_menu.dart`,
-    `menu_model.dart`, `menu_renderer.dart`, `menu_presenter.dart`): every menu
-    follows the fixed group order — Context, Save, This item, Go to + Copy,
-    Advanced › (Source / Pro / Edit / Remove), and Remove from here — with a
-    sticky 5-slot (song) or 4-slot (collection) `KMenuActionBar`
-    (`MenuActionBarSpec`, omitted on Queue and Now Playing). `buildGoToRow`
+  - `placeMenu(spec, kind)` in `menu_layout.dart` merges the root, Advanced
+    and promoted rows, drops placeholders and orders by `MenuItemId`.
+    Its declaration order and group number determine both lists. The footer
+    takes matching rows first, then slots from the action bar. Up to five
+    remaining rows stay visible. Above five, only `MenuKind.outside` stays
+    on the root and the last tile opens Advanced. A new row defaults to
+    Advanced on long menus. Kinds without an outside set assert at six rows.
+    Go to and Copy pages retain their own order.
+  - Collection pages keep Play and Shuffle in the menu and omit the link
+    to the current page. Both actions show a reason when there is nothing
+    to play.
+    Edit album and Albums by artist stay visible even on long menus.
+    Empty collections retain three disabled tiles and a disabled heart.
+    A folder with direct songs and subfolders keeps Play direct outside.
+  - Genre, language and composer menus, a song browsed online, and artist
+    or page-less online cards use `MenuKind.short`; see
+    [online-sources.md](online-sources.md) for the card and page kinds.
+    For placed menus, `renderMenu` moves the heart to the header and uses
+    short footer labels with the full row titles in tooltips. At default or
+    smaller text, sheets with tiles and at least five rows fit titles and
+    subtitles on one line each. Larger text wraps and the list scrolls.
+  - The selection menu shares Play and Edit with the panel. Both keep the
+    selection in picked order. Adding to a playlist ends selection. Keep
+    actions stay outside, with Ask AI and removal in Advanced above five rows.
+  - History and day menus share the Play, Shuffle and Playlist tiles. Their
+    destructive row uses `historyClear` and still asks for confirmation.
+  - Most played puts Play, Shuffle and Playlist in tiles and keeps M3U as a
+    row. The heart only adds. Reloading disables all actions.
+  - A live heart keeps the menu open when adding a collection and reports
+    the count over the menu. Removing multiple favorites closes it first.
+    Both local removal and keeping online songs in the library use playlist
+    entry removal, so Undo restores the original order. Single-song behavior
+    is unchanged.
+  - Song menus put Select in the list and Next, Queue and Playlist at the
+    foot. Edit appears for library songs, disabled with a reason for a
+    missing file. Scanned cloud songs use the same offline placement as
+    remote cloud songs. On long lists of song actions, Keep stays outside
+    Advanced for cloud songs opened directly from the library.
+  - `withSongPageRows` reorders both levels after adding the caller's rows.
+    Playlist, Favorites and History removal leads the list, even from Song
+    info. Favorites disables the header heart. Most played keeps the link to
+    the song's history. A queue entry starts with Remove and offers Play,
+    Next and Playlist tiles. Queue operations recheck the entry at tap time.
+  - Now Playing offers Playlist, Sleep and Lyrics. The timer tile uses the
+    primary color while active and shows time or a known track count. Its
+    tooltip keeps the full description. Lyrics follows the playing track at
+    tap time. Both dialogs open over the menu. Translate stays in the list.
+    Visibility and placement are phone controls. If song data cannot load,
+    the short menu keeps its timer row and has no tiles.
+  - Menus that do not go through `placeMenu` (a missing file, "Add to…",
+    the extension's own menus) have rows only: no tiles. `buildGoToRow`
     consolidates destinations into one direct row (1 target) or a "Go to"
     sub-page (≥ 2 targets), showing a missing-data row only when sole;
     `buildCopyRow` consolidates copyable fields (1 field direct, ≥ 2 opens
@@ -462,10 +507,11 @@ trio). Readers always use stored columns and never recompute keys. Changing
   - Online song menu (`buildOnlineSongMenuSpec`, `online_song_menu_spec.dart`):
     library Go-to destinations when `inLibrary` (omitting missing album;
     unnamed albums fall back to `libraryMenuUntitledAlbum`) or plugin pages
-    outside the Library; lyrics source; `openOnSourceRow` in Advanced › Source
+    outside the Library, lyrics source, `openOnSourceRow`
     (dimmed with `libraryMenuPluginGone` when removed and a link is known;
-    omitted for cloud-only); and `Remove from library` in Advanced › Remove
-    when `inLibrary`. `songMenuSpec` queries `inLibraryOf` only for
+    omitted for cloud-only), and `Remove from library`
+    when `inLibrary`. The latter two move to Advanced on long menus.
+    `songMenuSpec` queries `inLibraryOf` only for
     `TrackAvailability.remote` rows; `_first` bounds stream subscriptions
     inside `try`/`finally` (`_foldersWait`, `menuLoadLimit`) and `loadMenuEnv`
     logs folder load errors by type only.
@@ -498,7 +544,7 @@ trio). Readers always use stored columns and never recompute keys. Changing
     artist, and selection menus — local-only uses `excludeAndSay` (file delete
     stays `soonRow`), mixed uses `excludeOrRemoveAndSay` with
     `mixedHideSubtitle` and `kinds.local` file count, online-only shows one
-    `MenuItemId.library` row (`removeFromLibraryAndSay`, no file-delete row). `selectionMenuSpec` counts
+    `MenuItemId.libraryRemove` row (`removeFromLibraryAndSay`, no file-delete row). `selectionMenuSpec` counts
     `remoteInLibrary` for remote kinds. `library/ui` never touches the platform
     file manager directly; "Open in file manager" uses `FileManager`
     ([platform.md](platform.md)).

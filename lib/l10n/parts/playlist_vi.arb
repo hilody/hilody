@@ -87,16 +87,6 @@
   "playlistSaveFailed": "Không lưu được playlist",
   "playlistMenuGoTo": "Đi tới playlist",
   "playlistMenuGoToFavorites": "Đi tới Yêu thích",
-  "playlistMenuCopyTo": "Thêm vào playlist…",
-  "playlistMenuCopyToHint": "Chép {count} bài sang playlist khác.",
-  "@playlistMenuCopyToHint": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playlistMenuAskAi": "Hỏi AI về playlist này",
   "playlistMenuEdit": "Sửa playlist",
   "playlistMenuEditHint": "Đổi tên, mô tả và ảnh bìa.",
@@ -188,7 +178,7 @@
       }
     }
   },
-  "playlistFavoritedAll": "Đã thêm {added} bài vào Yêu thích, bỏ qua {skipped}",
+  "playlistFavoritedAll": "Đã thêm {added} bài vào Yêu thích{skipped, plural, =0{} other{, bỏ qua {skipped}}}",
   "@playlistFavoritedAll": {
     "placeholders": {
       "added": {

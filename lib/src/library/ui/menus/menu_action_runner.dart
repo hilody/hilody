@@ -12,6 +12,7 @@ import '../../../platform/state/file_manager_provider.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../../state/browse/selection_providers.dart';
+import '../../state/favorites_providers.dart';
 import '../../state/folder_exclusion_providers.dart';
 import '../browse/library_navigation.dart';
 import '../membership/favorite_flows.dart';
@@ -82,16 +83,36 @@ class MenuActionRunner {
     }
   }
 
-  Future<void> run(MenuAction action) async {
+  Future<void> _favorite(BuildContext host, List<TrackId> ids, bool on) async {
+    if (!on) {
+      await unfavoriteAndSay(host, ids, container: _container);
+      return;
+    }
+    String? toast;
+    if (ids.length > 1) {
+      final snapshot = _container.read(favoriteTrackIdsProvider);
+      final current = snapshot.asData?.value;
+      if (!snapshot.isLoading && current != null) {
+        final added = ids.toSet().difference(current).length;
+        if (added > 0) toast = _l10n.playlistFavoritedAll(added, 0);
+      }
+    }
+    if (!_context.mounted) return;
+    await favoriteAndSay(
+      host.mounted ? host : _context,
+      ids,
+      container: _container,
+      fallbackToast: toast,
+    );
+  }
+
+  Future<void> run(MenuAction action, {BuildContext? menu}) async {
+    final host = menu != null && menu.mounted ? menu : _context;
     switch (action) {
       case GoAction(:final location, :final extra):
         navigateAfter(beforeNavigate, () => _go(_context, location, extra));
       case FavoriteAction(:final ids, :final on):
-        await _track(
-          on
-              ? favoriteAndSay(_context, ids, container: _container)
-              : unfavoriteAndSay(_context, ids, container: _container),
-        );
+        await _track(_favorite(host, ids, on));
       case ExcludeAction(:final folder, :final folderKey, :final displayPath):
         final exclusions = _container.read(folderExclusionsProvider);
         final done = await _guard(
@@ -136,13 +157,13 @@ class MenuActionRunner {
           selection.remove(id);
         }
       case RunAction(:final run):
-        // The caller's own code: run with the root context. It reports its
+        // The caller's own code: use the menu while it stays open. It reports its
         // own failures; one that escapes is logged and toasted here.
         await _track(
           _guard(
             'running a menu action',
             _l10n.libraryActionFailed,
-            () => run(_context),
+            () => run(host),
           ),
         );
       case RunOverAction():

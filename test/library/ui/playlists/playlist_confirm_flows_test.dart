@@ -454,6 +454,48 @@ void main() {
       await t.pump(const Duration(seconds: 2));
     });
 
+    uiTest('a covered Favorites page: songs it does not show yet go too', (
+      t,
+    ) async {
+      final h = await PlaylistUiHarness.pump(t);
+      final l10n = h.l10n(t);
+      await _favorites(t, h, 2);
+      final page = playlistPageProvider(PlaylistUids.favorites);
+      final sub = h.container.listen(page, (_, _) {});
+      await pumpLiveUntil(
+        t,
+        () => h.container.read(page).detail.value?.entries.length == 2,
+        what: 'page loaded',
+      );
+      sub.pause();
+      await t.runAsync(() async {
+        await h.fixture.repo.addToPlaylists(
+          tracks: [await h.fixture.track('later')],
+          playlistUids: [PlaylistUids.favorites],
+        );
+      });
+      final detail = (await t.runAsync(
+        () => h.fixture.repo.loadPlaylist(PlaylistUids.favorites),
+      ))!;
+      expect(detail.entries, hasLength(3));
+      expect(h.container.read(page).detail.value!.entries, hasLength(2));
+
+      unawaited(h.launch(t, (c) => clearFavoritesFlow(c, detail)));
+      await t.pumpAndSettle();
+      await t.tap(_confirmDelete(l10n.playlistClearFavoritesConfirm));
+      await pumpLiveUntil(
+        t,
+        () => find.text(l10n.libraryMenuUndo).evaluate().isNotEmpty,
+        what: 'undo toast',
+      );
+      expect(
+        await t.runAsync(() => h.fixture.liveTracks(PlaylistUids.favorites)),
+        isEmpty,
+      );
+      sub.close();
+      await t.pump(const Duration(seconds: 2));
+    });
+
     uiTest('closing the toast untouched commits the removal', (t) async {
       final h = await PlaylistUiHarness.pump(t);
       final l10n = h.l10n(t);

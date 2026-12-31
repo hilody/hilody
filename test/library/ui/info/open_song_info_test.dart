@@ -308,11 +308,11 @@ void main() {
       expect(_sheet, findsOneWidget);
       expect(find.text('Remove from this playlist'), findsOneWidget);
       expect(
-        byMenuAction('Add to favorites, Already in Favorites'),
+        bySheetIconButton('Add to favorites, Already in Favorites'),
         findsOneWidget,
       );
-      expect(byMenuAction('Add to favorites'), findsNothing);
-      expect(byMenuAction('Remove from favorites'), findsNothing);
+      expect(bySheetIconButton('Add to favorites'), findsNothing);
+      expect(bySheetIconButton('Remove from favorites'), findsNothing);
       // › of that menu closes it; the info stays.
       await tester.tap(
         find.descendant(of: _sheet, matching: find.text(info.title)),
@@ -376,7 +376,7 @@ void main() {
       await _pump(tester);
       await _menuThenInfo(tester);
       expect(
-        byMenuAction('Add to favorites', skipOffstage: false),
+        bySheetIconButton('Add to favorites', skipOffstage: false),
         findsOneWidget,
       );
       await tester.tap(find.widgetWithText(KChip, 'Not a favorite'));
@@ -384,8 +384,8 @@ void main() {
       expect(find.widgetWithText(KChip, 'Favorite'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await pumpMenu(tester);
-      expect(byMenuAction('Remove from favorites'), findsOneWidget);
-      expect(byMenuAction('Add to favorites'), findsNothing);
+      expect(bySheetIconButton('Remove from favorites'), findsOneWidget);
+      expect(bySheetIconButton('Add to favorites'), findsNothing);
       await tester.tapAt(const Offset(195, 20));
       await pumpMenu(tester);
       await unmountApp(tester);
@@ -398,10 +398,10 @@ void main() {
       final h = await _pump(tester);
       await tester.tap(_moreOfTile());
       await pumpMenu(tester);
-      await tester.tap(byMenuAction('Add to favorites'));
+      await tester.tap(bySheetIconButton('Add to favorites'));
       await pumpMenu(tester);
       expect(_sheet, findsOneWidget);
-      expect(byMenuAction('Remove from favorites'), findsOneWidget);
+      expect(bySheetIconButton('Remove from favorites'), findsOneWidget);
       expect(
         h.container.read(isFavoriteProvider(_firstTile(tester).info.id)),
         isTrue,

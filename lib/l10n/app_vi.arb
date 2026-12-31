@@ -607,7 +607,6 @@
   "playbackAddToPlaylist": "Thêm vào playlist",
   "playbackLyricsSource": "Nguồn lời bài",
   "playbackTranslateLyrics": "Dịch lời…",
-  "playbackVisualEffects": "Hiệu ứng hình ảnh",
   "playbackInfoSampleRate": "{khz} kHz",
   "@playbackInfoSampleRate": {
     "placeholders": {
@@ -1674,17 +1673,14 @@
   "libraryMenuCopyFieldLanguageName": "Tên ngôn ngữ",
   "libraryMenuCopyFieldComposerName": "Tên nhạc sĩ",
   "libraryMenuCopied": "Đã chép",
+  "libraryMenuBarShuffle": "Ngẫu nhiên",
+  "libraryMenuBarSleepTimer": "Hẹn giờ",
+  "libraryMenuBarLyrics": "Lời",
   "libraryMenuBarNext": "Tiếp theo",
   "libraryMenuBarQueueEnd": "Cuối hàng",
   "libraryMenuAddToQueueEnd": "Thêm vào cuối hàng đợi",
-  "libraryMenuBarFavorite": "Yêu thích",
-  "libraryMenuBarFavorited": "Đã thích",
-  "libraryMenuBarFavoriteAll": "Thích hết",
   "libraryMenuBarUnfavoriteAll": "Bỏ thích tất cả",
   "libraryMenuBarPlaylist": "Playlist",
-  "libraryMenuBarSelect": "Chọn",
-  "libraryMenuBarDeselect": "Bỏ chọn",
-  "libraryMenuBarNoSelect": "Không chọn được ở đây",
   "libraryMenuBarNoFavoriteFolder": "Chưa có cho thư mục",
   "libraryMenuBarAlreadyFavorites": "Đã ở Yêu thích",
   "libraryMenuBarStatusUnknown": "Chưa đọc được trạng thái",
@@ -1692,7 +1688,6 @@
   "libraryMenuFavoriteAll": "Thêm tất cả vào Yêu thích",
   "libraryMenuEditSong": "Sửa thông tin bài",
   "libraryMenuEditAlbum": "Sửa thông tin album",
-  "libraryMenuEditNotInLibrary": "Thêm vào Thư viện để sửa",
   "libraryMenuSelect": "Chọn",
   "libraryMenuDeselect": "Bỏ chọn",
   "libraryMenuAskAiSong": "Hỏi AI về bài này",
@@ -1713,12 +1708,6 @@
       }
     }
   },
-  "libraryMenuSplitArtists": "Tách hoặc gộp nghệ sĩ",
-  "libraryMenuSplitArtistsNote": "Coi một tên là hai nghệ sĩ, hoặc gộp các cách viết",
-  "libraryMenuSplitGenres": "Tách hoặc gộp thể loại",
-  "libraryMenuSplitGenresNote": "Tách thể loại ghép trong tag, hoặc gộp các cách viết",
-  "libraryMenuLanguageDetection": "Cách nhận diện ngôn ngữ",
-  "libraryMenuLanguageDetectionNote": "Cài đặt › Thư viện",
   "libraryMenuCopyPath": "Sao chép đường dẫn",
   "libraryMenuExclude": "Loại trừ khỏi thư viện",
   "libraryMenuExcludeNote": "Giữ nguyên tệp; bỏ loại trong Cài đặt › Thư viện › Loại trừ",
@@ -1745,7 +1734,6 @@
   "libraryMenuMore": "Tùy chọn khác",
   "libraryMenuBack": "Quay lại",
   "libraryMenuPlayNext": "Phát tiếp theo",
-  "libraryMenuAddToQueue": "Thêm vào hàng đợi",
   "libraryMenuPlayingNext": "Sẽ phát tiếp theo",
   "libraryMenuQueued": "Đã thêm vào hàng đợi",
   "libraryMenuQueueFailed": "Không đổi được hàng đợi",
@@ -2641,8 +2629,8 @@
     }
   },
   "libraryFavoriteAddedWithLibrary": "Đã thêm vào Yêu thích và Thư viện",
-  "libraryAiNotForSong": "Nguồn của bài này không cho dùng dữ liệu với AI.",
-  "libraryAiNotForSongs": "Nguồn của các bài này không cho dùng dữ liệu với AI.",
+  "libraryAiNotForSong": "Nguồn này không cho dùng với AI",
+  "libraryAiNotForSongs": "Nguồn các bài này không cho dùng với AI",
   "librarySourceRetrying": "Đang thử lại",
   "librarySourceBusyUntil": "Đang bận · thử lại lúc {time}",
   "@librarySourceBusyUntil": {
@@ -2748,16 +2736,6 @@
   "playlistSaveFailed": "Không lưu được playlist",
   "playlistMenuGoTo": "Đi tới playlist",
   "playlistMenuGoToFavorites": "Đi tới Yêu thích",
-  "playlistMenuCopyTo": "Thêm vào playlist…",
-  "playlistMenuCopyToHint": "Chép {count} bài sang playlist khác.",
-  "@playlistMenuCopyToHint": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playlistMenuAskAi": "Hỏi AI về playlist này",
   "playlistMenuEdit": "Sửa playlist",
   "playlistMenuEditHint": "Đổi tên, mô tả và ảnh bìa.",
@@ -2849,7 +2827,7 @@
       }
     }
   },
-  "playlistFavoritedAll": "Đã thêm {added} bài vào Yêu thích, bỏ qua {skipped}",
+  "playlistFavoritedAll": "Đã thêm {added} bài vào Yêu thích{skipped, plural, =0{} other{, bỏ qua {skipped}}}",
   "@playlistFavoritedAll": {
     "placeholders": {
       "added": {
@@ -7506,7 +7484,6 @@
   "pluginsRefreshOffline": "Không làm mới được: không có kết nối mạng",
   "pluginsRefreshFailed": "Không làm mới được repository nào.",
   "pluginsMenuLogsDesktop": "Mở thư mục nhật ký",
-  "pluginsMenuLogsMobile": "Chia sẻ nhật ký plugin…",
   "pluginsSearchHint": "Tìm tên, tác giả, repository, host, #loại",
   "pluginsSearchClear": "Xoá",
   "pluginsSectionUpdates": "Cập nhật ({count})",

@@ -13,6 +13,7 @@ import '../../state/history/history_actions.dart';
 import '../history/history_export_rows.dart';
 import '../menus/favorite_all.dart';
 import '../menus/menu_items.dart';
+import '../menus/menu_layout.dart';
 import '../menus/menu_model.dart';
 import '../menus/open_menu.dart';
 import 'most_played_labels.dart';
@@ -64,7 +65,7 @@ Future<void> openMostPlayedMenu(
 );
 
 /// The page menu: play by rank, shuffle, add to a playlist (named after the
-/// range), add all to Favorites, export as M3U: one group, as drawn. Every row
+/// range), add all to Favorites and export as M3U. Every action
 /// waits while the list reloads ([stale]); all but export stay dim for a list
 /// with nothing to play.
 MenuSpec buildMostPlayedMenu(
@@ -80,7 +81,13 @@ MenuSpec buildMostPlayedMenu(
   final name = mostPlayedListName(l10n, range, today);
   final rangeName = mostPlayedRangeName(l10n, range, today);
   final period = mostPlayedPeriodText(l10n, range, today);
-  return MenuSpec(
+  final reason = enabled ? null : l10n.libraryNothingToPlay;
+  final spec = MenuSpec(
+    actionBar: addOnlyFavoriteBar(
+      l10n,
+      enabled: enabled,
+      add: (c, _) => addTracksToFavorites(c, queue.ids),
+    ),
     header: MenuHeader(
       image: MenuImage.tile,
       tileIcon: KIcons.mostPlayed,
@@ -96,6 +103,7 @@ MenuSpec buildMostPlayedMenu(
           icon: KIcons.play,
           title: l10n.historyMostPlayedMenuPlay,
           enabled: enabled,
+          subtitle: reason,
           action: MenuAction.run(
             (ctx) => playMostPlayedOrToast(ctx, data.entries),
           ),
@@ -105,6 +113,7 @@ MenuSpec buildMostPlayedMenu(
           icon: KIcons.shuffle,
           title: l10n.libraryShuffle,
           enabled: enabled,
+          subtitle: reason,
           action: MenuAction.run(
             (ctx) => playMostPlayedOrToast(ctx, data.entries, shuffle: true),
           ),
@@ -114,14 +123,10 @@ MenuSpec buildMostPlayedMenu(
           icon: KIcons.playlistAdd,
           title: l10n.libraryMenuAddToPlaylist,
           enabled: enabled,
+          subtitle: reason,
           action: MenuAction.addToPlaylist(
             AddToPlaylistRequest(tracks: queue.ids, sourceLabel: name),
           ),
-        ),
-        favoriteAllRow(
-          l10n,
-          enabled: enabled,
-          add: (c, _) => addTracksToFavorites(c, queue.ids),
         ),
         trackListExportRow(
           l10n,
@@ -134,6 +139,7 @@ MenuSpec buildMostPlayedMenu(
       ],
     ],
   );
+  return placeMenu(spec, MenuKind.listPage);
 }
 
 /// The songs of [entries] by rank, for the M3U export: songs whose file is

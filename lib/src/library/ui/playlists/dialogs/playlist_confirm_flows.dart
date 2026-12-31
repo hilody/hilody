@@ -271,46 +271,38 @@ Future<void> clearFavoritesFlow(
         }
         if (remoteReceipt.oldAddedAt.isEmpty && localRemoval == null) return;
 
-        final holder = container.read(playlistRemovalHolderProvider);
-        if (localRemoval != null) holder.hold(localRemoval);
-        if (!messenger.mounted) {
-          unawaited(
-            _commitBoth(membership, remoteReceipt, holder, localRemoval),
-          );
-          return;
-        }
-        showAppSnackBarOn(
-          messenger,
-          l10n.playlistClearedFavorites,
-          actionLabel: l10n.libraryMenuUndo,
-          onAction: () => unawaited(
-            _undoClearedFavorites(
-              container: container,
-              membership: membership,
-              remoteReceipt: remoteReceipt,
-              holder: holder,
-              localRemoval: localRemoval,
-              now: readNow(),
-              messenger: messenger,
-              l10n: l10n,
-            ),
-          ),
-          onClosedWithoutAction: () => unawaited(
-            _commitBoth(membership, remoteReceipt, holder, localRemoval),
-          ),
+        showFavoriteRemovalToast(
+          container: container,
+          membership: membership,
+          remoteReceipt: remoteReceipt,
+          localRemoval: localRemoval,
+          messenger: messenger,
+          message: l10n.playlistClearedFavorites,
+          l10n: l10n,
+          readNow: readNow,
         );
         return;
     }
   }
 }
 
+/// The page may be covered or still loading. Wait for its edits but never
+/// filter a database write through the entries currently shown on it.
+Future<void> waitForFavoriteWrites(ProviderContainer container) async {
+  final page = playlistPageProvider(PlaylistUids.favorites);
+  if (container.read(page.exists)) {
+    await container.read(page.notifier).afterWrites();
+  }
+}
+
+/// Through the open page's queue, so its list updates at once.
 Future<PlaylistRemoval?> _removeFavoriteEntries(
   ProviderContainer container,
   List<String> uids,
 ) {
   final page = playlistPageProvider(PlaylistUids.favorites);
   return container.read(page.exists)
-      ? container.read(page.notifier).remove(uids)
+      ? container.read(page.notifier).removeStored(uids)
       : container
             .read(playlistStoreProvider)
             .removeEntries(PlaylistUids.favorites, uids);
@@ -343,7 +335,45 @@ Future<void> _clearFavoritesEntries(
   }
 }
 
-Future<void> _undoClearedFavorites({
+/// Keep local entry positions and remote membership together for Undo.
+void showFavoriteRemovalToast({
+  required ProviderContainer container,
+  required LibraryMembership membership,
+  required RemoteRemoval remoteReceipt,
+  required PlaylistRemoval? localRemoval,
+  required ScaffoldMessengerState? messenger,
+  required String message,
+  required AppLocalizations l10n,
+  required int Function() readNow,
+}) {
+  final holder = container.read(playlistRemovalHolderProvider);
+  if (localRemoval != null) holder.hold(localRemoval);
+  if (messenger == null || !messenger.mounted) {
+    unawaited(_commitBoth(membership, remoteReceipt, holder, localRemoval));
+    return;
+  }
+  showAppSnackBarOn(
+    messenger,
+    message,
+    actionLabel: l10n.libraryMenuUndo,
+    onAction: () => unawaited(
+      _undoRemovedFavorites(
+        container: container,
+        membership: membership,
+        remoteReceipt: remoteReceipt,
+        holder: holder,
+        localRemoval: localRemoval,
+        now: readNow(),
+        messenger: messenger,
+        l10n: l10n,
+      ),
+    ),
+    onClosedWithoutAction: () =>
+        unawaited(_commitBoth(membership, remoteReceipt, holder, localRemoval)),
+  );
+}
+
+Future<void> _undoRemovedFavorites({
   required ProviderContainer container,
   required LibraryMembership membership,
   required RemoteRemoval remoteReceipt,
@@ -372,7 +402,7 @@ Future<void> _undoClearedFavorites({
     }
   } on Object catch (e) {
     _log.warning(
-      'Undoing clear Favorites failed for '
+      'Undoing Favorites removal failed for '
       '${remoteReceipt.oldAddedAt.length} online and '
       '${localRemoval?.entryUids.length ?? 0} local entries: '
       '${e.runtimeType}',

@@ -12,6 +12,7 @@ import '../../../library/state/track_search_provider.dart';
 import '../../../library/ui/menus/ask_ai_entry.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_items.dart';
+import '../../../library/ui/menus/menu_layout.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_presenter.dart';
@@ -29,6 +30,7 @@ import '../../../lyrics/ui/translation/translate_labels.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../playback/state/now_playing_panel.dart';
 import '../../../playback/state/playback_providers.dart';
+import '../../../playback/state/sleep_estimates.dart';
 import '../../../playback/state/sleep_timer_provider.dart';
 import '../../../playback/state/track_info_providers.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal.dart';
@@ -41,11 +43,8 @@ final _log = Logger('NowPlayingSongMenu');
 /// A second tap during that wait opens nothing.
 bool _opening = false;
 
-/// Opens the ⋮ menu of Now Playing: the menu of the playing song, with
-/// "Sleep timer" before the lyrics row and "Translate lyrics…" and
-/// "Visual effects" (Pro) after it. Both shells call this one function; the
-/// phone also gets "Hide / Show lyrics" and "Lyrics in Now
-/// Playing…".
+/// Opens the playing song's menu with timer and lyrics tiles. Phones
+/// also show the visibility and placement controls for lyrics.
 /// On mobile an app with a chat also gets "Ask AI" there, for every kind of
 /// song, in place of the song menu's own ask row.
 ///
@@ -57,9 +56,8 @@ bool _opening = false;
 /// as long as the menu, and any dialog opened from it, is up, whichever way it
 /// ends; [returnFocus] gets focus back when the sleep timer closes.
 ///
-/// The lyrics row follows the *playing* song at tap time (not the opened one),
-/// so after a track change its subtitle can describe the previous song; with
-/// nothing playing it shows the "not in your library" toast.
+/// The lyrics tile follows the playing song at tap time. With nothing
+/// playing it shows the "not in your library" toast.
 ///
 /// Never throws: callers fire it with `unawaited`, so any failure is logged and
 /// shown as the "could not load" toast here.
@@ -136,7 +134,6 @@ Future<void> _open(
   }
   if (!context.mounted || !wanted()) return;
 
-  final sleepLabel = _SleepTimerLabel(container, texts);
   // A "Go to" row closes Now Playing first: focus must not go back then.
   var navigated = false;
   final VoidCallback? beforeNavigate = closeNowPlaying == null
@@ -157,12 +154,15 @@ Future<void> _open(
     }
     if (!context.mounted || !wanted()) return;
   }
+  final sleepLabel = _SleepTimerLabel(container, texts);
   final factless = <MenuItemSpec>[
     MenuItemSpec(
       MenuItemId.sleepTimer,
       icon: KIcons.sleepTimer,
       title: l10n.playbackSleepTimer,
       liveTitle: sleepLabel,
+      liveTileLabel: sleepLabel.tile,
+      tileActive: sleepLabel.active,
       action: MenuAction.runOver((ctx) => showSleepTimer(ctx, stacked: true)),
     ),
     if (askAi != null)
@@ -225,9 +225,9 @@ Future<void> _open(
         return shortMenu();
       },
       selectRow: false,
-      queueButtons: false,
+      kind: MenuKind.nowPlaying,
       askRow: askAi == null,
-      // The lyrics row follows the playing song, as the source button does.
+      // The lyrics tile follows the playing song, as the source button does.
       openLyrics: container.read(songLyricsEntryProvider) == null
           ? null
           : (ctx) => _openLyricsOfPlaying(
@@ -235,8 +235,6 @@ Future<void> _open(
               container,
               beforeNavigate: beforeNavigate,
             ),
-      // Context group: Sleep timer · [Ask AI] · [Hide / Show lyrics] ·
-      // Translate · [Lyrics in Now Playing] · Visual effects.
       leadingGroup: [
         ...factless,
         MenuItemSpec(
@@ -258,14 +256,6 @@ Future<void> _open(
           ),
         ),
         ?placeRow,
-        MenuItemSpec(
-          MenuItemId.visualEffects,
-          icon: KIcons.image,
-          title: l10n.playbackVisualEffects,
-          // Dimmed with the Pro pill, no "Coming soon" (spec 02-now-playing).
-          enabled: false,
-          pro: true,
-        ),
       ],
       cleanup: () {
         sleepLabel.stopWatching();
@@ -407,23 +397,57 @@ class _TranslateSubtitle extends ValueNotifier<String> {
   }
 }
 
-/// The sleep timer row's title while the menu is open: "Sleep timer" or
-/// "Sleep timer · 23:41 left", following the timer's state.
+/// The sleep timer's texts while the menu is open: this notifier is the
+/// full sentence, [tile] the short value of its tile (empty keeps "Sleep")
+/// and [active] whether a timer runs.
 class _SleepTimerLabel extends ValueNotifier<String> {
-  _SleepTimerLabel(ProviderContainer container, SleepTimerTexts texts)
-    : super(texts.menuLabel(container.read(sleepTimerProvider))) {
-    _sub = container.listen<SleepTimerState>(
+  _SleepTimerLabel(this._container, this._texts) : super('') {
+    _timerSub = _container.listen<SleepTimerState>(
       sleepTimerProvider,
-      (_, s) => value = texts.menuLabel(s),
+      (_, _) => _show(),
     );
+    // The songs left of an end-of-queue timer change with the queue alone.
+    _queueSub = _container.listen<QueueEndShort?>(
+      queueEndShortProvider,
+      (_, _) => _show(),
+    );
+    _show();
   }
 
-  late final ProviderSubscription<SleepTimerState> _sub;
+  final ProviderContainer _container;
+  final SleepTimerTexts _texts;
+  final tile = ValueNotifier<String>('');
+  final active = ValueNotifier<bool>(false);
+  late final ProviderSubscription<SleepTimerState> _timerSub;
+  late final ProviderSubscription<QueueEndShort?> _queueSub;
   bool _stopped = false;
+
+  void _show() {
+    final s = _container.read(sleepTimerProvider);
+    final queue = _container.read(queueEndShortProvider);
+    value = _texts.menuLabel(s, queue: queue);
+    tile.value = switch (s.mode) {
+      SleepTimerMode.minutes || SleepTimerMode.tracks => _texts.pillLabel(s),
+      SleepTimerMode.endOfQueue when queue?.left != null => _texts.pillLabel(
+        s,
+        queue: queue,
+      ),
+      _ => '',
+    };
+    active.value = s.active;
+  }
 
   void stopWatching() {
     if (_stopped) return;
     _stopped = true;
-    _sub.close();
+    _timerSub.close();
+    _queueSub.close();
+  }
+
+  @override
+  void dispose() {
+    tile.dispose();
+    active.dispose();
+    super.dispose();
   }
 }
