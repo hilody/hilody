@@ -7178,6 +7178,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsDataOnlineCoversDesc => 'Tải lại khi cần';
 
   @override
+  String get settingsDataOnlineCoversKept =>
+      'Ảnh đang dùng trong app được giữ lại. Mở lại app rồi xoá nốt.';
+
+  @override
   String get settingsDataOnlineCoversClear => 'Xoá ảnh bìa trực tuyến';
 
   @override

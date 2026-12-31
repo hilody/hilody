@@ -7960,6 +7960,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDataOnlineCoversDesc => 'Downloaded again when needed';
 
   @override
+  String get settingsDataOnlineCoversKept =>
+      'Covers in use were kept. Restart the app to clear them.';
+
+  @override
   String get settingsDataOnlineCoversClear => 'Clear online covers';
 
   @override

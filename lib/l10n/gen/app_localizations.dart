@@ -10500,6 +10500,12 @@ abstract class AppLocalizations {
   /// **'Downloaded again when needed'**
   String get settingsDataOnlineCoversDesc;
 
+  /// No description provided for @settingsDataOnlineCoversKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers in use were kept. Restart the app to clear them.'**
+  String get settingsDataOnlineCoversKept;
+
   /// No description provided for @settingsDataOnlineCoversClear.
   ///
   /// In en, this message translates to:

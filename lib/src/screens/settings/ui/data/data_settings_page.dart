@@ -51,6 +51,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     List<StoredData> alsoChanges = const [],
     bool locked = false,
     bool destructive = false,
+    String? keptDescription,
   }) => StoredDataRow(
     data: data,
     locked: locked,
@@ -58,6 +59,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     leading: icon,
     title: title,
     description: description,
+    keptDescription: keptDescription,
     clearLabel: clearLabel,
     confirmTitle: confirmTitle,
     confirmMessage: confirmMessage,
@@ -159,6 +161,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               icon: KIcons.online,
               title: l.settingsDataOnlineCovers,
               description: l.settingsDataOnlineCoversDesc,
+              keptDescription: l.settingsDataOnlineCoversKept,
               clearLabel: l.settingsDataOnlineCoversClear,
               confirmTitle: l.settingsDataOnlineCoversTitle,
               confirmMessage: l.settingsDataOnlineCoversMessage,

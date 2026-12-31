@@ -958,6 +958,7 @@
   "settingsDataCoversMessage": "Bìa của nhạc trong máy được tạo lại ngay bằng một lượt quét. Bìa của nhạc đám mây tải lại qua mạng khi cần.",
   "settingsDataOnlineCovers": "Ảnh bìa trực tuyến",
   "settingsDataOnlineCoversDesc": "Tải lại khi cần",
+  "settingsDataOnlineCoversKept": "Ảnh đang dùng trong app được giữ lại. Mở lại app rồi xoá nốt.",
   "settingsDataOnlineCoversClear": "Xoá ảnh bìa trực tuyến",
   "settingsDataOnlineCoversTitle": "Xoá ảnh bìa trực tuyến?",
   "settingsDataOnlineCoversMessage": "Bìa của bài trực tuyến được tải lại khi bạn mở tới. Bìa của plugin đã gỡ chỉ có lại khi cài lại plugin đó.",

@@ -16,6 +16,9 @@ class _Data implements StoredData {
   bool failClear = false;
   int calls = 0;
 
+  /// What a clear leaves behind.
+  int left = 0;
+
   /// Holds the measurement back until it is completed.
   Completer<int>? pending;
   Completer<void>? pendingClear;
@@ -23,7 +26,7 @@ class _Data implements StoredData {
   Future<int> sizeBytes() async {
     if (pending case final gate?) return gate.future;
     if (failSize) throw StateError('measurement failed');
-    return calls == 0 ? 2048 : 0;
+    return calls == 0 ? 2048 : left;
   }
 
   @override
@@ -57,6 +60,7 @@ Future<void> _open(
           confirmMessage: 'Kept copies remain.',
           locked: locked,
           destructive: destructive,
+          keptDescription: 'In use, kept',
         ),
       ),
     ),
@@ -179,6 +183,13 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
     expect(find.text('0 KB · Cleared'), findsOneWidget);
+  });
+
+  testWidgets('a clear that keeps what is in use says so', (tester) async {
+    await _open(tester, _Data()..left = 1024);
+    expect(find.text('2 KB · Recreated on demand'), findsOneWidget);
+    await _confirm(tester);
+    expect(find.text('1 KB · In use, kept'), findsOneWidget);
   });
 
   testWidgets('failed clear keeps the size and allows retry', (tester) async {

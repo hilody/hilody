@@ -968,6 +968,7 @@
   "settingsDataCoversMessage": "Covers of music on this device are made again right away by a scan. Covers of cloud music are downloaded again when needed.",
   "settingsDataOnlineCovers": "Online covers",
   "settingsDataOnlineCoversDesc": "Downloaded again when needed",
+  "settingsDataOnlineCoversKept": "Covers in use were kept. Restart the app to clear them.",
   "settingsDataOnlineCoversClear": "Clear online covers",
   "settingsDataOnlineCoversTitle": "Clear online covers?",
   "settingsDataOnlineCoversMessage": "Covers of online songs are downloaded again when you open them. Those from a removed plugin come back only after you install it again.",
