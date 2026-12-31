@@ -7,7 +7,8 @@ import '../domain/backup_format.dart';
 import 'backup_reader.dart';
 import 'backup_zip_writer.dart';
 
-/// Writes the picked parts of [db] to [target].
+/// Writes the picked parts of [db] to [target], which must be a new file: one
+/// that exists is overwritten, and deleted on failure.
 ///
 /// Throws [BackupException] when the file cannot be written or would be too
 /// large, and whatever the database throws; [target] is deleted then. Rows

@@ -19,9 +19,18 @@ or key.
 A part marked `written: false` in `BackupPart` has its columns declared but is
 not written yet. No settings are written yet.
 
-Never in the file: logins and keyring entry names of accounts, the device id,
-plugin settings and storage, chat text, the queue, caches, and anything the app
-derives again.
+Never in the file: passwords, tokens and keyring entry names of accounts, the
+device id, plugin settings and storage, chat text, the queue, caches, scan
+state, and what the app can work out again from the fields that are written
+(keys, search forms, covers).
+
+The file is not secret-free. It holds:
+
+- account names, server addresses and folder paths; a path often holds the
+  user name of the computer;
+- listening history and playlist names;
+- song ids and links as a plugin or server gave them. An id or a path that is
+  itself a token cannot be told apart and is written as it is.
 
 ## File layout
 

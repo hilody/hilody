@@ -472,7 +472,8 @@ const backupTables = <String, BackupTable>{
       _rowId: ['id'],
     },
   ),
-  // The installed lists name what to install again; no package content.
+  // The installed lists name what to install again; no package content. A
+  // link here may carry a token: trim it before these parts are written.
   'ai_store_skills': BackupTable(
     columns: {
       BackupPart.installed: [
