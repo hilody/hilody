@@ -8,8 +8,8 @@ import '../../../foundation/async/cancel_token.dart';
 import '../../domain/remote_origin.dart';
 import '../../domain/remote_playback.dart';
 import '../remote_open_coordinator.dart' show OpenClock;
+import '../stream_cache/cache_session.dart';
 import 'proxy_limits.dart';
-import 'stream_cache.dart';
 import 'stream_renewal.dart';
 import 'upstream_opener.dart';
 
@@ -42,7 +42,6 @@ class Playthrough {
   Playthrough({
     required this.url,
     required this.origin,
-    this.cache = const NoStreamCache(),
     required this.gen,
     required this.itemId,
     required this.limits,
@@ -53,8 +52,9 @@ class Playthrough {
 
   final String url;
   final RemoteOrigin origin;
-  final StreamCache cache;
-  final Object cacheKey = Object();
+
+  /// Set by the route before the open, so the song is stored; null = not.
+  CacheSession? cacheSession;
   final int gen;
   final String itemId;
   final ProxyLimits limits;
@@ -206,6 +206,9 @@ class Playthrough {
   /// last waiter leaving): the caller recorded what it needed to.
   bool cancelledByUs = false;
 
+  /// The head in hand was read from the stream cache.
+  bool headFromStore = false;
+
   Uint8List? _head;
   Digest? _headDigest;
   int headLength = 0;
@@ -279,6 +282,7 @@ class Playthrough {
       cut();
     }
     releaseHead();
+    cacheSession?.close();
     disposeSource();
     _onEnded(this);
   }

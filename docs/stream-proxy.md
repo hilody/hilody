@@ -19,7 +19,8 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
 - **Shared core (`lib/src/playback/data/stream_proxy/`):** owns the loopback
   listener, pre-check, token validation, route registry, byte-range parsing,
   media sniffing, playthrough lifecycle, body pacing, progressive chunk pump,
-  recovery/backoff loop, network wake, failure memory, and `StreamCache` seam.
+  recovery/backoff loop, network wake, failure memory, and `CachedOpener`
+  (the stream cache, below).
 - **Plugin route (`lib/src/online/data/proxy/`, `lib/src/online/data/playback/remote_playback_impl.dart`):**
   `OnlineRemotePlayback` registers `source-plugin` on its own `LoopbackListener` and
   supplies `StreamingRunClient` resolution, `PluginHttpClient` pinned dialling,
@@ -72,8 +73,8 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
   cancel token, sniffed `format`, `total` bytes, cached sniffed head (released
   after first full read or `headKeep = 60 s`; refetched and SHA-256 checked if
   needed again, `head-changed` on mismatch), `answerGen`, `dead` failure,
-  `cuts`/`cutAt`, `fed`/`delivered`, and `StreamCache` (`NoStreamCache` by
-  default; cache keys never contain upstream URLs).
+  `cuts`/`cutAt`, `fed`/`delivered`, and the `CacheSession` a route may set
+  before the open (null = nothing is stored; closed by `end()`).
 - **Body lifecycle (`body_stream.dart`, `body_pace.dart`):** `BodyStream` owns
   stream pause/resume/cancel, a never-listened guard (`chunkHeadDeadline = 15 s`),
   paced emission, and cut recording. Every cut (a body that gave up its place
@@ -86,8 +87,9 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
     (`_cutsAtStart == p.cuts`). Stale buffered bytes from an older connection
     never erase a cut record.
 - **Progressive pump (`body_pump.dart`, `pump_source.dart`, `pump_read.dart`, `pump_admit.dart`):**
-  serves the sniffed head first, then asks `StreamCache` and opens closed
-  `chunkBytes` (8 MiB) upstream ranges via `StreamHub.connectionFor`. Before
+  serves the sniffed head first, then opens closed `chunkBytes` (8 MiB)
+  ranges via `StreamHub.connectionFor`, through `CachedOpener` when the
+  playthrough has a cache session. Before
   every open, `admit()` checks lock/drop/ended state and triggers early refresh
   if eligible.
   - **Sequential fallback (opt-in per route):** if an opener accepts a `200`
@@ -295,6 +297,7 @@ All defaults live in `lib/src/playback/data/stream_proxy/proxy_limits.dart`:
 | Chunk & sniff | `chunkBytes` 8 MiB, `readBytes` 64 KiB, `markerScan` 64 KiB, `maxTagBytes` 16 MiB, `minChunkProgress` 256 KiB |
 | Open & gate | `openDeadline` 41 s, `resolveDeadline` 26 s, `readyWait` 1.5 s, `gateReuse` 1 s, `gateTimeout` 2 s |
 | Body & server | `demandBudget` 40 s, `chunkHeadDeadline` 15 s, `stall` 15 s, `headKeep` 60 s, `serverIdle` 10 s, `maxConnections` 32, `maxBodies` 6, `maxBodiesPerUrl` 2, `maxRedirects` 3 |
+| Stream cache | `storedFedBytes` 1 MiB |
 | Retry & memory | `reconnectDelay` 0.5 s -> `reconnectDelayCap` 4 s, `wakeTries` 3, `wakeMinWait` 1 s, `startLostAfter` 3 s, `failureTtl` 2 min, `failureCap` 256 |
 | Refresh & prepare | `expiryMargin` 2 min, `refreshCap` 3, `refreshReserve` 8 s, `prepareKeep` 2 min, `preparedPerInstall` 1, `streamRunsPerInstall` 2 |
 | HLS | `maxPlaylistBytes` 4 MiB, `maxInitBytes` 256 KiB, `maxSegmentBytes` 4 MiB, `segmentsKept` 3, `segmentStoreBytes` 24 MiB, `segmentFetches` 3, `maxMoofs` 64, `tfdtMinTolerance` 1 s |
@@ -310,3 +313,88 @@ adopted on open; plugin prepares end on urgent open), but **no production caller
 invokes `RemotePlayback.prepare`** (`RoutedRemotePlayback.prepare` only
 forwards). **Todo:** wire into `PlayerController` / `MediaKitEngine` next-track
 hand-off, or remove.
+
+## Implemented, not wired: the stream cache
+
+`StreamStore` (`lib/src/playback/data/stream_cache/`) keeps remote audio on
+disk. No route creates a store or a `CacheSession` yet, so playback in the app
+does not change.
+
+- **Layout:** `<root>/<cloud|plugin>-<sha256(sources.uid)>/<item>.<code>.data`
+  plus `<item>.json` (copy code, `tracks.uid`, size, format, present byte
+  ranges, version stamps; never a URL, header, token, locator or title).
+- **Copies:** each copy has its own code and data file. Replacing one deletes
+  the JSON first, so a late write or a crash cannot mix two copies. The JSON is
+  written to a temp file and renamed after the data is flushed. A copy whose
+  data failed to flush is dropped; a failed JSON write is tried again at the
+  next commit. `dropCopy` drops a copy only while it is still the current one.
+- **Ownership:** an exclusive lock on `.lock` and a random code in `.owner`.
+  A second window or process runs without the store; a folder deleted while
+  running is taken again. Nothing is read or written before the opening scan.
+  The in-process half of the lock works within one isolate, so only the main
+  isolate opens a store.
+- **Source owners:** `claimGroup` empties a source's folder when its owner
+  changed; claims and deletions run one at a time, and the owner mark is
+  written back whenever the store recreates the folder.
+- **Deletions:** `drop`, `dropCopy`, `deleteGroup`, `sweepGroups` and `clear`
+  wait for the scan, run once more after taking a lost folder back, and return
+  false when something may still be there.
+- **Limits:** a size cap (1 GiB by default) and 500 MiB left free on the disk
+  (`platform/data/free_space.dart`). Songs outside the play queue go first,
+  least recently used first; held songs stay. `capBytes` reads the cap; zero
+  turns storing off.
+- A disk error never reaches the caller: the song is just not cached.
+
+### Playing through the cache
+
+- **Session (`cache_session.dart`):** all store state of one playback: the
+  copy, its read handle, the size. A route sets it on the playthrough before the
+  open; `CachedOpener` (`stream_proxy/cached_opener.dart`) is made per chunk.
+- **When a copy starts:** only after the format check passed on the head (a
+  login page is never stored), and only for a file up to 512 MiB and half the
+  cap. An optional `mayKeep` is then asked; until it answers, the head and up to
+  4 MiB stay in memory, freed when the playback ends. False drops the song's
+  stored copy, however late it comes; false, an error or no answer within
+  `openDeadline` stores nothing. No step waits for the disk or the answer.
+- **A disk slower than the network:** once the write queue (or the 4 MiB above)
+  is full, nothing more is taken until the queue has drained to half (after the
+  wait: nothing held further), so a copy gets a few large holes.
+- **Spans:** a stored position is read from the file (no upstream request, no
+  request budget); a missing one is asked from upstream up to the next stored
+  span, and stored on the way. A `200` body is stored from byte zero. A request
+  cut short at a stored span that arrives whole is given back to the body's
+  request budget, so many holes do not end a healthy stream.
+- **Complete copy (`openStored`):** opened with `NoUpstreamOpener` through the
+  same `sniffPlaythrough`; when that fails the copy is dropped and the route
+  opens from upstream. An open that ran out of time fails and keeps the copy.
+- **Partial copy:** the first request of a later playback checks it before a
+  stored byte is served: the 64 KiB right before its first gap are asked from
+  the route's ordinary opener (it counts against the body's budget), and the
+  size, the `ETag` (when both have one) and every byte must match. Another
+  file, a `200`, or a first gap under 64 KiB drops the copy and the song opens
+  as usual. A track failure of that request (a shorter file refuses the range,
+  but so does a dead link) leaves the copy unused: the song opens as usual, and
+  only then does a new copy replace it. Any other error (network, sign-in, rate
+  limit) fails the open and keeps the copy. A stored start that
+  no longer passes the format check is dropped. `mayKeep` is asked again, and
+  nothing is added before it allows it.
+- **Versions:** the `ETag` comes from `OpenedChunk.etag`, which the route's
+  opener fills. An answer with a strong one (no `W/`) unlike the one before
+  drops the copy, and the playback leaves the store alone.
+- **Renewed link:** `PumpSource` passes `answerGen`. Before the first request
+  of a newer answer, the 64 KiB right before what is to be downloaded are
+  compared again. Another file drops the copy; when they cannot be compared
+  (request failed, or those bytes are not stored) nothing more is read or
+  stored. The song plays as without a cache either way.
+- **Last bytes:** when a playback ends with at most 1 MiB missing, the rest is
+  fetched once through `CacheSession.background`, the route's low-priority
+  opener that reports nothing (none = no such work). Each gap is asked with
+  the stored 64 KiB before it, which must match. A failure leaves the copy as
+  it is; closing the store cancels the work.
+- **Stored bytes prove nothing about the network:** they refill no budget and
+  clear no cut record. A body counts the song as started (`fed`) only after more
+  than `storedFedBytes` (1 MiB) from the cache.
+- **A failed read** of the stored file drops the copy, sets
+  `CacheSession.broken` and ends the body with a track failure; it never goes on
+  over the network, where the file may have changed.
+

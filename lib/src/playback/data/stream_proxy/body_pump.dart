@@ -38,7 +38,8 @@ class BodyPump extends BodyStream {
     if (bytes == null || stopped) return false;
     final from = pos;
     final upto = math.min(p.headLength, end + 1);
-    await send(Uint8List.sublistView(bytes, from, upto));
+    final sink = p.headFromStore ? sendStored : send;
+    await sink(Uint8List.sublistView(bytes, from, upto));
     // The first body that took the whole head frees it.
     if (!stopped && from == 0 && upto == p.headLength) p.releaseHead();
     return !stopped;
@@ -52,24 +53,13 @@ class BodyPump extends BodyStream {
     if (stopped) return const AttemptOver();
     final to = math.min(pos + hub.limits.chunkBytes - 1, end);
     final cuts = p.cuts;
-    final cached = p.cache.lookup(p.cacheKey, pos);
-    if (cached != null && cached.isNotEmpty) {
-      final stop = await src.admit();
-      if (stop != null) return stop;
-      await send(
-        Uint8List.sublistView(cached, 0, math.min(cached.length, to - pos + 1)),
-      );
-      return const AttemptDone();
-    }
     final o = await src.open(pos, to);
     final chunk = o.chunk;
     if (chunk == null) return o.stop!;
-    reached(cuts);
+    if (!chunk.fromStore) reached(cuts);
     final limit = (chunk.handle.rangeHonoured ? to : end) - pos + 1;
-    final r = await src.consume(chunk, limit, (bytes) {
-      p.cache.offer(p.cacheKey, pos, bytes);
-      return send(bytes);
-    });
+    final sink = chunk.fromStore ? sendStored : send;
+    final r = await src.consume(chunk, limit, sink);
     src.closeHandle();
     return r.end;
   });
