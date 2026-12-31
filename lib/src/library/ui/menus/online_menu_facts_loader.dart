@@ -6,6 +6,8 @@ import 'package:logging/logging.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../platform/state/link_opener_provider.dart';
+import '../../../platform/state/network_cost_provider.dart';
+import '../../../playback/state/playback_data_providers.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../domain/browse/menu_targets.dart';
 import '../info/song_info_web_actions.dart';
@@ -59,7 +61,20 @@ Future<OnlineMenuFacts?> loadOnlineMenuFacts(
       _log.warning('reading the links of a song failed: ${e.runtimeType}');
     }
   }
+  var offline = false;
+  try {
+    offline =
+        container.read(networkOfflineProvider) &&
+        !(container
+                .read(localCopiesProvider)
+                ?.ready
+                .containsKey(info.id.value) ??
+            false);
+  } on Object catch (e) {
+    _log.fine('offline state unavailable: ${e.runtimeType}');
+  }
   return OnlineMenuFacts(
+    offline: offline,
     state: sources.stateOf(remote),
     sourceName: sources.nameOf(remote.installId) ?? trackLinks.sourceName,
     links: links,

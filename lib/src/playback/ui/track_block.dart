@@ -73,6 +73,9 @@ class TrackBlock {
 
   /// A previous connection failure is advisory. A tap can retry the stream.
   final bool blocksPlayback;
+
+  String? get queueDisabledReason => blocksPlayback ? message : null;
+
   final String? actionLabel;
   final void Function(BuildContext)? action;
 
