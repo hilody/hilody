@@ -83,14 +83,10 @@ void main() {
       ),
       _answer(2),
     ]);
-    // The sent chip comes before the context chips.
-    final chip = find.text('DJ').first;
-    expect(
-      t.getTopLeft(chip).dx,
-      lessThan(
-        t.getTopLeft(find.byIcon(chipIcon(ChipKind.nowPlaying)).first).dx,
-      ),
-    );
+    // The name leads the words; the chip no word names stays under them.
+    expect(find.text('/DJ q', findRichText: true), findsOneWidget);
+    expect(find.byIcon(chipIcon(ChipKind.nowPlaying)), findsOneWidget);
+    expect(find.text('DJ'), findsNothing);
     expect(_used('DJ'), findsOneWidget);
   });
 
@@ -113,7 +109,8 @@ void main() {
   });
 
   for (final scale in [1.0, 2.0]) {
-    testWidgets('a long name is cut on one line at ${scale}x', (t) async {
+    testWidgets('a long name wraps in the bubble and is cut under the answer '
+        'at ${scale}x', (t) async {
       final long = 'Một tên skill rất dài ' * 6;
       t.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
@@ -122,7 +119,8 @@ void main() {
       for (final name in t.widgetList<Text>(find.text(long))) {
         expect((name.maxLines, name.overflow), (1, TextOverflow.ellipsis));
       }
-      expect(find.text(long), findsNWidgets(2));
+      expect(find.text(long), findsOneWidget);
+      expect(find.text('/$long q', findRichText: true), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

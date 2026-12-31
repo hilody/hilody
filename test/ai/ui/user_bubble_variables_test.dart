@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 import 'package:hilody/src/ai/ui/message_bubble.dart';
 import 'package:hilody/src/ai/ui/message_time.dart';
@@ -207,5 +208,47 @@ void main() {
     await tester.pump();
 
     expect(copied, 'So sánh @Divide với @nowplaying');
+  });
+
+  testWidgets("the skill's name leads the words, styled as a mention, and copy "
+      'leaves it out', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await _pump(tester, const [
+      SkillPart(
+        source: SkillSource.user,
+        id: '1',
+        name: 'Mood mix',
+        tools: null,
+        content: [],
+      ),
+      TextPart('rainy '),
+      ChipPart(kind: ChipKind.album, ref: 'd', label: 'Divide'),
+      DataPart(source: DataSource.track, text: 'x', display: '@Divide'),
+    ]);
+    final bubble = find.text('/Mood mix rainy @Divide', findRichText: true);
+    expect(bubble, findsOneWidget);
+    final spans = <TextSpan>[];
+    tester.widget<RichText>(bubble).text.visitChildren((span) {
+      if (span is TextSpan && span.text != null) spans.add(span);
+      return true;
+    });
+    final name = spans.firstWhere((s) => s.text == '/Mood mix');
+    expect(name.style?.fontWeight, FontWeight.w600);
+    expect(name.style?.backgroundColor, isNotNull);
+    // Neither a label under the bubble nor an icon of its own.
+    expect(find.text('Mood mix'), findsNothing);
+
+    await tester.tap(find.byType(MessageCopyButton));
+    await tester.pump();
+    expect(copied, 'rainy @Divide');
   });
 }
