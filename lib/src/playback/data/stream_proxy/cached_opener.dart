@@ -70,7 +70,7 @@ Future<OpenOutcome?> openStored(
 /// Serves what the [session] of the playback has stored, and stores what
 /// [inner] delivers for the rest.
 class CachedOpener implements UpstreamOpener {
-  const CachedOpener(this.session, this.inner, this.fileFailure);
+  const CachedOpener(this.session, this.inner, this.fileFailure, {this.gen});
 
   final CacheSession session;
   final UpstreamOpener inner;
@@ -78,6 +78,9 @@ class CachedOpener implements UpstreamOpener {
   /// What a failed read of the stored file is reported as. It never goes on
   /// over the network: the file there may be another one by now.
   final RemoteFailure fileFailure;
+
+  /// The answer generation [inner] asks with; null for the opening answer.
+  final int? gen;
 
   @override
   Future<BodyResult<ChunkResult>> open(
@@ -89,9 +92,27 @@ class CachedOpener implements UpstreamOpener {
     bool Function()? takeRequest,
   }) async {
     if (session.broken) return Err(fileFailure);
+    final spent = Stopwatch()..start();
+    if (session.needsCheck(gen)) {
+      final checked = await session.check(
+        inner,
+        target,
+        start,
+        gen: gen,
+        short: failureOfRefusal(
+          ProxyRefusal.stall,
+          origin: fileFailure.origin,
+          sourceName: fileFailure.sourceName,
+        ),
+        cancel: cancel,
+        deadline: deadline,
+        takeRequest: takeRequest,
+      );
+      if (checked case Err(:final error)) return Err(error);
+    }
     final stored = await session.storedAt(start);
     if (stored != null) {
-      final total = session.total!;
+      final total = stored.total;
       final last = math.min(end ?? total - 1, stored.end - 1);
       final body = _StoredBody(this, stored.reader, start, last + 1, total);
       return Ok(ChunkOpen(body, start, last, total, target, fromStore: true));
@@ -104,9 +125,10 @@ class CachedOpener implements UpstreamOpener {
       start,
       short ? next - 1 : end,
       cancel: cancel,
-      deadline: deadline,
+      deadline: deadline - spent.elapsed,
       takeRequest: takeRequest,
     );
+    if (result case Ok(value: final ChunkOpen o)) session.seen(o.etag);
     // Another size is another file: none of it belongs in this copy.
     if (result case Ok(value: final ChunkOpen o)
         when o.total == session.total) {
@@ -119,6 +141,7 @@ class CachedOpener implements UpstreamOpener {
           o.end,
           o.total,
           o.target,
+          etag: o.etag,
           endsAtStored: short && o.end == next - 1 && o.handle.rangeHonoured,
         ),
       );
