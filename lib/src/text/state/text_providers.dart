@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../foundation/domain/stored_data.dart';
 import '../../platform/state/platform_providers.dart';
 import '../../plugins/data/net/fetcher.dart';
 import '../data/dict_catalog_client.dart';
 import '../data/dict_downloader.dart';
 import '../data/dict_engine.dart';
+import '../data/dictionary_files.dart';
 import '../data/dict_storage.dart';
 import '../data/romanizer_native.dart';
 import '../domain/dict_status.dart';
@@ -103,6 +105,28 @@ final dictStatusProvider = StreamProvider.autoDispose
     .family<DictStatus, ReadingLang>(
       (ref, lang) => ref.watch(dictCatalogProvider).watch(lang),
     );
+
+/// The same files, as a category of the storage page.
+final dictionaryStorageProvider = Provider<StoredData>(_dictionaryFiles);
+
+DictionaryFiles _dictionaryFiles(Ref ref) => DictionaryFiles(
+  ref.watch(_dictRuntimeProvider).storage,
+  ref.watch(dictCatalogProvider),
+);
+
+/// Whether any dictionary is on disk; the storage page has no row without one.
+final hasDictionaryProvider = Provider.autoDispose<bool>((ref) {
+  for (final lang in ReadingLang.values.where((l) => l.needsDictionary)) {
+    // Asked again after every download and removal.
+    ref.watch(dictStatusProvider(lang));
+  }
+  try {
+    return !_dictionaryFiles(ref).isEmpty;
+  } on Object {
+    // No data directory (a test) or an unreadable one: no row.
+    return false;
+  }
+});
 
 /// Version of [lang]'s installed dictionary, null without one. Changes when one
 /// is installed, replaced, removed or found broken, so readers recompute.

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../database/database.dart';
 import '../../database/state/database_providers.dart';
+import '../../foundation/domain/stored_data.dart';
 import '../../media/domain/cover_files.dart' show CoverSize;
 import '../../platform/state/platform_providers.dart';
 import '../data/custom_cover_store.dart';
@@ -45,6 +46,11 @@ final _storeProvider = Provider<CustomCoverStore>(
 /// Choose, reset and clean up custom covers. The scheduler of the cover GC
 /// calls `collectUnreferencedFiles()` after startup (background, debounced).
 final customCoverControllerProvider = Provider<CustomCoverController>(
+  (ref) => ref.watch(_storeProvider),
+);
+
+/// The same store, as a category of the storage page.
+final customCoverStorageProvider = Provider<StoredData>(
   (ref) => ref.watch(_storeProvider),
 );
 

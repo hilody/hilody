@@ -603,8 +603,11 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   element of the page's `children`. The library, playlists and history row is
   the database's pages in use (`DatabaseUsage`) less what the rows of the
   caches inside it measured, so no cache is read twice; a clear measures again
-  only the rows it can change. Total sums what could be measured. The streamed
-  music block (`data/stream_cache_section.dart`) holds the
+  only the rows it can change. Total sums what could be measured. Covers taken
+  from the music cannot be cleared while a scan or a re-extract runs, chosen
+  covers have a destructive question, and the dictionaries row exists only
+  while one is downloaded. The streamed music block
+  (`data/stream_cache_section.dart`) holds the
   [stream cache](stream-proxy.md#the-stream-cache): its size, the limit picker
   (asks before a limit that deletes songs) and, in a window without the folder,
   both locked.
