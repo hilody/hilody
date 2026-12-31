@@ -353,15 +353,20 @@ does not change.
 - **When a copy starts:** only after the format check passed on the head (a
   login page is never stored), and only for a file up to 512 MiB and half the
   cap. An optional `mayKeep` is then asked; until it answers, the head and up to
-  4 MiB stay in memory. False drops the song's stored copy; false, an error or
-  no answer within `openDeadline` stores nothing. No step waits for the disk or
-  the answer.
+  4 MiB stay in memory, freed when the playback ends. False drops the song's
+  stored copy, however late it comes; false, an error or no answer within
+  `openDeadline` stores nothing. No step waits for the disk or the answer.
+- **A disk slower than the network:** once the write queue (or the 4 MiB above)
+  is full, nothing more is taken until the queue has drained to half (after the
+  wait: nothing held further), so a copy gets a few large holes.
 - **Spans:** a stored position is read from the file (no upstream request, no
   request budget); a missing one is asked from upstream up to the next stored
-  span, and stored on the way. A `200` body is stored from byte zero.
+  span, and stored on the way. A `200` body is stored from byte zero. A request
+  cut short at a stored span that arrives whole is given back to the body's
+  request budget, so many holes do not end a healthy stream.
 - **Complete copy (`openStored`):** opened with `NoUpstreamOpener` through the
   same `sniffPlaythrough`; when that fails the copy is dropped and the route
-  opens from upstream. A copy that is not complete is not played by a later
+  opens from upstream. An open that ran out of time fails and keeps the copy. A copy that is not complete is not played by a later
   playback; the new one replaces it.
 - **Stored bytes prove nothing about the network:** they refill no budget and
   clear no cut record. A body counts the song as started (`fed`) only after more
