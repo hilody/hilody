@@ -79,6 +79,10 @@ const Map<String, List<Row>> _expected = {
       'channels': 2,
       'codec': 'FLAC',
       'added_at': 6000,
+      'artists': ['Zed', 'Ann'],
+      'album_artists': ['Various'],
+      'composers': ['Cee'],
+      'genres': ['Pop', 'Rock'],
       'online': {'artist': 'a-1'},
       'status': 'present',
     },
@@ -92,6 +96,8 @@ const Map<String, List<Row>> _expected = {
       'language_detected': 0,
       'added_at': 7000,
       'status': 'remote',
+      // One name that only looks like two.
+      'artists': ['Ann, Bo'],
     },
     {
       'uid': 'trk-3',
@@ -318,6 +324,28 @@ Future<void> _fill(AppDatabase db) async {
     'track_id': t1,
     'extra_tags': '{"releaseDate":"2001","online":{"artist":"a-1"}}',
   });
+  Future<void> names(
+    String table,
+    String prefix,
+    int trackId,
+    List<String> values,
+  ) async {
+    // Inserted last first: only `position` says the order.
+    for (final (position, name) in values.indexed.toList().reversed) {
+      await insertRow(db, table, {
+        'track_id': trackId,
+        '${prefix}_key': name.toLowerCase(),
+        '${prefix}_name': name,
+        'position': position,
+      });
+    }
+  }
+
+  await names('track_artists', 'artist', t1, ['Zed', 'Ann']);
+  await names('track_album_artists', 'artist', t1, ['Various']);
+  await names('track_composers', 'composer', t1, ['Cee']);
+  await names('track_genres', 'genre', t1, ['Pop', 'Rock']);
+
   const remote = <String, Object?>{'status': 'remote'};
   final t2 = await track('trk-2', plugin, 'p2', 'Two', {
     ...remote,
@@ -331,6 +359,7 @@ Future<void> _fill(AppDatabase db) async {
   final t4 = await track('trk-4', plugin, 'p4', 'Four', remote);
   final t5 = await track('trk-5', local, 'five.flac', 'Five');
   final t6 = await track('trk-6', plugin, 'p6', 'Six', remote);
+  await names('track_artists', 'artist', t2, ['Ann, Bo']);
   final added = await source('src-added', 'plugin', 'Added only');
   await track('trk-7', added, 'p7', 'Seven', {
     ...remote,

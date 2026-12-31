@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:hilody/src/backup/domain/backup_columns.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 typedef Row = Map<String, Object?>;
 
@@ -95,6 +96,18 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
     }
   });
   await each(BackupPart.tracks, 'tracks', stamps, (id, line) async {
+    for (final table in backupListTables) {
+      final column = backupTables[table]!.columns[BackupPart.tracks]!.single;
+      final names = line[backupFieldName(table, column)] as List? ?? const [];
+      for (final (position, name) in names.cast<String>().indexed) {
+        await insertRow(db, table, {
+          'track_id': id,
+          column.replaceFirst('name', 'key'): groupKey(name),
+          column: name,
+          'position': position,
+        });
+      }
+    }
     final online = line['online'];
     if (online != null) {
       await insertRow(db, 'track_details', {
@@ -144,6 +157,19 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
           (jsonDecode(row['extra_tags']! as String) as Row)['online'],
   };
 
+  // Field to track id to names.
+  final lists = <String, Map<Object?, List<Object?>>>{};
+  for (final table in backupListTables) {
+    final column = backupTables[table]!.columns[BackupPart.tracks]!.single;
+    final byTrack = lists[backupFieldName(table, column)] = {};
+    for (final row in await all(
+      'SELECT track_id, $column AS name FROM $table '
+      'ORDER BY track_id, position',
+    )) {
+      (byTrack[row['track_id']] ??= []).add(row['name']);
+    }
+  }
+
   Future<Map<String, Row>> part(
     BackupPart part,
     String table, {
@@ -161,6 +187,9 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
       if (part == BackupPart.sources) values['mount_root'] = mounts[row['id']];
       if (part == BackupPart.tracks) {
         values['online'] = jsonEncode(online[row['id']]);
+        for (final MapEntry(:key, :value) in lists.entries) {
+          values[key] = value[row['id']];
+        }
       }
       if (part == BackupPart.savedItems) {
         values['snapshot_json'] = jsonEncode(

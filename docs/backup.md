@@ -45,6 +45,10 @@ manifest.json
 - Numeric keys become the `uid` of the row: `track`, `source`,
   `origin_source`, `playlist`, `item`.
 - `sources.mount_root` is the folder of a local source on the exporting device.
+- `tracks.artists`, `album_artists`, `composers` and `genres` are the names as
+  the app holds them, in order. A reader takes a list as it is and never splits
+  it again: the text fields `artist`, `album_artist`, `composer` and `genre`
+  cannot give the names back.
 - `tracks.online` is the `online` object of `track_details.extra_tags`.
 - A part is cut into chunks; a part with no rows has no entry.
 - `manifest.json` is last: `format`, `formatVersion`, `appVersion`,
@@ -91,7 +95,7 @@ No importer exists yet. These are the fields its matching and merge rules need.
 | Same file under another folder | `rel_path`, `size_bytes` | `tracks` |
 | Same song | `title`, `artist`, `album`, `duration_ms`, not `edited` | `tracks` |
 | Rebuild a removed source and its songs | `deleted_at`, `name`, `kind`, the song fields | `sources`, `tracks` |
-| Create a plugin song | `locator`, `rel_path`, names, `cover_url`, `web_url`, `online` | `tracks` |
+| Create a plugin song | `locator`, `rel_path`, names and name lists, `cover_url`, `web_url`, `online` | `tracks` |
 | Song in the Library | `track`, `added_at` | `library_tracks` |
 | Song whose file is gone | `status`, `missing_since` | `tracks` |
 | Entry order, Favorites | `sort_key`, `added_at`, `playlist`, `track` | `playlist_entries` |

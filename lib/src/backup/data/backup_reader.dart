@@ -116,7 +116,8 @@ class BackupReader {
     var n = 0;
     for (final MapEntry(key: table, value: declared) in backupTables.entries) {
       final columns = declared.columns[part];
-      if (columns == null) continue;
+      // A list has many rows per song: read apart, by [_nameLists].
+      if (columns == null || backupListTables.contains(table)) continue;
       var alias = 't';
       if (table != base) {
         final side = _sideTables[table]!;
@@ -164,6 +165,9 @@ class BackupReader {
             for (final row in rows) row['uid']! as String,
           ])
         : const <String, StoredTrackEdit>{};
+    final names = part == BackupPart.tracks
+        ? await _nameLists([for (final row in rows) row['_at']! as int])
+        : const <int, Map<String, List<String>>>{};
     final lines = <BackupLine>[];
     for (final row in rows) {
       if (parent != null &&
@@ -182,6 +186,7 @@ class BackupReader {
       final line = <String, Object?>{
         for (final MapEntry(:key, :value) in row.entries)
           if (!key.startsWith('_') && value != null) key: value,
+        ...?names[row['_at']],
       };
       if (part == BackupPart.savedItems) {
         line['snapshot_json'] = _snapshot(line['snapshot_json']! as String);
@@ -194,6 +199,28 @@ class BackupReader {
       lines.add(line);
     }
     return lines;
+  }
+
+  /// Track id to field to the names of that list. [ids] are one chunk.
+  Future<Map<int, Map<String, List<String>>>> _nameLists(List<int> ids) async {
+    final out = <int, Map<String, List<String>>>{};
+    final marks = List.filled(ids.length, '?').join(', ');
+    for (final table in backupListTables) {
+      final column = backupTables[table]?.columns[BackupPart.tracks]?.single;
+      if (column == null) continue;
+      final field = backupFieldName(table, column);
+      final rows = await _query(
+        'SELECT track_id, "$column" AS name FROM "$table" '
+        'WHERE track_id IN ($marks) ORDER BY track_id, position',
+        ids,
+      );
+      for (final row in rows) {
+        ((out[row['track_id']! as int] ??= {})[field] ??= []).add(
+          row['name']! as String,
+        );
+      }
+    }
+    return out;
   }
 }
 

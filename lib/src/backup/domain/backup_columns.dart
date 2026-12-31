@@ -27,7 +27,20 @@ const backupReferences = <String, ({String table, String field})>{
   'saved_item_id': (table: 'saved_items', field: 'item'),
 };
 
+/// Tables with one row per name of a song. Their one exported column becomes a
+/// list in the line of the song, in `position` order.
+const backupListTables = {
+  'track_artists',
+  'track_album_artists',
+  'track_composers',
+  'track_genres',
+};
+
 const backupFieldRenames = <String, String>{
+  'track_artists.artist_name': 'artists',
+  'track_album_artists.artist_name': 'album_artists',
+  'track_composers.composer_name': 'composers',
+  'track_genres.genre_name': 'genres',
   'source_mounts.root': 'mount_root',
   // Only the `online` key of the blob.
   'track_details.extra_tags': 'online',
@@ -172,6 +185,48 @@ const backupTables = <String, BackupTable>{
     omitted: {
       'the key that joins it to its track': ['track_id'],
       _scanner: ['comment', 'lrc_locator', 'lrc_revision', 'cover_src'],
+    },
+  ),
+  // The names as the app split them. The text in `tracks` cannot give them
+  // back: a plugin's names are never split, and a name may hold a separator.
+  'track_artists': BackupTable(
+    columns: {
+      BackupPart.tracks: ['artist_name'],
+    },
+    omitted: {
+      'the key that joins it to its track': ['track_id'],
+      'computed from the name': ['artist_key'],
+      'the order of the list says it': ['position'],
+    },
+  ),
+  'track_album_artists': BackupTable(
+    columns: {
+      BackupPart.tracks: ['artist_name'],
+    },
+    omitted: {
+      'the key that joins it to its track': ['track_id'],
+      'computed from the name': ['artist_key'],
+      'the order of the list says it': ['position'],
+    },
+  ),
+  'track_composers': BackupTable(
+    columns: {
+      BackupPart.tracks: ['composer_name'],
+    },
+    omitted: {
+      'the key that joins it to its track': ['track_id'],
+      'computed from the name': ['composer_key'],
+      'the order of the list says it': ['position'],
+    },
+  ),
+  'track_genres': BackupTable(
+    columns: {
+      BackupPart.tracks: ['genre_name'],
+    },
+    omitted: {
+      'the key that joins it to its track': ['track_id'],
+      'computed from the name': ['genre_key'],
+      'the order of the list says it': ['position'],
     },
   ),
   'play_log': BackupTable(
@@ -492,10 +547,6 @@ const backupTables = <String, BackupTable>{
 const backupOmittedTables = <String, String>{
   'extension_schema': 'schema versions of this install',
   'remote_scan_nodes': 'scan cache',
-  'track_artists': 'derived from the tags',
-  'track_composers': 'derived from the tags',
-  'track_album_artists': 'derived from the tags',
-  'track_genres': 'derived from the tags',
   'track_search': 'search index',
   'cover_colors': 'cache',
   'play_stats': 'computed from the plays',
