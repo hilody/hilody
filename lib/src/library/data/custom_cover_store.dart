@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 
 import '../../database/database.dart';
 import '../../foundation/async/serial_chain.dart';
+import '../../foundation/domain/stored_data.dart';
 import '../../media/domain/cover_colors.dart' as media;
 import '../../media/domain/cover_files.dart';
 import '../../media/domain/library_keys.dart';
@@ -12,6 +13,7 @@ import '../domain/covers/cover_choice.dart';
 import '../domain/covers/cover_preview.dart';
 import '../domain/custom_cover_controller.dart';
 import 'cover_change.dart';
+import 'cover_file_listing.dart';
 import 'scan/native_cover_import.dart';
 
 final _log = Logger('hilody.library.custom_cover');
@@ -32,7 +34,7 @@ bool isCustomCoverKey(String key) => isCoverKey(key);
 /// A change pins the replaced cover's files until it is released, so it can
 /// be undone.
 /// The folder is created by the first import.
-class CustomCoverStore implements CustomCoverController {
+class CustomCoverStore implements CustomCoverController, StoredData {
   CustomCoverStore(
     this._db,
     Directory dataDir, {
@@ -337,6 +339,31 @@ class CustomCoverStore implements CustomCoverController {
     }
     return deleted;
   });
+
+  @override
+  String get id => 'library.custom_covers';
+
+  @override
+  Future<int> sizeBytes() async => coverFilesBytes(_dir);
+
+  /// Removes every chosen cover: the rows first, then the files, whatever
+  /// their age. The previous cover of a change that can still be undone keeps
+  /// its files until the change is released.
+  @override
+  Future<void> clear() => _chain.run(() async {
+    await clearAllCustomCovers(_db);
+    await deleteAllFiles([
+      for (final file in await listCoverFiles(_dir))
+        if (!_pins.containsKey(_keyOf(file))) file,
+    ]);
+  });
+
+  /// The cover key in a path [listCoverFiles] returned.
+  String _keyOf(File file) {
+    final parts = file.uri.pathSegments;
+    final name = parts.last;
+    return '${parts[parts.length - 2]}/${name.substring(0, name.length - 4)}';
+  }
 
   Future<void> _deleteIfUnreferenced(String coverKey) async {
     if (!isCustomCoverKey(coverKey) || _pins.containsKey(coverKey)) return;

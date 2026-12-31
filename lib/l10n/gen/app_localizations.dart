@@ -10281,7 +10281,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDataCacheHint.
   ///
   /// In en, this message translates to:
-  /// **'Safe to clear: Hilody makes or downloads them again when needed.'**
+  /// **'Safe to clear: Hilody makes or downloads them again when needed. Dictionaries you download again yourself, in the lyrics settings.'**
   String get settingsDataCacheHint;
 
   /// No description provided for @settingsDataReadings.
@@ -10422,6 +10422,108 @@ abstract class AppLocalizations {
   /// **'Earlier plugin runs will no longer be in the log.'**
   String get settingsDataLogsMessage;
 
+  /// No description provided for @settingsDataDictionaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded dictionaries'**
+  String get settingsDataDictionaries;
+
+  /// No description provided for @settingsDataDictionariesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'For transliteration on this device'**
+  String get settingsDataDictionariesDesc;
+
+  /// No description provided for @settingsDataDictionariesClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded dictionaries'**
+  String get settingsDataDictionariesClear;
+
+  /// No description provided for @settingsDataDictionariesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded dictionaries?'**
+  String get settingsDataDictionariesTitle;
+
+  /// No description provided for @settingsDataDictionariesMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration that needs them stops until you download them again in the lyrics settings.'**
+  String get settingsDataDictionariesMessage;
+
+  /// No description provided for @settingsDataCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers from your music'**
+  String get settingsDataCovers;
+
+  /// No description provided for @settingsDataCoversDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Made or downloaded again when needed'**
+  String get settingsDataCoversDesc;
+
+  /// No description provided for @settingsDataCoversScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning: can be cleared when the scan ends'**
+  String get settingsDataCoversScanning;
+
+  /// No description provided for @settingsDataCoversClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear covers from your music'**
+  String get settingsDataCoversClear;
+
+  /// No description provided for @settingsDataCoversTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear covers from your music?'**
+  String get settingsDataCoversTitle;
+
+  /// No description provided for @settingsDataCoversMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers of music on this device are made again right away by a scan. Covers of cloud music are downloaded again when needed.'**
+  String get settingsDataCoversMessage;
+
+  /// No description provided for @settingsDataOnlineCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Online covers'**
+  String get settingsDataOnlineCovers;
+
+  /// No description provided for @settingsDataOnlineCoversDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded again when needed'**
+  String get settingsDataOnlineCoversDesc;
+
+  /// No description provided for @settingsDataOnlineCoversKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers in use were kept. Restart the app to clear them.'**
+  String get settingsDataOnlineCoversKept;
+
+  /// No description provided for @settingsDataOnlineCoversClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear online covers'**
+  String get settingsDataOnlineCoversClear;
+
+  /// No description provided for @settingsDataOnlineCoversTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear online covers?'**
+  String get settingsDataOnlineCoversTitle;
+
+  /// No description provided for @settingsDataOnlineCoversMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers of online songs are downloaded again when you open them. Those from a removed plugin come back only after you install it again.'**
+  String get settingsDataOnlineCoversMessage;
+
   /// No description provided for @settingsDataYoursSection.
   ///
   /// In en, this message translates to:
@@ -10433,6 +10535,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Things you made or kept. Once deleted they are gone.'**
   String get settingsDataYoursHint;
+
+  /// No description provided for @settingsDataCustomCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers you chose'**
+  String get settingsDataCustomCovers;
+
+  /// No description provided for @settingsDataCustomCoversDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Of albums, artists and playlists'**
+  String get settingsDataCustomCoversDesc;
+
+  /// No description provided for @settingsDataCustomCoversClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete covers you chose'**
+  String get settingsDataCustomCoversClear;
+
+  /// No description provided for @settingsDataCustomCoversTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete covers you chose?'**
+  String get settingsDataCustomCoversTitle;
+
+  /// No description provided for @settingsDataCustomCoversMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The covers you chose for albums, artists and playlists are lost and the automatic ones come back. This cannot be undone.'**
+  String get settingsDataCustomCoversMessage;
 
   /// No description provided for @settingsDataLibrary.
   ///

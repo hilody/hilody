@@ -209,6 +209,10 @@ class OnlineRemotePlayback implements RemotePlayback {
         );
   }
 
+  /// Plugin streams keep no stored copy.
+  @override
+  bool dropCached(Uri uri) => false;
+
   /// Ends the watcher, every playthrough, the server and the gate's timer.
   Future<void> close() async {
     if (_closed) return;

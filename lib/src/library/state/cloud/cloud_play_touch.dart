@@ -13,6 +13,7 @@ import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/player_ready.dart';
+import '../../../playback/state/stream_store_provider.dart';
 import '../../data/cloud/cloud_cover_ref_import.dart';
 import '../../data/cloud/cloud_sidecar_cover_import.dart';
 import '../../data/cloud/cloud_sidecars.dart';
@@ -55,6 +56,7 @@ final cloudPlaybackProvider = Provider<CloudRemotePlayback>((ref) {
     sessions: ref.watch(cloudAccountSessionsProvider),
     onReachable: ref.watch(cloudSyncProvider).reportReachable,
     networkCost: ref.watch(networkCostProvider),
+    store: ref.watch(streamStoreProvider),
   );
   ref.onDispose(() => unawaited(playback.close()));
   return playback;

@@ -7838,7 +7838,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDataCacheHint =>
-      'Safe to clear: Hilody makes or downloads them again when needed.';
+      'Safe to clear: Hilody makes or downloads them again when needed. Dictionaries you download again yourself, in the lyrics settings.';
 
   @override
   String get settingsDataReadings => 'Transliterations';
@@ -7917,11 +7917,84 @@ class AppLocalizationsEn extends AppLocalizations {
       'Earlier plugin runs will no longer be in the log.';
 
   @override
+  String get settingsDataDictionaries => 'Downloaded dictionaries';
+
+  @override
+  String get settingsDataDictionariesDesc =>
+      'For transliteration on this device';
+
+  @override
+  String get settingsDataDictionariesClear => 'Clear downloaded dictionaries';
+
+  @override
+  String get settingsDataDictionariesTitle => 'Clear downloaded dictionaries?';
+
+  @override
+  String get settingsDataDictionariesMessage =>
+      'Transliteration that needs them stops until you download them again in the lyrics settings.';
+
+  @override
+  String get settingsDataCovers => 'Covers from your music';
+
+  @override
+  String get settingsDataCoversDesc => 'Made or downloaded again when needed';
+
+  @override
+  String get settingsDataCoversScanning =>
+      'Scanning: can be cleared when the scan ends';
+
+  @override
+  String get settingsDataCoversClear => 'Clear covers from your music';
+
+  @override
+  String get settingsDataCoversTitle => 'Clear covers from your music?';
+
+  @override
+  String get settingsDataCoversMessage =>
+      'Covers of music on this device are made again right away by a scan. Covers of cloud music are downloaded again when needed.';
+
+  @override
+  String get settingsDataOnlineCovers => 'Online covers';
+
+  @override
+  String get settingsDataOnlineCoversDesc => 'Downloaded again when needed';
+
+  @override
+  String get settingsDataOnlineCoversKept =>
+      'Covers in use were kept. Restart the app to clear them.';
+
+  @override
+  String get settingsDataOnlineCoversClear => 'Clear online covers';
+
+  @override
+  String get settingsDataOnlineCoversTitle => 'Clear online covers?';
+
+  @override
+  String get settingsDataOnlineCoversMessage =>
+      'Covers of online songs are downloaded again when you open them. Those from a removed plugin come back only after you install it again.';
+
+  @override
   String get settingsDataYoursSection => 'Your data';
 
   @override
   String get settingsDataYoursHint =>
       'Things you made or kept. Once deleted they are gone.';
+
+  @override
+  String get settingsDataCustomCovers => 'Covers you chose';
+
+  @override
+  String get settingsDataCustomCoversDesc => 'Of albums, artists and playlists';
+
+  @override
+  String get settingsDataCustomCoversClear => 'Delete covers you chose';
+
+  @override
+  String get settingsDataCustomCoversTitle => 'Delete covers you chose?';
+
+  @override
+  String get settingsDataCustomCoversMessage =>
+      'The covers you chose for albums, artists and playlists are lost and the automatic ones come back. This cannot be undone.';
 
   @override
   String get settingsDataLibrary => 'Library, playlists, listening history';
