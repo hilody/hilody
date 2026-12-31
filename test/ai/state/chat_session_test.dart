@@ -172,6 +172,97 @@ void main() {
     expect(users, hasLength(1));
   });
 
+  group('a send of named chips', () {
+    const divide = ChipPart(kind: ChipKind.album, ref: 'd', label: 'Divide');
+    const playing = ChipPart(kind: ChipKind.nowPlaying, label: 'Shape of You');
+    const text = 'So sánh @Divide với @nowplaying';
+    const mentions = {'@Divide': divide, '@nowplaying': playing};
+
+    ChatAttachments attachments() => t.container.read(chatAttachmentsProvider);
+
+    Future<SendSent> sendNamed(String text, Map<String, ChipPart> named) async {
+      final sent = await t.session.send(text, mentions: named) as SendSent;
+      await sent.done;
+      return sent;
+    }
+
+    test('stores each chip and its data where the text names it', () async {
+      await start();
+
+      final sent = await sendNamed(text, mentions);
+
+      expect(sent.userMessageId, isNotNull);
+      expect(t.standIn.requests.single.text, 'So sánh {{@1}} với {{@2}}');
+      expect(t.standIn.requests.single.chips, [divide, playing]);
+      final parts = (await transcript()).first.parts;
+      expect(parts, const [
+        TextPart('So sánh '),
+        divide,
+        DataPart(
+          source: DataSource.album,
+          text: 'data of Divide',
+          display: '@Divide',
+        ),
+        TextPart(' với '),
+        playing,
+        DataPart(
+          source: DataSource.nowPlaying,
+          text: 'data of Shape of You',
+          display: '@nowplaying',
+        ),
+      ]);
+      for (final p in parts.whereType<TextPart>()) {
+        expect(p.text, isNot(contains('Divide')));
+      }
+    });
+
+    test('takes only the chips it was given and keeps the others', () async {
+      await start();
+      t.container.read(chatAttachmentsProvider.notifier).attach(divide);
+
+      await sendNamed('hello', const {});
+
+      expect(t.standIn.requests.single.chips, isEmpty);
+      expect((await transcript()).first.parts, const [TextPart('hello')]);
+      expect(attachments().attached, [divide]);
+    });
+
+    test('that came back without a chip\'s data stores nothing', () async {
+      await start();
+      t.standIn.dropChipData = true;
+
+      final result = await t.session.send(text, mentions: mentions);
+
+      expect(result, isA<SendFailed>());
+      expect(t.standIn.log, isNot(contains('send ${openId()}')));
+      expect(await t.store.latestSeq(openId()), 0);
+    });
+
+    test('that the engine refuses sends nothing and keeps the names', () async {
+      await start();
+      t.container.read(chatAttachmentsProvider.notifier).attach(divide);
+      const refusal = SendMissingData([ChipUnavailable(divide, 'kept out')]);
+      t.standIn.failure = refusal;
+
+      final result = await t.session.send(
+        '@Divide',
+        mentions: const {'@Divide': divide},
+      );
+
+      expect(result, same(refusal));
+      expect(t.standIn.log, isNot(contains('send ${openId()}')));
+      expect(attachments().named, {'@Divide': divide});
+    });
+
+    test('titles the chat with the names', () async {
+      await start();
+
+      await sendNamed(text, mentions);
+
+      expect((await t.store.conversation(openId()))!.title, text);
+    });
+  });
+
   test('send is blocked while the plugin has no key', () async {
     await start(ready: false);
     final result = await t.session.send('hi');

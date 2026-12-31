@@ -145,7 +145,11 @@ class FakeChatSession extends ChatSessionController {
   Completer<void>? sendGate;
 
   @override
-  Future<SendResult> send(String text, {bool shortVersion = false}) async {
+  Future<SendResult> send(
+    String text, {
+    bool shortVersion = false,
+    Map<String, ChipPart>? mentions,
+  }) async {
     calls.add(shortVersion ? 'send short $text' : 'send $text');
     await sendGate?.future;
     final error = sendError;
