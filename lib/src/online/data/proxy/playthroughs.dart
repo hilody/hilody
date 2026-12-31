@@ -154,18 +154,7 @@ class Playthroughs implements StreamHub {
     }
   }
 
-  Playthrough begin(
-    String url,
-    ProxyTarget t,
-    InstallView view,
-    OpenCall c, {
-    bool prepared = false,
-  }) {
-    // The engine wants this URL now: a stale prefetch still opening must not
-    // keep the install's run lane.
-    if (!prepared) {
-      endPrepares(t.installId, resolvingOnly: true, exceptUrl: url);
-    }
+  Playthrough begin(String url, ProxyTarget t, InstallView view, OpenCall c) {
     final p = Playthrough(
       url: url,
       installId: t.installId,
@@ -179,11 +168,9 @@ class Playthroughs implements StreamHub {
       },
     );
     p.seq = c.seq;
-    p.prepared = prepared;
     p.reload = cache?.served.begin(url) ?? false;
     _live[url] = p;
-    // A prepared playthrough holds nothing until the engine counts it.
-    if (!prepared) memory.hold(url, p);
+    memory.hold(url, p);
     if (_live.length > 16) _log.warning('Many playthroughs');
     unawaited(_work(p, view, c.left));
     return p;
@@ -214,20 +201,12 @@ class Playthroughs implements StreamHub {
           ),
           null => null,
         },
-        urgent: !p.prepared,
-        beforeUrgent: () =>
-            endPrepares(p.installId, resolvingOnly: true, exceptUrl: p.url),
       );
     } on Object catch (e) {
       _log.warning('The shared open threw (${e.runtimeType})');
       out = OpenFailed(
         plainFailure(RemoteFailureKind.busy, p.installId, view.name),
       );
-    }
-    if (out is OpenDone && p.prepared && !p.ended) {
-      p.keepTimer = clock.timer(limits.prepareKeep, () {
-        if (p.prepareOnly) p.end();
-      });
     }
     if (!p.opened.isCompleted) p.opened.complete(out);
     // A failed open is discarded at once: the next call starts afresh.

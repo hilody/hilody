@@ -299,20 +299,8 @@ All defaults live in `lib/src/playback/data/stream_proxy/proxy_limits.dart`:
 | Body & server | `demandBudget` 40 s, `chunkHeadDeadline` 15 s, `stall` 15 s, `headKeep` 60 s, `serverIdle` 10 s, `maxConnections` 32, `maxBodies` 6, `maxBodiesPerUrl` 2, `maxRedirects` 3 |
 | Stream cache | `storedFedBytes` 1 MiB |
 | Retry & memory | `reconnectDelay` 0.5 s -> `reconnectDelayCap` 4 s, `wakeTries` 3, `wakeMinWait` 1 s, `startLostAfter` 3 s, `failureTtl` 2 min, `failureCap` 256 |
-| Refresh & prepare | `expiryMargin` 2 min, `refreshCap` 3, `refreshReserve` 8 s, `prepareKeep` 2 min, `preparedPerInstall` 1, `streamRunsPerInstall` 2 |
+| Refresh | `expiryMargin` 2 min, `refreshCap` 3, `refreshReserve` 8 s |
 | HLS | `maxPlaylistBytes` 4 MiB, `maxInitBytes` 256 KiB, `maxSegmentBytes` 4 MiB, `segmentsKept` 3, `segmentStoreBytes` 24 MiB, `segmentFetches` 3, `maxMoofs` 64, `tfdtMinTolerance` 1 s |
-
-## Implemented, not wired: `PrepareFlow` and `prepare`
-
-`PrepareFlow` (`lib/src/online/data/proxy/prepare_flow.dart`),
-`OnlineRemotePlayback.prepare`, and `CloudRemotePlayback.prepare` are
-implemented (warm/sniff next track non-urgently without serving or recording
-failures; kept `prepareKeep = 2 min`, cap `preparedPerInstall = 1` per
-install/account and `streamRunsPerInstall = 2` resolving runs for plugins;
-adopted on open; plugin prepares end on urgent open), but **no production caller
-invokes `RemotePlayback.prepare`** (`RoutedRemotePlayback.prepare` only
-forwards). **Todo:** wire into `PlayerController` / `MediaKitEngine` next-track
-hand-off, or remove.
 
 ## The stream cache
 

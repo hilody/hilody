@@ -32,7 +32,6 @@ class StreamRefresh implements StreamRenewal {
     required this._clock,
     required this._limits,
     required this._adopt,
-    this._beforeUrgent,
   });
 
   final Playthrough _p;
@@ -41,9 +40,6 @@ class StreamRefresh implements StreamRenewal {
   final OpenClock _clock;
   final ProxyLimits _limits;
   final RefreshAdopt _adopt;
-
-  /// Runs before a forbidden refresh starts its urgent run.
-  final void Function()? _beforeUrgent;
 
   Future<RefreshResult>? _flight;
   RefreshCause? _flightCause;
@@ -89,7 +85,6 @@ class StreamRefresh implements StreamRenewal {
     } else {
       _reactive++;
     }
-    if (cause == RefreshCause.forbidden) _beforeUrgent?.call();
     final run = RunCancel();
     late final Future<RefreshResult> started;
     started = _run(cause, deadline, run).whenComplete(() {

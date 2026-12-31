@@ -157,9 +157,6 @@ abstract interface class RemotePlayback {
   /// memory, no request; reads the live stream, never the failure record.
   RemoteFailure? startLost(Uri uri);
 
-  /// Warms the next stream.
-  void prepare(Uri uri);
-
   /// Asked after [uri] failed: true when the stored copy it played from is to
   /// blame. The copy is then dropped and [uri] forgotten, so loading it again
   /// gets upstream and a second failure answers false. In memory, no wait.
@@ -185,9 +182,6 @@ class NoRemotePlayback implements RemotePlayback {
 
   @override
   RemoteFailure? startLost(Uri uri) => null;
-
-  @override
-  void prepare(Uri uri) {}
 
   @override
   bool dropCached(Uri uri) => false;

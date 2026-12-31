@@ -184,17 +184,6 @@ class Playthrough {
     cuts++;
   }
 
-  /// Warmed by `prepare`, not yet counted by the engine: it holds no failure
-  /// record and is never served. Cleared by the first counted call.
-  bool prepared = false;
-
-  /// Ends an unused prepared playthrough; cancelled by [end] and by the first
-  /// counted call.
-  Timer? keepTimer;
-
-  /// Prepared and nobody counts or waits for it.
-  bool get prepareOnly => prepared && refs == 0 && waiters == 0;
-
   /// The newest call that counted: failures found while serving are recorded
   /// in its episode, so a lock or removal is not replaced by a milder one.
   int seq = 0;
@@ -269,8 +258,6 @@ class Playthrough {
     if (ended) return;
     ended = true;
     closing = true;
-    keepTimer?.cancel();
-    keepTimer = null;
     cancelWork();
     if (!opened.isCompleted) {
       cancelledByUs = true;

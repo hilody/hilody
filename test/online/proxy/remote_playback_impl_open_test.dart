@@ -98,21 +98,6 @@ void main() {
     });
   });
 
-  test('prepare warms one run; the engine open adopts it and serves', () async {
-    final u = await rig.url();
-    rig.port.prepare(u);
-    final key = rig.w.key(u);
-    await until(
-      () => rig.port.playthroughs.lookup(key)?.opened.isCompleted ?? false,
-    );
-    expect(rig.w.runner.calls, hasLength(1));
-    expect(rig.w.runner.calls.single.urgent, isFalse);
-    expect(await rig.port.failureOf(u), isNull);
-    expect((await rig.open(u))?.format, 'mp3');
-    expect(rig.w.runner.calls, hasLength(1));
-    expect((await rig.get(u)).$2, body);
-  });
-
   test('a dead server ends its playthroughs busy, then opens again', () async {
     final u = await rig.url();
     expect(await rig.open(u), isNotNull);

@@ -159,9 +159,6 @@ class _Port implements RemotePlayback {
   RemoteFailure? startLost(Uri uri) => null;
 
   @override
-  void prepare(Uri uri) {}
-
-  @override
   bool dropCached(Uri uri) => false;
 }
 

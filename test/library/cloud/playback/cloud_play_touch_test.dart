@@ -1391,8 +1391,5 @@ class _DeferredRemote implements RemotePlayback {
   RemoteFailure? startLost(Uri uri) => _target().startLost(uri);
 
   @override
-  void prepare(Uri uri) => _target().prepare(uri);
-
-  @override
   bool dropCached(Uri uri) => _target().dropCached(uri);
 }
