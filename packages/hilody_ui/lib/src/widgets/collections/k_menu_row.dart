@@ -124,13 +124,14 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
     );
   }
 
-  /// A line of the row: follows [live] when set, else shows [fixed].
   Text _label(String text, TextStyle? style) => Text(
     text,
     style: style,
     maxLines: widget.oneLine ? 1 : null,
     overflow: widget.oneLine ? TextOverflow.ellipsis : null,
   );
+
+  /// Follows [live] when set and otherwise shows [fixed].
   Widget _text(ValueListenable<String>? live, String fixed, TextStyle? style) {
     if (live == null) return _label(fixed, style);
     return ValueListenableBuilder<String>(
