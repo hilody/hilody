@@ -43,6 +43,7 @@ Future<BodyResult<Uint8List?>> readRange(
   int from,
   int to, {
   required int total,
+  required String? etag,
   required RemoteFailure? short,
   required CancelToken cancel,
   required Duration deadline,
@@ -74,7 +75,8 @@ Future<BodyResult<Uint8List?>> readRange(
       if (!chunk.handle.rangeHonoured ||
           chunk.total != total ||
           chunk.start != at ||
-          chunk.end < at) {
+          chunk.end < at ||
+          (etag != null && chunk.etag != null && chunk.etag != etag)) {
         return const Ok(null);
       }
       final stop = math.min(chunk.end + 1, to);
@@ -149,6 +151,7 @@ class OpenedChunk<H> extends ChunkResult {
     this.end,
     this.total,
     this.target, {
+    this.etag,
     this.fromStore = false,
     this.endsAtStored = false,
   });
@@ -158,6 +161,9 @@ class OpenedChunk<H> extends ChunkResult {
   final int end;
   final int total;
   final UpstreamTarget target;
+
+  /// The answer's `ETag` header; a `W/` one is weak.
+  final String? etag;
 
   /// Read from the stream cache: it says nothing about the network.
   final bool fromStore;

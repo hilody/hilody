@@ -56,8 +56,9 @@ void main() {
       cachePlaythrough(store, hub, mayKeep: mayKeep);
 
   /// An earlier playback stored the first [_stored] bytes.
-  Future<StreamCopy> partial() async {
+  Future<StreamCopy> partial({String? etag}) async {
     serve(patternedMp3(_size));
+    server.etag = etag;
     final p = playthrough();
     await openFrom(store, hub, p);
     await playBody(hub, p, 0, _stored - 1);
@@ -149,6 +150,56 @@ void main() {
     expect(out, isA<OpenFailed>());
     await store.settle();
     expect(store.lookup(songKey), isNull);
+  });
+
+  group('the version the server names', () {
+    // The bytes checked are the same: only the name tells the files apart.
+    for (final (kind, before, after) in [
+      ('strong', 'one', 'two'),
+      ('weak', 'W/one', 'W/two'),
+    ]) {
+      test('another $kind one replaces a partial copy', () async {
+        final old = await partial(etag: before);
+        server.etag = after;
+        await expectReplaced(old);
+      });
+    }
+
+    test('the same one keeps it', () async {
+      final old = await partial(etag: 'one');
+      final p = playthrough();
+      await openFrom(store, hub, p);
+      expect((await playBody(hub, p)).bytes, server.data);
+      expect(await stored(), server.data);
+      expect(old.dead, isFalse);
+    });
+
+    for (final (after, kept) in [('two', false), ('W/two', true)]) {
+      test('$after in the middle of a song keeps the copy: $kept', () async {
+        final old = await partial(etag: 'one');
+        final p = playthrough();
+        await openFrom(store, hub, p);
+        server.etag = after;
+        // The song goes on either way.
+        expect((await playBody(hub, p)).bytes, server.data);
+        await settleStore(store);
+        expect(old.dead, !kept);
+        expect(await stored(), kept ? server.data : null);
+      });
+    }
+
+    test('one that changes while the start is read stores nothing', () async {
+      serve(patternedMp3(_size));
+      server.etag = 'one';
+      final p = playthrough();
+      final first = await firstChunk(hub, p) as Ok<ChunkResult, RemoteFailure?>;
+      server.etag = 'two';
+      // As a second chunk of the format check would see it.
+      await firstChunk(hub, p);
+      await sniffChunk(hub, p, first.value as ChunkOpen);
+      await settleStore(store);
+      expect(store.lookup(songKey), isNull);
+    });
   });
 
   group('the source of a resumed copy', () {

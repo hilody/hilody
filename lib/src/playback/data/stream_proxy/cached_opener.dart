@@ -123,6 +123,7 @@ class CachedOpener implements UpstreamOpener {
       deadline: deadline - spent.elapsed,
       takeRequest: takeRequest,
     );
+    if (result case Ok(value: final ChunkOpen o)) session.seen(o.etag);
     // Another size is another file: none of it belongs in this copy.
     if (result case Ok(value: final ChunkOpen o)
         when o.total == session.total) {
@@ -135,6 +136,7 @@ class CachedOpener implements UpstreamOpener {
           o.end,
           o.total,
           o.target,
+          etag: o.etag,
           endsAtStored: short && o.end == next - 1 && o.handle.rangeHonoured,
         ),
       );

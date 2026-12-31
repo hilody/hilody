@@ -74,6 +74,12 @@ class CacheSession {
   /// Nothing more goes into the copy; it can still be read.
   var _readOnly = false;
 
+  /// The `ETag` of the file this playback stores, when one was sent.
+  String? _etag;
+
+  /// The playback saw another file: nothing more is read or stored.
+  var _off = false;
+
   bool get closed => _closed;
 
   @visibleForTesting
@@ -105,7 +111,28 @@ class CacheSession {
 
   /// Whether [check] has to run before the next request.
   bool get needsCheck =>
-      !_closed && !_looked && _copy == null && _total == null;
+      !_closed && !_off && !_looked && _copy == null && _total == null;
+
+  /// Takes the `ETag` of an answer: a strong one unlike the one before is
+  /// another file, whatever its size.
+  void seen(String? etag) {
+    if (etag == null || _off) return;
+    if (_etag == null) {
+      _etag = etag;
+    } else if (!etag.startsWith('W/') && etag != _etag) {
+      _giveUp(drop: true);
+    }
+  }
+
+  void _giveUp({required bool drop}) {
+    _off = true;
+    _total = null;
+    _waiting?.clear();
+    final copy = _copy;
+    _copy = null;
+    if (copy == null) return;
+    unawaited(drop ? store.dropCopy(copy) : store.closeCopy(copy));
+  }
 
   /// Takes the partial copy an earlier playback left, if upstream still sends
   /// the same bytes right before its first gap. Another file drops it. An
@@ -137,6 +164,7 @@ class CacheSession {
         gap,
         gap,
         total: copy.info.total,
+        etag: copy.info.etag,
         short: short,
         cancel: cancel,
         deadline: deadline,
@@ -160,6 +188,7 @@ class CacheSession {
     }
     _copy = copy;
     _total = copy.info.total;
+    _etag = copy.info.etag;
     _reader = Future.value(reader);
     // Held back until the source is asked again, once the format is known.
     if (mayKeep != null) _waiting = [];
@@ -177,6 +206,7 @@ class CacheSession {
     int keep,
     int to, {
     required int total,
+    required String? etag,
     required RemoteFailure? short,
     required CancelToken cancel,
     required Duration deadline,
@@ -190,6 +220,7 @@ class CacheSession {
       from,
       to,
       total: total,
+      etag: etag,
       short: short,
       cancel: cancel,
       deadline: deadline,
@@ -229,7 +260,7 @@ class CacheSession {
     required OpenClock clock,
     required Duration answerWithin,
   }) async {
-    if (_closed) return;
+    if (_closed || _off) return;
     if (_copy != null) {
       if (_waiting != null) await _askForResumed(clock, answerWithin);
       return;
@@ -246,7 +277,7 @@ class CacheSession {
       _reader = store.openReader(copy);
     }
     // A copy without its start could never be complete.
-    if (_closed || !store.writeHead(copy, head)) {
+    if (_closed || _off || !store.writeHead(copy, head)) {
       unawaited(store.dropCopy(copy));
       return;
     }
@@ -275,13 +306,14 @@ class CacheSession {
     Duration answerWithin,
   ) async {
     final allowed = await _answer(clock, answerWithin);
-    if (allowed != true || _closed) return null;
+    if (allowed != true || _closed || _off) return null;
     return store.create(
       key,
       StreamEntryInfo(
         trackUid: trackUid,
         total: total,
         format: format,
+        etag: _etag,
         revision: revision,
         sizeBytes: sizeBytes,
         configSignature: configSignature,

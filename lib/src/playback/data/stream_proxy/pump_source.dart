@@ -160,6 +160,7 @@ class PumpSource {
                   o.total - 1,
                   o.total,
                   o.target,
+                  etag: o.etag,
                   fromStore: o.fromStore,
                 ),
           stop: null,

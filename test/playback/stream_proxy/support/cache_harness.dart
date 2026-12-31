@@ -58,6 +58,9 @@ class RangeServer implements UpstreamOpener {
   final Uint8List data;
   bool ranges = true;
 
+  /// Sent with every answer.
+  String? etag;
+
   /// From this offset on the network is gone.
   int? offlineFrom;
 
@@ -102,7 +105,7 @@ class RangeServer implements UpstreamOpener {
     }
     if (everyBody case final n?) stop = math.min(stop, from + n);
     final body = RangeBody(data, from, stop, ranges);
-    return Ok(ChunkOpen(body, start, last, data.length, target));
+    return Ok(ChunkOpen(body, start, last, data.length, target, etag: etag));
   }
 }
 
