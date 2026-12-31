@@ -28,8 +28,9 @@ class MenuHeaderView extends StatelessWidget {
   final VoidCallback? onAction;
 
   /// Runs a [RunOverAction] header action with the menu still open; true
-  /// closes the menu afterwards. Null falls back to [onAction].
-  final Future<bool> Function()? onActionOver;
+  /// closes the menu afterwards. Null falls back to [onAction]. It gets the
+  /// menu's own context, to report a failure over the menu.
+  final Future<bool> Function(BuildContext menu)? onActionOver;
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +120,7 @@ class MenuHeaderView extends StatelessWidget {
 
   Future<void> _runOver(BuildContext context) async {
     final route = ModalRoute.of(context);
-    final done = await onActionOver!();
+    final done = await onActionOver!(context);
     // Only this menu's own route: a menu already closing must not pop the
     // page under it.
     if (done && context.mounted && (route?.isCurrent ?? false)) {

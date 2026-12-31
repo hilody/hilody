@@ -10,6 +10,7 @@ import '../../../playback/state/playback_providers.dart';
 import '../../data/contract/card_reader.dart';
 import '../../domain/contract/online_capabilities.dart';
 import '../../domain/contract/online_card.dart';
+import '../../state/actions/online_copy_link.dart' show copyableLinkProvider;
 import '../../state/actions/online_track_resolve.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/online_list_key.dart' show OnlineListKey;
@@ -78,6 +79,8 @@ DetailHint onlineCardHint(OnlineCard card) =>
 /// - An album, playlist or artist whose plugin declares its script: tap =
 ///   its page, the menu = its card menu. The tapped card's name and owner go
 ///   with the push so a page that cannot load can say which one it was.
+/// - Such a card with no page, but a link that may be copied: no tap, the menu
+///   without what needs the page.
 /// - Any other card: no tap and no menu.
 class OnlineCardActions extends ConsumerWidget {
   const OnlineCardActions({
@@ -115,21 +118,26 @@ class OnlineCardActions extends ConsumerWidget {
       open = ({required viaKeyboard}) =>
           openSongMenuOf(context, card, listKey, viaKeyboard: viaKeyboard);
     } else {
-      final page = onlineCardPage(
-        card,
-        installId,
-        ref.watch(onlineCapabilitiesProvider(installId)),
-      );
+      final capabilities = ref.watch(onlineCapabilitiesProvider(installId));
+      final page = onlineCardPage(card, installId, capabilities);
       onTap = page == null
           ? null
           : () => context.push<void>(page, extra: onlineCardHint(card));
-      open = page == null
+      final url = card.webUrl;
+      // Watched only for a card without a page: the link is all it can offer.
+      final linkOnly =
+          capabilities != null &&
+          page == null &&
+          url != null &&
+          (ref.watch(copyableLinkProvider((installId, url))).value ?? false);
+      open = page == null && !linkOnly
           ? null
           : ({required viaKeyboard}) => unawaited(
               openOnlineCardMenu(
                 context,
                 card: card,
                 installId: installId,
+                hasPage: page != null,
                 viaKeyboard: viaKeyboard,
               ),
             );

@@ -215,8 +215,12 @@ void main() {
     await host.settle(tester);
     expect(host.calls, ['note:a', 'note:ab']);
     expect(find.text('Done'), findsOneWidget);
+    final route = ModalRoute.of(tester.element(find.text('Done')))!;
     second.complete();
     await host.settle(tester);
+    expect(route.isActive, isFalse);
+    // The pop can start on the last frame of settle while the field scrolls.
+    await tester.pumpAndSettle();
     expect(find.text('Done'), findsNothing);
   });
 

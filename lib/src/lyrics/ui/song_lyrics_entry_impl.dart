@@ -80,9 +80,14 @@ class LyricsSongEntry implements SongLyricsEntry {
         }
       }
     }
-    // The playing song may show online lyrics found automatically.
-    final playing = container.read(playingLyricsProvider);
-    final online = playing.trackId == id ? onlineShownOf(playing.lyrics) : null;
+    // The playing song may show online lyrics found automatically. Only asked
+    // while some lyrics view holds them: starting the provider reads the file.
+    final playing = container.read(playingLyricsProvider.exists)
+        ? container.read(playingLyricsProvider)
+        : null;
+    final online = playing?.trackId == id
+        ? onlineShownOf(playing!.lyrics)
+        : null;
     if (online != null) {
       return onlineSourceLabel(
         l10n,

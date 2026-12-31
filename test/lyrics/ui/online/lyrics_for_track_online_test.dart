@@ -594,6 +594,39 @@ void main() {
             expect(m.choices.calls, isEmpty);
           },
         );
+
+        testWidgets('the picker opened again while the last one slides out '
+            'still closes', (tester) async {
+          await openModal(
+            tester,
+            const LyricsNone(),
+            overrides: [
+              ...onlineUiOverrides(sources: _sources),
+              ...pickerOverrides(),
+            ],
+            size: size,
+          );
+          final back = find.byWidgetPredicate(
+            (w) =>
+                w is KIconButton && w.tooltip == 'Back to Lyrics for this song',
+          );
+          await tester.tap(find.text('Find lyrics online…'));
+          await tester.pumpAndSettle(const Duration(milliseconds: 100));
+          await tester.tap(back);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 20));
+          expect(find.text('Choose lyrics'), findsOneWidget);
+          // Called directly: the leaving picker may still cover the row.
+          tester
+              .widget<LyricsForTrackBody>(find.byType(LyricsForTrackBody))
+              .onFindOnline!();
+          await tester.pumpAndSettle(const Duration(milliseconds: 100));
+          expect(tester.takeException(), isNull);
+          expect(find.text('Choose lyrics'), findsOneWidget);
+          await tester.tap(back);
+          await tester.pumpAndSettle(const Duration(milliseconds: 100));
+          expect(find.text('Choose lyrics'), findsNothing);
+        });
       });
 
       testWidgets('auto search off: "Turn on auto search" switches it on', (

@@ -100,6 +100,27 @@ void main() {
     expect(reader.stats, isEmpty);
   });
 
+  test('lyrics not open: the menu does not start the playing lyrics', () async {
+    var started = 0;
+    final host = ProviderContainer(
+      overrides: [
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        lyricsLoaderProvider.overrideWithValue(loader),
+        playingLyricsProvider.overrideWith((ref) {
+          started++;
+          return const PlayingLyrics(
+            entryId: 1,
+            trackId: TrackId(1),
+            lyrics: LyricsNone(),
+          );
+        }),
+      ],
+    );
+    addTearDown(host.dispose);
+    expect(await entry.label(db, host, track, l10n), isNull);
+    expect(started, 0);
+  });
+
   testWidgets('open shows the modal of that song and stays on it', (
     tester,
   ) async {

@@ -49,20 +49,24 @@ class PlayingSourceRow extends ConsumerWidget {
     required this.trackId,
     required this.info,
     required this.close,
+    this.pickerContext,
     this.below,
   });
 
   final TrackId trackId;
   final PlayingSourceInfo info;
   final bool Function() close;
+  final BuildContext? Function()? pickerContext;
 
   /// [SelectionRow.below].
   final Widget? below;
 
   /// Starts the one-off fetch. The run belongs to the app, not to this row.
   void _fetch(BuildContext context, WidgetRef ref) {
+    final picker = pickerContext;
     final fetch = ref.read(playingSourceFetchProvider);
     final notices = LyricsNotices.of(context);
+    final l10n = AppLocalizations.of(context);
     final name = info.name;
     unawaited(
       fetch
@@ -70,7 +74,19 @@ class PlayingSourceRow extends ConsumerWidget {
           .then((result) {
             if (result == PlayingFetchResult.used ||
                 result == PlayingFetchResult.cached) {
-              notices.fetched(name);
+              // Over the modal while it is open, else on the page.
+              final target = picker?.call();
+              final host =
+                  target != null &&
+                      target.mounted &&
+                      ModalRoute.of(target)?.isCurrent == true
+                  ? target
+                  : context;
+              if (host.mounted && ModalRoute.of(host)?.isCurrent == true) {
+                KSheetToastHost.show(host, l10n.lyricsToastFetched(name));
+              } else {
+                notices.fetched(name);
+              }
             }
           })
           .catchError((Object error, StackTrace stack) {

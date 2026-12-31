@@ -68,7 +68,6 @@ void main() {
     Brightness brightness = Brightness.light,
     bool animations = true,
     bool form = false,
-    bool expand = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -116,12 +115,11 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    if (expand) await expandCoverSheet(tester);
   }
 
   for (final size in const [Size(390, 844), Size(1300, 800)]) {
     testWidgets('modal title style at $size', (tester) async {
-      await open(tester, size: size, expand: false);
+      await open(tester, size: size);
       final title = find.text('Ảnh bìa');
       final style = tester.widget<Text>(title).style!;
       expect(
@@ -138,7 +136,7 @@ void main() {
     }
 
     testWidgets('with nothing changed it closes at once', (tester) async {
-      await open(tester, expand: false);
+      await open(tester);
       await flickDown(tester);
       expect(find.byType(CoverDialog), findsNothing);
     });
@@ -146,7 +144,7 @@ void main() {
     testWidgets('with a changed choice it asks; Bỏ writes nothing', (
       tester,
     ) async {
-      await open(tester, size: const Size(360, 1400), expand: false);
+      await open(tester, size: const Size(360, 1400));
       await tester.tap(find.text('Alpha'));
       await tester.pumpAndSettle();
       await flickDown(tester);
@@ -172,10 +170,10 @@ void main() {
   testModalSizes(
     'cover',
     desktop: const Size(620, 592),
-    portraitHeight: 480,
+    portraitHeight: 552,
     landscapeHeight: 360,
     open: (tester, size) async {
-      await open(tester, size: size, expand: false);
+      await open(tester, size: size);
     },
   );
 
@@ -197,21 +195,17 @@ void main() {
         tester,
         size: const Size(360, 1400),
         opts: options(suggestions: const []),
-        expand: false,
       );
-      expect(sheet(tester).height, lessThan(1400 * 0.6 - 100));
+      expect(sheet(tester).height, lessThan(1400 * 0.75 - 100));
       expect(sheet(tester).bottom, 1400);
     });
 
-    testWidgets('long content: opens at 60 %, pulls up, reaches the last row', (
+    testWidgets('long content: opens at 75 %, reaches the last row', (
       tester,
     ) async {
       final many = [for (var i = 0; i < 40; i++) suggestion('Album $i')];
-      await open(tester, opts: options(suggestions: many), expand: false);
-      expect(sheet(tester).height, 480);
-      expect(button('Lưu').hitTestable(), findsOneWidget);
-      await expandCoverSheet(tester);
-      expect(sheet(tester).height, 768);
+      await open(tester, opts: options(suggestions: many));
+      expect(sheet(tester).height, 600);
       expect(button('Lưu').hitTestable(), findsOneWidget);
       final list = find
           .descendant(
@@ -237,7 +231,7 @@ void main() {
       final image = pickedFile(dir, 'small.jpg');
       cover.sizes[image.file.path] = (w: 100, h: 100);
       picker.next = image;
-      await open(tester, size: const Size(360, 1400), expand: false);
+      await open(tester, size: const Size(360, 1400));
       final opened = sheet(tester).height;
       await tester.tap(find.byTooltip('Chọn ảnh từ máy…'));
       await pumpUntil(
@@ -345,6 +339,17 @@ void main() {
       await open(tester);
       await pickImage(tester, name: 'IMG_2041.png');
       expect(selected(tester, 'IMG_2041.png'), isTrue);
+      await tester.scrollUntilVisible(
+        row('Alpha'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(CoverDialog),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(row('Alpha'));
       await tester.pumpAndSettle();
       expect(row('IMG_2041.png'), findsOneWidget);

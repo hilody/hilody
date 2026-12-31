@@ -35,8 +35,10 @@ Future<PickedLyrics?> showLyricsPicker(
   bool followsPlaying = false,
   bool stacked = false,
   ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
+  GlobalKey? toastTarget,
 }) {
   Widget content(BuildContext _) => LyricsPickerHost(
+    key: toastTarget,
     trackId: trackId,
     onNavigate: onNavigate,
     use: use,
@@ -51,7 +53,10 @@ Future<PickedLyrics?> showLyricsPicker(
     fixedHeight: true,
     stacked: stacked,
     onRoutePushed: onRoutePushed,
-    builder: content,
+    builder: toastTarget == null
+        ? content
+        : (context) =>
+              KSheetToastHost(overBottom: true, child: content(context)),
   );
 }
 

@@ -13,7 +13,10 @@ class LyricsNotices {
 
   /// The notices of the screen [context] stands in.
   factory LyricsNotices.of(BuildContext context) => LyricsNotices._(
-    ScaffoldMessenger.maybeOf(context),
+    // The app's messenger, never one a modal hosts for its own toasts.
+    ScaffoldMessenger.maybeOf(
+      Navigator.maybeOf(context, rootNavigator: true)?.context ?? context,
+    ),
     AppLocalizations.of(context),
   );
 

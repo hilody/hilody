@@ -6,7 +6,6 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
-import '../../../../media/domain/track_id.dart';
 import '../../../domain/translation/translation_status.dart';
 import '../../../state/lyrics_choice_commands.dart' show lyricsClockProvider;
 import '../../../state/reading/ai_reading_providers.dart';
@@ -31,6 +30,7 @@ void retranslateInBackground(
   final l10n = AppLocalizations.of(context);
   _runAgain(
     context,
+    control,
     view: trackTranslationProvider(id),
     run: (container) =>
         container.read(translationCommandsProvider).retranslate(id),
@@ -53,10 +53,16 @@ void retranslateInBackground(
 }
 
 /// "Phiên âm lại" with the AI plugin [plugin].
-void rerunReadingInBackground(BuildContext context, TrackId id, String plugin) {
+void rerunReadingInBackground(
+  BuildContext context,
+  TranslateModalControl control,
+  String plugin,
+) {
+  final id = control.trackId;
   final l10n = AppLocalizations.of(context);
   _runAgain(
     context,
+    control,
     view: trackAiReadingProvider(id),
     run: (container) => container.read(readingCommandsProvider).rerun(id),
     done: (_, _) => l10n.lyricsReadingDone(plugin),
@@ -68,13 +74,15 @@ void rerunReadingInBackground(BuildContext context, TrackId id, String plugin) {
 /// bar says when it is. The listener also keeps [view] watched until then, so
 /// the run is not dropped if the modal goes away.
 void _runAgain(
-  BuildContext context, {
+  BuildContext context,
+  TranslateModalControl control, {
   required ProviderListenable<TranslationView> view,
   required void Function(ProviderContainer container) run,
   required String Function(ProviderContainer, TranslationView) done,
 }) {
   final container = ProviderScope.containerOf(context, listen: false);
-  final messenger = ScaffoldMessenger.of(context);
+  // The app's messenger, for when the modal is gone by then.
+  final messenger = ScaffoldMessenger.of(control.navigator.context);
   // A plugin or language picked mid-run shows an older saved row: only one
   // written since the tap means the run made something.
   final asked = container.read(lyricsClockProvider)();
@@ -95,9 +103,11 @@ void _runAgain(
     if (!started) return;
     end();
     // "Huỷ" brings the old row back: nothing was made.
-    if (status is StatusReady &&
-        (next.madeAt ?? 0) >= asked &&
-        messenger.mounted) {
+    if (status is! StatusReady || (next.madeAt ?? 0) < asked) return;
+    final host = control.toastContext;
+    if (host != null && host.mounted && !control.isClosing) {
+      KSheetToastHost.show(host, done(container, next));
+    } else if (messenger.mounted) {
       showAppSnackBarOn(messenger, done(container, next));
     }
   });

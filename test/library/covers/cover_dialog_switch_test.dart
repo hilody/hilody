@@ -88,7 +88,6 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await expandCoverSheet(tester);
   }
 
   final scroller = find
@@ -99,6 +98,12 @@ void main() {
       .first;
 
   Finder row(String title) => find.widgetWithText(SelectionRow, title);
+
+  Future<void> reveal(WidgetTester tester, String title) async {
+    await tester.scrollUntilVisible(row(title), 100, scrollable: scroller);
+    await tester.pumpAndSettle();
+    expect(row(title).hitTestable(), findsOneWidget);
+  }
 
   /// The media card inside a row: its box is the visible tint.
   Finder card(String title) =>
@@ -164,17 +169,12 @@ void main() {
     await open(tester, size: const Size(360, 800));
     await pickImage(tester);
     final rows = ['Tự động', 'IMG.jpg', 'Alpha'];
+    await reveal(tester, 'Alpha');
     var switches = 0;
     for (final to in ['Tự động', 'IMG.jpg', 'Alpha', 'IMG.jpg', 'Tự động']) {
-      // The picked row is named after the file; scroll so all are built.
-      await tester.drag(scroller, const Offset(0, 100));
-      await tester.pump();
-      if (row(to).evaluate().isEmpty) continue;
+      await reveal(tester, to);
       switches++;
-      await expectCleanSwitch(tester, to, [
-        for (final r in rows)
-          if (row(r).evaluate().isNotEmpty) r,
-      ]);
+      await expectCleanSwitch(tester, to, rows);
     }
     expect(switches, 5, reason: 'every switch was sampled');
   });
@@ -222,12 +222,14 @@ void main() {
   ) async {
     await open(tester, size: const Size(360, 800));
     expect(frameImage(tester).raw, isNull, reason: 'nothing painted yet');
+    await reveal(tester, 'Alpha');
     await tester.tap(row('Alpha'));
     // First picture: wait until it has decoded and finished its one fade-in.
     await untilPainted(tester);
     expect(frameImage(tester).raw?.image, isNotNull, reason: 'Alpha painted');
     expect(frameImage(tester).opacity, 1);
 
+    await reveal(tester, 'Beta');
     await tester.tap(row('Beta'));
     for (var t = 0; t < 20; t++) {
       final f = frameImage(tester);
@@ -244,16 +246,20 @@ void main() {
     await open(tester, size: const Size(360, 800));
     // Warm the image cache with Alpha, then drop back to the automatic cover.
     expect(frameImage(tester).raw, isNull, reason: 'nothing painted yet');
+    await reveal(tester, 'Alpha');
     await tester.tap(row('Alpha'));
     await untilPainted(tester);
+    await reveal(tester, 'Tự động');
     await tester.tap(row('Tự động'));
     await tester.pumpAndSettle();
     // Alpha again: now it loads synchronously from the cache.
+    await reveal(tester, 'Alpha');
     await tester.tap(row('Alpha'));
     await tester.pump();
     expect(frameImage(tester).raw?.image, isNotNull, reason: 'cached: sync');
     expect(frameImage(tester).opacity, 1);
 
+    await reveal(tester, 'Beta');
     await tester.tap(row('Beta'));
     for (var t = 0; t < 20; t++) {
       final f = frameImage(tester);
@@ -296,8 +302,7 @@ void main() {
         .resolve(TextDirection.ltr);
     expect(alignment().x, isNot(0), reason: 'the picked image was panned');
 
-    await tester.ensureVisible(row('Alpha'));
-    await tester.pumpAndSettle();
+    await reveal(tester, 'Alpha');
     await tester.tap(row('Alpha'));
     await tester.pumpAndSettle();
     expect(alignment(), Alignment.center);

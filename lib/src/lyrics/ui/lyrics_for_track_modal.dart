@@ -32,7 +32,6 @@ Future<bool> showLyricsForTrack(
 }) => showKSheet<bool>(
   context,
   maxWidth: KLayout.dialog,
-  // Only the sheet has an 85% cap. The desktop card fits its content.
   desktopMaxHeight: double.infinity,
   useRootNavigator: true,
   stacked: stacked,
@@ -64,6 +63,9 @@ class _LyricsForTrackModal extends ConsumerStatefulWidget {
 
 class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
     with KModalCloseOnce<_LyricsForTrackModal> {
+  /// Of the picker opened last. One key per opening: a picker still sliding
+  /// out keeps its own when the next one opens.
+  GlobalKey? _pickerTarget;
   bool _openingPicker = false;
   bool _trackChanged = false;
   ModalRoute<dynamic>? _pickerRoute;
@@ -109,6 +111,7 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
         widget.trackId,
         followsPlaying: widget.followsPlaying,
         stacked: true,
+        toastTarget: _pickerTarget = GlobalKey(),
         onRoutePushed: (pushed) {
           pushedPicker = pushed;
           _pickerRoute = pushed;
@@ -140,13 +143,17 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
   Widget build(BuildContext context) => Semantics(
     scopesRoute: true,
     explicitChildNodes: true,
-    child: LyricsForTrackBody(
-      trackId: widget.trackId,
-      close: requestModalClose,
-      onFindOnline: () => unawaited(_openPicker()),
-      onOpenSettings: widget.stacked || widget.beforeNavigate != null
-          ? _closeForNavigation
-          : null,
+    child: KSheetToastHost(
+      overBottom: true,
+      child: LyricsForTrackBody(
+        trackId: widget.trackId,
+        close: requestModalClose,
+        pickerContext: () => _pickerTarget?.currentContext,
+        onFindOnline: () => unawaited(_openPicker()),
+        onOpenSettings: widget.stacked || widget.beforeNavigate != null
+            ? _closeForNavigation
+            : null,
+      ),
     ),
   );
 }

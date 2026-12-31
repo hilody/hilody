@@ -8,6 +8,7 @@ import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_source_button.dart';
@@ -399,6 +400,15 @@ void main() {
             matching: find.byType(LyricsSourceButton),
           ),
         );
+        await tester.pumpAndSettle();
+        await expectPinnedThenReleased(tester);
+      });
+
+      testWidgets('the lyrics pane opens it with the header pinned', (
+        tester,
+      ) async {
+        await openLyricsHost(tester);
+        tester.widget<LyricsBody>(find.byType(LyricsBody)).onOpenChoice!();
         await tester.pumpAndSettle();
         await expectPinnedThenReleased(tester);
       });

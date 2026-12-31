@@ -4,7 +4,6 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:hilody_ui/src/widgets/k_sheet_grip.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/finders.dart';
@@ -545,7 +544,7 @@ void main() {
       expect(
         tester.getRect(_button).top -
             tester.getRect(find.byType(BottomSheet)).top,
-        before.top - 320,
+        before.top - 200,
       );
       expect(_button.hitTestable(), findsOneWidget);
     });
@@ -844,7 +843,7 @@ void main() {
       final after = tester.getRect(sheet).height;
 
       expect(after, greaterThan(before));
-      expect(after, _phone.height * .6);
+      expect(after, 508);
       await tester.tap(find.text('Add 2'));
       await tester.pumpAndSettle();
       expect(await run.result, {'Jazz', 'Chill'});
@@ -890,7 +889,7 @@ void main() {
       expect(find.text('Add 1').hitTestable(), findsOneWidget);
     });
 
-    testWidgets('mobile: both stops keep actions and last row reachable', (
+    testWidgets('mobile: a long list keeps actions and last row reachable', (
       tester,
     ) async {
       await _show(
@@ -899,18 +898,9 @@ void main() {
         filter: _filter(),
         initial: {'Item 0'},
       );
-      for (final height in [480.0, 768.0]) {
-        expect(tester.getRect(sheet).height, height);
-        expect(find.text('Cancel').hitTestable(), findsOneWidget);
-        expect(find.text('Add 1').hitTestable(), findsOneWidget);
-        if (height == 480) {
-          await tester.dragFrom(
-            tester.getCenter(find.byType(KSheetGrip)),
-            const Offset(0, -360),
-          );
-          await tester.pumpAndSettle();
-        }
-      }
+      expect(tester.getRect(sheet).height, 600);
+      expect(find.text('Cancel').hitTestable(), findsOneWidget);
+      expect(find.text('Add 1').hitTestable(), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Item 49'),
         450,
@@ -923,7 +913,7 @@ void main() {
       expect(find.text('Item 49').hitTestable(), findsOneWidget);
       await tester.enterText(find.byType(KFilterField), 'Item 49');
       await tester.pumpAndSettle();
-      expect(tester.getRect(sheet).height, 768);
+      expect(tester.getRect(sheet).height, 600);
       expect(tester.getRect(_confirmButton).bottom, greaterThan(776));
     });
 

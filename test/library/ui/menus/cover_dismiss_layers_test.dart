@@ -243,7 +243,22 @@ void main() {
                 }),
               ),
             ),
-            groups: const [],
+            groups: const [
+              [
+                MenuItemSpec(
+                  MenuItemId.copy,
+                  icon: KIcons.copy,
+                  title: 'Copy',
+                  action: MenuAction.copy('HeaderTitle'),
+                ),
+                MenuItemSpec(
+                  MenuItemId.goTo,
+                  icon: KIcons.settings,
+                  title: 'Settings',
+                  action: MenuAction.go('/settings'),
+                ),
+              ],
+            ],
           ),
         ),
       );
@@ -253,7 +268,8 @@ void main() {
       expect(calls, 1);
       expect(find.text('HeaderTitle'), findsOneWidget);
       expect(routes.live.length, base + 1);
-      expect(find.byType(SnackBar), findsOneWidget);
+      // Over the menu, where it can be read and touched.
+      expect(find.byType(SnackBar).hitTestable(), findsOneWidget);
       await tester.tap(byIconButton('Over'));
       await pumpMenu(tester);
       expect(calls, 2, reason: 'the in-progress guard was reset');

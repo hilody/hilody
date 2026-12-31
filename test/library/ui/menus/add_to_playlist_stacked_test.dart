@@ -19,7 +19,6 @@ import 'package:hilody/src/library/ui/saved_queues/saved_queue_menu.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:hilody_ui/src/widgets/k_sheet_grip.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -68,24 +67,18 @@ List<ModalBarrier> _dimBarriers(WidgetTester tester) => tester
 void main() {
   setUpAll(() => initializeDateFormatting('en'));
 
-  testWidgets(
-    'M3 song menu opens at 60 %, grows to its content, caps after rotation',
-    (tester) async {
-      await _pump(tester, width: 360, height: 640);
-      await tester.tap(_firstMore());
-      await pumpMenu(tester);
-      final sheet = find.byType(BottomSheet);
-      // Its content needs 392: opens at 60 %, a pull shows all of it.
-      expect(tester.getSize(sheet).height, 384);
-      await tester.fling(find.byType(KSheetGrip), const Offset(0, -60), 1500);
-      await tester.pumpAndSettle();
-      expect(tester.getSize(sheet).height, 392);
-      tester.view.physicalSize = const Size(873, 393);
-      await tester.pumpAndSettle();
-      expect(tester.getSize(sheet).height, 361);
-      expect(find.text('Playlist').hitTestable(), findsOneWidget);
-    },
-  );
+  testWidgets('M3 song menu opens whole, caps after rotation', (tester) async {
+    await _pump(tester, width: 360, height: 640);
+    await tester.tap(_firstMore());
+    await pumpMenu(tester);
+    final sheet = find.byType(BottomSheet);
+    // Its content needs 392, under 75 % of 640: shown whole.
+    expect(tester.getSize(sheet).height, 392);
+    tester.view.physicalSize = const Size(873, 393);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet).height, 361);
+    expect(find.text('Playlist').hitTestable(), findsOneWidget);
+  });
 
   testWidgets(
     '1c mobile: Playlist action bar opens stacked over menu, New playlist stacks over picker, Back returns to menu, Add closes all',
@@ -115,7 +108,7 @@ void main() {
       // "New playlist…" stays a centred input dialog over the picker:
       // picker recedes Mochy-style (0.9) with a single dim barrier across the stack.
       // Few playlists: the sheet is as tall as its content.
-      expect(tester.getSize(sheets.at(1)).height, lessThan(844 * .6));
+      expect(tester.getSize(sheets.at(1)).height, lessThan(844 * .75));
       final pickerWidthBefore = tester.getRect(sheets.at(1)).width;
       await tester.tap(find.text('New playlist…'));
       await tester.pumpAndSettle();

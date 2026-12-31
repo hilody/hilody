@@ -91,16 +91,6 @@ Future<AddToPlaylistPickerContent> _content(
   return content;
 }
 
-/// Expand before inspecting rows below the initial 60% viewport.
-Future<void> _expand(WidgetTester tester) async {
-  await tester.drag(find.text('Add to playlist'), const Offset(0, -260));
-  await tester.pumpAndSettle();
-  expect(
-    tester.getRect(find.byType(BottomSheet)).height,
-    greaterThan(phone.height * .6),
-  );
-}
-
 void main() {
   testWidgets(
     'order: new in the header, Favorites, divider, playlists newest first; '
@@ -111,7 +101,6 @@ void main() {
       final opened = _Opened();
       await pumpOpener(tester, onOpen: _open(c, opened));
       await openIt(tester);
-      await _expand(tester);
 
       final order = [
         'New playlist…',
@@ -189,7 +178,6 @@ void main() {
     final c = await _content(tester, s);
     await pumpOpener(tester, onOpen: _open(c, _Opened()));
     await openIt(tester);
-    await _expand(tester);
     expect(find.text('1 song · has 1 / 3'), findsNWidgets(3));
 
     final one = await _content(tester, s, tracks: [s.tracks.first]);
@@ -218,7 +206,6 @@ void main() {
     expect(c.filterHint, c.l10n.playlistFilterHint);
     await pumpOpener(tester, onOpen: _open(c, _Opened()));
     await openIt(tester);
-    await _expand(tester);
     expect(find.byType(KFilterField), findsOneWidget);
 
     await tester.tap(find.text('List 10'));
@@ -446,7 +433,6 @@ void main() {
     final c = await _content(tester, s);
     await pumpOpener(tester, onOpen: _open(c, _Opened()));
     await openIt(tester);
-    await _expand(tester);
     await tester.tap(find.text('List 1'));
     await tester.pump();
 
@@ -479,7 +465,6 @@ void main() {
     final c = await _content(tester, s);
     await pumpOpener(tester, onOpen: _open(c, _Opened()));
     await openIt(tester);
-    await _expand(tester);
     await tester.tap(find.text('List 1'));
     await tester.pump();
 

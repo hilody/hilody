@@ -39,6 +39,8 @@ void main() {
       ],
     );
     addTearDown(c.dispose);
+    // Lyrics are on screen, as when the player shows the playing song.
+    if (playing != null) c.listen(playingLyricsProvider, (_, _) {});
     return c;
   }
 

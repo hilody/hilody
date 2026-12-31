@@ -177,11 +177,17 @@ class MenuActionRunner {
 
   /// Runs an action that opens over the open menu. True when it finished its
   /// job (the caller closes the menu); a failure is logged, toasted and false.
-  Future<bool> runOver(RunOverAction action) async {
+  /// A failure toast is drawn over [menu] when given.
+  Future<bool> runOver(RunOverAction action, {BuildContext? menu}) async {
     try {
       return await action.run(_context);
     } on Object catch (e, s) {
-      _fail('running a menu action', _l10n.libraryActionFailed, e, s);
+      _log.warning('running a menu action failed', e, s);
+      if (menu != null && menu.mounted) {
+        KSheetToastHost.show(menu, _l10n.libraryActionFailed);
+      } else if (_context.mounted) {
+        showAppSnackBar(_context, _l10n.libraryActionFailed);
+      }
       return false;
     }
   }

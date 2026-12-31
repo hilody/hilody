@@ -59,16 +59,8 @@ class _DiscardEntry {
   bool asking = false;
 }
 
-class _KSheetDragState extends State<KSheetDrag>
-    with SingleTickerProviderStateMixin {
-  late final _extent = KSheetExtentController(this);
-  bool _startedAboveLow = false;
-
-  @override
-  void dispose() {
-    _extent.dispose();
-    super.dispose();
-  }
+class _KSheetDragState extends State<KSheetDrag> {
+  final _extent = KSheetExtentController();
 
   // One instance for the whole life: a new one on each build would make every
   // list inside replace its scroll position.
@@ -118,27 +110,22 @@ class _KSheetDragState extends State<KSheetDrag>
   bool get _listHoldsSheet =>
       _dragging &&
       _list != null &&
-      ((_sheet?.animationController?.value ?? 1) < 1 || _extent.between);
+      (_sheet?.animationController?.value ?? 1) < 1;
 
   /// Moves the sheet by a finger delta (down is positive) and returns the part
-  /// it used. Restore any route displacement before growing the sheet.
+  /// it used. Upwards it only restores a displaced sheet.
   double _drag(double down, {BuildContext? list}) {
     if (down == 0 || !_canDrag) return 0;
     final sheet = _sheet!;
     final controller = sheet.animationController!;
     if (_dragging && !identical(list, _list)) return 0;
-    final aboveLow = _extent.aboveLow;
-    final restore = down < 0
+    var shift = down < 0
         ? math.max(down, -(1 - controller.value) * _height)
-        : 0.0;
-    final resized = _extent.drag(down - restore);
-    var shift = down < 0 ? restore : down - resized;
+        : down;
     // What rounding leaves over is not a pull on the sheet.
     if (shift.abs() < precisionErrorTolerance) shift = 0;
-    final used = shift + resized;
-    if (used == 0) return 0;
+    if (shift == 0) return 0;
     if (!_dragging) {
-      _startedAboveLow = aboveLow;
       _dragging = true;
       _list = list;
       _settle++;
@@ -147,27 +134,17 @@ class _KSheetDragState extends State<KSheetDrag>
       // Unbinds the sheet from its entry curve: it follows the finger 1:1.
       sheet.onDragStart?.call(DragStartDetails());
     }
-    // A single downward delta may reach low and move the route. Its
-    // translation will be painted with the new height, before the next tick.
-    if (restore != 0) controller.value -= restore / _height;
-    _height -= resized;
-    if (shift > 0) controller.value -= shift / _height;
-    return used;
+    controller.value -= shift / _height;
+    return shift;
   }
 
   /// Ends the drag once; [velocity] is in dp/s, down is positive.
   void _release(double velocity) {
     if (!_dragging) return;
     _dragging = false;
-    if (!_canDrag) return _settleHere();
+    if (!_canDrag) return _springBack(0);
     final sheet = _sheet!;
     final shift = (1 - sheet.animationController!.value) * _height;
-    _extent.release(
-      context,
-      shift > 0 ? 0 : velocity,
-      KSheetDrag.flingVelocity,
-    );
-    if (_startedAboveLow) return _springBack(velocity);
     final close =
         (shift > _height / 2 && velocity > -KSheetDrag.flingVelocity) ||
         (shift >= KSheetDrag.flingMinDistance &&
@@ -199,12 +176,6 @@ class _KSheetDragState extends State<KSheetDrag>
         !KBusyModalScope.isBusyNow(context)) {
       Navigator.of(context).pop();
     }
-  }
-
-  /// Nothing may be dragged any more: to the nearest stop, never closing.
-  void _settleHere() {
-    _extent.release(context, 0, KSheetDrag.flingVelocity);
-    _springBack(0);
   }
 
   void _springBack(double velocity) {
@@ -248,18 +219,6 @@ class _KSheetDragState extends State<KSheetDrag>
     return false;
   }
 
-  bool _onMetrics(ScrollMetricsNotification notification) {
-    final metrics = notification.metrics;
-    if (metrics.axis == Axis.vertical &&
-        !_SheetScrollPhysics._isNested(
-          // Reported from below the list's own Scrollable.
-          Scrollable.of(notification.context).context,
-        )) {
-      _extent.scrollable(metrics.maxScrollExtent - metrics.minScrollExtent);
-    }
-    return false;
-  }
-
   void _pointerDown(PointerEvent _) {
     if (_pointers++ == 0) {
       _scrolledFirst = false;
@@ -273,7 +232,7 @@ class _KSheetDragState extends State<KSheetDrag>
     if (event is PointerCancelEvent && _dragging) {
       // The system took the finger away: that is no decision to close.
       _dragging = false;
-      _settleHere();
+      _springBack(0);
     }
     // A list replaced under the finger (loading finished) never reports its
     // end. Runs after the recognizers, which bring the real velocity.
@@ -292,7 +251,7 @@ class _KSheetDragState extends State<KSheetDrag>
       _dragging = false;
       // Moving the route animation rebuilds the barrier: not during build.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_dragging) _settleHere();
+        if (mounted && !_dragging) _springBack(0);
       });
     }
   }
@@ -304,49 +263,46 @@ class _KSheetDragState extends State<KSheetDrag>
     onPointerDown: _pointerDown,
     onPointerUp: _pointerGone,
     onPointerCancel: _pointerGone,
-    child: NotificationListener<ScrollMetricsNotification>(
-      onNotification: _onMetrics,
-      child: NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
-        child: _SheetHeight(
-          onHeight: (height) => _height = height,
-          child: KSheetDiscardScope(
-            register: ({required needed, required ask}) {
-              final entry = _DiscardEntry(needed: needed, ask: ask);
-              _discard = entry;
-              return () {
-                if (identical(_discard, entry)) _discard = null;
-              };
-            },
-            child: RawGestureDetector(
-              behavior: HitTestBehavior.translucent,
-              excludeFromSemantics: true,
-              gestures: {
-                if (widget.enabled)
-                  VerticalDragGestureRecognizer:
-                      GestureRecognizerFactoryWithHandlers<
-                        VerticalDragGestureRecognizer
-                      >(
-                        () => VerticalDragGestureRecognizer(debugOwner: this),
-                        (recognizer) => recognizer
-                          ..onlyAcceptDragOnThreshold = true
-                          ..onUpdate = (details) {
-                            _drag(details.primaryDelta ?? 0);
+    child: NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: _SheetHeight(
+        onHeight: (height) => _height = height,
+        child: KSheetDiscardScope(
+          register: ({required needed, required ask}) {
+            final entry = _DiscardEntry(needed: needed, ask: ask);
+            _discard = entry;
+            return () {
+              if (identical(_discard, entry)) _discard = null;
+            };
+          },
+          child: RawGestureDetector(
+            behavior: HitTestBehavior.translucent,
+            excludeFromSemantics: true,
+            gestures: {
+              if (widget.enabled)
+                VerticalDragGestureRecognizer:
+                    GestureRecognizerFactoryWithHandlers<
+                      VerticalDragGestureRecognizer
+                    >(
+                      () => VerticalDragGestureRecognizer(debugOwner: this),
+                      (recognizer) => recognizer
+                        ..onlyAcceptDragOnThreshold = true
+                        ..onUpdate = (details) {
+                          _drag(details.primaryDelta ?? 0);
+                        }
+                        ..onEnd = (details) {
+                          if (_list == null) {
+                            _release(details.primaryVelocity ?? 0);
                           }
-                          ..onEnd = (details) {
-                            if (_list == null) {
-                              _release(details.primaryVelocity ?? 0);
-                            }
-                          },
-                      ),
-              },
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context)
-                    .copyWith(overscroll: false, physics: _physics),
-                child: KSheetExtentScope(
-                  controller: _extent,
-                  child: widget.child,
-                ),
+                        },
+                    ),
+            },
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context)
+                  .copyWith(overscroll: false, physics: _physics),
+              child: KSheetExtentScope(
+                controller: _extent,
+                child: widget.child,
               ),
             ),
           ),
@@ -386,8 +342,7 @@ class _SheetScrollPhysics extends ScrollPhysics {
       position.axis == Axis.vertical &&
       !_isNested(position.context.storageContext);
 
-  /// A list keeps its finger while everything fits: growing the sheet to its
-  /// natural edge would otherwise cancel the drag that does it.
+  /// A list whose rows all fit still takes the finger, to pull the sheet.
   @override
   bool shouldAcceptUserOffset(ScrollMetrics position) =>
       sheet.widget.enabled && position is ScrollPosition && _drags(position) ||

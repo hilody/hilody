@@ -11,7 +11,7 @@ Future<void> pumpMenu(WidgetTester tester) => settleIo(
   andSettle: true,
 );
 
-/// Taps a menu row, scrolling to it first: a long menu opens at 60 % of the
+/// Taps a menu row, scrolling to it first: a long menu opens at 75 % of the
 /// window.
 Future<void> tapMenuRow(WidgetTester tester, Finder row) async {
   await tester.ensureVisible(row);

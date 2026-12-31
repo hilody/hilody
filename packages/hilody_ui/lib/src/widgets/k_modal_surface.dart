@@ -284,7 +284,7 @@ Future<T?> kShowDialogCard<T>(
 /// horizontally at [KLayout.sheet] and centred on wider screens.
 ///
 /// Only a fixed sheet fills [maxHeightFraction]. Other sheets fit their
-/// content or open at a stop chosen by [KSheetExtent].
+/// content up to the limit of [KSheetExtent].
 /// [bottomGap] clears system insets and, if [keyboardAware], the keyboard.
 Future<T?> kShowBottomSheet<T>(
   BuildContext context, {
@@ -409,7 +409,6 @@ Widget kBuildBottomSheetContent(
               ceiling: stackedCap,
               keepHeight: keepHeight,
               keyboard: keyboard,
-              draggable: draggable,
               child: content,
             ),
     ),

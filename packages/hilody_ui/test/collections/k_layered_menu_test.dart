@@ -144,13 +144,13 @@ void main() {
     }
   }
 
-  testWidgets('mobile is a bottom sheet at the 60 % stop', (tester) async {
+  testWidgets('mobile is a bottom sheet at 75 % of the window', (tester) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(host(_opener(_page(filler: 40))));
     await _open(tester);
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
-    expect(tester.getSize(find.byType(BottomSheet)).height, 480);
+    expect(tester.getSize(find.byType(BottomSheet)).height, 600);
     expect(
       find.text('Play next'),
       findsOneWidget,
@@ -158,14 +158,14 @@ void main() {
     );
   });
 
-  testWidgets('mobile sheet fills 60 % and rests on the window bottom', (
+  testWidgets('mobile sheet fills 75 % and rests on the window bottom', (
     tester,
   ) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(host(_opener(_page(filler: 40))));
     await _open(tester);
     final rect = tester.getRect(find.byType(BottomSheet));
-    expect(rect.height, 480);
+    expect(rect.height, 600);
     expect(rect.bottom, 800);
   });
 
@@ -180,7 +180,7 @@ void main() {
     addTearDown(tester.view.resetViewInsets);
     await _open(tester);
     final rect = tester.getRect(find.byType(BottomSheet));
-    expect(rect.height, 480);
+    expect(rect.height, 600);
     expect(rect.bottom, 800);
     expect(tester.getSize(find.byType(Scrollable).last).height, listBefore);
   });
@@ -639,9 +639,7 @@ void main() {
     );
     await tester.pumpWidget(host(_opener(root)));
     await _open(tester);
-    // First expand from 480 to 768, then scroll 1000 dp.
-    await tester.drag(find.byType(ListView), const Offset(0, -1288));
-    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Row 30'), 200);
     await tester.ensureVisible(find.text('Row 30'));
     await tester.pumpAndSettle();
     final before = tester
@@ -724,9 +722,7 @@ void main() {
     );
     await tester.pumpWidget(host(_opener(root, viaKeyboard: true)));
     await _open(tester);
-    // First expand from 480 to 768, then scroll 1000 dp.
-    await tester.drag(find.byType(ListView), const Offset(0, -1288));
-    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Row 30'), 200);
     await tester.ensureVisible(find.text('Row 30'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Row 30'));

@@ -24,12 +24,14 @@ class LyricsForTrackBody extends ConsumerWidget {
     super.key,
     required this.trackId,
     required this.close,
+    this.pickerContext,
     this.onFindOnline,
     this.onOpenSettings,
   });
 
   final TrackId trackId;
   final bool Function() close;
+  final BuildContext? Function()? pickerContext;
   final VoidCallback? onFindOnline;
 
   /// Called when the user taps ⚙ Settings to close the modal (and any parent
@@ -56,6 +58,7 @@ class LyricsForTrackBody extends ConsumerWidget {
                 ?status,
                 LyricsChoiceRows(
                   trackId: trackId,
+                  pickerContext: pickerContext,
                   close: close,
                   online: online,
                 ),

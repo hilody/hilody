@@ -244,7 +244,6 @@ void main() {
               c,
               maxHeightFraction: 700 / 800,
               builder: (_) => KSheetLazyList(
-                heightFactor: 0.5,
                 itemCount: 40,
                 itemBuilder: (_, i) => SizedBox(height: 40, child: Text('r$i')),
               ),

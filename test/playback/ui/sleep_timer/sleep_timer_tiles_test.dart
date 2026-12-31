@@ -412,9 +412,9 @@ void main() {
   ) async {
     await pumpSleepModal(tester);
     await openSleepModal(tester);
-    // Opens at 60 %: pull it up to see the last row.
-    await tester.fling(find.text('30 phút'), const Offset(0, -60), 1500);
+    await tester.ensureVisible(holding(SelectionRow, 'Sau số bài'));
     await tester.pumpAndSettle();
+    expect(find.text('Sau số bài').hitTestable(), findsOneWidget);
     final last = tester.getRect(find.text('Sau số bài'));
     final sheet = tester.getRect(find.byType(KStartArea));
     expect(find.byType(KModalButton), findsNothing);

@@ -174,7 +174,7 @@ void main() {
     expect(find.text(_en.libraryShuffle), findsOneWidget);
   });
 
-  testWidgets('a plugin with no album page gives the card no menu', (
+  testWidgets('a plugin with no album page keeps only the link in the menu', (
     tester,
   ) async {
     final rig = MenuRig(capabilities: const OnlineCapabilities());
@@ -182,6 +182,7 @@ void main() {
     await tester.longPress(find.text(_album.title));
     await settleMenu(tester);
     expect(find.text(_en.libraryShuffle), findsNothing);
+    expect(find.text(_en.libraryMenuCopy), findsOneWidget);
   });
 
   testWidgets('no link that passes the rule, no link and no Advanced', (

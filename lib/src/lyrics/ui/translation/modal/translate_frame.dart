@@ -22,6 +22,15 @@ class TranslateModalControl {
   /// (such as Now Playing) closes first.
   final VoidCallback? beforeNavigate;
 
+  final _hosts = <ModalRoute<Object?>, BuildContext>{};
+
+  BuildContext? get toastContext {
+    for (final route in _routes.reversed) {
+      if (route.isCurrent) return _hosts[route];
+    }
+    return null;
+  }
+
   final List<ModalRoute<Object?>> _routes = [];
   bool _closing = false;
   bool _closeParent = false;
@@ -43,7 +52,10 @@ class TranslateModalControl {
     }
     if (!_routes.contains(route)) {
       _routes.add(route);
-      route.popped.whenComplete(() => _routes.remove(route));
+      route.popped.whenComplete(() {
+        _routes.remove(route);
+        _hosts.remove(route);
+      });
     }
   }
 
@@ -79,12 +91,20 @@ Future<void> showTranslateFrame(
   Widget framed(BuildContext context) => Semantics(
     scopesRoute: true,
     explicitChildNodes: true,
-    child: content(context),
+    child: KSheetToastHost(
+      overBottom: true,
+      child: Builder(
+        builder: (inner) {
+          final route = ModalRoute.of(inner)!;
+          if (route.isActive) control._hosts[route] = inner;
+          return content(inner);
+        },
+      ),
+    ),
   );
   return showKSheet<void>(
     context,
     maxWidth: KLayout.dialog,
-    // Only the sheet has an 85% cap. The desktop card fits its content.
     desktopMaxHeight: double.infinity,
     useRootNavigator: true,
     stacked: stacked,

@@ -48,6 +48,64 @@ Finder get _strip => find.descendant(
 );
 
 void main() {
+  testWidgets('a toast requested during rebuild appears after layout', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    Widget page(bool notify) => host(
+      KSheetToastHost(
+        child: Builder(
+          builder: (context) {
+            if (notify) KSheetToastHost.show(context, 'Ready');
+            return const SizedBox.expand();
+          },
+        ),
+      ),
+    );
+    await tester.pumpWidget(page(false));
+    await tester.pumpWidget(page(true));
+    await tester.pumpAndSettle();
+    expect(find.text('Ready').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('dialog toast ignores the desktop shell insets', (tester) async {
+    useWindow(tester, const Size(1200, 800));
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) => Theme(
+            data: Theme.of(context).copyWith(
+              snackBarTheme: const SnackBarThemeData(
+                insetPadding: EdgeInsets.symmetric(horizontal: 320),
+              ),
+            ),
+            child: Center(
+              child: SizedBox(
+                width: 440,
+                height: 300,
+                child: KSheetToastHost(
+                  overBottom: true,
+                  child: Builder(
+                    builder: (inner) => TextButton(
+                      onPressed: () => KSheetToastHost.show(inner, 'Ready'),
+                      child: const Text('show'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('show'));
+    await tester.pumpAndSettle();
+    final message = find.text('Ready');
+    expect(message.hitTestable(), findsOneWidget);
+    final bounds = tester.getRect(find.byType(KSheetToastHost));
+    expect(bounds.intersect(tester.getRect(message)), tester.getRect(message));
+  });
+
   testWidgets('mobile: the strip exists only while a toast is up', (
     tester,
   ) async {

@@ -166,7 +166,9 @@ void main() {
   testModalSizes(
     'track',
     desktop: const Size(440, 393),
-    portraitHeight: 480,
+    // Grip, header, two choices, padded divider, three wrapped actions,
+    // trailing gap and sheet padding at 400 dp wide.
+    portraitHeight: 24 + 64 + 2 * 56 + 17 + (64 + 128 + 64) + 8 + 8,
     landscapeHeight: 392 - 32,
     open: (tester, size) async {
       await _open(tester, LyricsShown(syncedLyrics(2)), size: size);
@@ -294,6 +296,9 @@ void main() {
         expect(find.text('Coming soon'), findsNWidgets(2));
         expect(find.text('Groq Whisper'), findsOneWidget);
         for (final title in ['Create lyrics from audio…', 'Save lyrics…']) {
+          await tester.ensureVisible(find.text(title));
+          await tester.pumpAndSettle();
+          expect(find.text(title).hitTestable(), findsOneWidget);
           await tester.tap(find.text(title));
           await tester.pumpAndSettle();
           expect(find.byType(LyricsForTrackBody), findsOneWidget);
