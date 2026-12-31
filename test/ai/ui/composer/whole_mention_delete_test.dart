@@ -68,6 +68,35 @@ void main() {
     expect(setup.controller.text, 'see ');
   });
 
+  testWidgets('an undo of a chosen name gives back what was typed', (t) async {
+    final setup = await _pump(t);
+    setup.container.read(chatAttachmentsProvider.notifier).setSuggestions(
+      const [_song],
+    );
+    await _ime(t, 'see @Sha');
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('@Shape of You'));
+    await t.pump(const Duration(seconds: 1));
+    expect(setup.controller.text, 'see @Shape of You ');
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pump();
+    expect(setup.controller.text, 'see @Sha');
+  });
+
+  testWidgets('a backspace takes an emoji that ends the name as one letter', (
+    t,
+  ) async {
+    final setup = await _pump(t);
+    setup.container
+        .read(chatAttachmentsProvider.notifier)
+        .attach(const ChipPart(kind: ChipKind.song, ref: '4', label: 'Hey🎵'));
+    await _ime(t, 'see @Hey🎵');
+    await _ime(t, 'see @Hey');
+    expect(setup.controller.text, 'see ');
+  });
+
   testWidgets('and one over a composing last word', (t) async {
     final setup = await _pump(t);
     await _ime(
@@ -128,7 +157,7 @@ void main() {
     expect(pieces['@Shape of You']!.color, scheme.primary);
     expect(
       pieces['@Shape of You']!.backgroundColor,
-      scheme.primary.withValues(alpha: 0.14),
+      scheme.primary.withValues(alpha: 0.1),
     );
     expect(pieces[' and '], isNull);
   });

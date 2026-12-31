@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 
 import '../../domain/variables/mention.dart';
+
+final _wordEnd = RegExp(r'[\p{L}\p{N}\p{M}]$', unicode: true);
 
 /// Backspace at the end of a mention takes the whole mention, and so does a
 /// longer deletion (a word, a swipe) that starts behind it.
@@ -27,6 +30,13 @@ class WholeMentionDelete extends TextInputFormatter {
       return newValue;
     }
     if (newValue.text != oldValue.text.replaceRange(from, end, '')) {
+      return newValue;
+    }
+    // An undo comes through here too and looks like a long deletion: one that
+    // stops inside a word gives back what was typed.
+    final gone = oldValue.text.substring(from, end);
+    if (gone.characters.length > 1 &&
+        _wordEnd.hasMatch(oldValue.text.substring(0, from))) {
       return newValue;
     }
     for (final token in tokensIn(oldValue.text)) {

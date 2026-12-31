@@ -64,7 +64,7 @@ class ComposerTextController extends TextEditingController {
     final scheme = Theme.of(context).colorScheme;
     final ok = TextStyle(
       color: scheme.primary,
-      backgroundColor: scheme.primary.withValues(alpha: 0.14),
+      backgroundColor: scheme.primary.withValues(alpha: 0.1),
     );
     final warn = TextStyle(
       color: scheme.onTertiaryContainer,
