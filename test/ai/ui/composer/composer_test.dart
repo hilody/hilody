@@ -589,35 +589,6 @@ void main() {
       expect(find.text('The message was not saved'), findsNothing);
     });
 
-    testWidgets('struck chip blocks send', (tester) async {
-      final handle = tester.ensureSemantics();
-      final setup = await pumpComposer(tester);
-      setup.container
-          .read(fakeComposerSettingsProvider.notifier)
-          .set(
-            ComposerSettings(
-              enabledGroups: AiToolGroup.values.toSet()
-                ..remove(AiToolGroup.nowPlaying),
-            ),
-          );
-      setup.container
-          .read(chatAttachmentsProvider.notifier)
-          .attach(const ChipPart(kind: ChipKind.nowPlaying));
-      await tester.pump();
-      expect(find.text('“Now playing” is off'), findsOneWidget);
-      expect(byEnabledState('Send', enabled: false), findsOneWidget);
-      // It goes with its chip, not with a ×.
-      expect(byIconButton('Dismiss'), findsNothing);
-
-      await tester.tap(find.text('Settings'));
-      expect(setup.host.calls, ['openSettings /settings/ai/tools']);
-      await tester.tap(byIconButton('Remove chip Now playing'));
-      await tester.pump();
-      expect(find.text('“Now playing” is off'), findsNothing);
-      expect(byEnabledState('Send', enabled: true), findsOneWidget);
-      handle.dispose();
-    });
-
     testWidgets('a missing key opens the plugin settings page', (tester) async {
       final setup = await pumpComposer(tester, readiness: const ChatNeedsKey());
       expect(find.text('Claude needs an API key'), findsOneWidget);

@@ -6,14 +6,12 @@ void main() {
     bool mobile = true,
     bool focused = false,
     String text = '',
-    bool hasChips = false,
     bool hasSkill = false,
     bool panelOpen = false,
   }) => composerFolded(
     mobile: mobile,
     focused: focused,
     text: text,
-    hasChips: hasChips,
     hasSkill: hasSkill,
     panelOpen: panelOpen,
   );
@@ -24,7 +22,6 @@ void main() {
     'desktop shell': (folded(mobile: false), false),
     'focused': (folded(focused: true), false),
     'a draft': (folded(text: 'hi'), false),
-    'an attached chip': (folded(hasChips: true), false),
     'a skill': (folded(hasSkill: true), false),
     'a sheet or picker open': (folded(panelOpen: true), false),
   };

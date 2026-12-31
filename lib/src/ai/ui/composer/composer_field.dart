@@ -43,6 +43,7 @@ class ComposerField extends ConsumerStatefulWidget {
     required this.onSubmit,
     required this.frame,
     this.missing = const {},
+    this.warned = const {},
     this.skillsEnabled = false,
   });
 
@@ -60,6 +61,9 @@ class ComposerField extends ConsumerStatefulWidget {
 
   /// Names of variables the last send could not fill.
   final Set<String> missing;
+
+  /// Mentions that cannot be sent.
+  final Set<String> warned;
 
   /// False while a turn runs: the "/" list stays away.
   final bool skillsEnabled;
@@ -367,7 +371,8 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     final settings = ref.watch(composerSettingsProvider);
     widget.controller
       ..groupEnabled = settings.groupEnabled
-      ..missing = widget.missing;
+      ..missing = widget.missing
+      ..warned = widget.warned;
     final matches = _matches;
     // Watched with no "/" typed too, so the list is there on its first key.
     final skills = _skills(ref.watch(chatSkillsProvider).value);

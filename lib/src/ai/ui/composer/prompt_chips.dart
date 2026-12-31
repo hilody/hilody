@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../state/chat_attachments.dart';
 import '../../state/chat_session.dart';
 import '../../state/chat_view/composer_draft.dart';
 import '../../state/chat_view/composer_inputs.dart';
@@ -96,7 +97,9 @@ Future<bool> usePrompt(WidgetRef ref, String body) async {
       return false;
     case PromptSendNow(:final text):
       final sentTo = notice.target;
-      final result = await session.send(text);
+      // Without it the send would take every chip the draft ever named.
+      final mentions = ref.read(chatAttachmentsProvider).mentionsIn(text);
+      final result = await session.send(text, mentions: mentions);
       if (result is! SendSent) {
         // Write the field first: a change of its text ends the send note, so
         // the note is recorded after it.

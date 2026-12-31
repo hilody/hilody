@@ -55,8 +55,10 @@ class ComposerDraft extends Notifier<TextEditingValue> {
   /// Empties the draft when it still holds [sent] (what a finished send took):
   /// text typed meanwhile stays. Works with no field on screen, so a send that
   /// finishes after the chat left the screen does not bring its text back.
+  /// `@selected` is free for another selection once no text names it.
   void clearIfSent(String sent) {
     if (state.text == sent) state = TextEditingValue.empty;
+    ref.read(chatAttachmentsProvider.notifier).forgetSelected(state.text);
   }
 }
 

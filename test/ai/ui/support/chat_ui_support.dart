@@ -137,6 +137,9 @@ class FakeChatSession extends ChatSessionController {
   /// What `send` answers; null is an accepted message.
   SendResult? sendResult;
 
+  /// What the last `send` said the text names.
+  Map<String, ChipPart>? mentions;
+
   /// Thrown by `send` when set.
   Object? sendError;
 
@@ -151,6 +154,7 @@ class FakeChatSession extends ChatSessionController {
     Map<String, ChipPart>? mentions,
   }) async {
     calls.add(shortVersion ? 'send short $text' : 'send $text');
+    this.mentions = mentions;
     await sendGate?.future;
     final error = sendError;
     if (error != null) throw error;

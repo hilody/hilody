@@ -276,7 +276,7 @@ void main() {
     expect(setup.session.calls, contains('stop'));
   });
 
-  testWidgets('a draft or an attached chip keeps the box whole', (
+  testWidgets('a draft keeps the box whole, a kept name alone does not', (
     tester,
   ) async {
     final setup = await pumpComposer(tester, size: _phone);
@@ -295,7 +295,7 @@ void main() {
         .read(chatAttachmentsProvider.notifier)
         .attach(const ChipPart(kind: ChipKind.nowPlaying));
     await tester.pumpAndSettle();
-    _expectFolded(false);
+    _expectFolded(true);
   });
 
   testWidgets('an empty box folds with a notice card up, and the prompt chips '

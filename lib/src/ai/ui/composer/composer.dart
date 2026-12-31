@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/state/store_ops.dart';
+import '../../domain/conversation/parts.dart';
 import '../../domain/skills/ai_skill.dart';
 import '../../domain/variables/fill_issue.dart';
 import '../../state/chat_attachments.dart';
@@ -236,8 +237,9 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
   Future<void> _send({bool shortVersion = false}) async {
     if (!ref.read(composerViewProvider).canSend) return;
     final text = widget.controller.text;
-    final chips = ref.read(chatAttachmentsProvider).attached;
-    if (text.trim().isEmpty && chips.isEmpty) return;
+    if (text.trim().isEmpty) return;
+    // Of the very string that is sent: each name is looked up in it again.
+    final mentions = ref.read(chatAttachmentsProvider).mentionsIn(text);
     // Taken before the await: the chat may leave the screen meanwhile (a panel
     // swap), and what was sent must leave the draft all the same.
     final draft = ref.read(composerDraftProvider.notifier);
@@ -248,6 +250,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
         session: ref.read(chatSessionProvider.notifier),
         notice: notice,
         text: text,
+        mentions: mentions,
         shortVersion: shortVersion,
       );
     } on Object catch (e, s) {
@@ -320,9 +323,6 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
       mobile: FormFactor.of(context) == FormFactor.mobile,
       focused: _hasFocus,
       text: widget.controller.text,
-      hasChips: ref.watch(
-        chatAttachmentsProvider.select((a) => a.attached.isNotEmpty),
-      ),
       hasSkill: skill != null,
       panelOpen: _panelOpen,
     );
@@ -371,6 +371,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                 focusNode: widget.focusNode,
                 editable: view.fieldEditable,
                 missing: missingVariableNames(notice),
+                warned: _warned(view),
                 skillsEnabled: view.skillPickerEnabled,
                 onSubmit: _send,
                 // The whole line of the folded box opens it, not only the text.
@@ -450,6 +451,29 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
         ),
       ),
     );
+  }
+
+  /// The names in the field whose chip cannot be sent: its tool is off, or
+  /// the last send got no data for it.
+  Set<String> _warned(ComposerView view) {
+    final bad = [
+      ...view.struckChips,
+      if (view.notice case NoticeMissingData(:final issues))
+        for (final issue in issues)
+          ...switch (issue) {
+            ChipUnavailable(:final chip) => [chip],
+            ChipGroupOff(:final chip) => [chip],
+            VariableIssue() => const <ChipPart>[],
+          },
+    ];
+    if (bad.isEmpty) return const {};
+    final mentions = ref
+        .read(chatAttachmentsProvider)
+        .mentionsIn(widget.controller.text);
+    return {
+      for (final entry in mentions.entries)
+        if (bad.any((chip) => sameChip(chip, entry.value))) entry.key,
+    };
   }
 
   /// The chips above the field.
