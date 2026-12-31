@@ -33,7 +33,7 @@ const _longColumns = <BackupPart, List<String>>{
   BackupPart.trackEdits: ['edits', 'source'],
 };
 
-/// Rows measured for one such batch: measuring reads the texts.
+/// Rows measured for one such batch.
 const _measuredRows = 500;
 
 /// Ids one `IN (...)` statement takes.
@@ -114,7 +114,6 @@ const _queries = <BackupPart, ({String table, String? where})>{
     table: 'excluded_folders',
     where: 't.deleted_at IS NULL',
   ),
-  // A saved queue is not exported, so neither is its cover.
   // Removing an account leaves its folders live.
   BackupPart.cloudFolders: (
     table: 'remote_library_folders',
@@ -124,6 +123,7 @@ const _queries = <BackupPart, ({String table, String? where})>{
   ),
   // Its two settings are lines of their own, from [settingLines].
   BackupPart.aiGuides: (table: 'ai_skills', where: null),
+  // A saved queue is not exported, so neither is its cover.
   BackupPart.customCovers: (
     table: 'custom_covers',
     where:
@@ -261,7 +261,7 @@ class BackupReader {
   }
 
   /// The last key of the next batch of [table], null past the end: at most
-  /// [batchRows] rows, and for long texts at most [batchChars] of them.
+  /// [batchRows] rows, and for long texts at most [batchBytes] of them.
   Future<int?> _rangeEnd(BackupPart part, String table, int after) async {
     final columns = _longColumns[part];
     final size =

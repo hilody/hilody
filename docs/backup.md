@@ -39,11 +39,11 @@ The file is not secret-free. It holds:
 
 ### Links
 
-A link with a query, a fragment or a login is cut to its host, since any of
+A link with a query, a fragment or a login is cut to its host and port, since any of
 them may be a token (`shareableLink`): repository addresses (`url`,
 `repo_url`) and the lyrics id of a plugin (`remote_id`). Any other address
 stays whole, a token in its path included. Of the link a plugin was installed
-from, the host only stays in `origin_label`: a shared link may hold a token
+from, the host and port only stay in `origin_label`: a shared link may hold a token
 anywhere.
 
 A cut `remote_id` no longer names one result, and two `lyrics_rejects` lines of
@@ -119,7 +119,7 @@ manifest.json
 - An `installed` line says by `type` what it is: `plugin`, `skin`, `skill`
   (from a repository) or `repo`. Removed plugins and skins are not listed. The
   `name` of a skin comes from its manifest. A plugin with `origin` `link` holds
-  the host of its link in `origin_label`.
+  the host and port of its link in `origin_label`.
 - `sources.mount_root` is the folder of a local source on the exporting device.
 - `tracks.artists`, `album_artists`, `composers` and `genres` are the names as
   the app holds them, in order. A reader takes a list as it is and never splits

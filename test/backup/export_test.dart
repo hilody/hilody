@@ -1507,6 +1507,8 @@ void main() {
     for (final (value, shared) in [
       ('https://a.example/l?id=secret', 'a.example'),
       ('https://me:secret@b.example/x', 'b.example'),
+      ('https://nas.local:8080/l?k=secret', 'nas.local:8080'),
+      ('http://[::1]:8080/l?k=secret', '[::1]:8080'),
       ('//c.example/x#secret', 'c.example'),
       ('https://d.example/x/5', 'https://d.example/x/5'),
       ('https://e.example/@name', 'https://e.example/@name'),
@@ -1514,6 +1516,7 @@ void main() {
     ]) {
       expect(shareableLink(value), shared, reason: value);
     }
+    expect(linkHost('https://nas.local:8080/dl/p.zip'), 'nas.local:8080');
 
     final source = await addSource(db);
     final track = await addTrack(db, source, locator: 'a');
