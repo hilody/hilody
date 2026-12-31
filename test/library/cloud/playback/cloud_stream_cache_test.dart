@@ -551,6 +551,11 @@ void main() {
     await play(account, track, ranges: const []);
     expect(whole(account), isTrue);
     expect(nas.asked.last.priority, SourcePriority.scan);
+    // Only what the player asked for says the server is there.
+    final played = nas.asked.where(
+      (r) => r.priority == SourcePriority.playback,
+    );
+    expect(reachable, hasLength(played.length));
   });
 
   for (final (name, error) in [
