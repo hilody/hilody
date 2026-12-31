@@ -1,0 +1,207 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:clock/clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/backup/data/backup_counts.dart';
+import 'package:hilody/src/backup/data/backup_exporter.dart';
+import 'package:hilody/src/backup/domain/backup_format.dart';
+import 'package:hilody/src/backup/state/backup_export_provider.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/platform/state/document_picker_provider.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+
+import '../database/support/test_db.dart';
+import '../support/fake_document_picker.dart';
+import '../support/test_app_paths.dart';
+import 'support/rebuild.dart';
+
+const _filter = DocumentFilter(label: 'ZIP', extensions: ['zip']);
+const _target = SaveTarget(name: 'mine.zip', handle: 'h');
+
+void main() {
+  late AppDatabase db;
+  late Directory root;
+  late FakeDocumentPicker picker;
+  late ProviderContainer container;
+
+  setUp(() {
+    db = openTestDb();
+    root = Directory.systemTemp.createTempSync('backup_state');
+    picker = FakeDocumentPicker.inMemory()..onCreate = (_, _) async => _target;
+    container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
+        documentPickerProvider.overrideWithValue(picker),
+      ],
+    );
+  });
+  tearDown(() async {
+    container.dispose();
+    await db.close();
+    root.deleteSync(recursive: true);
+  });
+
+  Directory folder() =>
+      Directory('${TestAppPaths.under(root).cacheDir.path}/backup');
+
+  BackupExportNotifier notifier() =>
+      container.read(backupExportProvider.notifier);
+
+  BackupExportState state() => container.read(backupExportProvider);
+
+  Future<void> start({bool replace = true}) => notifier().start(
+    {BackupChoice.playlists, BackupChoice.history},
+    filter: _filter,
+    confirmReplace: (_) async => replace,
+  );
+
+  test('saves a file of today and removes the temporary one', () async {
+    final stale = File('${folder().path}/old.zip')..createSync(recursive: true);
+    List<String>? copied;
+    var bytes = 0;
+    picker.onWriteFile = (target, source) async {
+      copied = [for (final f in folder().listSync()) f.uri.pathSegments.last];
+      bytes = source.lengthSync();
+      expect(readLines(source), isEmpty);
+      return const Ok(null);
+    };
+    await withClock(Clock.fixed(DateTime(2026, 12, 25, 9)), start);
+
+    expect(picker.suggestedName, 'hilody-backup-2026-12-25.zip');
+    expect(copied, ['hilody-backup-2026-12-25.zip']);
+    expect(stale.existsSync(), isFalse);
+    expect(
+      state(),
+      isA<BackupExportSaved>()
+          .having((s) => s.name, 'name', 'mine.zip')
+          .having((s) => s.bytes, 'bytes', bytes),
+    );
+    expect(folder().existsSync(), isFalse);
+    expect(picker.discarded, isEmpty);
+  });
+
+  for (final (error, shown) in [
+    (DocumentError.unwritable, BackupExportError.write),
+    (DocumentError.noSpace, BackupExportError.noSpace),
+  ]) {
+    test('a failed copy ($error) discards and leaves nothing', () async {
+      picker.writeResult = Err(error);
+      await start();
+      expect((state() as BackupExportFailed).error, shown);
+      expect(picker.discarded, [_target]);
+      expect(folder().existsSync(), isFalse);
+    });
+  }
+
+  test('a document that cannot be deleted is named', () async {
+    picker
+      ..writeResult = const Err(DocumentError.unwritable)
+      ..discardResult = false;
+    await start();
+    final failed = state() as BackupExportFailed;
+    expect(failed.error, BackupExportError.broken);
+    expect(failed.file, 'mine.zip');
+  });
+
+  test('a cancel while writing leaves nothing', () async {
+    var copies = 0;
+    picker.onWriteFile = (_, _) async {
+      copies++;
+      return const Ok(null);
+    };
+    container.listen(backupExportProvider, (_, next) {
+      if (next is BackupExportRunning && next.cancellable) notifier().cancel();
+    });
+    await start();
+    expect(state(), isA<BackupExportIdle>());
+    expect(copies, 0);
+    expect(picker.discarded, [_target]);
+    expect(folder().existsSync(), isFalse);
+  });
+
+  test('a cancel once the copy began changes nothing', () async {
+    picker.onWriteFile = (_, _) async {
+      notifier().cancel();
+      return const Ok(null);
+    };
+    await start();
+    expect(state(), isA<BackupExportSaved>());
+  });
+
+  test('a closed save dialog ends on the form', () async {
+    picker.onCreate = (_, _) async => null;
+    await start();
+    expect(state(), isA<BackupExportIdle>());
+    expect(picker.discarded, isEmpty);
+  });
+
+  test('a file that must stay is not touched', () async {
+    picker.onCreate = (_, _) async =>
+        const SaveTarget(name: 'a.zip', handle: 'a', exists: true);
+    await start(replace: false);
+    expect(state(), isA<BackupExportIdle>());
+    expect(picker.discarded, isEmpty);
+  });
+
+  test('one export runs at a time', () async {
+    final dialog = Completer<SaveTarget?>();
+    var dialogs = 0;
+    picker.onCreate = (_, _) {
+      dialogs++;
+      return dialog.future;
+    };
+    final first = start();
+    final second = start();
+    expect(dialogs, 1);
+    dialog.complete(null);
+    await Future.wait([first, second]);
+  });
+
+  test('the writer stops between batches', () async {
+    await addPlaylist(db);
+    await addPlaylist(db);
+    final file = File('${root.path}/a.zip');
+    var asked = 0;
+    await expectLater(
+      // Only the second question is answered yes: a single check after the
+      // last batch would never get there.
+      exportBackup(
+        db,
+        file,
+        choices: {BackupChoice.playlists},
+        appVersion: '1',
+        batchRows: 1,
+        cancelled: () => ++asked == 2,
+      ),
+      throwsA(isA<BackupCancelled>()),
+    );
+    expect(file.existsSync(), isFalse);
+  });
+
+  test('counts what the file would hold', () async {
+    await addPlaylist(db, uid: 'mine');
+    await addPlaylist(db, uid: 'queue', kind: 'queue');
+    final favorites = await addPlaylist(
+      db,
+      uid: 'favorites',
+      kind: 'favorites',
+    );
+    final track = await addTrack(db, await addSource(db), locator: 'a');
+    await addEntry(db, favorites, track, sortKey: 'a');
+    await addPlay(db, track, playedAt: 1);
+    await addPlay(db, track, playedAt: 2, deletedAt: 3);
+
+    final counts = await countBackup(db);
+    expect(counts.playlists, 1);
+    expect(counts.favorites, 1);
+    expect(counts.savedItems, 0);
+    expect(counts.libraryTracks, 0);
+    expect(counts.plays, 1);
+  });
+}

@@ -97,6 +97,20 @@ being made, so the app never writes a file a reader with the same limits would
 refuse. On any failure the file is deleted; write errors and limits are a typed
 `BackupException`.
 
+## Exporting from the app
+
+*Settings › Data and storage › Export to a file* asks where to save, writes the
+file to `<cacheDir>/backup/`, then `DocumentPicker.writeFile` copies it there
+and reads it back. Only a matching SHA-256 counts as saved.
+
+- The temporary file is removed however the export ends, and the next export
+  clears what a killed run left.
+- One export runs at a time, in an app provider: leaving the page does not stop
+  it. It can be cancelled until the copy into the chosen place begins.
+- A failed or cancelled export discards the document it created; if that fails
+  too, the message names the file to delete.
+- iOS hands the whole file to the system export sheet and reads nothing back.
+
 ## Fields an import matches on
 
 No importer exists yet. These are the fields its matching and merge rules need.
