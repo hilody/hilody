@@ -145,10 +145,6 @@ Future<OpenOutcome> _openOnce(
   }
 
   if (stream.answer.container == StreamContainer.hls) {
-    // HLS is not stored.
-    p.cacheSession?.dropOutdated();
-    p.cacheSession?.close();
-    p.cacheSession = null;
     logHlsTiming('resolve', resolveTimer.elapsedMilliseconds);
     final out = await openHlsPlaythrough(
       p,

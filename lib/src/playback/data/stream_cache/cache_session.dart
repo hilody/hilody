@@ -16,6 +16,10 @@ import 'stream_store.dart';
 
 final _log = Logger('playback.stream_cache');
 
+/// Bytes on their way into a copy; with [slot], one slot of a flattened
+/// stream (see [StreamStore.writeSlot]).
+typedef _Piece = ({int at, Uint8List bytes, ({Uint8List free, int end})? slot});
+
 /// Everything the store holds for one playback. It lives on the playthrough,
 /// since an opener is made anew for every chunk.
 class CacheSession {
@@ -75,7 +79,7 @@ class CacheSession {
 
   /// Bytes that arrived before there is a copy to put them in; kept in memory
   /// so nothing touches the disk before the answer of [mayKeep].
-  List<(int, Uint8List)>? _waiting;
+  List<_Piece>? _waiting;
   var _waitingBytes = 0;
 
   /// A piece did not fit: nothing after it is kept, so the copy gets one hole.
@@ -97,6 +101,10 @@ class CacheSession {
 
   /// Nothing more goes into the copy; it can still be read.
   var _readOnly = false;
+
+  /// A flattened stream: stored slot by slot as its segments arrive, never
+  /// read by this playback and never completed by a download.
+  var _slotted = false;
 
   /// The `ETag` of the file this playback stores, when one was sent.
   String? _etag;
@@ -121,7 +129,7 @@ class CacheSession {
 
   @visibleForTesting
   int get waitingBytes =>
-      _waiting?.fold<int>(0, (sum, piece) => sum + piece.$2.length) ?? 0;
+      _waiting?.fold<int>(0, (sum, piece) => sum + piece.bytes.length) ?? 0;
 
   /// This playback reads a copy an earlier one left.
   bool get adopted => _adopted;
@@ -458,10 +466,82 @@ class CacheSession {
       return;
     }
     _copy = copy;
-    for (final (offset, bytes) in held) {
-      store.write(copy, offset, bytes);
+    for (final piece in held) {
+      _store(copy, piece);
     }
   }
+
+  /// [accept] for a flattened stream of [total] bytes that starts with
+  /// [header]: its segments follow through [addSlot]. A copy that starts the
+  /// same is added to, any other is replaced.
+  Future<void> acceptSlots(
+    Uint8List header, {
+    required int total,
+    required String format,
+    required OpenClock clock,
+    required Duration answerWithin,
+  }) => _accepting = _acceptSlots(
+    header,
+    total: total,
+    format: format,
+    clock: clock,
+    answerWithin: answerWithin,
+  );
+
+  Future<void> _acceptSlots(
+    Uint8List header, {
+    required int total,
+    required String format,
+    required OpenClock clock,
+    required Duration answerWithin,
+  }) async {
+    if (_closed || _off) return;
+    // [total] is mostly padding, so no size limit here: the store holds the
+    // limits against the bytes written.
+    _slotted = true;
+    _total = total;
+    _waiting = [];
+    var copy = await _sameStart(header, total, format);
+    final fresh = copy == null;
+    copy ??= await _newCopy(total, format, clock, answerWithin);
+    final held = _waiting;
+    _waiting = null;
+    if (copy == null || held == null) return;
+    if (_closed || _off || (fresh && !store.writeHead(copy, header))) {
+      if (fresh) unawaited(store.dropCopy(copy));
+      return;
+    }
+    _copy = copy;
+    for (final piece in held) {
+      _store(copy, piece);
+    }
+  }
+
+  /// The stored copy of a flattened stream that starts with [header].
+  Future<StreamCopy?> _sameStart(
+    Uint8List header,
+    int total,
+    String format,
+  ) async {
+    final old = current;
+    if (old == null || old.info.total != total || old.info.format != format) {
+      return null;
+    }
+    final reader = await store.openReader(old);
+    if (reader == null) return null;
+    final stored = await reader.read(0, header.length);
+    await reader.close();
+    return listEquals(stored, header) ? old : null;
+  }
+
+  /// One slot as [StreamStore.writeSlot] takes it. Never waits for the disk.
+  void addSlot(int start, Uint8List segment, Uint8List free, int end) {
+    if (_total == null || _closed) return;
+    _put((at: start, bytes: segment, slot: (free: free, end: end)));
+  }
+
+  /// The stream turned out to be another file: nothing of it is kept.
+  void abandon() => _giveUp(drop: true);
 
   Future<void> _askForResumed(OpenClock clock, Duration within) async {
     final allowed = await _answer(clock, within);
@@ -470,8 +550,8 @@ class CacheSession {
     if (allowed != true) _readOnly = true;
     final copy = _copy;
     if (allowed != true || _closed || copy == null || held == null) return;
-    for (final (offset, bytes) in held) {
-      store.write(copy, offset, bytes);
+    for (final piece in held) {
+      _store(copy, piece);
     }
   }
 
@@ -553,14 +633,36 @@ class CacheSession {
     final piece = offset + bytes.length <= total
         ? bytes
         : Uint8List.sublistView(bytes, 0, total - offset);
+    _put((at: offset, bytes: piece, slot: null));
+  }
+
+  void _put(_Piece piece) {
     if (_waiting case final waiting?) {
       if (_waitingFull) return;
-      _waitingFull = _waitingBytes + piece.length > StreamStore.maxPendingBytes;
+      _waitingFull =
+          _waitingBytes + piece.bytes.length > StreamStore.maxPendingBytes;
       if (_waitingFull) return;
-      waiting.add((offset, piece));
-      _waitingBytes += piece.length;
+      waiting.add(piece);
+      _waitingBytes += piece.bytes.length;
     } else if (_copy case final copy?) {
-      store.write(copy, offset, piece);
+      _store(copy, piece);
+    }
+  }
+
+  void _store(StreamCopy copy, _Piece piece) {
+    if (piece.slot case (:final free, :final end)) {
+      store.writeSlot(
+        copy,
+        piece.at,
+        piece.bytes,
+        free,
+        end,
+        // shortcut: a song past the limit is found out while it is written and
+        // written again next time; remember it if that shows on a disk.
+        limit: math.min(maxFileBytes, store.capBytes ~/ 2),
+      );
+    } else {
+      store.write(copy, piece.at, piece.bytes);
     }
   }
 
@@ -572,7 +674,11 @@ class CacheSession {
     _closed = true;
     // Only what was checked, and may be added to, is completed.
     final patch =
-        _waiting != null || _readOnly || _broken || !(complete?.call() ?? false)
+        _waiting != null ||
+            _slotted ||
+            _readOnly ||
+            _broken ||
+            !(complete?.call() ?? false)
         ? null
         : background;
     // A skipped song must not hold its bytes until the source answers.
@@ -609,6 +715,7 @@ class CacheSession {
     if (copy != null &&
         upstream != null &&
         _waiting == null &&
+        !_slotted &&
         !_readOnly &&
         !_broken) {
       await _fill(upstream, copy, _closing ?? store.commit(copy), cancel);

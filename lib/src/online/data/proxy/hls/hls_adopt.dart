@@ -33,13 +33,17 @@ RefreshAdopt adoptHls(
   required OpenClock clock,
   NetworkWake? wake,
 }) => (answer, {required view, required deadline, required cancel}) async {
-  Err<void Function(), RemoteFailure?> changed() => Err(
-    failureOfRefusal(
-      ProxyRefusal.sizeChanged,
-      installId: p.installId,
-      sourceName: view.name,
-    ),
-  );
+  Err<void Function(), RemoteFailure?> changed() {
+    p.cacheSession?.abandon();
+    return Err(
+      failureOfRefusal(
+        ProxyRefusal.sizeChanged,
+        installId: p.installId,
+        sourceName: view.name,
+      ),
+    );
+  }
+
   if (answer.container != StreamContainer.hls) return changed();
   // One backoff per adopt run. A cancel ends a sleeping wait at once; the
   // wait leaves no timer or listener behind on any exit.
@@ -55,6 +59,7 @@ RefreshAdopt adoptHls(
         clock: clock.now,
         cancel: cancel,
         left: () => deadline.difference(clock.now()),
+        onNoStore: () => p.cacheSession?.forbid(),
       );
       switch (opened) {
         case Ok(:final value):

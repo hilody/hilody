@@ -416,9 +416,8 @@ void main() {
     final key = await outdated(view.sourceUid);
 
     await rig.opened();
-    await store.settle();
 
-    expect(store.lookup(key), isNull);
+    await until(() => store.lookup(key)?.info.configSignature != 'old');
   });
 
   test('a half stored song is checked, then only the rest is asked', () async {
@@ -700,16 +699,6 @@ void main() {
     expect(files(), isEmpty);
   });
 
-  test('an HLS stream is not stored', () async {
-    final rig = await HlsRig.start(cache: cacheOf(store));
-    addTearDown(rig.close);
-    final url = await rig.opened();
-    expect((await rig.get(url)).status, 200);
-    await store.settle();
-    expect(files(), isEmpty);
-    expect(rig.w.playthroughs.lookup(rig.w.key(url))!.cacheSession, isNull);
-  });
-
   test('an HLS next song is not downloaded ahead', () async {
     final ahead = ManualOpenClock();
     final filler = NextFiller(allowed: () => true, clock: ahead);
@@ -717,6 +706,8 @@ void main() {
     final rig = await HlsRig.start(cache: cacheOf(store, filler));
     addTearDown(rig.close);
     final url = await rig.opened();
+    // The segment fetched at open is stored.
+    await until(() => files().length == 2);
     await store.settle();
     // The filler does see the stream, as it does a progressive one.
     final next = rig.w.playthroughs.lookup(rig.w.key(url))!;
@@ -727,7 +718,6 @@ void main() {
     await pumpEventQueue();
     await store.settle();
     expect(rig.up.requests, hasLength(asked));
-    expect(files(), isEmpty);
   });
 
   group('songs of plugins that are not installed', () {
