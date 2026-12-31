@@ -33,7 +33,7 @@ extension StreamStoreUpkeep on StreamStore {
     final excess = total > _cap ? total - _cap * 9 ~/ 10 : 0;
     var freed = 0;
     if (max(short, excess) > 0 && await _own()) {
-      for (final copy in _evictionOrder()) {
+      for (final copy in await _evictionOrder()) {
         if (freed >= max(short, excess)) break;
         final slot = copy._slot;
         // Both may have changed while an earlier song was being deleted.
@@ -47,10 +47,10 @@ extension StreamStoreUpkeep on StreamStore {
 
   /// Songs outside the queue, least recently used first, then the queued ones
   /// in the order [StreamStore.queueOrder] gives them up.
-  List<StreamCopy> _evictionOrder() {
+  Future<List<StreamCopy>> _evictionOrder() async {
     var queue = const <String>[];
     try {
-      queue = queueOrder?.call() ?? queue;
+      queue = await queueOrder?.call() ?? queue;
     } on Object catch (e) {
       // The caller may be gone already: its queue then protects nothing.
       _log.warning('stream cache queue unknown: ${e.runtimeType}');

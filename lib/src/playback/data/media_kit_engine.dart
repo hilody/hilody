@@ -371,6 +371,8 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
         _speeds.promote(token);
         return e;
       case EngineFailed(:final token, :final message):
+        // Before the event is out: the answer to it may load the same URL.
+        if (_slots.urlOf(token) case final url?) _open.abandonNextFor(url);
         final code = _codes.remove(token);
         return code == null ? e : EngineFailed(token, message, code: code);
       default:

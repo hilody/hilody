@@ -312,6 +312,22 @@ stale events and repeat-one loops.
   non-track cuts) and pauses as `busy` at 50 s. Ticks > 5 s
   past an unheard remote seek trigger jump-ahead checks. `startLost` is polled
   in memory and pauses immediately as `PausedOffline`.
+- **Bad stored copy:** when a remote entry fails to open or is cut, or ends
+  before half of its known length with nothing on record (mpv reports a file
+  with a rubbish body as a plain end, resting or on the handed next), the player
+  asks `RemotePlayback.dropCached` before anything else (after the local-copy
+  case). True means the copy in the stream cache is to blame: its file failed a
+  read, or it was played from an earlier copy (whole, or resumed from a part)
+  and the port recorded nothing. An engine failure with a code of its own is
+  not asked about.
+  The copy is dropped and the same entry loads again from upstream at the
+  furthest position, like a failed local copy: no notice, no bad mark, no skip,
+  not counted as a cut or a failure. It answers once per copy; the reload, and
+  an account that is gone or signed out, take the usual path. Plugin streams
+  always answer false. A reload mid song stays one listen. A stored start
+  that fails the format check is not the player's case: the route drops it and
+  reads upstream within the same open. A next entry of the same URL still
+  waiting for the engine is asked for again after a failed open.
 - **Ticks after a seek (`_staleAfterSeek`):** ticks far from the target are
   dropped until one comes within 1 s of it; from then on nothing behind the
   target is shown (an output with latency reports the target, then slightly

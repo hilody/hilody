@@ -56,6 +56,24 @@ void main() {
       if (store.lookup(key(n)) != null) n,
   };
 
+  test('eviction waits for a queue order that has to be read', () async {
+    final store = StreamStore(
+      dir,
+      queueOrder: () async => ['b'],
+      freeSpace: (_) async => null,
+    );
+    addTearDown(store.close);
+    await store.ready;
+    await put(store, 'a');
+    await put(store, 'b');
+
+    // Least recently used first would drop `b`; it is queued, so `a` goes.
+    await (await store.openReader(store.lookup(key('b'))!))!.close();
+    await (await store.openReader(store.lookup(key('a'))!))!.close();
+    await store.setCap(150);
+    expect(kept(store, ['a', 'b']), {'b'});
+  });
+
   test('eviction: unqueued by last use, then the queue order', () async {
     final store = await open();
     const names = ['a', 'b', 'c', 'd'];

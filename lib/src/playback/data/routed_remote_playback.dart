@@ -38,4 +38,7 @@ class RoutedRemotePlayback implements RemotePlayback {
 
   @override
   void prepare(Uri uri) => _route(uri).prepare(uri);
+
+  @override
+  bool dropCached(Uri uri) => _route(uri).dropCached(uri);
 }
