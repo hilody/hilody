@@ -42,6 +42,7 @@ class ProxyLimits {
     this.wakeMinWait = const Duration(seconds: 1),
     this.prepareKeep = const Duration(minutes: 2),
     this.startLostAfter = const Duration(seconds: 3),
+    this.storedFedBytes = 1024 * 1024,
     this.preparedPerInstall = 1,
     this.streamRunsPerInstall = 2,
   });
@@ -49,6 +50,10 @@ class ProxyLimits {
   /// A stream that got no byte from upstream and could not reach the network
   /// for this long is reported lost to the player.
   final Duration startLostAfter;
+
+  /// A body that sent more than this from the stream cache counts the song as
+  /// started, so a later gap does not send the player back to its start.
+  final int storedFedBytes;
 
   // Sizes.
   final int chunkBytes;
