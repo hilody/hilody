@@ -49,34 +49,6 @@ import 'package:material_ui/material_ui.dart' show Locale;
 import 'menu_fakes.dart';
 import 'menu_fixtures.dart';
 
-/// Canonical group order bucket index for any root row id.
-int _groupBucket(MenuItemId id) => switch (id) {
-  MenuItemId.play ||
-  MenuItemId.playDirect ||
-  MenuItemId.shuffle ||
-  MenuItemId.playThis ||
-  MenuItemId.playNext ||
-  MenuItemId.playlistMove ||
-  MenuItemId.sleepTimer ||
-  MenuItemId.showLyrics ||
-  MenuItemId.hideLyrics ||
-  MenuItemId.lyricsPlace ||
-  MenuItemId.translate => 1,
-  MenuItemId.favorite ||
-  MenuItemId.playlist ||
-  MenuItemId.library ||
-  MenuItemId.keepOffline => 2,
-  MenuItemId.lyrics ||
-  MenuItemId.select ||
-  MenuItemId.ai ||
-  MenuItemId.playlistAskAi ||
-  MenuItemId.playlistEdit => 3,
-  MenuItemId.goTo || MenuItemId.copy => 4,
-  MenuItemId.advanced => 5,
-  MenuItemId.playlistRemove || MenuItemId.removeFromQueue => 6,
-  _ => 99,
-};
-
 void _expectGroupInvariants(
   MenuSpec spec, {
   required bool expectBar,
@@ -92,41 +64,34 @@ void _expectGroupInvariants(
       );
     }
   }
-  // 2. Non-decreasing group order on root.
+  // 2. Root rows in display order.
   final ids = rowIds(spec.groups);
-  if (spec.tiles == null) {
-    final buckets = ids.map(_groupBucket).toList();
-    expect(
-      buckets,
-      [...buckets]..sort(),
-      reason: '$name root rows out of canonical order: $ids',
-    );
-  } else {
-    // Expectations are independent of the enum order used by placeMenu.
-    final expected = switch (name) {
-      'L' || 'R' => <MenuItemId>[.lyrics, .select, .goTo, .edit],
-      'E' => <MenuItemId>[
-        .playlistRemove,
-        .playlistMove,
-        .lyrics,
-        .select,
-        .goTo,
-      ],
-      'Q' => <MenuItemId>[.removeFromQueue, .lyrics, .select, .goTo, .edit],
-      'N' => <MenuItemId>[.translate, .goTo, .copy, .edit, .hide],
-      'B' => <MenuItemId>[.play, .shuffle, .goTo, .edit],
-      'S' => <MenuItemId>[.play, .shuffle, .goAlbum, .goTo],
-      'D' => <MenuItemId>[.play, .shuffle, .playDirect, .goTo],
-      'P' => <MenuItemId>[.play, .shuffle, .playlistEdit, .goTo],
-      'Favorites' => <MenuItemId>[.play, .shuffle, .playlistSaveAs, .goTo],
-      'X' => <MenuItemId>[.play, .shuffle, .edit, .hide],
-      'Genre' ||
-      'Language' ||
-      'Composer' => <MenuItemId>[.play, .shuffle, .goTo, .copy],
-      _ => fail('Missing expected root rows for $name'),
-    };
-    expect(ids, expected, reason: name);
-  }
+  // Expectations are independent of the enum order used by placeMenu.
+  final expected = switch (name) {
+    'L' || 'R' => <MenuItemId>[.lyrics, .select, .goTo, .edit],
+    'E' => <MenuItemId>[
+      .playlistRemove,
+      .playlistMove,
+      .lyrics,
+      .select,
+      .goTo,
+    ],
+    'Q' => <MenuItemId>[.removeFromQueue, .lyrics, .select, .goTo, .edit],
+    'N' => <MenuItemId>[.translate, .goTo, .copy, .edit, .hide],
+    'B' => <MenuItemId>[.play, .shuffle, .goTo, .edit],
+    'S' => <MenuItemId>[.play, .shuffle, .goAlbum, .goTo],
+    'D' => <MenuItemId>[.play, .shuffle, .playDirect, .goTo],
+    'P' => <MenuItemId>[.play, .shuffle, .playlistEdit, .goTo],
+    'Favorites' => <MenuItemId>[.play, .shuffle, .playlistSaveAs, .goTo],
+    'X' => <MenuItemId>[.play, .shuffle, .edit, .hide],
+    'Genre' ||
+    'Language' ||
+    'Composer' => <MenuItemId>[.play, .shuffle, .goTo, .copy],
+    'O' => <MenuItemId>[.library, .radio, .goTo, .copy, .openOnSource],
+    'C' => <MenuItemId>[.goTo, .copy, .libraryRemove],
+    _ => fail('Missing expected root rows for $name'),
+  };
+  expect(ids, expected, reason: name);
   // 3. Go to and Copy share one card when both are present.
   final goGroup = spec.groups.indexWhere(
     (g) => g.any((r) => r.id == MenuItemId.goTo),
@@ -542,27 +507,25 @@ void main() {
         _expectGroupInvariants(spec, expectBar: bar, name: label);
       }
 
-      // Cloud song in library has Advanced › Remove from library at the end.
-      expect(rowIds(cSpec.advanced), [MenuItemId.library]);
+      // A browsed song never has Advanced: removing is the last row outside.
+      expect(cSpec.advanced, isEmpty);
       expect(
-        rowOf(cSpec, MenuItemId.library).title,
+        rowOf(cSpec, MenuItemId.libraryRemove).title,
         l10n.libraryMenuRemoveFromLibrary,
       );
-
-      // Cloud song outside library has Add to library on root and no Advanced.
       final cOut = _cloudBrowseSong(inLibrary: false);
-      expect(hasRow(cOut, MenuItemId.advanced), isFalse);
       expect(
         rowOf(cOut, MenuItemId.library).title,
         l10n.libraryMenuAddToLibrary,
       );
-
-      // Online song Advanced order: source actions first, removal last.
       final oIn = _onlineBrowseSong(inLibrary: true);
-      expect(rowIds(oIn.advanced), [
+      expect(oIn.advanced, isEmpty);
+      expect(rowIds(oIn.groups), [
         MenuItemId.radio,
+        MenuItemId.goTo,
+        MenuItemId.copy,
         MenuItemId.openOnSource,
-        MenuItemId.library,
+        MenuItemId.libraryRemove,
       ]);
 
       // Playlist entry in Favorites disables the Favorite bar slot and removes first.
@@ -589,7 +552,7 @@ void main() {
   });
 
   test('the library row of a browsed song follows its library state', () {
-    for (final (state, root, advanced) in [
+    for (final (state, root, remove) in [
       (BrowseLibraryState.none, null, false),
       (BrowseLibraryState.unknown, false, false),
       (BrowseLibraryState.outside, true, false),
@@ -603,10 +566,11 @@ void main() {
         reason: '$state root',
       );
       expect(
-        rowIds(spec.advanced).contains(MenuItemId.library),
-        advanced,
-        reason: '$state advanced',
+        rows.where((r) => r.id == MenuItemId.libraryRemove),
+        hasLength(remove ? 1 : 0),
+        reason: '$state remove',
       );
+      expect(spec.advanced, isEmpty, reason: '$state');
       expect(
         spec.favoriteClosesWhenOff,
         state == BrowseLibraryState.outside,
@@ -1010,14 +974,10 @@ void main() {
         _onlineBrowseSong(favorite: null).actionBar!.favoriteDisabledReason,
         l10n.libraryMenuBarStatusUnknown,
       );
-      expect(
-        _onlineBrowseSong().actionBar!.selectDisabledReason,
-        l10n.libraryMenuBarNoSelect,
-      );
-      expect(
-        _cloudBrowseSong().actionBar!.selectDisabledReason,
-        l10n.libraryMenuBarNoSelect,
-      );
+      // A browsed song has no Select at all.
+      for (final spec in [_onlineBrowseSong(), _cloudBrowseSong()]) {
+        expect(hasRow(spec, MenuItemId.select), isFalse);
+      }
       final unread = _cloudBrowseSong(favorite: null).actionBar!;
       expect(unread.favoriteDisabledReason, l10n.libraryMenuBarStatusUnknown);
       expect(unread.favoriteToggle, isNull);

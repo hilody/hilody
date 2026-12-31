@@ -399,8 +399,11 @@ tiles, top result, menus).
   `installedPluginProvider` while loading, rethrow plugin-load errors, and
   check library membership for `buildBrowseSongMenu` (disabling the library
   row on failure/timeout so an unknown state never offers an actionable Add);
-  group 1 renders `[favorite, playlist, library]` (`MenuItemId.library`,
-  omitted for live stations with `card.duration == null`), and
+  the browsed song menu is `MenuKind.short`: library, radio, Go to, Copy and
+  Open on source, never Advanced and no Select, with Next, Queue and Playlist
+  tiles and the heart in the header (dimmed while it cannot be read). The
+  library row (`library` to add, `libraryRemove` to remove) is omitted for live
+  stations with `card.duration == null`, and
   `menuArtistOf` skips `ownArtistId` to pick the next artist with an id.
   `OnlineFavoriteButton` and `OnlineMenuActions.setFavorite` upsert via
   `OnlineTrackWriter.upsertCards` and route through `favoriteAndSay` /

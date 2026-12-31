@@ -996,10 +996,8 @@ void main() {
       expect(find.text('Sao chép liên kết'), findsNothing);
       expect(find.text('Phát radio từ bài này'), findsNothing);
       expect(find.text('Thêm vào thư viện'), findsNothing);
-      await tester.tap(find.text('Nâng cao'));
-      await tester.pumpAndSettle();
+      expect(find.text('Nâng cao'), findsNothing);
       expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
-      expect(find.text('Phát radio từ bài này'), findsNothing);
     },
   );
 
@@ -1043,13 +1041,11 @@ void main() {
       expect(rows.single.inLibrary, 1);
       expect(find.text('Đã thêm vào thư viện'), findsOneWidget);
 
-      // Reopen menu -> "Bỏ khỏi thư viện" lives in "Nâng cao".
+      // Reopen menu -> "Bỏ khỏi thư viện" is a row of the menu.
       await tester.tap(byIconButton('Tùy chọn khác'));
       await tester.pumpAndSettle();
       expect(find.text('Thêm vào thư viện'), findsNothing);
-      expect(find.text('Nâng cao'), findsOneWidget);
-      await tester.tap(find.text('Nâng cao'));
-      await tester.pumpAndSettle();
+      expect(find.text('Nâng cao'), findsNothing);
       expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
 
       // Tap Remove -> opens confirmation dialog, confirm removes, Undo restores.

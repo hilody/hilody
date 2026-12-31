@@ -34,6 +34,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/icon_button_finders.dart';
 import '../../../support/cloud_kinds.dart';
 import '../../../support/fake_cloud_source.dart';
 import '../../../support/memory_settings_store.dart';
@@ -347,15 +348,11 @@ void main() {
     await tester.pump(menuLoadLimit);
     await tester.pumpAndSettle();
 
-    expect(
-      tester
-          .widget<KMenuActionBar>(find.byType(KMenuActionBar))
-          .actions
-          .firstWhere((a) => a.label == _en.libraryMenuBarFavorite)
-          .disabledReason,
-      _en.libraryMenuBarStatusUnknown,
+    final dimmed = bySheetIconButton(
+      '${_en.libraryFavoriteAdd}, ${_en.libraryMenuBarStatusUnknown}',
     );
-    await tester.tap(find.text(_en.libraryMenuBarFavorite));
+    expect(tester.widget<KIconButton>(dimmed).onPressed, isNull);
+    await tester.tap(dimmed);
     await tester.pumpAndSettle();
     expect(find.byType(KMenuActionBar), findsOneWidget);
   });
@@ -373,7 +370,7 @@ void main() {
 
     favorites.add({'s-1'});
     await tester.pumpAndSettle();
-    expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
+    expect(bySheetIconButton(_en.libraryFavoriteRemove), findsOneWidget);
   });
 
   testWidgets('a change while the cloud menu is still loading shows', (
@@ -392,7 +389,7 @@ void main() {
 
     library.complete();
     await tester.pumpAndSettle();
-    expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
+    expect(bySheetIconButton(_en.libraryFavoriteRemove), findsOneWidget);
   });
 
   testWidgets(
@@ -538,10 +535,15 @@ void main() {
 
       final liveFav =
           tester
-                  .widget<KMenuActionBar>(find.byType(KMenuActionBar))
-                  .actions
-                  .singleWhere((action) => action.on != null)
-                  .on
+                  .widget<ValueListenableBuilder<bool>>(
+                    find
+                        .ancestor(
+                          of: bySheetIconButton(_en.libraryFavoriteAdd),
+                          matching: find.byType(ValueListenableBuilder<bool>),
+                        )
+                        .first,
+                  )
+                  .valueListenable
               as ValueNotifier<bool>;
 
       await tester.binding.handlePopRoute();

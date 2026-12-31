@@ -36,7 +36,7 @@ import 'support/online_search_shots.dart';
 /// "no match" within 6 s. Mobile 412 x 915 and desktop 1280 x 800,
 /// light and dark, as `<shell>/<step>-<light|dark>.png`.
 ///
-/// Radio is under the card's ⋮ › Nâng cao.
+/// Radio is in the card's ⋮.
 ///
 /// Searches are scripted (`FakeSearch`, one per chip); the link pipeline is
 /// the real one (real isolate matcher), only `resolve` is faked. Assertions
@@ -216,8 +216,6 @@ Future<void> _chipsAndRadio(
   await snap('chips-all-top-radio');
 
   await tester.tap(more);
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Nâng cao'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Phát radio từ bài này'));
   await tester.pumpAndSettle();

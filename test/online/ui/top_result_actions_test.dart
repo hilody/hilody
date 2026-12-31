@@ -110,8 +110,7 @@ void main() {
       await tester.tap(_label(_en.libraryMenuMore));
       await settleMenu(tester);
       expect(byMenuAction(_en.libraryMenuAddToQueueEnd), findsOneWidget);
-      await tester.tap(find.text(_en.libraryMenuAdvanced));
-      await settleMenu(tester);
+      expect(find.text(_en.libraryMenuAdvanced), findsNothing);
       expect(find.text(_en.onlineStartRadio), findsOneWidget);
     });
   });
