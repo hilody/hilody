@@ -80,11 +80,14 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
         BackupExportRunning(:final cancellable) => [
           _Progress(cancellable: cancellable),
         ],
-        BackupExportSaved(:final name, :final bytes) => [
+        BackupExportSaved(:final name, :final bytes, :final dropped) => [
           KEmpty(
             icon: KIcons.select,
             title: l.settingsBackupSaved,
-            message: '$name · ${formatBytes(bytes, l.localeName)}',
+            message: [
+              '$name · ${formatBytes(bytes, l.localeName)}',
+              if (dropped > 0) l.settingsBackupDropped(dropped),
+            ].join('\n'),
             announce: true,
             action: FilledButton(
               onPressed: () {

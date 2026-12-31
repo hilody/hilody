@@ -8057,6 +8057,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBackupSaved => 'Backup saved';
 
   @override
+  String settingsBackupDropped(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString items could not be read and were left out.',
+      one: '1 item could not be read and was left out.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupDone => 'Done';
 
   @override

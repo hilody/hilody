@@ -10583,6 +10583,12 @@ abstract class AppLocalizations {
   /// **'Backup saved'**
   String get settingsBackupSaved;
 
+  /// No description provided for @settingsBackupDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 item could not be read and was left out.} other{{n} items could not be read and were left out.}}'**
+  String settingsBackupDropped(int n);
+
   /// No description provided for @settingsBackupDone.
   ///
   /// In en, this message translates to:

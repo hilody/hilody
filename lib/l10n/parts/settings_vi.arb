@@ -973,6 +973,8 @@
   "settingsBackupCancel": "Huỷ",
   "settingsBackupCancelled": "Đã huỷ, không có tệp nào được lưu",
   "settingsBackupSaved": "Đã lưu bản sao lưu",
+  "settingsBackupDropped": "Bỏ qua {n} mục không đọc được.",
+  "@settingsBackupDropped": {"placeholders": {"n": {"type": "int", "format": "decimalPattern"}}},
   "settingsBackupDone": "Xong",
   "settingsBackupError": "Không xuất được. Thử lại.",
   "settingsBackupWriteError": "Không ghi được tệp vào chỗ đã chọn. Chọn chỗ khác rồi xuất lại.",

@@ -7244,6 +7244,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsBackupSaved => 'Đã lưu bản sao lưu';
 
   @override
+  String settingsBackupDropped(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return 'Bỏ qua $nString mục không đọc được.';
+  }
+
+  @override
   String get settingsBackupDone => 'Xong';
 
   @override

@@ -152,6 +152,15 @@ void main() {
     await _open(tester, _Export(const BackupExportSaved('a.zip', 2048)));
     expect(find.text(en.settingsBackupSaved), findsOneWidget);
     expect(find.textContaining('a.zip · '), findsOneWidget);
+    expect(find.textContaining('left out'), findsNothing);
+  });
+
+  testWidgets('a saved export says how much was left out', (tester) async {
+    await _open(
+      tester,
+      _Export(const BackupExportSaved('a.zip', 2048, dropped: 3)),
+    );
+    expect(find.textContaining(en.settingsBackupDropped(3)), findsOneWidget);
   });
 
   const states = <BackupExportState>[

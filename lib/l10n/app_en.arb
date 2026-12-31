@@ -5619,6 +5619,15 @@
   "settingsBackupCancel": "Cancel",
   "settingsBackupCancelled": "Cancelled, no file was saved",
   "settingsBackupSaved": "Backup saved",
+  "settingsBackupDropped": "{n, plural, =1{1 item could not be read and was left out.} other{{n} items could not be read and were left out.}}",
+  "@settingsBackupDropped": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "settingsBackupDone": "Done",
   "settingsBackupError": "Could not export. Try again.",
   "settingsBackupWriteError": "Could not write the file to the chosen place. Choose another place and export again.",

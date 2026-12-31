@@ -97,6 +97,25 @@ void main() {
     confirmReplace: (_) async => replace,
   );
 
+  test('a saved export keeps the count of what was left out', () async {
+    // A cover whose picture is gone.
+    await db.customStatement(
+      'INSERT INTO custom_covers (kind, item_key, cover_key, updated_at) '
+      "VALUES ('artist', 'YQ', 'cc/cccccccccccccccccccccccccccccccc', 1)",
+    );
+
+    await notifier().start(
+      {BackupChoice.edits},
+      filter: _filter,
+      confirmReplace: (_) async => true,
+    );
+
+    expect(
+      state(),
+      isA<BackupExportSaved>().having((s) => s.dropped, 'dropped', 1),
+    );
+  });
+
   test('saves a file of today and removes the temporary one', () async {
     final stale = File('${folder().path}/old.zip')..createSync(recursive: true);
     List<String>? copied;
