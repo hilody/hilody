@@ -45,6 +45,9 @@ const _queries = <BackupPart, ({String table, String? where})>{
         'OR t.lyrics_offset_ms <> 0 OR t.lyrics_offset_updated_at IS NOT NULL '
         'OR t.excluded_at IS NOT NULL)',
   ),
+  // Its rows of songs no longer in the table are left out by the join on the
+  // song: the user cannot see those songs.
+  BackupPart.trackEdits: (table: 'track_edits', where: null),
   BackupPart.tracks: (table: 'tracks', where: null),
   BackupPart.sources: (table: 'sources', where: null),
 };
@@ -165,6 +168,11 @@ class BackupReader {
       fields
         ..add('t.uid AS "track"')
         ..add('t.id AS "_track_id"');
+    }
+    if (part == BackupPart.trackEdits) {
+      // Keyed by the uid of the song, not its number.
+      fields.add('s.id AS "_track_id"');
+      joins.write(' CROSS JOIN tracks AS s ON s.uid = t.track_uid');
     }
     return 'SELECT ${fields.join(', ')} FROM "$base" AS t$joins';
   }

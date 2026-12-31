@@ -122,6 +122,7 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
   await each(BackupPart.playlistEntries, 'playlist_entries', const {});
   await each(BackupPart.savedItems, 'saved_items', const {});
   await each(BackupPart.savedItemTracks, 'saved_item_tracks', const {});
+  await each(BackupPart.trackEdits, 'track_edits', const {});
   await each(BackupPart.plays, 'play_log', const {
     'device_id': 'backup',
     'updated_at': 0,
@@ -240,6 +241,12 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
           '${uids['tracks']![row['track_id']]}',
     ),
     'plays': await part(BackupPart.plays, 'play_log'),
+    'track_edits': await part(
+      BackupPart.trackEdits,
+      'track_edits',
+      where: 'track_uid IN (SELECT uid FROM tracks)',
+      identity: (row) => row['track_uid']! as String,
+    ),
     'track_user': await part(
       BackupPart.trackUser,
       'tracks',

@@ -42,6 +42,7 @@ const backupFieldRenames = <String, String>{
   'track_composers.composer_name': 'composers',
   'track_genres.genre_name': 'genres',
   'source_mounts.root': 'mount_root',
+  'track_edits.track_uid': 'track',
 };
 
 /// The keys of `track_details.extra_tags` that go into the file: `online` as a

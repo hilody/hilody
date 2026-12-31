@@ -167,6 +167,18 @@ const Map<String, List<Row>> _expected = {
       'language_detected': 0,
       'added_at': 1,
       'status': 'present',
+      'edited': true,
+    },
+  ],
+  'track_edits': [
+    // A row of a newer app version goes into the file as it is.
+    {
+      'track': 'trk-8',
+      'edits': '{"v":2,"title":"Mine"}',
+      'source': '{"v":2,"title":"Theirs"}',
+      'source_kind': 'file',
+      'version': 2,
+      'updated_at': 7100,
     },
   ],
   'track_user': [
@@ -522,6 +534,18 @@ Future<void> _fill(AppDatabase db) async {
     'lyrics_offset_updated_at = 6200',
   );
   await mine(t2, 'rating_updated_at = 6300');
+
+  // The second row is of a song that is gone: it stays out.
+  for (final uid in ['trk-8', 'trk-gone']) {
+    await insertRow(db, 'track_edits', {
+      'track_uid': uid,
+      'edits': '{"v":2,"title":"Mine"}',
+      'source': '{"v":2,"title":"Theirs"}',
+      'source_kind': 'file',
+      'version': 2,
+      'updated_at': 7100,
+    });
+  }
 }
 
 class _Statements extends QueryInterceptor {
@@ -697,7 +721,10 @@ void main() {
     await export(choices: {BackupChoice.edits});
 
     final lines = readLines(target);
-    expect(lines.keys, unorderedEquals(['track_user', 'tracks', 'sources']));
+    expect(
+      lines.keys,
+      unorderedEquals(['track_user', 'track_edits', 'tracks', 'sources']),
+    );
     expect(
       lines['tracks']!.map((l) => l['uid']),
       unorderedEquals(['trk-1', 'trk-2', 'trk-8']),
@@ -894,6 +921,46 @@ void main() {
         'edited': true,
       },
     });
+  });
+
+  test('an edited plugin song keeps what the plugin said', () async {
+    final source = await addSource(db, uid: 'src-p');
+    await addTrack(db, source, uid: 'p', locator: 'p', title: 'Mine');
+    await upsertTrackEdit(
+      db,
+      trackUid: 'p',
+      edits: TrackEdits({TrackEditField.title: 'Mine'}),
+      source: TrackSource(
+        title: 'Theirs',
+        genres: ['Jazz'],
+        composers: ['D'],
+        year: 1999,
+      ),
+      sourceKind: 'plugin',
+      now: 1,
+    );
+    final stored =
+        (await db
+                .customSelect('SELECT edits, source FROM track_edits')
+                .getSingle())
+            .data;
+    await export(choices: {BackupChoice.edits});
+
+    final lines = readLines(target);
+    final edit = lines['track_edits']!.single;
+    expect(edit['edits'], stored['edits']);
+    expect(edit['source'], stored['source']);
+    expect(
+      (decodeTrackSource(
+        edit['source']! as String,
+      ) as TrackSourceDecoded).source.year,
+      1999,
+    );
+    final song = lines['tracks']!.single;
+    expect(
+      [song['title'], song['genre'], song['composer'], song['year']],
+      ['Theirs', 'Jazz', 'D', 1999],
+    );
   });
 
   test('a large part is cut into chunks with every row once', () async {

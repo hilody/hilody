@@ -35,12 +35,12 @@ enum BackupPart {
   savedItemTracks('saved_item_tracks', choice: BackupChoice.playlists),
   plays('plays', choice: BackupChoice.history),
   trackUser('track_user', choice: BackupChoice.edits),
+  trackEdits('track_edits', choice: BackupChoice.edits),
   tracks('tracks'),
   sources('sources'),
 
   // Declared in the column table, not written yet. One that is written
   // moves above `tracks`, which takes what the parts before it name.
-  trackEdits('track_edits', written: false),
   songSpeeds('song_speeds', written: false),
   trackLyricsChoices('track_lyrics_choices', written: false),
   lyricsPins('lyrics_pins', written: false),
