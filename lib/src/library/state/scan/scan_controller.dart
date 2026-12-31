@@ -216,7 +216,7 @@ class ScanController
           final full = _queuedFull;
           _scanQueued = false;
           _queuedFull = false;
-          _session.retryUnreadable = _queuedRetry;
+          _session.retryUnreadable = false;
           _queuedRetry = false;
           final requested = _callerScan;
           _callerScan = false;

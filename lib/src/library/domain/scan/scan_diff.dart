@@ -153,7 +153,6 @@ ScanDiff diffScan(
         full ||
         row == null ||
         !row.isPresent ||
-        (retryErrors && row.hasError) ||
         row.mtimeMs != file.mtimeMs ||
         row.sizeBytes != file.sizeBytes ||
         row.tagsVersion < tagsVersion ||

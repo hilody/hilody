@@ -79,8 +79,7 @@ Future<ScanOutcome> runScanPass(
           final r = result.report;
           // A suspect root (empty, with rows kept) is a drive that is gone
           // for all the app can tell.
-          if (r.unreachable || r.rootSuspect) out.unreachable.add(folder.root);
-          out.unreachable.addAll(r.unreadableDirs);
+          if (r.unreachable) out.unreachable.add(folder.root);
           out.skipped += r.transientSkipped - r.uncountedSkipped;
           if (r.added + r.updated + r.missingMarked > 0) {
             // A copy that went missing may have been the shown one.

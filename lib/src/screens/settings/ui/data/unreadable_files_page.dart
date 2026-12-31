@@ -122,7 +122,7 @@ class _UnreadableFilesPageState extends ConsumerState<UnreadableFilesPage> {
           showBar: false,
         ),
       // A running or failed scan cannot vouch for the files.
-      if (empty && !scanning && status is! ScanFailed)
+      if (empty)
         KEmpty(icon: KIcons.select, message: l.settingsUnreadableNone)
       else if (!scanning)
         Padding(
@@ -134,7 +134,7 @@ class _UnreadableFilesPageState extends ConsumerState<UnreadableFilesPage> {
               const KGap(KSpace.x2),
               FilledButton.tonalIcon(
                 onPressed: () => unawaited(
-                  ref.read(libraryScanCommandsProvider).rescanUnreadable(),
+                  ref.read(libraryScanCommandsProvider).rescan(),
                 ),
                 icon: const Icon(KIcons.rescan),
                 label: Text(l.settingsUnreadableRescan),

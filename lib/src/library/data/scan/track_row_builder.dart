@@ -202,7 +202,7 @@ BuiltTrack buildSnapshotRow({
   final languageFromTag = tagLanguage != null;
 
   final resetCovers =
-      stored == null || stored.revision != revision || stored.hasError;
+      stored == null || stored.revision != revision;
 
   final row = TracksCompanion(
     uid: Value(uid ?? trackUid(sourceUid, locator)),

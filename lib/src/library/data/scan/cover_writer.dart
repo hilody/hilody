@@ -144,7 +144,7 @@ Future<CoverBatchOutcome> applyCoverResults(
           out.skip.add(r.trackId);
           // A cache that cannot be written says nothing about the song: the
           // row keeps what it held, a real cover error included.
-          if (!r.cacheFailure) updates.add(_setError(r.trackId, kind));
+          updates.add(_setError(r.trackId, kind));
         }
     }
   }

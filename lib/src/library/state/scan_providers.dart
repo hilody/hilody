@@ -11,7 +11,6 @@ final scanStatusProvider = StreamProvider<ScanStatus>(
 /// What the last scan could not read, for as long as the app runs.
 final scanProblemsProvider = Provider<ScanProblems>((ref) {
   final problems = ref.watch(scanControllerProvider).problems;
-  problems.addListener(ref.invalidateSelf);
   ref.onDispose(() => problems.removeListener(ref.invalidateSelf));
   return problems.value;
 });

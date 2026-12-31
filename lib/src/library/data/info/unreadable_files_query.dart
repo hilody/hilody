@@ -16,6 +16,7 @@ Stream<List<UnreadableFile>> watchUnreadableFiles(AppDatabase db) =>
       {db.tracks, db.sources, db.sourceMounts},
       () => _unreadableFiles(db),
       equals: listEquals,
+      interval: Duration.zero,
     );
 
 Future<List<UnreadableFile>> _unreadableFiles(AppDatabase db) => db
