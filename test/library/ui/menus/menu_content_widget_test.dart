@@ -8,6 +8,7 @@ import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/covers/cover_dialog_head.dart';
 import 'package:hilody/src/library/ui/menus/menu_action_runner.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
+import 'package:hilody/src/library/ui/menus/menu_layout.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
@@ -32,6 +33,71 @@ import 'menu_fixtures.dart';
 import 'menu_pump.dart';
 
 void main() {
+  testWidgets(
+    'row tiles override bar slots and preserve live titles and disabled reasons',
+    (t) async {
+      await t.pumpWidget(const MaterialApp(home: Scaffold()));
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final runner = MenuActionRunner(c, t.element(find.byType(Scaffold)));
+      final title = ValueNotifier('Sleep in 5');
+      final spec = MenuSpec(
+        header: const MenuHeader(image: MenuImage.tile, title: 'Song'),
+        groups: [
+          [
+            MenuItemSpec(
+              MenuItemId.sleepTimer,
+              icon: KIcons.play,
+              title: 'Sleep timer',
+              liveTitle: title,
+              action: MenuAction.run((_) async {}),
+            ),
+            const MenuItemSpec(
+              MenuItemId.lyrics,
+              icon: KIcons.play,
+              title: 'Lyrics source',
+              enabled: false,
+              subtitle: 'Missing',
+            ),
+            const MenuItemSpec(
+              MenuItemId.playlist,
+              icon: KIcons.play,
+              title: 'Save song',
+              enabled: false,
+            ),
+          ],
+        ],
+        actionBar: const MenuActionBarSpec(kind: MenuBarKind.song),
+      );
+      expect(renderMenu(spec, l10n, runner).legacyBar, isTrue);
+      final page = renderMenu(
+        placeMenu(spec, MenuKind.nowPlaying),
+        l10n,
+        runner,
+      );
+      expect(page.actions.map((a) => a.label), ['Playlist', 'Sleep', 'Lyrics']);
+      expect(page.actions.first.tooltip, 'Save song');
+      expect(page.actions.first.disabledReason, l10n.libraryRowCannotPlay);
+      expect(page.actions.last.disabledReason, 'Missing');
+      expect(page.actions[1].name, 'Sleep in 5');
+      title.value = 'Sleep in 4';
+      expect(page.actions[1].name, 'Sleep in 4');
+      expect(page.headerAction, isNotNull);
+      expect(page.groups, isEmpty);
+      expect(
+        renderMenu(
+          placeMenu(
+            spec.copyWith(groups: [], clearActionBar: true),
+            MenuKind.short,
+          ),
+          l10n,
+          runner,
+        ).actions,
+        isEmpty,
+      );
+    },
+  );
+
   group('Copy sub-page clipboard & snackbar', () {
     testWidgets(
       'tapping an item in Copy sub-page copies exact value, closes menu once, and shows "Copied"',

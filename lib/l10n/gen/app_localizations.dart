@@ -3838,6 +3838,24 @@ abstract class AppLocalizations {
   /// **'Copied'**
   String get libraryMenuCopied;
 
+  /// No description provided for @libraryMenuBarShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle'**
+  String get libraryMenuBarShuffle;
+
+  /// No description provided for @libraryMenuBarSleepTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get libraryMenuBarSleepTimer;
+
+  /// No description provided for @libraryMenuBarLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get libraryMenuBarLyrics;
+
   /// No description provided for @libraryMenuBarNext.
   ///
   /// In en, this message translates to:
@@ -5351,13 +5369,13 @@ abstract class AppLocalizations {
   /// No description provided for @libraryAiNotForSong.
   ///
   /// In en, this message translates to:
-  /// **'The source of this song does not allow its data to be used with AI.'**
+  /// **'This source does not allow AI use'**
   String get libraryAiNotForSong;
 
   /// No description provided for @libraryAiNotForSongs.
   ///
   /// In en, this message translates to:
-  /// **'The source of these songs does not allow their data to be used with AI.'**
+  /// **'These sources do not allow AI use'**
   String get libraryAiNotForSongs;
 
   /// No description provided for @librarySourceRetrying.

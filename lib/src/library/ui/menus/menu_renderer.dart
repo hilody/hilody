@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart' show BorderRadius;
+import 'package:material_ui/material_ui.dart' show BorderRadius, BuildContext;
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../browse/item_covers.dart';
@@ -44,6 +44,20 @@ KMenuPage renderMenu(
   final header = spec.header;
   var overRunning = false;
   final bar = spec.actionBar;
+  final tiles = spec.tiles;
+  final rows = {for (final item in spec.tileRows) item.id: item};
+  final slots = bar == null
+      ? const <MenuItemId, KMenuAction>{}
+      : _actionBar(
+          bar,
+          l10n,
+          runner,
+          header: tiles != null,
+          favorite: favorite,
+          favoriteClosesWhenOn:
+              spec.favoriteClosesWhenOn || bar.favoriteIds.length > 1,
+          favoriteClosesWhenOff: spec.favoriteClosesWhenOff,
+        );
   return KMenuPage(
     header: !showHeader
         ? null
@@ -77,18 +91,30 @@ KMenuPage renderMenu(
       favoriteClosesWhenOn: spec.favoriteClosesWhenOn,
       favoriteClosesWhenOff: spec.favoriteClosesWhenOff,
     ),
-    actions: bar == null
-        ? const []
-        : _actionBar(
-            bar,
-            l10n,
-            runner,
-            favorite: favorite,
-            favoriteClosesWhenOn:
-                spec.favoriteClosesWhenOn || bar.favoriteIds.length > 1,
-            favoriteClosesWhenOff: spec.favoriteClosesWhenOff,
-          ),
-    footer: bar != null || spec.queueIds.isEmpty
+    legacyBar: tiles == null,
+    headerAction: tiles == null ? null : slots[MenuItemId.favorite],
+    actions: tiles == null
+        ? slots.values.toList()
+        : [
+            for (final id in tiles)
+              if (rows[id] case final item?)
+                _tile(item, pageOf, l10n, runner)
+              else if (slots[id] case final slot?)
+                slot,
+            if (spec.advanced.any((group) => group.isNotEmpty))
+              _tile(
+                MenuItemSpec(
+                  MenuItemId.advanced,
+                  icon: KIcons.advanced,
+                  title: l10n.libraryMenuAdvanced,
+                  page: advancedPageKey,
+                ),
+                pageOf,
+                l10n,
+                runner,
+              ),
+          ],
+    footer: tiles != null || bar != null || spec.queueIds.isEmpty
         ? const []
         : [
             KMenuButton(
@@ -105,10 +131,41 @@ KMenuPage renderMenu(
   );
 }
 
-List<KMenuAction> _actionBar(
+KMenuAction _tile(
+  MenuItemSpec item,
+  KMenuPage? Function(String?) pageOf,
+  AppLocalizations l10n,
+  MenuActionRunner runner,
+) {
+  final row = _row(item, pageOf, l10n, runner);
+  return KMenuAction(
+    icon: item.icon,
+    label: switch (item.id) {
+      MenuItemId.play || MenuItemId.playThis => l10n.libraryPlay,
+      MenuItemId.playNext => l10n.libraryMenuBarNext,
+      MenuItemId.queueAppend => l10n.libraryMenuBarQueueEnd,
+      MenuItemId.playlist => l10n.libraryMenuBarPlaylist,
+      MenuItemId.shuffle => l10n.libraryMenuBarShuffle,
+      MenuItemId.sleepTimer => l10n.libraryMenuBarSleepTimer,
+      MenuItemId.lyrics => l10n.libraryMenuBarLyrics,
+      _ => item.title,
+    },
+    tooltip: item.title,
+    liveTooltip: item.liveTitle,
+    disabledReason: item.active
+        ? null
+        : item.subtitle ?? l10n.libraryRowCannotPlay,
+    opens: row.opens == null ? null : row,
+    onPressed: row.onTap,
+    onRunOver: row.onRunOver,
+  );
+}
+
+Map<MenuItemId, KMenuAction> _actionBar(
   MenuActionBarSpec bar,
   AppLocalizations l10n,
   MenuActionRunner runner, {
+  required bool header,
   ValueListenable<bool>? favorite,
   bool favoriteClosesWhenOn = false,
   bool favoriteClosesWhenOff = false,
@@ -139,6 +196,16 @@ List<KMenuAction> _actionBar(
       );
     }
     if (liveFav != null) {
+      void toggle(BuildContext? menu) {
+        final current = liveFav.value;
+        final action =
+            bar.favoriteToggle?.call(current) ??
+            (bar.favoriteIds.isNotEmpty
+                ? MenuAction.favorite(bar.favoriteIds, on: !current)
+                : bar.favoriteAction);
+        if (action != null) runner.run(action, menu: menu);
+      }
+
       final closesOnTap = (favoriteClosesWhenOn || favoriteClosesWhenOff)
           ? () => liveFav.value ? favoriteClosesWhenOn : favoriteClosesWhenOff
           : null;
@@ -151,15 +218,8 @@ List<KMenuAction> _actionBar(
         onTooltip: onTooltip,
         on: liveFav,
         closesOnTap: closesOnTap,
-        onPressed: () {
-          final current = liveFav.value;
-          final action =
-              bar.favoriteToggle?.call(current) ??
-              (bar.favoriteIds.isNotEmpty
-                  ? MenuAction.favorite(bar.favoriteIds, on: !current)
-                  : bar.favoriteAction);
-          if (action != null) runner.run(action);
-        },
+        onPressed: () => toggle(null),
+        onStay: header ? toggle : null,
       );
     }
     final on = bar.favoriteOn;
@@ -179,23 +239,23 @@ List<KMenuAction> _actionBar(
     );
   }
 
-  return [
-    KMenuAction(
+  return {
+    MenuItemId.playNext: KMenuAction(
       icon: KIcons.playlistPlay,
       label: l10n.libraryMenuBarNext,
       tooltip: l10n.libraryMenuPlayNext,
       disabledReason: bar.playNextDisabledReason,
       onPressed: bar.playNext ?? () => runner.playNext(bar.queueIds),
     ),
-    KMenuAction(
+    MenuItemId.queueAppend: KMenuAction(
       icon: KIcons.queueMusic,
       label: l10n.libraryMenuBarQueueEnd,
       tooltip: l10n.libraryMenuAddToQueueEnd,
       disabledReason: bar.enqueueDisabledReason,
       onPressed: bar.enqueue ?? () => runner.enqueue(bar.queueIds),
     ),
-    favoriteSlot(),
-    KMenuAction(
+    MenuItemId.favorite: favoriteSlot(),
+    MenuItemId.playlist: KMenuAction(
       icon: KIcons.playlistAdd,
       label: l10n.libraryMenuBarPlaylist,
       tooltip: l10n.libraryMenuAddToPlaylist,
@@ -224,7 +284,7 @@ List<KMenuAction> _actionBar(
       loadFailedLabel: l10n.playlistAddFailed,
     ),
     if (isSong)
-      KMenuAction(
+      MenuItemId.select: KMenuAction(
         icon: bar.selected ? KIcons.deselect : KIcons.select,
         label: bar.selected
             ? l10n.libraryMenuBarDeselect
@@ -237,7 +297,7 @@ List<KMenuAction> _actionBar(
             ? () {}
             : () => runner.run(bar.selectAction!),
       ),
-  ];
+  };
 }
 
 KMenuPage _page(

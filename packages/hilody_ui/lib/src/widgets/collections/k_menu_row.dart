@@ -60,6 +60,7 @@ class KMenuRowTile extends StatefulWidget {
     this.onDetachNode,
     this.open = false,
     this.oneLine = false,
+    this.compact = false,
   });
 
   final KMenuRow row;
@@ -69,6 +70,7 @@ class KMenuRowTile extends StatefulWidget {
   final bool autofocus;
   final bool open;
   final bool oneLine;
+  final bool compact;
   final VoidCallback? onOpen;
   final ValueChanged<VoidCallback>? onStay;
   final ValueChanged<Future<bool> Function()>? onRunOver;
@@ -224,7 +226,7 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                     child: Padding(
                       padding: EdgeInsets.symmetric(
                         horizontal: edges.axisInset,
-                        vertical: KSpace.x1,
+                        vertical: widget.compact ? 0 : KSpace.x1,
                       ),
                       child: Row(
                         children: [

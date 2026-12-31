@@ -2496,6 +2496,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryMenuCopied => 'Đã chép';
 
   @override
+  String get libraryMenuBarShuffle => 'Ngẫu nhiên';
+
+  @override
+  String get libraryMenuBarSleepTimer => 'Hẹn giờ';
+
+  @override
+  String get libraryMenuBarLyrics => 'Lời';
+
+  @override
   String get libraryMenuBarNext => 'Tiếp theo';
 
   @override
@@ -3831,12 +3840,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đã thêm vào Yêu thích và Thư viện';
 
   @override
-  String get libraryAiNotForSong =>
-      'Nguồn của bài này không cho dùng dữ liệu với AI.';
+  String get libraryAiNotForSong => 'Nguồn này không cho dùng với AI';
 
   @override
-  String get libraryAiNotForSongs =>
-      'Nguồn của các bài này không cho dùng dữ liệu với AI.';
+  String get libraryAiNotForSongs => 'Nguồn các bài này không cho dùng với AI';
 
   @override
   String get librarySourceRetrying => 'Đang thử lại';

@@ -1,7 +1,18 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show FontLoader;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/library/ui/menus/menu_action_runner.dart';
 import 'package:hilody/src/library/ui/menus/menu_layout.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/library/ui/menus/menu_renderer.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 // In display order. A minus marks a row moved into Advanced above five.
 const _cases = [
@@ -114,6 +125,150 @@ MenuSpec _spec(List<MenuItemSpec> rows) => MenuSpec(
 );
 
 void main() {
+  setUpAll(() async {
+    final loader = FontLoader('Nunito');
+    for (final face in ['Regular', 'Medium', 'Bold']) {
+      loader.addFont(
+        Future.value(
+          ByteData.sublistView(
+            File('assets/fonts/Nunito-$face.ttf').readAsBytesSync(),
+          ),
+        ),
+      );
+    }
+    await loader.load();
+  });
+  for (final words in [AppLocalizationsEn(), AppLocalizationsVi()]) {
+    test('concise labels in ${words.localeName}', () {
+      final vi = words.localeName == 'vi';
+      expect(
+        words.playlistFavoritedAll(14, 0),
+        vi ? 'Đã thêm 14 bài vào Yêu thích' : 'Added 14 to Favorites',
+      );
+      expect(
+        words.libraryAiNotForSong,
+        vi
+            ? 'Nguồn này không cho dùng với AI'
+            : 'This source does not allow AI use',
+      );
+      expect(
+        words.libraryAiNotForSongs,
+        vi
+            ? 'Nguồn các bài này không cho dùng với AI'
+            : 'These sources do not allow AI use',
+      );
+    });
+    for (final (count, scale) in [(4, 1.0), (5, 1.0), (5, 2.0)]) {
+      testWidgets(
+        '${words.localeName} sheet fits $count rows at $scale for every footer',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(393, 660);
+          tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+          tester.view.padding = const FakeViewPadding(bottom: 24);
+          addTearDown(tester.view.reset);
+          final container = ProviderContainer();
+          addTearDown(container.dispose);
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              builder: (c, child) => MediaQuery(
+                data: MediaQuery.of(c)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: const Scaffold(body: SizedBox.shrink()),
+            ),
+          );
+          final root = tester.element(find.byType(Scaffold));
+          final runner = MenuActionRunner(container, root);
+          final reasons = [
+            words.libraryAiNotForSongs,
+            words.libraryAiNotForSong,
+            words.libraryMenuNoAlbum,
+            words.libraryMenuNoArtist,
+            words.libraryVariousArtists,
+            words.libraryInfoMissingTitle,
+            words.libraryMenuEditNotInLibrary,
+            words.libraryNothingToPlay,
+            words.libraryRowCannotPlay,
+          ];
+          final path = '/Music/After Hours/The Weeknd/' * 4;
+          for (final kind in MenuKind.values) {
+            final reason = reasons[kind.index % reasons.length];
+            final rows = [
+              for (var i = 0; i < count; i++)
+                MenuItemSpec(
+                  MenuItemId.goTo,
+                  key: i,
+                  icon: KIcons.play,
+                  title: 'Track $i',
+                  enabled: i != 0,
+                  subtitle: i == 0 ? reason : path,
+                ),
+            ];
+            final spec = MenuSpec(
+              header: MenuHeader(
+                image: MenuImage.tile,
+                title: 'After Hours ' * 12,
+                subtitle: path,
+                note: path,
+              ),
+              groups: [
+                rows.take(1).toList(),
+                rows.skip(1).take(2).toList(),
+                rows.skip(3).toList(),
+              ],
+              tiles: _tiles(kind),
+              tileRows: _tiles(kind)
+                  .map(
+                    (id) => MenuItemSpec(
+                      id,
+                      icon: KIcons.play,
+                      title: id.name,
+                      action: MenuAction.run((_) async {}),
+                    ),
+                  )
+                  .toList(),
+              advanced: [
+                [_row(MenuItemId.delete)],
+              ],
+            );
+            final page = renderMenu(spec, words, runner);
+            expect(page.actions, hasLength(4));
+            expect(
+              page.actions.last.opens!.opens!.groups.single.single.title,
+              'delete',
+            );
+            final closed = showKLayeredMenu(root, root: page);
+            await tester.pumpAndSettle();
+            final position = tester
+                .state<ScrollableState>(find.byType(Scrollable))
+                .position;
+            expect(
+              position.maxScrollExtent,
+              scale == 1 ? equals(0) : greaterThan(0),
+              reason: '$kind',
+            );
+            final line = find.text(reason);
+            expect(
+              tester.widget<Text>(line).maxLines,
+              count == 5 && scale == 1 ? 1 : null,
+            );
+            expect(
+              tester.renderObject<RenderParagraph>(line).didExceedMaxLines,
+              isFalse,
+              reason: reason,
+            );
+            Navigator.of(root).pop();
+            await tester.pumpAndSettle();
+            await closed;
+          }
+        },
+      );
+    }
+  }
+
   test(
     'every kind has examples',
     () => expect(_cases.map((e) => e.$1).toSet(), MenuKind.values.toSet()),

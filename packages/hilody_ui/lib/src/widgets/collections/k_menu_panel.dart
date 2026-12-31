@@ -249,6 +249,7 @@ class KMenuPanelState extends State<KMenuPanel> {
             KMenuRowTile(
               row: row,
               oneLine: oneLine,
+              compact: compact,
               autofocus: first && row.active,
               open: !mobile && isOpen,
               onActivate: widget.onActivate,

@@ -2721,6 +2721,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryMenuCopied => 'Copied';
 
   @override
+  String get libraryMenuBarShuffle => 'Shuffle';
+
+  @override
+  String get libraryMenuBarSleepTimer => 'Sleep';
+
+  @override
+  String get libraryMenuBarLyrics => 'Lyrics';
+
+  @override
   String get libraryMenuBarNext => 'Next';
 
   @override
@@ -4194,12 +4203,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Added to Favorites and library';
 
   @override
-  String get libraryAiNotForSong =>
-      'The source of this song does not allow its data to be used with AI.';
+  String get libraryAiNotForSong => 'This source does not allow AI use';
 
   @override
-  String get libraryAiNotForSongs =>
-      'The source of these songs does not allow their data to be used with AI.';
+  String get libraryAiNotForSongs => 'These sources do not allow AI use';
 
   @override
   String get librarySourceRetrying => 'Retrying';
