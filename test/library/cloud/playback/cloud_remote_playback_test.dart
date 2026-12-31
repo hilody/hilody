@@ -9,6 +9,8 @@ import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
@@ -49,6 +51,7 @@ import '../../../online/proxy/support/sniff_bytes.dart';
 import '../../../playback/support/controller_harness.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/memory_settings_store.dart';
+import '../../../support/test_app_paths.dart';
 import '../../../support/test_cloud_connections.dart';
 
 class _FakeNetworkCost implements NetworkCost {
@@ -372,6 +375,11 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           networkCostProvider.overrideWithValue(network),
           cloudAccountSessionsProvider.overrideWithValue(sessions),
+          // The stream cache reads both; no folder is made under this one.
+          appPathsProvider.overrideWithValue(
+            TestAppPaths.under(Directory('/nonexistent'), create: false),
+          ),
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         ],
       );
       addTearDown(c.dispose);

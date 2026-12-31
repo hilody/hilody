@@ -354,3 +354,21 @@ final Setting<List<EqualizerUserPreset>> equalizerPresetsSetting =
         for (final p in v) {'id': p.id, 'name': p.name, 'gains': p.gains},
       ],
     );
+
+/// The size limits offered for the stream cache, in MB; zero is off.
+const streamCacheSizesMb = [0, 512, 1024, 2048, 5120, 10240];
+
+/// Settings key `playback.stream_cache_mb`, default 1 GB. A value that is not
+/// one of [streamCacheSizesMb] reads as the default.
+final Setting<int> streamCacheMbSetting = Setting<int>(
+  'playback.stream_cache_mb',
+  1024,
+  decode: (json) {
+    final mb = _int(json);
+    if (!streamCacheSizesMb.contains(mb)) {
+      throw FormatException('Not a stream cache size: $json');
+    }
+    return mb;
+  },
+  encode: (v) => v,
+);

@@ -1,27 +1,38 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/player_ready.dart';
 import 'package:hilody/src/playback/state/stream_store_provider.dart';
 
+import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
+import '../stream_cache/store_harness.dart';
 import '../support/controller_harness.dart';
 
 void main() {
   late Directory root;
+  late MemorySettingsStore settings;
 
-  setUp(() async => root = await Directory.systemTemp.createTemp('store'));
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('store');
+    settings = MemorySettingsStore();
+  });
   tearDown(() => root.delete(recursive: true));
 
-  ProviderContainer container(int cap, [List<Override> more = const []]) {
+  ProviderContainer container([List<Override> more = const []]) {
     final c = ProviderContainer(
       overrides: [
-        streamStoreCapProvider.overrideWithValue(cap),
+        settingsStoreProvider.overrideWithValue(settings),
         appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
         ...more,
       ],
@@ -30,22 +41,152 @@ void main() {
     return c;
   }
 
-  test('a cap of zero makes no store and no folder', () {
-    expect(container(0).read(streamStoreProvider), isNull);
-    expect(Directory('${root.path}/cache/stream').existsSync(), isFalse);
-  });
+  Future<void> setMb(int mb) =>
+      writeSetting(settings, streamCacheMbSetting, mb);
 
-  test('a cap opens one store under the cache folder and closes it', () async {
-    final c = container(1 << 20);
-    final store = c.read(streamStoreProvider)!;
+  /// Waits for what a settings change asked of the store.
+  Future<void> applied(StreamStore store) async {
+    await pumpEventQueue();
+    await store.settle();
+  }
+
+  Future<void> put(StreamStore store, String name, int length) async {
+    final key = StreamKey(StreamRoute.cloud, 'source', name);
+    final copy = (await store.create(key, info(length, name)))!;
+    store.write(copy, 0, bytes(length));
+    await store.closeCopy(copy);
+  }
+
+  test('one store opens under the cache folder, 1 GB by default', () async {
+    final c = container();
+    final store = c.read(streamStoreProvider);
     expect(identical(c.read(streamStoreProvider), store), isTrue);
     await store.ready;
     expect(store.enabled, isTrue);
     expect(store.root.path, '${root.path}/cache/stream');
-    expect(store.capBytes, 1 << 20);
+    expect(store.capBytes, 1 << 30);
     c.dispose();
     expect(store.enabled, isFalse);
     await store.close();
+  });
+
+  test('a stored limit that is not on offer reads as the default', () {
+    for (final odd in [-1, 700, 1 << 40, 512.5, '512', true, null]) {
+      final store = MemorySettingsStore();
+      unawaited(store.write(streamCacheMbSetting.key, odd));
+      expect(readSetting(store, streamCacheMbSetting), 1024, reason: '$odd');
+    }
+    for (final mb in streamCacheSizesMb) {
+      final store = MemorySettingsStore();
+      unawaited(store.write(streamCacheMbSetting.key, mb));
+      expect(readSetting(store, streamCacheMbSetting), mb);
+    }
+  });
+
+  test('a new limit goes into the same store: lower, off, on again', () async {
+    final c = container();
+    final store = c.read(streamStoreProvider);
+    await store.ready;
+    await put(store, 'a', 1000);
+
+    await setMb(512);
+    await applied(store);
+    expect(store.capBytes, 512 << 20);
+    expect(store.totalBytes, 1000);
+
+    // The song that is playing is held, and goes too.
+    store.hold(StreamKey(StreamRoute.cloud, 'source', 'a'));
+    await setMb(0);
+    await applied(store);
+    expect(store.capBytes, 0);
+    expect(await files(store.root), isEmpty);
+    final key = StreamKey(StreamRoute.cloud, 'source', 'b');
+    expect(await store.create(key, info()), isNull);
+
+    await setMb(2048);
+    await applied(store);
+    await put(store, 'b', 100);
+    expect(store.totalBytes, 100);
+    expect(identical(c.read(streamStoreProvider), store), isTrue);
+  });
+
+  test(
+    'started while off, leftovers go and the store can be turned on',
+    () async {
+      final first = await openStore(Directory('${root.path}/cache/stream'));
+      await put(first, 'a', 1000);
+      await first.close();
+
+      await setMb(0);
+      final store = container().read(streamStoreProvider);
+      await store.ready;
+      await store.settle();
+      expect(await files(store.root), isEmpty);
+
+      await setMb(1024);
+      await applied(store);
+      await put(store, 'b', 100);
+      expect(store.totalBytes, 100);
+    },
+  );
+
+  test(
+    'a window without the folder still measures, and deletes nothing',
+    () async {
+      final owner = await openStore(Directory('${root.path}/cache/stream'));
+      await put(owner, 'a', 1000);
+
+      final storage = container().read(streamCacheStorageProvider);
+      await storage.ready;
+      expect(storage.locked, isTrue);
+      expect(await storage.sizeBytes(), 1000);
+      await expectLater(storage.clear(), throwsStateError);
+      await setMb(0);
+      await pumpEventQueue();
+      expect(owner.totalBytes, 1000);
+      expect(await storage.sizeBytes(), 1000);
+    },
+  );
+
+  test('the size follows a folder the system cleared', () async {
+    final c = container();
+    final storage = c.read(streamCacheStorageProvider);
+    final store = c.read(streamStoreProvider);
+    await storage.ready;
+    await put(store, 'a', 1000);
+    expect(await storage.sizeBytes(), 1000);
+
+    await store.root.delete(recursive: true);
+    expect(await storage.sizeBytes(), 0);
+    expect(storage.locked, isFalse);
+  });
+
+  test('a lower limit counts what it would drop, held songs aside', () async {
+    final store = await openStore(Directory('${root.path}/own'));
+    for (final name in ['a', 'b', 'c']) {
+      await put(store, name, 1000);
+    }
+    expect(await store.wouldDrop(3000), 0);
+    // Down to nine tenths of the limit, in whole songs.
+    expect(await store.wouldDrop(2000), 2000);
+    for (final name in ['a', 'b']) {
+      store.hold(StreamKey(StreamRoute.cloud, 'source', name));
+    }
+    expect(await store.wouldDrop(2000), 1000);
+    await store.setCap(2000);
+    await store.settle();
+    expect(store.totalBytes, 2000);
+  });
+
+  test('a disk short of space is told', () async {
+    final store = StreamStore(
+      Directory('${root.path}/own'),
+      freeSpace: (_) async => 0,
+    );
+    addTearDown(store.close);
+    await store.ready;
+    await store.settle();
+    expect(store.outOfSpace, isTrue);
   });
 
   test('played songs go first, then the farthest ahead, the current last', () {
@@ -64,12 +205,12 @@ void main() {
     final uid = {for (final row in rows) row.id: row.uid};
 
     Future<List<String>> ask({required bool created}) async {
-      final c = container(1 << 20, [
+      final c = container([
         appDatabaseProvider.overrideWithValue(h.db),
         playerControllerProvider.overrideWithValue(h.c),
         playerCreatedProvider.overrideWithValue(created),
       ]);
-      final store = c.read(streamStoreProvider)!;
+      final store = c.read(streamStoreProvider);
       final order = await store.queueOrder!();
       c.dispose();
       await store.close();

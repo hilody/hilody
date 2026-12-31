@@ -515,7 +515,7 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   (`SourcePriority.playback`, `cloudSniffFormats`, sequential fallback;
   [stream-proxy.md](stream-proxy.md#cloud-route-source-cloud)).
 - <a id="stored-cloud-songs"></a>**Stored cloud songs** (the
-  [stream cache](stream-proxy.md#the-stream-cache), off while its cap is zero):
+  [stream cache](stream-proxy.md#the-stream-cache), not used while the cache is off):
   a song is stored under `(sources.uid, locator)` as it plays, and a whole copy
   plays without any request to the server, so also while the server is off.
   Account, sign-in, `cloud_gone` and track status are checked first, as for the

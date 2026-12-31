@@ -320,7 +320,11 @@ hand-off, or remove.
 disk, under `<cacheDir>/stream`. `streamStoreProvider`
 (`lib/src/playback/state/stream_store_provider.dart`) opens the one store of
 the app and closes it with the container; nothing waits for its opening scan.
-It is off: `streamStoreCapBytes` is zero, so no store is made. Only the cloud
+Its limit is the setting `playback.stream_cache_mb` (Settings › Data and
+storage: off, 512 MB, 1 (default), 2, 5 or 10 GB). The store is made also while
+off: a limit of zero stores nothing and empties the folder. A new limit goes
+into the running store (`setCap`, plus `clear` for off), so playback is never
+rebuilt. Only the cloud
 route uses it ([cloud.md](cloud.md#stored-cloud-songs)); the plugin route does
 not yet.
 

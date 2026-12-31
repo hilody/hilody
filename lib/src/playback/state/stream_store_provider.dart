@@ -7,32 +7,81 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../database/state/database_providers.dart';
+import '../../foundation/domain/stored_data.dart';
+import '../../platform/domain/setting.dart';
 import '../../platform/state/platform_providers.dart';
+import '../../platform/state/settings_providers.dart';
 import '../data/stream_cache/stream_store.dart';
+import '../domain/playback_settings.dart';
 import 'playback_providers.dart';
 import 'player_ready.dart';
 
-/// The size limit of the stream cache; zero keeps it off: no folder is made
-/// and playback asks the database and the network nothing more. Raised once
-/// the settings can show the cache, clear it and switch it off.
-const streamStoreCapBytes = 0;
-
-final streamStoreCapProvider = Provider<int>((_) => streamStoreCapBytes);
-
-/// The one stream cache of the app, null while it is off. Only the main
-/// isolate may read it (the folder lock works within one isolate). Nothing
-/// waits for its opening scan: until that ends, songs play from the network.
-final streamStoreProvider = Provider<StreamStore?>((ref) {
-  final cap = ref.watch(streamStoreCapProvider);
-  if (cap <= 0) return null;
+/// The one stream cache of the app, also while it is off (a limit of zero
+/// stores nothing and empties the folder). Only the main isolate may read it
+/// (the folder lock works within one isolate). Nothing waits for its opening
+/// scan: until that ends, songs play from the network.
+final streamStoreProvider = Provider<StreamStore>((ref) {
+  // Read, not watched: a new limit goes into the same store. Another store
+  // would not get the folder, and playback would be rebuilt mid-song.
+  final settings = ref.read(settingsStoreProvider);
+  int cap() => readSetting(settings, streamCacheMbSetting) << 20;
   final store = StreamStore(
     Directory(p.join(ref.watch(appPathsProvider).cacheDir.path, 'stream')),
-    capBytes: cap,
+    capBytes: cap(),
     queueOrder: () => _queueOrder(ref),
   );
-  ref.onDispose(() => unawaited(store.close()));
+  // The store's changes, not a provider's: Riverpod pauses those while nothing
+  // listens to this provider.
+  final changes = settings.changes
+      .where((key) => key == streamCacheMbSetting.key)
+      .listen((_) {
+        final bytes = cap();
+        unawaited(store.setCap(bytes));
+        // The limit alone leaves the song that is playing.
+        if (bytes == 0) unawaited(store.clear());
+      });
+  ref.onDispose(() {
+    unawaited(changes.cancel());
+    unawaited(store.close());
+  });
   return store;
 });
+
+/// The stream cache as stored data: its size, clearing it and its state.
+class StreamCacheStorage implements StoredData {
+  StreamCacheStorage(this._store);
+
+  final StreamStore _store;
+
+  @override
+  String get id => 'stream_cache';
+
+  @override
+  Future<int> sizeBytes() => _store.measure();
+
+  @override
+  Future<void> clear() async {
+    if (!await _store.clear()) throw StateError('stream cache not cleared');
+  }
+
+  /// Completes once [locked] is known.
+  Future<void> get ready => _store.ready;
+
+  /// Another window has the folder: nothing here may delete or resize.
+  bool get locked => !_store.enabled;
+
+  /// Nothing more is stored: the disk is nearly full.
+  bool get outOfSpace => _store.outOfSpace;
+
+  Stream<void> get changes => _store.changes;
+
+  /// The bytes a limit of [mb] would delete now.
+  Future<int> wouldDrop(int mb) => _store.wouldDrop(mb << 20);
+}
+
+final streamCacheStorageProvider = Provider<StreamCacheStorage>(
+  (ref) => StreamCacheStorage(ref.watch(streamStoreProvider)),
+);
 
 /// Asked only when the store has to give something up.
 Future<List<String>> _queueOrder(Ref ref) async {

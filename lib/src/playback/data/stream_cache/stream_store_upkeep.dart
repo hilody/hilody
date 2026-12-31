@@ -16,6 +16,52 @@ extension StreamStoreUpkeep on StreamStore {
     return _upkeep();
   }
 
+  /// Storing is paused: the disk is short of space and dropping songs did not
+  /// make up for it.
+  bool get outOfSpace => _full;
+
+  /// Bytes stored now, asked of the folder itself: it may have been cleared by
+  /// the system, or belong to another window.
+  Future<int> measure() async {
+    await ready;
+    await _own();
+    if (!enabled) return _bytesOnDisk();
+    if (_full) await _upkeep(askSpace: true);
+    return totalBytes;
+  }
+
+  Future<int> _bytesOnDisk() async {
+    if (!await root.exists()) return 0;
+    var bytes = 0;
+    for (final dir in await streamGroupFolders(root)) {
+      await for (final e in dir.list(followLinks: false)) {
+        if (e is! File || !e.path.endsWith('.data')) continue;
+        try {
+          bytes += await e.length();
+        } on PathNotFoundException {
+          // Deleted by the window that owns the folder.
+        }
+      }
+    }
+    return bytes;
+  }
+
+  /// The bytes a limit of [cap] would delete now, in the order they would go.
+  Future<int> wouldDrop(int cap) async {
+    await ready;
+    final total = totalBytes;
+    if (total <= cap) return 0;
+    var freed = 0;
+    for (final copy in await _evictionOrder()) {
+      if (freed >= total - _target(cap)) break;
+      freed += copy.ranges.length;
+    }
+    return freed;
+  }
+
+  /// What eviction brings the store down to.
+  static int _target(int cap) => cap * 9 ~/ 10;
+
   void _scheduleUpkeep({bool askSpace = false}) =>
       _home.run(() => unawaited(_upkeep(askSpace: askSpace)));
 
@@ -30,7 +76,7 @@ extension StreamStoreUpkeep on StreamStore {
       if (free != null) short = max(0, StreamStore.reservedFreeBytes - free);
     }
     final total = totalBytes;
-    final excess = total > _cap ? total - _cap * 9 ~/ 10 : 0;
+    final excess = total > _cap ? total - _target(_cap) : 0;
     var freed = 0;
     if (max(short, excess) > 0 && await _own()) {
       for (final copy in await _evictionOrder()) {

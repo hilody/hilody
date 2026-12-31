@@ -15,17 +15,20 @@ import 'package:hilody/src/library/data/cloud/playback/cloud_proxy_paths.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
+import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
-import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/state/stream_store_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../online/proxy/support/sniff_bytes.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/memory_settings_store.dart';
 import '../../../support/test_app_paths.dart';
 import '../../../support/test_cloud_connections.dart';
 
@@ -969,22 +972,75 @@ void main() {
     },
   );
 
-  test('the player of the app gets the store while the cache is on', () async {
+  /// The app's own providers over the accounts of this test.
+  Future<(ProviderContainer, MemorySettingsStore)> app({int mb = 1024}) async {
+    // The folder of the store made in setUp is another one.
+    await cloud.close();
+    await store.close();
+    final settings = MemorySettingsStore();
+    await writeSetting(settings, streamCacheMbSetting, mb);
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         appPathsProvider.overrideWithValue(TestAppPaths.under(dir)),
+        settingsStoreProvider.overrideWithValue(settings),
         networkCostProvider.overrideWithValue(network),
         cloudAccountSessionsProvider.overrideWithValue(sessions),
-        streamStoreCapProvider.overrideWithValue(1 << 20),
       ],
     );
     addTearDown(container.dispose);
-    final store = container.read(streamStoreProvider);
-    expect(store, isNotNull);
-    expect(container.read(cloudPlaybackProvider).store, same(store));
-    await store!.ready;
-    container.dispose();
-    await store.close();
+    store = container.read(streamStoreProvider);
+    cloud = container.read(cloudPlaybackProvider);
+    await store.ready;
+    return (container, settings);
+  }
+
+  test('a new limit never rebuilds the playback or its store', () async {
+    final (container, settings) = await app(mb: 0);
+    final first = cloud;
+    expect(cloud.store, same(store));
+    final (nas, account, track) = await davSong();
+
+    Future<void> setMb(int mb) async {
+      await writeSetting(settings, streamCacheMbSetting, mb);
+      await pumpEventQueue();
+      await store.settle();
+      expect(container.read(streamStoreProvider), same(store));
+      expect(container.read(cloudPlaybackProvider), same(first));
+    }
+
+    // Off: the song plays and no folder of the account is made for it.
+    nas.asked.clear();
+    expect(await play(account, track, stores: false), [nas.files['a']]);
+    expect(store.totalBytes, 0);
+
+    await setMb(1024);
+    expect(await play(account, track), [nas.files['a']]);
+    expect(whole(account), isTrue);
+
+    await setMb(512);
+    expect(whole(account), isTrue);
+
+    // Turned off while the song plays from the copy: it is heard to its end.
+    nas.asked.clear();
+    final heard = await play(
+      account,
+      track,
+      stores: false,
+      opened: () => setMb(0),
+    );
+    expect(heard, [nas.files['a']]);
+    expect(nas.asked, isEmpty);
+    expect(store.totalBytes, 0);
+  });
+
+  test('the next song is stored after the system cleared the cache', () async {
+    await app();
+    final (_, account, track) = await davSong();
+    await play(account, track);
+    await store.root.delete(recursive: true);
+
+    await play(account, track);
+    expect(whole(account), isTrue);
   });
 }
