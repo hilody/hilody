@@ -9,7 +9,6 @@ import '../../domain/remote_origin.dart';
 import '../../domain/remote_playback.dart';
 import '../remote_open_coordinator.dart' show OpenClock;
 import 'proxy_limits.dart';
-import 'stream_cache.dart';
 import 'stream_renewal.dart';
 import 'upstream_opener.dart';
 
@@ -42,7 +41,6 @@ class Playthrough {
   Playthrough({
     required this.url,
     required this.origin,
-    this.cache = const NoStreamCache(),
     required this.gen,
     required this.itemId,
     required this.limits,
@@ -53,8 +51,6 @@ class Playthrough {
 
   final String url;
   final RemoteOrigin origin;
-  final StreamCache cache;
-  final Object cacheKey = Object();
   final int gen;
   final String itemId;
   final ProxyLimits limits;

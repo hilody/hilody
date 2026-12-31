@@ -52,24 +52,12 @@ class BodyPump extends BodyStream {
     if (stopped) return const AttemptOver();
     final to = math.min(pos + hub.limits.chunkBytes - 1, end);
     final cuts = p.cuts;
-    final cached = p.cache.lookup(p.cacheKey, pos);
-    if (cached != null && cached.isNotEmpty) {
-      final stop = await src.admit();
-      if (stop != null) return stop;
-      await send(
-        Uint8List.sublistView(cached, 0, math.min(cached.length, to - pos + 1)),
-      );
-      return const AttemptDone();
-    }
     final o = await src.open(pos, to);
     final chunk = o.chunk;
     if (chunk == null) return o.stop!;
     reached(cuts);
     final limit = (chunk.handle.rangeHonoured ? to : end) - pos + 1;
-    final r = await src.consume(chunk, limit, (bytes) {
-      p.cache.offer(p.cacheKey, pos, bytes);
-      return send(bytes);
-    });
+    final r = await src.consume(chunk, limit, send);
     src.closeHandle();
     return r.end;
   });
