@@ -84,7 +84,7 @@ void main() {
     );
     expect(spec.header.subtitle, '2 folders');
     expect(spec.header.note, '8 songs • 1 h 30 min');
-    expect(spec.queueIds, trackIds(8));
+    expect(spec.actionBar!.queueIds, trackIds(8));
     expect(rowIds(spec.advanced), [MenuItemId.copy, MenuItemId.exclude]);
   });
 
@@ -110,7 +110,7 @@ void main() {
     final spec = _menu(flat: true, direct: 4);
     expect(hasRow(spec, MenuItemId.playDirect), isFalse);
     expect(rowOf(spec, MenuItemId.play).subtitle, isNull);
-    expect(spec.queueIds, trackIds(4));
+    expect(spec.actionBar!.queueIds, trackIds(4));
     expect(spec.header.subtitle, '');
     expect(spec.header.note, '4 songs • 1 h 30 min');
     expect(
@@ -132,7 +132,6 @@ void main() {
     );
     final root = _menu(key: '');
     expect(hasRow(root, MenuItemId.exclude), isFalse);
-    expect(hasRow(root, MenuItemId.advanced), isFalse);
     expect(root.advanced, isEmpty);
     final copyRows = root.pages[copyPageKey]!.groups.single;
     expect(

@@ -182,7 +182,6 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
     ),
     groups: [contextGroup, goCopyGroup, ...otherGroups],
     pages: pages,
-    queueIds: data.ids,
     actionBar: bar,
     tileRows: tileRows,
   );

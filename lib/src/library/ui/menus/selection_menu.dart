@@ -188,7 +188,6 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
       tileIcon: KIcons.multiSelect,
     ),
     groups: [contextGroup, data.keep, itemGroup, remove],
-    queueIds: data.ids,
     actionBar: bar,
     tileRows: tileRows,
     favoriteClosesWhenOn: hasRemote,

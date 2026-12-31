@@ -191,7 +191,6 @@ void main() {
             words.libraryMenuNoArtist,
             words.libraryVariousArtists,
             words.libraryInfoMissingTitle,
-            words.libraryMenuEditNotInLibrary,
             words.tagEditNothing,
             words.libraryNothingToPlay,
             words.libraryRowCannotPlay,
@@ -298,7 +297,6 @@ void main() {
         );
         final root = input.where((r) => !inner.contains(r));
         final spec = _spec([
-          _row(MenuItemId.advanced),
           ...slots.reversed,
           _row(MenuItemId.delete, soon: true),
           ...{for (final r in input.reversed) r.id}

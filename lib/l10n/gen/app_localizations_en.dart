@@ -2736,28 +2736,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryMenuAddToQueueEnd => 'Add to end of queue';
 
   @override
-  String get libraryMenuBarFavorite => 'Favorite';
-
-  @override
-  String get libraryMenuBarFavorited => 'Favorited';
-
-  @override
-  String get libraryMenuBarFavoriteAll => 'Favorite all';
-
-  @override
   String get libraryMenuBarUnfavoriteAll => 'Remove all from favorites';
 
   @override
   String get libraryMenuBarPlaylist => 'Playlist';
-
-  @override
-  String get libraryMenuBarSelect => 'Select';
-
-  @override
-  String get libraryMenuBarDeselect => 'Deselect';
-
-  @override
-  String get libraryMenuBarNoSelect => 'Selection unavailable here';
 
   @override
   String get libraryMenuBarNoFavoriteFolder => 'Not available for folders';
@@ -2779,9 +2761,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryMenuEditAlbum => 'Edit album info';
-
-  @override
-  String get libraryMenuEditNotInLibrary => 'Add to Library to edit';
 
   @override
   String get libraryMenuSelect => 'Select';
@@ -2886,9 +2865,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryMenuPlayNext => 'Play next';
-
-  @override
-  String get libraryMenuAddToQueue => 'Add to queue';
 
   @override
   String get libraryMenuPlayingNext => 'Playing next';
@@ -4360,24 +4336,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistMenuGoToFavorites => 'Go to Favorites';
-
-  @override
-  String get playlistMenuCopyTo => 'Add to playlist…';
-
-  @override
-  String playlistMenuCopyToHint(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countString songs',
-      one: '1 song',
-    );
-    return 'Copy $_temp0 to another playlist.';
-  }
 
   @override
   String get playlistMenuAskAi => 'Ask AI about this playlist';

@@ -18,8 +18,7 @@ import 'k_menu_row.dart';
 
 export 'k_menu_action_bar.dart';
 
-export 'k_menu_row.dart'
-    show KMenuButton, KMenuChip, KMenuPage, KMenuRow, KMenuTrailing;
+export 'k_menu_row.dart' show KMenuChip, KMenuPage, KMenuRow, KMenuTrailing;
 
 /// Mobile sub-pages open as separate stacked bottom sheets while their parent
 /// sheet recedes behind them. Desktop pages sit beside a centred dialog. Back

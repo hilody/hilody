@@ -2511,28 +2511,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryMenuAddToQueueEnd => 'Thêm vào cuối hàng đợi';
 
   @override
-  String get libraryMenuBarFavorite => 'Yêu thích';
-
-  @override
-  String get libraryMenuBarFavorited => 'Đã thích';
-
-  @override
-  String get libraryMenuBarFavoriteAll => 'Thích hết';
-
-  @override
   String get libraryMenuBarUnfavoriteAll => 'Bỏ thích tất cả';
 
   @override
   String get libraryMenuBarPlaylist => 'Playlist';
-
-  @override
-  String get libraryMenuBarSelect => 'Chọn';
-
-  @override
-  String get libraryMenuBarDeselect => 'Bỏ chọn';
-
-  @override
-  String get libraryMenuBarNoSelect => 'Không chọn được ở đây';
 
   @override
   String get libraryMenuBarNoFavoriteFolder => 'Chưa có cho thư mục';
@@ -2554,9 +2536,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryMenuEditAlbum => 'Sửa thông tin album';
-
-  @override
-  String get libraryMenuEditNotInLibrary => 'Thêm vào Thư viện để sửa';
 
   @override
   String get libraryMenuSelect => 'Chọn';
@@ -2658,9 +2637,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryMenuPlayNext => 'Phát tiếp theo';
-
-  @override
-  String get libraryMenuAddToQueue => 'Thêm vào hàng đợi';
 
   @override
   String get libraryMenuPlayingNext => 'Sẽ phát tiếp theo';
@@ -3978,18 +3954,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playlistMenuGoToFavorites => 'Đi tới Yêu thích';
-
-  @override
-  String get playlistMenuCopyTo => 'Thêm vào playlist…';
-
-  @override
-  String playlistMenuCopyToHint(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return 'Chép $countString bài sang playlist khác.';
-  }
 
   @override
   String get playlistMenuAskAi => 'Hỏi AI về playlist này';

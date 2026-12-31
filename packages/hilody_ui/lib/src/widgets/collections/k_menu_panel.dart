@@ -90,7 +90,6 @@ class KMenuPanelState extends State<KMenuPanel> {
   @override
   Widget build(BuildContext context) {
     final page = widget.page;
-    assert(page.actions.isEmpty || page.footer.isEmpty);
     assert(
       menuRowIdsUnique(page),
       'Two menu rows share a sub-page and title: give them a KMenuRow.key.',
@@ -99,7 +98,6 @@ class KMenuPanelState extends State<KMenuPanel> {
     // vertical padding around long lists without shrinking tap targets.
     final compact =
         kHostIsSheet(context) &&
-        !page.legacyBar &&
         page.actions.isNotEmpty &&
         page.groups.expand((g) => g).length >= 4 &&
         MediaQuery.textScalerOf(context).scale(16) <= 16;
@@ -156,31 +154,6 @@ class KMenuPanelState extends State<KMenuPanel> {
                 KSheetToastHost.show(_noticeKey.currentContext!, message),
             actions: page.actions,
             onActivate: widget.onActivate,
-          )
-        else if (page.footer.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.all(KSpace.x4),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, button) in page.footer.indexed) ...[
-                    if (i > 0) const KGap(KSpace.x3),
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: () => widget.onActivate(button.onPressed),
-                        icon: Icon(button.icon),
-                        label: Text(
-                          button.label,
-                          softWrap: true,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
           ),
       ],
     );

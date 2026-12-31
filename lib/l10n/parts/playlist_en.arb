@@ -87,16 +87,6 @@
   "playlistSaveFailed": "Couldn't save the playlist",
   "playlistMenuGoTo": "Go to playlist",
   "playlistMenuGoToFavorites": "Go to Favorites",
-  "playlistMenuCopyTo": "Add to playlist…",
-  "playlistMenuCopyToHint": "Copy {count, plural, =1{1 song} other{{count} songs}} to another playlist.",
-  "@playlistMenuCopyToHint": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playlistMenuAskAi": "Ask AI about this playlist",
   "playlistMenuEdit": "Edit playlist",
   "playlistMenuEditHint": "Change the name, description and cover.",

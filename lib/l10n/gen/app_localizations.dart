@@ -3868,24 +3868,6 @@ abstract class AppLocalizations {
   /// **'Add to end of queue'**
   String get libraryMenuAddToQueueEnd;
 
-  /// No description provided for @libraryMenuBarFavorite.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorite'**
-  String get libraryMenuBarFavorite;
-
-  /// No description provided for @libraryMenuBarFavorited.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorited'**
-  String get libraryMenuBarFavorited;
-
-  /// No description provided for @libraryMenuBarFavoriteAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorite all'**
-  String get libraryMenuBarFavoriteAll;
-
   /// No description provided for @libraryMenuBarUnfavoriteAll.
   ///
   /// In en, this message translates to:
@@ -3897,24 +3879,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playlist'**
   String get libraryMenuBarPlaylist;
-
-  /// No description provided for @libraryMenuBarSelect.
-  ///
-  /// In en, this message translates to:
-  /// **'Select'**
-  String get libraryMenuBarSelect;
-
-  /// No description provided for @libraryMenuBarDeselect.
-  ///
-  /// In en, this message translates to:
-  /// **'Deselect'**
-  String get libraryMenuBarDeselect;
-
-  /// No description provided for @libraryMenuBarNoSelect.
-  ///
-  /// In en, this message translates to:
-  /// **'Selection unavailable here'**
-  String get libraryMenuBarNoSelect;
 
   /// No description provided for @libraryMenuBarNoFavoriteFolder.
   ///
@@ -3957,12 +3921,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit album info'**
   String get libraryMenuEditAlbum;
-
-  /// No description provided for @libraryMenuEditNotInLibrary.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to Library to edit'**
-  String get libraryMenuEditNotInLibrary;
 
   /// No description provided for @libraryMenuSelect.
   ///
@@ -4095,12 +4053,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Play next'**
   String get libraryMenuPlayNext;
-
-  /// No description provided for @libraryMenuAddToQueue.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to queue'**
-  String get libraryMenuAddToQueue;
 
   /// No description provided for @libraryMenuPlayingNext.
   ///
@@ -5563,18 +5515,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go to Favorites'**
   String get playlistMenuGoToFavorites;
-
-  /// No description provided for @playlistMenuCopyTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to playlist…'**
-  String get playlistMenuCopyTo;
-
-  /// No description provided for @playlistMenuCopyToHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy {count, plural, =1{1 song} other{{count} songs}} to another playlist.'**
-  String playlistMenuCopyToHint(int count);
 
   /// No description provided for @playlistMenuAskAi.
   ///

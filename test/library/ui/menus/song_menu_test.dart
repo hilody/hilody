@@ -124,7 +124,7 @@ void main() {
       ]);
       expect(spec.groups.expand((g) => g).every((r) => !r.soon), isTrue);
       expect(rowIds(spec.advanced), [MenuItemId.copy, MenuItemId.hide]);
-      expect(spec.queueIds, [TrackId(1)]);
+      expect(spec.actionBar!.queueIds, [TrackId(1)]);
       expect(spec.actionBar, isNotNull);
       expect(spec.actionBar!.kind, MenuBarKind.song);
       expect(spec.header.title, 'So What');
@@ -177,7 +177,7 @@ void main() {
       MenuItemId.copy,
     ]);
     expect(spec.advanced, isEmpty);
-    expect(spec.queueIds, [TrackId(1)]);
+    expect(spec.actionBar!.queueIds, [TrackId(1)]);
     expect(spec.actionBar, isNotNull);
     expect(spec.favoriteClosesWhenOn, isTrue);
   });
@@ -513,7 +513,7 @@ void main() {
     expect(onBody.actionBar!.favoriteOn, isTrue);
     expect(onBody.actionBar!.favoriteIds, [TrackId(1)]);
     expect(hasRow(onBody, MenuItemId.favorite), isFalse);
-    expect(rowOf(onBody, MenuItemId.select).selected, isTrue);
+    expect(rowOf(onBody, MenuItemId.select).icon, KIcons.deselect);
     expect(
       rowOf(onBody, MenuItemId.select).action,
       MenuAction.select(TrackId(1), on: false),

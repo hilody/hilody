@@ -209,7 +209,6 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
     ),
     groups: [contextGroup, data.keep, itemGroup, goCopyGroup, ...otherGroups],
     pages: pages,
-    queueIds: data.ids,
     actionBar: bar,
     tileRows: tileRows,
     favoriteClosesWhenOn: hasRemote,

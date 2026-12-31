@@ -171,16 +171,13 @@ void main() {
       l10n: l10n,
       selectReplacement: MenuItemSpec(
         MenuItemId.select,
-        // Deliberately pass KIcons.select while selected is true to verify
-        // selection state is read from the field, not the icon.
         icon: KIcons.select,
         title: 'Custom select',
-        selected: true,
         action: customAction,
       ),
     );
     expect(rowOf(spec, MenuItemId.select).action, customAction);
-    expect(rowOf(spec, MenuItemId.select).selected, isTrue);
+    expect(rowOf(spec, MenuItemId.select).title, 'Custom select');
   });
 
   test('selectRow false wins over selectReplacement', () {

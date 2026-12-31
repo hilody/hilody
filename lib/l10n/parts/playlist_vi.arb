@@ -87,16 +87,6 @@
   "playlistSaveFailed": "Không lưu được playlist",
   "playlistMenuGoTo": "Đi tới playlist",
   "playlistMenuGoToFavorites": "Đi tới Yêu thích",
-  "playlistMenuCopyTo": "Thêm vào playlist…",
-  "playlistMenuCopyToHint": "Chép {count} bài sang playlist khác.",
-  "@playlistMenuCopyToHint": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playlistMenuAskAi": "Hỏi AI về playlist này",
   "playlistMenuEdit": "Sửa playlist",
   "playlistMenuEditHint": "Đổi tên, mô tả và ảnh bìa.",

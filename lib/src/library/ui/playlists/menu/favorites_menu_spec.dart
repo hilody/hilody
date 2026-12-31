@@ -93,7 +93,6 @@ MenuSpec buildFavoritesMenu(
   final spec = MenuSpec(
     header: playlistMenuHeader(summary, l10n, desktop: desktop),
     groups: [contextGroup, keep, goCopyGroup, ...otherGroups],
-    queueIds: playable,
     actionBar: bar,
     tileRows: tileRows,
     origin: MenuOrigin.playlist(summary.uid),

@@ -6,7 +6,6 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody_ui/src/widgets/collections/k_menu_row.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../support/fit.dart';
 import '../support/host.dart';
 import '../support/scaled_host.dart';
 
@@ -80,16 +79,18 @@ KMenuPage _page({List<String>? log, int filler = 0, bool footer = true}) {
         for (var i = 0; i < filler; i++) KMenuRow(title: 'Filler $i'),
       ],
     ],
-    footer: footer
+    actions: footer
         ? [
-            KMenuButton(
-              label: 'Play next',
+            KMenuAction(
               icon: KIcons.playlistPlay,
+              label: 'Next',
+              tooltip: 'Play next',
               onPressed: () => note('next'),
             ),
-            KMenuButton(
-              label: 'Add to queue',
+            KMenuAction(
               icon: KIcons.queueMusic,
+              label: 'Queue',
+              tooltip: 'Add to queue',
               onPressed: () => note('queue'),
             ),
           ]
@@ -141,7 +142,7 @@ void main() {
         ]) {
           expect(find.text(t), findsOneWidget, reason: t);
         }
-        expect(find.text('Play next'), findsOneWidget);
+        expect(find.text('Next'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
@@ -154,11 +155,7 @@ void main() {
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
     expect(tester.getSize(find.byType(BottomSheet)).height, 600);
-    expect(
-      find.text('Play next'),
-      findsOneWidget,
-      reason: 'footer stays pinned',
-    );
+    expect(find.text('Next'), findsOneWidget, reason: 'footer stays pinned');
   });
 
   testWidgets('mobile sheet fills 75 % and rests on the window bottom', (
@@ -276,98 +273,15 @@ void main() {
     );
   });
 
-  for (final scale in [1.0, 2.0]) {
-    testWidgets('footer labels wrap in full on a 360 dp phone at x$scale', (
-      tester,
-    ) async {
-      useWindow(tester, const Size(360, 800));
-      final log = <String>[];
-      final page = KMenuPage(
-        groups: [
-          [KMenuRow(title: 'Play')],
-        ],
-        footer: [
-          KMenuButton(
-            label: 'Phát tiếp theo',
-            icon: KIcons.playlistPlay,
-            onPressed: () => log.add('next'),
-          ),
-          KMenuButton(
-            label: 'Thêm vào hàng đợi',
-            icon: KIcons.queueMusic,
-            onPressed: () => log.add('queue'),
-          ),
-        ],
-      );
-      await tester.pumpWidget(scaledHost(_opener(page), textScale: scale));
-      await _open(tester);
-      for (final label in ['Phát tiếp theo', 'Thêm vào hàng đợi']) {
-        expectTextsFit(
-          tester,
-          find.ancestor(
-            of: find.text(label),
-            matching: find.byType(FilledButton),
-          ),
-        );
-      }
-      expect(tester.takeException(), isNull);
-      final heights = [
-        for (final label in ['Phát tiếp theo', 'Thêm vào hàng đợi'])
-          tester
-              .getSize(
-                find.ancestor(
-                  of: find.text(label),
-                  matching: find.byType(FilledButton),
-                ),
-              )
-              .height,
-      ];
-      expect(heights[0], heights[1], reason: 'buttons keep equal height');
-      await tester.tap(find.text('Thêm vào hàng đợi'));
-      await tester.pumpAndSettle();
-      expect(log, ['queue']);
-      expect(find.byType(BottomSheet), findsNothing);
-    });
-  }
-
-  testWidgets('a chosen row closes the menu, then runs', (tester) async {
-    useWindow(tester, const Size(1300, 900));
-    final log = <String>[];
-    bool? menuStillRoutedWhenRan;
-    final page = KMenuPage(
-      groups: [
-        [
-          KMenuRow(
-            title: 'Play',
-            onTap: () {
-              log.add('play');
-              menuStillRoutedWhenRan = Navigator.of(
-                tester.element(find.text('open')),
-                rootNavigator: true,
-              ).canPop();
-            },
-          ),
-        ],
-      ],
-    );
-    await tester.pumpWidget(host(_opener(page)));
-    await _open(tester);
-    await tester.tap(find.text('Play'));
-    await tester.pumpAndSettle();
-    expect(log, ['play']);
-    expect(menuStillRoutedWhenRan, isFalse);
-    expect(find.byType(Dialog), findsNothing);
-  });
-
-  testWidgets('footer buttons, chips and trailing buttons close and run', (
+  testWidgets('footer slots, chips and trailing buttons close and run', (
     tester,
   ) async {
     useWindow(tester, const Size(1300, 900));
     final log = <String>[];
     await tester.pumpWidget(host(_opener(_page(log: log))));
     for (final (tap, expected) in [
-      (find.text('Play next'), 'next'),
-      (find.text('Add to queue'), 'queue'),
+      (find.text('Next'), 'next'),
+      (find.text('Queue'), 'queue'),
       (find.text('Bob'), 'bob'),
       (find.byIcon(KIcons.openInNew), 'reveal'),
     ]) {
@@ -1100,7 +1014,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         await _open(tester);
-        // Activate a row and a footer button in the same frame before the exit
+        // Activate a row and a footer slot in the same frame before the exit
         // transition rebuilds and suppresses input.
         final rowInk = tester.widget<InkWell>(
           find.descendant(
@@ -1108,11 +1022,14 @@ void main() {
             matching: find.byType(InkWell),
           ),
         );
-        final footerButton = tester.widget<FilledButton>(
-          find.widgetWithText(FilledButton, 'Play next'),
+        final slot = tester.widget<InkWell>(
+          find.descendant(
+            of: find.byType(KMenuActionBar),
+            matching: find.widgetWithText(InkWell, 'Next'),
+          ),
         );
         rowInk.onTap!();
-        footerButton.onPressed!();
+        slot.onTap!();
         await tester.pumpAndSettle();
         expect(log, ['play']);
         expect(find.text('Caller route'), findsOneWidget);

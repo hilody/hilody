@@ -460,7 +460,9 @@ trio). Readers always use stored columns and never recompute keys. Changing
     Edit album and Albums by artist stay visible even on long menus.
     Empty collections retain three disabled tiles and a disabled heart.
     A folder with direct songs and subfolders keeps Play direct outside.
-  - Genre, language and composer menus use `MenuKind.short`.
+  - Genre, language and composer menus, a song browsed online, and artist
+    or page-less online cards use `MenuKind.short`; see
+    [online-sources.md](online-sources.md) for the card and page kinds.
     For placed menus, `renderMenu` moves the heart to the header and uses
     short footer labels with the full row titles in tooltips. At default or
     smaller text, sheets with tiles and at least five rows fit titles and
@@ -493,7 +495,8 @@ trio). Readers always use stored columns and never recompute keys. Changing
     tap time. Both dialogs open over the menu. Translate stays in the list.
     Visibility and placement are phone controls. If song data cannot load,
     the short menu keeps its timer row and has no tiles.
-  - Unplaced menus keep their original groups and action bar. `buildGoToRow`
+  - Menus that do not go through `placeMenu` (a missing file, "Add to…",
+    the extension's own menus) have rows only: no tiles. `buildGoToRow`
     consolidates destinations into one direct row (1 target) or a "Go to"
     sub-page (≥ 2 targets), showing a missing-data row only when sole;
     `buildCopyRow` consolidates copyable fields (1 field direct, ≥ 2 opens

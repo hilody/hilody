@@ -142,7 +142,6 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
     ),
     groups: [contextGroup, goCopyGroup],
     pages: pages,
-    queueIds: data.ids,
     actionBar: bar,
     tileRows: tileRows,
   );

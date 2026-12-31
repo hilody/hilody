@@ -140,7 +140,6 @@ MenuSpec buildPlaylistMenu(
   final spec = MenuSpec(
     header: playlistMenuHeader(summary, l10n, desktop: desktop),
     groups: [contextGroup, keep, itemGroup, goCopyGroup, ...otherGroups],
-    queueIds: playable,
     actionBar: bar,
     tileRows: tileRows,
     origin: MenuOrigin.playlist(summary.uid),

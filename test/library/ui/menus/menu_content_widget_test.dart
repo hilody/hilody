@@ -105,7 +105,6 @@ void main() {
         ],
         actionBar: const MenuActionBarSpec(kind: MenuBarKind.song),
       );
-      expect(renderMenu(spec, l10n, runner).legacyBar, isTrue);
       final page = renderMenu(
         placeMenu(spec, MenuKind.nowPlaying),
         l10n,
@@ -241,11 +240,12 @@ void main() {
         final spec = MenuSpec(
           header: const MenuHeader(image: MenuImage.track, title: 'Song'),
           groups: const [],
+          tiles: const [.playNext, .queueAppend, .playlist],
           actionBar: MenuActionBarSpec(
             kind: MenuBarKind.song,
             queueIds: trackIds(1),
             favoriteIds: trackIds(1),
-            selectDisabledReason: 'Selection unavailable here',
+            enqueueDisabledReason: 'Queue unavailable here',
           ),
         );
         final runner = MenuActionRunner(container, root);
@@ -253,27 +253,19 @@ void main() {
         unawaited(showKLayeredMenu(root, root: page));
         await tester.pumpAndSettle();
 
-        // All 5 slots rendered including disabled Select.
+        // All three slots rendered, the disabled Queue among them.
         expect(find.text('Next'), findsOneWidget);
         expect(find.text('Queue'), findsOneWidget);
-        expect(find.text('Favorite'), findsOneWidget);
         expect(find.text('Playlist'), findsOneWidget);
-        expect(find.text('Select'), findsOneWidget);
+        final name = '${l10n.libraryMenuAddToQueueEnd}, Queue unavailable here';
         expect(
-          find.byWidgetPredicate(
-            (w) =>
-                w is Tooltip &&
-                w.message == 'Select, Selection unavailable here',
-          ),
+          find.byWidgetPredicate((w) => w is Tooltip && w.message == name),
           findsOneWidget,
         );
-        expect(
-          find.bySemanticsLabel('Select, Selection unavailable here'),
-          findsOneWidget,
-        );
+        expect(find.bySemanticsLabel(name), findsOneWidget);
 
         // Tapping disabled slot does not close the menu.
-        await tester.tap(find.text('Select'));
+        await tester.tap(find.text('Queue'));
         await tester.pumpAndSettle();
         expect(find.byType(BottomSheet), findsOneWidget);
       },
@@ -330,14 +322,14 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tap when OFF -> stays open and flips to Favorited.
-        await tester.tap(find.text('Favorite'));
+        await tester.tap(bySheetIconButton(l10n.libraryFavoriteAdd));
         await tester.pumpAndSettle();
         expect(calls, [true]);
         expect(find.byType(BottomSheet), findsOneWidget);
-        expect(find.text('Favorited'), findsOneWidget);
+        expect(bySheetIconButton(l10n.libraryFavoriteRemove), findsOneWidget);
 
         // Tap when ON -> closes menu and runs removal.
-        await tester.tap(find.text('Favorited'));
+        await tester.tap(bySheetIconButton(l10n.libraryFavoriteRemove));
         await tester.pumpAndSettle();
         expect(find.byType(BottomSheet), findsNothing);
         await menu;

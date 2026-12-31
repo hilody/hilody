@@ -1839,14 +1839,8 @@
   "libraryMenuBarNext": "Next",
   "libraryMenuBarQueueEnd": "Queue",
   "libraryMenuAddToQueueEnd": "Add to end of queue",
-  "libraryMenuBarFavorite": "Favorite",
-  "libraryMenuBarFavorited": "Favorited",
-  "libraryMenuBarFavoriteAll": "Favorite all",
   "libraryMenuBarUnfavoriteAll": "Remove all from favorites",
   "libraryMenuBarPlaylist": "Playlist",
-  "libraryMenuBarSelect": "Select",
-  "libraryMenuBarDeselect": "Deselect",
-  "libraryMenuBarNoSelect": "Selection unavailable here",
   "libraryMenuBarNoFavoriteFolder": "Not available for folders",
   "libraryMenuBarAlreadyFavorites": "Already in Favorites",
   "libraryMenuBarStatusUnknown": "Status unavailable",
@@ -1854,7 +1848,6 @@
   "libraryMenuFavoriteAll": "Add all to favorites",
   "libraryMenuEditSong": "Edit song info",
   "libraryMenuEditAlbum": "Edit album info",
-  "libraryMenuEditNotInLibrary": "Add to Library to edit",
   "libraryMenuSelect": "Select",
   "libraryMenuDeselect": "Deselect",
   "libraryMenuAskAiSong": "Ask AI about this song",
@@ -1901,7 +1894,6 @@
   "libraryMenuMore": "More options",
   "libraryMenuBack": "Back",
   "libraryMenuPlayNext": "Play next",
-  "libraryMenuAddToQueue": "Add to queue",
   "libraryMenuPlayingNext": "Playing next",
   "libraryMenuQueued": "Added to queue",
   "libraryMenuQueueFailed": "Could not change the queue",
@@ -2904,16 +2896,6 @@
   "playlistSaveFailed": "Couldn't save the playlist",
   "playlistMenuGoTo": "Go to playlist",
   "playlistMenuGoToFavorites": "Go to Favorites",
-  "playlistMenuCopyTo": "Add to playlist…",
-  "playlistMenuCopyToHint": "Copy {count, plural, =1{1 song} other{{count} songs}} to another playlist.",
-  "@playlistMenuCopyToHint": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playlistMenuAskAi": "Ask AI about this playlist",
   "playlistMenuEdit": "Edit playlist",
   "playlistMenuEditHint": "Change the name, description and cover.",

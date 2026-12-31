@@ -235,7 +235,7 @@ MenuSpec buildOnlineSongMenuSpec({
       groups: [
         [
           if (inLibrary) ...[
-            editSongRow(l10n, info, inLibrary: inLibrary),
+            editSongRow(l10n, info),
             MenuItemSpec(
               MenuItemId.libraryRemove,
               icon: KIcons.removeFromLibrary,
@@ -261,8 +261,6 @@ MenuSpec buildOnlineSongMenuSpec({
         ],
       ],
       pages: pages,
-      // Retain the disabled tiles and their reasons for unplayable songs.
-      queueIds: playable ? [id] : const [],
       actionBar: MenuActionBarSpec(
         kind: MenuBarKind.song,
         queueIds: [id],

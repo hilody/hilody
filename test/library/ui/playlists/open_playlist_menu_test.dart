@@ -97,7 +97,6 @@ void main() {
     }
     expect(bySheetIconButton(l10n.libraryMenuFavoriteAll), findsOneWidget);
     expect(find.text(l10n.playlistMenuEditHint), findsNothing);
-    expect(find.text(l10n.playlistMenuCopyToHint(3)), findsNothing);
   });
 
   uiTest('Play starts the songs in saved order with the playlist as source', (

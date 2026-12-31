@@ -165,7 +165,7 @@ void main() {
       ]);
       expect(rowIds(spec.advanced), [MenuItemId.copy, MenuItemId.openOnSource]);
       expect(spec.actionBar?.kind, MenuBarKind.song);
-      expect(spec.queueIds, [TrackId(1)]);
+      expect(spec.actionBar!.queueIds, [TrackId(1)]);
       expect(spec.header.note, '3:20 · Audius');
       final lib = rowOf(spec, MenuItemId.library);
       expect(lib.title, 'Add to library');
@@ -375,7 +375,8 @@ void main() {
     expect(rowOf(spec, MenuItemId.openOnSource).action, isNull);
     expect(rowOf(spec, MenuItemId.libraryRemove).enabled, isTrue);
     expect(rowOf(spec, MenuItemId.libraryRemove).title, 'Remove from library');
-    expect(spec.queueIds, isEmpty);
+    expect(spec.actionBar!.playNextDisabledReason, isNotNull);
+    expect(spec.actionBar!.enqueueDisabledReason, isNotNull);
     expect(spec.header.note, '3:20 · Plugin removed · Audius');
     expect(spec.header.noteDanger, isTrue);
 
@@ -445,13 +446,12 @@ void main() {
       inLibrary: true,
     );
     expect(hasRow(inSpec, MenuItemId.openOnSource), isFalse);
-    expect(inSpec.queueIds, [TrackId(1)]);
+    expect(inSpec.actionBar!.queueIds, [TrackId(1)]);
     expect(inSpec.header.note, '3:20 · Navidrome');
   });
 
   test('a locked source disables the queue tiles, shows Select in body and source name', () {
     final spec = _menu(_facts(TrackSourceState.locked, _full));
-    expect(spec.queueIds, isEmpty);
     expect(spec.actionBar, isNotNull);
     expect(spec.actionBar!.queueIds, [TrackId(1)]);
     expect(spec.actionBar!.playNextDisabledReason, isNotNull);
@@ -491,7 +491,7 @@ void main() {
       [MenuItemId.library, MenuItemId.lyrics, MenuItemId.select],
       [MenuItemId.copy],
     ]);
-    expect(spec.queueIds, [TrackId(1)]);
+    expect(spec.actionBar!.queueIds, [TrackId(1)]);
   });
 
   test('the favourite bar slot follows the state', () {

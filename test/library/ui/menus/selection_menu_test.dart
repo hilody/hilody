@@ -225,7 +225,7 @@ void main() {
         ),
       ),
     );
-    expect(spec.queueIds, trackIds(4));
+    expect(spec.actionBar!.queueIds, trackIds(4));
     expect(hasRow(spec, MenuItemId.delete), isFalse);
     expect(hasRow(spec, MenuItemId.ai), isFalse);
   });

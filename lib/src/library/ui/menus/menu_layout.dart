@@ -45,7 +45,7 @@ MenuSpec placeMenu(MenuSpec spec, MenuKind kind) {
     ...spec.groups.flattened,
     ...spec.advanced.flattened,
     ...spec.tileRows,
-  ]..removeWhere((row) => row.soon || row.id == MenuItemId.advanced);
+  ]..removeWhere((row) => row.soon);
   // A collection may have two offline actions with the same id.
   mergeSort(rows, compare: (a, b) => a.id.index.compareTo(b.id.index));
   final tiles = rows.where((row) => kind.tiles.contains(row.id)).toList();

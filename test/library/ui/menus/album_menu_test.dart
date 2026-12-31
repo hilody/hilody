@@ -148,7 +148,6 @@ void main() {
     expect(rowIds(spec.advanced), <MenuItemId>[.copy, .hide]);
     expect(spec.actionBar?.kind, MenuBarKind.collection);
     expect(spec.actionBar?.queueIds, trackIds(3));
-    expect(spec.queueIds, trackIds(3));
     expect(spec.header.subtitle, 'Miles • 2000');
     expect(spec.header.note, '3 songs • 10 min');
     expect(hasRow(spec, MenuItemId.delete), isFalse);

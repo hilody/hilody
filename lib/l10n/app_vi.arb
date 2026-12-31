@@ -1679,14 +1679,8 @@
   "libraryMenuBarNext": "Tiếp theo",
   "libraryMenuBarQueueEnd": "Cuối hàng",
   "libraryMenuAddToQueueEnd": "Thêm vào cuối hàng đợi",
-  "libraryMenuBarFavorite": "Yêu thích",
-  "libraryMenuBarFavorited": "Đã thích",
-  "libraryMenuBarFavoriteAll": "Thích hết",
   "libraryMenuBarUnfavoriteAll": "Bỏ thích tất cả",
   "libraryMenuBarPlaylist": "Playlist",
-  "libraryMenuBarSelect": "Chọn",
-  "libraryMenuBarDeselect": "Bỏ chọn",
-  "libraryMenuBarNoSelect": "Không chọn được ở đây",
   "libraryMenuBarNoFavoriteFolder": "Chưa có cho thư mục",
   "libraryMenuBarAlreadyFavorites": "Đã ở Yêu thích",
   "libraryMenuBarStatusUnknown": "Chưa đọc được trạng thái",
@@ -1694,7 +1688,6 @@
   "libraryMenuFavoriteAll": "Thêm tất cả vào Yêu thích",
   "libraryMenuEditSong": "Sửa thông tin bài",
   "libraryMenuEditAlbum": "Sửa thông tin album",
-  "libraryMenuEditNotInLibrary": "Thêm vào Thư viện để sửa",
   "libraryMenuSelect": "Chọn",
   "libraryMenuDeselect": "Bỏ chọn",
   "libraryMenuAskAiSong": "Hỏi AI về bài này",
@@ -1741,7 +1734,6 @@
   "libraryMenuMore": "Tùy chọn khác",
   "libraryMenuBack": "Quay lại",
   "libraryMenuPlayNext": "Phát tiếp theo",
-  "libraryMenuAddToQueue": "Thêm vào hàng đợi",
   "libraryMenuPlayingNext": "Sẽ phát tiếp theo",
   "libraryMenuQueued": "Đã thêm vào hàng đợi",
   "libraryMenuQueueFailed": "Không đổi được hàng đợi",
@@ -2744,16 +2736,6 @@
   "playlistSaveFailed": "Không lưu được playlist",
   "playlistMenuGoTo": "Đi tới playlist",
   "playlistMenuGoToFavorites": "Đi tới Yêu thích",
-  "playlistMenuCopyTo": "Thêm vào playlist…",
-  "playlistMenuCopyToHint": "Chép {count} bài sang playlist khác.",
-  "@playlistMenuCopyToHint": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playlistMenuAskAi": "Hỏi AI về playlist này",
   "playlistMenuEdit": "Sửa playlist",
   "playlistMenuEditHint": "Đổi tên, mô tả và ảnh bìa.",

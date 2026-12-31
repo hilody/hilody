@@ -83,7 +83,7 @@ void main() {
       ];
       final out = withSongPageRows(spec, l10n: l10n, playlistGroup: extra);
       expect(out.groups.first, [extra.last, extra.first]);
-      expect(out.queueIds, spec.queueIds);
+      expect(out.actionBar!.queueIds, spec.actionBar!.queueIds);
     });
 
     test('Favorites disables the header heart without losing any rows', () {

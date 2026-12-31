@@ -197,7 +197,6 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
     ),
     groups: [contextGroup, itemGroup, goCopyGroup, ...otherGroups],
     pages: pages,
-    queueIds: data.ids,
     actionBar: bar,
     tileRows: tileRows,
     favoriteClosesWhenOn: hasRemote,
@@ -283,7 +282,6 @@ MenuSpec buildComposerMenu(
       if (contextGroup.isNotEmpty) contextGroup,
       if (goCopyGroup.isNotEmpty) goCopyGroup,
     ],
-    queueIds: data.ids,
     actionBar: bar,
     tileRows: tileRows,
   );

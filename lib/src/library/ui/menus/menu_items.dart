@@ -37,22 +37,15 @@ MenuItemSpec songSelectRow(AppLocalizations l10n, TrackId id, bool selected) =>
       MenuItemId.select,
       icon: selected ? KIcons.deselect : KIcons.select,
       title: selected ? l10n.libraryMenuDeselect : l10n.libraryMenuSelect,
-      selected: selected,
       action: MenuAction.select(id, on: !selected),
     );
 
-/// "Edit song info": dimmed with the reason for a song whose file is gone or
-/// that is not in the Library.
-MenuItemSpec editSongRow(
-  AppLocalizations l10n,
-  TrackInfo info, {
-  required bool inLibrary,
-}) {
-  final reason = switch (info.status) {
-    TrackAvailability.missing => l10n.libraryInfoMissingTitle,
-    _ when !inLibrary => l10n.libraryMenuEditNotInLibrary,
-    _ => null,
-  };
+/// "Edit song info": dimmed with the reason for a song whose file is gone.
+/// Callers leave the row out for a song that is not in the Library.
+MenuItemSpec editSongRow(AppLocalizations l10n, TrackInfo info) {
+  final reason = info.status == TrackAvailability.missing
+      ? l10n.libraryInfoMissingTitle
+      : null;
   return MenuItemSpec(
     MenuItemId.edit,
     icon: KIcons.edit,
@@ -160,29 +153,6 @@ MenuItemSpec? askAiRow(
     action: MenuAction.run((ctx) => entry.ask(ctx, target)),
   );
 }
-
-/// Adds the "Advanced" row (a group of its own) to [groups] when the sub-page
-/// has anything in it, followed by optional Group 5 [tail] rows ("Bỏ khỏi chỗ
-/// này", always last on root).
-List<List<MenuItemSpec>> withAdvanced(
-  List<List<MenuItemSpec>> groups,
-  List<List<MenuItemSpec>> advanced,
-  String title, {
-  List<MenuItemSpec> tail = const [],
-}) => [
-  for (final g in groups)
-    if (g.isNotEmpty) g,
-  if (advanced.any((g) => g.isNotEmpty))
-    [
-      MenuItemSpec(
-        MenuItemId.advanced,
-        icon: KIcons.advanced,
-        title: title,
-        page: advancedPageKey,
-      ),
-    ],
-  if (tail.isNotEmpty) tail,
-];
 
 /// Keep every slot when empty. A disabled tile overrides the playlist
 /// action so the picker cannot open with an empty request.

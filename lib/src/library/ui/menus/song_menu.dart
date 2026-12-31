@@ -223,7 +223,7 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
           ?goResult.row,
           ?copyResult.row,
           if (links.inLibrary || info.status == TrackAvailability.missing)
-            editSongRow(l10n, info, inLibrary: links.inLibrary),
+            editSongRow(l10n, info),
           if (ownFolder) revealRow(env, links.filePath ?? env.pathOf(folder)),
           ...removeRows(
             env,
@@ -235,7 +235,6 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
         ],
       ],
       pages: pages,
-      queueIds: [id],
       actionBar: MenuActionBarSpec(
         kind: MenuBarKind.song,
         queueIds: [id],

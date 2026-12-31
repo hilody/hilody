@@ -137,7 +137,6 @@ void main() {
     void expectEmptyBar(MenuSpec spec) {
       expect(spec.tiles, <MenuItemId>[.playNext, .queueAppend, .playlist]);
       expect(hasRow(spec, MenuItemId.playlist), isFalse);
-      expect(hasRow(spec, MenuItemId.playlistFavoriteAll), isFalse);
       final tile = spec.tileRows.singleWhere(
         (row) => row.id == MenuItemId.playlist,
       );
@@ -282,7 +281,7 @@ void main() {
         expectEmptyBar(spec);
         expect(rowOf(spec, MenuItemId.playlistExportM3u).enabled, isTrue);
         expect(hasRow(spec, MenuItemId.playlistRemoveMissing), isTrue);
-        expect(spec.queueIds, isEmpty);
+        expect(spec.actionBar!.queueIds, isEmpty);
       },
     );
 
@@ -292,7 +291,7 @@ void main() {
         final uid = await fx.repo.createPlaylist(name: 'Void');
         final spec = _playlist(await _load(fx, uid));
         expect(spec.header.subtitle, enL10n.playlistTrackCount(0));
-        expect(spec.queueIds, isEmpty);
+        expect(spec.actionBar!.queueIds, isEmpty);
         for (final id in [
           MenuItemId.play,
           MenuItemId.shuffle,
@@ -324,7 +323,7 @@ void main() {
           TrackId(entries[1].track),
         ];
         final spec = _playlist(await _load(fx, detail.summary.uid));
-        expect(spec.queueIds, expected);
+        expect(spec.actionBar!.queueIds, expected);
         final play = rowOf(spec, MenuItemId.play).action! as PlayAction;
         final shuffle = rowOf(spec, MenuItemId.shuffle).action! as PlayAction;
         expect(play.ids, expected);
@@ -527,7 +526,7 @@ void main() {
           isFalse,
         );
         expect(rowOf(empty, MenuItemId.playlistExportM3u).enabled, isFalse);
-        expect(empty.queueIds, isEmpty);
+        expect(empty.actionBar!.queueIds, isEmpty);
       },
     );
 
@@ -546,7 +545,7 @@ void main() {
           rowOf(spec, MenuItemId.playlistRemoveMissing).subtitle,
           enL10n.playlistMenuRemoveUnavailableHint(1),
         );
-        expect(spec.queueIds, hasLength(2));
+        expect(spec.actionBar!.queueIds, hasLength(2));
       },
     );
 

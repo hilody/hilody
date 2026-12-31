@@ -74,7 +74,7 @@ void main() {
     expect(spec.header.subtitle, '1 artist · 7 albums');
     expect(spec.header.note, '5 songs • 10 min');
     expect(rowOf(spec, MenuItemId.copy).icon, KIcons.copy);
-    expect(spec.queueIds, trackIds(5));
+    expect(spec.actionBar!.queueIds, trackIds(5));
   });
 
   test('a genre leaves out an artist count it cannot know', () {
