@@ -366,8 +366,31 @@ does not change.
   request budget, so many holes do not end a healthy stream.
 - **Complete copy (`openStored`):** opened with `NoUpstreamOpener` through the
   same `sniffPlaythrough`; when that fails the copy is dropped and the route
-  opens from upstream. An open that ran out of time fails and keeps the copy. A copy that is not complete is not played by a later
-  playback; the new one replaces it.
+  opens from upstream. An open that ran out of time fails and keeps the copy.
+- **Partial copy:** the first request of a later playback checks it before a
+  stored byte is served: the 64 KiB right before its first gap are asked from
+  the route's ordinary opener (it counts against the body's budget), and the
+  size, the `ETag` (when both have one) and every byte must match. Another
+  file, a `200`, or a first gap under 64 KiB drops the copy and the song opens
+  as usual. A track failure of that request (a shorter file refuses the range,
+  but so does a dead link) leaves the copy unused: the song opens as usual, and
+  only then does a new copy replace it. Any other error (network, sign-in, rate
+  limit) fails the open and keeps the copy. A stored start that
+  no longer passes the format check is dropped. `mayKeep` is asked again, and
+  nothing is added before it allows it.
+- **Versions:** the `ETag` comes from `OpenedChunk.etag`, which the route's
+  opener fills. An answer with a strong one (no `W/`) unlike the one before
+  drops the copy, and the playback leaves the store alone.
+- **Renewed link:** `PumpSource` passes `answerGen`. Before the first request
+  of a newer answer, the 64 KiB right before what is to be downloaded are
+  compared again. Another file drops the copy; when they cannot be compared
+  (request failed, or those bytes are not stored) nothing more is read or
+  stored. The song plays as without a cache either way.
+- **Last bytes:** when a playback ends with at most 1 MiB missing, the rest is
+  fetched once through `CacheSession.background`, the route's low-priority
+  opener that reports nothing (none = no such work). Each gap is asked with
+  the stored 64 KiB before it, which must match. A failure leaves the copy as
+  it is; closing the store cancels the work.
 - **Stored bytes prove nothing about the network:** they refill no budget and
   clear no cut record. A body counts the song as started (`fed`) only after more
   than `storedFedBytes` (1 MiB) from the cache.

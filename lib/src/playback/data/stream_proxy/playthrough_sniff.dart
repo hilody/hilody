@@ -80,7 +80,7 @@ Future<OpenOutcome> sniffPlaythrough(
             p.headFromStore = open.fromStore;
             // Only now: a login page in place of the file must not be stored.
             final session = p.cacheSession;
-            if (session != null && !open.fromStore) {
+            if (session != null) {
               unawaited(
                 session.accept(
                   bytes,
@@ -93,9 +93,12 @@ Future<OpenOutcome> sniffPlaythrough(
             }
             return const OpenDone();
           case SniffRefused():
+            // A stored start that no longer passes must not be tried again.
+            if (open.fromStore) p.cacheSession?.discard();
             return refused(ProxyRefusal.formatUnsupported);
           case SniffNeedMore(:final atLeast):
             if ((value.done && !chunkOnly) || bytes.length > cap) {
+              if (open.fromStore) p.cacheSession?.discard();
               return refused(ProxyRefusal.formatUnsupported);
             }
             wanted = atLeast;
