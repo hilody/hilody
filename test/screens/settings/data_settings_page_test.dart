@@ -102,12 +102,12 @@ void main() {
       expect(find.text(name), findsOneWidget, reason: name);
     }
     expect(find.text('8 KB'), findsOneWidget);
-    // Five caches can be cleared; the library cannot.
+    // Five caches and the streamed music can be cleared; the library cannot.
     expect(
       find.byWidgetPredicate(
         (w) => w is KIconButton && w.icon == KIcons.delete,
       ),
-      findsNWidgets(5),
+      findsNWidgets(6),
     );
     expect(find.text('3 KB · Not cleared here'), findsOneWidget);
   });

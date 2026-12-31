@@ -1,0 +1,52 @@
+import 'dart:async';
+
+import 'package:hilody/src/playback/state/stream_store_provider.dart';
+
+/// The stream cache without a disk, for pages under fake time.
+class FakeStreamCache implements StreamCacheStorage {
+  FakeStreamCache({this.bytes = 0});
+
+  int bytes;
+  int cleared = 0;
+  bool failClear = false;
+  Completer<void>? sizeGate;
+  Completer<void>? clearGate;
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  String get id => 'stream_cache';
+
+  @override
+  bool locked = false;
+
+  @override
+  bool outOfSpace = false;
+
+  @override
+  Future<void> get ready => Future.value();
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  void changed() => _changes.add(null);
+
+  @override
+  Future<int> sizeBytes() async {
+    await sizeGate?.future;
+    return bytes;
+  }
+
+  @override
+  Future<void> clear() async {
+    cleared++;
+    await clearGate?.future;
+    if (failClear) throw StateError('clear failed');
+    bytes = 0;
+  }
+
+  @override
+  Future<int> wouldDrop(int mb) async {
+    final over = bytes - (mb << 20);
+    return over > 0 ? over : 0;
+  }
+}

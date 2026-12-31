@@ -5362,6 +5362,44 @@
   "settingsDataTotal": "Tổng",
   "settingsDataEstimate": "Ước tính",
   "settingsDataEstimateOffline": "Ước tính. Nhạc giữ offline xem ở Thư viện › Offline",
+  "settingsStreamSection": "Nhạc nghe trực tuyến",
+  "settingsStreamListened": "Nhạc đã nghe trực tuyến",
+  "settingsStreamListenedDesc": "Nghe lại không tốn mạng",
+  "settingsStreamFull": "Máy sắp hết chỗ nên tạm ngừng lưu thêm",
+  "settingsStreamClear": "Xoá nhạc đã nghe trực tuyến",
+  "settingsStreamClearTitle": "Xoá nhạc đã nghe trực tuyến?",
+  "settingsStreamClearMessage": "Nghe lại những bài này sẽ tốn mạng. Nhạc bạn giữ offline không bị xoá.",
+  "settingsStreamMax": "Dung lượng tối đa",
+  "settingsStreamMaxCaption": "Đầy thì nhạc nghe lâu nhất bị xoá trước. Máy luôn được chừa 500 MB trống.",
+  "settingsStreamOff": "Tắt",
+  "settingsStreamOffDesc": "Không lưu nhạc nghe trực tuyến",
+  "settingsStreamLowerTitle": "Giảm còn {size}?",
+  "@settingsStreamLowerTitle": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsStreamLowerMessage": "Khoảng {size} nhạc nghe lâu nhất sẽ bị xoá. Nghe lại những bài đó sẽ tốn mạng.",
+  "@settingsStreamLowerMessage": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsStreamLower": "Giảm",
+  "settingsStreamOffTitle": "Tắt lưu nhạc trực tuyến?",
+  "settingsStreamOffMessage": "{size} nhạc đã lưu sẽ bị xoá. Nghe lại những bài đó sẽ tốn mạng.",
+  "@settingsStreamOffMessage": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsStreamTurnOff": "Tắt",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",
