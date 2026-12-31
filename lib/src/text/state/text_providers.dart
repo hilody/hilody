@@ -120,12 +120,7 @@ final hasDictionaryProvider = Provider.autoDispose<bool>((ref) {
     // Asked again after every download and removal.
     ref.watch(dictStatusProvider(lang));
   }
-  try {
-    return !_dictionaryFiles(ref).isEmpty;
-  } on Object {
-    // No data directory (a test) or an unreadable one: no row.
-    return false;
-  }
+  return false;
 });
 
 /// Version of [lang]'s installed dictionary, null without one. Changes when one

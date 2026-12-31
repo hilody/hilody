@@ -17,7 +17,7 @@ const int coverResetChunk = 200;
 /// no cover file to lose, and at 0 nothing would ask for its picture again.
 const _resettable =
     'cover_scan_version <> 0 AND NOT '
-    '(cover_key IS NULL AND cover_scan_version = $cloudCoverDeferred)';
+    '(cover_key IS 0 AND cover_scan_version = $cloudCoverDeferred)';
 
 /// What [ensureCoverLayout] did.
 class CoverLayoutResult {
