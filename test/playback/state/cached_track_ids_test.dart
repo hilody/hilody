@@ -182,11 +182,17 @@ void main() {
     expect(reads.count, 2);
   });
 
-  test('a limit of zero asks nothing', () async {
+  test('a limit of zero asks nothing, even of a copy still held', () async {
+    await track('a');
+    await put('a');
+    final key = StreamKey(StreamRoute.cloud, 'uid-a', 'a');
+    // The song being played keeps its copy when the limit drops to zero.
+    store.hold(key);
+    addTearDown(() => store.release(key));
     await writeSetting(settings, streamCacheMbSetting, 0);
     await idle();
     expect(store.capBytes, 0);
-    await track('a');
+    expect(store.lookup(key)?.complete, isTrue);
     reads.count = 0;
     final sub = await watch();
     await idle();
