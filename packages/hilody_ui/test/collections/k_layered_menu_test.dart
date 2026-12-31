@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -1183,6 +1185,37 @@ void main() {
 }
 
 void _tileTests() {
+  testWidgets('the footer exposes the current expansion state', (tester) async {
+    const row = KMenuRow(
+      title: 'Advanced',
+      opens: KMenuPage(groups: []),
+    );
+    for (final open in [false, true, false]) {
+      await tester.pumpWidget(
+        host(
+          KMenuActionBar(
+            actions: const [
+              KMenuAction(
+                icon: KIcons.advanced,
+                label: 'Advanced',
+                tooltip: 'Advanced',
+                opens: row,
+              ),
+            ],
+            onActivate: (_) {},
+            onOpen: (_) {},
+            openRowId: open ? menuRowId(row) : null,
+          ),
+        ),
+      );
+      final expanded = tester
+          .getSemantics(find.bySemanticsLabel('Advanced'))
+          .getSemanticsData()
+          .flagsCollection
+          .isExpanded;
+      expect(expanded, open ? Tristate.isTrue : Tristate.isFalse);
+    }
+  });
   for (final desktop in [true, false]) {
     testWidgets('advanced tile anchors a persistent child, desktop=$desktop', (
       tester,
@@ -1241,10 +1274,24 @@ void _tileTests() {
       }
 
       if (desktop) {
+        Tristate expanded() => tester
+            .getSemantics(find.bySemanticsLabel('Advanced'))
+            .getSemanticsData()
+            .flagsCollection
+            .isExpanded;
+        expect(expanded(), Tristate.isFalse);
         await key(LogicalKeyboardKey.arrowUp);
         final node = FocusManager.instance.primaryFocus!;
         expect(node, isA<MenuRowFocusNode>());
         await key(LogicalKeyboardKey.arrowRight);
+        // Covered panels are excluded from the semantics tree. Check the
+        // live tile configuration instead of its last exposed node.
+        final tile = tester.widget<Semantics>(
+          find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.label == 'Advanced',
+          ),
+        );
+        expect(tile.properties.expanded, isTrue);
         final rect = tester.getRect(find.text('Deep'));
         expect(
           rect.left,
@@ -1253,6 +1300,7 @@ void _tileTests() {
         expect(rect.right, lessThan(1300));
         expect(rect.bottom, lessThan(800));
         await key(LogicalKeyboardKey.arrowLeft);
+        expect(expanded(), Tristate.isFalse);
         expect(FocusManager.instance.primaryFocus, same(node));
         await key(LogicalKeyboardKey.arrowRight);
         expect(find.text('Deep'), findsOneWidget);

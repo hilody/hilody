@@ -404,12 +404,13 @@ class _TileFocus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final focus = node;
-    if (focus == null)
+    if (focus == null) {
       return KFocusInkWell(
         borderRadius: KRadius.md,
         onTap: onTap,
         child: child,
       );
+    }
     return ListenableBuilder(
       listenable: focus,
       builder: (_, child) => KFocusRing(
