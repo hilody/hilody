@@ -188,6 +188,26 @@ void main() {
     });
   }
 
+  for (final (name, state, shown) in [
+    ('form', const BackupExportIdle(), en.settingsBackupStart),
+    (
+      'running',
+      const BackupExportRunning(cancellable: true),
+      en.settingsBackupCancel,
+    ),
+    (
+      'failed',
+      const BackupExportFailed(BackupExportError.failed),
+      en.settingsBackupError,
+    ),
+  ]) {
+    testWidgets('the $name state fits a desktop window', (tester) async {
+      await _open(tester, _Export(state), width: 1280);
+      expect(find.text(shown), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('leaving the page during the save dialog breaks nothing', (
     tester,
   ) async {
