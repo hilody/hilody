@@ -69,6 +69,9 @@ class _CloudPlaythrough extends Playthrough {
 
   /// Served from the complete stored copy of the song.
   bool fromStore = false;
+
+  /// Opened again because the stored copy failed.
+  bool reload = false;
   CloudOrigin get cloudOrigin => origin as CloudOrigin;
 
   /// The providers this stream reads from, borrowed until it ends.
@@ -197,6 +200,14 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   late final void Function() _unlistenDrops;
 
   final _live = <String, _CloudPlaythrough>{};
+
+  /// The store state of the latest URLs that had one, oldest first: a
+  /// playback may be over when the player asks about it.
+  final _served = <String, CacheSession>{};
+  static const _servedCap = 16;
+
+  /// Dropped URLs not opened again yet: that playback is not asked about.
+  final _reloading = <String>{};
   var _seq = 0;
   var _closed = false;
 
@@ -546,6 +557,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     );
     p.seq = call.seq;
     p.prepared = prepared;
+    p.reload = _reloading.remove(url);
+    _served.remove(url);
     _live[url] = p;
     if (!prepared) {
       memory.clearBefore(url, call.seq);
@@ -662,6 +675,11 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
             },
           );
     if (p.token.isCancelled) return const OpenFailed(null);
+    // Once per stored copy: a reload that fails too takes the usual path.
+    if (cache != null && !p.reload) {
+      _served[p.url] = cache;
+      if (_served.length > _servedCap) _served.remove(_served.keys.first);
+    }
     var storedBefore = 0;
     UpstreamOpener upstream = opener;
     if (cache != null) {
@@ -694,49 +712,62 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         ),
       );
     }
-    final chunk = await upstream.open(
-      UpstreamTarget(Uri(), const {}),
-      0,
-      limits.chunkBytes - 1,
-      cancel: p.token,
-      deadline: left(),
-    );
-    if (trackGone) {
-      await _markCloudGone(account.uid, p.trackId, record.locator);
-    }
-    final ChunkOpen open;
-    switch (chunk) {
-      case Err(:final error):
-        return OpenFailed(p.token.isCancelled ? null : error);
-      case Ok(value: ChunkPastEnd()):
-        return refused(ProxyRefusal.badAnswer);
-      case Ok(:final value):
-        open = value as ChunkOpen;
-    }
-    try {
-      if (p.token.isCancelled) return const OpenFailed(null);
-      final out = await sniffPlaythrough(
-        p,
-        account.name,
-        open,
-        upstream,
-        limits,
-        left,
-        allowed: cloudSniffFormats,
+    // One read of the start from upstream, and whether it came from the copy.
+    Future<(OpenOutcome, bool)> fetch() async {
+      final chunk = await upstream.open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        limits.chunkBytes - 1,
+        cancel: p.token,
+        deadline: left(),
       );
-      if (out is OpenDone) {
-        p.answerGen = 1;
-        if (cache != null) {
-          _logOpened(
-            record.uid,
-            'from the network, ${p.total} bytes, $storedBefore stored before',
-          );
-        }
+      if (trackGone) {
+        await _markCloudGone(account.uid, p.trackId, record.locator);
       }
-      return out;
-    } finally {
-      await open.handle.close();
+      final ChunkOpen open;
+      switch (chunk) {
+        case Err(:final error):
+          return (OpenFailed(p.token.isCancelled ? null : error), false);
+        case Ok(value: ChunkPastEnd()):
+          return (refused(ProxyRefusal.badAnswer), false);
+        case Ok(:final value):
+          open = value as ChunkOpen;
+      }
+      try {
+        if (p.token.isCancelled) return (const OpenFailed(null), false);
+        final out = await sniffPlaythrough(
+          p,
+          account.name,
+          open,
+          upstream,
+          limits,
+          left,
+          allowed: cloudSniffFormats,
+        );
+        return (out, open.fromStore);
+      } finally {
+        await open.handle.close();
+      }
     }
+
+    var (out, fromStore) = await fetch();
+    // The check dropped the stored start, so this one reads upstream: once.
+    if (fromStore &&
+        out is OpenFailed &&
+        out.failure?.cause == RemoteFailureCause.formatUnsupported &&
+        !p.token.isCancelled) {
+      (out, _) = await fetch();
+    }
+    if (out is OpenDone) {
+      p.answerGen = 1;
+      if (cache != null) {
+        _logOpened(
+          record.uid,
+          'from the network, ${p.total} bytes, $storedBefore stored before',
+        );
+      }
+    }
+    return out;
   }
 
   CloudUpstreamOpener _opener(
@@ -957,6 +988,33 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     final call = _OpenCall(_seq++, Completer<void>().future, clock, limits);
     final p = _begin(url, target, account, call, prepared: true);
     unawaited(p.opened.future.whenComplete(call.dispose));
+  }
+
+  @override
+  bool dropCached(Uri uri) {
+    final url = canonicalCloudProxyUrl(uri);
+    final served = url == null ? null : _served[url];
+    if (url == null || served == null) return false;
+    // A failed read is the file's fault; with nothing on record, the copy an
+    // earlier playback left is the only suspect.
+    if (!served.broken && !(served.adopted && memory.of(url) == null)) {
+      return false;
+    }
+    // The key names the folder of the account, not its uid.
+    final target = matchCloudProxyPath(
+      uri.pathSegments,
+      uri.path,
+      token: token.value,
+    );
+    final account = target == null ? null : sessions.live(target.uid);
+    if (account == null || account.needsLogin) return false;
+    _served.remove(url);
+    _reloading.add(url);
+    // Dropped first, so ending the playback completes nothing into the copy.
+    unawaited(served.store.drop(served.key));
+    // The reload must not join the playback that failed.
+    _live[url]?.end();
+    return true;
   }
 
   @override

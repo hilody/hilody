@@ -18,6 +18,7 @@ import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/state/stream_store_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
@@ -668,6 +669,198 @@ void main() {
     await play(account, track);
     expect(nas.questions, 2);
     expect(whole(account), isTrue);
+  });
+
+  group('a stored copy the player could not use', () {
+    File dataFile() =>
+        Directory('${dir.path}/stream')
+            .listSync(recursive: true)
+            .whereType<File>()
+            .singleWhere((f) => f.path.endsWith('.data'));
+
+    Future<void> getCut(Uri uri) async {
+      try {
+        await _get(uri, null);
+      } on HttpException {
+        // The body ends short of its length.
+      }
+    }
+
+    test(
+      'rubbish with a good start is dropped once and fetched again',
+      () async {
+        final (nas, account, track) = await davSong();
+        await play(account, track);
+        dataFile().writeAsBytesSync([...text('fLaC'), ...zeros(size - 4)]);
+        await play(account, track);
+        nas.asked.clear();
+
+        final uri = await urlOf(account, track);
+        expect(cloud.dropCached(uri), isTrue);
+        expect(store.lookup(keyOf(account, 'a')), isNull);
+        expect(cloud.dropCached(uri), isFalse);
+        expect(await play(account, track), [nas.files['a']]);
+        expect(nas.asked, isNotEmpty);
+      },
+    );
+
+    test(
+      'a read that fails mid song is blamed, but not on the reload',
+      () async {
+        final (_, account, track) = await davSong();
+        await play(account, track);
+        final uri = await urlOf(account, track);
+
+        final leave = Completer<void>();
+        expect(
+          await cloud.openOptionsFor(uri, abandoned: leave.future),
+          isNotNull,
+        );
+        final session = cloud
+            .lookup(canonicalCloudProxyUrl(uri)!)!
+            .cacheSession!;
+        dataFile().writeAsBytesSync(const []);
+        await getCut(uri);
+        expect(session.broken, isTrue);
+        expect(await cloud.failureOf(uri), isNotNull);
+        expect(cloud.dropCached(uri), isTrue);
+        // Ended, so the reload cannot join it.
+        expect(cloud.lookup(canonicalCloudProxyUrl(uri)!), isNull);
+
+        // The same URL again, with the first playback still counted.
+        final again = Completer<void>();
+        expect(
+          await cloud.openOptionsFor(uri, abandoned: again.future),
+          isNotNull,
+        );
+        final reload = cloud
+            .lookup(canonicalCloudProxyUrl(uri)!)!
+            .cacheSession!;
+        expect(reload, isNot(same(session)));
+        await _get(uri, null);
+        await until(() => whole(account), what: 'the new copy');
+        await store.settle();
+        dataFile().writeAsBytesSync(const []);
+        await getCut(uri);
+        expect(reload.broken, isTrue);
+        expect(cloud.dropCached(uri), isFalse);
+        leave.complete();
+        again.complete();
+      },
+    );
+
+    test('the reload without a network fails once', () async {
+      final (nas, account, track) = await davSong();
+      await play(account, track);
+      await play(account, track);
+      final uri = await urlOf(account, track);
+      nas.failure = const SourceError(SourceErrorKind.unreachable);
+
+      expect(cloud.dropCached(uri), isTrue);
+      expect(await play(account, track, stores: false), isNull);
+      expect(await cloud.failureOf(uri), isNotNull);
+      expect(cloud.dropCached(uri), isFalse);
+    });
+
+    test(
+      'a copy left half stored is blamed, one just fetched is not',
+      () async {
+        final (_, account, track) = await davSong(length: 2560 << 10);
+        await play(account, track, ranges: ['bytes=0-${(1280 << 10) - 1}']);
+        final uri = await urlOf(account, track);
+        expect(cloud.dropCached(uri), isFalse);
+        await play(account, track, ranges: const []);
+        expect(cloud.dropCached(uri), isTrue);
+      },
+    );
+
+    /// Puts a page where the format of the stored file is read.
+    void spoilStart() {
+      final file = dataFile();
+      file.writeAsBytesSync(file.readAsBytesSync()..setAll(0, text('<html>')));
+    }
+
+    for (final upstreamToo in [false, true]) {
+      test('a half stored copy with a bad start is read from upstream in the '
+          'same open (upstream bad: $upstreamToo)', () async {
+        const length = 2560 << 10;
+        final (nas, account, track) = await davSong(length: length);
+        await play(account, track, ranges: ['bytes=0-${(1280 << 10) - 1}']);
+        spoilStart();
+        if (upstreamToo) nas.files['a']!.setAll(0, text('<html>'));
+        nas.asked.clear();
+
+        final bodies = await play(account, track, stores: !upstreamToo);
+        final failure = await cloud.failureOf(await urlOf(account, track));
+        if (upstreamToo) {
+          expect(bodies, isNull);
+          expect(failure?.cause, RemoteFailureCause.formatUnsupported);
+        } else {
+          expect(bodies, [nas.files['a']]);
+          expect(failure, isNull);
+          expect(whole(account, length: length), isTrue);
+        }
+        expect(nas.asked.where((r) => r.start == 0), hasLength(1));
+      });
+    }
+
+    test('a failure on record blames the failure, not the copy', () async {
+      final (nas, account, track) = await davSong();
+      await play(account, track);
+      await play(account, track);
+      final uri = await urlOf(account, track);
+      nas.files['b'] = _flac(size);
+      final other = await addTrack(db, account.id, locator: 'b');
+      await play(account, other, locator: 'b');
+      await play(account, other, locator: 'b');
+      needsLogin.add(account.uid);
+      expect(await play(account, track, stores: false), isNull);
+      needsLogin.clear();
+
+      expect(cloud.dropCached(uri), isFalse);
+      expect(whole(account), isTrue);
+      // The same but for the failure.
+      expect(cloud.dropCached(await urlOf(account, other)), isTrue);
+    });
+
+    test('an account signed out or removed keeps its own message', () async {
+      final (_, account, track) = await davSong();
+      await play(account, track);
+      await play(account, track);
+      final uri = await urlOf(account, track);
+      // The same song of an account that stays.
+      providers['webdav:bob'] = _Dav()..files['a'] = _flac(size);
+      final bob = await addAccount(SourceKind.webdav, user: 'bob');
+      final kept = await addTrack(db, bob.id, locator: 'a');
+      await play(bob, kept);
+      await play(bob, kept);
+
+      needsLogin.add(account.uid);
+      expect(cloud.dropCached(uri), isFalse);
+      needsLogin.clear();
+      await (db.update(db.sources)..where((s) => s.id.equals(account.id)))
+          .write(const SourcesCompanion(deletedAt: Value(1)));
+      await until(() => sessions.live(account.uid) == null, what: 'removal');
+      expect(cloud.dropCached(uri), isFalse);
+      expect(cloud.dropCached(await urlOf(bob, kept)), isTrue);
+    });
+
+    test('only the latest URLs are remembered', () async {
+      final (nas, account, track) = await davSong();
+      await play(account, track);
+      await play(account, track);
+      final uri = await urlOf(account, track);
+      var latest = uri;
+      for (var i = 0; i < 16; i++) {
+        nas.files['s$i'] = _flac(size);
+        final other = await addTrack(db, account.id, locator: 's$i');
+        await play(account, other, locator: 's$i');
+        await play(account, other, locator: 's$i');
+        latest = await urlOf(account, other);
+      }
+      expect(cloud.dropCached(uri), isFalse);
+      expect(cloud.dropCached(latest), isTrue);
+    });
   });
 
   group('songs of an account', () {

@@ -538,6 +538,9 @@ class _Fixed implements RemotePlayback {
 
   @override
   void prepare(Uri uri) {}
+
+  @override
+  bool dropCached(Uri uri) => false;
 }
 
 class _CaptureCloudPort extends NoRemotePlayback {

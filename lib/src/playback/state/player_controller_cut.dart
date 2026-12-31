@@ -99,21 +99,66 @@ extension _Cut on PlayerController {
     return f;
   }
 
-  /// True when the furthest position reached is within the margin of the
-  /// entry's end. An unknown duration (engine and row) is never near the end.
-  bool _nearEnd(_RemoteInfo info) {
-    // The engine reports zero when it does not know the length: the row's
-    // duration stands in then.
+  /// The engine says [c] is over, resting or already on [advancedTo]. True
+  /// when it did not really end and that is handled here: a recorded cut, or a
+  /// bad stored copy. mpv reports a file with a rubbish body as a plain end,
+  /// so an end before half of the length asks for the copy too; later than
+  /// that the length itself may be wrong.
+  Future<bool> _endedEarly(EngineToken c, {EngineToken? advancedTo}) async {
+    final f = await _cutOf(c);
+    if (_abandoned) return true;
+    if (f != null) {
+      await _actOnCut(c, f, advancedTo: advancedTo);
+      return true;
+    }
+    final info = _remoteUri[c];
+    // The same guards as [_cutOf], whose null also means "too late to ask".
+    if (info == null ||
+        c != _loaded ||
+        c.generation != _generation ||
+        !_loadedOk ||
+        _forceReload) {
+      return false;
+    }
+    final known = _knownLength(info);
+    if (known == null || _furthest * 2 >= known || !_dropCached(info.uri)) {
+      return false;
+    }
+    _position = _furthest;
+    await _reloadFailed(c);
+    return true;
+  }
+
+  /// The engine's length of the entry, else the row's (the engine reports
+  /// zero when it does not know it). Null when neither is known.
+  Duration? _knownLength(_RemoteInfo info) {
     final engineLength = _duration;
-    final known = engineLength != null && engineLength > Duration.zero
-        ? engineLength
-        : (info.durationMs == null
-              ? null
-              : Duration(milliseconds: info.durationMs!));
-    if (known == null || known <= Duration.zero) return false;
+    if (engineLength != null && engineLength > Duration.zero) {
+      return engineLength;
+    }
+    final ms = info.durationMs;
+    return ms == null || ms <= 0 ? null : Duration(milliseconds: ms);
+  }
+
+  /// True when the furthest position reached is within the margin of the
+  /// entry's end. An unknown duration is never near the end.
+  bool _nearEnd(_RemoteInfo info) {
+    final known = _knownLength(info);
+    if (known == null) return false;
     final onePercent = known ~/ 100;
     final margin = onePercent > _endMargin ? onePercent : _endMargin;
     return _furthest >= known - margin;
+  }
+
+  /// [RemotePlayback.dropCached]; a port that misbehaves keeps the usual
+  /// path.
+  bool _dropCached(Uri uri) {
+    try {
+      return _remote.dropCached(uri);
+    } on Object catch (e) {
+      _log.warning('drop-cached question failed: $e');
+      return false;
+    }
   }
 
   /// Handles the cut [f] of the opened remote entry [c]. [advancedTo] is the
@@ -128,6 +173,8 @@ extension _Cut on PlayerController {
     // The resume point: ticks of the next file or a stalled buffer are not.
     _position = _furthest;
     _startAt = _furthest;
+    // A bad stored copy says nothing about the song or its source.
+    if (_dropCached(info.uri)) return _reloadFailed(c);
     // A handshake refused mid-song is the network changing (a sign-in page),
     // not this song: it just played from there.
     if (f.failureClass != RemoteFailureClass.track ||

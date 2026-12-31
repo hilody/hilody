@@ -109,6 +109,10 @@ class CacheSession {
   int get waitingBytes =>
       _waiting?.fold<int>(0, (sum, piece) => sum + piece.$2.length) ?? 0;
 
+  /// This playback reads a copy an earlier one left.
+  bool get adopted => _adopted;
+  var _adopted = false;
+
   /// The stored file could not be read: this playback cannot go on.
   bool get broken => _broken;
 
@@ -127,6 +131,7 @@ class CacheSession {
       return false;
     }
     _copy = copy;
+    _adopted = true;
     _total = copy.info.total;
     _reader = Future.value(reader);
     return true;
@@ -243,6 +248,7 @@ class CacheSession {
       return const Ok(null);
     }
     _copy = copy;
+    _adopted = true;
     _total = copy.info.total;
     _etag = copy.info.etag;
     _reader = Future.value(reader);
@@ -357,6 +363,7 @@ class CacheSession {
     if (_copy case final copy?) unawaited(store.dropCopy(copy));
     unawaited(_reader?.then((reader) => reader?.close()));
     _copy = null;
+    _adopted = false;
     _reader = null;
     _total = null;
     _broken = false;

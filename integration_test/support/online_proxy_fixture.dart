@@ -124,6 +124,9 @@ class SpyPlayback implements RemotePlayback {
 
   @override
   void prepare(Uri uri) => impl.prepare(uri);
+
+  @override
+  bool dropCached(Uri uri) => impl.dropCached(uri);
 }
 
 /// Builds the real playback port behind a [SpyPlayback] when the app asks
