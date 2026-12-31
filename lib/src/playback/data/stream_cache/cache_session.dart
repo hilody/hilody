@@ -1,10 +1,15 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:logging/logging.dart';
 
+import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/async/serial_chain.dart';
+import '../../../foundation/result.dart';
+import '../../domain/remote_playback.dart';
 import '../remote_open_coordinator.dart' show OpenClock;
+import '../stream_proxy/upstream_opener.dart';
 import 'stream_entry_file.dart';
 import 'stream_store.dart';
 
@@ -27,6 +32,10 @@ class CacheSession {
 
   /// A longer file is not stored.
   static const maxFileBytes = 512 << 20;
+
+  /// How much of a stored copy is read again from upstream to see that both
+  /// are still the same file.
+  static const checkBytes = 64 << 10;
 
   final StreamStore store;
   final StreamKey key;
@@ -55,6 +64,15 @@ class CacheSession {
   Future<StreamReader?>? _reader;
   var _closed = false;
   var _broken = false;
+
+  /// Checks against upstream run one at a time.
+  final _checks = SerialChain();
+
+  /// The copy an earlier playback left was looked for, and judged.
+  var _looked = false;
+
+  /// Nothing more goes into the copy; it can still be read.
+  var _readOnly = false;
 
   bool get closed => _closed;
 
@@ -85,6 +103,109 @@ class CacheSession {
     return true;
   }
 
+  /// Whether [check] has to run before the next request.
+  bool get needsCheck =>
+      !_closed && !_looked && _copy == null && _total == null;
+
+  /// Takes the partial copy an earlier playback left, if upstream still sends
+  /// the same bytes right before its first gap. Another file drops it. An
+  /// error is returned for the open to fail with, and keeps the copy.
+  Future<BodyResult<void>> check(
+    UpstreamOpener upstream,
+    UpstreamTarget target, {
+    required RemoteFailure short,
+    required CancelToken cancel,
+    required Duration deadline,
+    bool Function()? takeRequest,
+  }) => _checks.run(() async {
+    if (!needsCheck) return const Ok(null);
+    if (cancel.isCancelled) return const Err(null);
+    final copy = store.lookup(key);
+    if (copy == null) {
+      _looked = true;
+      return const Ok(null);
+    }
+    final gap = copy.ranges.availableEnd(0) ?? 0;
+    final reader = gap < checkBytes ? null : await store.openReader(copy);
+    var same = false;
+    if (reader != null) {
+      final answer = await _fetchChecked(
+        upstream,
+        target,
+        reader,
+        gap - checkBytes,
+        gap,
+        gap,
+        total: copy.info.total,
+        short: short,
+        cancel: cancel,
+        deadline: deadline,
+        takeRequest: takeRequest,
+      );
+      if (answer case Err(:final error)) {
+        unawaited(reader.close());
+        return Err(error);
+      }
+      same = (answer as Ok<Uint8List?, RemoteFailure?>).value != null;
+    }
+    if (_closed) {
+      unawaited(reader?.close());
+      return const Err(null);
+    }
+    _looked = true;
+    if (!same) {
+      unawaited(reader?.close());
+      unawaited(store.dropCopy(copy));
+      return const Ok(null);
+    }
+    _copy = copy;
+    _total = copy.info.total;
+    _reader = Future.value(reader);
+    // Held back until the source is asked again, once the format is known.
+    if (mayKeep != null) _waiting = [];
+    return const Ok(null);
+  });
+
+  /// Reads `[from, to)` from upstream and holds its start, up to [keep],
+  /// against the stored bytes. The rest of the answer on a match; Ok(null)
+  /// for another file.
+  Future<BodyResult<Uint8List?>> _fetchChecked(
+    UpstreamOpener upstream,
+    UpstreamTarget target,
+    StreamReader reader,
+    int from,
+    int keep,
+    int to, {
+    required int total,
+    required RemoteFailure? short,
+    required CancelToken cancel,
+    required Duration deadline,
+    bool Function()? takeRequest,
+  }) async {
+    final stored = await reader.read(from, keep - from);
+    if (stored == null) return const Ok(null);
+    final got = await readRange(
+      upstream,
+      target,
+      from,
+      to,
+      total: total,
+      short: short,
+      cancel: cancel,
+      deadline: deadline,
+      takeRequest: takeRequest,
+    );
+    return switch (got) {
+      Err(:final error) => Err(error),
+      Ok(:final value) => Ok(
+        value != null &&
+                listEquals(Uint8List.sublistView(value, 0, keep - from), stored)
+            ? Uint8List.sublistView(value, keep - from)
+            : null,
+      ),
+    };
+  }
+
   /// Drops the copy taken by [useStored]: the song is opened from upstream.
   void discard() {
     if (_copy case final copy?) unawaited(store.dropCopy(copy));
@@ -93,10 +214,14 @@ class CacheSession {
     _reader = null;
     _total = null;
     _broken = false;
+    _readOnly = false;
+    _waiting = null;
+    _waitingBytes = 0;
+    _waitingFull = false;
   }
 
   /// Starts a copy for a stream whose format was checked on [head], the start
-  /// of the file.
+  /// of the file. A stream resumed from a copy keeps that one.
   Future<void> accept(
     Uint8List head, {
     required int total,
@@ -104,7 +229,12 @@ class CacheSession {
     required OpenClock clock,
     required Duration answerWithin,
   }) async {
-    if (_closed || total > maxFileBytes || total > store.capBytes ~/ 2) return;
+    if (_closed) return;
+    if (_copy != null) {
+      if (_waiting != null) await _askForResumed(clock, answerWithin);
+      return;
+    }
+    if (total > maxFileBytes || total > store.capBytes ~/ 2) return;
     _total = total;
     _waiting = [];
     final copy = await _newCopy(total, format, clock, answerWithin);
@@ -121,6 +251,18 @@ class CacheSession {
       return;
     }
     _copy = copy;
+    for (final (offset, bytes) in held) {
+      store.write(copy, offset, bytes);
+    }
+  }
+
+  Future<void> _askForResumed(OpenClock clock, Duration within) async {
+    final allowed = await _answer(clock, within);
+    final held = _waiting;
+    _waiting = null;
+    if (allowed != true) _readOnly = true;
+    final copy = _copy;
+    if (allowed != true || _closed || copy == null || held == null) return;
     for (final (offset, bytes) in held) {
       store.write(copy, offset, bytes);
     }
@@ -177,11 +319,14 @@ class CacheSession {
 
   /// The stored run holding [offset] and where it ends; null when that byte
   /// has to come from upstream.
-  Future<({StreamReader reader, int end})?> storedAt(int offset) async {
+  Future<({StreamReader reader, int end, int total})?> storedAt(
+    int offset,
+  ) async {
     final end = _copy?.ranges.availableEnd(offset);
-    if (end == null || _closed) return null;
+    final total = _total;
+    if (end == null || total == null || _closed) return null;
     final reader = await _reader;
-    return reader == null ? null : (reader: reader, end: end);
+    return reader == null ? null : (reader: reader, end: end, total: total);
   }
 
   /// Where the next stored run after [offset] begins, or null.
@@ -196,17 +341,18 @@ class CacheSession {
   /// Offers bytes of the file for [offset]. Never waits for the disk.
   void add(int offset, Uint8List bytes) {
     final total = _total;
-    if (total == null || _closed || offset >= total) return;
+    if (total == null || _closed || _readOnly || offset >= total) return;
     final piece = offset + bytes.length <= total
         ? bytes
         : Uint8List.sublistView(bytes, 0, total - offset);
-    if (_copy case final copy?) {
-      store.write(copy, offset, piece);
-    } else if (_waiting != null && !_waitingFull) {
+    if (_waiting case final waiting?) {
+      if (_waitingFull) return;
       _waitingFull = _waitingBytes + piece.length > StreamStore.maxPendingBytes;
       if (_waitingFull) return;
-      _waiting!.add((offset, piece));
+      waiting.add((offset, piece));
       _waitingBytes += piece.length;
+    } else if (_copy case final copy?) {
+      store.write(copy, offset, piece);
     }
   }
 

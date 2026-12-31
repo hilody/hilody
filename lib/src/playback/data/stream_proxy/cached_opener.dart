@@ -89,9 +89,25 @@ class CachedOpener implements UpstreamOpener {
     bool Function()? takeRequest,
   }) async {
     if (session.broken) return Err(fileFailure);
+    final spent = Stopwatch()..start();
+    if (session.needsCheck) {
+      final checked = await session.check(
+        inner,
+        target,
+        short: failureOfRefusal(
+          ProxyRefusal.stall,
+          origin: fileFailure.origin,
+          sourceName: fileFailure.sourceName,
+        ),
+        cancel: cancel,
+        deadline: deadline,
+        takeRequest: takeRequest,
+      );
+      if (checked case Err(:final error)) return Err(error);
+    }
     final stored = await session.storedAt(start);
     if (stored != null) {
-      final total = session.total!;
+      final total = stored.total;
       final last = math.min(end ?? total - 1, stored.end - 1);
       final body = _StoredBody(this, stored.reader, start, last + 1, total);
       return Ok(ChunkOpen(body, start, last, total, target, fromStore: true));
@@ -104,7 +120,7 @@ class CachedOpener implements UpstreamOpener {
       start,
       short ? next - 1 : end,
       cancel: cancel,
-      deadline: deadline,
+      deadline: deadline - spent.elapsed,
       takeRequest: takeRequest,
     );
     // Another size is another file: none of it belongs in this copy.
