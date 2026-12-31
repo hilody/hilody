@@ -17,7 +17,11 @@ import '../../../../library/domain/membership/saved_items.dart' show SavedRef;
 import '../../../../library/domain/playlists/playlist_models.dart';
 import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart'
-    show cloudAvailabilityOf, readCloudSyncStatus;
+    show
+        CloudSyncStatus,
+        cloudAccountRemoved,
+        cloudAvailabilityOf,
+        readCloudSyncStatus;
 import '../../../../library/ui/add_to_playlist/add_to_playlist.dart';
 import '../../../../library/ui/membership/favorite_flows.dart';
 import '../../../../library/ui/membership/remove_from_library_flow.dart';
@@ -35,6 +39,7 @@ import '../../../../media/domain/cloud_account_states.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
+import '../../../../platform/state/network_cost_provider.dart';
 import '../../../../playback/state/playback_data_providers.dart';
 import '../../../../playback/state/stream_store_provider.dart'
     show readTrackCached;
@@ -88,6 +93,81 @@ Future<bool?> _tryReadInLibrary(
     return locators.contains(locator);
   } on Object catch (e) {
     _log.warning('cloud library membership check failed: ${e.runtimeType}');
+    return null;
+  }
+}
+
+Future<List<int>> existingCloudSongIds(
+  ProviderContainer container,
+  String accountUid,
+  CloudSongItem song,
+) async {
+  final ids = await container.read(browseTrackWriterProvider).existingIds(
+    accountUid,
+    [song.locator],
+  );
+  return [for (final id in ids) id.value];
+}
+
+/// Read-only, even for a result that has never been played. The menu reuses
+/// the same lazy ID lookup for its keep rows.
+Future<TrackBlock?> browsedCloudBlock(
+  ProviderContainer container,
+  AppLocalizations l10n, {
+  required CloudKind kind,
+  required String accountUid,
+  required String accountName,
+  required Future<List<int>> Function() readIds,
+}) async {
+  const limit = Duration(milliseconds: 500);
+  try {
+    final sourceBlock = container.read(cloudSourceBlockProvider(kind.name));
+    final offline = container.read(networkOfflineProvider);
+    final (removed, status) = await (
+      cloudAccountRemoved(container, accountUid),
+      sourceBlock != null || offline
+          ? Future<CloudSyncStatus?>.value()
+          : readCloudSyncStatus(container, accountUid),
+    ).wait.timeout(limit);
+    final account = (
+      uid: accountUid,
+      kind: kind.name,
+      name: accountName,
+      availability: cloudAvailabilityOf(
+        removed: removed,
+        block: sourceBlock,
+        gone: false,
+        status: status,
+        offline: offline,
+      ),
+      block: sourceBlock,
+      refreshesSongs: kind.traits.refreshesSongs,
+    );
+    if (account.availability == CloudAvailability.available) return null;
+    final copies = container.read(localCopiesProvider);
+    final hasCopy =
+        copies != null &&
+        copies.ready.isNotEmpty &&
+        (await readIds().timeout(limit)).any(copies.ready.containsKey);
+    final shown = shownWithCopy(
+      account,
+      hasCopy,
+      lapsed:
+          hasCopy &&
+          sourceBlock == CloudSourceBlock.locked &&
+          container.read(cloudSourceLapsedProvider(kind.name)),
+    );
+    final cached =
+        waitsForNetwork(shown.availability) &&
+        await readTrackCached(container, await readIds().timeout(limit));
+    return cloudTrackBlock(
+      l10n,
+      shownWithCache(shown, cached),
+      open: container.read(openCloudAccountProvider),
+      reAdd: container.read(openCloudAccountReAddProvider),
+    );
+  } on Object catch (e) {
+    _log.fine('cloud playback state unavailable: ${e.runtimeType}');
     return null;
   }
 }
@@ -156,10 +236,7 @@ Future<void> openCloudSongMenu(
               tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull,
         ),
       );
-      late final rows = container
-          .read(browseTrackWriterProvider)
-          .existingIds(accountUid, [song.locator])
-          .then((ids) => [for (final id in ids) id.value]);
+      late final rows = existingCloudSongIds(container, accountUid, song);
       // Started beside the account state read, so two slow reads do not add
       // up. It never fails.
       final keepRows = loadBrowsedKeepRows(
@@ -169,55 +246,14 @@ Future<void> openCloudSongMenu(
         readIds: () => rows,
         loadIds: loadIds,
       );
-      final sourceBlock = container.read(cloudSourceBlockProvider(kind.name));
-      // A source this build cannot use has no status worth waiting for.
-      final cloudStatus = sourceBlock != null
-          ? null
-          : await readCloudSyncStatus(container, accountUid);
-      final account = (
-        uid: accountUid,
-        kind: kind.name,
-        name: accountName,
-        availability: cloudAvailabilityOf(
-          removed: false,
-          block: sourceBlock,
-          gone: false,
-          status: cloudStatus,
-        ),
-        block: sourceBlock,
-        refreshesSongs: kind.traits.refreshesSongs,
+      final block = await browsedCloudBlock(
+        container,
+        l10n,
+        kind: kind,
+        accountUid: accountUid,
+        accountName: accountName,
+        readIds: () => rows,
       );
-      // A song with a local copy plays whatever the account says.
-      final copies = container.read(localCopiesProvider);
-      var hasCopy = false;
-      if (copies != null &&
-          account.availability != CloudAvailability.available) {
-        try {
-          hasCopy = (await rows.timeout(menuLoadLimit))
-              .any(copies.ready.containsKey);
-        } on Object catch (e) {
-          _log.warning('cloud local copy check failed: ${e.runtimeType}');
-        }
-      }
-      final shown = shownWithCopy(
-        account,
-        hasCopy,
-        lapsed:
-            sourceBlock == CloudSourceBlock.locked &&
-            container.read(cloudSourceLapsedProvider(kind.name)),
-      );
-      var cached = false;
-      if (waitsForNetwork(shown.availability)) {
-        try {
-          cached = await readTrackCached(
-            container,
-            await rows.timeout(menuLoadLimit),
-          );
-        } on Object catch (e) {
-          _log.warning('cloud stored song check failed: ${e.runtimeType}');
-        }
-      }
-      final block = cloudTrackBlock(l10n, shownWithCache(shown, cached));
       final keep = await keepRows;
       final artistName = cloudSongArtist(song);
       final albumId = tags?.albumId?.trim();
@@ -227,6 +263,7 @@ Future<void> openCloudSongMenu(
           localCoverKey == null &&
           (coverRef != null && coverRef.isNotEmpty || song.listedCover);
       final spec = buildBrowseSongMenu(
+        block: block,
         l10n: l10n,
         header: songMenuHeader(
           l10n,

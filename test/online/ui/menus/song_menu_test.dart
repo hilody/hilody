@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
@@ -12,21 +12,24 @@ import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart'
     show menuLoadLimit;
+import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
-import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/state/actions/online_copy_link.dart';
 import 'package:hilody/src/online/state/actions/online_radio.dart';
-import 'package:hilody/src/plugins/data/run/run_cancel.dart';
-import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
-import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
-import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/ui/menus/online_menu_actions.dart';
 import 'package:hilody/src/online/ui/menus/online_menu_present.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,11 +39,11 @@ import '../../../library/ui/add_to_playlist/support/picker_host.dart';
 import '../../../plugins/data/store_test_support.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
+import '../../../support/icon_button_finders.dart';
 import '../../state/browse/browse_fixtures.dart' show browseKey;
 import '../../state/detail/detail_support.dart' show artistKey;
 import '../../tracks/tracks_test_support.dart';
 import '../online_ui_support.dart' show audius, sourceId;
-import '../../../support/icon_button_finders.dart';
 import 'menu_support.dart';
 
 const _cardId = 'blinding-lights';
@@ -799,7 +802,23 @@ void main() {
     'the action bar writes the one row when pressed, then queues it',
     (tester) async {
       final rig = MenuRig();
-      await rig.pump(tester, _row(_song()));
+      await rig.pump(
+        tester,
+        _row(_song()),
+        extra: [
+          networkOfflineProvider.overrideWithValue(false),
+          remoteSourcesProvider.overrideWithValue(
+            RemoteSources({
+              sourceId: const RemoteSourceEntry(
+                name: 'Audius',
+                live: true,
+                account: null,
+                locked: false,
+              ),
+            }),
+          ),
+        ],
+      );
       await _openMore(tester);
       expect(rig.writer.written, isEmpty);
       await tester.tap(find.text(_en.libraryMenuBarNext));
