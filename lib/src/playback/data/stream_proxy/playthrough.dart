@@ -8,6 +8,7 @@ import '../../../foundation/async/cancel_token.dart';
 import '../../domain/remote_origin.dart';
 import '../../domain/remote_playback.dart';
 import '../remote_open_coordinator.dart' show OpenClock;
+import '../stream_cache/cache_session.dart';
 import 'proxy_limits.dart';
 import 'stream_renewal.dart';
 import 'upstream_opener.dart';
@@ -51,6 +52,9 @@ class Playthrough {
 
   final String url;
   final RemoteOrigin origin;
+
+  /// Set by the route before the open, so the song is stored; null = not.
+  CacheSession? cacheSession;
   final int gen;
   final String itemId;
   final ProxyLimits limits;
@@ -275,6 +279,7 @@ class Playthrough {
       cut();
     }
     releaseHead();
+    cacheSession?.close();
     disposeSource();
     _onEnded(this);
   }

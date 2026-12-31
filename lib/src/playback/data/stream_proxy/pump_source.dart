@@ -6,6 +6,7 @@ import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
 import '../../domain/remote_playback.dart';
 import 'attempt.dart';
+import 'cached_opener.dart';
 import 'playthrough.dart';
 import 'proxy_refusal.dart';
 import 'pump_budget.dart';
@@ -94,7 +95,11 @@ class PumpSource {
       return over;
     }
     final gen = _p.answerGen;
-    final result = await connection.opener.open(
+    final session = _p.cacheSession;
+    final opener = session == null
+        ? connection.opener
+        : CachedOpener(session, connection.opener);
+    final result = await opener.open(
       _p.target ?? connection.target,
       from,
       to,

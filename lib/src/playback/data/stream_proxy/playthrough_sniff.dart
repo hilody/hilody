@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import '../../../foundation/result.dart';
@@ -76,6 +77,19 @@ Future<OpenOutcome> sniffPlaythrough(
             p.sequential = !open.handle.rangeHonoured;
             p.target = open.target;
             p.setHead(bytes, digest);
+            // Only now: a login page in place of the file must not be stored.
+            final session = p.cacheSession;
+            if (session != null) {
+              unawaited(
+                session.accept(
+                  bytes,
+                  total: open.total,
+                  format: format,
+                  clock: p.clock,
+                  answerWithin: limits.openDeadline,
+                ),
+              );
+            }
             return const OpenDone();
           case SniffRefused():
             return refused(ProxyRefusal.formatUnsupported);
