@@ -1,15 +1,20 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/row_uids.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/online/data/proxy/plugin_stream_cache.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_entry_file.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/data/stream_proxy/upstream_opener.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../../support/async_settle.dart';
 import 'hls/support/hls_rig.dart';
@@ -392,6 +397,92 @@ void main() {
 
     expect(rig.w.runner.calls, hasLength(1));
     expect(storedOf(rig), lessThan(_short));
+  });
+
+  test('the background opener refuses a gone or locked plugin', () async {
+    final rig = await start(size: _long);
+    final url = await rig.url();
+    expect(await rig.open(url), isNotNull);
+    // Held here: the playthrough and its session end with the plugin.
+    final background = rig.port.playthroughs
+        .lookup(rig.w.key(url))!
+        .cacheSession!
+        .background!;
+    Future<bool> asks() async {
+      final before = rig.w.fixture.requests.length;
+      final result = await background.open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        1023,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 10),
+      );
+      if (result case Ok(value: final ChunkOpen chunk)) {
+        await chunk.handle.close();
+      }
+      return rig.w.fixture.requests.length > before;
+    }
+
+    expect(await asks(), isTrue);
+    rig.lock();
+    expect(await asks(), isFalse, reason: 'locked');
+    rig.w.locked = {};
+    expect(await asks(), isTrue);
+    // The playback's own watcher is the one asked, so wait for it.
+    int? installedAt() => rig.port.watcher.view(rig.w.installId)?.installedAt;
+    final old = installedAt();
+    await rig.w.reinstall();
+    await until(() => (installedAt() ?? old) != old);
+    expect(await asks(), isFalse, reason: 'installed again');
+    await rig.w.remove();
+    await until(() => installedAt() == null);
+    expect(await asks(), isFalse, reason: 'removed');
+  });
+
+  test('a new link to another file is not joined to the copy', () async {
+    final rig = await start(size: _long);
+    final body = rig.w.fixture.body;
+    final original = Uint8List.fromList(body);
+    rig.w.scriptStream(url: '$streamUrl?sig=1');
+    rig.w.fixture.forbidUnless(
+      (r) => rig.w.fixture.requests.length <= 2 ? 'sig=2' : r.query,
+      {'sig=2'},
+    );
+    final url = await rig.url();
+    expect(await rig.open(url), isNotNull);
+    rig.w.runner.on(rig.w.installId, 'stream', (_, _) {
+      // Same size, other payload bytes.
+      for (var i = 417 + 100; i < body.length; i += 417) {
+        body[i] = 7;
+      }
+      return RunOk(
+        jsonEncode({'url': '$streamUrl?sig=2', 'mimeType': 'audio/mpeg'}),
+      );
+    });
+
+    final (_, bytes) = await rig.get(url);
+    await store.settle();
+
+    expect(rig.w.runner.calls, hasLength(2));
+    expect(bytes, hasLength(_long));
+    expect(bytes, isNot(original));
+    expect(store.lookup(keyOf(rig)), isNull);
+  });
+
+  test('no-store on the check of a half copy stores nothing', () async {
+    final rig = await start(size: _long);
+    await play(rig, range: 'bytes=0-${_heard - 1}', stored: _heard);
+    final asked = rig.w.fixture.requests.length;
+    rig.w.fixture.extraHeaders = (_) => [('cache-control', 'no-store')];
+    final url = await rig.url();
+    expect(await rig.open(url), isNotNull);
+
+    expect((await rig.get(url)).$2, rig.w.fixture.body);
+    // The dropped copy is not read: the song starts again from upstream.
+    expect(rig.w.fixture.requests[asked + 1].range, startsWith('bytes=0-'));
+    rig.port.playthroughs.lookup(rig.w.key(url))!.end();
+    await store.settle();
+    expect(files(), isEmpty);
   });
 
   test('a stored file that fails mid song is dropped and said once', () async {
