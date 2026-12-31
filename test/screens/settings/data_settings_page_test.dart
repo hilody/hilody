@@ -3,15 +3,19 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
+import 'package:hilody/src/library/domain/info/unreadable_file.dart';
 import 'package:hilody/src/library/domain/library_tabs.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/cover_storage_providers.dart';
 import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/library/state/library_tabs_providers.dart';
+import 'package:hilody/src/library/state/scan/display_volumes_provider.dart';
 import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/library/state/unreadable_files_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/online/state/online_cover_providers.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
 import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
@@ -58,6 +62,8 @@ class _All {
   bool hasDictionary = false;
   final scan = StreamController<ScanStatus>.broadcast();
   bool extracting = false;
+  List<UnreadableFile> unreadable = [];
+  ScanProblems problems = noScanProblems;
   final waveforms = _Data('w');
   final lyrics = _Data('l');
   final translations = _Data('t');
@@ -73,7 +79,7 @@ class _All {
   ];
 }
 
-Future<void> _open(
+Future<SettingsHarness> _open(
   WidgetTester tester,
   _All all, {
   double width = 400,
@@ -96,6 +102,11 @@ Future<void> _open(
     dictionaryStorageProvider.overrideWithValue(all.dictionaries),
     scanStatusProvider.overrideWith((ref) => all.scan.stream),
     coverExtractingProvider.overrideWith((ref) => all.extracting),
+    unreadableFilesProvider.overrideWith((ref) => Stream.value(all.unreadable)),
+    scanProblemsProvider.overrideWith((ref) => all.problems),
+    displayVolumesProvider.overrideWith(
+      (ref) => Completer<StorageVolumes>().future,
+    ),
     waveformStorageProvider.overrideWithValue(all.waveforms),
     onlineLyricsStorageProvider.overrideWithValue(all.lyrics),
     translationStorageProvider.overrideWithValue(all.translations),
@@ -130,6 +141,36 @@ void main() {
       findsNWidgets(8),
     );
     expect(find.text('3 KB · Not cleared here'), findsOneWidget);
+  });
+
+  for (final (files, folders, value) in [
+    (0, <String>[], 'No files'),
+    (12, <String>[], '12 files'),
+    (1000, <String>[], '1,000 files'),
+    (0, ['/card'], '1 folder cannot be opened'),
+  ]) {
+    testWidgets('the Music files row says "$value"', (tester) async {
+      await _open(
+        tester,
+        _All()
+          ..unreadable = [
+            for (var i = 0; i < files; i++)
+              (path: '/music/$i.mp3', reason: UnreadableReason.broken),
+          ]
+          ..problems = (unreachable: folders, skipped: 0),
+      );
+      expect(find.text(value), findsOneWidget);
+    });
+  }
+
+  testWidgets('the Unreadable files row opens the list', (tester) async {
+    final h = await _open(tester, _All());
+    await tester.tap(find.text('Unreadable files'));
+    await tester.pumpAndSettle();
+    expect(
+      h.router.routerDelegate.currentConfiguration.last.matchedLocation,
+      SettingsPaths.unreadable,
+    );
   });
 
   testWidgets('one unreadable size leaves the others in the total', (

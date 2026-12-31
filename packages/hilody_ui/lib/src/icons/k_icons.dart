@@ -156,6 +156,9 @@ abstract final class KIcons {
 
   /// Transliterations (readings) kept on the device.
   static const IconData readings = FluentIcons.local_language_24_regular;
+
+  /// A music file that could not be read.
+  static const IconData unreadableFile = FluentIcons.document_error_24_regular;
   static const IconData multiSelect = FluentIcons.checkbox_checked_24_regular;
   static const IconData sdCard = FluentIcons.storage_24_regular;
   static const IconData phone = FluentIcons.phone_24_regular;

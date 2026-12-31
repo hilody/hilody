@@ -184,6 +184,14 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   `album`/absent only), and reset `cover_scan_version = 0` only on new rows or
   revision changes.
 
+- **What could not be read:** the unreadable files list
+  (`data/info/unreadable_files_query.dart`) is the local `present`, not excluded
+  rows with `scan_error` or `cover_error`; a `scan_error` with no `revision` is
+  a new file that met a passing error. Two things leave no row and live in
+  `ScanController.problems` for the run of the app, replaced by each pass that
+  ends well: folders the pass could not enter, and files kept as they were after
+  a passing error.
+
 ## Scan rules, read rules, album grouping, and duplicate hiding
 
 - **Scan rules (`scan_rules.dart`):** read once/pass (`currentScanRulesProvider`):

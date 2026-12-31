@@ -20,6 +20,7 @@ import '../../../../text/state/text_providers.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'stored_data_row.dart';
+import 'unreadable_files_page.dart';
 
 /// Data and storage: what each kind of data takes and, for what the app can
 /// make again, a way to clear it.
@@ -280,6 +281,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
             ),
           ],
         ),
+        const UnreadableFilesSection(),
       ],
     );
   }
