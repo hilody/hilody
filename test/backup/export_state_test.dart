@@ -59,11 +59,15 @@ void main() {
   late FakeDocumentPicker picker;
   late ProviderContainer container;
 
-  ProviderContainer containerWith(DocumentPicker picker) => ProviderContainer(
+  ProviderContainer containerWith(
+    DocumentPicker picker, {
+    BackupLimits limits = const BackupLimits(),
+  }) => ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
       appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
       documentPickerProvider.overrideWithValue(picker),
+      backupLimitsProvider.overrideWithValue(limits),
     ],
   );
 
@@ -282,12 +286,8 @@ void main() {
 
   test('a backup over a limit is too large', () async {
     await addPlaylist(db);
-    container.updateOverrides([
-      appDatabaseProvider.overrideWithValue(db),
-      appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
-      documentPickerProvider.overrideWithValue(picker),
-      backupLimitsProvider.overrideWithValue(const BackupLimits(rows: 0)),
-    ]);
+    container.dispose();
+    container = containerWith(picker, limits: const BackupLimits(rows: 0));
     await start();
     expectFailed(BackupExportError.tooLarge);
     expect(picker.discarded, [_target]);
