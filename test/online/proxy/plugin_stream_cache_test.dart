@@ -241,6 +241,8 @@ void main() {
 
     expect((got! as RemoteStream).cached, isFalse);
     expect(configReads, 0);
+    scan.release();
+    await store.ready;
   });
 
   test(
