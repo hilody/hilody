@@ -17,6 +17,9 @@ import '../domain/backup_format.dart';
 
 final _log = Logger('backup.export');
 
+/// The sizes an export may not pass; a test lowers them.
+final backupLimitsProvider = Provider((ref) => const BackupLimits());
+
 /// The numbers next to the boxes of the export page.
 final backupCountsProvider = FutureProvider.autoDispose<BackupCounts>(
   (ref) => countBackup(ref.watch(appDatabaseProvider)),
@@ -111,6 +114,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
 
     final picker = ref.read(documentPickerProvider);
     final db = ref.read(appDatabaseProvider);
+    final limits = ref.read(backupLimitsProvider);
     final folder = Directory(
       '${ref.read(appPathsProvider).cacheDir.path}/backup',
     );
@@ -143,6 +147,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
         choices: choices,
         appVersion: appVersion,
         now: clock.now(),
+        limits: limits,
         cancelled: () => _cancelled,
       );
       if (_cancelled) throw const BackupCancelled();

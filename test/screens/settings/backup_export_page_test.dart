@@ -115,6 +115,28 @@ void main() {
     expect(find.text(en.settingsBackupCancelled), findsOneWidget);
   });
 
+  for (final (error, message) in [
+    (BackupExportError.failed, en.settingsBackupError),
+    (BackupExportError.write, en.settingsBackupWriteError),
+    (BackupExportError.noSpace, en.settingsBackupSpaceError),
+    (BackupExportError.broken, en.settingsBackupBrokenError('old.zip')),
+    (BackupExportError.tooLarge, en.settingsBackupTooLargeError),
+  ]) {
+    testWidgets('a ${error.name} export says why, above the form', (
+      tester,
+    ) async {
+      await _open(tester, _Export(BackupExportFailed(error, file: 'old.zip')));
+      expect(find.text(message), findsOneWidget);
+      expect(find.text(en.settingsBackupStart), findsOneWidget);
+    });
+  }
+
+  testWidgets('a saved export names the file', (tester) async {
+    await _open(tester, _Export(const BackupExportSaved('a.zip', 2048)));
+    expect(find.text(en.settingsBackupSaved), findsOneWidget);
+    expect(find.textContaining('a.zip · '), findsOneWidget);
+  });
+
   const states = <BackupExportState>[
     BackupExportIdle(),
     BackupExportRunning(cancellable: true),

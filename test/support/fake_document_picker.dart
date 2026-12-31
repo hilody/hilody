@@ -69,6 +69,9 @@ class FakeDocumentPicker implements DocumentPicker {
   Future<Result<void, DocumentError>> Function(SaveTarget target, File source)?
   onWriteFile;
   Future<void> Function(SaveTarget target)? onDiscard;
+
+  /// Set to act like iOS: the app exports through this and never asks where.
+  DocumentExport? onExport;
   bool discardResult = true;
 
   // In-memory state (used by `inMemory()`).
@@ -109,7 +112,7 @@ class FakeDocumentPicker implements DocumentPicker {
   }
 
   @override
-  DocumentExport? get exportDocument => null;
+  DocumentExport? get exportDocument => onExport;
 
   @override
   Future<PickedDocument?> openDocument(DocumentFilter filter) async {

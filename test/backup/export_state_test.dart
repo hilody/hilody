@@ -9,7 +9,7 @@ import 'package:hilody/src/backup/data/backup_counts.dart';
 import 'package:hilody/src/backup/data/backup_exporter.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/state/backup_export_provider.dart';
-import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/foundation/app_logger.dart';
 import 'package:hilody/src/foundation/result.dart';
@@ -26,6 +26,32 @@ import 'support/rebuild.dart';
 
 const _filter = DocumentFilter(label: 'ZIP', extensions: ['zip']);
 const _target = SaveTarget(name: 'mine.zip', handle: 'h');
+
+/// A full storage: the folder of the temporary file cannot be made.
+final class _FullBackupFolder extends IOOverrides {
+  @override
+  Directory createDirectory(String path) => path.endsWith('/backup')
+      ? _FullDirectory(path)
+      : super.createDirectory(path);
+}
+
+class _FullDirectory extends Fake implements Directory {
+  _FullDirectory(this.path);
+
+  @override
+  final String path;
+
+  @override
+  Future<bool> exists() async => false;
+
+  @override
+  Future<Directory> create({bool recursive = false}) async =>
+      throw FileSystemException(
+        'cannot create',
+        path,
+        const OSError('No space left on device', 28),
+      );
+}
 
 void main() {
   late AppDatabase db;
@@ -239,6 +265,89 @@ void main() {
     expect(lines.join('\n'), isNot(contains('secret')));
   });
 
+  void expectFailed(BackupExportError error) {
+    expect((state() as BackupExportFailed).error, error);
+    expect(folder().existsSync(), isFalse);
+  }
+
+  test('a database error discards and leaves nothing', () async {
+    picker.onCreate = (_, _) async {
+      await db.customStatement('DROP TABLE play_log');
+      return _target;
+    };
+    await start();
+    expectFailed(BackupExportError.failed);
+    expect(picker.discarded, [_target]);
+  });
+
+  test('a backup over a limit is too large', () async {
+    await addPlaylist(db);
+    container.updateOverrides([
+      appDatabaseProvider.overrideWithValue(db),
+      appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
+      documentPickerProvider.overrideWithValue(picker),
+      backupLimitsProvider.overrideWithValue(const BackupLimits(rows: 0)),
+    ]);
+    await start();
+    expectFailed(BackupExportError.tooLarge);
+    expect(picker.discarded, [_target]);
+  });
+
+  test('no space for the temporary file is said as such', () async {
+    await IOOverrides.runWithIOOverrides(start, _FullBackupFolder());
+    expectFailed(BackupExportError.noSpace);
+    expect(picker.discarded, [_target]);
+  });
+
+  test('a failing save dialog ends the export', () async {
+    picker.onCreate = (_, _) async =>
+        throw const DocumentPickerException(DocumentPickerFailure.failed);
+    await start();
+    expectFailed(BackupExportError.failed);
+    expect(picker.discarded, isEmpty);
+  });
+
+  test('a dialog that is already open says nothing', () async {
+    picker.onCreate = (_, _) async =>
+        throw const DocumentPickerException(DocumentPickerFailure.busy);
+    await start();
+    expect(state(), isA<BackupExportIdle>());
+  });
+
+  group('on iOS', () {
+    test('the finished file is exported and then removed', () async {
+      var sent = 0;
+      picker.onExport = (name, bytes) async {
+        expect(File('${folder().path}/$name').existsSync(), isTrue);
+        sent = bytes.length;
+        return 'chosen.zip';
+      };
+      await start();
+      expect(
+        state(),
+        isA<BackupExportSaved>()
+            .having((s) => s.name, 'name', 'chosen.zip')
+            .having((s) => s.bytes, 'bytes', sent),
+      );
+      expect(sent, greaterThan(0));
+      expect(folder().existsSync(), isFalse);
+    });
+
+    test('a closed export sheet ends on the form', () async {
+      picker.onExport = (_, _) async => null;
+      await start();
+      expect(state(), isA<BackupExportIdle>());
+      expect(folder().existsSync(), isFalse);
+    });
+
+    test('a failing export sheet ends the export', () async {
+      picker.onExport = (_, _) async =>
+          throw const DocumentPickerException(DocumentPickerFailure.failed);
+      await start();
+      expectFailed(BackupExportError.failed);
+    });
+  });
+
   test('a cancel once the copy began changes nothing', () async {
     picker.onWriteFile = (_, _) async {
       notifier().cancel();
@@ -311,11 +420,33 @@ void main() {
     await addPlay(db, track, playedAt: 1);
     await addPlay(db, track, playedAt: 2, deletedAt: 3);
 
+    final source = await addSource(db);
+    for (final (uid, deletedAt) in [('kept', null), ('gone', 3)]) {
+      await db.customStatement(
+        'INSERT INTO saved_items (uid, kind, source_id, remote_id, '
+        'snapshot_json, saved_at, updated_at, deleted_at) '
+        "VALUES (?, 'album', ?, ?, '{}', 1, 1, ?)",
+        [uid, source, uid, deletedAt],
+      );
+    }
+    for (final inLibrary in [1, 0]) {
+      await addTrack(
+        db,
+        source,
+        locator: 'r$inLibrary',
+        status: TrackStatus.remote,
+      );
+      await db.customStatement(
+        'UPDATE tracks SET in_library = ? WHERE locator = ?',
+        [inLibrary, 'r$inLibrary'],
+      );
+    }
+
     final counts = await countBackup(db);
     expect(counts.playlists, 1);
     expect(counts.favorites, 1);
-    expect(counts.savedItems, 0);
-    expect(counts.libraryTracks, 0);
+    expect(counts.savedItems, 1);
+    expect(counts.libraryTracks, 1);
     expect(counts.plays, 1);
   });
 }
