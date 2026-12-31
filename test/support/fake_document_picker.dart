@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +13,8 @@ import 'package:hilody/src/platform/domain/document_picker.dart';
 /// `setUp`: outside one `addTearDown` is a usage error, and in `setUpAll` the
 /// failure lands on `(tearDownAll)`, charged to the group.
 ///
-/// Handlers: [onOpen], [onCreate], [onRead], [onWrite], [onDiscard]. The
+/// Handlers: [onOpen], [onCreate], [onRead], [onWrite], [onWriteFile],
+/// [onDiscard] (which answers [discardResult]). The
 /// plain fake never enforces `maxBytes`: [onRead] returns what its handler
 /// returns, so a test can prove the app's own size cap with a reader that
 /// ignores the limit. [FakeDocumentPicker.inMemory] is the in-memory picker
@@ -44,6 +46,10 @@ class FakeDocumentPicker implements DocumentPicker {
       if (writeThrows != null) throw writeThrows!;
       return writeResult;
     };
+    onWriteFile = (target, source) async {
+      if (writeThrows != null) throw writeThrows!;
+      return writeResult;
+    };
     onDiscard = (target) async {};
   }
 
@@ -60,7 +66,10 @@ class FakeDocumentPicker implements DocumentPicker {
     Uint8List bytes,
   )?
   onWrite;
+  Future<Result<void, DocumentError>> Function(SaveTarget target, File source)?
+  onWriteFile;
   Future<void> Function(SaveTarget target)? onDiscard;
+  bool discardResult = true;
 
   // In-memory state (used by `inMemory()`).
   final Map<String, Uint8List> files = {};
@@ -146,9 +155,19 @@ class FakeDocumentPicker implements DocumentPicker {
   }
 
   @override
-  Future<void> discard(SaveTarget target) async {
+  Future<Result<void, DocumentError>> writeFile(
+    SaveTarget target,
+    File source,
+  ) async {
+    final handler = onWriteFile ?? _strict('writeFile');
+    return handler(target, source);
+  }
+
+  @override
+  Future<bool> discard(SaveTarget target) async {
     final handler = onDiscard ?? _strict('discard');
     discarded.add(target);
-    return handler(target);
+    await handler(target);
+    return discardResult;
   }
 }

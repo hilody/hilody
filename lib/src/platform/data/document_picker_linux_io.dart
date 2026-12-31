@@ -2,6 +2,9 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
+import '../../foundation/disk_full.dart';
 import '../../foundation/result.dart';
 import '../domain/document_picker.dart';
 
@@ -41,37 +44,74 @@ Future<Result<Uint8List, DocumentError>> readBounded(
 }
 
 /// Replaces the file at [target] with [bytes] without ever leaving half a
-/// file: the bytes go to a new temporary file next to it (created
-/// `exclusive`, so an existing file or symlink of that name is never reused
-/// or followed), flushed, then renamed over the target. When [target] is a
-/// symlink the file it points to is replaced and the link kept. The
-/// temporary file is deleted on any failure.
+/// file (see [_replace]).
 Future<Result<void, DocumentError>> writeExclusiveTemp(
   String target,
   Uint8List bytes,
+) => _replace(target, (raf, _) async {
+  await raf.writeFrom(bytes);
+  return true;
+});
+
+/// Replaces the file at [target] with a copy of [source], renamed into place
+/// only once it reads back with the same SHA-256.
+Future<Result<void, DocumentError>> copyVerified(
+  String target,
+  File source, {
+  Future<void> Function(File source, RandomAccessFile into) copy = copyInto,
+}) => _replace(target, (raf, temporary) async {
+  await copy(source, raf);
+  await raf.flush();
+  return await _digest(temporary) == await _digest(source);
+});
+
+/// Appends [source] to [into] piece by piece.
+Future<void> copyInto(File source, RandomAccessFile into) async {
+  await for (final data in source.openRead()) {
+    await into.writeFrom(data);
+  }
+}
+
+Future<Digest> _digest(File file) => sha256.bind(file.openRead()).first;
+
+/// [fill] writes a new temporary file next to [target] (created `exclusive`,
+/// so an existing file or symlink of that name is never reused or followed),
+/// which is flushed, then renamed over the target. When [target] is a symlink
+/// the file it points to is replaced and the link kept. The temporary file is
+/// deleted on any failure, also when [fill] answers false.
+Future<Result<void, DocumentError>> _replace(
+  String target,
+  Future<bool> Function(RandomAccessFile into, File temporary) fill,
 ) async {
   File? temporary;
+  var renamed = false;
   try {
     final real = await _resolveTarget(target);
     temporary = await _createTemporary(real);
     final raf = await temporary.open(mode: FileMode.write);
+    final bool good;
     try {
-      await raf.writeFrom(bytes);
+      good = await fill(raf, temporary);
       await raf.flush();
     } finally {
       await raf.close();
     }
+    if (!good) return const Err(DocumentError.unwritable);
     await temporary.rename(real);
+    renamed = true;
     return const Ok(null);
-  } on FileSystemException {
-    if (temporary != null) {
+  } on FileSystemException catch (e) {
+    return Err(
+      isDiskFull(e) ? DocumentError.noSpace : DocumentError.unwritable,
+    );
+  } finally {
+    if (temporary != null && !renamed) {
       try {
         await temporary.delete();
       } on FileSystemException {
-        // Already renamed or gone.
+        // Already gone.
       }
     }
-    return const Err(DocumentError.unwritable);
   }
 }
 

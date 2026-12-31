@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 import '../../foundation/result.dart';
@@ -152,13 +154,38 @@ class AndroidDocumentPicker implements DocumentPicker {
   }
 
   @override
-  Future<void> discard(SaveTarget target) async {
+  Future<Result<void, DocumentError>> writeFile(
+    SaveTarget target,
+    File source,
+  ) async {
     try {
-      await _channel.invokeMethod<void>('discard', {'uri': target.handle});
-    } on PlatformException {
-      // Best effort: an empty leftover document is harmless.
+      // Only the path crosses the channel: the file may be far too large for it.
+      await _channel.invokeMethod<void>('writeFile', {
+        'uri': target.handle,
+        'path': source.path,
+      });
+      return const Ok(null);
+    } on PlatformException catch (e) {
+      return Err(
+        e.code == 'no_space' ? DocumentError.noSpace : DocumentError.unwritable,
+      );
     } on MissingPluginException {
-      // No native side.
+      return const Err(DocumentError.unsupported);
+    }
+  }
+
+  @override
+  Future<bool> discard(SaveTarget target) async {
+    try {
+      return await _channel.invokeMethod<bool>('discard', {
+            'uri': target.handle,
+          }) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      // No native side, so no document either.
+      return true;
     }
   }
 

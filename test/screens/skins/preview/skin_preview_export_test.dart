@@ -147,11 +147,18 @@ class _FakeExportPicker implements DocumentPicker {
   }
 
   @override
-  Future<void> discard(SaveTarget target) async {
+  Future<bool> discard(SaveTarget target) async {
     discardCalls++;
     discardedTarget = target;
     _markSettled();
+    return true;
   }
+
+  @override
+  Future<Result<void, DocumentError>> writeFile(
+    SaveTarget target,
+    File source,
+  ) async => const Err(DocumentError.unsupported);
 
   @override
   Future<PickedDocument?> openDocument(DocumentFilter filter) async => null;

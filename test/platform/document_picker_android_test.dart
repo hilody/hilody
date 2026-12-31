@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
@@ -265,6 +267,45 @@ void main() {
       );
       await picker.discard(target);
       expect(calls, ['write']);
+    });
+
+    const target = SaveTarget(name: 'a.zip', handle: 'content://x/2');
+
+    test('writeFile sends the path, never the content', () async {
+      final calls = <MethodCall>[];
+      handler = (c) async {
+        calls.add(c);
+        return null;
+      };
+      expect(
+        await picker.writeFile(target, File('/cache/backup/a.zip')),
+        isA<Ok<void, DocumentError>>(),
+      );
+      expect(calls.single.method, 'writeFile');
+      expect(calls.single.arguments, {
+        'uri': 'content://x/2',
+        'path': '/cache/backup/a.zip',
+      });
+    });
+
+    for (final (code, error) in [
+      ('no_space', DocumentError.noSpace),
+      ('io', DocumentError.unwritable),
+    ]) {
+      test('a writeFile error "$code" is $error', () async {
+        handler = (_) async => throw PlatformException(code: code);
+        final result = await picker.writeFile(target, File('a'));
+        expect((result as Err<void, DocumentError>).error, error);
+      });
+    }
+
+    test('discard says whether the document is gone', () async {
+      handler = (_) async => true;
+      expect(await picker.discard(target), isTrue);
+      handler = (_) async => false;
+      expect(await picker.discard(target), isFalse);
+      handler = (_) async => throw PlatformException(code: 'io');
+      expect(await picker.discard(target), isFalse);
     });
   });
 }

@@ -10,13 +10,20 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.OsConstants
 import android.webkit.MimeTypeMap
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.lang.ref.WeakReference
+import java.security.MessageDigest
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -24,7 +31,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Single-document access through the Storage Access Framework (channel
- * `hilody/documents`): open and create dialogs, bounded read, write, discard.
+ * `hilody/documents`): open and create dialogs, bounded read, write of bytes
+ * or of a file (read back), discard.
  *
  * This is a process-level object: the engine is cached and outlives any one
  * activity, so the pending dialog request lives here, not in an activity. The
@@ -143,7 +151,7 @@ object DocumentChannel {
                 }
                 launch(intent, result)
             }
-            "read", "write", "discard" -> io(context, call, result)
+            "read", "write", "writeFile", "discard" -> io(context, call, result)
             else -> result.notImplemented()
         }
     }
@@ -232,7 +240,7 @@ object DocumentChannel {
                     fail("permission", e)
                 } catch (e: Throwable) {
                     // Always answer: an unanswered call would hang the Dart future.
-                    fail("io", e)
+                    fail(if (isNoSpace(e)) "no_space" else "io", e)
                 }
             }
         } catch (e: RejectedExecutionException) {
@@ -275,29 +283,64 @@ object DocumentChannel {
                 "read" -> readBounded(context, uri, (call.argument<Number>("max") ?: 0).toLong(), signal)
                 "write" -> {
                     val bytes = call.argument<ByteArray>("bytes") ?: ByteArray(0)
-                    // "wt" truncates: a shorter text must not keep an old tail.
-                    val stream = try {
-                        context.contentResolver.openOutputStream(uri, "wt")
-                    } catch (e: Exception) {
-                        // Some providers refuse "wt"; the document was just
-                        // created and is empty, so plain "w" is equivalent.
-                        if (e is IllegalArgumentException || e is FileNotFoundException ||
-                            e is UnsupportedOperationException
-                        ) {
-                            context.contentResolver.openOutputStream(uri, "w")
-                        } else {
-                            throw e
-                        }
-                    } ?: throw FileNotFoundException("no output stream")
-                    stream.use { it.write(bytes) }
+                    openForWrite(context, uri).use { it.write(bytes) }
                     null
                 }
-                else -> {
-                    DocumentsContract.deleteDocument(context.contentResolver, uri)
+                "writeFile" -> {
+                    val path = call.argument<String>("path") ?: throw FileNotFoundException("missing path")
+                    writeVerified(context, uri, File(path))
                     null
                 }
+                else -> DocumentsContract.deleteDocument(context.contentResolver, uri)
             }
         }
+    }
+
+    private fun openForWrite(context: Context, uri: Uri): OutputStream {
+        // "wt" truncates: a shorter content must not keep an old tail.
+        val stream = try {
+            context.contentResolver.openOutputStream(uri, "wt")
+        } catch (e: Exception) {
+            // Some providers refuse "wt"; the document was just created and is
+            // empty, so plain "w" is equivalent.
+            if (e is IllegalArgumentException || e is FileNotFoundException ||
+                e is UnsupportedOperationException
+            ) {
+                context.contentResolver.openOutputStream(uri, "w")
+            } else {
+                throw e
+            }
+        }
+        return stream ?: throw FileNotFoundException("no output stream")
+    }
+
+    /** Copies [source] to [uri], then reads [uri] again and compares SHA-256. */
+    private fun writeVerified(context: Context, uri: Uri, source: File) {
+        val written = source.inputStream().use { input ->
+            openForWrite(context, uri).use { output -> digestOf(input, output) }
+        }
+        val stored = context.contentResolver.openInputStream(uri)
+            ?: throw FileNotFoundException("no input stream")
+        if (!MessageDigest.isEqual(written, stored.use { digestOf(it, null) })) {
+            throw IOException("the document does not read back as written")
+        }
+    }
+
+    /** SHA-256 of [input], read 64 KiB at a time and copied to [output] if given. */
+    private fun digestOf(input: InputStream, output: OutputStream?): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) return digest.digest()
+            digest.update(buffer, 0, n)
+            output?.write(buffer, 0, n)
+        }
+    }
+
+    private fun isNoSpace(error: Throwable): Boolean = generateSequence(error) { it.cause }.any {
+        (it is ErrnoException && (it.errno == OsConstants.ENOSPC || it.errno == OsConstants.EDQUOT)) ||
+            it.message?.contains("ENOSPC") == true
     }
 
     private class TooLarge : Exception("document is larger than the limit")

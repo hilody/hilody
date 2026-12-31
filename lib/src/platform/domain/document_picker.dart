@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import '../../foundation/result.dart';
@@ -97,6 +98,9 @@ enum DocumentError {
   /// Writing failed.
   unwritable,
 
+  /// Writing failed because the storage is full.
+  noSpace,
+
   /// No picker on this platform.
   unsupported,
 }
@@ -158,7 +162,16 @@ abstract interface class DocumentPicker {
   /// Replaces the content of [target] with [bytes].
   Future<Result<void, DocumentError>> write(SaveTarget target, Uint8List bytes);
 
-  /// Gives up a created target: Android deletes the empty document, Linux
-  /// does nothing (nothing exists until [write]).
-  Future<void> discard(SaveTarget target);
+  /// Copies [source] into [target] piece by piece, reads the result back and
+  /// compares the two, so `Ok` means the target holds the same bytes.
+  ///
+  /// After an error the caller [discard]s the target: on Android it may hold
+  /// half a file. Linux never shows one under the target's name. iOS has no
+  /// such write ([exportDocument] takes the whole file).
+  Future<Result<void, DocumentError>> writeFile(SaveTarget target, File source);
+
+  /// Gives up a created target: Android deletes the document, Linux does
+  /// nothing (nothing exists until a write ends well). False when the document
+  /// is still there and could not be deleted.
+  Future<bool> discard(SaveTarget target);
 }
