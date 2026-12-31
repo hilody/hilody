@@ -153,8 +153,9 @@ class BackupReader {
     }
     final where = query.where == null ? '' : ' AND ${query.where}';
     var after = 0;
-    // Few songs match and no index finds them: a LIMIT on the matches would
-    // walk the whole table in one statement.
+    // Rated songs: few match and no index finds them, so a LIMIT on the matches
+    // would walk the whole table in one statement. Long texts: the end of a
+    // batch is measured first.
     if (part == BackupPart.trackUser || _longColumns.containsKey(part)) {
       while (true) {
         final end = await _rangeEnd(part, query.table, after);
