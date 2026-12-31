@@ -171,6 +171,7 @@ class Playthroughs implements StreamHub {
     p.reload = cache?.served.begin(url) ?? false;
     _live[url] = p;
     memory.hold(url, p);
+    cache?.filler?.watch(p);
     if (_live.length > 16) _log.warning('Many playthroughs');
     unawaited(_work(p, view, c.left));
     return p;

@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
@@ -18,6 +20,15 @@ import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
 import '../stream_cache/store_harness.dart';
 import '../support/controller_harness.dart';
+
+class _Network implements NetworkCost {
+  @override
+  NetworkCostLevel current = NetworkCostLevel.unmetered;
+  @override
+  Stream<NetworkCostLevel> get changes => const Stream.empty();
+  @override
+  Future<void> dispose() async {}
+}
 
 void main() {
   late Directory root;
@@ -68,6 +79,31 @@ void main() {
     c.dispose();
     expect(store.enabled, isFalse);
     await store.close();
+  });
+
+  test('the next song is fetched only when switched on, on a free network '
+      'and with the cache on', () async {
+    final network = _Network();
+    final c = container([networkCostProvider.overrideWithValue(network)]);
+    final store = c.read(streamStoreProvider);
+    await store.ready;
+    final filler = c.read(nextFillerProvider);
+    expect(filler.allowed(), isTrue);
+
+    for (final level in NetworkCostLevel.values) {
+      network.current = level;
+      expect(filler.allowed(), level == NetworkCostLevel.unmetered);
+    }
+    network.current = NetworkCostLevel.unmetered;
+
+    await writeSetting(settings, preloadNextSetting, false);
+    expect(filler.allowed(), isFalse);
+    await writeSetting(settings, preloadNextSetting, true);
+    expect(filler.allowed(), isTrue);
+
+    await setMb(0);
+    await applied(store);
+    expect(filler.allowed(), isFalse);
   });
 
   test('a stored limit that is not on offer reads as the default', () {

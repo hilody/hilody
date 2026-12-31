@@ -122,6 +122,7 @@ class OpenFlow {
     p.refs++;
     if (call.seq > p.seq) p.seq = call.seq;
     r.memory.clearBefore(url, call.seq);
+    p.filler?.update();
     call.onAbandoned = () => r.release(p!, call);
     return RemoteOpenOptions(p.format!);
   }

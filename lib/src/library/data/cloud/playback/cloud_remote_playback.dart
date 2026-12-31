@@ -13,6 +13,7 @@ import '../../../../platform/domain/network_cost.dart';
 import '../../../../playback/data/remote_open_coordinator.dart'
     show OpenClock, SystemOpenClock;
 import '../../../../playback/data/stream_cache/cache_session.dart';
+import '../../../../playback/data/stream_cache/next_filler.dart';
 import '../../../../playback/data/stream_cache/served_copies.dart';
 import '../../../../playback/data/stream_cache/stream_entry_file.dart';
 import '../../../../playback/data/stream_cache/stream_store.dart';
@@ -67,9 +68,6 @@ class _CloudPlaythrough extends Playthrough {
   final int trackId;
   String? locator;
   int? knownSize;
-
-  /// Served from the complete stored copy of the song.
-  bool fromStore = false;
 
   /// Opened again because the stored copy failed.
   bool reload = false;
@@ -126,6 +124,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     required this.sessions,
     this.onReachable,
     this.store,
+    this.filler,
     this.limits = const ProxyLimits(),
     this.clock = const SystemOpenClock(),
     NetworkCost? networkCost,
@@ -183,6 +182,9 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
 
   /// The stream cache; null when the caller has none.
   final StreamStore? store;
+
+  /// Downloads the next song ahead; null when the caller has none.
+  final NextFiller? filler;
   final NetworkCost? _networkCost;
   final bool ownSessions;
 
@@ -524,6 +526,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     p.refs++;
     if (call.seq > p.seq) p.seq = call.seq;
     memory.clearBefore(url, call.seq);
+    p.filler?.update();
     final opened = p;
     call.onAbandoned = () => _release(opened, call);
     return RemoteOpenOptions(opened.format!);
@@ -563,6 +566,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     _live[url] = p;
     memory.clearBefore(url, call.seq);
     memory.hold(url, p);
+    filler?.watch(p);
     unawaited(_work(p, account, call.left));
     return p;
   }

@@ -12,6 +12,7 @@ import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/data/playable_resolver.dart';
 import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
+import 'package:hilody/src/playback/data/stream_cache/next_filler.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_entry_file.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
@@ -239,16 +240,19 @@ void main() {
     return opened;
   }
 
-  CloudRemotePlayback playback({OpenClock clock = const SystemOpenClock()}) =>
-      CloudRemotePlayback(
-        clock: clock,
-        db: db,
-        sessions: sessions,
-        store: store,
-        onReachable: reachable.add,
-        networkCost: network,
-        limits: limits,
-      );
+  CloudRemotePlayback playback({
+    OpenClock clock = const SystemOpenClock(),
+    NextFiller? filler,
+  }) => CloudRemotePlayback(
+    filler: filler,
+    clock: clock,
+    db: db,
+    sessions: sessions,
+    store: store,
+    onReachable: reachable.add,
+    networkCost: network,
+    limits: limits,
+  );
 
   CloudAccountSessions watchAccounts() => CloudAccountSessions(
     db,
@@ -1153,6 +1157,83 @@ void main() {
     await store.ready;
     return (container, settings);
   }
+
+  group('the next song', () {
+    late ManualOpenClock ahead;
+    late NextFiller filler;
+
+    setUp(() async {
+      await cloud.close();
+      ahead = ManualOpenClock();
+      filler = NextFiller(allowed: () => true, clock: ahead);
+      cloud = playback(filler: filler);
+    });
+    tearDown(() => filler.close());
+
+    /// Opens the song as the engine does for the next one, asking no byte,
+    /// and lets the download run.
+    Future<(Uri, Completer<void>)> openNext(_Account account, int track) async {
+      final uri = await urlOf(account, track);
+      final leave = Completer<void>();
+      expect(
+        await cloud.openOptionsFor(uri, abandoned: leave.future),
+        isNotNull,
+      );
+      final session = cloud.lookup(canonicalCloudProxyUrl(uri)!)!.cacheSession!;
+      ahead.advance(filler.settle);
+      await until(() => session.fillTried, what: 'the download');
+      await store.settle();
+      return (uri, leave);
+    }
+
+    test('is downloaded ahead and then needs no request', () async {
+      final (nas, account, track) = await davSong();
+      final (uri, leave) = await openNext(account, track);
+      expect(whole(account), isTrue);
+      expect(nas.asked.last.priority, SourcePriority.scan);
+      nas.asked.clear();
+      expect(await _get(uri, null), nas.files['a']);
+      expect(nas.asked, isEmpty);
+      leave.complete();
+    });
+
+    for (final (name, error) in [
+      ('401', const SourceError(SourceErrorKind.authFailed, statusCode: 401)),
+      ('403', const SourceError(SourceErrorKind.authFailed, statusCode: 403)),
+      (
+        'a gone song',
+        const SourceError(SourceErrorKind.notFound, trackGone: true),
+      ),
+      ('429', const SourceError(SourceErrorKind.rateLimited, statusCode: 429)),
+      ('a lost network', const SourceError(SourceErrorKind.unreachable)),
+    ]) {
+      test('that fails with $name changes nothing and still plays', () async {
+        final nas = _Sub()
+          ..files['a'] = _flac(size)
+          ..backgroundFailure = error;
+        providers['subsonic:alice'] = nas;
+        final account = await addAccount(SourceKind.subsonic);
+        final track = await addTrack(
+          db,
+          account.id,
+          locator: 'a',
+          status: TrackStatus.remote,
+        );
+        Future<Object> row() => (db.select(
+          db.tracks,
+        )..where((t) => t.id.equals(track))).getSingle();
+        final before = await row();
+        final (uri, leave) = await openNext(account, track);
+        expect(nas.asked.last.priority, SourcePriority.scan);
+        expect(whole(account), isFalse);
+        expect(await _get(uri, null), nas.files['a']);
+        expect(await cloud.failureOf(uri), isNull);
+        expect(authFailed, isEmpty);
+        expect(await row(), before);
+        leave.complete();
+      });
+    }
+  });
 
   test('a new limit never rebuilds the playback or its store', () async {
     final (container, settings) = await app(mb: 0);
