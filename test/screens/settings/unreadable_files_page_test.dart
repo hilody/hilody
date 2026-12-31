@@ -61,6 +61,31 @@ void main() {
     expect(find.text('Scan again'), findsNothing);
   });
 
+  testWidgets('a failed scan claims nothing and offers another', (
+    tester,
+  ) async {
+    final state = _State();
+    await _open(tester, state, const []);
+    state.status.add(const ScanFailed('io'));
+    await tester.pumpAndSettle();
+    expect(find.text('Every music file could be read.'), findsNothing);
+    expect(find.text('Scan again'), findsOneWidget);
+  });
+
+  testWidgets('a running scan claims nothing about an empty list', (
+    tester,
+  ) async {
+    final state = _State();
+    await _open(tester, state, const []);
+    state.status.add(
+      const ScanRunning(phase: ScanPhase.tags, done: 0, total: 2),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Scanning again'), findsOneWidget);
+    expect(find.text('Every music file could be read.'), findsNothing);
+  });
+
   testWidgets('one file shows its name and folder', (tester) async {
     await _open(tester, _State(), _broken(1));
     expect(find.text('Damaged or not fully copied · 1'), findsOneWidget);

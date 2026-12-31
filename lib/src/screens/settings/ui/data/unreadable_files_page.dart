@@ -121,9 +121,10 @@ class _UnreadableFilesPageState extends ConsumerState<UnreadableFilesPage> {
           title: Text(l.scanHomeFailed),
           showBar: false,
         ),
-      if (empty)
+      // A running or failed scan cannot vouch for the files.
+      if (empty && !scanning && status is! ScanFailed)
         KEmpty(icon: KIcons.select, message: l.settingsUnreadableNone)
-      else if (!scanning) ...[
+      else if (!scanning)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.x1),
           child: Column(
@@ -140,7 +141,6 @@ class _UnreadableFilesPageState extends ConsumerState<UnreadableFilesPage> {
             ],
           ),
         ),
-      ],
       if (problems.unreachable.isNotEmpty)
         ..._group(
           l,
