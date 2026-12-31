@@ -63,13 +63,16 @@ Future<Set<int>> conversationIdsMatching(
   }
 }
 
-/// The text the chat shows of a message. Parts that cannot be decoded are not
-/// searched: the raw JSON holds text the user never saw.
+/// The text the chat shows of a message: its words and the values and names
+/// drawn among them, joined as the bubble joins them, on a line of their own
+/// after the live text. Parts that cannot be decoded are not searched: the raw
+/// JSON holds text the user never saw.
 String _textOf(String partsJson, String? liveText) {
-  final b = StringBuffer(liveText ?? '');
+  final b = StringBuffer('${liveText ?? ''}\n');
   try {
     for (final p in decodeParts(partsJson)) {
-      if (p is TextPart) b.write('\n${p.text}');
+      if (p is TextPart) b.write(p.text);
+      if (p is DataPart) b.write(p.display ?? '');
     }
   } on AiPartsException {
     // Live text only.

@@ -71,10 +71,20 @@ class RemoteSources {
 
   /// The state of the source of [remote]; a song without one is available.
   TrackSourceState stateOf(RemoteTrackInfo? remote) {
+    if (remote == null) return TrackSourceState.available;
+    final entry = _entries?[remote.installId];
+    if (entry != null && entry.account != remote.account) {
+      return TrackSourceState.removed;
+    }
+    return stateOfInstall(remote.installId);
+  }
+
+  /// A browsed card belongs to the current install and has no saved account.
+  TrackSourceState stateOfInstall(String installId) {
     final entries = _entries;
-    if (remote == null || entries == null) return TrackSourceState.available;
-    final entry = entries[remote.installId];
-    if (entry == null || !entry.live || entry.account != remote.account) {
+    if (entries == null) return TrackSourceState.available;
+    final entry = entries[installId];
+    if (entry == null || !entry.live) {
       return TrackSourceState.removed;
     }
     return entry.locked ? TrackSourceState.locked : TrackSourceState.available;

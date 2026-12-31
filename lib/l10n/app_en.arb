@@ -5667,7 +5667,7 @@
   },
   "settingsBackupSection": "Backup",
   "settingsBackupExport": "Export to a file",
-  "settingsBackupExportDesc": "Playlists and listening history in one file",
+  "settingsBackupExportDesc": "Playlists, listening history and your edits in one file",
   "settingsBackupChoose": "Pick what to export",
   "settingsBackupPlaylists": "Playlists and Favorites",
   "settingsBackupPlaylistsCount": "{playlists, plural, =1{1 playlist} other{{playlists} playlists}}, {favorites, plural, =1{1 favorite song} other{{favorites} favorite songs}}, {saved, plural, =1{1 saved online album or playlist} other{{saved} saved online albums and playlists}}, {library, plural, =1{1 online song in the Library} other{{library} online songs in the Library}}",
@@ -5701,6 +5701,8 @@
       }
     }
   },
+  "settingsBackupEdits": "My edits",
+  "settingsBackupEditsDesc": "Tags, lyrics, chosen covers, excluded songs",
   "settingsBackupCountFailed": "Could not count",
   "settingsBackupContents": "The file holds song names. Cloud songs come with the server address and user name. Songs on this device come with folder paths.",
   "settingsBackupNoAudio": "Music files and songs kept offline are not included.",
@@ -5710,6 +5712,15 @@
   "settingsBackupCancel": "Cancel",
   "settingsBackupCancelled": "Cancelled, no file was saved",
   "settingsBackupSaved": "Backup saved",
+  "settingsBackupDropped": "{n, plural, =1{1 item could not be read and was left out.} other{{n} items could not be read and were left out.}}",
+  "@settingsBackupDropped": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "settingsBackupDone": "Done",
   "settingsBackupError": "Could not export. Try again.",
   "settingsBackupWriteError": "Could not write the file to the chosen place. Choose another place and export again.",
@@ -5723,6 +5734,45 @@
     }
   },
   "settingsBackupTooLargeError": "The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history.",
+  "settingsStreamSection": "Streamed music",
+  "settingsStreamListened": "Music you have streamed",
+  "settingsStreamListenedDesc": "Plays again without using data",
+  "settingsStreamFull": "The device is almost full, so saving is paused",
+  "settingsStreamClear": "Clear streamed music",
+  "settingsStreamClearTitle": "Clear streamed music?",
+  "settingsStreamClearMessage": "Playing these songs again will use data. Music you keep offline is not removed.",
+  "settingsStreamMax": "Maximum size",
+  "settingsStreamMaxCaption": "When full, the music heard longest ago goes first. 500 MB of the device is always left free.",
+  "settingsStreamMaxCaptionNoReserve": "When full, the music heard longest ago goes first.",
+  "settingsStreamOff": "Off",
+  "settingsStreamOffDesc": "Streamed music is not saved",
+  "settingsStreamLowerTitle": "Lower to {size}?",
+  "@settingsStreamLowerTitle": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsStreamLowerMessage": "About {size} of the music heard longest ago will be removed. Playing it again will use data.",
+  "@settingsStreamLowerMessage": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsStreamLower": "Lower",
+  "settingsStreamOffTitle": "Stop saving streamed music?",
+  "settingsStreamOffMessage": "{size} of saved music will be removed. Playing it again will use data.",
+  "@settingsStreamOffMessage": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsStreamTurnOff": "Turn off",
   "sleepTimerHint": "Tap an item to start right away.",
   "sleepTimerCancel": "Cancel",
   "sleepTimerSectionDuration": "After a while",
@@ -9774,9 +9824,68 @@
   "@aiChatComposerLabel": {
     "description": "Screen-reader label of the message field."
   },
-  "aiChatComposerHint": "Ask about your music… (/ to choose a skill)",
+  "aiChatComposerHint": "Ask about your music… (@ song, / skill)",
   "@aiChatComposerHint": {
     "description": "Placeholder of the message field."
+  },
+  "aiChatMentionListLabel": "Choose context",
+  "@aiChatMentionListLabel": {
+    "description": "Spoken name of the \"@\" list."
+  },
+  "aiChatMentionListTitle": "Context",
+  "@aiChatMentionListTitle": {
+    "description": "Title of the \"@\" list."
+  },
+  "aiChatMentionListTitleQuery": "Context · “@{query}”",
+  "@aiChatMentionListTitleQuery": {
+    "description": "Title of the \"@\" list while it filters.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatMentionEmpty": "Play a song, open an album or select a few songs to bring them in here.",
+  "@aiChatMentionEmpty": {
+    "description": "The \"@\" list with nothing to offer."
+  },
+  "aiChatMentionNowPlaying": "Now playing · {title}",
+  "@aiChatMentionNowPlaying": {
+    "description": "Second line of a row of the \"@\" list.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatMentionSelected": "{count, plural, one{{count} song selected} other{{count} songs selected}}",
+  "@aiChatMentionSelected": {
+    "description": "Second line of the selected songs in the \"@\" list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiChatMentionAlbum": "Open album",
+  "@aiChatMentionAlbum": {
+    "description": "Second line of the open page in the \"@\" list."
+  },
+  "aiChatMentionArtist": "Open artist",
+  "@aiChatMentionArtist": {
+    "description": "Second line of the open page in the \"@\" list."
+  },
+  "aiChatMentionGenre": "Open genre",
+  "@aiChatMentionGenre": {
+    "description": "Second line of the open page in the \"@\" list."
+  },
+  "aiChatMentionLanguage": "Open language",
+  "@aiChatMentionLanguage": {
+    "description": "Second line of the open page in the \"@\" list."
+  },
+  "aiChatMentionPlaylist": "Open playlist",
+  "@aiChatMentionPlaylist": {
+    "description": "Second line of the open page in the \"@\" list."
   },
   "aiChatComposerHintLocked": "Choose a plugin to continue…",
   "@aiChatComposerHintLocked": {
@@ -10088,19 +10197,6 @@
         "type": "String"
       }
     }
-  },
-  "aiChatChipRemove": "Remove chip {label}",
-  "@aiChatChipRemove": {
-    "description": "Tooltip and label of the × of a chip.",
-    "placeholders": {
-      "label": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatChipStruckHint": "This chip's tool is off",
-  "@aiChatChipStruckHint": {
-    "description": "Screen-reader hint of a chip that cannot be sent."
   },
   "aiChatGroupNowPlaying": "Now playing",
   "@aiChatGroupNowPlaying": {
@@ -11314,16 +11410,6 @@
       }
     }
   },
-  "aiChatSkillRemove": "Remove skill {name}",
-  "@aiChatSkillRemove": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillStruckHint": "This skill cannot be sent yet",
-  "@aiChatSkillStruckHint": {},
   "aiChatSkillUsed": "Skill used: {name}",
   "@aiChatSkillUsed": {
     "placeholders": {

@@ -8146,7 +8146,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackupExportDesc =>
-      'Playlists and listening history in one file';
+      'Playlists, listening history and your edits in one file';
 
   @override
   String get settingsBackupChoose => 'Pick what to export';
@@ -8220,6 +8220,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsBackupEdits => 'My edits';
+
+  @override
+  String get settingsBackupEditsDesc =>
+      'Tags, lyrics, chosen covers, excluded songs';
+
+  @override
   String get settingsBackupCountFailed => 'Could not count';
 
   @override
@@ -8249,6 +8256,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBackupSaved => 'Backup saved';
 
   @override
+  String settingsBackupDropped(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString items could not be read and were left out.',
+      one: '1 item could not be read and was left out.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupDone => 'Done';
 
   @override
@@ -8270,6 +8293,70 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsBackupTooLargeError =>
       'The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history.';
+
+  @override
+  String get settingsStreamSection => 'Streamed music';
+
+  @override
+  String get settingsStreamListened => 'Music you have streamed';
+
+  @override
+  String get settingsStreamListenedDesc => 'Plays again without using data';
+
+  @override
+  String get settingsStreamFull =>
+      'The device is almost full, so saving is paused';
+
+  @override
+  String get settingsStreamClear => 'Clear streamed music';
+
+  @override
+  String get settingsStreamClearTitle => 'Clear streamed music?';
+
+  @override
+  String get settingsStreamClearMessage =>
+      'Playing these songs again will use data. Music you keep offline is not removed.';
+
+  @override
+  String get settingsStreamMax => 'Maximum size';
+
+  @override
+  String get settingsStreamMaxCaption =>
+      'When full, the music heard longest ago goes first. 500 MB of the device is always left free.';
+
+  @override
+  String get settingsStreamMaxCaptionNoReserve =>
+      'When full, the music heard longest ago goes first.';
+
+  @override
+  String get settingsStreamOff => 'Off';
+
+  @override
+  String get settingsStreamOffDesc => 'Streamed music is not saved';
+
+  @override
+  String settingsStreamLowerTitle(String size) {
+    return 'Lower to $size?';
+  }
+
+  @override
+  String settingsStreamLowerMessage(String size) {
+    return 'About $size of the music heard longest ago will be removed. Playing it again will use data.';
+  }
+
+  @override
+  String get settingsStreamLower => 'Lower';
+
+  @override
+  String get settingsStreamOffTitle => 'Stop saving streamed music?';
+
+  @override
+  String settingsStreamOffMessage(String size) {
+    return '$size of saved music will be removed. Playing it again will use data.';
+  }
+
+  @override
+  String get settingsStreamTurnOff => 'Turn off';
 
   @override
   String get sleepTimerHint => 'Tap an item to start right away.';
@@ -13582,8 +13669,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatComposerLabel => 'Message';
 
   @override
-  String get aiChatComposerHint =>
-      'Ask about your music… (/ to choose a skill)';
+  String get aiChatComposerHint => 'Ask about your music… (@ song, / skill)';
+
+  @override
+  String get aiChatMentionListLabel => 'Choose context';
+
+  @override
+  String get aiChatMentionListTitle => 'Context';
+
+  @override
+  String aiChatMentionListTitleQuery(String query) {
+    return 'Context · “@$query”';
+  }
+
+  @override
+  String get aiChatMentionEmpty =>
+      'Play a song, open an album or select a few songs to bring them in here.';
+
+  @override
+  String aiChatMentionNowPlaying(String title) {
+    return 'Now playing · $title';
+  }
+
+  @override
+  String aiChatMentionSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs selected',
+      one: '$count song selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiChatMentionAlbum => 'Open album';
+
+  @override
+  String get aiChatMentionArtist => 'Open artist';
+
+  @override
+  String get aiChatMentionGenre => 'Open genre';
+
+  @override
+  String get aiChatMentionLanguage => 'Open language';
+
+  @override
+  String get aiChatMentionPlaylist => 'Open playlist';
 
   @override
   String get aiChatComposerHintLocked => 'Choose a plugin to continue…';
@@ -13806,14 +13938,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiChatChipPlaylist(String label) {
     return 'Playlist: $label';
   }
-
-  @override
-  String aiChatChipRemove(String label) {
-    return 'Remove chip $label';
-  }
-
-  @override
-  String get aiChatChipStruckHint => 'This chip\'s tool is off';
 
   @override
   String get aiChatGroupNowPlaying => 'Now playing';
@@ -15066,14 +15190,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiChatSkillNoMatch(String query) {
     return 'No skill matches “/$query”.';
   }
-
-  @override
-  String aiChatSkillRemove(String name) {
-    return 'Remove skill $name';
-  }
-
-  @override
-  String get aiChatSkillStruckHint => 'This skill cannot be sent yet';
 
   @override
   String aiChatSkillUsed(String name) {

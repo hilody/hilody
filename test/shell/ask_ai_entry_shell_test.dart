@@ -7,6 +7,7 @@ import 'package:hilody/src/ai/ai_extension.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_view/chat_view_state.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
 import 'package:hilody/src/ai/ui/chat_surface.dart';
 import 'package:hilody/src/ai/ui/composer/composer.dart';
@@ -66,7 +67,7 @@ bool _composerFocused(WidgetTester tester) => tester
     .hasFocus;
 
 void main() {
-  testWidgets('desktop opens panel and attaches chip', (tester) async {
+  testWidgets('desktop opens panel and writes the mention', (tester) async {
     final container = await _pumpApp(tester, width: 1280);
     expect(container.read(rightPanelProvider), RightPanelKind.closed);
 
@@ -77,6 +78,7 @@ void main() {
     final attached = container.read(chatAttachmentsProvider).attached;
     expect(attached.single.kind, ChipKind.song);
     expect(attached.single.tracks.single.trackId, 5);
+    expect(container.read(composerDraftProvider).text, '@So What ');
     expect(_stack(container), isNot(contains('/chat')));
   });
 
@@ -128,6 +130,7 @@ void main() {
       ],
       [ChipKind.nowPlaying, ChipKind.song],
     );
+    expect(container.read(composerDraftProvider).text, '@nowplaying @So What ');
   });
 
   testWidgets('asking from a sheet over the chat closes the sheet first', (
@@ -238,13 +241,19 @@ void main() {
     expect(find.text('the queue'), findsOneWidget);
   });
 
-  testWidgets('asking twice for the same thing attaches one chip', (
-    tester,
-  ) async {
+  testWidgets('asking twice for the same thing writes it once, after the '
+      'words', (tester) async {
     final container = await _pumpApp(tester, width: 1280);
+    container
+        .read(composerDraftProvider.notifier)
+        .set(const TextEditingValue(text: 'compare with '));
     await _ask(tester, container, _song);
     await _ask(tester, container, _song);
     expect(container.read(chatAttachmentsProvider).attached, hasLength(1));
+    expect(
+      container.read(composerDraftProvider).text,
+      'compare with @So What ',
+    );
   });
 
   testWidgets('history gives way to the conversation', (tester) async {

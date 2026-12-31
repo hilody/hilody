@@ -401,6 +401,19 @@ final _names = StreamProvider.autoDispose((ref) {
       );
 });
 
+/// A result may still be on screen after its account was removed. Only a
+/// tombstone is evidence of removal.
+Future<bool> cloudAccountRemoved(
+  ProviderContainer container,
+  String uid,
+) async {
+  final db = container.read(appDatabaseProvider);
+  final row = await (db.select(
+    db.sources,
+  )..where((s) => s.uid.equals(uid))).getSingleOrNull();
+  return row?.deletedAt != null;
+}
+
 /// Maps a cloud track's DB state ([removed], [gone]) and live sync [status] to
 /// [CloudAvailability], shared by list rows and song menu headers.
 CloudAvailability cloudAvailabilityOf({

@@ -7,6 +7,7 @@ import '../../../library/ui/menus/copy_menu.dart';
 import '../../../library/ui/menus/go_to_menu.dart';
 import '../../../library/ui/menus/menu_layout.dart';
 import '../../../library/ui/menus/menu_model.dart';
+import '../../../playback/ui/track_block.dart';
 
 /// Where a browsed song stands with the library.
 enum BrowseLibraryState {
@@ -54,6 +55,7 @@ MenuSpec buildBrowseSongMenu({
   ValueListenable<bool>? favoriteLive,
   required BrowseLibraryState library,
   required BrowseSongActions actions,
+  TrackBlock? block,
   List<MenuItemSpec> source = const [],
   List<MenuItemSpec> keep = const [],
 }) {
@@ -90,6 +92,8 @@ MenuSpec buildBrowseSongMenu({
   final bar = MenuActionBarSpec(
     kind: MenuBarKind.song,
     playNext: actions.playNext,
+    playNextDisabledReason: block?.queueDisabledReason,
+    enqueueDisabledReason: block?.queueDisabledReason,
     enqueue: actions.enqueue,
     favoriteOn: favorite == true,
     favoriteLive: favoriteLive,

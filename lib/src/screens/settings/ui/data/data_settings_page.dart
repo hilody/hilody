@@ -15,12 +15,14 @@ import '../../../../library/state/scan_providers.dart';
 import '../../../../lyrics/state/lyrics_storage_providers.dart';
 import '../../../../lyrics/state/reading/lyrics_reading_provider.dart';
 import '../../../../online/state/online_cover_providers.dart';
+import '../../../../playback/state/stream_store_provider.dart';
 import '../../../../playback/state/waveform_providers.dart';
 import '../../../../plugins/state/plugin_services_provider.dart';
 import '../../../../text/state/text_providers.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'stored_data_row.dart';
+import 'stream_cache_section.dart';
 import 'unreadable_files_page.dart';
 
 /// Data and storage: what each kind of data takes and, for what the app can
@@ -131,6 +133,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     final readings = ref.watch(readingCacheProvider);
     final logs = ref.watch(pluginLogStorageProvider);
     final database = ref.watch(databaseUsageProvider);
+    final stream = ref.watch(streamCacheStorageProvider);
     final inDatabase = [lyrics, translations, readings];
     final offlineTab = ref
         .watch(visibleLibraryTabsProvider)
@@ -158,6 +161,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
             ),
           ],
         ),
+        StreamCacheSection(onMeasured: (bytes) => _measured(stream, bytes)),
         SetupSection(
           title: Text(l.settingsDataCacheSection),
           hint: l.settingsDataCacheHint,
@@ -287,6 +291,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
                   database: database,
                   inDatabase: inDatabase,
                   files: [
+                    stream,
                     covers,
                     onlineCovers,
                     waveforms,

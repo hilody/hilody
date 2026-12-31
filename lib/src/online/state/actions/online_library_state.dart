@@ -60,6 +60,27 @@ Future<PluginRow?> _readInstalledPlugin(
   }
 }
 
+/// Finds a ready copy by the same stable identity the writer uses, including
+/// the install account. A kept track need not be in the library.
+Future<int?> existingOnlineTrackId(
+  ProviderContainer container,
+  String installId,
+  String locator,
+) async {
+  final row = await _readInstalledPlugin(
+    container,
+    installId,
+    timeout: const Duration(milliseconds: 500),
+  );
+  if (row == null) return null;
+  final uid = trackUid(pluginSourceUid(row, installId), locator);
+  final db = container.read(appDatabaseProvider);
+  final track = await (db.select(
+    db.tracks,
+  )..where((t) => t.uid.equals(uid))).getSingleOrNull();
+  return track?.id;
+}
+
 /// Whether [card] of streaming plugin [installId] is currently in the library.
 ///
 /// Waits while [installedPluginProvider] is loading and rethrows plugin-load

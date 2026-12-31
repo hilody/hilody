@@ -8,7 +8,6 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
 import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
-import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/variables/fill_issue.dart';
 import 'package:hilody/src/ai/domain/variables/template_analysis.dart';
 import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
@@ -21,7 +20,6 @@ import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/composer/composer.dart';
 import 'package:hilody/src/ai/ui/composer/composer_text_controller.dart';
-import 'package:hilody/src/ai/ui/composer/context_chips.dart';
 import 'package:hilody/src/ai/ui/composer/prompt_chips.dart';
 import 'package:hilody/src/foundation/app_logger.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KChip, KRadius;
@@ -47,6 +45,9 @@ void main() {
           .read(fakeChatReadinessProvider.notifier)
           .set(const ChatReady());
       await tester.pump();
+      // Nothing written: nothing to send.
+      expect(byEnabledState('Send', enabled: false), findsOneWidget);
+      await typeInComposer(tester, 'hello');
       expect(byEnabledState('Send', enabled: true), findsOneWidget);
       handle.dispose();
     });
@@ -589,35 +590,6 @@ void main() {
       expect(find.text('The message was not saved'), findsNothing);
     });
 
-    testWidgets('struck chip blocks send', (tester) async {
-      final handle = tester.ensureSemantics();
-      final setup = await pumpComposer(tester);
-      setup.container
-          .read(fakeComposerSettingsProvider.notifier)
-          .set(
-            ComposerSettings(
-              enabledGroups: AiToolGroup.values.toSet()
-                ..remove(AiToolGroup.nowPlaying),
-            ),
-          );
-      setup.container
-          .read(chatAttachmentsProvider.notifier)
-          .attach(const ChipPart(kind: ChipKind.nowPlaying));
-      await tester.pump();
-      expect(find.text('“Now playing” is off'), findsOneWidget);
-      expect(byEnabledState('Send', enabled: false), findsOneWidget);
-      // It goes with its chip, not with a ×.
-      expect(byIconButton('Dismiss'), findsNothing);
-
-      await tester.tap(find.text('Settings'));
-      expect(setup.host.calls, ['openSettings /settings/ai/tools']);
-      await tester.tap(byIconButton('Remove chip Now playing'));
-      await tester.pump();
-      expect(find.text('“Now playing” is off'), findsNothing);
-      expect(byEnabledState('Send', enabled: true), findsOneWidget);
-      handle.dispose();
-    });
-
     testWidgets('a missing key opens the plugin settings page', (tester) async {
       final setup = await pumpComposer(tester, readiness: const ChatNeedsKey());
       expect(find.text('Claude needs an API key'), findsOneWidget);
@@ -678,6 +650,7 @@ void main() {
       await pumpComposer(tester, plugins: [chatPlugin(tools: false)]);
       expect(find.byType(FilledButton), findsNothing);
       expect(find.textContaining('does not use tools'), findsNothing);
+      await typeInComposer(tester, 'hello');
       expect(byEnabledState('Send', enabled: true), findsOneWidget);
       handle.dispose();
     });
@@ -800,33 +773,27 @@ void main() {
       expect(find.byTooltip('Send').hitTestable(), findsOneWidget);
     });
 
-    testWidgets('a short chat shows every chip row above a one-line field', (
+    testWidgets('a short chat takes four long names and keeps Send', (
       tester,
     ) async {
       final setup = await pumpChatList(tester, size: const Size(360, 460));
       final attachments = setup.container.read(
         chatAttachmentsProvider.notifier,
       );
-      for (final name in ['One', 'Two', 'Three', 'Four']) {
-        attachments.attach(
-          ChipPart(
-            kind: ChipKind.playlist,
-            ref: name,
-            label: 'A rather long playlist name $name',
+      final names = [
+        for (final name in ['One', 'Two', 'Three', 'Four'])
+          attachments.attach(
+            ChipPart(
+              kind: ChipKind.playlist,
+              ref: name,
+              label: 'A rather long playlist name $name',
+            ),
           ),
-        );
-      }
+      ];
+      await tester.enterText(find.byType(TextField), names.join(' '));
       await tester.pumpAndSettle();
-      final chips = tester.state<ScrollableState>(
-        find
-            .ancestor(
-              of: find.byType(ContextChips),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      expect(chips.position.viewportDimension, greaterThan(100));
-      expect(chips.position.maxScrollExtent, 0);
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('Send').hitTestable(), findsOneWidget);
     });
 
     // What a sideways phone with the keyboard open leaves the composer, and
@@ -859,11 +826,10 @@ void main() {
                   chatMessage(2),
                 ]);
               }
-              setup.container
-                  .read(chatAttachmentsProvider.notifier)
-                  .attach(const ChipPart(kind: ChipKind.nowPlaying));
-              await tester.pumpAndSettle();
-              await tester.enterText(find.byType(TextField), 'hello');
+              await tester.enterText(
+                find.byType(TextField),
+                '@nowplaying hello',
+              );
               await tester.pumpAndSettle();
               final field = tester.widget<TextField>(find.byType(TextField));
               const selection = TextSelection(baseOffset: 1, extentOffset: 3);
@@ -878,7 +844,6 @@ void main() {
               await tester.pump();
               expect(tester.takeException(), isNull);
               expect(chips, findsNothing);
-              expect(find.byType(ContextChips), findsNothing);
               // One line of bodyMedium (14 / 20) at the text size.
               expect(
                 tester.getSize(find.byType(EditableText)).height,
@@ -896,11 +861,10 @@ void main() {
 
               tester.view.physicalSize = Size(width, 800);
               await tester.pump();
-              expect(find.byType(ContextChips), findsOneWidget);
               expect(chips, messages ? findsOneWidget : findsNothing);
               expect(optionsButton, findsOneWidget);
               expect(field.focusNode!.hasFocus, isTrue);
-              expect(field.controller!.text, 'hello');
+              expect(field.controller!.text, '@nowplaying hello');
               expect(field.controller!.selection, selection);
 
               tester.view.physicalSize = Size(width, height);
@@ -909,7 +873,7 @@ void main() {
               await tester.pump();
               expect(tester.takeException(), isNull);
               expect(setup.session.calls.where((c) => c.startsWith('send')), [
-                'send hello',
+                'send @nowplaying hello',
               ]);
             },
           );
@@ -1083,26 +1047,6 @@ void main() {
       expect(chips, findsNothing);
       // Still the open box, not the one-line form.
       expect(optionsButton, findsOneWidget);
-    });
-
-    testWidgets('a suggested chip attaches on tap and its × removes it', (
-      tester,
-    ) async {
-      final setup = await pumpComposer(tester);
-      const chip = ChipPart(kind: ChipKind.nowPlaying);
-      final attachments = setup.container.read(
-        chatAttachmentsProvider.notifier,
-      );
-      attachments.setSuggestions(const [chip]);
-      await tester.pump();
-      await tester.tap(find.text('+ Now playing'));
-      await tester.pump();
-      expect(setup.container.read(chatAttachmentsProvider).attached, const [
-        chip,
-      ]);
-      await tester.tap(byIconButton('Remove chip Now playing'));
-      await tester.pump();
-      expect(setup.container.read(chatAttachmentsProvider).attached, isEmpty);
     });
   });
 

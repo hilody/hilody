@@ -8,7 +8,6 @@ import 'package:hilody/src/ai/ai_extension.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
-import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_return.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/chat_view_state.dart';
@@ -585,9 +584,7 @@ void main() {
     final rig = await _rig(tester);
     final c = rig.app.container;
     await _openChat(tester);
-    c
-        .read(chatAttachmentsProvider.notifier)
-        .attach(const ChipPart(kind: ChipKind.nowPlaying));
+    _draft(c, '@nowplaying hello');
     c.read(chatViewProvider.notifier).openHistory();
     await settleFrames(tester);
     await _pull(tester, find.byType(ChatHistoryHeader));
@@ -598,8 +595,7 @@ void main() {
     expect(_stack(c).where((l) => l == '/chat'), hasLength(1));
     expect(_button, findsNothing);
     expect(c.read(chatViewProvider).historyOpen, isTrue);
-    expect(c.read(composerDraftProvider).text, 'hello');
-    expect(c.read(chatAttachmentsProvider).attached, hasLength(1));
+    expect(c.read(composerDraftProvider).text, '@nowplaying hello');
     expect(
       FocusManager.instance.primaryFocus?.context?.widget,
       isNot(isA<EditableText>()),
@@ -630,12 +626,7 @@ void main() {
       ]),
     ),
     ('a draft', _draft),
-    (
-      'a chip',
-      (c) => c
-          .read(chatAttachmentsProvider.notifier)
-          .attach(const ChipPart(kind: ChipKind.nowPlaying)),
-    ),
+    ('a mention', (c) => _draft(c, '@nowplaying')),
     ('a running turn', (c) => _session(c).setTurn(TurnState.streaming)),
   ]) {
     testWidgets('$what alone is something to come back to', (tester) async {

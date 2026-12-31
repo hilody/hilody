@@ -1,8 +1,10 @@
+import '../../domain/conversation/parts.dart';
 import '../chat_session.dart';
 import 'composer_view.dart';
 
-/// Sends [text] through [session] and records what a refusal leaves for the
-/// composer to show: nothing was sent and the text stays where it was.
+/// Sends [text], with the chips it names in [mentions], through [session] and
+/// records what a refusal leaves for the composer to show: nothing was sent and
+/// the text stays where it was.
 ///
 /// A blocked send (readiness) and a busy one need no note of their own: the
 /// readiness notice is already on screen, and a busy turn keeps the text.
@@ -10,10 +12,15 @@ Future<SendResult> sendFromComposer({
   required ChatSessionController session,
   required ComposerSendNotice notice,
   required String text,
+  Map<String, ChipPart>? mentions,
   bool shortVersion = false,
 }) async {
   final sentTo = notice.target;
-  final result = await session.send(text, shortVersion: shortVersion);
+  final result = await session.send(
+    text,
+    shortVersion: shortVersion,
+    mentions: mentions,
+  );
   recordSendResult(notice, result, sentTo: sentTo);
   return result;
 }

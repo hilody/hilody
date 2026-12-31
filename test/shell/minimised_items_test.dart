@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
-import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_messages_provider.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
@@ -100,12 +98,7 @@ void main() {
   final sources = <String, (void Function(_Rig), void Function(_Rig))>{
     'a message': ((r) => r.setMessages(1), (r) => r.setMessages(0)),
     'a draft': ((r) => r.setDraft('hello'), (r) => r.setDraft('')),
-    'a chip': (
-      (r) => r.container
-          .read(chatAttachmentsProvider.notifier)
-          .attach(const ChipPart(kind: ChipKind.song, ref: '1', label: 'x')),
-      (r) => r.container.read(chatAttachmentsProvider.notifier).clearAttached(),
-    ),
+    'a mention': ((r) => r.setDraft('@nowplaying'), (r) => r.setDraft('')),
     for (final turn in [
       TurnState.streaming,
       TurnState.runningTools,
@@ -132,6 +125,17 @@ void main() {
       expect(rig.items, isEmpty);
     });
   }
+
+  test('the skill alone is a blank draft', () async {
+    final rig = _Rig();
+    rig.place.opened();
+    rig.container.read(composerDraftProvider.notifier).seatSkill('/DJ');
+    await rig.settle();
+    expect(rig.items, isEmpty);
+    rig.setDraft('/DJ hỏi');
+    await rig.settle();
+    expect(rig.kinds, [_chat]);
+  });
 
   test('minimised only once the page has landed or was left behind', () async {
     final rig = _Rig();

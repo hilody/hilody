@@ -77,6 +77,12 @@ class StreamStore {
   Future<void>? _recovering;
   var _scanned = false;
   var _closed = false;
+
+  /// The last clear left files that memory no longer knows.
+  var _leftovers = false;
+
+  /// The last question about free space got an answer.
+  var _spaceKnown = false;
   var _pending = 0;
 
   /// The queue overflowed and has not drained to half yet.
@@ -281,6 +287,7 @@ class StreamStore {
       slot.blocked = true;
       return false;
     }
+    slot.blocked = false;
     return true;
   }
 
@@ -415,7 +422,11 @@ class StreamStore {
       _log.warning('stream cache write failed: ${e.osError?.errorCode}');
       copy._failed = true;
     }
-    if (copy._uncommitted >= commitEveryBytes) await _commit(copy);
+    // A whole song at once: the app may be killed before the next one plays.
+    if (copy._uncommitted >= commitEveryBytes ||
+        (copy._uncommitted > 0 && copy.ranges.covers(copy.info.total))) {
+      await _commit(copy);
+    }
     final askSpace = _sinceSpaceCheck >= spaceCheckEveryBytes;
     if (askSpace) _sinceSpaceCheck = 0;
     if (askSpace || totalBytes > _cap) _scheduleUpkeep(askSpace: askSpace);

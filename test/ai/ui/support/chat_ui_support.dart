@@ -61,6 +61,9 @@ class FakeChatSession extends ChatSessionController {
     return _next;
   }
 
+  /// No conversation on screen.
+  void shutChat() => state = const ChatSessionState();
+
   /// Moves the turn to [turn] (the dots follow it).
   void setTurn(TurnState turn) => state = state.copyWith(turnState: turn);
 
@@ -137,6 +140,9 @@ class FakeChatSession extends ChatSessionController {
   /// What `send` answers; null is an accepted message.
   SendResult? sendResult;
 
+  /// What the last `send` said the text names.
+  Map<String, ChipPart>? mentions;
+
   /// Thrown by `send` when set.
   Object? sendError;
 
@@ -145,8 +151,13 @@ class FakeChatSession extends ChatSessionController {
   Completer<void>? sendGate;
 
   @override
-  Future<SendResult> send(String text, {bool shortVersion = false}) async {
+  Future<SendResult> send(
+    String text, {
+    bool shortVersion = false,
+    Map<String, ChipPart>? mentions,
+  }) async {
     calls.add(shortVersion ? 'send short $text' : 'send $text');
+    this.mentions = mentions;
     await sendGate?.future;
     final error = sendError;
     if (error != null) throw error;

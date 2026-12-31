@@ -31,6 +31,7 @@ class OnlineMenuFacts {
     required this.sourceName,
     required this.openLink,
     this.links,
+    this.offline = false,
   });
 
   /// Whether the source can play the song now.
@@ -46,8 +47,8 @@ class OnlineMenuFacts {
   /// Open the web link; the link is the argument.
   final Future<void> Function(BuildContext context, String url) openLink;
 
-  /// Play next / Add to queue only for a song that can play.
-  bool get queueable => state == TrackSourceState.available;
+  /// No network and no ready local copy.
+  final bool offline;
 }
 
 /// Plugin and cloud tracks use library destinations only after being saved.
@@ -78,22 +79,21 @@ MenuSpec buildOnlineSongMenuSpec({
       ? (cloudState?.name ?? trackLinks.sourceName)
       : (pluginFacts?.sourceName ?? trackLinks.sourceName);
   final removed = pluginFacts?.state == TrackSourceState.removed;
-  final playable = pluginFacts == null || pluginFacts.queueable;
   final trimmedSource = sourceName?.trim();
   final nonEmptySource = trimmedSource == null || trimmedSource.isEmpty
       ? null
       : trimmedSource;
-  final headerBlock = isCloudOnly
+  final block = isCloudOnly
       ? (cloudState == null ? null : cloudTrackBlock(l10n, cloudState))
       : (pluginFacts == null
             ? null
             : trackBlockOf(l10n, info, (
                 state: pluginFacts.state,
                 name: nonEmptySource,
-              )));
-  final unavailableReason = playable
-      ? null
-      : (headerBlock?.message ?? l10n.libraryRowCannotPlay);
+              ), offline: pluginFacts.offline));
+  // The plugin header still describes the install, even when offline.
+  final headerBlock = !isCloudOnly && block?.offline == true ? null : block;
+  final unavailableReason = block?.queueDisabledReason;
 
   // Destinations for "Đi tới".
   final goDestinations = <GoDestination>[];

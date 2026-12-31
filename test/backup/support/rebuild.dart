@@ -16,12 +16,25 @@ Map<String, List<int>> unzip(File file) => {
     entry.name: entry.content,
 };
 
+/// The key of a Various Artists album with the uid of its source in place of
+/// the number, from [sources].
+String _portableKey(String itemKey, Map<Object?, Object?> sources) {
+  final raw = decodeKey(itemKey);
+  if (raw == null) return itemKey;
+  return encodeKey(
+    raw.replaceFirstMapped(
+      RegExp('va\u001F(\\d+)/'),
+      (m) => 'va\u001F${sources[int.parse(m[1]!)]}/',
+    ),
+  );
+}
+
 /// The lines of every part, its chunks joined.
 Map<String, List<Row>> readLines(File file) {
   final entries = unzip(file);
   final lines = <String, List<Row>>{};
   for (final name in entries.keys.toList()..sort()) {
-    if (name == backupManifestName) continue;
+    if (!name.endsWith('.ndjson')) continue;
     (lines[name.split('/').first] ??= []).addAll([
       for (final line in const LineSplitter().convert(
         utf8.decode(entries[name]!),
@@ -122,6 +135,19 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
   await each(BackupPart.playlistEntries, 'playlist_entries', const {});
   await each(BackupPart.savedItems, 'saved_items', const {});
   await each(BackupPart.savedItemTracks, 'saved_item_tracks', const {});
+  await each(BackupPart.trackEdits, 'track_edits', const {});
+  await each(BackupPart.songSpeeds, 'song_speeds', const {});
+  await each(BackupPart.trackLyricsChoices, 'track_lyrics_choices', const {});
+  await each(BackupPart.lyricsPins, 'lyrics_pins', const {'uid': 'rebuilt'});
+  await each(BackupPart.lyricsRejects, 'lyrics_rejects', const {});
+  await each(BackupPart.trackReadingPrefs, 'track_reading_prefs', const {});
+  await each(
+    BackupPart.trackTranslationPrefs,
+    'track_translation_prefs',
+    const {},
+  );
+  await each(BackupPart.excludedFolders, 'excluded_folders', const {});
+  await each(BackupPart.customCovers, 'custom_covers', const {});
   await each(BackupPart.plays, 'play_log', const {
     'device_id': 'backup',
     'updated_at': 0,
@@ -130,6 +156,14 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
     await db.customStatement(
       'UPDATE tracks SET in_library = 1, added_at = ? WHERE uid = ?',
       [line['added_at'], line['track']],
+    );
+  }
+  for (final line in lines[BackupPart.trackUser.folder] ?? const <Row>[]) {
+    final columns = backupTables['tracks']!.columns[BackupPart.trackUser]!;
+    await db.customStatement(
+      'UPDATE tracks SET ${columns.map((c) => '$c = ?').join(', ')} '
+      'WHERE uid = ?',
+      [for (final column in columns) line[column], line['track']],
     );
   }
 }
@@ -171,6 +205,8 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
     }
   }
 
+  String song(Row row) => uids['tracks']![row['track_id']]! as String;
+
   Future<Map<String, Row>> part(
     BackupPart part,
     String table, {
@@ -205,6 +241,12 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
             ..remove('_unsave'),
         );
       }
+      if (part == BackupPart.customCovers) {
+        values['item_key'] = _portableKey(
+          row['item_key']! as String,
+          uids['sources']!,
+        );
+      }
       out[identity?.call(row) ?? row['uid']! as String] = values;
     }
     return out;
@@ -232,5 +274,60 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
           '${uids['tracks']![row['track_id']]}',
     ),
     'plays': await part(BackupPart.plays, 'play_log'),
+    'song_speeds': await part(
+      BackupPart.songSpeeds,
+      'song_speeds',
+      identity: song,
+    ),
+    'track_lyrics_choices': await part(
+      BackupPart.trackLyricsChoices,
+      'track_lyrics_choices',
+      identity: song,
+    ),
+    'lyrics_pins': await part(
+      BackupPart.lyricsPins,
+      'lyrics_pins',
+      identity: song,
+    ),
+    'lyrics_rejects': await part(
+      BackupPart.lyricsRejects,
+      'lyrics_rejects',
+      identity: (row) =>
+          '${song(row)} ${row['provider_id']} ${row['remote_id']}',
+    ),
+    'track_reading_prefs': await part(
+      BackupPart.trackReadingPrefs,
+      'track_reading_prefs',
+      identity: song,
+    ),
+    'track_translation_prefs': await part(
+      BackupPart.trackTranslationPrefs,
+      'track_translation_prefs',
+      identity: song,
+    ),
+    'custom_covers': await part(
+      BackupPart.customCovers,
+      'custom_covers',
+      where: "item_key <> 'pl-queue'",
+      identity: (row) => '${row['kind']} ${row['updated_at']}',
+    ),
+    'excluded_folders': await part(
+      BackupPart.excludedFolders,
+      'excluded_folders',
+      where: 'deleted_at IS NULL',
+    ),
+    'track_edits': await part(
+      BackupPart.trackEdits,
+      'track_edits',
+      where: 'track_uid IN (SELECT uid FROM tracks)',
+      identity: (row) => row['track_uid']! as String,
+    ),
+    'track_user': await part(
+      BackupPart.trackUser,
+      'tracks',
+      where:
+          'rating_updated_at IS NOT NULL OR lyrics_offset_ms <> 0 '
+          'OR excluded_at IS NOT NULL',
+    ),
   };
 }
