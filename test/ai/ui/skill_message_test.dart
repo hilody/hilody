@@ -86,7 +86,8 @@ void main() {
     // The name leads the words; the chip no word names stays under them.
     expect(find.text('/DJ q', findRichText: true), findsOneWidget);
     expect(find.byIcon(chipIcon(ChipKind.nowPlaying)), findsOneWidget);
-    expect(find.text('DJ'), findsNothing);
+    // Only at the foot of the answer, no longer under the message too.
+    expect(find.text('DJ'), findsOneWidget);
     expect(_used('DJ'), findsOneWidget);
   });
 

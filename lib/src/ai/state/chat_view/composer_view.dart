@@ -320,11 +320,12 @@ final composerViewProvider = Provider<ComposerView>((ref) {
   // providers, and rebuilding on them rebuilt this provider twice in one
   // refresh pass.
   final named = ref.watch(chatAttachmentsProvider.select((a) => a.named));
+  final skill = ref.watch(composerSkillTokenProvider);
   // One string, compared by value: a key that changes no mention is silent.
   final mentioned = ref.watch(
     composerDraftProvider.select(
       (draft) => {
-        for (final m in findMentions(draft.text, {
+        for (final m in findMentions(restOf(draft, skill).text, {
           ...named.keys,
           nowPlayingMention,
         }))

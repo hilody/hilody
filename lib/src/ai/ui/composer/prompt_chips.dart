@@ -91,13 +91,10 @@ Future<bool> usePrompt(WidgetRef ref, String body) async {
   final session = ref.read(chatSessionProvider.notifier);
   final notice = ref.read(composerSendNoticeProvider.notifier);
   final current = ref.read(composerDraftProvider);
-  final token = ref.read(composerSkillTokenProvider);
-  final skill = skillHeadLength(current.text, token) > 0 ? token : null;
-  TextEditingValue inField(TextEditingValue value) =>
-      skill == null ? value : underSkill(value, skill);
+  final skill = ref.read(composerSkillTokenProvider);
   switch (applyPrompt(body, restOf(current, skill))) {
     case PromptFill(:final value):
-      draft.set(inField(value));
+      draft.setWords(value);
       focus.request();
       return false;
     case PromptSendNow(:final text):
@@ -106,14 +103,12 @@ Future<bool> usePrompt(WidgetRef ref, String body) async {
       final mentions = ref.read(chatAttachmentsProvider).mentionsIn(text);
       final result = await session.send(text, mentions: mentions);
       if (result is! SendSent) {
-        // Write the field first: a change of its text ends the send note, so
+        // Write the field first: a change of its words ends the send note, so
         // the note is recorded after it.
-        draft.set(
-          inField(
-            TextEditingValue(
-              text: text,
-              selection: TextSelection.collapsed(offset: text.length),
-            ),
+        draft.setWords(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
           ),
         );
         focus.request();

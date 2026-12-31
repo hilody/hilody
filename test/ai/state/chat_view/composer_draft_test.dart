@@ -144,14 +144,30 @@ void main() {
     test('stays after a send, unless more was typed', () {
       write('abc');
       draft.seatSkill('/DJ');
-      draft.clearIfSent('/DJ abc');
+      draft.clearIfSent('abc');
       expect(at(value()), '/DJ |');
       write('/DJ abc and more');
-      draft.clearIfSent('/DJ abc');
+      draft.clearIfSent('abc');
       expect(value().text, '/DJ abc and more');
       draft.seatSkill(null);
       draft.clearIfSent('abc and more');
       expect(value(), TextEditingValue.empty);
+    });
+
+    test('words are put back behind the skill that leads now', () {
+      draft.seatSkill('/DJ');
+      draft.seatSkill('/Mood');
+      draft.setWords(const TextEditingValue(text: 'Say hi'));
+      expect(value().text, '/Mood Say hi');
+      draft.seatSkill(null);
+      draft.setWords(const TextEditingValue(text: 'Say hi'));
+      expect(value().text, 'Say hi');
+    });
+
+    test('a name inside its own is no mention of the message', () {
+      draft.seatSkill('/About @nowplaying');
+      draft.insertMention('@nowplaying');
+      expect(at(value()), '/About @nowplaying @nowplaying |');
     });
 
     test('a mention never goes in front of it', () {

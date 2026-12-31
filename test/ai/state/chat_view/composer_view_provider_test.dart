@@ -47,6 +47,15 @@ void main() {
     expect(c.read(composerViewProvider).notice, isA<NoticeStruckChip>());
   });
 
+  test('a name inside the skill\'s own does not count', () {
+    final c = container();
+    c.read(composerDraftProvider.notifier).seatSkill('/About @nowplaying');
+    write(c, '/About @nowplaying hello');
+    expect(c.read(composerViewProvider).notice, isNull);
+    write(c, '/About @nowplaying @nowplaying');
+    expect(c.read(composerViewProvider).notice, isA<NoticeStruckChip>());
+  });
+
   test('a key that changes no mention, a new page or a new song leave the view '
       'alone', () async {
     final c = container();

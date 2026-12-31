@@ -647,6 +647,34 @@ void main() {
     expect(s.container.read(composerSkillOverridesProvider), isEmpty);
   });
 
+  testWidgets('a send refused as the skill could not be read keeps its note '
+      'when the name shows up', (t) async {
+    var fails = true;
+    final s = await pumpComposer(
+      t,
+      overrides: [
+        fakeLatestSkillProvider.overrideWithValue(
+          (_, _) => fails
+              ? Future.error(StateError('store failed'))
+              : Future.value(_latest(_run)),
+        ),
+      ],
+    );
+    s.container.read(fakeSkillsProvider.notifier).set(_all);
+    await _type(t, 'abc');
+    s.session.sendResult = const SendFailed();
+    await t.tap(find.byTooltip('Send'));
+    await _settle(t);
+    fails = false;
+    s.container.invalidate(latestUserSkillProvider((1, null)));
+    await _settle(t);
+
+    expect(s.controller.text, _led(_run, 'abc'));
+    expect(s.container.read(composerSendNoticeProvider), isNotNull);
+    await _type(t, _led(_run, 'abcd'));
+    expect(s.container.read(composerSendNoticeProvider), isNull);
+  });
+
   testWidgets('no chat open: the name is only words', (t) async {
     final s = await pumpComposer(t);
     s.container.read(fakeSkillsProvider.notifier).set(_all);

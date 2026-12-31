@@ -127,6 +127,9 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
   /// Read in [initState]: a lazy read would already see the first change.
   late String _text;
 
+  /// [_text] without the skill's "/name", which the app writes too.
+  late String _words;
+
   /// Where the model picker asked for from outside the panel hangs.
   final _boxKey = GlobalKey();
 
@@ -152,6 +155,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
   void initState() {
     super.initState();
     _text = widget.controller.text;
+    _words = _wordsNow();
     widget.controller.addListener(_onChanged);
     WidgetsBinding.instance.addObserver(this);
     ref.listenManual(modelPickerRequestProvider, (_, pending) {
@@ -264,23 +268,28 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     super.dispose();
   }
 
-  /// A refused send's note describes the text it refused: editing ends it.
+  String _wordsNow() => restOf(
+    widget.controller.value,
+    ref.read(composerSkillTokenProvider),
+  ).text;
+
+  /// A refused send's note describes the words it refused: editing them ends
+  /// it.
   void _onChanged() {
     final text = widget.controller.text;
     if (text == _text) return;
     _text = text;
-    ref.read(composerSendNoticeProvider.notifier).clear();
+    final words = _wordsNow();
+    if (words != _words) {
+      ref.read(composerSendNoticeProvider.notifier).clear();
+    }
+    _words = words;
     _followText(text);
   }
 
   Future<void> _send({bool shortVersion = false}) async {
     if (!ref.read(composerViewProvider).canSend) return;
-    // As typed, to clear; without the skill's "/name", to send.
-    final typed = widget.controller.text;
-    final text = restOf(
-      widget.controller.value,
-      ref.read(composerSkillTokenProvider),
-    ).text;
+    final text = _wordsNow();
     if (text.trim().isEmpty) return;
     // Of the very string that is sent: each name is looked up in it again.
     final mentions = ref.read(chatAttachmentsProvider).mentionsIn(text);
@@ -308,7 +317,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     }
     // Clear only what was sent: typing meanwhile stays.
     if (result is SendSent) {
-      draft.clearIfSent(typed);
+      draft.clearIfSent(text);
       _leaveField();
     }
     // A blank of a prompt that was left in: point at it.
@@ -511,9 +520,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
           },
     ];
     if (bad.isEmpty) return {?skill};
-    final mentions = ref
-        .read(chatAttachmentsProvider)
-        .mentionsIn(widget.controller.text);
+    final mentions = ref.read(chatAttachmentsProvider).mentionsIn(_wordsNow());
     return {
       ?skill,
       for (final entry in mentions.entries)

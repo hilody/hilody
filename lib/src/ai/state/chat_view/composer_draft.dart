@@ -102,19 +102,32 @@ class ComposerDraft extends Notifier<TextEditingValue> {
     set(_withLead(state, cut, lead));
   }
 
+  /// Replaces the user's words with [words], behind the skill's "/name" when it
+  /// leads the draft now: another chat may have opened since they were read.
+  void setWords(TextEditingValue words) {
+    final token = ref.read(composerSkillTokenProvider);
+    final led = skillHeadLength(state.text, token) > 0;
+    set(led ? underSkill(words, token!) : words);
+  }
+
   /// Writes [name] at the caret (at the end without one, after a mention the
   /// caret is inside of), apart from the word before it, or over the `@` just
   /// typed there. A name the text already has is not written twice.
   void insertMention(String name) {
     final text = state.text;
-    final mentions = findMentions(text, {
-      ...ref.read(chatAttachmentsProvider).names,
-      name,
-    });
+    final head = skillHeadLength(text, ref.read(composerSkillTokenProvider));
+    // A name inside the skill's own is no mention of the message.
+    final mentions = [
+      for (final m in findMentions(text.substring(head), {
+        ...ref.read(chatAttachmentsProvider).names,
+        name,
+      }))
+        (start: m.start + head, end: m.end + head, name: m.name),
+    ];
     if (mentions.any((m) => m.name == name)) return;
     var at = state.selection.isValid ? state.selection.end : text.length;
     // Never in front of the skill.
-    at = max(at, skillHeadLength(text, ref.read(composerSkillTokenProvider)));
+    at = max(at, head);
     for (final m in mentions) {
       if (m.start < at && at < m.end) at = m.end;
     }
@@ -126,13 +139,14 @@ class ComposerDraft extends Notifier<TextEditingValue> {
     set(writeMention(spaced, at + gap.length, at + gap.length, name));
   }
 
-  /// Empties the draft, but for the skill, when it still holds [sent] (what a
-  /// finished send took): text typed meanwhile stays. Works with no field on screen, so a send that
-  /// finishes after the chat left the screen does not bring its text back.
-  /// `@selected` is free for another selection once no text names it.
+  /// Empties the draft, but for the skill, when its words are still [sent]
+  /// (what a finished send took): text typed meanwhile stays. Works with no
+  /// field on screen, so a send that finishes after the chat left the screen
+  /// does not bring its text back. `@selected` is free for another selection
+  /// once no text names it.
   void clearIfSent(String sent) {
-    if (state.text == sent) {
-      final token = ref.read(composerSkillTokenProvider);
+    final token = ref.read(composerSkillTokenProvider);
+    if (restOf(state, token).text == sent) {
       state = token == null
           ? TextEditingValue.empty
           : underSkill(
