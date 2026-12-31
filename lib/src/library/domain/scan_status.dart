@@ -63,4 +63,8 @@ abstract interface class LibraryScanCommands {
   /// Failures surface through `scanStatusProvider` (`ScanFailed`), never as a
   /// thrown error.
   Future<void> rescan({bool full = false});
+
+  /// [rescan] that also reads again the files whose tags or cover could not be
+  /// read, though they did not change.
+  Future<void> rescanUnreadable();
 }

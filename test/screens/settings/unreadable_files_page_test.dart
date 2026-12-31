@@ -132,7 +132,7 @@ void main() {
     final state = _State();
     await _open(tester, state, _broken(2));
     await tester.tap(find.text('Scan again'));
-    expect(state.scans.rescans, 1);
+    expect(state.scans.retries, 1);
     state.status.add(
       const ScanRunning(phase: ScanPhase.tags, done: 0, total: 2),
     );

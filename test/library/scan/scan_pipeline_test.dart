@@ -128,6 +128,29 @@ void main() {
     expect(out.skipped, 1);
   });
 
+  test('only asking to retry reads an unchanged file with an error', () async {
+    await addScanFolder(db);
+    final catalog = MapCatalog({
+      scanRoot: listingOf(scanRoot, ['a.mp3', 'fine.mp3']),
+    });
+    reader.byName['a.mp3'] = failed('permission_denied', transient: false);
+    await run(catalog);
+    reader.byName.clear();
+    reader.calls.clear();
+
+    await run(catalog);
+    expect(reader.readCount, 0);
+
+    maker.extractCalls.clear();
+    session.retryUnreadable = true;
+    await run(catalog);
+
+    expect(reader.calls.expand((c) => c), ['$scanRoot/a.mp3']);
+    expect(maker.extractCalls.expand((c) => c), hasLength(1));
+    final rows = await db.select(db.tracks).get();
+    expect(rows.map((r) => r.scanError), everyElement(isNull));
+  });
+
   test('the audio permission denied fails before any read or write', () async {
     await addScanFolder(db);
     final out = await run(

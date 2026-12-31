@@ -106,6 +106,7 @@ class ScanController
 
   bool _scanQueued = false;
   bool _queuedFull = false;
+  bool _queuedRetry = false;
 
   /// A scan was accepted in this session (the startup scan is then not needed).
   bool _scanRequested = false;
@@ -150,6 +151,12 @@ class ScanController
     } on Object catch (e, st) {
       _log.severe('rescan failed', e, st);
     }
+  }
+
+  @override
+  Future<void> rescanUnreadable() {
+    if (!_disposed) _queuedRetry = true;
+    return rescan();
   }
 
   /// Called once by Home after its first frame. When setup is done and no
@@ -209,6 +216,8 @@ class ScanController
           final full = _queuedFull;
           _scanQueued = false;
           _queuedFull = false;
+          _session.retryUnreadable = _queuedRetry;
+          _queuedRetry = false;
           final requested = _callerScan;
           _callerScan = false;
           // The pass that runs now is the resume the count waited for.

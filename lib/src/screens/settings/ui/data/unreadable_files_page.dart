@@ -133,8 +133,9 @@ class _UnreadableFilesPageState extends ConsumerState<UnreadableFilesPage> {
               if (count > 0) Text(l.settingsUnreadableNote(count)),
               const KGap(KSpace.x2),
               FilledButton.tonalIcon(
-                onPressed: () =>
-                    unawaited(ref.read(libraryScanCommandsProvider).rescan()),
+                onPressed: () => unawaited(
+                  ref.read(libraryScanCommandsProvider).rescanUnreadable(),
+                ),
                 icon: const Icon(KIcons.rescan),
                 label: Text(l.settingsUnreadableRescan),
               ),

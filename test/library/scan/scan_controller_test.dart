@@ -270,6 +270,19 @@ void main() {
     expect(controller.problems.value.skipped, 0);
   });
 
+  test('retrying unreadable files holds for one pass only', () async {
+    final asked = <bool>[];
+    onPass = (session, _, _) async {
+      asked.add(session.retryUnreadable);
+      return _done();
+    };
+    await controller.rescanUnreadable();
+    await timers.settle();
+    await controller.rescan();
+    await timers.settle();
+    expect(asked, [true, false]);
+  });
+
   test('a failure kind from the pass is published', () async {
     onPass = (_, _, _) async => ScanOutcome()..failureKind = 'permission';
     await controller.rescan();

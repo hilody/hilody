@@ -30,6 +30,8 @@ Future<ScanOutcome> runScanPass(
 }) async {
   final out = ScanOutcome();
   d.source.beginScan();
+  // Covers that failed earlier in this run of the app get another try too.
+  if (session.retryUnreadable) session.coverSkip.clear();
   try {
     hooks.onStatus(
       const ScanRunning(phase: ScanPhase.listing, done: 0, total: 0),
@@ -199,6 +201,7 @@ Future<FolderTagResult> _scanFolder(
       readRules: d.readRules,
     ),
     full: readInFull,
+    retryErrors: session.retryUnreadable,
   );
 }
 

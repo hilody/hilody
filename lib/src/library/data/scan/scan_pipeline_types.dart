@@ -91,6 +91,9 @@ class ScanSession {
 
   final ShortFileMemo shortMemo = ShortFileMemo();
   final Set<int> coverSkip = {};
+
+  /// The pass that runs reads again every file whose row records an error.
+  bool retryUnreadable = false;
   final Set<String> noColors = {};
 
   /// Roots (and [coversKey]) whose last native call has not returned yet.

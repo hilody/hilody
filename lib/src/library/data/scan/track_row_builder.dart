@@ -82,8 +82,9 @@ TagFields? listedFields({String? title, String? artist, int? durationMs}) {
 /// again. An existing row with a transient error is never written (throws
 /// [ArgumentError]: the caller skips it).
 ///
-/// `cover_scan_version` is reset to 0 for a new row and when the revision
-/// changed, and left alone otherwise (a keys-only re-read keeps covers).
+/// `cover_scan_version` is reset to 0 for a new row, when the revision changed
+/// and when the row recorded an error, and left alone otherwise (a keys-only
+/// re-read keeps covers).
 BuiltTrack buildTrackRow({
   required ScanFolder folder,
   required ListedFile file,
@@ -200,7 +201,8 @@ BuiltTrack buildSnapshotRow({
   final language = tagOnly ? tagLanguage : tagLanguage ?? detectedLanguage;
   final languageFromTag = tagLanguage != null;
 
-  final resetCovers = stored == null || stored.revision != revision;
+  final resetCovers =
+      stored == null || stored.revision != revision || stored.hasError;
 
   final row = TracksCompanion(
     uid: Value(uid ?? trackUid(sourceUid, locator)),

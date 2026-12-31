@@ -26,6 +26,7 @@ Future<List<StoredTrackRow>> storedRowsOf(
           'SELECT t.id, t.locator, t.mtime_ms, t.size_bytes, t.revision, '
           't.tags_version, t.keys_version, t.status, t.duration_ms, '
           't.album_base_title_key, d.lrc_locator, '
+          't.scan_error IS NOT NULL OR t.cover_error IS NOT NULL AS has_error, '
           'd.lrc_revision, d.track_id IS NOT NULL AS has_details '
           'FROM tracks t LEFT JOIN track_details d ON d.track_id = t.id '
           "WHERE t.source_id = ?1 AND t.status IN ('present', 'missing') "
@@ -55,6 +56,7 @@ Future<List<StoredTrackRow>> storedRowsOf(
           lrcLocator: r.readNullable<String>('lrc_locator'),
           lrcRevision: r.readNullable<String>('lrc_revision'),
           hasDetails: r.read<bool>('has_details'),
+          hasError: r.read<bool>('has_error'),
         ),
       );
     }

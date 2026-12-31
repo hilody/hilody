@@ -156,7 +156,10 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
 
 - **Diff (`scan_diff.dart`):** pure (isolate above `isolateDiffAbove` = 5000).
   Reads new, `missing`, changed size/mtime, `tags_version < tagsPassVersion`,
-  `keys_version < libraryKeysVersion`, or `full`. Unchanged files with changed
+  `keys_version < libraryKeysVersion`, or `full`. Rows with `scan_error` or
+  `cover_error` are also read when the pass retries them
+  (`LibraryScanCommands.rescanUnreadable`, the button of the unreadable files
+  page): a permission given back changes no mtime. Ordinary scans never do. Unchanged files with changed
   `.lrc` emit `LrcUpdate` (`upsertTrackDetails` only); unchanged rows below
   `minDurationMs` -> `shortDropped`.
 - **Anti-data-loss guards:**
@@ -181,8 +184,8 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   `buildTrackRow`/`buildSnapshotRow` enforce stored-column rule
   ([library.md](library.md)), normalise release types (`normalizeReleaseType`,
   `release_type.dart`; `compilation`/`live`/`soundtrack`/`remix` override
-  `album`/absent only), and reset `cover_scan_version = 0` only on new rows or
-  revision changes.
+  `album`/absent only), and reset `cover_scan_version = 0` only on new rows,
+  revision changes and rows that recorded an error.
 
 - **What could not be read:** the unreadable files list
   (`data/info/unreadable_files_query.dart`) is the local `present`, not excluded
