@@ -168,6 +168,11 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
                   l.settingsBackupEdits,
                   l.settingsBackupEditsDesc,
                 ),
+                box(
+                  BackupChoice.settings,
+                  l.settingsBackupSettings,
+                  l.settingsBackupSettingsDesc,
+                ),
               ],
             ),
           ),

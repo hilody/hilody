@@ -148,6 +148,61 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
   );
   await each(BackupPart.excludedFolders, 'excluded_folders', const {});
   await each(BackupPart.customCovers, 'custom_covers', const {});
+  await each(BackupPart.cloudFolders, 'remote_library_folders', const {});
+  for (final line in lines[BackupPart.aiGuides.folder] ?? const <Row>[]) {
+    // The others are settings, not rows.
+    if (line.containsKey('key')) continue;
+    await insertRow(
+      db,
+      'ai_skills',
+      await _values(db, 'ai_skills', BackupPart.aiGuides, line),
+    );
+  }
+  for (final line in lines[BackupPart.installed.folder] ?? const <Row>[]) {
+    // A link install keeps its name and host only: no row can be made of it.
+    if (line['origin'] == 'link') continue;
+    final (table, filler) = switch (line['type']) {
+      'plugin' => (
+        'plugins',
+        <String, Object?>{
+          'api_version': 1,
+          'manifest_json': '{}',
+          'package_sha256': 'x',
+          'consented_hosts_json': '[]',
+          'installed_at': 0,
+          'updated_at': 0,
+        },
+      ),
+      'skin' => (
+        'skins',
+        <String, Object?>{
+          'parts': '[]',
+          'manifest_json': '{}',
+          'package_sha256': 'x',
+          'size': 1,
+          'installed_at': 0,
+          'updated_at': 0,
+        },
+      ),
+      'skill' => (
+        'ai_store_skills',
+        <String, Object?>{
+          'sha256': 'x',
+          'size': 1,
+          'description': '',
+          'instructions': '',
+          'tools_json': '[]',
+          'installed_at': 0,
+          'updated_at': 0,
+        },
+      ),
+      _ => ('plugin_repos', <String, Object?>{'address_class': 'public'}),
+    };
+    await insertRow(db, table, {
+      ...filler,
+      ...await _values(db, table, BackupPart.installed, line),
+    });
+  }
   await each(BackupPart.plays, 'play_log', const {
     'device_id': 'backup',
     'updated_at': 0,
@@ -252,7 +307,33 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
     return out;
   }
 
+  Future<Map<String, Row>> installed() async => {
+    for (final (table, id, where) in const [
+      ('plugins', 'install_id', "removed_at IS NULL AND origin <> 'link'"),
+      ('skins', 'install_id', 'removed_at IS NULL'),
+      ('ai_store_skills', 'install_id', '1'),
+      ('plugin_repos', 'url', '1'),
+    ])
+      ...await part(
+        BackupPart.installed,
+        table,
+        where: where,
+        identity: (row) => row[id]! as String,
+      ),
+  };
+
   return {
+    'cloud_folders': await part(
+      BackupPart.cloudFolders,
+      'remote_library_folders',
+      where: 'deleted_at IS NULL',
+    ),
+    'ai_guides': await part(
+      BackupPart.aiGuides,
+      'ai_skills',
+      identity: (row) => row['name']! as String,
+    ),
+    'installed': await installed(),
     'sources': await part(BackupPart.sources, 'sources'),
     'tracks': await part(BackupPart.tracks, 'tracks'),
     'library_tracks': await part(

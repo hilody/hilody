@@ -12,3 +12,7 @@ String shareableLink(String value) {
       ? uri.host
       : value;
 }
+
+/// The host of a link to a package: a shared link may hold a token anywhere,
+/// its path too.
+String linkHost(String link) => Uri.tryParse(link)?.host ?? '';

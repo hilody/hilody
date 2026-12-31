@@ -88,6 +88,10 @@ const backupExportedSettings = <String>{
   'playback.seek_skin_random_builtins',
 };
 
+/// The exported keys that go into the `ai_guides` part, not `settings`: an
+/// import can then leave them out.
+const backupGuideSettings = <String>{'ai.instructions', 'ai.prompts'};
+
 /// Reason to keys that stay on the device. A key ending in `*` covers every key
 /// with that start.
 const backupOmittedSettings = <String, List<String>>{

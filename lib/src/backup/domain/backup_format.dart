@@ -27,6 +27,11 @@ enum BackupChoice {
   /// What the user changed about songs, albums and artists: tags, lyrics,
   /// chosen covers, excluded songs and the other choices kept per song.
   edits,
+
+  /// App settings, the chosen cloud folders, AI instructions and own skills,
+  /// and the lists of installed plugins, skins, skills, repositories and
+  /// accounts. No plugin settings, no password.
+  settings,
 }
 
 /// A part of the file. The order of the values is the order they are written:
@@ -49,16 +54,14 @@ enum BackupPart {
   trackTranslationPrefs('track_translation_prefs', choice: BackupChoice.edits),
   excludedFolders('excluded_folders', choice: BackupChoice.edits),
   customCovers('custom_covers', choice: BackupChoice.edits),
+  cloudFolders('cloud_folders', choice: BackupChoice.settings),
+  settings('settings', choice: BackupChoice.settings),
+  aiGuides('ai_guides', choice: BackupChoice.settings),
+  installed('installed', choice: BackupChoice.settings),
   tracks('tracks'),
-  sources('sources'),
+  sources('sources');
 
-  // Declared in the column table, not written yet. One that is written
-  // moves above `tracks`, which takes what the parts before it name.
-  cloudFolders('cloud_folders', written: false),
-  aiGuides('ai_guides', written: false),
-  installed('installed', written: false);
-
-  const BackupPart(this.folder, {this.choice, this.written = true});
+  const BackupPart(this.folder, {this.choice});
 
   /// Folder of the part in the ZIP, and its name in the manifest.
   final String folder;
@@ -66,8 +69,6 @@ enum BackupPart {
   /// The box that brings the part; null for `tracks` and `sources`, which go
   /// with whatever names them.
   final BackupChoice? choice;
-
-  final bool written;
 }
 
 /// What a limit counts.

@@ -481,7 +481,7 @@ const backupTables = <String, BackupTable>{
     },
   ),
   // The installed lists name what to install again; no package content. A
-  // link here may carry a token: trim it before these parts are written.
+  // link here may carry a token: the reader trims these before writing.
   'ai_store_skills': BackupTable(
     columns: {
       BackupPart.installed: [
@@ -557,6 +557,7 @@ const backupTables = <String, BackupTable>{
       ],
     },
     omitted: {
+      // The reader takes the name of the skin from the manifest, nothing else.
       'content of the package, which a file must never bring': [
         'parts',
         'manifest_json',

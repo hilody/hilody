@@ -8020,7 +8020,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackupExportDesc =>
-      'Playlists, listening history and your edits in one file';
+      'Playlists, listening history, your edits and settings in one file';
 
   @override
   String get settingsBackupChoose => 'Pick what to export';
@@ -8099,6 +8099,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsBackupEditsDesc =>
       'Tags, lyrics, chosen covers, excluded songs';
+
+  @override
+  String get settingsBackupSettings => 'Settings';
+
+  @override
+  String get settingsBackupSettingsDesc =>
+      'App settings, AI instructions and skills, lists of plugins and accounts';
 
   @override
   String get settingsBackupCountFailed => 'Could not count';

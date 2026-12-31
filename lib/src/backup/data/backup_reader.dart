@@ -5,14 +5,17 @@ import 'package:drift/drift.dart' show Variable;
 
 import '../../database/app_database.dart';
 import '../../database/tables/library_cover_tables.dart' show CustomCoverKinds;
+import '../../database/tables/library_source_tables.dart' show SourceKind;
 import '../../database/tables/library_track_edits_tables.dart'
     show TrackEditSourceKind;
+import '../../database/tables/plugin_tables.dart' show PluginOriginValues;
 import '../../foundation/path/posix_path.dart';
 import '../../library/data/edits/track_edits_store.dart';
 import '../../library/domain/scan/release_type.dart';
 import '../../library/domain/tags/extra_tags.dart' show extraTagsVersion;
 import '../../library/domain/tags/track_edits.dart';
 import '../../media/domain/library_keys.dart';
+import '../../platform/domain/settings_store.dart';
 import '../domain/backup_columns.dart';
 import '../domain/backup_format.dart';
 import '../domain/shareable_link.dart';
@@ -35,6 +38,34 @@ const _measuredRows = 500;
 
 /// Ids one `IN (...)` statement takes.
 const _idChunk = 500;
+
+/// The tables of the installed lists: the `type` of their lines and the rows
+/// they take. `manifest` is read for the name of a skin and nothing else.
+const _installedLists = <String, ({String type, String? where, bool manifest})>{
+  'plugins': (type: 'plugin', where: 't.removed_at IS NULL', manifest: false),
+  'skins': (type: 'skin', where: 't.removed_at IS NULL', manifest: true),
+  'ai_store_skills': (type: 'skill', where: null, manifest: false),
+  'plugin_repos': (type: 'repo', where: null, manifest: false),
+};
+
+/// The `settings` and `ai_guides` lines: one per stored key of [keys]. A key
+/// never written has no line, and no key outside [keys] is ever read.
+List<BackupLine> settingLines(SettingsStore store, Iterable<String> keys) => [
+  for (final key in keys)
+    if (_settingValue(key, store.read(key)) case final Object value)
+      {'key': key, 'value': value},
+];
+
+Object? _settingValue(String key, Object? value) {
+  if (key != 'online.sources') return value;
+  // `used` says when this device used each source: only the pins go.
+  return switch (value) {
+    {'pins': final List<Object?> pins} => {
+      'pins': [...pins.whereType<String>()],
+    },
+    _ => null,
+  };
+}
 
 /// The base table of each written part and the rows it takes. The columns come
 /// from [backupTables].
@@ -79,6 +110,12 @@ const _queries = <BackupPart, ({String table, String? where})>{
     where: 't.deleted_at IS NULL',
   ),
   // A saved queue is not exported, so neither is its cover.
+  BackupPart.cloudFolders: (
+    table: 'remote_library_folders',
+    where: 't.deleted_at IS NULL',
+  ),
+  // Its two settings are lines of their own, from [settingLines].
+  BackupPart.aiGuides: (table: 'ai_skills', where: null),
   BackupPart.customCovers: (
     table: 'custom_covers',
     where:
@@ -112,7 +149,7 @@ const _parents = <BackupPart, ({String column, BackupPart part})>{
 /// Reads the lines of one export, batch by batch and one statement at a time:
 /// the app has a single connection, so no transaction is held across batches.
 /// Parts must be read in [BackupPart] order: `tracks` and `sources` take what
-/// the earlier parts named.
+/// the earlier parts named. [BackupPart.settings] is not in the database.
 class BackupReader {
   BackupReader(this._db, {required this.batchRows, this.batchBytes = 4 << 20});
 
@@ -135,6 +172,30 @@ class BackupReader {
   int dropped = 0;
 
   Stream<List<BackupLine>> read(BackupPart part) async* {
+    if (part == BackupPart.installed) {
+      for (final MapEntry(key: table, value: list) in _installedLists.entries) {
+        yield* _pages(
+          part,
+          _select(part, table, [
+            "'${list.type}' AS \"type\"",
+            if (list.manifest) 't.manifest_json AS "_manifest"',
+          ]),
+          list.where,
+        );
+      }
+      return;
+    }
+    // Every account is listed, also one that no song and no folder names.
+    if (part == BackupPart.cloudFolders) {
+      final accounts = await _query(
+        'SELECT id FROM sources WHERE deleted_at IS NULL AND kind NOT IN '
+        "('${SourceKind.local}', '${SourceKind.plugin}')",
+        const [],
+      );
+      (_named['sources'] ??= {}).addAll([
+        for (final row in accounts) row['id']! as int,
+      ]);
+    }
     final query = _queries[part]!;
     final select = _select(part, query.table);
     if (part == BackupPart.tracks || part == BackupPart.sources) {
@@ -151,12 +212,12 @@ class BackupReader {
       }
       return;
     }
-    final where = query.where == null ? '' : ' AND ${query.where}';
-    var after = 0;
     // Rated songs: few match and no index finds them, so a LIMIT on the matches
     // would walk the whole table in one statement. Long texts: the end of a
     // batch is measured first.
     if (part == BackupPart.trackUser || _longColumns.containsKey(part)) {
+      final where = query.where == null ? '' : ' AND ${query.where}';
+      var after = 0;
       while (true) {
         final end = await _rangeEnd(part, query.table, after);
         if (end == null) return;
@@ -168,6 +229,17 @@ class BackupReader {
         yield await _lines(part, rows);
       }
     }
+    yield* _pages(part, select, query.where);
+  }
+
+  /// The rows of [select], [batchRows] at a time by rowid.
+  Stream<List<BackupLine>> _pages(
+    BackupPart part,
+    String select,
+    String? condition,
+  ) async* {
+    final where = condition == null ? '' : ' AND $condition';
+    var after = 0;
     while (true) {
       final rows = await _query(
         '$select WHERE t.rowid > ?$where ORDER BY t.rowid LIMIT ?',
@@ -212,8 +284,8 @@ class BackupReader {
 
   /// `SELECT … FROM` of a part. Keys starting with `_` are for this class and
   /// never reach the file.
-  String _select(BackupPart part, String base) {
-    final fields = <String>['t.rowid AS "_at"'];
+  String _select(BackupPart part, String base, [List<String> more = const []]) {
+    final fields = <String>['t.rowid AS "_at"', ...more];
     final joins = StringBuffer();
     var n = 0;
     for (final MapEntry(key: table, value: declared) in backupTables.entries) {
@@ -222,11 +294,12 @@ class BackupReader {
       if (columns == null || backupListTables.contains(table)) continue;
       var alias = 't';
       if (table != base) {
-        final side = _sideTables[table]!;
-        assert(side.base == base);
+        // A part may have several base tables, each read on its own.
+        final side = _sideTables[table];
+        if (side?.base != base) continue;
         alias = 'j${n++}';
         joins.write(
-          ' LEFT JOIN "$table" AS $alias ON $alias."${side.key}" = t.id',
+          ' LEFT JOIN "$table" AS $alias ON $alias."${side!.key}" = t.id',
         );
       }
       for (final column in columns) {
@@ -295,6 +368,10 @@ class BackupReader {
           if (!key.startsWith('_') && value != null) key: value,
         ...?names[row['_at']],
       };
+      if (part == BackupPart.installed) {
+        lines.add(_installedLine(line, row['_manifest']));
+        continue;
+      }
       if (part == BackupPart.savedItems) {
         line['snapshot_json'] = _snapshot(line['snapshot_json']! as String);
       }
@@ -386,6 +463,26 @@ class BackupReader {
     }
     return out;
   }
+}
+
+/// A line of the installed lists, as it goes into a file without a password.
+BackupLine _installedLine(BackupLine line, Object? manifest) {
+  // Installed from a link: the name and the host, nothing else.
+  if (line['type'] == 'plugin' && line['origin'] == PluginOriginValues.link) {
+    return {
+      'type': 'plugin',
+      'name': line['name'],
+      'origin': line['origin'],
+      'origin_label': linkHost(line['origin_label']! as String),
+    };
+  }
+  for (final field in const ['url', 'repo_url', 'origin_label']) {
+    if (line[field] case final String value) line[field] = shareableLink(value);
+  }
+  if (manifest is String) {
+    if (_object(manifest)?['name'] case final String name) line['name'] = name;
+  }
+  return line;
 }
 
 /// The source number inside a Various Artists key, see `vaAlbumScope`.

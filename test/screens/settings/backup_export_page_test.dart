@@ -102,7 +102,9 @@ void main() {
       BackupChoice.playlists,
       BackupChoice.history,
       BackupChoice.edits,
+      BackupChoice.settings,
     });
+    expect(find.text(en.settingsBackupSettingsDesc), findsOneWidget);
   });
 
   for (final (width, fills) in [(400.0, true), (1280.0, false)]) {
@@ -120,7 +122,7 @@ void main() {
       of: find.byType(SetupChoices),
       matching: find.byType(SelectionRow),
     );
-    expect(rows, findsNWidgets(3));
+    expect(rows, findsNWidgets(4));
     expect(KRowEdgesScope.maybeOf(tester.element(rows.first)), KRowEdges.card);
   });
 
@@ -129,6 +131,9 @@ void main() {
     await tester.tap(find.text(en.settingsBackupPlaylists));
     await tester.tap(find.text(en.settingsBackupHistory));
     await tester.tap(find.text(en.settingsBackupEdits));
+    await tester.tap(
+      find.widgetWithText(SelectionRow, en.settingsBackupSettings),
+    );
     await tester.pump();
     expect(_button(tester).onPressed, isNull);
     expect(find.textContaining(en.settingsBackupContents), findsNothing);
