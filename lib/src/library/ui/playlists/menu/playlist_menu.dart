@@ -1,8 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../../../media/domain/track_id.dart';
 import '../../../domain/playlists/playlist_models.dart';
+import '../../../domain/playlists/playlist_sort.dart';
 import '../../../state/playlists/playlist_page_controller.dart';
+import '../../../state/playlists/playlist_prefs_providers.dart';
 import '../../../state/playlists/playlist_providers.dart';
 import '../../menus/keep_rows.dart';
 import '../../menus/menu_loaders.dart' show ItemGoneException, menuEnvForAi;
@@ -52,6 +55,12 @@ Future<void> openPlaylistMenu(
     return _buildSpec(
       detail,
       await menuEnvForAi(container, env, [for (final info in infos) info.id]),
+      pagePlayIds: onOwnPage
+          ? playlistPagePlayIds(
+              detail,
+              container.read(playlistTrackSortProvider(uid)),
+            )
+          : null,
       keep: keep,
       onOwnPage: onOwnPage,
       desktop: desktop,
@@ -66,6 +75,7 @@ MenuSpec _buildSpec(
   required bool onOwnPage,
   required bool desktop,
   required ModalRoute<Object?>? pageRoute,
+  required List<TrackId>? pagePlayIds,
   required List<MenuItemSpec> keep,
 }) => detail.summary.isFavorites
     ? buildFavoritesMenu(
@@ -74,6 +84,7 @@ MenuSpec _buildSpec(
         onOwnPage: onOwnPage,
         desktop: desktop,
         today: DateTime.now(),
+        pagePlayIds: pagePlayIds,
         keep: keep,
       )
     : buildPlaylistMenu(
@@ -82,5 +93,6 @@ MenuSpec _buildSpec(
         onOwnPage: onOwnPage,
         desktop: desktop,
         pageRoute: pageRoute,
+        pagePlayIds: pagePlayIds,
         keep: keep,
       );

@@ -16,6 +16,7 @@ import 'go_to_menu.dart';
 import 'keep_rows.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
+import 'menu_layout.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
 import '../../state/menus/online_song_entry.dart';
@@ -49,20 +50,7 @@ class OnlineMenuFacts {
   bool get queueable => state == TrackSourceState.available;
 }
 
-/// The menu of an online or cloud song accessed through [TrackInfo] (R), in
-/// the fixed group order:
-///
-/// - Group 2 (Save): ♥ · Add to playlist (when no bar), Add to library (when
-///   not yet in library)
-/// - Group 3 (This item): Lyrics source, Select (when no bar)
-/// - Group 3b (Go to + Copy): consolidated Go to (library destinations when
-///   [inLibrary], plugin pages when outside library) + Copy (cloud copies only
-///   title / artist / album; plugin uses `links.webLink` when fetched before
-///   opening, falls back to stored `remote.webUrl`, and omits Link when neither
-///   exists).
-/// - Group 4 (Advanced ›): A1 Source ("Open on <source>" for plugins),
-///   A3 Edit song info (dimmed outside the library), A4 Remove ("Remove from library" when [inLibrary])
-/// - Action bar (5 slots) when [useActionBar].
+/// Plugin and cloud tracks use library destinations only after being saved.
 MenuSpec buildOnlineSongMenuSpec({
   required TrackInfo info,
   required TrackLinks trackLinks,
@@ -76,7 +64,6 @@ MenuSpec buildOnlineSongMenuSpec({
   String? lyricsLabel,
   ValueListenable<String>? liveLyricsLabel,
   Future<bool> Function(BuildContext context)? openLyrics,
-  bool useActionBar = true,
   List<MenuItemSpec> keep = const [],
 }) {
   final l10n = env.l10n;
@@ -92,7 +79,6 @@ MenuSpec buildOnlineSongMenuSpec({
       : (pluginFacts?.sourceName ?? trackLinks.sourceName);
   final removed = pluginFacts?.state == TrackSourceState.removed;
   final playable = pluginFacts == null || pluginFacts.queueable;
-  final hasBar = useActionBar;
   final trimmedSource = sourceName?.trim();
   final nonEmptySource = trimmedSource == null || trimmedSource.isEmpty
       ? null
@@ -216,7 +202,7 @@ MenuSpec buildOnlineSongMenuSpec({
     liveLabel: liveLyricsLabel,
   );
 
-  // Advanced › A1 Source (Open on <source> for plugin songs).
+  // Only plugins can open a song on its source website.
   final openOnRow = _openOnRow(
     env,
     info: info,
@@ -224,26 +210,6 @@ MenuSpec buildOnlineSongMenuSpec({
     links: links,
     sourceName: sourceName,
   );
-  // Advanced › A4 Remove ("Remove from library" when already in library).
-  final removeFromLibraryRow = inLibrary
-      ? MenuItemSpec(
-          MenuItemId.library,
-          icon: KIcons.removeFromLibrary,
-          title: l10n.libraryMenuRemoveFromLibrary,
-          action: MenuAction.run(
-            (ctx) =>
-                removeFromLibraryAndSay(ctx, [id], singleTitle: info.title),
-          ),
-        )
-      : null;
-
-  final advanced = <List<MenuItemSpec>>[
-    if (openOnRow != null) [openOnRow],
-    [editSongRow(l10n, info, inLibrary: inLibrary)],
-    if (lyricsRow.soon) [lyricsRow],
-    if (removeFromLibraryRow != null) [removeFromLibraryRow],
-  ];
-
   final playlistAction = MenuAction.addToPlaylist(
     AddToPlaylistRequest(
       tracks: [id],
@@ -251,88 +217,68 @@ MenuSpec buildOnlineSongMenuSpec({
       excludePlaylistUid: origin is PlaylistOrigin ? origin.uid : null,
     ),
   );
-  final selectAction = MenuAction.select(id, on: !selected);
-
-  // Root groups: 2 Save · 3 This item · 3b Go to + Copy · 4 Advanced.
-  final saveGroup = <MenuItemSpec>[
-    if (!hasBar) ...[
-      MenuItemSpec(
-        MenuItemId.favorite,
-        icon: favorite ? KIcons.heartFilled : KIcons.heart,
-        title: favorite ? l10n.libraryFavoriteRemove : l10n.libraryFavoriteAdd,
-        action: MenuAction.favorite([id], on: !favorite),
-      ),
-      addToPlaylistRow(
+  return placeMenu(
+    MenuSpec(
+      header: songMenuHeader(
         l10n,
-        [id],
-        info.title,
-        excludePlaylistUid: origin is PlaylistOrigin ? origin.uid : null,
+        title: info.title,
+        art: TrackArt.of(info),
+        artist: artistText,
+        remote: true,
+        sourceName: sourceName,
+        duration: info.durationMs == null
+            ? null
+            : Duration(milliseconds: info.durationMs!),
+        pluginGone: headerBlock == null && removed,
+        block: headerBlock,
       ),
-    ],
-    if (!inLibrary)
-      MenuItemSpec(
-        MenuItemId.library,
-        icon: KIcons.addToLibrary,
-        title: l10n.libraryMenuAddToLibrary,
-        action: MenuAction.run((ctx) => addToLibraryAndSay(ctx, [id])),
+      groups: [
+        [
+          if (inLibrary) ...[
+            editSongRow(l10n, info),
+            MenuItemSpec(
+              MenuItemId.libraryRemove,
+              icon: KIcons.removeFromLibrary,
+              title: l10n.libraryMenuRemoveFromLibrary,
+              action: MenuAction.run(
+                (ctx) =>
+                    removeFromLibraryAndSay(ctx, [id], singleTitle: info.title),
+              ),
+            ),
+          ] else
+            MenuItemSpec(
+              MenuItemId.library,
+              icon: KIcons.addToLibrary,
+              title: l10n.libraryMenuAddToLibrary,
+              action: MenuAction.run((ctx) => addToLibraryAndSay(ctx, [id])),
+            ),
+          ...keep,
+          lyricsRow,
+          songSelectRow(l10n, id, selected),
+          ?goResult.row,
+          ?copyResult.row,
+          ?openOnRow,
+        ],
+      ],
+      pages: pages,
+      actionBar: MenuActionBarSpec(
+        kind: MenuBarKind.song,
+        queueIds: [id],
+        playNextDisabledReason: unavailableReason,
+        enqueueDisabledReason: unavailableReason,
+        favoriteIds: [id],
+        favoriteOn: favorite,
+        playlistAction: playlistAction,
       ),
-    ...keep,
-  ];
-  final itemGroup = <MenuItemSpec>[
-    if (!lyricsRow.soon) lyricsRow,
-    if (!hasBar)
-      MenuItemSpec(
-        MenuItemId.select,
-        icon: selected ? KIcons.deselect : KIcons.select,
-        title: selected ? l10n.libraryMenuDeselect : l10n.libraryMenuSelect,
-        action: selectAction,
-      ),
-  ];
-  final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
-
-  return MenuSpec(
-    header: songMenuHeader(
-      l10n,
-      title: info.title,
-      art: TrackArt.of(info),
-      artist: artistText,
-      remote: true,
-      sourceName: sourceName,
-      duration: info.durationMs == null
-          ? null
-          : Duration(milliseconds: info.durationMs!),
-      pluginGone: headerBlock == null && removed,
-      block: headerBlock,
+      origin: origin,
+      // Un-favoriting an online song closes the menu to show the confirmation
+      // dialog; adding ♥ on a song outside the library also closes because the
+      // DB trigger adds it to the library. Adding ♥ on an in-library song updates
+      // in place without closing.
+      favoriteClosesWhenOn: true,
+      favoriteClosesWhenOff: !inLibrary,
     ),
-    groups: withAdvanced(
-      [saveGroup, itemGroup, goCopyGroup],
-      advanced,
-      l10n.libraryMenuAdvanced,
-    ),
-    advanced: advanced,
-    pages: pages,
-    // A song that cannot play has no queue footer: the queue would skip it.
-    queueIds: playable ? [id] : const [],
-    actionBar: hasBar
-        ? MenuActionBarSpec(
-            kind: MenuBarKind.song,
-            queueIds: [id],
-            playNextDisabledReason: unavailableReason,
-            enqueueDisabledReason: unavailableReason,
-            favoriteIds: [id],
-            favoriteOn: favorite,
-            playlistAction: playlistAction,
-            selectAction: selectAction,
-            selected: selected,
-          )
-        : null,
-    origin: origin,
-    // Un-favoriting an online song closes the menu to show the confirmation
-    // dialog; adding ♥ on a song outside the library also closes because the
-    // DB trigger adds it to the library. Adding ♥ on an in-library song updates
-    // in place without closing.
-    favoriteClosesWhenOn: true,
-    favoriteClosesWhenOff: !inLibrary,
+    isCloudOnly ? MenuKind.cloudSong : MenuKind.song,
   );
 }
 

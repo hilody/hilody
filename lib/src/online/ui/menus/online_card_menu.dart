@@ -4,7 +4,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/menus/copy_menu.dart';
 import '../../../library/ui/menus/go_to_menu.dart';
-import '../../../library/ui/menus/menu_items.dart';
+import '../../../library/ui/menus/menu_layout.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/web_link_rows.dart';
 import '../../../media/domain/track_art.dart';
@@ -55,6 +55,9 @@ MenuSpec buildOnlineCardMenu({
   bool saved = false,
 }) => onlineCollectionMenu(
   l10n,
+  kind: hasPage && card.kind != OnlineCardKind.artist
+      ? MenuKind.onlineCard
+      : MenuKind.short,
   header: MenuHeader(
     image: switch (card.kind) {
       OnlineCardKind.artist => MenuImage.artist,
@@ -147,11 +150,12 @@ MenuActionBarSpec onlineCollectionBar({
 );
 
 /// The menu a card and a page's ⋮ share, each row only with its action:
-/// [first]; library, [keep] and save as a playlist; radio; go to, copy and, under
-/// Advanced, open on the source. [asNewPlaylist] is the page's wording of the
-/// save row.
+/// [first]; library, [keep] and save as a playlist; radio; go to, copy and open
+/// on the source. [kind] says which of them go to Advanced when more than five.
+/// [asNewPlaylist] is the page's wording of the save row.
 MenuSpec onlineCollectionMenu(
   AppLocalizations l10n, {
+  required MenuKind kind,
   required MenuHeader header,
   List<MenuItemSpec> first = const [],
   bool saved = false,
@@ -168,10 +172,6 @@ MenuSpec onlineCollectionMenu(
 }) {
   final goResult = buildGoToRow(l10n, goTo);
   final copyResult = buildCopyRow(l10n, copy);
-  final advanced = <List<MenuItemSpec>>[
-    if (openLink != null)
-      [openOnSourceRow(l10n, sourceName: sourceName!, open: openLink)],
-  ];
   final groups = <List<MenuItemSpec>>[
     first,
     [
@@ -207,15 +207,17 @@ MenuSpec onlineCollectionMenu(
         ),
     ],
     [?goResult.row, ?copyResult.row],
+    if (openLink != null)
+      [openOnSourceRow(l10n, sourceName: sourceName!, open: openLink)],
   ];
-  return MenuSpec(
+  final spec = MenuSpec(
     header: header,
-    groups: withAdvanced(groups, advanced, l10n.libraryMenuAdvanced),
-    advanced: advanced,
+    groups: groups,
     pages: {
       if (goResult.page != null) goToPageKey: goResult.page!,
       if (copyResult.page != null) copyPageKey: copyResult.page!,
     },
     actionBar: actionBar,
   );
+  return placeMenu(spec, kind);
 }

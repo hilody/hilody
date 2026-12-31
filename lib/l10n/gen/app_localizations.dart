@@ -1886,12 +1886,6 @@ abstract class AppLocalizations {
   /// **'Translate lyrics…'**
   String get playbackTranslateLyrics;
 
-  /// No description provided for @playbackVisualEffects.
-  ///
-  /// In en, this message translates to:
-  /// **'Visual effects'**
-  String get playbackVisualEffects;
-
   /// No description provided for @playbackInfoSampleRate.
   ///
   /// In en, this message translates to:
@@ -3838,6 +3832,24 @@ abstract class AppLocalizations {
   /// **'Copied'**
   String get libraryMenuCopied;
 
+  /// No description provided for @libraryMenuBarShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle'**
+  String get libraryMenuBarShuffle;
+
+  /// No description provided for @libraryMenuBarSleepTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get libraryMenuBarSleepTimer;
+
+  /// No description provided for @libraryMenuBarLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get libraryMenuBarLyrics;
+
   /// No description provided for @libraryMenuBarNext.
   ///
   /// In en, this message translates to:
@@ -3856,24 +3868,6 @@ abstract class AppLocalizations {
   /// **'Add to end of queue'**
   String get libraryMenuAddToQueueEnd;
 
-  /// No description provided for @libraryMenuBarFavorite.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorite'**
-  String get libraryMenuBarFavorite;
-
-  /// No description provided for @libraryMenuBarFavorited.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorited'**
-  String get libraryMenuBarFavorited;
-
-  /// No description provided for @libraryMenuBarFavoriteAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorite all'**
-  String get libraryMenuBarFavoriteAll;
-
   /// No description provided for @libraryMenuBarUnfavoriteAll.
   ///
   /// In en, this message translates to:
@@ -3885,24 +3879,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playlist'**
   String get libraryMenuBarPlaylist;
-
-  /// No description provided for @libraryMenuBarSelect.
-  ///
-  /// In en, this message translates to:
-  /// **'Select'**
-  String get libraryMenuBarSelect;
-
-  /// No description provided for @libraryMenuBarDeselect.
-  ///
-  /// In en, this message translates to:
-  /// **'Deselect'**
-  String get libraryMenuBarDeselect;
-
-  /// No description provided for @libraryMenuBarNoSelect.
-  ///
-  /// In en, this message translates to:
-  /// **'Selection unavailable here'**
-  String get libraryMenuBarNoSelect;
 
   /// No description provided for @libraryMenuBarNoFavoriteFolder.
   ///
@@ -3945,12 +3921,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit album info'**
   String get libraryMenuEditAlbum;
-
-  /// No description provided for @libraryMenuEditNotInLibrary.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to Library to edit'**
-  String get libraryMenuEditNotInLibrary;
 
   /// No description provided for @libraryMenuSelect.
   ///
@@ -4024,42 +3994,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 file} other{{count} files}}'**
   String libraryMenuFileCount(int count);
 
-  /// No description provided for @libraryMenuSplitArtists.
-  ///
-  /// In en, this message translates to:
-  /// **'Split or merge artists'**
-  String get libraryMenuSplitArtists;
-
-  /// No description provided for @libraryMenuSplitArtistsNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Treat one name as two artists, or merge spellings'**
-  String get libraryMenuSplitArtistsNote;
-
-  /// No description provided for @libraryMenuSplitGenres.
-  ///
-  /// In en, this message translates to:
-  /// **'Split or merge genres'**
-  String get libraryMenuSplitGenres;
-
-  /// No description provided for @libraryMenuSplitGenresNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Split a combined genre tag, or merge spellings'**
-  String get libraryMenuSplitGenresNote;
-
-  /// No description provided for @libraryMenuLanguageDetection.
-  ///
-  /// In en, this message translates to:
-  /// **'How languages are detected'**
-  String get libraryMenuLanguageDetection;
-
-  /// No description provided for @libraryMenuLanguageDetectionNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Settings › Library'**
-  String get libraryMenuLanguageDetectionNote;
-
   /// No description provided for @libraryMenuCopyPath.
   ///
   /// In en, this message translates to:
@@ -4119,12 +4053,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Play next'**
   String get libraryMenuPlayNext;
-
-  /// No description provided for @libraryMenuAddToQueue.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to queue'**
-  String get libraryMenuAddToQueue;
 
   /// No description provided for @libraryMenuPlayingNext.
   ///
@@ -5351,13 +5279,13 @@ abstract class AppLocalizations {
   /// No description provided for @libraryAiNotForSong.
   ///
   /// In en, this message translates to:
-  /// **'The source of this song does not allow its data to be used with AI.'**
+  /// **'This source does not allow AI use'**
   String get libraryAiNotForSong;
 
   /// No description provided for @libraryAiNotForSongs.
   ///
   /// In en, this message translates to:
-  /// **'The source of these songs does not allow their data to be used with AI.'**
+  /// **'These sources do not allow AI use'**
   String get libraryAiNotForSongs;
 
   /// No description provided for @librarySourceRetrying.
@@ -5588,18 +5516,6 @@ abstract class AppLocalizations {
   /// **'Go to Favorites'**
   String get playlistMenuGoToFavorites;
 
-  /// No description provided for @playlistMenuCopyTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to playlist…'**
-  String get playlistMenuCopyTo;
-
-  /// No description provided for @playlistMenuCopyToHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy {count, plural, =1{1 song} other{{count} songs}} to another playlist.'**
-  String playlistMenuCopyToHint(int count);
-
   /// No description provided for @playlistMenuAskAi.
   ///
   /// In en, this message translates to:
@@ -5783,7 +5699,7 @@ abstract class AppLocalizations {
   /// No description provided for @playlistFavoritedAll.
   ///
   /// In en, this message translates to:
-  /// **'Added {added} to Favorites, skipped {skipped}'**
+  /// **'Added {added} to Favorites{skipped, plural, =0{} other{, skipped {skipped}}}'**
   String playlistFavoritedAll(int added, int skipped);
 
   /// No description provided for @playlistCreateTitle.
@@ -15382,12 +15298,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open log folder'**
   String get pluginsMenuLogsDesktop;
-
-  /// No description provided for @pluginsMenuLogsMobile.
-  ///
-  /// In en, this message translates to:
-  /// **'Share plugin logs…'**
-  String get pluginsMenuLogsMobile;
 
   /// No description provided for @pluginsSearchHint.
   ///

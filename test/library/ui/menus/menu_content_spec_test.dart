@@ -19,6 +19,8 @@ import 'package:hilody/src/library/ui/menus/folder_menu.dart';
 import 'package:hilody/src/library/ui/menus/go_to_menu.dart';
 import 'package:hilody/src/library/ui/menus/group_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
+import 'package:hilody/src/library/ui/menus/menu_items.dart';
+import 'package:hilody/src/library/ui/menus/menu_layout.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/state/menus/online_song_entry.dart';
@@ -29,6 +31,7 @@ import 'package:hilody/src/library/ui/playlists/menu/favorites_menu_spec.dart';
 import 'package:hilody/src/library/ui/playlists/menu/playlist_menu_spec.dart';
 import 'package:hilody/src/library/ui/playlists/page/playlist_entry_menu.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -39,6 +42,8 @@ import 'package:hilody/src/library/ui/menus/web_link_rows.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/ui/menus/browse_song_menu.dart';
+import 'package:hilody/src/online/ui/menus/online_card_menu.dart';
+import 'package:hilody/src/online/ui/menus/online_page_menu.dart';
 import 'package:hilody/src/online/ui/menus/online_song_menu.dart';
 import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
@@ -47,35 +52,6 @@ import 'package:material_ui/material_ui.dart' show Locale;
 
 import 'menu_fakes.dart';
 import 'menu_fixtures.dart';
-
-/// Canonical group order bucket index for any root row id.
-int _groupBucket(MenuItemId id) => switch (id) {
-  MenuItemId.play ||
-  MenuItemId.playDirect ||
-  MenuItemId.shuffle ||
-  MenuItemId.playThis ||
-  MenuItemId.playNext ||
-  MenuItemId.playlistMove ||
-  MenuItemId.sleepTimer ||
-  MenuItemId.showLyrics ||
-  MenuItemId.hideLyrics ||
-  MenuItemId.lyricsPlace ||
-  MenuItemId.translate ||
-  MenuItemId.visualEffects => 1,
-  MenuItemId.favorite ||
-  MenuItemId.playlist ||
-  MenuItemId.library ||
-  MenuItemId.keepOffline => 2,
-  MenuItemId.lyrics ||
-  MenuItemId.select ||
-  MenuItemId.ai ||
-  MenuItemId.playlistAskAi ||
-  MenuItemId.playlistEdit => 3,
-  MenuItemId.goTo || MenuItemId.copy => 4,
-  MenuItemId.advanced => 5,
-  MenuItemId.playlistRemove || MenuItemId.removeFromQueue => 6,
-  _ => 99,
-};
 
 void _expectGroupInvariants(
   MenuSpec spec, {
@@ -92,16 +68,34 @@ void _expectGroupInvariants(
       );
     }
   }
-  // 2. Non-decreasing group order on root.
-  final buckets = [
-    for (final g in spec.groups)
-      for (final row in g) _groupBucket(row.id),
-  ];
-  expect(
-    buckets,
-    [...buckets]..sort(),
-    reason: '$name root rows out of canonical order: ${rowIds(spec.groups)}',
-  );
+  // 2. Root rows in display order.
+  final ids = rowIds(spec.groups);
+  // Expectations are independent of the enum order used by placeMenu.
+  final expected = switch (name) {
+    'L' || 'R' => <MenuItemId>[.lyrics, .select, .goTo, .edit],
+    'E' => <MenuItemId>[
+      .playlistRemove,
+      .playlistMove,
+      .lyrics,
+      .select,
+      .goTo,
+    ],
+    'Q' => <MenuItemId>[.removeFromQueue, .lyrics, .select, .goTo, .edit],
+    'N' => <MenuItemId>[.translate, .goTo, .copy, .edit, .hide],
+    'B' => <MenuItemId>[.play, .shuffle, .goTo, .edit],
+    'S' => <MenuItemId>[.play, .shuffle, .goAlbum, .goTo],
+    'D' => <MenuItemId>[.play, .shuffle, .playDirect, .goTo],
+    'P' => <MenuItemId>[.play, .shuffle, .playlistEdit, .goTo],
+    'Favorites' => <MenuItemId>[.play, .shuffle, .playlistSaveAs, .goTo],
+    'X' => <MenuItemId>[.play, .shuffle, .edit, .hide],
+    'Genre' ||
+    'Language' ||
+    'Composer' => <MenuItemId>[.play, .shuffle, .goTo, .copy],
+    'O' => <MenuItemId>[.library, .radio, .goTo, .copy, .openOnSource],
+    'C' => <MenuItemId>[.goTo, .copy, .libraryRemove],
+    _ => fail('Missing expected root rows for $name'),
+  };
+  expect(ids, expected, reason: name);
   // 3. Go to and Copy share one card when both are present.
   final goGroup = spec.groups.indexWhere(
     (g) => g.any((r) => r.id == MenuItemId.goTo),
@@ -129,7 +123,6 @@ Future<bool> _noopOver(BuildContext _) async => false;
 
 MenuSpec _localSong({
   MenuOrigin origin = const MenuOrigin.list(),
-  bool useActionBar = true,
   bool trash = false,
   List<String> artists = const ['Miles'],
   List<String> albumArtists = const [],
@@ -151,7 +144,6 @@ MenuSpec _localSong({
   ),
   origin,
   env(trash: trash, canReveal: canReveal),
-  useActionBar: useActionBar,
 );
 
 BrowseSongActions _browseActions() => BrowseSongActions(
@@ -406,9 +398,9 @@ void main() {
         env(),
       );
       final qSpec = withSongPageRows(
-        _localSong(useActionBar: false),
+        _localSong(),
         l10n: l10n,
-        queueButtons: false,
+        kind: MenuKind.queueSong,
         leadingGroup: [
           MenuItemSpec(
             MenuItemId.playThis,
@@ -430,10 +422,10 @@ void main() {
         ],
       );
       final nSpec = withSongPageRows(
-        _localSong(useActionBar: false),
+        _localSong(),
         l10n: l10n,
         selectRow: false,
-        queueButtons: false,
+        kind: MenuKind.nowPlaying,
         leadingGroup: [
           MenuItemSpec(
             MenuItemId.sleepTimer,
@@ -444,13 +436,6 @@ void main() {
             MenuItemId.translate,
             icon: KIcons.language,
             title: l10n.playbackTranslateLyrics,
-          ),
-          MenuItemSpec(
-            MenuItemId.visualEffects,
-            icon: KIcons.image,
-            title: l10n.playbackVisualEffects,
-            enabled: false,
-            pro: true,
           ),
         ],
       );
@@ -497,6 +482,14 @@ void main() {
         env(),
       );
 
+      for (final spec in [genreSpec, langSpec, composerSpec]) {
+        expect(spec.tiles, [
+          MenuItemId.playNext,
+          MenuItemId.queueAppend,
+          MenuItemId.playlist,
+        ]);
+        expect(spec.advanced, isEmpty);
+      }
       for (final (label, spec, bar) in [
         ('L', lSpec, true),
         ('O', oSpec, true),
@@ -509,8 +502,8 @@ void main() {
         ('E', eSpec, true),
         ('D', dSpec, true),
         ('X', xSpec, true),
-        ('Q', qSpec, false),
-        ('N', nSpec, false),
+        ('Q', qSpec, true),
+        ('N', nSpec, true),
         ('Genre', genreSpec, true),
         ('Language', langSpec, true),
         ('Composer', composerSpec, true),
@@ -518,30 +511,28 @@ void main() {
         _expectGroupInvariants(spec, expectBar: bar, name: label);
       }
 
-      // Cloud song in library has Advanced › Remove from library at the end.
-      expect(rowIds(cSpec.advanced), [MenuItemId.library]);
+      // A browsed song never has Advanced: removing is the last row outside.
+      expect(cSpec.advanced, isEmpty);
       expect(
-        rowOf(cSpec, MenuItemId.library).title,
+        rowOf(cSpec, MenuItemId.libraryRemove).title,
         l10n.libraryMenuRemoveFromLibrary,
       );
-
-      // Cloud song outside library has Add to library on root and no Advanced.
       final cOut = _cloudBrowseSong(inLibrary: false);
-      expect(hasRow(cOut, MenuItemId.advanced), isFalse);
       expect(
         rowOf(cOut, MenuItemId.library).title,
         l10n.libraryMenuAddToLibrary,
       );
-
-      // Online song Advanced order: source actions first, removal last.
       final oIn = _onlineBrowseSong(inLibrary: true);
-      expect(rowIds(oIn.advanced), [
+      expect(oIn.advanced, isEmpty);
+      expect(rowIds(oIn.groups), [
         MenuItemId.radio,
+        MenuItemId.goTo,
+        MenuItemId.copy,
         MenuItemId.openOnSource,
-        MenuItemId.library,
+        MenuItemId.libraryRemove,
       ]);
 
-      // Playlist entry in Favorites disables the Favorite bar slot and removes at tail.
+      // Playlist entry in Favorites disables the Favorite bar slot and removes first.
       final eFav = withSongPageRows(
         lSpec,
         l10n: l10n,
@@ -560,12 +551,12 @@ void main() {
         eFav.actionBar!.favoriteDisabledReason,
         l10n.libraryMenuBarAlreadyFavorites,
       );
-      expect(eFav.groups.last.single.id, MenuItemId.playlistRemove);
+      expect(eFav.groups.first.single.id, MenuItemId.playlistRemove);
     });
   });
 
   test('the library row of a browsed song follows its library state', () {
-    for (final (state, root, advanced) in [
+    for (final (state, root, remove) in [
       (BrowseLibraryState.none, null, false),
       (BrowseLibraryState.unknown, false, false),
       (BrowseLibraryState.outside, true, false),
@@ -579,10 +570,11 @@ void main() {
         reason: '$state root',
       );
       expect(
-        rowIds(spec.advanced).contains(MenuItemId.library),
-        advanced,
-        reason: '$state advanced',
+        rows.where((r) => r.id == MenuItemId.libraryRemove),
+        hasLength(remove ? 1 : 0),
+        reason: '$state remove',
       );
+      expect(spec.advanced, isEmpty, reason: '$state');
       expect(
         spec.favoriteClosesWhenOff,
         state == BrowseLibraryState.outside,
@@ -986,14 +978,10 @@ void main() {
         _onlineBrowseSong(favorite: null).actionBar!.favoriteDisabledReason,
         l10n.libraryMenuBarStatusUnknown,
       );
-      expect(
-        _onlineBrowseSong().actionBar!.selectDisabledReason,
-        l10n.libraryMenuBarNoSelect,
-      );
-      expect(
-        _cloudBrowseSong().actionBar!.selectDisabledReason,
-        l10n.libraryMenuBarNoSelect,
-      );
+      // A browsed song has no Select at all.
+      for (final spec in [_onlineBrowseSong(), _cloudBrowseSong()]) {
+        expect(hasRow(spec, MenuItemId.select), isFalse);
+      }
       final unread = _cloudBrowseSong(favorite: null).actionBar!;
       expect(unread.favoriteDisabledReason, l10n.libraryMenuBarStatusUnknown);
       expect(unread.favoriteToggle, isNull);
@@ -1016,21 +1004,13 @@ void main() {
       );
     });
 
-    test(
-      'Trash vs Delete label follows canTrash capability, not viewport width',
-      () {
-        final withTrash = _localSong(trash: true);
-        final withoutTrash = _localSong(trash: false);
-        expect(
-          rowOf(withTrash, MenuItemId.delete).title,
-          l10n.libraryMenuMoveToTrash,
-        );
-        expect(
-          rowOf(withoutTrash, MenuItemId.delete).title,
-          l10n.libraryMenuDeleteFiles,
-        );
-      },
-    );
+    test('song menus hide both unavailable deletion variants', () {
+      for (final trash in [true, false]) {
+        final spec = _localSong(trash: trash);
+        expect(hasRow(spec, MenuItemId.delete), isFalse);
+        expect(rowOf(spec, MenuItemId.hide).active, isTrue);
+      }
+    });
 
     test('Queue move-up-next wording in English and Vietnamese', () {
       final en = lookupAppLocalizations(const Locale('en'));
@@ -1105,6 +1085,116 @@ void main() {
         ),
         '/home/u/Music/Jazz/Blue',
       );
+    });
+  });
+
+  group('cards and page ⋮', () {
+    const keeps = [
+      MenuItemSpec(MenuItemId.keepOffline, icon: KIcons.play, title: 'K1'),
+      MenuItemSpec(MenuItemId.keepOffline, icon: KIcons.play, title: 'K2'),
+    ];
+    final artist = GoDestination(
+      kind: GoDestKind.artist,
+      name: 'The Weeknd',
+      action: MenuAction.run(_noop),
+    );
+    final copy = albumCopyFields(title: 'After Hours', artist: 'The Weeknd');
+
+    MenuSpec page(
+      MenuKind kind, {
+      List<MenuItemSpec> keep = const [],
+      bool play = true,
+      bool hasSongs = true,
+    }) => buildOnlinePageMenu(
+      l10n,
+      kind: kind,
+      header: _browseHeader('After Hours'),
+      sourceName: 'Audius',
+      saved: false,
+      play: play ? () {} : null,
+      shuffle: () {},
+      hasSongs: hasSongs,
+      library: _noop,
+      keep: keep,
+      save: _noop,
+      radio: kind == MenuKind.onlinePage ? (subtitle: 'r', run: _noop) : null,
+      goTo: [artist],
+      copy: copy,
+      openLink: kind == MenuKind.onlinePage ? _noop : null,
+    );
+
+    test('a plugin page keeps play, library, radio and Go to outside', () {
+      final spec = page(MenuKind.onlinePage);
+      expect(rowIds(spec.groups), [
+        MenuItemId.play,
+        MenuItemId.shuffle,
+        MenuItemId.library,
+        MenuItemId.radio,
+        MenuItemId.goTo,
+      ]);
+      expect(rowIds(spec.advanced), [
+        MenuItemId.playlistSaveAs,
+        MenuItemId.copy,
+        MenuItemId.openOnSource,
+      ]);
+    });
+
+    test('a cloud page with two Keep rows shows both outside', () {
+      final spec = page(MenuKind.cloudPage, keep: keeps);
+      expect(rowIds(spec.groups), [
+        MenuItemId.play,
+        MenuItemId.shuffle,
+        MenuItemId.library,
+        MenuItemId.keepOffline,
+        MenuItemId.keepOffline,
+      ]);
+      expect(rowIds(spec.advanced), [
+        MenuItemId.playlistSaveAs,
+        MenuItemId.goTo,
+        MenuItemId.copy,
+      ]);
+    });
+
+    test('a cloud card with two Keep rows puts them under Advanced', () {
+      final spec = onlineCollectionMenu(
+        l10n,
+        kind: MenuKind.onlineCard,
+        header: _browseHeader('After Hours'),
+        first: playRows(
+          l10n,
+          trackIds(1),
+          const PlayContext(PlayContextKind.album),
+        ),
+        library: _noop,
+        keep: keeps,
+        save: _noop,
+        goTo: [artist],
+        copy: copy,
+      );
+      expect(rowIds(spec.groups), [
+        MenuItemId.play,
+        MenuItemId.shuffle,
+        MenuItemId.library,
+        MenuItemId.playlistSaveAs,
+        MenuItemId.goTo,
+      ]);
+      expect(rowIds(spec.advanced), [
+        MenuItemId.keepOffline,
+        MenuItemId.keepOffline,
+        MenuItemId.copy,
+      ]);
+    });
+
+    test('a page with no Play button offers Shuffle only, and a page with '
+        'no song dims both', () {
+      final noPlay = page(MenuKind.onlinePage, play: false);
+      expect(hasRow(noPlay, MenuItemId.play), isFalse);
+      expect(rowOf(noPlay, MenuItemId.shuffle).enabled, isTrue);
+      final empty = page(MenuKind.onlinePage, hasSongs: false);
+      for (final id in [MenuItemId.play, MenuItemId.shuffle]) {
+        expect(rowOf(empty, id).enabled, isFalse);
+        expect(rowOf(empty, id).subtitle, l10n.libraryNothingToPlay);
+      }
     });
   });
 }

@@ -32,18 +32,20 @@ MenuItemSpec soonRow(
   danger: danger,
 );
 
-/// "Edit song info": dimmed with the reason for a song whose file is gone or
-/// that is not in the Library.
-MenuItemSpec editSongRow(
-  AppLocalizations l10n,
-  TrackInfo info, {
-  required bool inLibrary,
-}) {
-  final reason = switch (info.status) {
-    TrackAvailability.missing => l10n.libraryInfoMissingTitle,
-    _ when !inLibrary => l10n.libraryMenuEditNotInLibrary,
-    _ => null,
-  };
+MenuItemSpec songSelectRow(AppLocalizations l10n, TrackId id, bool selected) =>
+    MenuItemSpec(
+      MenuItemId.select,
+      icon: selected ? KIcons.deselect : KIcons.select,
+      title: selected ? l10n.libraryMenuDeselect : l10n.libraryMenuSelect,
+      action: MenuAction.select(id, on: !selected),
+    );
+
+/// "Edit song info": dimmed with the reason for a song whose file is gone.
+/// Callers leave the row out for a song that is not in the Library.
+MenuItemSpec editSongRow(AppLocalizations l10n, TrackInfo info) {
+  final reason = info.status == TrackAvailability.missing
+      ? l10n.libraryInfoMissingTitle
+      : null;
   return MenuItemSpec(
     MenuItemId.edit,
     icon: KIcons.edit,
@@ -114,10 +116,12 @@ MenuItemSpec addToPlaylistRow(
   List<TrackId> ids,
   String sourceLabel, {
   String? excludePlaylistUid,
+  String? disabledReason,
 }) => MenuItemSpec(
   MenuItemId.playlist,
   icon: KIcons.playlistAdd,
   title: l10n.libraryMenuAddToPlaylist,
+  subtitle: disabledReason,
   action: MenuAction.addToPlaylist(
     AddToPlaylistRequest(
       tracks: ids,
@@ -150,94 +154,76 @@ MenuItemSpec? askAiRow(
   );
 }
 
-/// Adds the "Advanced" row (a group of its own) to [groups] when the sub-page
-/// has anything in it, followed by optional Group 5 [tail] rows ("Bỏ khỏi chỗ
-/// này", always last on root).
-List<List<MenuItemSpec>> withAdvanced(
-  List<List<MenuItemSpec>> groups,
-  List<List<MenuItemSpec>> advanced,
-  String title, {
-  List<MenuItemSpec> tail = const [],
-}) => [
-  for (final g in groups)
-    if (g.isNotEmpty) g,
-  if (advanced.any((g) => g.isNotEmpty))
-    [
-      MenuItemSpec(
-        MenuItemId.advanced,
-        icon: KIcons.advanced,
-        title: title,
-        page: advancedPageKey,
-      ),
-    ],
-  if (tail.isNotEmpty) tail,
-];
-
-/// Builds a 4-slot sticky collection action bar when [ids] is non-empty, or
-/// null when the collection has no playable tracks.
-MenuActionBarSpec? collectionActionBar({
+/// Keep every slot when empty. A disabled tile overrides the playlist
+/// action so the picker cannot open with an empty request.
+({MenuActionBarSpec bar, List<MenuItemSpec> tileRows}) collectionActionBar(
+  AppLocalizations l10n, {
   required List<TrackId> ids,
   bool favoriteOn = false,
   MenuAction? favoriteAddAction,
   String? favoriteDisabledReason,
   MenuAction? playlistAction,
 }) {
-  if (ids.isEmpty) return null;
-  return MenuActionBarSpec(
-    kind: MenuBarKind.collection,
-    queueIds: ids,
-    favoriteIds: ids,
-    favoriteOn: favoriteOn,
-    favoriteToggle: favoriteAddAction == null
-        ? null
-        : (on) => on ? MenuAction.favorite(ids, on: false) : favoriteAddAction,
-    favoriteDisabledReason: favoriteDisabledReason,
-    playlistAction: playlistAction,
+  final playlistDisabledReason = ids.isEmpty ? l10n.libraryNothingToPlay : null;
+  return (
+    bar: MenuActionBarSpec(
+      playNextDisabledReason: playlistDisabledReason,
+      enqueueDisabledReason: playlistDisabledReason,
+      kind: MenuBarKind.collection,
+      queueIds: ids,
+      favoriteIds: ids,
+      favoriteOn: favoriteOn,
+      favoriteToggle: favoriteAddAction == null
+          ? null
+          : (on) =>
+                on ? MenuAction.favorite(ids, on: false) : favoriteAddAction,
+      favoriteDisabledReason: playlistDisabledReason ?? favoriteDisabledReason,
+      playlistAction: playlistAction,
+    ),
+    tileRows: [
+      if (playlistDisabledReason != null)
+        MenuItemSpec(
+          MenuItemId.playlist,
+          icon: KIcons.playlistAdd,
+          title: l10n.libraryMenuAddToPlaylist,
+          subtitle: playlistDisabledReason,
+          enabled: false,
+        ),
+    ],
   );
 }
 
-/// "Play" and "Shuffle" of a set of tracks; none on the item's own page,
-/// where the page has the buttons.
+/// Cards and page menus both offer playback, even for empty collections.
 List<MenuItemSpec> playRows(
   AppLocalizations l10n,
   List<TrackId> ids,
   PlayContext context, {
-  required bool own,
   String? playSubtitle,
 }) => [
-  if (!own) ...[
+  for (final shuffle in [false, true])
     MenuItemSpec(
-      MenuItemId.play,
-      icon: KIcons.play,
-      title: l10n.libraryPlay,
-      subtitle: playSubtitle,
-      action: MenuAction.play(ids, shuffle: false, context: context),
+      shuffle ? MenuItemId.shuffle : MenuItemId.play,
+      icon: shuffle ? KIcons.shuffle : KIcons.play,
+      title: shuffle ? l10n.libraryShuffle : l10n.libraryPlay,
+      subtitle: ids.isEmpty
+          ? l10n.libraryNothingToPlay
+          : shuffle
+          ? null
+          : playSubtitle,
+      action: MenuAction.play(ids, shuffle: shuffle, context: context),
       enabled: ids.isNotEmpty,
     ),
-    MenuItemSpec(
-      MenuItemId.shuffle,
-      icon: KIcons.shuffle,
-      title: l10n.libraryShuffle,
-      action: MenuAction.play(ids, shuffle: true, context: context),
-      enabled: ids.isNotEmpty,
-    ),
-  ],
 ];
 
-/// The "Add all to favorites" row. [add] gets the container and returns the
-/// result (null: it already said why). The playlist and saved queue menus pass
-/// [MenuItemId.playlistFavoriteAll].
-MenuItemSpec favoriteAllRow(
+/// Without favoriteIds the presenter cannot turn this into a removal.
+MenuActionBarSpec addOnlyFavoriteBar(
   AppLocalizations l10n, {
   required bool enabled,
   required FavoriteAdd add,
-  MenuItemId id = MenuItemId.favorite,
-}) => MenuItemSpec(
-  id,
-  icon: KIcons.heart,
-  title: l10n.libraryMenuFavoriteAll,
-  enabled: enabled,
-  action: MenuAction.run((ctx) => addAllToFavoritesAndSay(ctx, add)),
+}) => MenuActionBarSpec(
+  kind: MenuBarKind.collection,
+  favoriteDisabledReason: enabled ? null : l10n.libraryNothingToPlay,
+  favoriteAction: MenuAction.run((ctx) => addAllToFavoritesAndSay(ctx, add)),
 );
 
 /// The "Advanced" removal rows for local-only, mixed, or online-only tracks:
@@ -271,7 +257,7 @@ List<MenuItemSpec> removeRows(
   if (kinds != null && local == 0 && remote > 0 && ids.isNotEmpty) {
     return [
       MenuItemSpec(
-        MenuItemId.library,
+        MenuItemId.libraryRemove,
         icon: KIcons.removeFromLibrary,
         title: l10n.libraryMenuRemoveFromLibrary,
         subtitle: onlineSongsSubtitle(l10n, remote),

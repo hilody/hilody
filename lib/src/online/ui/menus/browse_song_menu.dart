@@ -5,7 +5,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/menus/copy_menu.dart';
 import '../../../library/ui/menus/go_to_menu.dart';
-import '../../../library/ui/menus/menu_items.dart';
+import '../../../library/ui/menus/menu_layout.dart';
 import '../../../library/ui/menus/menu_model.dart';
 
 /// Where a browsed song stands with the library.
@@ -42,16 +42,9 @@ class BrowseSongActions {
   final VoidCallback enqueue;
 }
 
-/// The menu of a browsed song, plugin (O) or cloud (C), in the fixed group
-/// order:
-///
-/// - Group 2 (Save): "Add to library" when [library] is outside or unknown
-///   (dimmed when unknown), then [keep].
-/// - Group 3b (Go to + Copy): [goTo] and [copy].
-/// - Group 4 (Advanced ›): A1 [source], A4 "Remove from library" when
-///   [library] is inside.
-/// - Sticky 5-slot action bar: Next · Queue · Favorite (in-place toggle;
-///   unfavoriting closes menu to confirm) · Playlist · Select (disabled).
+/// The menu of a browsed song, plugin or cloud. It never has more than five
+/// rows: library, [keep], [source], go to and copy. The footer is Next, Queue
+/// and Playlist, and the heart sits in the header.
 MenuSpec buildBrowseSongMenu({
   required AppLocalizations l10n,
   required MenuHeader header,
@@ -71,19 +64,6 @@ MenuSpec buildBrowseSongMenu({
     if (copyResult.page != null) copyPageKey: copyResult.page!,
   };
 
-  final advanced = <List<MenuItemSpec>>[
-    if (source.isNotEmpty) source,
-    if (library == BrowseLibraryState.inside)
-      [
-        MenuItemSpec(
-          MenuItemId.library,
-          icon: KIcons.removeFromLibrary,
-          title: l10n.libraryMenuRemoveFromLibrary,
-          action: MenuAction.run(actions.removeFromLibrary),
-        ),
-      ],
-  ];
-
   final unknown = library == BrowseLibraryState.unknown;
   final saveGroup = <MenuItemSpec>[
     if (unknown || library == BrowseLibraryState.outside)
@@ -95,6 +75,15 @@ MenuSpec buildBrowseSongMenu({
         action: unknown ? null : MenuAction.run(actions.addToLibrary),
       ),
     ...keep,
+  ];
+  final removeGroup = <MenuItemSpec>[
+    if (library == BrowseLibraryState.inside)
+      MenuItemSpec(
+        MenuItemId.libraryRemove,
+        icon: KIcons.removeFromLibrary,
+        title: l10n.libraryMenuRemoveFromLibrary,
+        action: MenuAction.run(actions.removeFromLibrary),
+      ),
   ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
@@ -112,21 +101,16 @@ MenuSpec buildBrowseSongMenu({
         : (currentOn) =>
               MenuAction.run((ctx) => actions.setFavorite(ctx, on: !currentOn)),
     playlistAction: MenuAction.runOver(actions.addToPlaylist),
-    selectDisabledReason: l10n.libraryMenuBarNoSelect,
   );
 
-  return MenuSpec(
+  final spec = MenuSpec(
     header: header,
-    groups: withAdvanced(
-      [saveGroup, goCopyGroup],
-      advanced,
-      l10n.libraryMenuAdvanced,
-    ),
-    advanced: advanced,
+    groups: [saveGroup, source, goCopyGroup, removeGroup],
     pages: pages,
     actionBar: bar,
     favoriteClosesWhenOn: true,
     // Unfavoriting a song that was only saved by its ♥ drops it: close.
     favoriteClosesWhenOff: library == BrowseLibraryState.outside,
   );
+  return placeMenu(spec, MenuKind.short);
 }

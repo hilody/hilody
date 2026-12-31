@@ -521,14 +521,17 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   and `NowPlayingChrome` (`whilePinned`/`pinFloating`/`holdPointer`) keep chrome
   visible during drags, menus, and modals.
 - **Shared song menu (`now_playing_song_menu.dart`):** `openNowPlayingSongMenu`
-  wraps `openSongMenu` with live `MenuItemId.sleepTimer` before lyrics and live
-  `MenuItemId.translate` (enabled via `translateMenuAvailableProvider`; `T` on
-  desktop) + Pro-badged `MenuItemId.visualEffects` after lyrics; on the phone
-  also "Hide lyrics" / "Show lyrics" (no Hide with nothing playing) and
-  "Lyrics in Now Playing…", which opens `NowPlayingSettingsPage` at its lyrics row over Now Playing; go-to rows
-  close Now Playing via `beforeNavigate`. It always opens: without the song's
-  data within a second it holds only the rows that need none, and a player
-  collapsed during the wait gets no menu.
+  opens `openSongMenu` with a favorite button in the header and three tiles
+  in order, Playlist, Sleep and Lyrics. Sleep shows the live countdown or
+  track count when available. Lyrics opens for the song playing at tap time.
+  Each tile opens a modal over the menu. Translate has a live subtitle and
+  uses `translateMenuAvailableProvider` for availability (`T` on desktop).
+  Phones also offer Hide or Show lyrics on the main page. “Lyrics in Now
+  Playing…” moves to Advanced when there are more than five rows and opens
+  `NowPlayingSettingsPage` at its lyrics row. Go to destinations close
+  Now Playing via `beforeNavigate`. If song data is unavailable after one
+  second, a short menu shows only rows that need no song data, including
+  Sleep timer. Collapsing the player during the wait cancels the menu.
 - **Shared Queue UI (`lib/src/playback/ui/queue/`, `lib/src/screens/now_playing/ui/queue_*.dart`):**
   `QueuePanel(host: QueueHost.sheet | QueueHost.panel)` receives
   `QueueRowMenu`, `QueueRowFavorite`, and `QueueRowSelection` hooks so

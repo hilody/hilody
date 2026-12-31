@@ -508,7 +508,12 @@ void main() {
         await openLyricsHost(tester);
         await tester.tap(find.byIcon(KIcons.moreVert));
         await menuLoads(tester);
-        await tester.tap(find.text('Lyrics source'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(KMenuActionBar),
+            matching: find.text('Lyrics'),
+          ),
+        );
         await tester.pumpAndSettle();
         // Lyrics source opens stacked over the song menu: header stays pinned
         // across the lyrics modal, stays pinned after the first Esc returns to
@@ -519,12 +524,24 @@ void main() {
         await _key(tester, LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(find.byType(LyricsForTrackBody), findsNothing);
-        expect(find.text('Lyrics source'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(KMenuActionBar),
+            matching: find.text('Lyrics'),
+          ),
+          findsOneWidget,
+        );
         await tester.pump(const Duration(seconds: 6));
         expect(fade(tester).opacity, 1);
         await _key(tester, LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
-        expect(find.text('Lyrics source'), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(KMenuActionBar),
+            matching: find.text('Lyrics'),
+          ),
+          findsNothing,
+        );
         await hideAfter(tester);
         expect(fade(tester).opacity, 0);
       });

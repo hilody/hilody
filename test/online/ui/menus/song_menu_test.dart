@@ -40,6 +40,7 @@ import '../../state/browse/browse_fixtures.dart' show browseKey;
 import '../../state/detail/detail_support.dart' show artistKey;
 import '../../tracks/tracks_test_support.dart';
 import '../online_ui_support.dart' show audius, sourceId;
+import '../../../support/icon_button_finders.dart';
 import 'menu_support.dart';
 
 const _cardId = 'blinding-lights';
@@ -67,6 +68,14 @@ Widget _row(OnlineCard card, [OnlineListKey? key]) =>
     OnlineCardRow(card: card, listKey: key ?? _list, onPlay: () {});
 
 AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
+
+/// The heart in the menu's header: empty, filled, and dimmed for an unread
+/// state.
+Finder get _heart => bySheetIconButton(_en.libraryFavoriteAdd);
+Finder get _hearted => bySheetIconButton(_en.libraryFavoriteRemove);
+Finder get _unreadHeart => bySheetIconButton(
+  '${_en.libraryFavoriteAdd}, ${_en.libraryMenuBarStatusUnknown}',
+);
 
 /// Opens the menu of the row with its ⋮.
 Future<void> _openMore(WidgetTester tester) async {
@@ -111,8 +120,6 @@ void main() {
       extra: [onlineRadioProvider.overrideWithValue(radio)],
     );
     await _openMore(tester);
-    await tester.tap(find.text(_en.libraryMenuAdvanced));
-    await settleMenu(tester);
     expect(find.text(_en.onlineStartRadio), findsOneWidget);
     expect(find.text(_en.onlineStartRadioHint('Audius')), findsOneWidget);
     await tester.tap(find.text(_en.onlineStartRadio));
@@ -130,8 +137,6 @@ void main() {
     );
     await rig.pump(tester, _row(_song()));
     await _openMore(tester);
-    await tester.tap(find.text(_en.libraryMenuAdvanced));
-    await settleMenu(tester);
     expect(find.text(_en.onlineStartRadio), findsNothing);
   });
 
@@ -144,8 +149,6 @@ void main() {
       extra: [onlineRadioProvider.overrideWithValue(radio)],
     );
     await _openMore(tester);
-    await tester.tap(find.text(_en.libraryMenuAdvanced));
-    await settleMenu(tester);
     await tester.tap(find.text(_en.onlineStartRadio));
     await settleMenu(tester);
     expect(find.text(_en.libraryPlayFailed), findsOneWidget);
@@ -158,8 +161,6 @@ void main() {
     await rig.pump(tester, _row(_song(duration: null)));
     await _openMore(tester);
     expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
-    await tester.tap(find.text(_en.libraryMenuAdvanced));
-    await settleMenu(tester);
     expect(find.text(_en.onlineStartRadio), findsNothing);
     expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
   });
@@ -173,24 +174,38 @@ void main() {
 
     expect(find.text('Blinding Lights'), findsWidgets);
     expect(find.text('3:20 · Audius'), findsOneWidget);
-    expect(find.text(_en.libraryMenuBarFavorite), findsOneWidget);
+    expect(_heart, findsOneWidget);
     expect(find.text(_en.libraryMenuBarPlaylist), findsOneWidget);
-    expect(find.text(_en.libraryMenuBarSelect), findsOneWidget);
     expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
     expect(find.byIcon(KIcons.addToLibrary), findsOneWidget);
     expect(find.text(_en.libraryMenuGoArtist), findsOneWidget);
     expect(find.text(_en.libraryMenuCopy), findsOneWidget);
-    expect(find.text(_en.libraryMenuAdvanced), findsOneWidget);
+    expect(find.text(_en.libraryMenuAdvanced), findsNothing);
     expect(find.text(_en.libraryMenuBarNext), findsOneWidget);
     expect(find.text(_en.libraryMenuBarQueueEnd), findsOneWidget);
-    // Open on source lives inside Advanced.
-    await tester.tap(find.text(_en.libraryMenuAdvanced));
-    await settleMenu(tester);
     expect(find.text(_en.libraryInfoOpenOn('Audius')), findsOneWidget);
     // Not drawn for online songs.
     expect(find.textContaining('Ask AI'), findsNothing);
     expect(find.textContaining('Download'), findsNothing);
     expect(find.textContaining('radio'), findsNothing);
+  });
+
+  testWidgets('a song with a radio and a link shows five rows, no Advanced '
+      'and no Select', (tester) async {
+    final rig = MenuRig(capabilities: _withRelated)..setInLibrary({_cardId});
+    await rig.pump(tester, _row(_song()));
+    await _openMore(tester);
+    for (final row in [
+      _en.onlineStartRadio,
+      _en.libraryMenuGoArtist,
+      _en.libraryMenuCopy,
+      _en.libraryInfoOpenOn('Audius'),
+      _en.libraryMenuRemoveFromLibrary,
+    ]) {
+      expect(find.text(row), findsOneWidget, reason: row);
+    }
+    expect(find.text(_en.libraryMenuAdvanced), findsNothing);
+    expect(find.text(_en.libraryMenuSelect), findsNothing);
   });
 
   testWidgets('a song with no duration names only the source', (tester) async {
@@ -205,7 +220,7 @@ void main() {
     await rig.pump(tester, _row(_song()));
     await tester.pump();
     await _openMore(tester);
-    expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
+    expect(_hearted, findsOneWidget);
   });
 
   testWidgets('the header of a song without artist says so, not the subtitle', (
@@ -334,7 +349,7 @@ void main() {
       final rig = MenuRig();
       await rig.pump(tester, _row(_song()));
       await _openMore(tester);
-      await tester.tap(find.text(_en.libraryMenuBarFavorite));
+      await tester.tap(_heart);
       await settleMenu(tester);
       expect(rig.writer.written, [
         [_cardId],
@@ -353,17 +368,17 @@ void main() {
       final rig = MenuRig()..setInLibrary({_cardId});
       await rig.pump(tester, _row(_song()));
       await _openMore(tester);
-      await tester.tap(find.text(_en.libraryMenuBarFavorite));
+      await tester.tap(_heart);
       await settleMenu(tester);
-      expect(find.text(_en.onlineFavoriteAdded), findsOneWidget);
+      expect(find.text(_en.onlineFavoriteAdded).hitTestable(), findsOneWidget);
       // Still open after toggling ♥ on an already-in-library song.
       expect(find.text(_en.libraryMenuBarNext), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 6));
       rig.setFavorites({_cardId});
       await tester.pump();
-      expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
-      await tester.tap(find.text(_en.libraryMenuBarFavorited));
+      expect(_hearted, findsOneWidget);
+      await tester.tap(_hearted);
       await settleMenu(tester);
       // Menu must close before showing the unfavorite confirmation dialog.
       expect(find.byType(BottomSheet), findsNothing);
@@ -382,7 +397,7 @@ void main() {
     rig.writer.failure = const OnlineWriteRefused('plugin gone');
     await rig.pump(tester, _row(_song()));
     await _openMore(tester);
-    await tester.tap(find.text(_en.libraryMenuBarFavorite));
+    await tester.tap(_heart);
     await settleMenu(tester);
     expect(find.text(_en.libraryFavoriteFailed), findsOneWidget);
     expect(find.text(_en.onlineFavoriteAdded), findsNothing);
@@ -431,14 +446,12 @@ void main() {
     });
 
     testWidgets(
-      'in-library song shows remove row in Advanced, confirms, removes, and supports Undo',
+      'in-library song shows the remove row, confirms, removes, and supports Undo',
       (tester) async {
         final rig = MenuRig()..setInLibrary({_cardId});
         await rig.pump(tester, _row(_song()));
         await _openMore(tester);
         expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
-        await tester.tap(find.text(_en.libraryMenuAdvanced));
-        await settleMenu(tester);
         expect(find.text(_en.libraryMenuRemoveFromLibrary), findsOneWidget);
         expect(find.byIcon(KIcons.removeFromLibrary), findsOneWidget);
 
@@ -451,8 +464,6 @@ void main() {
         expect(rig.membership.removed, isEmpty);
 
         await _openMore(tester);
-        await tester.tap(find.text(_en.libraryMenuAdvanced));
-        await settleMenu(tester);
         await tester.tap(find.text(_en.libraryMenuRemoveFromLibrary));
         await settleMenu(tester);
         await tester.tap(find.text(_en.libraryMenuRemoveFromLibrary));
@@ -476,10 +487,6 @@ void main() {
       final rig = MenuRig()..setInLibrary({_cardId});
       await rig.pump(tester, _row(_song()), textScale: 2.0);
       await _openMore(tester);
-      await tester.ensureVisible(find.text(_en.libraryMenuAdvanced));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(_en.libraryMenuAdvanced));
-      await settleMenu(tester);
       await tester.ensureVisible(find.text(_en.libraryMenuRemoveFromLibrary));
       await tester.pumpAndSettle();
       await tester.tap(find.text(_en.libraryMenuRemoveFromLibrary));
@@ -502,8 +509,6 @@ void main() {
         ..writer.failure = const OnlineWriteRefused('plugin gone');
       await rig.pump(tester, _row(_song()));
       await _openMore(tester);
-      await tester.tap(find.text(_en.libraryMenuAdvanced));
-      await settleMenu(tester);
       await tester.tap(find.text(_en.libraryMenuRemoveFromLibrary));
       await settleMenu(tester);
       expect(find.text(_en.libraryRemoveFailed), findsOneWidget);
@@ -601,8 +606,6 @@ void main() {
         plugins.add([audius()]);
         await settleMenu(tester);
         expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
-        await tester.tap(find.text(_en.libraryMenuAdvanced));
-        await settleMenu(tester);
         expect(find.text(_en.libraryMenuRemoveFromLibrary), findsOneWidget);
       },
     );
@@ -696,8 +699,6 @@ void main() {
 
         await openMenu();
         expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
-        await tester.tap(find.text(_en.libraryMenuAdvanced));
-        await settleIo(tester, andSettle: true);
         expect(find.text(_en.libraryMenuRemoveFromLibrary), findsOneWidget);
 
         // Remove from library -> confirm -> reopen -> shows "Add to library".
@@ -711,13 +712,11 @@ void main() {
         expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
 
         // Add to Favorites -> K4 trigger adds to library -> reopen shows both.
-        await tester.tap(find.text(_en.libraryMenuBarFavorite));
+        await tester.tap(_heart);
         await settleIo(tester, andSettle: true);
 
         await openMenu();
-        expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
-        await tester.tap(find.text(_en.libraryMenuAdvanced));
-        await settleIo(tester, andSettle: true);
+        expect(_hearted, findsOneWidget);
         expect(find.text(_en.libraryMenuRemoveFromLibrary), findsOneWidget);
       },
     );
@@ -736,8 +735,8 @@ void main() {
         await tester.pump(menuLoadLimit);
         await settleMenu(tester);
 
-        expect(find.text(_en.libraryMenuBarFavorite), findsOneWidget);
-        await tester.tap(find.text(_en.libraryMenuBarFavorite));
+        expect(_unreadHeart, findsOneWidget);
+        await tester.tap(_unreadHeart);
         await settleMenu(tester);
         expect(rig.writer.written, isEmpty);
         expect(rig.favorites.calls, isEmpty);
@@ -754,8 +753,8 @@ void main() {
         );
         await rig.pump(tester, _row(_song()));
         await _openMore(tester);
-        expect(find.text(_en.libraryMenuBarFavorite), findsOneWidget);
-        await tester.tap(find.text(_en.libraryMenuBarFavorite));
+        expect(_unreadHeart, findsOneWidget);
+        await tester.tap(_unreadHeart);
         await settleMenu(tester);
         expect(rig.writer.written, isEmpty);
         expect(rig.favorites.calls, isEmpty);
@@ -774,7 +773,7 @@ void main() {
         await tester.pump();
         controller.add({_cardId});
         await settleMenu(tester);
-        expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
+        expect(_hearted, findsOneWidget);
       },
     );
 
@@ -792,7 +791,7 @@ void main() {
 
       rig.copyableGate!.complete(true);
       await settleMenu(tester);
-      expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
+      expect(_hearted, findsOneWidget);
     });
   });
 
@@ -844,8 +843,6 @@ void main() {
     final rig = MenuRig();
     await rig.pump(tester, _row(_song()));
     await _openMore(tester);
-    await tester.tap(find.text(_en.libraryMenuAdvanced));
-    await settleMenu(tester);
     await tester.tap(find.text(_en.libraryInfoOpenOn('Audius')));
     await settleMenu(tester);
     expect(rig.opener.opened, [
@@ -859,8 +856,6 @@ void main() {
     rig.opener.answer = Completer<bool>()..complete(false);
     await rig.pump(tester, _row(_song()));
     await _openMore(tester);
-    await tester.tap(find.text(_en.libraryMenuAdvanced));
-    await settleMenu(tester);
     await tester.tap(find.text(_en.libraryInfoOpenOn('Audius')));
     await settleMenu(tester);
     expect(find.text(_en.libraryInfoOpenLinkFailed), findsOneWidget);
@@ -956,10 +951,12 @@ void main() {
       final liveFav =
           tester
                   .widget<ValueListenableBuilder<bool>>(
-                    find.descendant(
-                      of: find.byType(KMenuActionBar),
-                      matching: find.byType(ValueListenableBuilder<bool>),
-                    ),
+                    find
+                        .ancestor(
+                          of: _heart,
+                          matching: find.byType(ValueListenableBuilder<bool>),
+                        )
+                        .first,
                   )
                   .valueListenable
               as ValueNotifier<bool>;

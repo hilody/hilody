@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart'
-    show Icon, IconButton, IconTheme, Tooltip;
+    show BottomSheet, Icon, IconButton, IconTheme, Tooltip;
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -7,10 +7,20 @@ import 'package:hilody_ui/hilody_ui.dart';
 /// Finds a [KIconButton] by its tooltip text. `find.byTooltip` cannot: the
 /// button keeps its tooltip out of semantics, which is where that finder
 /// looks.
-Finder byIconButton(String tooltip) => find.byWidgetPredicate(
-  (widget) => widget is KIconButton && widget.tooltip == tooltip,
-  description: 'KIconButton "$tooltip"',
-);
+Finder byIconButton(String tooltip, {bool skipOffstage = true}) =>
+    find.byWidgetPredicate(
+      (widget) => widget is KIconButton && widget.tooltip == tooltip,
+      description: 'KIconButton "$tooltip"',
+      skipOffstage: skipOffstage,
+    );
+
+/// Excludes buttons with the same tooltip in the song list below the sheet.
+Finder bySheetIconButton(String tooltip, {bool skipOffstage = true}) =>
+    find.descendant(
+      of: find.byType(BottomSheet, skipOffstage: skipOffstage),
+      matching: byIconButton(tooltip, skipOffstage: skipOffstage),
+      skipOffstage: skipOffstage,
+    );
 
 /// Finds a slot of [KMenuActionBar] by its full tooltip text. `find.byTooltip`
 /// cannot match it because [KMenuActionBar] keeps its [Tooltip] out of

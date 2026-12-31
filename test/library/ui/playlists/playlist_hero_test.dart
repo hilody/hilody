@@ -13,6 +13,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_playback_commands.dart';
+import '../../../support/icon_button_finders.dart';
 import 'support/playlist_page_support.dart';
 import 'support/playlist_ui_harness.dart'
     show PlaylistUiHarness, canTap, pumpLiveUntil;
@@ -214,6 +215,24 @@ void main() {
       expect(call.context.kind, PlayContextKind.playlist);
       expect(call.context.ref, uid);
       expect(call.context.label, 'Mix');
+
+      await settlePlaylistPage(t);
+      final l10n = pageL10n(t);
+      await t.tap(byIconButton(l10n.libraryMenuMore).first);
+      await pumpLiveUntil(
+        t,
+        () => find.text(l10n.playlistMenuEdit).evaluate().isNotEmpty,
+        what: 'playlist menu',
+      );
+      await settlePlaylistPage(t);
+      final play = find.text(l10n.libraryPlay);
+      expect(play, findsNWidgets(2));
+      await t.tap(play.last);
+      await eventuallyCalls(t, playback, 2);
+      final fromMenu = playback.calls.last as PlayTracksCall;
+      expect(fromMenu.tracks, call.tracks);
+      expect(fromMenu.context, call.context);
+      expect(fromMenu.shuffle, call.shuffle);
     });
 
     pageTest('shuffle plays shuffled', (t) async {

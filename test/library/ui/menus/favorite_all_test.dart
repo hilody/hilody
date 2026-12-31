@@ -10,10 +10,11 @@ import 'package:hilody/src/library/ui/menus/favorite_all.dart';
 import 'package:hilody/src/library/ui/menus/group_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
+import 'package:hilody/src/library/ui/menus/menu_presenter.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
-
-import 'package:material_ui/material_ui.dart' show SnackBar;
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart' show Locale, SnackBar;
 
 import '../playlists/support/playlist_ui_harness.dart';
 import 'menu_fixtures.dart';
@@ -79,6 +80,117 @@ Future<void> _run(PlaylistUiHarness h, WidgetTester t, MenuSpec spec) {
 }
 
 void main() {
+  for (final (locale, added) in [
+    ('en', 'Added 14 to Favorites'),
+    ('vi', 'Đã thêm 14 bài vào Yêu thích'),
+  ]) {
+    for (final width in [393.0, 1280.0]) {
+      uiTest(
+        'genre heart adds fourteen in place and closes before undo at $width in $locale',
+        (t) async {
+          final h = await PlaylistUiHarness.pump(
+            t,
+            width: width,
+            locale: Locale(locale),
+          );
+          final ids = (await t.runAsync(() => h.fixture.tracks(14)))!;
+          final words = h.l10n(t);
+          unawaited(
+            presentMenu(
+              h.hostContext(t),
+              (_, _) async => _group(GroupMenuKind.genre, ids),
+            ),
+          );
+          await pumpLiveUntil(
+            t,
+            () => find.byType(KMenuActionBar).evaluate().isNotEmpty,
+          );
+          await t.pumpAndSettle();
+          expect(
+            t.widget<KMenuActionBar>(find.byType(KMenuActionBar)).actions,
+            hasLength(3),
+          );
+          expect(find.text(words.libraryMenuAdvanced), findsNothing);
+          await t.tap(find.bySemanticsLabel(words.libraryMenuFavoriteAll));
+          await _toast(t, added);
+          await t.pumpAndSettle();
+          expect(find.text(added).hitTestable(), findsOneWidget);
+          final heart = find.bySemanticsLabel(
+            words.libraryMenuBarUnfavoriteAll,
+          );
+          await pumpLiveUntil(
+            t,
+            () => heart.evaluate().isNotEmpty,
+            what: 'filled heart',
+          );
+          expect(toggled(t, heart), isTrue);
+          await t.tap(heart);
+          await _toast(t, words.libraryUnfavoritedMany(14));
+          await t.pumpAndSettle();
+          expect(find.byType(KMenuActionBar), findsNothing);
+          await t.tap(find.text(words.libraryMenuUndo).hitTestable());
+          await t.pumpAndSettle();
+          expect(
+            await t.runAsync(
+              () => h.fixture.liveTracks(PlaylistUids.favorites),
+            ),
+            hasLength(14),
+          );
+        },
+      );
+    }
+  }
+  for (final close in [true, false]) {
+    uiTest('failed heart write reaches the visible host, closed=$close', (
+      t,
+    ) async {
+      final h = await PlaylistUiHarness.pump(t);
+      final words = h.l10n(t);
+      final pending = Completer<void>();
+      final spec = _group(GroupMenuKind.genre, [const TrackId(1)]).copyWith(
+        actionBar: MenuActionBarSpec(
+          kind: MenuBarKind.collection,
+          favoriteIds: const [TrackId(1)],
+          favoriteToggle: (_) => MenuAction.run(
+            (c) => addAllToFavoritesAndSay(c, (_, _) async {
+              await pending.future;
+              throw StateError('write');
+            }),
+          ),
+        ),
+      );
+      unawaited(presentMenu(h.hostContext(t), (_, _) async => spec));
+      await pumpLiveUntil(
+        t,
+        () => find.byType(KMenuActionBar).evaluate().isNotEmpty,
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.bySemanticsLabel(words.libraryMenuFavoriteAll));
+      await t.pump();
+      if (close) {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      }
+      pending.complete();
+      await t.pumpAndSettle();
+      expect(
+        find.text(words.libraryFavoriteFailed).hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(KSheetToastHost),
+          matching: find.byType(SnackBar),
+        ),
+        close ? findsNothing : findsOneWidget,
+      );
+      if (!close) {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      }
+    });
+  }
+
   for (final entry in _builders.entries) {
     uiTest('${entry.key} menu: says how many were added and already there', (
       t,

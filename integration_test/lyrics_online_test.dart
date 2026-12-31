@@ -163,15 +163,24 @@ void main() {
     // ============ mobile shell: the modal is a sheet, the picker a sheet ====
     await tester.tap(find.byType(MiniPlayer));
     await waitOpen(find.byType(MobileNowPlaying), 'mobile Now Playing');
+    final lyricsTile = find.descendant(
+      of: find.byType(KMenuActionBar),
+      matching: find.text(l10n().libraryMenuBarLyrics),
+    );
     Future<void> openModalFromMore() async {
       await tester.tap(_iconButton(l10n().playbackMore));
-      await waitOpen(find.text(l10n().playbackLyricsSource), 'the song menu');
-      // The menu is taller than the 900 px window (the app's own Ask AI
-      // entry adds rows): scroll the row into view before tapping it.
-      await tester.ensureVisible(find.text(l10n().playbackLyricsSource));
-      await tester.pump();
-      await tester.tap(find.text(l10n().playbackLyricsSource));
+      await waitOpen(lyricsTile.hitTestable(), 'the song menu');
+      await tester.tap(lyricsTile);
       await waitOpen(modal, 'Lời cho bài này');
+    }
+
+    Future<void> closeMenu() async {
+      await waitOpen(
+        lyricsTile.hitTestable(),
+        'the song menu under the lyrics',
+      );
+      await tester.binding.handlePopRoute();
+      await waitGone(lyricsTile, 'the song menu to close');
     }
 
     // "Không đúng bài": refuses r1, the lookup goes on to the next one.
@@ -180,6 +189,7 @@ void main() {
     await tester.tap(find.text(l10n().lyricsChoiceReject));
     await waitGone(modal, 'the modal to close after refusing');
     await waitShown('r2', OnlineHow.auto);
+    await closeMenu();
 
     // Picker: "Tìm lời trực tuyến…" switches the modal to it.
     await openModalFromMore();
@@ -221,6 +231,7 @@ void main() {
     await tester.tap(use);
     await waitGone(find.text(l10n().lyricsPickerTitle), 'the picker to close');
     await waitShown('r3', OnlineHow.kept);
+    await waitGone(lyricsTile, 'choosing lyrics closes the menu too');
     expect(find.byType(MobileNowPlaying), findsOneWidget);
 
     // ============ desktop shell: widen the window ===========================

@@ -354,12 +354,12 @@ void main() {
       final g = await mouse(tester, more);
       await click(tester, g, more);
       await tester.pumpAndSettle();
-      expect(find.text('Sleep timer'), findsOneWidget);
-      await g.moveTo(tester.getCenter(find.text('Sleep timer')));
+      expect(find.text('Sleep'), findsOneWidget);
+      await g.moveTo(tester.getCenter(find.text('Sleep')));
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.text('Sleep timer'), findsNothing);
+      expect(find.text('Sleep'), findsNothing);
       await tester.pump(const Duration(milliseconds: 500));
       expect(_headerOpacity(tester), 1);
       await _hide(tester);
@@ -372,7 +372,7 @@ void main() {
       final g = await mouse(tester, more);
       await click(tester, g, more);
       await tester.pumpAndSettle();
-      await click(tester, g, tester.getCenter(find.text('Sleep timer')));
+      await click(tester, g, tester.getCenter(find.text('Sleep')));
       await tester.pumpAndSettle();
       expect(find.text('Sleep timer'), findsWidgets);
       await g.moveTo(const Offset(640, 400));

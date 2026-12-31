@@ -14,6 +14,7 @@ import 'favorite_all.dart';
 import 'go_to_menu.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
+import 'menu_layout.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
 
@@ -45,10 +46,7 @@ class GroupMenuData {
   final int durationMs;
 }
 
-/// Menu of a genre or a language in the fixed group order.
-///
-/// Coming-soon rows (split genres / language detection) sit inside Advanced so
-/// root stays free of coming-soon rows.
+/// Menu of a genre or language.
 MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
   final l10n = env.l10n;
   final genre = data.kind == GroupMenuKind.genre;
@@ -111,33 +109,14 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
     formatTotalDuration(l10n, data.durationMs),
   ].join(' • ');
 
-  // Coming-soon settings / split rows live in Advanced (never on root).
-  final advanced = <List<MenuItemSpec>>[
-    [
-      if (genre)
-        soonRow(
-          MenuItemId.split,
-          KIcons.genres,
-          l10n.libraryMenuSplitGenres,
-          subtitle: l10n.libraryMenuSplitGenresNote,
-        )
-      else
-        soonRow(
-          MenuItemId.languageSettings,
-          KIcons.settings,
-          l10n.libraryMenuLanguageDetection,
-          subtitle: l10n.libraryMenuLanguageDetectionNote,
-        ),
-    ],
-  ];
-
   final playlistAction = MenuAction.addToPlaylist(
     AddToPlaylistRequest(
       tracks: data.ids,
       sourceLabel: l10n.playlistPickerFrom(data.name),
     ),
   );
-  final bar = collectionActionBar(
+  final (:bar, :tileRows) = collectionActionBar(
+    l10n,
     ids: data.ids,
     favoriteAddAction: MenuAction.run(
       (ctx) => addAllToFavoritesAndSay(
@@ -147,20 +126,10 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
     ),
     playlistAction: playlistAction,
   );
-  final contextGroup = playRows(l10n, data.ids, context, own: own);
-  final saveGroup = bar != null
-      ? const <MenuItemSpec>[]
-      : [
-          favoriteAllRow(
-            l10n,
-            enabled: data.ids.isNotEmpty,
-            add: (c, _) => addTracksToFavorites(c, data.ids),
-          ),
-          addToPlaylistRow(l10n, data.ids, l10n.playlistPickerFrom(data.name)),
-        ];
+  final contextGroup = playRows(l10n, data.ids, context);
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
-  return MenuSpec(
+  final spec = MenuSpec(
     header: MenuHeader(
       image: MenuImage.tile,
       title: data.name,
@@ -171,14 +140,10 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
           ? KIcons.genres
           : (data.key == null ? KIcons.help : KIcons.languages),
     ),
-    groups: withAdvanced(
-      [contextGroup, saveGroup, goCopyGroup],
-      advanced,
-      l10n.libraryMenuAdvanced,
-    ),
-    advanced: advanced,
+    groups: [contextGroup, goCopyGroup],
     pages: pages,
-    queueIds: data.ids,
     actionBar: bar,
+    tileRows: tileRows,
   );
+  return placeMenu(spec, MenuKind.short);
 }

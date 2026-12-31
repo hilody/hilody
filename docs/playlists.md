@@ -145,3 +145,16 @@ Layer split:
 - Rows without a local file (remote, CUE) or unrepresentable paths count as
   `skipped`. Any failure discards a created `SaveTarget` via
   `DocumentPicker.discard`.
+
+## Playlist menus
+
+Cards and pages offer Play and Shuffle. Only cards offer Go to. Page menus
+use the same available songs and sort as the page buttons, ignoring the filter.
+Cards play in saved order. Edit and Ask AI stay visible when available.
+Delete stays last and asks for confirmation. Favorites keeps Save as playlist
+visible and disables the header heart. Up to five rows stay on the main page,
+including cleanup actions. Unsupported exports are hidden.
+
+Saved queues offer Play, Append and Playlist as tiles. Each reads the saved
+queue again on tap. The header heart only adds to Favorites, even when all
+songs already belong to Favorites.

@@ -157,7 +157,7 @@ void main() {
             )
             .first,
       );
-      await menuLoads(tester, until: find.text('Play this track'));
+      await menuLoads(tester, until: find.text('Play'));
       expect(sheets, findsNWidgets(2));
       expect(_dimBarriers(tester), hasLength(1));
       expect(

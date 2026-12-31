@@ -30,6 +30,7 @@ import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:logging/logging.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart';
 import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/state/remote_cover_colors_provider.dart';
 import 'package:hilody/src/online/data/cache/online_cover_colors.dart';
@@ -616,6 +617,21 @@ void main() {
       expect(playCall.tracks, hasLength(1));
       expect(playCall.shuffle, isTrue);
 
+      // The ⋮ offers what the page offers: Shuffle, and no Play.
+      await tester.tap(byIconButton('Tùy chọn khác').first);
+      await tester.pumpAndSettle();
+      Finder row(String label) => find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text(label),
+      );
+      expect(row('Phát'), findsNothing);
+      await tester.tap(row('Phát ngẫu nhiên'));
+      await tester.pumpAndSettle();
+      final again = env.commands.calls.last as PlayTracksCall;
+      expect(env.commands.calls, hasLength(2));
+      expect(again.shuffle, isTrue);
+      expect(again.tracks, playCall.tracks);
+
       // Pull-to-refresh calls artist refresh.
       await tester.fling(
         find.byType(CustomScrollView),
@@ -631,6 +647,45 @@ void main() {
       expect(find.text('Shape of You'), findsOneWidget);
     },
   );
+
+  testWidgets('Phát in the ⋮ of a cloud playlist page plays what the page '
+      'button plays', (tester) async {
+    final browse = _FakeDetailBrowse(
+      onPlaylist: (id) async => Ok(
+        CloudPlaylistDetail(
+          playlist: const CloudPlaylistCard(
+            accountUid: 'sub-1',
+            id: 'pl-1',
+            name: 'Road Trip',
+          ),
+          songs: [
+            _song('p-1', 'Shape of You', 'Ed Sheeran'),
+            _song('p-2', 'Photograph', 'Ed Sheeran'),
+          ],
+        ),
+      ),
+    );
+    final env = await _pumpDetailRoute(
+      tester,
+      initialLocation: cloudPlaylistPath('subsonic', 'sub-1', 'pl-1'),
+      browse: browse,
+    );
+
+    await tester.tap(byIconButton('Tùy chọn khác').first);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Phát'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final call = env.commands.calls.single as PlayTracksCall;
+    expect(call.shuffle, isFalse);
+    expect(call.tracks, hasLength(2));
+    expect(call.context.kind, PlayContextKind.playlist);
+    expect(call.context.label, 'Road Trip');
+  });
 
   testWidgets(
     'playlist detail plays songs via BrowseTrackWriter and refreshes on pull-to-refresh',

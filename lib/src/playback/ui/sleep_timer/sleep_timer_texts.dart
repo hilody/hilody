@@ -207,9 +207,9 @@ class SleepTimerTexts {
 
   String _entryPart(
     SleepTimerState s,
-    bool minutePrecision, [
+    bool minutePrecision,
     QueueEndShort? queue,
-  ]) => switch (s.mode) {
+  ) => switch (s.mode) {
     SleepTimerMode.minutes => l10n.sleepTimerLeftTime(
       minutePrecision
           ? durationWords(_ceilMinutes(s.remaining))
@@ -247,9 +247,12 @@ class SleepTimerTexts {
       : l10n.playbackSleepTimer;
 
   /// Label of the ⋮ item: "Hẹn giờ ngủ · còn 23:41".
-  String menuLabel(SleepTimerState s, {bool minutePrecision = false}) =>
-      s.active
-      ? l10n.sleepTimerMenuRunning(_entryPart(s, minutePrecision))
+  String menuLabel(
+    SleepTimerState s, {
+    bool minutePrecision = false,
+    QueueEndShort? queue,
+  }) => s.active
+      ? l10n.sleepTimerMenuRunning(_entryPart(s, minutePrecision, queue))
       : l10n.playbackSleepTimer;
 }
 

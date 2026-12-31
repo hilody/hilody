@@ -52,10 +52,7 @@ Future<void> playPlaylistPage(
     final detail = container.read(playlistPageProvider(uid)).detail.value;
     if (detail == null) return;
     final sort = container.read(playlistTrackSortProvider(uid));
-    final ids = [
-      for (final e in sortPlaylistEntries(detail.entries, sort))
-        if (e.available) e.info.id,
-    ];
+    final ids = playlistPagePlayIds(detail, sort);
     if (ids.isEmpty) {
       if (root.mounted) showAppSnackBar(root, l10n.libraryNothingToPlay);
       return;

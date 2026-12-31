@@ -33,6 +33,10 @@ class MenuLevel {
         if (menuRowId(row) == rowId) return row;
       }
     }
+    for (final action in page.actions) {
+      final row = action.opens;
+      if (row != null && menuRowId(row) == rowId) return row;
+    }
     return null;
   }
 }
