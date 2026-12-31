@@ -159,7 +159,9 @@ so swaps are seamless:
     greeting keep clear. One button at most (short label, the object in the
     screen-reader name); it goes under the text when there is too little room.
     A × only on a refused send, and a sideways swipe on such a card does the
-    same (`KSwipeActions.remove`: a quarter of the width or a fling). "Send again" and the short version ask the
+    same (`KSwipeActions.remove`: a quarter of the width or a fling). A refused
+    send's card also ends when the user's words change, never when only the app
+    writes or rewrites the skill's "/name". "Send again" and the short version ask the
     composer through `composerSendRequestProvider`. The prompt chips hide while
     a card shows. A skill's card reads the same as the field's: the
     "/name" painted as a warning says which, and deleting it takes the skill off.
@@ -223,7 +225,7 @@ so swaps are seamless:
   - **Skill cards:** a refused send that the skill caused (missing variable,
     too long a value, the whole block over the model's window) leaves a notice
     carrying conversation and skill (`SkillOwner`). It goes with that skill,
-    the loaded song, a tool group switched on or an edit of the text; a late
+    the loaded song, a tool group switched on or an edit of the user's words; a late
     result for another skill or chat shows none, nor does a skill too large for
     another model than the chosen one. The size notices (the field's too) also
     go with another model or plugin. The listeners write after the frame: a
@@ -304,8 +306,8 @@ so swaps are seamless:
   and the chat surface opens (desktop right panel or mobile `/chat`), without
   `library/` importing `ai/`.
 - **Page suggestions (`page_suggestions.dart`, `chat_suggestions_sync.dart`):**
-  Supplies context-aware prompt suggestions matching the current library/detail
-  screen.
+  Supplies what the "@" list offers: the playing song, the selected songs and
+  the page the chat was opened over.
 
 ## A build without a chat engine
 
