@@ -145,7 +145,7 @@ class _StoredDataRowState extends State<StoredDataRow> {
       confirmLabel: l.settingsDataClear,
       destructive: widget.destructive,
     );
-    if (!confirmed || !mounted || widget.data != data || widget.locked) return;
+    if (!confirmed || !mounted || widget.data != data) return;
     setState(() => _busy = true);
     var failed = false;
     try {

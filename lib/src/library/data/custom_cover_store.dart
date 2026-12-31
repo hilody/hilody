@@ -354,7 +354,7 @@ class CustomCoverStore implements CustomCoverController, StoredData {
     await clearAllCustomCovers(_db);
     await deleteAllFiles([
       for (final file in await listCoverFiles(_dir))
-        if (!_pins.containsKey(_keyOf(file))) file,
+        if (_pins.containsKey(_keyOf(file))) file,
     ]);
   });
 

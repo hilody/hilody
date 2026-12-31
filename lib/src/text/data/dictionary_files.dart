@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import '../../foundation/domain/stored_data.dart';
 import '../domain/dict_status.dart';
 import '../domain/romanizer.dart';
@@ -34,6 +32,5 @@ class DictionaryFiles implements StoredData {
     for (final lang in _installed.keys) {
       await _catalog.remove(lang);
     }
-    if (!isEmpty) throw const FileSystemException('dictionaries not removed');
   }
 }

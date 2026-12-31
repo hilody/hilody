@@ -251,7 +251,7 @@ class ScanController
           }
         } else if (_misses.ready) {
           final keys = _misses.take();
-          extractingCovers.value = true;
+          extractingCovers.value = false;
           final out = await _guarded(
             () => runCoverMisses(_session, _hooks, keys),
           );

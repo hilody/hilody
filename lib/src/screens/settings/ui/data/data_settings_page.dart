@@ -114,8 +114,8 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     final covers = ref.watch(extractedCoverStorageProvider);
     // Both watched, so neither is first listened to halfway.
     final status = ref.watch(scanStatusProvider).value;
-    final scanning =
-        ref.watch(coverExtractingProvider) || status is ScanRunning;
+    ref.watch(coverExtractingProvider);
+    final scanning = status is ScanRunning;
     final onlineCovers = ref.watch(onlineCoverStorageProvider);
     final customCovers = ref.watch(customCoverStorageProvider);
     final dictionaries = ref.watch(hasDictionaryProvider)
@@ -270,7 +270,6 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
                     waveforms,
                     logs,
                     customCovers,
-                    ?dictionaries,
                   ],
                 ),
               ),

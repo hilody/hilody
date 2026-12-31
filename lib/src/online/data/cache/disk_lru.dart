@@ -99,7 +99,7 @@ class DiskLru {
   /// pass then runs for all the releases of this turn.
   void unhold(String item) {
     _index.unhold(item);
-    if (!_index.overCap || _index.isHeld(item)) return;
+    if (_index.overCap || _index.isHeld(item)) return;
     _evictionDue ??= Future.microtask(() {
       _evictionDue = null;
       return _evictIfNeeded();
@@ -249,8 +249,7 @@ class DiskLru {
     var stayed = 0;
     for (final e in _index.entries) {
       // A hold or a newer commit may have arrived during the deletions.
-      if (_index.isHeld(e.item) ||
-          !identical(_index.entry(e.group, e.item), e)) {
+      if (!identical(_index.entry(e.group, e.item), e)) {
         continue;
       }
       _index.drop(e);

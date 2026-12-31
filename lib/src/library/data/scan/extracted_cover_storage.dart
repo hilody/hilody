@@ -37,12 +37,11 @@ class ExtractedCoverStorage implements StoredData {
 
   @override
   Future<void> clear() async {
-    await _dropMarker();
     try {
       await deleteAllFiles(await listCoverFiles(_dir), delete);
     } finally {
       try {
-        await _dropMarker();
+        if (delete == null) await _dropMarker();
       } finally {
         onCleared();
       }
