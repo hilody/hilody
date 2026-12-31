@@ -25,6 +25,7 @@ import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/playback/state/stream_store_provider.dart';
 import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
@@ -111,7 +112,11 @@ void main() {
       var phase = SyncPhase.idle;
       Stream<CloudSyncStatus>? status;
       final opened = <String>[];
+      final stored = <int>{};
+      Stream<Set<int>>? storedRead;
       setUp(() {
+        stored.clear();
+        storedRead = null;
         account = null;
         copies.ready.clear();
         offline = locked = lapsed = removed = failed = false;
@@ -177,6 +182,9 @@ void main() {
             ...songInfoOverrides('Perfect'),
             appDatabaseProvider.overrideWithValue(db),
             networkOfflineProvider.overrideWith((_) => offline),
+            cachedTrackIdsProvider.overrideWith(
+              (_) => storedRead ?? Stream.value({...stored}),
+            ),
             cloudSourceBlockProvider.overrideWith(
               (_, _) => locked ? CloudSourceBlock.locked : null,
             ),
@@ -220,7 +228,8 @@ void main() {
         );
       }
 
-      Future<void> keep(WidgetTester tester) async {
+      /// The library row of the card or song, as a play would have made it.
+      Future<int> trackRow(WidgetTester tester) async {
         final track = cloud
             ? rig.writer.idOf(id).value
             : (await tester.runAsync(() async {
@@ -247,7 +256,11 @@ void main() {
                   status: TrackStatus.remote,
                 );
               }))!;
-        copies.ready[track] = const LocalCopyFile(
+        return track;
+      }
+
+      Future<void> keep(WidgetTester tester) async {
+        copies.ready[await trackRow(tester)] = const LocalCopyFile(
           fileName: 'song.mp3',
           format: 'mp3',
         );
@@ -451,6 +464,59 @@ void main() {
           });
         }
       }
+
+      Future<void> expectBlockedOffline(WidgetTester tester) async {
+        await tester.tap(find.byIcon(KIcons.moreVert));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await settleMenu(tester);
+        expect(
+          find.bySemanticsLabel(
+            '${_en.libraryMenuPlayNext}, ${reasonFor('offline')}',
+          ),
+          findsOneWidget,
+        );
+        await tester.binding.handlePopRoute();
+        await settleMenu(tester);
+        await left(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(rig.writer.written, isEmpty);
+        expect(rig.commands.calls, isEmpty);
+        expect(find.text(reasonFor('offline')), findsOneWidget);
+      }
+
+      testWidgets('offline, a song stored whole queues from menu and swipe', (
+        tester,
+      ) async {
+        offline = true;
+        await mount(tester);
+        stored.add(await trackRow(tester));
+        await menu(tester, null);
+        await tester.binding.handlePopRoute();
+        await settleMenu(tester);
+        await left(tester);
+        checkNext();
+      });
+
+      testWidgets('offline, a song not stored whole stays blocked', (
+        tester,
+      ) async {
+        offline = true;
+        await mount(tester);
+        await trackRow(tester);
+        await expectBlockedOffline(tester);
+      });
+
+      testWidgets('offline, stored songs read overdue stays blocked', (
+        tester,
+      ) async {
+        offline = true;
+        storedRead = Stream.fromFuture(Completer<Set<int>>().future);
+        await mount(tester);
+        await trackRow(tester);
+        await expectBlockedOffline(tester);
+      });
 
       for (final scenario in [
         'locked',
