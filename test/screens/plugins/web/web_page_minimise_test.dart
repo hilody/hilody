@@ -641,7 +641,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16));
     expect(tester.getRect(_slot).top, lessThan(600));
     expect(_button, findsNothing);
-    await tester.tapAt(tester.getCenter(_slot));
+    // A hit test, not a tap: a tap would fall through to the row below and
+    // leave this page.
+    final parts = {
+      for (final element
+          in find
+              .descendant(
+                of: _slot,
+                matching: find.byWidgetPredicate(
+                  (w) => w is RenderObjectWidget,
+                ),
+                matchRoot: true,
+              )
+              .evaluate())
+        element.renderObject,
+    };
+    final hit = tester.hitTestOnBinding(tester.getCenter(_slot));
+    expect(
+      hit.path.where((e) => parts.contains(e.target)),
+      isEmpty,
+      reason: 'a hiding button takes no tap',
+    );
     await _settle(tester);
     expect(_page, findsNothing, reason: 'a hiding button takes no tap');
     expect(tester.getRect(_slot).top, greaterThan(button.top));
