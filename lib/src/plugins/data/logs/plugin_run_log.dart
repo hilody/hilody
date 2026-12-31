@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:logging/logging.dart';
 
+import '../../../foundation/domain/stored_data.dart';
 import '../../domain/logs/run_log_event.dart';
 import '../store/plugin_store_rules.dart';
 import 'log_lines.dart';
@@ -28,7 +29,7 @@ const runLogMaxAge = Duration(days: 7);
 ///
 /// Events arrive already redacted. A write failure is logged once (its type
 /// only) and swallowed: a log never fails a run.
-class PluginRunLog {
+class PluginRunLog implements StoredData {
   PluginRunLog(
     this.directory, {
     this.maxBytes = runLogMaxBytes,
@@ -53,6 +54,56 @@ class PluginRunLog {
   final int maxBytes;
   final Duration maxAge;
   final DateTime Function() _clock;
+
+  @override
+  String get id => 'plugins.logs';
+
+  /// The bytes of every plugin's log files. A failure is reported without its
+  /// path.
+  @override
+  Future<int> sizeBytes() async {
+    var total = 0;
+    try {
+      if (!await directory.exists()) return 0;
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is! File) continue;
+        if (_ownerOf(entity.uri.pathSegments.last) == null) continue;
+        final stat = await entity.stat();
+        // Rotated away since the listing: nothing to count.
+        if (stat.type == FileSystemEntityType.file) total += stat.size;
+      }
+    } on FileSystemException catch (e) {
+      throw FileSystemException('plugin logs not measured', null, e.osError);
+    }
+    return total;
+  }
+
+  /// Queues behind running writes like [delete], but a failure is thrown
+  /// (without its path) so the storage page can say so.
+  @override
+  Future<void> clear() async {
+    // Read before the first await: a first write may not have made its file.
+    final ids = {..._tails.keys};
+    try {
+      if (await directory.exists()) {
+        await for (final entity in directory.list(followLinks: false)) {
+          final owner = _ownerOf(entity.uri.pathSegments.last);
+          if (owner != null) ids.add(owner);
+        }
+      }
+    } on FileSystemException catch (e) {
+      throw FileSystemException('plugin logs not listed', null, e.osError);
+    }
+    final failures = await Future.wait(ids.map(_deleteFiles));
+    final failure = failures.nonNulls.firstOrNull;
+    if (failure != null) {
+      throw FileSystemException(
+        'plugin logs not cleared',
+        null,
+        failure.osError,
+      );
+    }
+  }
 
   // Writes queue per plugin id.
   final _tails = <String, Future<void>>{};
@@ -103,20 +154,26 @@ class PluginRunLog {
   /// this call are dropped (neither written nor deleted after), so none can
   /// bring the file back; writes queued after it are written normally. Never
   /// throws.
-  Future<void> delete(String installId) {
+  Future<void> delete(String installId) => _deleteFiles(installId);
+
+  /// [delete], returning what kept a file from going.
+  Future<FileSystemException?> _deleteFiles(String installId) async {
     final file = fileOf(installId);
     final previous = previousFileOf(installId);
-    if (file == null || previous == null) return Future.value();
+    if (file == null || previous == null) return null;
     _deletions[installId] = (_deletions[installId] ?? 0) + 1;
-    return _enqueue(installId, () async {
+    FileSystemException? failure;
+    await _enqueue(installId, () async {
       for (final f in [file, previous]) {
         try {
           if (await f.exists()) await f.delete();
         } on FileSystemException catch (e) {
+          failure = e;
           _reportFailure(e);
         }
       }
     });
+    return failure;
   }
 
   /// Deletes the logs of every plugin id that has a file in [directory] and

@@ -7047,16 +7047,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsDataTitle => 'Dữ liệu';
 
   @override
+  String get settingsDataMeasuring => 'Đang tính…';
+
+  @override
+  String get settingsDataClearing => 'Đang xoá…';
+
+  @override
   String get settingsDataClear => 'Xoá';
 
   @override
   String get settingsDataCleared => 'Đã xoá';
 
   @override
-  String get settingsDataError => 'Không xoá được dữ liệu';
+  String get settingsDataError => 'Chưa xoá hết. Thử lại.';
 
   @override
-  String get settingsDataUnknown => 'Không rõ dung lượng';
+  String get settingsDataUnknown => 'Không đọc được dung lượng';
 
   @override
   String get settingsSongSources => 'Nguồn thông tin bài';
@@ -7092,6 +7098,110 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSourcesLoading => 'Đang đọc plugin đã cài…';
+
+  @override
+  String get settingsDataCacheSection => 'Bộ nhớ đệm';
+
+  @override
+  String get settingsDataCacheHint =>
+      'Xoá được, Hilody tạo hoặc tải lại khi cần.';
+
+  @override
+  String get settingsDataReadings => 'Bản phiên âm';
+
+  @override
+  String get settingsDataReadingsDesc =>
+      'Bản trên máy được tạo lại khi hiện lời';
+
+  @override
+  String get settingsDataReadingsMessage =>
+      'Phiên âm trên máy được tạo lại khi hiện lời. Bản từ plugin chỉ có lại khi tìm lại lời, bản do AI tạo có thể tốn phí.';
+
+  @override
+  String get settingsDataWaveforms => 'Dạng sóng';
+
+  @override
+  String get settingsDataWaveformsDesc => 'Tạo lại khi phát';
+
+  @override
+  String get settingsDataWaveformsClear => 'Xoá dạng sóng';
+
+  @override
+  String get settingsDataWaveformsTitle => 'Xoá dạng sóng?';
+
+  @override
+  String get settingsDataWaveformsMessage =>
+      'Dạng sóng của mỗi bài được tạo lại khi phát.';
+
+  @override
+  String get settingsDataLyrics => 'Lời bài đã tải';
+
+  @override
+  String get settingsDataLyricsDesc => 'Lời bạn đã chọn giữ không bị xoá';
+
+  @override
+  String get settingsDataLyricsClear => 'Xoá lời bài đã tải';
+
+  @override
+  String get settingsDataLyricsTitle => 'Xoá lời bài đã tải?';
+
+  @override
+  String get settingsDataLyricsMessage =>
+      'Lời được tìm lại khi bạn mở bài. Lời bạn đã chọn giữ không mất.';
+
+  @override
+  String get settingsDataTranslations => 'Bản dịch lời';
+
+  @override
+  String get settingsDataTranslationsDesc => 'Dịch lại có thể tốn lượt gọi AI';
+
+  @override
+  String get settingsDataTranslationsClear => 'Xoá bản dịch lời';
+
+  @override
+  String get settingsDataTranslationsTitle => 'Xoá bản dịch lời?';
+
+  @override
+  String get settingsDataTranslationsMessage =>
+      'Bài đã dịch phải dịch lại. Nếu dùng dịch vụ AI, việc đó có thể tốn phí.';
+
+  @override
+  String get settingsDataLogs => 'Nhật ký plugin';
+
+  @override
+  String get settingsDataLogsDesc => 'Dùng khi báo lỗi plugin';
+
+  @override
+  String get settingsDataLogsClear => 'Xoá nhật ký plugin';
+
+  @override
+  String get settingsDataLogsTitle => 'Xoá nhật ký plugin?';
+
+  @override
+  String get settingsDataLogsMessage =>
+      'Lần chạy trước của plugin sẽ không còn trong nhật ký.';
+
+  @override
+  String get settingsDataYoursSection => 'Dữ liệu của bạn';
+
+  @override
+  String get settingsDataYoursHint => 'Do bạn tạo hoặc giữ lại, xoá là mất.';
+
+  @override
+  String get settingsDataLibrary => 'Thư viện, playlist, lịch sử nghe';
+
+  @override
+  String get settingsDataLibraryDesc => 'Không xoá ở đây';
+
+  @override
+  String get settingsDataTotal => 'Tổng';
+
+  @override
+  String get settingsDataEstimate => 'Ước tính';
+
+  @override
+  String get settingsDataEstimateOffline =>
+      'Ước tính. Nhạc giữ offline xem ở Thư viện › Offline';
 
   @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';

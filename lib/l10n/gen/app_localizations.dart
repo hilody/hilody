@@ -10272,6 +10272,18 @@ abstract class AppLocalizations {
   /// **'Data'**
   String get settingsDataTitle;
 
+  /// No description provided for @settingsDataMeasuring.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculating…'**
+  String get settingsDataMeasuring;
+
+  /// No description provided for @settingsDataClearing.
+  ///
+  /// In en, this message translates to:
+  /// **'Clearing…'**
+  String get settingsDataClearing;
+
   /// No description provided for @settingsDataClear.
   ///
   /// In en, this message translates to:
@@ -10287,7 +10299,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDataError.
   ///
   /// In en, this message translates to:
-  /// **'Could not clear data'**
+  /// **'Not everything was cleared. Try again.'**
   String get settingsDataError;
 
   /// No description provided for @settingsDataUnknown.
@@ -10343,6 +10355,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reading installed plugins…'**
   String get settingsSourcesLoading;
+
+  /// No description provided for @settingsDataCacheSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache'**
+  String get settingsDataCacheSection;
+
+  /// No description provided for @settingsDataCacheHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe to clear: Hilody makes or downloads them again when needed.'**
+  String get settingsDataCacheHint;
+
+  /// No description provided for @settingsDataReadings.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterations'**
+  String get settingsDataReadings;
+
+  /// No description provided for @settingsDataReadingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Ones made on this device come back with the lyrics'**
+  String get settingsDataReadingsDesc;
+
+  /// No description provided for @settingsDataReadingsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterations made on this device are made again when lyrics are shown. Ones from a plugin come back only when the lyrics are looked up again, and ones made by AI may cost money.'**
+  String get settingsDataReadingsMessage;
+
+  /// No description provided for @settingsDataWaveforms.
+  ///
+  /// In en, this message translates to:
+  /// **'Waveforms'**
+  String get settingsDataWaveforms;
+
+  /// No description provided for @settingsDataWaveformsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Made again when you play'**
+  String get settingsDataWaveformsDesc;
+
+  /// No description provided for @settingsDataWaveformsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear waveforms'**
+  String get settingsDataWaveformsClear;
+
+  /// No description provided for @settingsDataWaveformsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear waveforms?'**
+  String get settingsDataWaveformsTitle;
+
+  /// No description provided for @settingsDataWaveformsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Each song\'s waveform is made again when you play it.'**
+  String get settingsDataWaveformsMessage;
+
+  /// No description provided for @settingsDataLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded lyrics'**
+  String get settingsDataLyrics;
+
+  /// No description provided for @settingsDataLyricsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics you chose to keep stay'**
+  String get settingsDataLyricsDesc;
+
+  /// No description provided for @settingsDataLyricsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded lyrics'**
+  String get settingsDataLyricsClear;
+
+  /// No description provided for @settingsDataLyricsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear downloaded lyrics?'**
+  String get settingsDataLyricsTitle;
+
+  /// No description provided for @settingsDataLyricsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics are looked up again when you open a song. Lyrics you chose to keep are not lost.'**
+  String get settingsDataLyricsMessage;
+
+  /// No description provided for @settingsDataTranslations.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics translations'**
+  String get settingsDataTranslations;
+
+  /// No description provided for @settingsDataTranslationsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Translating again may use AI calls'**
+  String get settingsDataTranslationsDesc;
+
+  /// No description provided for @settingsDataTranslationsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear lyrics translations'**
+  String get settingsDataTranslationsClear;
+
+  /// No description provided for @settingsDataTranslationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear lyrics translations?'**
+  String get settingsDataTranslationsTitle;
+
+  /// No description provided for @settingsDataTranslationsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Translated songs need translating again. With an AI service that may cost money.'**
+  String get settingsDataTranslationsMessage;
+
+  /// No description provided for @settingsDataLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin logs'**
+  String get settingsDataLogs;
+
+  /// No description provided for @settingsDataLogsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Used when reporting a plugin problem'**
+  String get settingsDataLogsDesc;
+
+  /// No description provided for @settingsDataLogsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear plugin logs'**
+  String get settingsDataLogsClear;
+
+  /// No description provided for @settingsDataLogsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear plugin logs?'**
+  String get settingsDataLogsTitle;
+
+  /// No description provided for @settingsDataLogsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier plugin runs will no longer be in the log.'**
+  String get settingsDataLogsMessage;
+
+  /// No description provided for @settingsDataYoursSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data'**
+  String get settingsDataYoursSection;
+
+  /// No description provided for @settingsDataYoursHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Things you made or kept. Once deleted they are gone.'**
+  String get settingsDataYoursHint;
+
+  /// No description provided for @settingsDataLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library, playlists, listening history'**
+  String get settingsDataLibrary;
+
+  /// No description provided for @settingsDataLibraryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Not cleared here'**
+  String get settingsDataLibraryDesc;
+
+  /// No description provided for @settingsDataTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get settingsDataTotal;
+
+  /// No description provided for @settingsDataEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate'**
+  String get settingsDataEstimate;
+
+  /// No description provided for @settingsDataEstimateOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate. Songs kept offline are under Library › Offline'**
+  String get settingsDataEstimateOffline;
 
   /// No description provided for @sleepTimerHint.
   ///

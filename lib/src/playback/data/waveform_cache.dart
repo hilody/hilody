@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import '../../foundation/domain/stored_data.dart';
 import '../domain/waveform.dart';
 import 'waveform_codec.dart';
 
@@ -24,7 +25,7 @@ String waveformCacheKey(String path, int size, int mtimeMs) =>
 /// Files are written to a temporary name and renamed, so a reader never sees
 /// half a file; a damaged file counts as a miss and is replaced. A hit
 /// touches the file's mtime, which the sweep uses as "last used".
-class WaveformCache {
+class WaveformCache implements StoredData {
   WaveformCache(
     this.dir, {
     this.maxFiles = 20000,
@@ -49,6 +50,58 @@ class WaveformCache {
   int _tmpCounter = 0;
 
   File _file(String key) => File(p.join(dir.path, '$key$_extension'));
+
+  @override
+  String get id => 'playback.waveforms';
+
+  /// The entries and write temporaries; links are never followed. A failure
+  /// is reported without its path (paths are personal data).
+  Future<List<File>> _ownFiles() async {
+    try {
+      if (!await dir.exists()) return const [];
+      return [
+        await for (final entity in dir.list(followLinks: false))
+          if (entity is File &&
+              (entity.path.endsWith(_extension) ||
+                  entity.path.contains('$_extension.tmp')))
+            entity,
+      ];
+    } on FileSystemException catch (e) {
+      throw FileSystemException('waveform cache not listed', null, e.osError);
+    }
+  }
+
+  @override
+  Future<int> sizeBytes() async {
+    var total = 0;
+    for (final file in await _ownFiles()) {
+      final stat = await file.stat();
+      // Gone since the listing: nothing to count.
+      if (stat.type == FileSystemEntityType.file) total += stat.size;
+    }
+    return total;
+  }
+
+  @override
+  Future<void> clear() async {
+    FileSystemException? failure;
+    for (final file in await _ownFiles()) {
+      try {
+        await file.delete();
+      } on PathNotFoundException {
+        // Already gone.
+      } on FileSystemException catch (e) {
+        failure = e;
+      }
+    }
+    if (failure != null) {
+      throw FileSystemException(
+        'waveform cache not cleared',
+        null,
+        failure.osError,
+      );
+    }
+  }
 
   /// The stored result for [key], or null on a miss or a damaged file.
   Future<WaveformResult?> read(String key) async {
