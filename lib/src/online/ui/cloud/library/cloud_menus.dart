@@ -148,10 +148,26 @@ Future<TrackBlock?> browsedCloudBlock(
     );
     if (account.availability == CloudAvailability.available) return null;
     final copies = container.read(localCopiesProvider);
-    final hasCopy =
-        copies != null &&
-        copies.ready.isNotEmpty &&
-        (await readIds().timeout(limit)).any(copies.ready.containsKey);
+    final waits = waitsForNetwork(account.availability);
+    var ids = const <int>[];
+    var cached = false;
+    if (waits || (copies != null && copies.ready.isNotEmpty)) {
+      // One limit for both lookups. A song not read in time counts as neither
+      // copied nor stored, so the block above stays.
+      try {
+        await () async {
+          ids = await readIds();
+          cached =
+              waits &&
+              ids.isNotEmpty &&
+              !ids.any((id) => copies?.ready.containsKey(id) ?? false) &&
+              await readTrackCached(container, ids);
+        }().timeout(limit);
+      } on Object catch (e) {
+        _log.fine('stored song unknown: ${e.runtimeType}');
+      }
+    }
+    final hasCopy = copies != null && ids.any(copies.ready.containsKey);
     final shown = shownWithCopy(
       account,
       hasCopy,
@@ -160,9 +176,6 @@ Future<TrackBlock?> browsedCloudBlock(
           sourceBlock == CloudSourceBlock.locked &&
           container.read(cloudSourceLapsedProvider(kind.name)),
     );
-    final cached =
-        waitsForNetwork(shown.availability) &&
-        await readTrackCached(container, await readIds().timeout(limit));
     return cloudTrackBlock(
       l10n,
       cached && status?.phase == SyncPhase.needsLogin

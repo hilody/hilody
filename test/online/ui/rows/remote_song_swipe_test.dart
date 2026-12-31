@@ -50,8 +50,9 @@ const _song = CloudSongItem(
 final _en = lookupAppLocalizations(const Locale('en'));
 
 class _CloudWriter implements BrowseTrackWriter {
-  _CloudWriter(this.writer);
+  _CloudWriter(this.writer, this.idsGate);
   final CountingWriter writer;
+  final Future<void>? Function() idsGate;
   @override
   Future<List<TrackId>> ensureTrack(
     String accountUid,
@@ -72,9 +73,12 @@ class _CloudWriter implements BrowseTrackWriter {
   Future<List<TrackId>> existingIds(
     String accountUid,
     List<String> locators,
-  ) async => [
-    for (final locator in locators) writer.idOf('$accountUid/$locator'),
-  ];
+  ) async {
+    await idsGate();
+    return [
+      for (final locator in locators) writer.idOf('$accountUid/$locator'),
+    ];
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -114,9 +118,11 @@ void main() {
       final opened = <String>[];
       final stored = <int>{};
       Stream<Set<int>>? storedRead;
+      Future<void>? idsGate;
       setUp(() {
         stored.clear();
         storedRead = null;
+        idsGate = null;
         account = null;
         copies.ready.clear();
         offline = locked = lapsed = removed = failed = false;
@@ -219,7 +225,7 @@ void main() {
               });
             }),
             browseTrackWriterProvider.overrideWithValue(
-              _CloudWriter(rig.writer),
+              _CloudWriter(rig.writer, () => idsGate),
             ),
             cloudBrowseCoverProvider.overrideWith((ref, request) async => null),
             cloudFavoriteLocatorsProvider('sub-1')
@@ -532,6 +538,17 @@ void main() {
           expect(find.text(reasonFor('login')), findsOneWidget);
           await tester.tap(find.text(_en.cloudSignIn));
           expect(opened, [_song.accountUid]);
+        });
+      }
+
+      if (cloud) {
+        testWidgets('offline, a song whose row is read overdue stays blocked', (
+          tester,
+        ) async {
+          offline = true;
+          idsGate = Completer<void>().future;
+          await mount(tester);
+          await expectBlockedOffline(tester);
         });
       }
 
