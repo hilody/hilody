@@ -603,7 +603,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   element of the page's `children`. The library, playlists and history row is
   the database's pages in use (`DatabaseUsage`) less what the rows of the
   caches inside it measured, so no cache is read twice; a clear measures again
-  only the rows it can change. Total sums what could be measured.
+  only the rows it can change. Total sums what could be measured. Covers taken
+  from the music cannot be cleared while a scan or a re-extract runs, chosen
+  covers have a destructive question, and the dictionaries row exists only
+  while one is downloaded.
 - **Appearance (`appearance_settings_page.dart`):** `ThemeLanguageRows`,
   `AppColorRow` (colour source picker), pure
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,

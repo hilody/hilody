@@ -236,11 +236,21 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   `<cacheDir>/covers/{thumb,full}/<2 hex>/<32 hex>.jpg` (256/1024 px, blake3 in
   Rust only). `cacheDir` must be absolute; malformed keys cannot escape cache
   (`isCoverKey`, `coverRelativePath` throws). Missing `.layout-v1`:
-  `ensureCoverLayout` resets `cover_scan_version = 0` in 200-row chunks, writes
+  `ensureCoverLayout` resets `cover_scan_version = 0` in 200-row chunks (not the
+  cloud songs still waiting for their first play without a cover), writes
   marker **last**. `sidecars` run off Android or with images permission;
   unreadable sidecar/dir is transient `CoverError::Retry` (version kept). Cover
   pass writes `cover_colors`; `_fillColors` backfills in 200-key batches
   (**track keys only**). `coverMissesProvider` debounces 2 s (`CoverMissQueue`).
+- **Clearing custom covers (storage page):** `CustomCoverStore.clear` runs in
+  the store's queue, deletes the rows and then every unpinned file whatever its
+  age; files a pending undo needs go when the change is released.
+- **Clearing the song cover cache (`extracted_cover_storage.dart`, storage
+  page):** deletes only files named like covers, never through a link, and drops
+  `.layout-v1` before the first file and again after the last, so an app closed
+  halfway or a scan that ran meanwhile still ends in a full re-extract. The page
+  keeps the trash off while a scan runs or `extractingCovers` is true, then
+  clears the decoded images and calls `rescan()`.
 - **Custom covers (`custom_cover_store.dart`):** `<dataDir>/custom_covers/covers/`
   (never cache; excluded from Android cloud backup, kept in device transfer —
   [ARCHITECTURE.md](../ARCHITECTURE.md)). `CustomCoverStore` serialises

@@ -66,6 +66,14 @@ Future<String?> clearCustomCover(
   });
 }
 
+/// Removes every custom cover row. Notifies `custom_covers`.
+Future<void> clearAllCustomCovers(DatabaseConnectionUser db) async {
+  await db.customUpdate('DELETE FROM custom_covers');
+  db.notifyUpdates({
+    const TableUpdate('custom_covers', kind: UpdateKind.delete),
+  });
+}
+
 /// The cover key of one item, or null.
 Future<String?> customCoverKey(
   DatabaseConnectionUser db,
