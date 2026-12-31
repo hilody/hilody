@@ -21,7 +21,7 @@ not written yet. No settings are written yet.
 
 Never in the file: passwords, tokens and keyring entry names of accounts, the
 device id, plugin settings and storage, chat text, the queue, caches, scan
-state, and what the app can work out again from the fields that are written
+state (except `status` and `missing_since` of a song), and what the app can work out again from the fields that are written
 (keys, search forms, covers).
 
 The file is not secret-free. It holds:

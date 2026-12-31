@@ -749,7 +749,12 @@ void main() {
     );
     await edit(
       'plugged',
-      TrackSource(title: 'Theirs', artists: ['A, B'], artistText: 'A, B'),
+      TrackSource(
+        title: 'Theirs',
+        artists: ['A, B', 'C'],
+        artistText: 'A, B; C',
+        album: 'Their album',
+      ),
       'plugin',
     );
     await edit('untitled', TrackSource());
@@ -803,10 +808,13 @@ void main() {
       'plugged': {
         'title': 'Theirs',
         'title_sort': sortForm('Theirs'),
-        'artist': 'A, B',
+        'artist': 'A, B; C',
+        'album': 'Their album',
         'language_detected': 0,
         'extra_tags': loudness,
-        'artists': ['A, B'],
+        'artists': ['A, B', 'C'],
+        // As the app keeps them for a song that is not edited.
+        'album_artists': ['A, B'],
       },
       'untitled': {
         'title': 'untitled',

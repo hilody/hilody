@@ -294,6 +294,14 @@ void _originals(BackupLine line, StoredTrackEdit edit) {
   final title =
       (source.titleFromFilename ? null : source.title) ??
       fileStemOf(line['locator']! as String);
+  // A plugin names no album artist: the app then takes the first artist.
+  final fromPlugin = edit.sourceKind == TrackEditSourceKind.plugin;
+  final albumArtists =
+      fromPlugin &&
+          source.albumArtists.isEmpty &&
+          groupKey(source.album ?? '').isNotEmpty
+      ? source.artists.take(1).toList()
+      : source.albumArtists;
   final tagLanguage = languageKey(source.languageTag);
   final detected = languageKey(source.detectedLanguage);
   final originals = <String, Object?>{
@@ -322,7 +330,7 @@ void _originals(BackupLine line, StoredTrackEdit edit) {
     'mb_album_id': source.mbAlbumId,
     'comment': source.comment,
     'artists': listed(source.artists),
-    'album_artists': listed(source.albumArtists),
+    'album_artists': listed(albumArtists),
     'genres': listed(source.genres),
     'composers': listed(source.composers),
   };
@@ -342,8 +350,7 @@ void _originals(BackupLine line, StoredTrackEdit edit) {
   if (extra.isNotEmpty) line['extra_tags'] = extra;
   const lists = ['artists', 'album_artists', 'genres', 'composers'];
   // A plugin sends its names already apart.
-  if (edit.sourceKind != TrackEditSourceKind.plugin &&
-      lists.any(line.containsKey)) {
+  if (!fromPlugin && lists.any(line.containsKey)) {
     line['raw_names'] = true;
   }
 }
