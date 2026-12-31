@@ -117,4 +117,95 @@ void main() {
     await tester.pump();
     expect(copied, 'Tell me about Shape of You and {{lyrics}}');
   });
+
+  const playing = ChipPart(kind: ChipKind.nowPlaying, label: 'Shape of You');
+  const album = ChipPart(kind: ChipKind.album, ref: 'd', label: 'Divide');
+  const albumData = DataPart(
+    source: DataSource.album,
+    text: 'hidden tracks',
+    display: '@Divide',
+  );
+  const playingData = DataPart(
+    source: DataSource.nowPlaying,
+    text: 'hidden song',
+    display: '@nowplaying',
+  );
+
+  testWidgets('named chips are drawn in the text, not under it', (
+    tester,
+  ) async {
+    await _pump(tester, const [
+      TextPart('So sánh '),
+      album,
+      albumData,
+      TextPart(' với '),
+      playing,
+      playingData,
+      TextPart(' và '),
+      // Said again: no chip before it.
+      DataPart(
+        source: DataSource.nowPlaying,
+        text: 'note',
+        display: '@nowplaying',
+      ),
+    ]);
+
+    expect(find.textContaining('@Divide', findRichText: true), findsOne);
+    expect(find.textContaining('hidden', findRichText: true), findsNothing);
+    expect(find.text('Album: Divide'), findsNothing);
+    expect(find.textContaining('Shape of You'), findsNothing);
+    // Each mention of the playing song says which one it was.
+    final tips = tester
+        .widgetList<Tooltip>(
+          find.ancestor(
+            of: find.text('@nowplaying'),
+            matching: find.byType(Tooltip),
+          ),
+        )
+        .map((t) => t.message);
+    expect(tips, ['Now playing: Shape of You', 'Now playing: Shape of You']);
+    // A name of an album wraps as text does: no widget of its own.
+    expect(find.text('@Divide'), findsNothing);
+  });
+
+  testWidgets('a chip with no name in the text stays under it', (tester) async {
+    await _pump(tester, const [
+      album,
+      DataPart(source: DataSource.album, text: 'tracks'),
+      TextPart('hi'),
+    ]);
+
+    expect(find.text('Album: Divide'), findsOneWidget);
+  });
+
+  testWidgets('copy gives the names as typed', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _pump(tester, const [
+      TextPart('So sánh '),
+      album,
+      albumData,
+      TextPart(' với '),
+      playing,
+      playingData,
+    ]);
+    await tester.tap(find.byType(MessageCopyButton));
+    await tester.pump();
+
+    expect(copied, 'So sánh @Divide với @nowplaying');
+  });
 }
