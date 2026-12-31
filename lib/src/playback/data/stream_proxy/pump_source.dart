@@ -102,6 +102,7 @@ class PumpSource {
             session,
             connection.opener,
             refusal(ProxyRefusal.badAnswer),
+            gen: gen,
           );
     final result = await opener.open(
       _p.target ?? connection.target,

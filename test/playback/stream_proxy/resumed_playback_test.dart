@@ -202,6 +202,71 @@ void main() {
     });
   });
 
+  group('a renewed link', () {
+    /// A resumed playback that has read what was stored and nothing else.
+    Future<(Playthrough, StreamCopy)> resumed() async {
+      final old = await partial();
+      final p = playthrough();
+      await openFrom(store, hub, p);
+      p.answerGen = 1;
+      server.asked.clear();
+      return (p, old);
+    }
+
+    /// The check before the first request of the renewed link.
+    const check = _probe;
+
+    test('to the same file is checked once and stored on', () async {
+      final (p, old) = await resumed();
+      p.answerGen = 2;
+      expect((await playBody(hub, p)).bytes, server.data);
+      expect(server.asked.first, check);
+      expect(server.asked.where((r) => r == check), hasLength(1));
+      expect(await stored(), server.data);
+      expect(old.dead, isFalse);
+    });
+
+    test('to another file drops the copy and the song goes on', () async {
+      final (p, old) = await resumed();
+      p.answerGen = 2;
+      server.data[_stored - 1] ^= 1;
+      final got = await playBody(hub, p, _stored);
+      expect(got.bytes, server.data.sublist(_stored));
+      await settleStore(store);
+      expect(old.dead, isTrue);
+      expect(await files(dir), isEmpty);
+    });
+
+    test('that cannot be checked stores nothing more', () async {
+      final (p, old) = await resumed();
+      p.answerGen = 2;
+      // Only the check ends early; the song's own requests do not.
+      server.breakAfter = 100;
+      expect((await playBody(hub, p)).bytes, server.data);
+      p.end();
+      await settleStore(store);
+      expect(old.dead, isFalse);
+      expect(store.lookup(songKey)!.ranges.ranges, [(0, _stored)]);
+    });
+
+    test('that was not renewed is not checked again', () async {
+      final (p, _) = await resumed();
+      expect((await playBody(hub, p)).bytes, server.data);
+      expect(server.asked, isNot(contains(check)));
+    });
+
+    test('before enough stored bytes stores nothing more', () async {
+      final (p, old) = await resumed();
+      p.answerGen = 2;
+      // A seek past what is stored: nothing right before it to compare.
+      final got = await playBody(hub, p, _stored + 50000);
+      expect(got.bytes, server.data.sublist(_stored + 50000));
+      await settleStore(store);
+      expect(store.lookup(songKey)!.ranges.ranges, [(0, _stored)]);
+      expect(old.dead, isFalse);
+    });
+  });
+
   group('the source of a resumed copy', () {
     test('that allows it gets the rest stored', () async {
       await partial();

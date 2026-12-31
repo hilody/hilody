@@ -70,7 +70,7 @@ Future<OpenOutcome?> openStored(
 /// Serves what the [session] of the playback has stored, and stores what
 /// [inner] delivers for the rest.
 class CachedOpener implements UpstreamOpener {
-  const CachedOpener(this.session, this.inner, this.fileFailure);
+  const CachedOpener(this.session, this.inner, this.fileFailure, {this.gen});
 
   final CacheSession session;
   final UpstreamOpener inner;
@@ -78,6 +78,9 @@ class CachedOpener implements UpstreamOpener {
   /// What a failed read of the stored file is reported as. It never goes on
   /// over the network: the file there may be another one by now.
   final RemoteFailure fileFailure;
+
+  /// The answer generation [inner] asks with; null for the opening answer.
+  final int? gen;
 
   @override
   Future<BodyResult<ChunkResult>> open(
@@ -90,10 +93,12 @@ class CachedOpener implements UpstreamOpener {
   }) async {
     if (session.broken) return Err(fileFailure);
     final spent = Stopwatch()..start();
-    if (session.needsCheck) {
+    if (session.needsCheck(gen)) {
       final checked = await session.check(
         inner,
         target,
+        start,
+        gen: gen,
         short: failureOfRefusal(
           ProxyRefusal.stall,
           origin: fileFailure.origin,

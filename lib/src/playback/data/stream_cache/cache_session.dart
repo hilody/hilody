@@ -77,7 +77,11 @@ class CacheSession {
   /// The `ETag` of the file this playback stores, when one was sent.
   String? _etag;
 
-  /// The playback saw another file: nothing more is read or stored.
+  /// The answer generation of the link the stored bytes were checked
+  /// against; 1 is the one the playback opened with.
+  var _checkedGen = 1;
+
+  /// Nothing more is read or stored in this playback.
   var _off = false;
 
   bool get closed => _closed;
@@ -109,9 +113,12 @@ class CacheSession {
     return true;
   }
 
-  /// Whether [check] has to run before the next request.
-  bool get needsCheck =>
-      !_closed && !_off && !_looked && _copy == null && _total == null;
+  /// Whether [check] has to run before a request of answer generation [gen].
+  bool needsCheck(int? gen) => !_closed && !_off && (_unread || _renewed(gen));
+
+  bool get _unread => !_looked && _copy == null && _total == null;
+
+  bool _renewed(int? gen) => gen != null && gen > _checkedGen;
 
   /// Takes the `ETag` of an answer: a strong one unlike the one before is
   /// another file, whatever its size.
@@ -134,19 +141,39 @@ class CacheSession {
     unawaited(drop ? store.dropCopy(copy) : store.closeCopy(copy));
   }
 
-  /// Takes the partial copy an earlier playback left, if upstream still sends
-  /// the same bytes right before its first gap. Another file drops it. An
-  /// error is returned for the open to fail with, and keeps the copy.
+  /// Before the first byte, takes the partial copy an earlier playback left,
+  /// if upstream still sends the same bytes right before its first gap.
+  /// Another file drops it. An error is returned for the open to fail with,
+  /// and keeps the copy.
+  ///
+  /// After the link was renewed ([gen]), the bytes before [start] are checked
+  /// the same way before anything is added; when they cannot be, the playback
+  /// leaves the store alone.
   Future<BodyResult<void>> check(
     UpstreamOpener upstream,
-    UpstreamTarget target, {
+    UpstreamTarget target,
+    int start, {
+    required int? gen,
     required RemoteFailure short,
     required CancelToken cancel,
     required Duration deadline,
     bool Function()? takeRequest,
   }) => _checks.run(() async {
-    if (!needsCheck) return const Ok(null);
+    if (!needsCheck(gen)) return const Ok(null);
     if (cancel.isCancelled) return const Err(null);
+    if (!_unread) {
+      await _recheck(
+        upstream,
+        target,
+        start,
+        gen!,
+        short: short,
+        cancel: cancel,
+        deadline: deadline,
+        takeRequest: takeRequest,
+      );
+      return cancel.isCancelled ? const Err(null) : const Ok(null);
+    }
     final copy = store.lookup(key);
     if (copy == null) {
       _looked = true;
@@ -181,6 +208,8 @@ class CacheSession {
       return const Err(null);
     }
     _looked = true;
+    // The check went over the current link.
+    if (_renewed(gen)) _checkedGen = gen!;
     if (!same) {
       unawaited(reader?.close());
       unawaited(store.dropCopy(copy));
@@ -194,6 +223,64 @@ class CacheSession {
     if (mayKeep != null) _waiting = [];
     return const Ok(null);
   });
+
+  /// [_checkedGen] moves only once the verdict is in, so another body waits
+  /// for it rather than using the store meanwhile.
+  Future<void> _recheck(
+    UpstreamOpener upstream,
+    UpstreamTarget target,
+    int start,
+    int gen, {
+    required RemoteFailure short,
+    required CancelToken cancel,
+    required Duration deadline,
+    bool Function()? takeRequest,
+  }) async {
+    final total = _total;
+    final copy = _copy;
+    if (total == null) {
+      _checkedGen = gen;
+      return;
+    }
+    // Still waiting for the source: there is nothing on disk to compare.
+    if (copy == null) return _giveUp(drop: false);
+    // Queued writes count as stored.
+    await store.commit(copy);
+    final from = copy.ranges.availableEnd(start) ?? start;
+    // Nothing would be downloaded from here.
+    if (from >= total) return;
+    final reader = await _reader;
+    if (reader == null ||
+        from < checkBytes ||
+        (copy.ranges.availableEnd(from - checkBytes) ?? 0) < from) {
+      return _giveUp(drop: false);
+    }
+    final answer = await _fetchChecked(
+      upstream,
+      target,
+      reader,
+      from - checkBytes,
+      from,
+      from,
+      total: total,
+      etag: _etag,
+      short: short,
+      cancel: cancel,
+      deadline: deadline,
+      takeRequest: takeRequest,
+    );
+    // A body that left says nothing about the file: the next one asks.
+    if (cancel.isCancelled || _closed) return;
+    _checkedGen = gen;
+    switch (answer) {
+      case Err():
+        _giveUp(drop: false);
+      case Ok(value: null):
+        _giveUp(drop: true);
+      case Ok():
+        break;
+    }
+  }
 
   /// Reads `[from, to)` from upstream and holds its start, up to [keep],
   /// against the stored bytes. The rest of the answer on a match; Ok(null)
