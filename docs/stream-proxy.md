@@ -324,9 +324,9 @@ Its limit is the setting `playback.stream_cache_mb` (Settings › Data and
 storage: off, 512 MB, 1 (default), 2, 5 or 10 GB). The store is made also while
 off: a limit of zero stores nothing and empties the folder. A new limit goes
 into the running store (`setCap`, plus `clear` for off), so playback is never
-rebuilt. Only the cloud
-route uses it ([cloud.md](cloud.md#stored-cloud-songs)); the plugin route does
-not yet.
+rebuilt. Both routes
+use it: cloud ([cloud.md](cloud.md#stored-cloud-songs)) and plugins
+([below](#stored-plugin-songs); progressive streams only).
 
 - **Layout:** `<root>/<cloud|plugin>-<sha256(sources.uid)>/<item>.<code>.data`
   plus `<item>.json` (copy code, `tracks.uid`, size, format, present byte
@@ -410,4 +410,32 @@ not yet.
 - **A failed read** of the stored file drops the copy, sets
   `CacheSession.broken` and ends the body with a track failure; it never goes on
   over the network, where the file may have changed.
+- **A copy the player could not use:** `ServedCopies` remembers the last 16
+  URLs played with the store. `dropCached` answers true once when the file
+  failed a read, or when an earlier playback's copy was read and no other
+  failure is on record; the copy is dropped and the reload is not blamed again.
+
+### Stored plugin songs
+
+`PluginStreamCache` (`lib/src/online/data/proxy/`) joins the plugin route to the
+store. With the limit at zero it reads and asks nothing.
+
+- **Key:** the `sources.uid` of the install (worked out from its account and
+  install id, no query) and the item id. No plugin field opts in or out.
+- **Order:** the install and lock checks run first, as without a cache. A
+  complete copy then opens without `stream.js` or any request, and plays with
+  no answer (`NoUpstreamOpener`). The second check runs as always.
+- **Partial copy:** `stream.js` runs as usual, then the check above.
+- **Config:** a SHA-256 of the saved config goes with the copy; no value is
+  written. Another hash drops the copy, and `stream.js` is asked with `fresh`,
+  since a plugin may hold the link of the old setting.
+- **A new link at open** (the retry after 403 / 410) starts a new session.
+- **Not stored:** HLS; an answer with `Cache-Control: no-store`, on any request
+  of the playback, which also drops what was stored of the song.
+- **Last bytes:** asked with the link the playback already has, if the plugin is
+  still installed and not locked; no new link is asked for.
+- **Removed plugins:** at start and after a removal, stored songs of plugins
+  outside the installed list are deleted. Nothing is deleted before that list
+  is read. An update keeps them.
+- A read failure of a stored file is not written to the plugin's run log.
 

@@ -20,7 +20,8 @@ online browse/search/detail/genre/menu UI). See [stream-proxy.md](stream-proxy.m
   `online_track_inserts.dart`, `card_refs.dart`), `cache/`
   (`OnlineCoverCache`, `DiskLru`, `CoverInstalls`, `OnlineCoverColors`),
   `lyrics/` (`OnlineSourceLyrics`), `link/` (`matchLinkPattern`), `lookup/`,
-  `playback/` (`OnlineRemotePlayback`), `proxy/` ([stream-proxy.md](stream-proxy.md)).
+  `playback/` (`OnlineRemotePlayback`), `proxy/` ([stream-proxy.md](stream-proxy.md), with the stored copies of plugin
+  songs under [Stored plugin songs](stream-proxy.md#stored-plugin-songs)).
 - `state/`: `source/` (incl. `cloud_kind_setting.dart`), `cloud/`
   (`CloudCoverColors`, `cloudCoverColorsProvider`), `search/`, `browse/`,
   `detail/`, `genre/`, `paged/`, `see_all/`, `link/`, `song_info/`, `actions/`.

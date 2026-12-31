@@ -323,8 +323,8 @@ stale events and repeat-one loops.
   The copy is dropped and the same entry loads again from upstream at the
   furthest position, like a failed local copy: no notice, no bad mark, no skip,
   not counted as a cut or a failure. It answers once per copy; the reload, and
-  an account that is gone or signed out, take the usual path. Plugin streams
-  always answer false. A reload mid song stays one listen. A stored start
+  an account that is gone or signed out, take the usual path; so does a plugin
+  that was removed. A reload mid song stays one listen. A stored start
   that fails the format check is not the player's case: the route drops it and
   reads upstream within the same open. A next entry of the same URL still
   waiting for the engine is asked for again after a failed open.
