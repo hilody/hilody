@@ -38,6 +38,7 @@ class LyricsChoiceRow<T> extends ConsumerStatefulWidget {
     this.caption,
     this.confirm,
     this.disabledReason,
+    this.enabled = true,
   }) : assert((icon == null) != (glyph == null));
 
   final IconData? icon;
@@ -49,6 +50,9 @@ class LyricsChoiceRow<T> extends ConsumerStatefulWidget {
 
   /// Why the choice does nothing now; the row is off and says so.
   final String? disabledReason;
+
+  /// Off without a reason to show: the value stays.
+  final bool enabled;
 
   /// Asked with the tapped value before the picker closes; null always agrees.
   final Future<bool> Function(T value)? confirm;
@@ -126,7 +130,7 @@ class _LyricsChoiceRowState<T> extends ConsumerState<LyricsChoiceRow<T>> {
       icon: widget.icon,
       title: Text(widget.title),
       value: Text(name ?? ''),
-      enabled: widget.disabledReason == null,
+      enabled: widget.enabled && widget.disabledReason == null,
       disabledReason: widget.disabledReason == null
           ? null
           : Text(widget.disabledReason!),

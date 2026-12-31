@@ -8146,6 +8146,70 @@ class AppLocalizationsEn extends AppLocalizations {
       'The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history.';
 
   @override
+  String get settingsStreamSection => 'Streamed music';
+
+  @override
+  String get settingsStreamListened => 'Music you have streamed';
+
+  @override
+  String get settingsStreamListenedDesc => 'Plays again without using data';
+
+  @override
+  String get settingsStreamFull =>
+      'The device is almost full, so saving is paused';
+
+  @override
+  String get settingsStreamClear => 'Clear streamed music';
+
+  @override
+  String get settingsStreamClearTitle => 'Clear streamed music?';
+
+  @override
+  String get settingsStreamClearMessage =>
+      'Playing these songs again will use data. Music you keep offline is not removed.';
+
+  @override
+  String get settingsStreamMax => 'Maximum size';
+
+  @override
+  String get settingsStreamMaxCaption =>
+      'When full, the music heard longest ago goes first. 500 MB of the device is always left free.';
+
+  @override
+  String get settingsStreamMaxCaptionNoReserve =>
+      'When full, the music heard longest ago goes first.';
+
+  @override
+  String get settingsStreamOff => 'Off';
+
+  @override
+  String get settingsStreamOffDesc => 'Streamed music is not saved';
+
+  @override
+  String settingsStreamLowerTitle(String size) {
+    return 'Lower to $size?';
+  }
+
+  @override
+  String settingsStreamLowerMessage(String size) {
+    return 'About $size of the music heard longest ago will be removed. Playing it again will use data.';
+  }
+
+  @override
+  String get settingsStreamLower => 'Lower';
+
+  @override
+  String get settingsStreamOffTitle => 'Stop saving streamed music?';
+
+  @override
+  String settingsStreamOffMessage(String size) {
+    return '$size of saved music will be removed. Playing it again will use data.';
+  }
+
+  @override
+  String get settingsStreamTurnOff => 'Turn off';
+
+  @override
   String get sleepTimerHint => 'Tap an item to start right away.';
 
   @override

@@ -7331,6 +7331,69 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần, ví dụ Lịch sử nghe.';
 
   @override
+  String get settingsStreamSection => 'Nhạc nghe trực tuyến';
+
+  @override
+  String get settingsStreamListened => 'Nhạc đã nghe trực tuyến';
+
+  @override
+  String get settingsStreamListenedDesc => 'Nghe lại không tốn mạng';
+
+  @override
+  String get settingsStreamFull => 'Máy sắp hết chỗ nên tạm ngừng lưu thêm';
+
+  @override
+  String get settingsStreamClear => 'Xoá nhạc đã nghe trực tuyến';
+
+  @override
+  String get settingsStreamClearTitle => 'Xoá nhạc đã nghe trực tuyến?';
+
+  @override
+  String get settingsStreamClearMessage =>
+      'Nghe lại những bài này sẽ tốn mạng. Nhạc bạn giữ offline không bị xoá.';
+
+  @override
+  String get settingsStreamMax => 'Dung lượng tối đa';
+
+  @override
+  String get settingsStreamMaxCaption =>
+      'Đầy thì nhạc nghe lâu nhất bị xoá trước. Máy luôn được chừa 500 MB trống.';
+
+  @override
+  String get settingsStreamMaxCaptionNoReserve =>
+      'Đầy thì nhạc nghe lâu nhất bị xoá trước.';
+
+  @override
+  String get settingsStreamOff => 'Tắt';
+
+  @override
+  String get settingsStreamOffDesc => 'Không lưu nhạc nghe trực tuyến';
+
+  @override
+  String settingsStreamLowerTitle(String size) {
+    return 'Giảm còn $size?';
+  }
+
+  @override
+  String settingsStreamLowerMessage(String size) {
+    return 'Khoảng $size nhạc nghe lâu nhất sẽ bị xoá. Nghe lại những bài đó sẽ tốn mạng.';
+  }
+
+  @override
+  String get settingsStreamLower => 'Giảm';
+
+  @override
+  String get settingsStreamOffTitle => 'Tắt lưu nhạc trực tuyến?';
+
+  @override
+  String settingsStreamOffMessage(String size) {
+    return '$size nhạc đã lưu sẽ bị xoá. Nghe lại những bài đó sẽ tốn mạng.';
+  }
+
+  @override
+  String get settingsStreamTurnOff => 'Tắt';
+
+  @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
 
   @override
