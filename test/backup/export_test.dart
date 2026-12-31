@@ -668,7 +668,9 @@ void main() {
     target.deleteSync();
 
     await expectLater(
-      export(limits: BackupLimits(fileBytes: size - 1)),
+      // The random bytes of the manifest move the size by a few bytes; the
+      // ZIP directory, written last, is far larger than this margin.
+      export(limits: BackupLimits(fileBytes: size - 100)),
       throwsA(isA<BackupTooLarge>()),
     );
     expect(target.existsSync(), isFalse);
