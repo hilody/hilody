@@ -5,6 +5,8 @@ import 'package:hilody/src/media/domain/cover_files.dart';
 import 'package:hilody/src/online/data/cache/cover_names.dart';
 import 'package:hilody/src/online/data/cache/disk_lru.dart';
 
+import '../../support/async_settle.dart';
+
 void main() {
   late Directory tmp;
   late Directory root;
@@ -178,6 +180,23 @@ void main() {
     expect(importing.existsSync(), isTrue);
     expect(lru.totalBytes, 150);
     expect(await lru.lookup(group, item(2)), isNull);
+  });
+
+  test('releasing held pairs evicts without another write', () async {
+    lru = make(cap: 400);
+    for (var n = 1; n <= 3; n++) {
+      lru.hold(item(n));
+    }
+    final first = (await put(1))!;
+    await put(2);
+    await put(3); // 450 > 400, all held
+    expect(lru.totalBytes, 450);
+
+    lru.unhold(item(1));
+    await until(() => !File(first.fullPath).existsSync());
+
+    expect(lru.totalBytes, 300);
+    expect(File(first.fullPath).existsSync(), isFalse);
   });
 
   test('two holds need two releases', () async {

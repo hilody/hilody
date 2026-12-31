@@ -95,7 +95,18 @@ class DiskLru {
   /// Keeps [item] from eviction until the matching [unhold].
   void hold(String item) => _index.hold(item);
 
-  void unhold(String item) => _index.unhold(item);
+  /// The last hold of an item may free what an eviction had to leave: one
+  /// pass then runs for all the releases of this turn.
+  void unhold(String item) {
+    _index.unhold(item);
+    if (!_index.overCap || _index.isHeld(item)) return;
+    _evictionDue ??= Future.microtask(() {
+      _evictionDue = null;
+      return _evictIfNeeded();
+    });
+  }
+
+  Future<void>? _evictionDue;
 
   bool isHeld(String item) => _index.isHeld(item);
 

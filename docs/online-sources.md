@@ -239,6 +239,9 @@ tiles, top result, menus).
   in `cover_colors` by `coverKey` and watched via `remoteCoverColorsProvider`
   (shared key with `remoteCoverProvider`).
 
+Releasing the last hold of a pair runs the eviction that holds had blocked,
+without waiting for another commit.
+
 **Clearing (storage page).** `DiskLru.clearUnheld` deletes every pair no load
 holds, in live and sealed folders alike, so a cover on screen stays and the size
 may not reach zero. Temporary folders of running imports are not touched. Covers
