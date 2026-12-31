@@ -954,5 +954,11 @@
   "settingsDataLogsDesc": "Used when reporting a plugin problem",
   "settingsDataLogsClear": "Clear plugin logs",
   "settingsDataLogsTitle": "Clear plugin logs?",
-  "settingsDataLogsMessage": "Earlier plugin runs will no longer be in the log."
+  "settingsDataLogsMessage": "Earlier plugin runs will no longer be in the log.",
+  "settingsDataYoursSection": "Your data",
+  "settingsDataYoursHint": "Things you made or kept. Once deleted they are gone.",
+  "settingsDataLibrary": "Library, playlists, listening history",
+  "settingsDataLibraryDesc": "Not cleared here",
+  "settingsDataTotal": "Total",
+  "settingsDataEstimate": "Estimate"
 }

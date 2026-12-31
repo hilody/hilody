@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../foundation/domain/stored_data.dart';
+import '../../../../foundation/format/size_text.dart';
 import '../../../../lyrics/state/lyrics_storage_providers.dart';
 import '../../../../lyrics/state/reading/lyrics_reading_provider.dart';
 import '../../../../playback/state/waveform_providers.dart';
@@ -25,6 +26,12 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
   /// Grows with each clear: one clear can change another row's size.
   int _revision = 0;
 
+  /// The last size each row measured, by category id; null when unreadable.
+  final _sizes = <String, int?>{};
+
+  void _measured(StoredData data, int? bytes) =>
+      setState(() => _sizes[data.id] = bytes);
+
   Widget _cache(
     StoredData data, {
     required IconData icon,
@@ -43,12 +50,30 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     confirmMessage: confirmMessage,
     sizeInMessage: true,
     revision: _revision,
+    onMeasured: (bytes) => _measured(data, bytes),
     onCleared: () => setState(() => _revision++),
   );
+
+  /// The sum of what could be read; one unreadable category leaves the others.
+  String _total(AppLocalizations l, List<StoredData> all) {
+    if (all.any((d) => !_sizes.containsKey(d.id))) {
+      return l.settingsDataMeasuring;
+    }
+    final known = [for (final d in all) ?_sizes[d.id]];
+    return known.isEmpty
+        ? l.settingsDataUnknown
+        : formatBytes(known.fold(0, (sum, b) => sum + b), l.localeName);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final waveforms = ref.watch(waveformStorageProvider);
+    final lyrics = ref.watch(onlineLyricsStorageProvider);
+    final translations = ref.watch(translationStorageProvider);
+    final readings = ref.watch(readingCacheProvider);
+    final logs = ref.watch(pluginLogStorageProvider);
+    final library = ref.watch(libraryDataProvider);
     return SettingsScaffold(
       title: l.settingsRootData,
       parentPath: SettingsPaths.root,
@@ -61,7 +86,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
           hintTooltip: l.settingsSectionHintTooltip(l.settingsDataCacheSection),
           children: [
             _cache(
-              ref.watch(waveformStorageProvider),
+              waveforms,
               icon: KIcons.seekBar,
               title: l.settingsDataWaveforms,
               description: l.settingsDataWaveformsDesc,
@@ -70,7 +95,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               confirmMessage: l.settingsDataWaveformsMessage,
             ),
             _cache(
-              ref.watch(onlineLyricsStorageProvider),
+              lyrics,
               icon: KIcons.lyrics,
               title: l.settingsDataLyrics,
               description: l.settingsDataLyricsDesc,
@@ -79,7 +104,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               confirmMessage: l.settingsDataLyricsMessage,
             ),
             _cache(
-              ref.watch(translationStorageProvider),
+              translations,
               icon: KIcons.languages,
               title: l.settingsDataTranslations,
               description: l.settingsDataTranslationsDesc,
@@ -88,7 +113,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               confirmMessage: l.settingsDataTranslationsMessage,
             ),
             _cache(
-              ref.watch(readingCacheProvider),
+              readings,
               icon: KIcons.readings,
               title: l.settingsDataReadings,
               description: l.settingsDataReadingsDesc,
@@ -97,13 +122,45 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               confirmMessage: l.settingsDataReadingsMessage,
             ),
             _cache(
-              ref.watch(pluginLogStorageProvider),
+              logs,
               icon: KIcons.pluginLogs,
               title: l.settingsDataLogs,
               description: l.settingsDataLogsDesc,
               clearLabel: l.settingsDataLogsClear,
               confirmTitle: l.settingsDataLogsTitle,
               confirmMessage: l.settingsDataLogsMessage,
+            ),
+          ],
+        ),
+        SetupSection(
+          title: Text(l.settingsDataYoursSection),
+          hint: l.settingsDataYoursHint,
+          hintTooltip: l.settingsSectionHintTooltip(l.settingsDataYoursSection),
+          children: [
+            StoredDataRow.readOnly(
+              data: library,
+              leading: KIcons.dataStorage,
+              title: l.settingsDataLibrary,
+              description: l.settingsDataLibraryDesc,
+              revision: _revision,
+              onMeasured: (bytes) => _measured(library, bytes),
+            ),
+            SetupRowFrame(
+              title: Text(l.settingsDataTotal),
+              titleStyle: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
+              subtitle: Text(l.settingsDataEstimate),
+              sharedTrailing: true,
+              trailing: Text(
+                _total(l, [
+                  waveforms,
+                  lyrics,
+                  translations,
+                  readings,
+                  logs,
+                  library,
+                ]),
+              ),
             ),
           ],
         ),

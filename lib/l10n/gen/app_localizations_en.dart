@@ -7968,6 +7968,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Earlier plugin runs will no longer be in the log.';
 
   @override
+  String get settingsDataYoursSection => 'Your data';
+
+  @override
+  String get settingsDataYoursHint =>
+      'Things you made or kept. Once deleted they are gone.';
+
+  @override
+  String get settingsDataLibrary => 'Library, playlists, listening history';
+
+  @override
+  String get settingsDataLibraryDesc => 'Not cleared here';
+
+  @override
+  String get settingsDataTotal => 'Total';
+
+  @override
+  String get settingsDataEstimate => 'Estimate';
+
+  @override
   String get sleepTimerHint => 'Tap an item to start right away.';
 
   @override

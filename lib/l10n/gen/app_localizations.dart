@@ -10506,6 +10506,42 @@ abstract class AppLocalizations {
   /// **'Earlier plugin runs will no longer be in the log.'**
   String get settingsDataLogsMessage;
 
+  /// No description provided for @settingsDataYoursSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data'**
+  String get settingsDataYoursSection;
+
+  /// No description provided for @settingsDataYoursHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Things you made or kept. Once deleted they are gone.'**
+  String get settingsDataYoursHint;
+
+  /// No description provided for @settingsDataLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library, playlists, listening history'**
+  String get settingsDataLibrary;
+
+  /// No description provided for @settingsDataLibraryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Not cleared here'**
+  String get settingsDataLibraryDesc;
+
+  /// No description provided for @settingsDataTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get settingsDataTotal;
+
+  /// No description provided for @settingsDataEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate'**
+  String get settingsDataEstimate;
+
   /// No description provided for @sleepTimerHint.
   ///
   /// In en, this message translates to:

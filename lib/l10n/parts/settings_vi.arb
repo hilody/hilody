@@ -944,5 +944,11 @@
   "settingsDataLogsDesc": "Dùng khi báo lỗi plugin",
   "settingsDataLogsClear": "Xoá nhật ký plugin",
   "settingsDataLogsTitle": "Xoá nhật ký plugin?",
-  "settingsDataLogsMessage": "Lần chạy trước của plugin sẽ không còn trong nhật ký."
+  "settingsDataLogsMessage": "Lần chạy trước của plugin sẽ không còn trong nhật ký.",
+  "settingsDataYoursSection": "Dữ liệu của bạn",
+  "settingsDataYoursHint": "Do bạn tạo hoặc giữ lại, xoá là mất.",
+  "settingsDataLibrary": "Thư viện, playlist, lịch sử nghe",
+  "settingsDataLibraryDesc": "Không xoá ở đây",
+  "settingsDataTotal": "Tổng",
+  "settingsDataEstimate": "Ước tính"
 }

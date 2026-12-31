@@ -7181,6 +7181,24 @@ class AppLocalizationsVi extends AppLocalizations {
       'Lần chạy trước của plugin sẽ không còn trong nhật ký.';
 
   @override
+  String get settingsDataYoursSection => 'Dữ liệu của bạn';
+
+  @override
+  String get settingsDataYoursHint => 'Do bạn tạo hoặc giữ lại, xoá là mất.';
+
+  @override
+  String get settingsDataLibrary => 'Thư viện, playlist, lịch sử nghe';
+
+  @override
+  String get settingsDataLibraryDesc => 'Không xoá ở đây';
+
+  @override
+  String get settingsDataTotal => 'Tổng';
+
+  @override
+  String get settingsDataEstimate => 'Ước tính';
+
+  @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
 
   @override

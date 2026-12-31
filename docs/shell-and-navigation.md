@@ -597,7 +597,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `SetupSection` per block, one `StoredDataRow` (`data/stored_data_row.dart`)
   per kind of data. A kind is a `StoredData` (`foundation/domain`) opened as a
   `Provider<StoredData>` by the module that owns it; a new block is one more
-  element of the page's `children`.
+  element of the page's `children`. The library, playlists and history row is
+  the database's pages in use without the caches inside it (`DatabaseUsage`),
+  and Total sums what could be measured.
 - **Appearance (`appearance_settings_page.dart`):** `ThemeLanguageRows`,
   `AppColorRow` (colour source picker), pure
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,
