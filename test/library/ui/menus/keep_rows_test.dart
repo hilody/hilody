@@ -425,12 +425,9 @@ void main() {
         step: const Duration(milliseconds: 100),
         andSettle: true,
       );
-      if (!favorites) {
-        await t.tap(find.text('Advanced'));
-        await t.pumpAndSettle();
-      } else {
-        expect(find.text('Advanced'), findsNothing);
-      }
+      expect(find.text('Keep'), findsNothing);
+      await t.tap(find.text('Advanced'));
+      await t.pumpAndSettle();
       expect(find.text('Keep'), findsOneWidget);
       expect(port.targets.single.kind, 'playlist');
       expect(port.targets.single.key, uid);

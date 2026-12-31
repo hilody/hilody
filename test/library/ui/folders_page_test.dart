@@ -14,6 +14,7 @@ import 'package:hilody/src/library/ui/folders/folder_locations.dart';
 import 'package:hilody/src/library/ui/folders/folder_play.dart';
 import 'package:hilody/src/library/ui/folders/folder_slivers.dart';
 import 'package:hilody/src/library/ui/folders/folder_tile.dart';
+import 'package:hilody/src/library/ui/folders/folders_view_switch.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/platform/domain/storage_volumes.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
@@ -77,6 +78,40 @@ String _at(MusicFolder folder, String key) =>
     FolderLocation(sourceUid: folder.sourceUid, key: key).path;
 
 void main() {
+  testWidgets(
+    'the open folder menu plays the whole tree with the folder context',
+    (tester) async {
+      final playback = FakePlaybackCommands();
+      final (h, folder) = await _single(tester, playback: playback);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(FoldersViewSwitch),
+          matching: byIconButton('More options'),
+        ),
+      );
+      await pumpMenu(tester);
+      expect(find.text('Go to'), findsNothing);
+      expect(find.text('Shuffle'), findsOneWidget);
+      await tester.tap(find.text('Play'));
+      await pumpMenu(tester);
+      final call = playback.calls.single as PlayTracksCall;
+      expect(
+        call.tracks,
+        await songIds(
+          h.db,
+          folderPlayScope(folder.sourceId, ''),
+          SortOrder.by(SortCriterion.title),
+          '',
+        ),
+      );
+      expect(
+        call.context,
+        folderPlayContext(folder.sourceUid, '', folder.name),
+      );
+      await unmountApp(tester);
+    },
+  );
+
   testWidgets('Try again reads it again', (tester) async {
     var reads = 0;
     final h = await pumpLibrary(

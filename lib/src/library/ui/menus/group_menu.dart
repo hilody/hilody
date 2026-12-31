@@ -126,7 +126,7 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
     ),
     playlistAction: playlistAction,
   );
-  final contextGroup = playRows(l10n, data.ids, context, own: own);
+  final contextGroup = playRows(l10n, data.ids, context);
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
   final spec = MenuSpec(

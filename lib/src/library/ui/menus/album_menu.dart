@@ -64,8 +64,7 @@ class AlbumMenuData {
 
 /// Menu of an album in the fixed group order.
 ///
-/// On the album's own page ([OwnOrigin]) there is no "Go to album" destination
-/// and no Play / Shuffle (the page has those buttons).
+/// On the album's own page ([OwnOrigin]) there is no "Go to album" destination.
 MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
   final l10n = env.l10n;
   final album = data.album;
@@ -177,7 +176,7 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
     playlistAction: playlistAction,
   );
 
-  final contextGroup = playRows(l10n, data.ids, context, own: own);
+  final contextGroup = playRows(l10n, data.ids, context);
   final itemGroup = <MenuItemSpec>[?aiRow];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 

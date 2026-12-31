@@ -124,6 +124,10 @@ void main() {
 
   test('add to playlist is disabled for an album without tracks', () {
     final spec = _menu(tracks: 0);
+    for (final id in [MenuItemId.play, MenuItemId.shuffle]) {
+      expect(rowOf(spec, id).active, isFalse);
+      expect(rowOf(spec, id).subtitle, l10n.libraryNothingToPlay);
+    }
     expect(spec.tiles, <MenuItemId>[.playNext, .queueAppend, .playlist]);
     expect(hasRow(spec, MenuItemId.playlist), isFalse);
     expect(hasRow(spec, MenuItemId.favorite), isFalse);
@@ -283,14 +287,13 @@ void main() {
     expect(exclusion.ids, {id1, id2});
   });
 
-  test('own page: no "Go to album", no play, no shuffle', () {
+  test('own page: Play and Shuffle outside without "Go to album"', () {
     final spec = _menu(
       origin: const MenuOrigin.own(),
       owners: [ArtistRef(ArtistKey('miles'), 'Miles')],
     );
-    expect(spec.advanced, isEmpty);
-    expect(hasRow(spec, MenuItemId.play), isFalse);
-    expect(hasRow(spec, MenuItemId.shuffle), isFalse);
+    expect(rowIds(spec.groups), <MenuItemId>[.play, .shuffle, .goTo, .edit]);
+    expect(rowIds(spec.advanced), <MenuItemId>[.copy, .hide]);
     expect(
       goLocations(spec),
       isNot(contains(LibraryLocations.album(albumKeyOf('Blue', 'Miles')))),

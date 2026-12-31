@@ -150,7 +150,6 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
     l10n,
     data.ids,
     context,
-    own: own,
     playSubtitle: withSub ? l10n.libraryMenuIncludesSubfolders : null,
   );
   final contextGroup = <MenuItemSpec>[

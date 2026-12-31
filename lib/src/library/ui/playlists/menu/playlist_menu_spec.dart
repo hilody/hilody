@@ -1,6 +1,7 @@
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../media/domain/track_id.dart';
 import '../../../../media/domain/track_info.dart' show TrackAvailability;
 import '../../../domain/ask_ai_target.dart';
 import '../../../domain/playlists/playlist_models.dart';
@@ -23,7 +24,7 @@ import 'playlist_menu_rows.dart';
 
 /// Menu of a playlist (not Favorites) in the fixed group order.
 ///
-/// [onOwnPage] hides "Go to playlist", Play and Shuffle (the page has them);
+/// [onOwnPage] hides "Go to playlist".
 /// [pageRoute] is handed to the delete flow so the page leaves before the
 /// playlist goes.
 MenuSpec buildPlaylistMenu(
@@ -31,6 +32,7 @@ MenuSpec buildPlaylistMenu(
   MenuEnv env, {
   required bool onOwnPage,
   required bool desktop,
+  List<TrackId>? pagePlayIds,
   List<MenuItemSpec> keep = const [],
   ModalRoute<Object?>? pageRoute,
 }) {
@@ -120,9 +122,8 @@ MenuSpec buildPlaylistMenu(
   );
   final contextGroup = playRows(
     l10n,
-    playable,
+    pagePlayIds ?? playable,
     playlistPlayContext(l10n, summary),
-    own: onOwnPage,
   );
   final itemGroup = <MenuItemSpec>[
     MenuItemSpec(
@@ -145,5 +146,5 @@ MenuSpec buildPlaylistMenu(
     origin: MenuOrigin.playlist(summary.uid),
     favoriteClosesWhenOn: hasRemote,
   );
-  return placeMenu(spec, onOwnPage ? MenuKind.playlistPage : MenuKind.playlist);
+  return placeMenu(spec, MenuKind.playlist);
 }

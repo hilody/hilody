@@ -211,7 +211,7 @@ void main() {
   );
 
   group('on the playlist\'s own page', () {
-    uiTest('no Go to, Play or Shuffle', (t) async {
+    uiTest('Play and Shuffle without Go to', (t) async {
       final h = await _pump(t);
       final l10n = h.l10n(t);
       final uid = await _seed(t, h);
@@ -219,8 +219,8 @@ void main() {
       await _open(t, h, uid, own: true);
       expect(find.text(l10n.libraryMenuAdvanced), findsOneWidget);
       expect(find.text(l10n.playlistMenuGoTo), findsNothing);
-      expect(find.text(l10n.libraryPlay), findsNothing);
-      expect(find.text(l10n.libraryShuffle), findsNothing);
+      expect(find.text(l10n.libraryPlay), findsOneWidget);
+      expect(find.text(l10n.libraryShuffle), findsOneWidget);
       expect(find.text(l10n.playlistMenuEdit), findsOneWidget);
       await t.tap(find.text(l10n.libraryMenuAdvanced));
       await settleIo(

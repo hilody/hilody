@@ -148,8 +148,9 @@ Layer split:
 
 ## Playlist menus
 
-The card offers Play, Shuffle and Go to. The playlist page instead keeps
-Edit, Ask AI when available, Copy name, Duplicate and Export M3U visible.
+Cards and pages offer Play and Shuffle. Only cards offer Go to. Page menus
+use the same available songs and sort as the page buttons, ignoring the filter.
+Cards play in saved order. Edit and Ask AI stay visible when available.
 Delete stays last and asks for confirmation. Favorites keeps Save as playlist
 visible and disables the header heart. Up to five rows stay on the main page,
 including cleanup actions. Unsupported exports are hidden.

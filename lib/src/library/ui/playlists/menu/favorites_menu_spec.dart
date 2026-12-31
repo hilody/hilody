@@ -1,5 +1,6 @@
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../../../media/domain/track_id.dart';
 import '../../../domain/playlists/playlist_models.dart';
 import '../../library_locations.dart';
 import '../../menus/copy_menu.dart';
@@ -17,12 +18,13 @@ import 'playlist_menu_rows.dart';
 ///
 /// No edit, delete, cover button or "Ask AI"; the header keeps
 /// "Like all" in place, dimmed ("Already in Favorites"). [onOwnPage] hides
-/// "Go to Favorites", Play and Shuffle.
+/// "Go to Favorites".
 MenuSpec buildFavoritesMenu(
   PlaylistDetail detail,
   MenuEnv env, {
   required bool onOwnPage,
   required bool desktop,
+  List<TrackId>? pagePlayIds,
   List<MenuItemSpec> keep = const [],
   required DateTime today,
 }) {
@@ -83,9 +85,8 @@ MenuSpec buildFavoritesMenu(
   );
   final contextGroup = playRows(
     l10n,
-    playable,
+    pagePlayIds ?? playable,
     playlistPlayContext(l10n, summary),
-    own: onOwnPage,
   );
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
@@ -97,8 +98,5 @@ MenuSpec buildFavoritesMenu(
     tileRows: tileRows,
     origin: MenuOrigin.playlist(summary.uid),
   );
-  return placeMenu(
-    spec,
-    onOwnPage ? MenuKind.favoritesPage : MenuKind.favorites,
-  );
+  return placeMenu(spec, MenuKind.favorites);
 }

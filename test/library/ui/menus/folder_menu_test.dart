@@ -1,11 +1,18 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/domain/browse/folder_tree.dart';
+import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/ui/folders/folder_locations.dart';
-import 'package:hilody/src/library/domain/browse/folder_tree.dart';
+import 'package:hilody/src/library/ui/folders/folder_place.dart';
+import 'package:hilody/src/library/ui/folders/folders_view_switch.dart';
 import 'package:hilody/src/library/ui/menus/folder_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../support/icon_button_finders.dart';
 import 'menu_fixtures.dart';
 
 MenuSpec _menu({
@@ -34,6 +41,35 @@ MenuSpec _menu({
 );
 
 void main() {
+  testWidgets('open folders have a menu in tree and flat views', (t) async {
+    final root = buildFolderTrees(
+      [musicFolder],
+      [(sourceId: 1, locator: 'Jazz/song.mp3', coverKey: null)],
+    ).single;
+    final node = root.nodeAt('Jazz')!;
+    for (final view in FolderView.values) {
+      final key = (location: FolderLocation.top, view: view, compact: false);
+      final place = view == FolderView.tree
+          ? LevelPlace(root, node, multiRoot: false)
+          : FlatOpenPlace(root, node);
+      await t.pumpWidget(
+        ProviderScope(
+          key: ValueKey(view),
+          overrides: [
+            folderPlaceProvider(key).overrideWithValue(AsyncData(place)),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: FoldersViewSwitch(placeKey: key, open: (_) {}),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(byIconButton(l10n.libraryMenuMore), findsOneWidget);
+    }
+  });
   test('without direct songs all five rows stay outside', () {
     final spec = _menu(direct: 0);
     expect(rowIds(spec.groups), <MenuItemId>[
@@ -162,22 +198,17 @@ void main() {
     );
   });
 
-  test('own page: reveal stays outside; no Go to, play, shuffle', () {
+  test('own page: play actions outside and reveal in Advanced', () {
     final spec = _menu(origin: const MenuOrigin.own());
     expect(hasRow(spec, MenuItemId.goTo), isFalse);
     expect(
       rowOf(spec, MenuItemId.reveal).action,
       const MenuAction.reveal('/home/u/Music/Jazz'),
     );
-    expect(spec.advanced, isEmpty);
-    expect(rowIds(spec.groups), <MenuItemId>[
-      .playDirect,
-      .copy,
-      .reveal,
-      .exclude,
-    ]);
-    expect(hasRow(spec, MenuItemId.play), isFalse);
-    expect(hasRow(spec, MenuItemId.shuffle), isFalse);
+    expect(rowIds(spec.advanced), <MenuItemId>[.copy, .reveal, .exclude]);
+    expect(rowIds(spec.groups), <MenuItemId>[.play, .shuffle, .playDirect]);
+    expect(hasRow(spec, MenuItemId.play), isTrue);
+    expect(hasRow(spec, MenuItemId.shuffle), isTrue);
     expect(hasRow(spec, MenuItemId.playDirect), isTrue);
   });
 

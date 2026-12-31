@@ -120,13 +120,13 @@ void main() {
     expect(spec.header.note, '5 songs • 10 min');
   });
 
-  test('own page hides the kind link, play and shuffle', () {
+  test('own page hides only the kind link', () {
     for (final kind in GroupMenuKind.values) {
       final spec = _menu(kind, origin: const MenuOrigin.own(), key: 'k');
       expect(hasRow(spec, MenuItemId.goGenre), isFalse);
       expect(hasRow(spec, MenuItemId.goLanguage), isFalse);
-      expect(hasRow(spec, MenuItemId.play), isFalse);
-      expect(hasRow(spec, MenuItemId.shuffle), isFalse);
+      expect(hasRow(spec, MenuItemId.play), isTrue);
+      expect(hasRow(spec, MenuItemId.shuffle), isTrue);
       expect(
         goLocations(spec),
         isNot(

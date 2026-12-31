@@ -73,16 +73,16 @@ const _cases = [
     'play shuffle -keepOffline -keepOffline playlistEdit playlistAskAi goTo -copy -playlistDuplicate -playlistExportM3u -playlistExportM3uRelative -playlistRemoveDuplicates -playlistRemoveMissing -playlistDelete',
   ),
   (
-    MenuKind.playlistPage,
-    '-keepOffline -keepOffline playlistEdit playlistAskAi copy playlistDuplicate playlistExportM3u -playlistExportM3uRelative -playlistRemoveDuplicates -playlistRemoveMissing -playlistDelete',
+    MenuKind.playlist,
+    'play shuffle -keepOffline -keepOffline playlistEdit playlistAskAi -copy -playlistDuplicate -playlistExportM3u -playlistExportM3uRelative -playlistRemoveDuplicates -playlistRemoveMissing -playlistDelete',
   ),
   (
     MenuKind.favorites,
     'play shuffle -keepOffline -keepOffline playlistSaveAs goTo -copy -playlistExportM3u -playlistRemoveMissing -playlistClearFavorites',
   ),
   (
-    MenuKind.favoritesPage,
-    '-keepOffline -keepOffline playlistSaveAs copy playlistExportM3u playlistRemoveMissing playlistClearFavorites',
+    MenuKind.favorites,
+    'play shuffle -keepOffline -keepOffline playlistSaveAs -copy -playlistExportM3u -playlistRemoveMissing -playlistClearFavorites',
   ),
   (
     MenuKind.onlineCard,

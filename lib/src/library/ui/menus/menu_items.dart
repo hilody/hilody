@@ -223,32 +223,26 @@ List<List<MenuItemSpec>> withAdvanced(
   );
 }
 
-/// "Play" and "Shuffle" of a set of tracks; none on the item's own page,
-/// where the page has the buttons.
+/// Cards and page menus both offer playback, even for empty collections.
 List<MenuItemSpec> playRows(
   AppLocalizations l10n,
   List<TrackId> ids,
   PlayContext context, {
-  required bool own,
   String? playSubtitle,
 }) => [
-  if (!own) ...[
+  for (final shuffle in [false, true])
     MenuItemSpec(
-      MenuItemId.play,
-      icon: KIcons.play,
-      title: l10n.libraryPlay,
-      subtitle: playSubtitle,
-      action: MenuAction.play(ids, shuffle: false, context: context),
+      shuffle ? MenuItemId.shuffle : MenuItemId.play,
+      icon: shuffle ? KIcons.shuffle : KIcons.play,
+      title: shuffle ? l10n.libraryShuffle : l10n.libraryPlay,
+      subtitle: ids.isEmpty
+          ? l10n.libraryNothingToPlay
+          : shuffle
+          ? null
+          : playSubtitle,
+      action: MenuAction.play(ids, shuffle: shuffle, context: context),
       enabled: ids.isNotEmpty,
     ),
-    MenuItemSpec(
-      MenuItemId.shuffle,
-      icon: KIcons.shuffle,
-      title: l10n.libraryShuffle,
-      action: MenuAction.play(ids, shuffle: true, context: context),
-      enabled: ids.isNotEmpty,
-    ),
-  ],
 ];
 
 /// Without favoriteIds the presenter cannot turn this into a removal.

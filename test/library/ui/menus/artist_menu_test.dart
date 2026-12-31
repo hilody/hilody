@@ -91,15 +91,12 @@ void main() {
     expect(hasRow(_menu(own: 0, appears: 0), MenuItemId.goAlbum), isFalse);
   });
 
-  test(
-    'own page hides the artist link and play, and links to no self page',
-    () {
-      final spec = _menu(origin: const MenuOrigin.own());
-      expect(hasRow(spec, MenuItemId.play), isFalse);
-      expect(hasRow(spec, MenuItemId.shuffle), isFalse);
-      expect(goLocations(spec), isNot(contains(LibraryLocations.artist(_key))));
-    },
-  );
+  test('own page hides only the artist link', () {
+    final spec = _menu(origin: const MenuOrigin.own());
+    expect(hasRow(spec, MenuItemId.play), isTrue);
+    expect(hasRow(spec, MenuItemId.shuffle), isTrue);
+    expect(goLocations(spec), isNot(contains(LibraryLocations.artist(_key))));
+  });
 
   test('several folders appear in Go to sub-page', () {
     final spec = _menu(origin: const MenuOrigin.own());

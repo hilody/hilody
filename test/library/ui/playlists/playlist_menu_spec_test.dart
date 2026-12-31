@@ -115,13 +115,15 @@ void main() {
               desktop: false,
             );
             expect(idsOf(spec.groups).expand((g) => g), <MenuItemId>[
+              .play,
+              .shuffle,
               .playlistEdit,
               .playlistAskAi,
+            ]);
+            expect(idsOf(spec.advanced).expand((g) => g), <MenuItemId>[
               .copy,
               .playlistDuplicate,
               .playlistExportM3u,
-            ]);
-            expect(idsOf(spec.advanced).expand((g) => g), <MenuItemId>[
               .playlistExportM3uRelative,
               if (duplicate) .playlistRemoveDuplicates,
               if (missing) .playlistRemoveMissing,
@@ -169,12 +171,20 @@ void main() {
       },
     );
 
-    test('on its own page: no go to, Play or Shuffle', () async {
+    test('on its own page: Play and Shuffle without Go to', () async {
       final spec = _playlist(await playlist(), own: true);
       expect(idsOf(spec.groups), [
+        [MenuItemId.play, MenuItemId.shuffle],
         [MenuItemId.playlistEdit],
+      ]);
+      expect(idsOf(spec.advanced), [
         [MenuItemId.copy],
-        [MenuItemId.playlistDuplicate, MenuItemId.playlistExportM3u],
+        [
+          MenuItemId.playlistDuplicate,
+          MenuItemId.playlistExportM3u,
+          MenuItemId.playlistExportM3uRelative,
+        ],
+        [MenuItemId.playlistDelete],
       ]);
     });
 
@@ -442,17 +452,20 @@ void main() {
       },
     );
 
-    test('on its own page the go to and play rows are left out', () async {
+    test('on its own page only Go to is left out', () async {
       final spec = _favorites(await favorites(), own: true);
       expect(idsOf(spec.groups), [
+        [MenuItemId.play, MenuItemId.shuffle],
         [MenuItemId.playlistSaveAs],
+      ]);
+      expect(idsOf(spec.advanced), [
         [MenuItemId.copy],
         [MenuItemId.playlistExportM3u],
         [MenuItemId.playlistClearFavorites],
       ]);
     });
 
-    test('five Favorites page rows stay outside when Keep is added', () async {
+    test('three Favorites page rows stay outside when Keep is added', () async {
       final detail = await favorites(missing: true);
       for (final withKeep in [false, true]) {
         final spec = buildFavoritesMenu(
@@ -471,14 +484,16 @@ void main() {
           ],
         );
         expect(idsOf(spec.groups).expand((g) => g), <MenuItemId>[
+          .play,
+          .shuffle,
           .playlistSaveAs,
+        ]);
+        expect(idsOf(spec.advanced).expand((g) => g), <MenuItemId>[
+          if (withKeep) .keepOffline,
           .copy,
           .playlistExportM3u,
           .playlistRemoveMissing,
           .playlistClearFavorites,
-        ]);
-        expect(idsOf(spec.advanced).expand((g) => g), <MenuItemId>[
-          if (withKeep) .keepOffline,
         ]);
       }
     });

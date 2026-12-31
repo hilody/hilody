@@ -167,7 +167,7 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
     playlistAction: playlistAction,
   );
 
-  final contextGroup = playRows(l10n, data.ids, context, own: own);
+  final contextGroup = playRows(l10n, data.ids, context);
   final itemGroup = <MenuItemSpec>[?aiRow];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
@@ -265,7 +265,7 @@ MenuSpec buildComposerMenu(
     ),
     playlistAction: playlistAction,
   );
-  final contextGroup = playRows(l10n, data.ids, context, own: own);
+  final contextGroup = playRows(l10n, data.ids, context);
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
   final spec = MenuSpec(
     header: MenuHeader(
