@@ -48,6 +48,10 @@ final class BackupExportSaved extends BackupExportState {
 }
 
 enum BackupExportError {
+  /// Nothing to do with the chosen place.
+  failed,
+
+  /// The chosen place could not be written.
   write,
   noSpace,
 
@@ -169,22 +173,22 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     } on BackupWriteFailed catch (e) {
       _log.warning('backup not written', e);
       end = BackupExportFailed(
-        e.noSpace ? BackupExportError.noSpace : BackupExportError.write,
+        e.noSpace ? BackupExportError.noSpace : BackupExportError.failed,
       );
     } on FileSystemException catch (e) {
       _log.warning('backup not written', e);
       end = BackupExportFailed(
-        isDiskFull(e) ? BackupExportError.noSpace : BackupExportError.write,
+        isDiskFull(e) ? BackupExportError.noSpace : BackupExportError.failed,
       );
     } on DocumentPickerException catch (e) {
       // Another dialog of the app is open: nothing to report.
       if (e.failure != DocumentPickerFailure.busy) {
         _log.warning('backup save dialog failed', e);
-        end = const BackupExportFailed(BackupExportError.write);
+        end = const BackupExportFailed(BackupExportError.failed);
       }
     } on Object catch (e, stack) {
       _log.severe('backup export failed', e, stack);
-      end = const BackupExportFailed(BackupExportError.write);
+      end = const BackupExportFailed(BackupExportError.failed);
     } finally {
       await _delete(folder);
       if (target != null && end is! BackupExportSaved) {

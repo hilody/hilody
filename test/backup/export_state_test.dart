@@ -185,7 +185,7 @@ void main() {
         whilePicking: () => db.customStatement('DROP TABLE play_log'),
       );
       await start();
-      expect((state() as BackupExportFailed).error, BackupExportError.write);
+      expect((state() as BackupExportFailed).error, BackupExportError.failed);
       expect(calls, ['create']);
     });
 
@@ -227,6 +227,7 @@ void main() {
     // A cache folder that is a file: the error of the OS names the path.
     File('${folder().parent.path}/backup').createSync();
     await start();
+    expect((state() as BackupExportFailed).error, BackupExportError.failed);
     picker.onCreate = (_, _) async => throw const DocumentPickerException(
       DocumentPickerFailure.failed,
       'content://x/secret',

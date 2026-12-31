@@ -8053,6 +8053,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBackupDone => 'Done';
 
   @override
+  String get settingsBackupError => 'Could not export. Try again.';
+
+  @override
   String get settingsBackupWriteError =>
       'Could not write the file to the chosen place. Choose another place and export again.';
 

@@ -86,6 +86,7 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
             icon: KIcons.errorCircle,
             tone: KInlineNoticeTone.error,
             message: switch (error) {
+              BackupExportError.failed => l.settingsBackupError,
               BackupExportError.write => l.settingsBackupWriteError,
               BackupExportError.noSpace => l.settingsBackupSpaceError,
               BackupExportError.broken => l.settingsBackupBrokenError(file!),

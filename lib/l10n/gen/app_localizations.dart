@@ -10577,6 +10577,12 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get settingsBackupDone;
 
+  /// No description provided for @settingsBackupError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export. Try again.'**
+  String get settingsBackupError;
+
   /// No description provided for @settingsBackupWriteError.
   ///
   /// In en, this message translates to:

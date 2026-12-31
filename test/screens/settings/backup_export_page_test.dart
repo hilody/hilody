@@ -119,6 +119,7 @@ void main() {
     BackupExportIdle(),
     BackupExportRunning(cancellable: true),
     BackupExportSaved('hilody-backup-2026-12-25.zip', 3565158),
+    BackupExportFailed(BackupExportError.failed),
     BackupExportFailed(BackupExportError.write),
     BackupExportFailed(BackupExportError.noSpace),
     BackupExportFailed(

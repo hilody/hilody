@@ -7239,6 +7239,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsBackupDone => 'Xong';
 
   @override
+  String get settingsBackupError => 'Không xuất được. Thử lại.';
+
+  @override
   String get settingsBackupWriteError =>
       'Không ghi được tệp vào chỗ đã chọn. Chọn chỗ khác rồi xuất lại.';
 

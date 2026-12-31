@@ -5408,6 +5408,7 @@
   "settingsBackupCancelled": "Đã huỷ, không có tệp nào được lưu",
   "settingsBackupSaved": "Đã lưu bản sao lưu",
   "settingsBackupDone": "Xong",
+  "settingsBackupError": "Không xuất được. Thử lại.",
   "settingsBackupWriteError": "Không ghi được tệp vào chỗ đã chọn. Chọn chỗ khác rồi xuất lại.",
   "settingsBackupSpaceError": "Máy không đủ chỗ trống để xuất. Giải phóng bớt rồi thử lại.",
   "settingsBackupBrokenError": "Tệp vừa ghi bị hỏng và chưa xoá được. Hãy xoá {file} rồi xuất lại.",
