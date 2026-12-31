@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/backup/data/backup_exporter.dart';
+import 'package:hilody/src/backup/data/backup_reader.dart';
 import 'package:hilody/src/backup/domain/backup_columns.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/domain/shareable_link.dart';
@@ -1229,11 +1230,34 @@ void main() {
       "VALUES ('song', 'trk-1', '$_coverA', 1)",
     );
 
-    await expectLater(
-      export(choices: {BackupChoice.edits}),
-      throwsStateError,
-    );
+    await expectLater(export(choices: {BackupChoice.edits}), throwsStateError);
     expect(target.existsSync(), isFalse);
+  });
+
+  test('rated songs are read a range of the table at a time', () async {
+    final source = await addSource(db);
+    for (var i = 0; i < 6; i++) {
+      await addTrack(db, source, uid: 't$i', locator: '$i');
+    }
+    await db.customStatement(
+      "UPDATE tracks SET rating = 1 WHERE uid IN ('t0', 't5')",
+    );
+
+    final batches = await BackupReader(
+      db,
+      batchRows: 2,
+    ).read(BackupPart.trackUser).toList();
+
+    expect(
+      [
+        for (final batch in batches) [for (final l in batch) l['track']],
+      ],
+      [
+        ['t0'],
+        <Object?>[],
+        ['t5'],
+      ],
+    );
   });
 
   test('a cover without a picture to take is left out and counted', () async {

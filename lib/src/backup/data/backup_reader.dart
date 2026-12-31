@@ -135,6 +135,20 @@ class BackupReader {
     }
     final where = query.where == null ? '' : ' AND ${query.where}';
     var after = 0;
+    // Few songs match and no index finds them: a LIMIT on the matches would
+    // walk the whole table in one statement.
+    if (part == BackupPart.trackUser) {
+      while (true) {
+        final end = await _rangeEnd(query.table, after);
+        if (end == null) return;
+        final rows = await _query(
+          '$select WHERE t.rowid > ? AND t.rowid <= ?$where ORDER BY t.rowid',
+          [after, end],
+        );
+        after = end;
+        yield await _lines(part, rows);
+      }
+    }
     while (true) {
       final rows = await _query(
         '$select WHERE t.rowid > ?$where ORDER BY t.rowid LIMIT ?',
@@ -145,6 +159,16 @@ class BackupReader {
       yield await _lines(part, rows);
       if (rows.length < batchRows) return;
     }
+  }
+
+  /// The last key of the next [batchRows] rows of [table], null past the end.
+  Future<int?> _rangeEnd(String table, int after) async {
+    final rows = await _query(
+      'SELECT max(id) AS id FROM (SELECT rowid AS id FROM "$table" '
+      'WHERE rowid > ? ORDER BY rowid LIMIT ?)',
+      [after, batchRows],
+    );
+    return rows.single['id'] as int?;
   }
 
   Future<List<BackupLine>> _query(String sql, List<int> arguments) async {
