@@ -354,6 +354,19 @@ void main() {
     });
   }
 
+  test('a copy is dropped only while it is the current one', () async {
+    final store = await open();
+    final old = await put(store, 'a');
+    final next = await put(store, 'a');
+    expect(await store.dropCopy(old), isTrue);
+    expect(store.lookup(key('a')), same(next));
+
+    await File('${dir.path}/.owner').writeAsString('other');
+    expect(await store.dropCopy(next), isTrue);
+    expect(store.lookup(key('a')), isNull);
+    expect(await files(dir), isEmpty);
+  });
+
   test('a deletion that did not happen says so', () async {
     final store = await open();
     await put(store, 'a');

@@ -226,6 +226,14 @@ class StreamStore {
   Future<bool> drop(StreamKey key) =>
       _delete(() => _retire(_slot(key.group, key.item)));
 
+  /// [drop], but only while [copy] is still the song's copy, so a late playback
+  /// cannot drop the one that replaced it.
+  Future<bool> dropCopy(StreamCopy copy) => _delete(() {
+    // By code: a folder taken back is scanned into new objects.
+    if (copy._slot.current?.code != copy.code) return Future.value(true);
+    return _retire(copy._slot);
+  });
+
   /// Runs a deletion once the opening scan is done, and once more if it found
   /// the folder lost and took it back. False when the store is off or closed,
   /// or something stayed.
