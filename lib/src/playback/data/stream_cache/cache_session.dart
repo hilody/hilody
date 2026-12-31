@@ -349,7 +349,8 @@ class CacheSession {
     };
   }
 
-  /// Drops the copy taken by [useStored]: the song is opened from upstream.
+  /// Drops the copy this playback took from the store, whose start failed the
+  /// format check.
   void discard() {
     if (_copy case final copy?) unawaited(store.dropCopy(copy));
     unawaited(_reader?.then((reader) => reader?.close()));
@@ -539,7 +540,9 @@ class CacheSession {
       await closing;
       final total = copy.info.total;
       final lacking = total - copy.ranges.length;
-      if (lacking <= 0 || lacking > fillBytes || copy.dead) return;
+      // With the cap at zero nothing fetched would be stored.
+      if (store.capBytes <= 0 || copy.dead) return;
+      if (lacking <= 0 || lacking > fillBytes) return;
       reader = await store.openReader(copy);
       if (reader == null) return;
       for (final (from, to) in copy.ranges.missing(0, total)) {
