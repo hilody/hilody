@@ -78,6 +78,15 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
               confirmMessage: l.settingsDataLyricsMessage,
             ),
             _cache(
+              ref.watch(translationStorageProvider),
+              icon: KIcons.languages,
+              title: l.settingsDataTranslations,
+              description: l.settingsDataTranslationsDesc,
+              clearLabel: l.settingsDataTranslationsClear,
+              confirmTitle: l.settingsDataTranslationsTitle,
+              confirmMessage: l.settingsDataTranslationsMessage,
+            ),
+            _cache(
               ref.watch(readingCacheProvider),
               icon: KIcons.readings,
               title: l.settingsDataReadings,

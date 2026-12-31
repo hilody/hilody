@@ -7149,6 +7149,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Lời được tìm lại khi bạn mở bài. Lời bạn đã chọn giữ không mất.';
 
   @override
+  String get settingsDataTranslations => 'Bản dịch lời';
+
+  @override
+  String get settingsDataTranslationsDesc => 'Dịch lại có thể tốn lượt gọi AI';
+
+  @override
+  String get settingsDataTranslationsClear => 'Xoá bản dịch lời';
+
+  @override
+  String get settingsDataTranslationsTitle => 'Xoá bản dịch lời?';
+
+  @override
+  String get settingsDataTranslationsMessage =>
+      'Bài đã dịch phải dịch lại. Nếu dùng dịch vụ AI, việc đó có thể tốn phí.';
+
+  @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
 
   @override

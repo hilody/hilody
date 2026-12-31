@@ -7935,6 +7935,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lyrics are looked up again when you open a song. Lyrics you chose to keep are not lost.';
 
   @override
+  String get settingsDataTranslations => 'Lyrics translations';
+
+  @override
+  String get settingsDataTranslationsDesc =>
+      'Translating again may use AI calls';
+
+  @override
+  String get settingsDataTranslationsClear => 'Clear lyrics translations';
+
+  @override
+  String get settingsDataTranslationsTitle => 'Clear lyrics translations?';
+
+  @override
+  String get settingsDataTranslationsMessage =>
+      'Translated songs need translating again. With an AI service that may cost money.';
+
+  @override
   String get sleepTimerHint => 'Tap an item to start right away.';
 
   @override

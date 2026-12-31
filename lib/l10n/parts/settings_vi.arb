@@ -934,5 +934,10 @@
   "settingsDataLyricsDesc": "Lời bạn đã chọn giữ không bị xoá",
   "settingsDataLyricsClear": "Xoá lời bài đã tải",
   "settingsDataLyricsTitle": "Xoá lời bài đã tải?",
-  "settingsDataLyricsMessage": "Lời được tìm lại khi bạn mở bài. Lời bạn đã chọn giữ không mất."
+  "settingsDataLyricsMessage": "Lời được tìm lại khi bạn mở bài. Lời bạn đã chọn giữ không mất.",
+  "settingsDataTranslations": "Bản dịch lời",
+  "settingsDataTranslationsDesc": "Dịch lại có thể tốn lượt gọi AI",
+  "settingsDataTranslationsClear": "Xoá bản dịch lời",
+  "settingsDataTranslationsTitle": "Xoá bản dịch lời?",
+  "settingsDataTranslationsMessage": "Bài đã dịch phải dịch lại. Nếu dùng dịch vụ AI, việc đó có thể tốn phí."
 }

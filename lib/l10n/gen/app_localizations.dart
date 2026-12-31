@@ -10446,6 +10446,36 @@ abstract class AppLocalizations {
   /// **'Lyrics are looked up again when you open a song. Lyrics you chose to keep are not lost.'**
   String get settingsDataLyricsMessage;
 
+  /// No description provided for @settingsDataTranslations.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics translations'**
+  String get settingsDataTranslations;
+
+  /// No description provided for @settingsDataTranslationsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Translating again may use AI calls'**
+  String get settingsDataTranslationsDesc;
+
+  /// No description provided for @settingsDataTranslationsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear lyrics translations'**
+  String get settingsDataTranslationsClear;
+
+  /// No description provided for @settingsDataTranslationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear lyrics translations?'**
+  String get settingsDataTranslationsTitle;
+
+  /// No description provided for @settingsDataTranslationsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Translated songs need translating again. With an AI service that may cost money.'**
+  String get settingsDataTranslationsMessage;
+
   /// No description provided for @sleepTimerHint.
   ///
   /// In en, this message translates to:
