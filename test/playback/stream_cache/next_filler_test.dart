@@ -321,6 +321,19 @@ void main() {
     expect(last.asked, hasLength(1));
   });
 
+  test('a large file is asked for in pieces', () async {
+    const large = 9 << 20;
+    final file = patternedMp3(large);
+    server = RangeServer(file);
+    hub = CacheHub(server, cacheLimits);
+    final background = RangeServer(file);
+    final p = await next(background);
+    await idle();
+    await finished(p);
+    expect(background.asked, ['0-${(8 << 20) - 1}', '${8 << 20}-${large - 1}']);
+    expect(await stored(), file);
+  });
+
   for (final (name, kind, code) in [
     ('401', RemoteFailureKind.authRequired, 'http-401'),
     ('403', RemoteFailureKind.authRequired, 'http-403'),

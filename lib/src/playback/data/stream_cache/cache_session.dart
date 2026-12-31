@@ -44,6 +44,10 @@ class CacheSession {
 
   static const _fillWait = Duration(seconds: 15);
 
+  /// The longest request of a download, so none holds a place at the server
+  /// for a whole large file.
+  static const _requestBytes = 8 << 20;
+
   /// How often a download flushes, so its queue never fills up.
   static const _flushBytes = 1 << 20;
 
@@ -668,7 +672,7 @@ class CacheSession {
       final opened = await upstream.open(
         UpstreamTarget(Uri(), const {}),
         at,
-        to - 1,
+        math.min(to, at + _requestBytes) - 1,
         cancel: cancel,
         deadline: _fillWait,
       );
