@@ -49,9 +49,14 @@ class OnlineMenuActions {
     required bool on,
   }) async {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final root =
+        Navigator.maybeOf(context, rootNavigator: true)?.context ?? context;
+    final messenger = ScaffoldMessenger.maybeOf(root);
     void say(String text) {
-      if (messenger != null && messenger.mounted) {
+      // Over the menu while it stays open, else on the page.
+      if (context.mounted) {
+        KSheetToastHost.show(context, text);
+      } else if (messenger != null && messenger.mounted) {
         showAppSnackBarOn(messenger, text);
       }
     }

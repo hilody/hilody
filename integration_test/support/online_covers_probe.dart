@@ -18,6 +18,7 @@ import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KCover;
+import 'package:material_ui/material_ui.dart' show Tooltip;
 
 import 'harness.dart';
 
@@ -267,10 +268,15 @@ Future<List<String>> openMenuExpectNoGoneNotice(
   final gone = find.text(l10n.libraryNotFoundMessage);
   // KLayeredMenu is private to hilody_ui: a menu is "open" when one of the
   // song menu's queue / playlist rows is on screen.
+  // They are footer tiles: the full name is the tile's tooltip.
   final actions = [l10n.libraryMenuPlayNext, l10n.libraryMenuAddToPlaylist];
   List<String> seen() => [
     for (final a in actions)
-      if (find.text(a).evaluate().isNotEmpty) a,
+      if (find
+          .byWidgetPredicate((w) => w is Tooltip && w.message == a)
+          .evaluate()
+          .isNotEmpty)
+        a,
   ];
   expect(button, findsWidgets, reason: 'no ⋮ button for $what');
   await tester.tap(button.first);

@@ -20,62 +20,72 @@ const String goToPageKey = 'goTo';
 /// Key of the "Sao chép" sub-page in [MenuSpec.pages].
 const String copyPageKey = 'copy';
 
-/// Stable name of a menu row, so tests and callers do not match on text.
+/// Declaration order is display order on the root and Advanced pages.
 enum MenuItemId {
-  goTo,
-  copy,
-  goAlbum,
-  goArtist,
-  goAlbumArtist,
-  goGenre,
-  goLanguage,
-  goFolder,
-  reveal,
-  play,
-  shuffle,
-  playDirect,
-  playlist,
-  favorite,
-  library,
-  keepOffline,
-  edit,
-  select,
-  ai,
-  advanced,
-  lyrics,
-  showLyrics,
-  hideLyrics,
-  lyricsPlace,
-  hide,
-  delete,
-  split,
-  languageSettings,
-  copyPath,
-  exclude,
-  link,
-  copyLink,
-  openOnSource,
-  playlistMove,
-  playlistRemove,
-  playlistEdit,
-  playlistDelete,
-  playlistDuplicate,
-  playlistRemoveDuplicates,
-  playlistRemoveMissing,
-  playlistFavoriteAll,
-  playlistSaveAs,
-  playlistClearFavorites,
-  playlistExportM3u,
-  playlistExportM3uRelative,
-  playlistAskAi,
-  queueAppend,
-  sleepTimer,
-  translate,
-  visualEffects,
-  playThis,
-  playNext,
-  removeFromQueue,
-  radio,
+  playlistRemove(0),
+  removeFromQueue(0),
+  historyRemove(0),
+  playlistMove(0),
+
+  play(1),
+  playThis(1),
+  shuffle(1),
+  playDirect(1),
+  playNext(1),
+  queueAppend(1),
+
+  translate(2),
+  hideLyrics(2),
+  showLyrics(2),
+  library(2),
+  keepOffline(2),
+  playlistSaveAs(2),
+  radio(2),
+  lyrics(2),
+  select(2),
+  playlistEdit(2),
+  ai(2),
+  playlistAskAi(2),
+  playlist(2),
+  favorite(2),
+  sleepTimer(2),
+
+  songHistory(3),
+  goAlbum(3),
+  lyricsPlace(3),
+  goTo(3),
+  copy(3),
+  edit(3),
+  link(3),
+  goArtist(3),
+  goAlbumArtist(3),
+  goGenre(3),
+  goLanguage(3),
+  goFolder(3),
+  copyPath(3),
+  copyLink(3),
+
+  playlistDuplicate(4),
+  playlistExportM3u(4),
+  playlistExportM3uRelative(4),
+  openOnSource(4),
+  reveal(4),
+
+  playlistRemoveDuplicates(5),
+  playlistRemoveMissing(5),
+  hide(5),
+  exclude(5),
+  libraryRemove(5),
+  playlistClearFavorites(5),
+  historyClear(5),
+  playlistDelete(5),
+  delete(5),
+
+  split(6),
+  languageSettings(6);
+
+  const MenuItemId(this.group);
+  final int group;
 }
 
 /// A chip under a row: one of several targets.
@@ -139,10 +149,11 @@ class MenuItemSpec {
     this.soon = false,
     this.danger = false,
     this.pro = false,
-    this.selected,
     this.cover,
     this.hint,
     this.shortcut,
+    this.liveTileLabel,
+    this.tileActive,
     this.liveTitle,
     this.liveSubtitle,
   });
@@ -168,10 +179,6 @@ class MenuItemSpec {
   final bool danger;
   final bool pro;
 
-  /// Explicit selection state for a custom [MenuItemId.select] replacement so
-  /// callers never infer selection state from an icon.
-  final bool? selected;
-
   /// Album cover drawn in place of [icon].
   final MenuCover? cover;
 
@@ -188,6 +195,11 @@ class MenuItemSpec {
   /// build time).
   final ValueListenable<String>? liveTitle;
   final ValueListenable<String>? liveSubtitle;
+
+  /// Short status and emphasis when the row becomes a tile. An empty
+  /// status keeps the default label. The full live title remains the tooltip.
+  final ValueListenable<String>? liveTileLabel;
+  final ValueListenable<bool>? tileActive;
 
   /// Whether the row does anything when chosen.
   bool get active => enabled && !soon;
@@ -269,14 +281,11 @@ class MenuHeader {
   final MenuTrailingSpec? action;
 }
 
-/// Whether a menu's sticky action bar uses the 5 song slots or 4 collection
-/// slots.
+/// Whose footer this is: it picks the words of the heart.
 enum MenuBarKind { song, collection }
 
-/// Sticky bottom action bar (`KMenuActionBar`) for a menu.
-///
-/// Song bars hold 5 fixed slots (Next · Queue · Favorite · Playlist · Select).
-/// Collection bars hold 4 fixed slots (Next · Queue · Like all · Playlist).
+/// What the footer slots and the header's heart of a menu do. A slot that a
+/// row of the menu also offers takes the row instead ([MenuSpec.tileRows]).
 /// Unavailable slots keep their position and show [disabledReason] in tooltip
 /// and semantics.
 class MenuActionBarSpec {
@@ -295,9 +304,6 @@ class MenuActionBarSpec {
     this.favoriteDisabledReason,
     this.playlistAction,
     this.playlistLoad,
-    this.selectAction,
-    this.selected = false,
-    this.selectDisabledReason,
   });
 
   final MenuBarKind kind;
@@ -344,40 +350,24 @@ class MenuActionBarSpec {
   final Future<Future<bool> Function(BuildContext context)?> Function()?
   playlistLoad;
 
-  final MenuAction? selectAction;
-  final bool selected;
-  final String? selectDisabledReason;
-
-  MenuActionBarSpec copyWith({
-    MenuAction? selectAction,
-    bool? selected,
-    String? selectDisabledReason,
-    bool clearSelectDisabled = false,
-    String? favoriteDisabledReason,
-    bool clearFavoriteDisabled = false,
-  }) => MenuActionBarSpec(
-    kind: kind,
-    queueIds: queueIds,
-    playNext: playNext,
-    playNextDisabledReason: playNextDisabledReason,
-    enqueue: enqueue,
-    enqueueDisabledReason: enqueueDisabledReason,
-    favoriteIds: favoriteIds,
-    favoriteOn: favoriteOn,
-    favoriteLive: favoriteLive,
-    favoriteAction: favoriteAction,
-    favoriteToggle: favoriteToggle,
-    favoriteDisabledReason: clearFavoriteDisabled
-        ? null
-        : favoriteDisabledReason ?? this.favoriteDisabledReason,
-    playlistAction: playlistAction,
-    playlistLoad: playlistLoad,
-    selectAction: selectAction ?? this.selectAction,
-    selected: selected ?? this.selected,
-    selectDisabledReason: clearSelectDisabled
-        ? null
-        : selectDisabledReason ?? this.selectDisabledReason,
-  );
+  MenuActionBarSpec copyWith({String? favoriteDisabledReason}) =>
+      MenuActionBarSpec(
+        kind: kind,
+        queueIds: queueIds,
+        playNext: playNext,
+        playNextDisabledReason: playNextDisabledReason,
+        enqueue: enqueue,
+        enqueueDisabledReason: enqueueDisabledReason,
+        favoriteIds: favoriteIds,
+        favoriteOn: favoriteOn,
+        favoriteLive: favoriteLive,
+        favoriteAction: favoriteAction,
+        favoriteToggle: favoriteToggle,
+        favoriteDisabledReason:
+            favoriteDisabledReason ?? this.favoriteDisabledReason,
+        playlistAction: playlistAction,
+        playlistLoad: playlistLoad,
+      );
 }
 
 /// A whole menu, built before it is shown.
@@ -386,8 +376,9 @@ class MenuSpec {
     required this.header,
     required this.groups,
     this.advanced = const [],
+    this.tiles,
+    this.tileRows = const [],
     this.pages = const {},
-    this.queueIds = const [],
     this.actionBar,
     this.origin,
     this.favoriteClosesWhenOn = false,
@@ -397,18 +388,17 @@ class MenuSpec {
   final MenuHeader header;
   final List<List<MenuItemSpec>> groups;
 
-  /// Groups of the "Nâng cao" sub-page; the builder adds the row that opens
-  /// it to [groups] when this is not empty.
+  /// Ordered footer slots; null has none.
+  final List<MenuItemId>? tiles;
+
+  /// Rows promoted to slots, retained so a caller can place the menu again.
+  final List<MenuItemSpec> tileRows;
+
+  /// The Advanced page, opened by the last tile.
   final List<List<MenuItemSpec>> advanced;
   final Map<String, MenuPageSpec> pages;
 
-  /// The tracks "Play next" and "Add to queue" take, captured when the menu
-  /// was built (the list may change before a button is pressed). Empty = no
-  /// queue footer.
-  final List<TrackId> queueIds;
-
-  /// Fixed sticky action bar at the bottom of the menu; mutually exclusive with
-  /// the legacy 2-button footer (rendered whenever non-null).
+  /// The footer and the header's heart; null for a menu without them.
   final MenuActionBarSpec? actionBar;
 
   /// The page the menu was opened from, kept for rows that depend on it
@@ -417,29 +407,29 @@ class MenuSpec {
 
   /// True when turning favorites OFF must close the menu first (e.g. online
   /// songs or mixed collections that open the unfavorite confirmation dialog).
-  /// Applies to both the body favorite row and the sticky action bar slot.
   final bool favoriteClosesWhenOn;
 
   /// True when turning favorites ON must close the menu first (e.g. online
   /// songs outside the library where adding ♥ also adds them to the library,
-  /// which would leave "Add to library" stale). Applies to both the body
-  /// favorite row and the sticky action bar slot.
+  /// which would leave "Add to library" stale).
   final bool favoriteClosesWhenOff;
 
   /// A copy with selected fields replaced; every other field is kept.
   MenuSpec copyWith({
     List<List<MenuItemSpec>>? groups,
     List<List<MenuItemSpec>>? advanced,
+    List<MenuItemId>? tiles,
+    List<MenuItemSpec>? tileRows,
     Map<String, MenuPageSpec>? pages,
-    List<TrackId>? queueIds,
     MenuActionBarSpec? actionBar,
     bool clearActionBar = false,
   }) => MenuSpec(
     header: header,
     groups: groups ?? this.groups,
     advanced: advanced ?? this.advanced,
+    tiles: tiles ?? this.tiles,
+    tileRows: tileRows ?? this.tileRows,
     pages: pages ?? this.pages,
-    queueIds: queueIds ?? this.queueIds,
     actionBar: clearActionBar ? null : actionBar ?? this.actionBar,
     origin: origin,
     favoriteClosesWhenOn: favoriteClosesWhenOn,

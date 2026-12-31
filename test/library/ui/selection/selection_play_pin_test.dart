@@ -14,6 +14,25 @@ import '../support/library_harness.dart';
 import '../support/ui_harness.dart';
 import 'selection_support.dart';
 
+class _PendingPlayback extends FakePlaybackCommands {
+  final result = Completer<bool>();
+  @override
+  Future<bool> playTracks(
+    List<TrackId> tracks, {
+    int? startIndex,
+    bool shuffle = false,
+    required PlayContext context,
+  }) async {
+    await super.playTracks(
+      tracks,
+      startIndex: startIndex,
+      shuffle: shuffle,
+      context: context,
+    );
+    return result.future;
+  }
+}
+
 /// The selection panel takes its play number after its own duration read
 /// (the documented exception); these tests pin both sides of that.
 void main() {
@@ -49,6 +68,30 @@ void main() {
     await h.settle(tester, rounds: 1);
     return h;
   }
+
+  testWidgets(
+    'a playback failure still shows after the selection panel closes',
+    (tester) async {
+      final pending = _PendingPlayback();
+      final h = await pumpSelection(tester, playback: pending);
+      h.selection.addRange((await allIds(h)).take(2));
+      await pumpSummary(tester, h);
+      final play = byIconButton('Play all selected');
+      await tester.tap(play);
+      await pumpSummary(tester, h);
+      expect(pending.calls, hasLength(1));
+      h.selection.clear();
+      await h.settle(tester);
+      expect(play, findsNothing);
+      final failure = find.text('Could not start playback');
+      expect(failure, findsNothing);
+      pending.result.completeError(StateError('Playback failed'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(failure, findsOneWidget);
+      await unmountApp(tester);
+    },
+  );
 
   testWidgets('a panel closed during the duration read takes no number', (
     tester,

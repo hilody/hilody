@@ -12,6 +12,7 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/data/browse/throttled_query.dart';
 import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart'
     show purgeRemovedPlaylistEntries, removedEntryGraceMs;
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
@@ -19,6 +20,8 @@ import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_page_controller.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/library/ui/info/open_song_info.dart';
 import 'package:hilody/src/library/ui/info/song_info_actions.dart';
 import 'package:hilody/src/library/data/membership/saved_item_writes.dart'
@@ -27,6 +30,8 @@ import 'package:hilody/src/library/domain/membership/saved_items.dart'
     show SavedItemSnapshot;
 import 'package:hilody/src/library/ui/membership/favorite_flows.dart';
 import 'package:hilody/src/library/ui/membership/membership_texts.dart';
+import 'package:hilody/src/library/ui/menus/menu_action_runner.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
@@ -38,6 +43,7 @@ import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart'
     show
         KChip,
+        KSheetToastHost,
         KDestructiveButton,
         KOverlayPageScope,
         KPullPage,
@@ -46,7 +52,6 @@ import 'package:hilody_ui/hilody_ui.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
-import '../../../support/fake_favorites.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../browse/support/library_fixture.dart';
@@ -348,6 +353,270 @@ void main() {
       );
     });
 
+    for (final on in [true, false]) {
+      testWidgets('favorite write error appears over the open menu, on=$on', (
+        tester,
+      ) async {
+        if (!on) {
+          await container.read(favoritesControllerProvider).setFavorite([
+            local1,
+          ], true);
+        }
+        await db.customStatement(
+          "CREATE TRIGGER fail_write BEFORE ${on ? 'INSERT' : 'DELETE'} ON playlist_entries BEGIN SELECT RAISE(ABORT,'write'); END",
+        );
+        final root = await _pumpHost(tester, container);
+        final overlay = OverlayEntry(
+          builder: (_) => const Positioned.fill(
+            child: KSheetToastHost(
+              overBottom: true,
+              child: ColoredBox(color: Colors.white),
+            ),
+          ),
+        );
+        Overlay.of(root).insert(overlay);
+        await tester.pump();
+        final menu = tester.element(
+          find
+              .descendant(
+                of: find.byType(KSheetToastHost),
+                matching: find.byType(ColoredBox),
+              )
+              .first,
+        );
+        await MenuActionRunner(
+          container,
+          root,
+        ).run(MenuAction.favorite([local1], on: on), menu: menu);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(en.libraryFavoriteFailed).hitTestable(),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(KSheetToastHost),
+            matching: find.text(en.libraryFavoriteFailed),
+          ),
+          findsOneWidget,
+        );
+        overlay.remove();
+        overlay.dispose();
+        await tester.pumpAndSettle();
+      });
+    }
+    Future<List<TrackId>> localList() async => [
+      local1,
+      for (int i = 0; i < 4; i++)
+        TrackId(
+          await addLibraryTrack(
+            db,
+            source: localSrc,
+            locator: 'track-$i.flac',
+            title: 'Ocean Eyes $i',
+          ),
+        ),
+    ];
+    for (final mode in ['covered', 'loading', 'visible']) {
+      testWidgets('bulk removal uses stored favorites while page is $mode', (
+        tester,
+      ) async {
+        final ids = await localList();
+        final favorites = container.read(favoritesControllerProvider);
+        await favorites.setFavorite(ids.take(3).toList(), true);
+        if (mode == 'loading') {
+          container = ProviderContainer(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              playlistDetailProvider(favoritesPlaylistUid)
+                  .overrideWith((ref) => const Stream.empty()),
+            ],
+          );
+          addTearDown(container.dispose);
+        }
+        final ctx = await _pumpHost(tester, container);
+        final page = playlistPageProvider(favoritesPlaylistUid);
+        var enabled = true;
+        final overlay = OverlayEntry(
+          builder: (_) => TickerMode(
+            enabled: enabled,
+            child: Consumer(
+              builder: (_, ref, _) {
+                ref.watch(page);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        Overlay.of(ctx).insert(overlay);
+        addTearDown(() {
+          overlay.remove();
+          overlay.dispose();
+        });
+        await tester.pumpAndSettle();
+        List<TrackId> shown() => [
+          for (final entry in container.read(page).detail.requireValue!.entries)
+            entry.info.id,
+        ];
+        if (mode == 'loading') {
+          expect(container.read(page).detail.isLoading, isTrue);
+        } else {
+          expect(shown(), ids.take(3));
+        }
+        if (mode == 'covered') {
+          enabled = false;
+          overlay.markNeedsBuild();
+          await tester.pumpAndSettle();
+        }
+        await favorites.setFavorite([ids[3]], true);
+        await tester.pump(browseRefreshInterval);
+        await tester.pumpAndSettle();
+        if (mode == 'covered') expect(shown(), ids.take(3));
+        if (mode == 'visible') expect(shown(), ids.take(4));
+        expect(await unfavoriteAndSay(ctx, ids.sublist(1)), isTrue);
+        await tester.pump(browseRefreshInterval);
+        await tester.pumpAndSettle();
+        expect(await _favoriteIds(db), {ids.first});
+        expect(find.text(en.libraryUnfavoritedMany(3)), findsOneWidget);
+        if (mode == 'visible') expect(shown(), [ids.first]);
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        await tester.pump(browseRefreshInterval);
+        final stored = await container
+            .read(playlistStoreProvider)
+            .loadPlaylist(favoritesPlaylistUid);
+        expect(stored!.entries.map((e) => e.info.id), ids.take(4));
+      });
+    }
+    for (final undo in [true, false]) {
+      testWidgets(
+        'removing three middle favorites preserves order or purges entries, undo=$undo',
+        (tester) async {
+          final ids = await localList();
+          await container
+              .read(favoritesControllerProvider)
+              .setFavorite(ids, true);
+          final playlistId =
+              (await db
+                      .customSelect(
+                        'SELECT id FROM playlists WHERE uid = ?',
+                        variables: [Variable.withString(favoritesPlaylistUid)],
+                      )
+                      .getSingle())
+                  .read<int>('id');
+          final before = await _playlistEntries(db, playlistId);
+          expect(before, hasLength(5));
+          final ctx = await _pumpHost(tester, container);
+          final messenger = ScaffoldMessenger.of(ctx);
+          expect(await unfavoriteAndSay(ctx, ids.sublist(1, 4)), isTrue);
+          await tester.pumpAndSettle();
+          expect(await _favoriteIds(db), {ids.first, ids.last});
+          expect(
+            find.text(en.libraryUnfavoritedMany(3)).hitTestable(),
+            findsOneWidget,
+          );
+          expect(find.text('Undo').hitTestable(), findsOneWidget);
+          if (undo) {
+            await tester.tap(find.text('Undo'));
+          } else {
+            messenger.hideCurrentSnackBar();
+          }
+          await tester.pumpAndSettle();
+          expect(
+            await _playlistEntries(db, playlistId),
+            undo ? before : [before.first, before.last],
+          );
+        },
+      );
+    }
+    testWidgets('mixed favorites with the library box off offer undo', (
+      tester,
+    ) async {
+      await container.read(favoritesControllerProvider).setFavorite([
+        local1,
+        r1,
+      ], true);
+      final ctx = await _pumpHost(tester, container);
+      final flow = unfavoriteAndSay(ctx, [local1, r1]);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      expect(await flow, isTrue);
+      expect(await _favoriteIds(db), isEmpty);
+      expect(await _visibleIds(db), contains(r1));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(await _favoriteIds(db), {local1, r1});
+      final restored = await container
+          .read(playlistStoreProvider)
+          .loadPlaylist(favoritesPlaylistUid);
+      expect(restored!.entries.map((entry) => entry.info.id), [local1, r1]);
+    });
+    testWidgets(
+      'adding favorites while ids load skips the count without delaying the write',
+      (tester) async {
+        final pending = StreamController<Set<TrackId>>();
+        addTearDown(pending.close);
+        final scope = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            favoriteTrackIdsProvider.overrideWith((ref) => pending.stream),
+          ],
+        );
+        addTearDown(scope.dispose);
+        final ids = (await localList()).take(2).toList();
+        await scope.read(favoritesControllerProvider).setFavorite([
+          ids.first,
+        ], true);
+        final ctx = await _pumpHost(tester, scope);
+        final action = MenuActionRunner(
+          scope,
+          ctx,
+        ).run(MenuAction.favorite(ids, on: true));
+        await tester.pumpAndSettle();
+        expect(scope.read(favoriteTrackIdsProvider).isLoading, isTrue);
+        expect(await _favoriteIds(db), ids.toSet());
+        expect(find.text(en.playlistFavoritedAll(2, 0)), findsNothing);
+        await action;
+      },
+    );
+    for (final remote in [true, false]) {
+      testWidgets(
+        'favorite selection counts new tracks and prioritizes library notice, remote=$remote',
+        (tester) async {
+          final ids = (await localList()).take(3).toList();
+          if (remote) {
+            await db.customStatement(
+              'UPDATE tracks SET in_library=0 WHERE id=?',
+              [r1.value],
+            );
+            ids[2] = r1;
+          }
+          await container.read(favoritesControllerProvider).setFavorite([
+            local1,
+          ], true);
+          final sub = container.listen(favoriteTrackIdsProvider, (_, _) {});
+          addTearDown(sub.close);
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(sub.read().requireValue, {local1});
+          final ctx = await _pumpHost(tester, container);
+          await MenuActionRunner(
+            container,
+            ctx,
+          ).run(MenuAction.favorite(ids, on: true));
+          await tester.pumpAndSettle();
+          expect(
+            find.text(
+              remote
+                  ? en.libraryFavoriteAddedWithLibrary
+                  : 'Added 2 to Favorites',
+            ),
+            findsOneWidget,
+          );
+          expect(await _favoriteIds(db), ids.toSet());
+        },
+      );
+    }
     testWidgets('local song un-favorites directly with no dialog or toast', (
       tester,
     ) async {
@@ -548,6 +817,14 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(await _favoriteIds(db), {local1, r1, r2});
+        final restored = await container
+            .read(playlistStoreProvider)
+            .loadPlaylist(favoritesPlaylistUid);
+        expect(restored!.entries.map((entry) => entry.info.id), [
+          local1,
+          r1,
+          r2,
+        ]);
         expect(await _visibleIds(db), containsAll([local1, r1, r2]));
         expect(
           (await _playlistEntries(db, pl))
@@ -558,6 +835,32 @@ void main() {
         await expectLibraryMembershipInvariant(db);
       },
     );
+
+    testWidgets('closing mixed removal commits both favorite entries', (
+      tester,
+    ) async {
+      final ids = [local1, r1];
+      await container.read(favoritesControllerProvider).setFavorite(ids, true);
+      final ctx = await _pumpHost(tester, container);
+      final flow = unfavoriteAndSay(ctx, ids);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SelectionRow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove from library'));
+      await tester.pumpAndSettle();
+      expect(await flow, isTrue);
+      for (final id in ids) {
+        expect(
+          (await _favoriteEntriesForTrack(db, id)).single.deletedAt,
+          isNotNull,
+        );
+      }
+      ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
+      await tester.pumpAndSettle();
+      for (final id in ids) {
+        expect(await _favoriteEntriesForTrack(db, id), isEmpty);
+      }
+    });
 
     testWidgets(
       'closing SnackBar without Undo commits remote removal tombstones',
@@ -729,18 +1032,14 @@ void main() {
       (tester) async {
         await container.read(favoritesControllerProvider).setFavorite([
           r1,
+          local1,
         ], true);
-        final failingFavs = FakeFavorites(set: true)
-          ..failure = StateError('disk');
-        final c = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-            favoritesControllerProvider.overrideWithValue(failingFavs),
-          ],
+        await db.customStatement(
+          'CREATE TRIGGER fail_local BEFORE UPDATE OF deleted_at ON playlist_entries '
+          'WHEN OLD.track_id = ${local1.value} AND NEW.deleted_at IS NOT NULL '
+          "BEGIN SELECT RAISE(ABORT, 'write'); END",
         );
-        addTearDown(c.dispose);
-        final ctx = await _pumpHost(tester, c);
+        final ctx = await _pumpHost(tester, container);
 
         final flow = unfavoriteAndSay(ctx, [local1, r1], now: () => 5000);
         await tester.pumpAndSettle();
@@ -754,6 +1053,7 @@ void main() {
         // Remote song was restored back into Library & Favorites.
         expect(await _visibleIds(db), contains(r1));
         expect(await _favoriteIds(db), contains(r1));
+        expect(await _favoriteIds(db), contains(local1));
         await expectLibraryMembershipInvariant(db);
       },
     );
@@ -1044,7 +1344,7 @@ void main() {
 
         await tester.tap(find.byType(SongInfoMoreButton));
         await tester.pumpAndSettle();
-        await tester.tap(byMenuAction('Remove from favorites'));
+        await tester.tap(bySheetIconButton('Remove from favorites'));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(SelectionRow));
         await tester.pumpAndSettle();
@@ -1136,7 +1436,7 @@ void main() {
 
         expect(find.byType(KOverlayPageScope), findsNothing);
         expect(find.byType(BottomSheet), findsNothing);
-        expect(byMenuAction('Remove from favorites'), findsNothing);
+        expect(bySheetIconButton('Remove from favorites'), findsNothing);
         expect(find.text('Remove from library'), findsNothing);
         expect(find.text('Library Detail Page'), findsOneWidget);
         await menu;
@@ -1173,7 +1473,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byType(SongInfoMoreButton));
         await tester.pumpAndSettle();
-        await tester.tap(byMenuAction('Remove from favorites'));
+        await tester.tap(bySheetIconButton('Remove from favorites'));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(SelectionRow));
         await tester.pumpAndSettle();

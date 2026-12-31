@@ -12,6 +12,8 @@ import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart'
+    show KeepRow, LocalCopiesUi;
 import 'package:hilody/src/screens/settings/ui/appearance/now_playing_settings_page.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
@@ -41,6 +43,7 @@ import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/sleep_estimates.dart';
 import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
@@ -63,6 +66,18 @@ import '../../shell/support/player_panel_harness.dart';
 import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/song_menu_pump.dart';
+
+class _ObservedTimer extends FakeSleepTimer {
+  bool listening = false;
+
+  @override
+  SleepTimerState build() {
+    ref.onCancel(() => listening = false);
+    ref.onResume(() => listening = true);
+    listening = true;
+    return super.build();
+  }
+}
 
 class _Ask implements AskAiEntry {
   final targets = <AskAiTarget>[];
@@ -149,6 +164,7 @@ Future<UiHost> _pump(
   bool off = false,
   bool open = true,
   bool inLibrary = true,
+  FakeSleepTimer Function()? timer,
   bool loadFails = false,
   bool loadHangs = false,
   SongLyricsEntry lyrics = const LyricsSongEntry(),
@@ -161,7 +177,7 @@ Future<UiHost> _pump(
     size: size,
     play: false,
     overrides: [
-      sleepTimerProvider.overrideWith(FakeSleepTimer.new),
+      sleepTimerProvider.overrideWith(timer ?? FakeSleepTimer.new),
       ...sleepEstimates(),
       ...translationOverrides(),
       songLyricsEntryProvider.overrideWithValue(lyrics),
@@ -213,7 +229,7 @@ void _expectFactless(WidgetTester tester) {
   expect(find.text('Sleep timer'), findsOneWidget);
   expect(find.byType(MenuHeaderView), findsNothing);
   expect(find.text('Translate lyrics…'), findsNothing);
-  expect(find.text('Add to playlist…'), findsNothing);
+  expect(find.text('Playlist'), findsNothing);
   expect(find.text('Could not open the menu'), findsNothing);
   expect(find.text('This is no longer in your library.'), findsNothing);
 }
@@ -244,7 +260,7 @@ double _y(WidgetTester tester, String label) =>
 
 void main() {
   testWidgets(
-    'Show lyrics sits between Sleep timer and Translate while hidden',
+    'Show lyrics follows Translate and precedes the tiles while hidden',
     (tester) async {
       await _pump(tester, open: false, off: true);
       await tester.tap(find.text('Hide'));
@@ -252,10 +268,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Turn on'), findsNothing);
       await _openMenu(tester);
-      expect(_y(tester, 'Show lyrics'), greaterThan(_y(tester, 'Sleep timer')));
+      expect(_y(tester, 'Show lyrics'), lessThan(_y(tester, 'Sleep')));
       expect(
         _y(tester, 'Show lyrics'),
-        lessThan(_y(tester, 'Translate lyrics…')),
+        greaterThan(_y(tester, 'Translate lyrics…')),
       );
       await tester.tap(find.text('Show lyrics'));
       await tester.pumpAndSettle();
@@ -287,6 +303,58 @@ void main() {
     await _finish(tester);
   });
 
+  testWidgets(
+    'scanned cloud song keeps five rows and places offline in Advanced',
+    (tester) async {
+      await _pump(
+        tester,
+        extra: [
+          askAiEntryProvider.overrideWithValue(_Ask()),
+          trackInfoProvider.overrideWith(
+            (ref, id) => Stream.value(
+              TrackInfo(
+                id: id,
+                title: 'T0',
+                status: TrackAvailability.present,
+                relPath: 'x.mp3',
+                cloudSourceUid: 'cloud-1',
+              ),
+            ),
+          ),
+          localCopiesUiProvider.overrideWithValue(
+            LocalCopiesUi(
+              menuRows: (_, _) async => [
+                KeepRow(
+                  icon: KIcons.download,
+                  title: 'Keep',
+                  locked: false,
+                  run: (_) async {},
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+      final ys = [
+        for (final label in [
+          'Translate lyrics…',
+          'Hide lyrics',
+          'Ask AI',
+          'Go to',
+          'Edit song info',
+        ])
+          _y(tester, label),
+      ];
+      expect(ys, [...ys]..sort());
+      expect(find.text('Keep'), findsNothing);
+      await tester.tap(find.text('Advanced'));
+      await tester.pumpAndSettle();
+      expect(find.text('Keep'), findsOneWidget);
+      expect(find.text('Lyrics in Now Playing…'), findsOneWidget);
+      await _finish(tester);
+    },
+  );
+
   testWidgets('a cloud status that never answers does not hold the menu', (
     tester,
   ) async {
@@ -309,7 +377,7 @@ void main() {
     await settleIo(tester);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(MenuHeaderView), findsOneWidget);
-    expect(find.text('Add to playlist…'), findsOneWidget);
+    expect(find.text('Playlist'), findsOneWidget);
     await _finish(tester);
   });
 
@@ -347,14 +415,10 @@ void main() {
     tester.view.viewPadding = const FakeViewPadding(top: 40);
     addTearDown(tester.view.resetPadding);
     addTearDown(tester.view.resetViewPadding);
-    expect(
-      _y(tester, 'Lyrics in Now Playing…'),
-      greaterThan(_y(tester, 'Translate lyrics…')),
-    );
-    expect(
-      _y(tester, 'Lyrics in Now Playing…'),
-      lessThan(_y(tester, 'Visual effects')),
-    );
+    expect(find.text('Lyrics in Now Playing…'), findsNothing);
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+    expect(_y(tester, 'Lyrics in Now Playing…'), lessThan(_y(tester, 'Copy')));
     expect(find.text('Under the cover'), findsOneWidget);
     await tester.tap(find.text('Lyrics in Now Playing…'));
     await tester.pumpAndSettle();
@@ -377,6 +441,8 @@ void main() {
     expect(find.byType(NowPlayingSettingsPage), findsNothing);
     expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
     await _openMenu(tester);
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Lyrics in Now Playing…'));
     // Opened at the lyrics row: the window is too short to show that row
     // without scrolling to it.
@@ -423,31 +489,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(page.pixels, 0);
     await _openMenu(tester);
-    // A row near the top: the lower ones are not built in a window this low.
-    expect(find.text('Sleep timer'), findsOneWidget);
+    expect(find.text('Sleep'), findsOneWidget);
     expect(find.text('Show lyrics'), findsNothing);
     await _finish(tester);
   });
 
   testWidgets(
-    'groups follow canonical order: context | save | item | go to & copy; '
-    'no Select, no action bar',
+    'the playing song has a header heart and four ordered tiles without Select',
     (tester) async {
       await _pump(tester);
       final ys = [
-        for (final l in [
-          'Sleep timer',
+        for (final label in [
           'Translate lyrics…',
-          'Visual effects',
-          'Add to favorites',
-          'Add to playlist…',
-          'Lyrics source',
+          'Hide lyrics',
           'Go to',
-          'Copy',
+          'Edit song info',
+          'Playlist',
         ])
-          _y(tester, l),
+          _y(tester, label),
       ];
       expect(ys, [...ys]..sort());
+      final xs = [
+        for (final label in ['Playlist', 'Sleep', 'Lyrics', 'Advanced'])
+          tester.getCenter(find.text(label)).dx,
+      ];
+      expect(xs, [...xs]..sort());
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: byIconButton('Add to favorites'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Copy'), findsNothing);
       expect(find.text('Select'), findsNothing);
       expect(find.text('Play next'), findsNothing);
       expect(find.text('Add to queue'), findsNothing);
@@ -484,32 +558,24 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets('sleep timer is live; translate is live, effects are Pro', (
-    tester,
-  ) async {
-    await _pump(tester);
-    final handle = tester.ensureSemantics();
-    expect(_enabled(tester, 'Sleep timer'), isTrue);
-    expect(_enabled(tester, 'Lyrics source'), isTrue);
-    expect(_enabled(tester, 'Translate lyrics…'), isTrue);
-    expect(
-      _spoken(tester, 'Translate lyrics…'),
-      isNot(contains('Coming soon')),
-    );
-    // Effects: dimmed, Pro, no "Coming soon". Ask AI: soon, no Pro.
-    expect(_enabled(tester, 'Visual effects'), isFalse);
-    expect(_spoken(tester, 'Visual effects'), isNot(contains('Coming soon')));
-    expect(find.byType(ProBadge), findsOneWidget);
-    // The one Pro pill sits on the Visual effects row.
-    expect(
-      (tester.getCenter(find.byType(ProBadge)).dy -
-              tester.getCenter(find.text('Visual effects')).dy)
-          .abs(),
-      lessThan(8),
-    );
-    handle.dispose();
-    await _finish(tester);
-  });
+  testWidgets(
+    'timer, lyrics and translation are live without placeholder effects',
+    (tester) async {
+      await _pump(tester);
+      final handle = tester.ensureSemantics();
+      expect(_enabled(tester, 'Sleep'), isTrue);
+      expect(_enabled(tester, 'Lyrics'), isTrue);
+      expect(_enabled(tester, 'Translate lyrics…'), isTrue);
+      expect(
+        _spoken(tester, 'Translate lyrics…'),
+        isNot(contains('Coming soon')),
+      );
+      expect(find.text('Visual effects'), findsNothing);
+      expect(find.byType(ProBadge), findsNothing);
+      handle.dispose();
+      await _finish(tester);
+    },
+  );
 
   testWidgets('the sleep timer label ticks while the menu is open', (
     tester,
@@ -518,15 +584,15 @@ void main() {
     final handle = tester.ensureSemantics();
     _timer(host).set(runningMinutes());
     await tester.pump();
-    expect(find.text('Sleep timer · 23:41 left'), findsOneWidget);
+    expect(_spoken(tester, '23:41'), 'Sleep timer · 23:41 left');
     _timer(
       host,
     ).set(runningMinutes(remaining: const Duration(minutes: 23, seconds: 40)));
     await tester.pump();
-    expect(find.text('Sleep timer · 23:40 left'), findsOneWidget);
+    expect(_spoken(tester, '23:40'), 'Sleep timer · 23:40 left');
     _timer(host).set(const SleepTimerState.off());
     await tester.pump();
-    expect(find.text('Sleep timer'), findsOneWidget);
+    expect(find.text('Sleep'), findsOneWidget);
     handle.dispose();
   });
 
@@ -537,7 +603,7 @@ void main() {
       final sheets = find.byType(BottomSheet);
       final menuBefore = tester.getRect(sheets.first);
 
-      await tester.tap(find.text('Sleep timer'));
+      await tester.tap(find.text('Sleep'));
       await tester.pumpAndSettle();
       expect(find.text('Turn off timer'), findsNothing);
       expect(find.text('Tap an item to start right away.'), findsOneWidget);
@@ -565,7 +631,7 @@ void main() {
 
       // Reopen Sleep timer and pick the first preset (15 min): timer starts
       // once and BOTH sheets close.
-      await tester.tap(find.text('Sleep timer'));
+      await tester.tap(find.text('Sleep'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(KStartTile).first);
       await tester.pumpAndSettle();
@@ -620,14 +686,31 @@ void main() {
     },
   );
 
-  testWidgets('the lyrics row opens "Lyrics for this song" stacked over the '
+  testWidgets('the lyrics tile reads the playing track at tap time', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    await host.run(tester, host.h.c.next);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lyrics'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<LyricsForTrackBody>(find.byType(LyricsForTrackBody))
+          .trackId,
+      host.h.tracks[1],
+    );
+    await _finish(tester);
+  });
+
+  testWidgets('the lyrics tile opens "Lyrics for this song" stacked over the '
       'menu (which recedes) and closes both when the song changes', (
     tester,
   ) async {
     final host = await _pump(tester);
     final sheets = find.byType(BottomSheet);
     final menuBefore = tester.getRect(sheets.first);
-    await tester.tap(find.text('Lyrics source'));
+    await tester.tap(find.text('Lyrics'));
     await tester.pumpAndSettle();
     expect(find.byType(LyricsForTrackBody), findsOneWidget);
     expect(sheets, findsNWidgets(2));
@@ -652,7 +735,7 @@ void main() {
     await _pump(tester);
     final sheets = find.byType(BottomSheet);
     final menuBefore = tester.getRect(sheets.first);
-    await tester.tap(find.text('Lyrics source'));
+    await tester.tap(find.text('Lyrics'));
     await tester.pumpAndSettle();
     expect(find.byType(LyricsForTrackBody), findsOneWidget);
     expect(sheets, findsNWidgets(2));
@@ -815,7 +898,12 @@ void main() {
     );
     expect(find.text('Art One · Alb'), findsNothing);
     expect(find.text('T0'), findsWidgets);
-    await tester.tap(find.text('Add to favorites'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: byIconButton('Add to favorites'),
+      ),
+    );
     await settleIo(tester);
     expect(host.container.read(isFavoriteProvider(host.h.tracks[0])), isTrue);
     expect(host.container.read(isFavoriteProvider(host.h.tracks[1])), isFalse);
@@ -831,8 +919,20 @@ void main() {
     await settleIo(tester);
     expect(host.container.read(isFavoriteProvider(id)), isTrue);
     await _openMenu(tester);
-    expect(find.text('Remove from favorites'), findsOneWidget);
-    expect(find.text('Add to favorites'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: byIconButton('Remove from favorites'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: byIconButton('Add to favorites'),
+      ),
+      findsNothing,
+    );
   });
 
   group('returnFocus', () {
@@ -945,7 +1045,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Translate lyrics'), findsNothing);
-        expect(find.text('Sleep timer'), findsNothing);
+        expect(find.text('Sleep'), findsNothing);
         expect(find.text('lyrics settings page'), findsOneWidget);
         expect(
           host.router!.routerDelegate.currentConfiguration.uri.toString(),
@@ -1115,11 +1215,16 @@ void main() {
         // A plugin or cloud song outside the library keeps its full menu.
         if (inLibrary) {
           expect(find.byType(MenuHeaderView), findsOneWidget);
-          expect(find.text('Add to playlist…'), findsOneWidget);
+          expect(find.text('Playlist'), findsOneWidget);
         }
         expect(find.text('Ask AI'), findsOneWidget);
         expect(find.text('Ask AI about this song'), findsNothing);
-        expect(_y(tester, 'Ask AI'), greaterThan(_y(tester, 'Sleep timer')));
+        expect(
+          _y(tester, 'Ask AI'),
+          inLibrary
+              ? lessThan(_y(tester, 'Sleep'))
+              : greaterThan(_y(tester, 'Sleep timer')),
+        );
         await tester.tap(find.text('Ask AI'));
         await tester.pumpAndSettle();
         expect(ask.targets.single, isA<AskAiNowPlaying>());
@@ -1217,7 +1322,7 @@ void main() {
       await menuLoads(tester);
       expect(find.text('Sleep timer'), findsOneWidget);
       expect(find.byType(MenuHeaderView), findsNothing);
-      expect(find.text('Add to playlist…'), findsNothing);
+      expect(find.text('Playlist'), findsNothing);
       expect(find.text('Could not open the menu'), findsNothing);
     });
   });
@@ -1352,7 +1457,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await menuLoads(tester);
       expect(find.byType(MenuHeaderView), findsOneWidget);
-      expect(find.text('Add to playlist…'), findsOneWidget);
+      expect(find.text('Playlist'), findsOneWidget);
       await tester.pump(menuLoadLimit);
       await _finish(tester);
     });
@@ -1374,39 +1479,106 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await menuLoads(tester);
       expect(find.byType(MenuHeaderView), findsOneWidget);
-      expect(find.text('Add to playlist…'), findsOneWidget);
+      expect(find.text('Playlist'), findsOneWidget);
       await tester.pump(menuLoadLimit);
       await _finish(tester);
     });
   });
 
-  testWidgets('the timer row names what a running timer waits for', (
+  testWidgets('timer tile follows all modes and releases the queue listener', (
     tester,
   ) async {
-    final host = await _pump(tester);
-    for (final (state, label) in [
-      (runningTracks(), 'Sleep timer · 3 tracks left'),
+    QueueEndShort? count;
+    var listening = false;
+    final timer = _ObservedTimer();
+    final host = await _pump(
+      tester,
+      timer: () => timer,
+      extra: [
+        queueEndShortProvider.overrideWith((ref) {
+          listening = true;
+          ref.onCancel(() => listening = false);
+          return count;
+        }),
+      ],
+    );
+    final bar = find.byType(KMenuActionBar);
+    Finder tile(String label) =>
+        find.descendant(of: bar, matching: find.text(label));
+    final width = tester
+        .getSize(
+          find
+              .ancestor(of: tile('Sleep'), matching: find.byType(Material))
+              .first,
+        )
+        .width;
+    void check(String label, String tooltip) {
+      final text = tile(label);
+      expect(tester.getSemantics(text).label, tooltip);
+      expect(
+        find.ancestor(
+          of: text,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Tooltip && widget.message == tooltip,
+          ),
+        ),
+        findsOneWidget,
+      );
+      final surface = find
+          .ancestor(of: text, matching: find.byType(Material))
+          .first;
+      expect(tester.getSize(surface).width, width);
+      final icon = tester.widget<Icon>(
+        find.descendant(of: surface, matching: find.byType(Icon)),
+      );
+      expect(icon.color, Theme.of(tester.element(text)).colorScheme.primary);
+    }
+
+    for (final (state, label, tooltip) in [
+      (runningMinutes(), '23:41', 'Sleep timer · 23:41 left'),
+      (
+        runningMinutes(remaining: const Duration(hours: 12)),
+        '12:00:00',
+        'Sleep timer · 12:00:00 left',
+      ),
+      (runningTracks(), '3 tracks', 'Sleep timer · 3 tracks left'),
       (
         runningEndOf(SleepTimerMode.endOfTrack),
+        'Sleep',
         'Sleep timer · end of this track',
       ),
       (
         runningEndOf(SleepTimerMode.endOfAlbum),
+        'Sleep',
         'Sleep timer · end of this album',
       ),
       (
         runningEndOf(SleepTimerMode.endOfQueue),
+        'Sleep',
         'Sleep timer · end of the queue',
-      ),
-      (
-        runningMinutes(remaining: const Duration(hours: 12)),
-        'Sleep timer · 12:00:00 left',
       ),
     ]) {
       _timer(host).set(state);
       await tester.pump();
-      expect(find.text(label), findsOneWidget);
+      check(label, tooltip);
     }
+    for (final left in [7, 6, null]) {
+      count = (left: left, total: 7);
+      host.container.invalidate(queueEndShortProvider);
+      await tester.pumpAndSettle();
+      check(
+        left == null ? 'Sleep' : '$left tracks',
+        left == null
+            ? 'Sleep timer · end of the queue'
+            : 'Sleep timer · end of the queue, $left tracks left',
+      );
+    }
+    expect(listening, isTrue);
+    expect(timer.listening, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(listening, isFalse);
+    expect(timer.listening, isFalse);
     await _finish(tester);
   });
 
@@ -1429,7 +1601,7 @@ void main() {
     expect(icon.size, KIconSize.lg);
     await tester.tap(more);
     await menuLoads(tester);
-    expect(find.text('Lyrics source'), findsOneWidget);
+    expect(find.text('Lyrics'), findsOneWidget);
     await _finish(tester);
   });
 }

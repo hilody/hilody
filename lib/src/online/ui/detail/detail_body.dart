@@ -116,6 +116,15 @@ class _DetailBodyState extends ConsumerState<DetailBody>
                     loaded: loaded,
                     sourceName: widget.sourceName,
                     ownerHint: widget.ownerHint,
+                    // What the two buttons above do; an artist has no Play.
+                    onPlay: isArtistPage
+                        ? null
+                        : () {
+                            if (mounted) playAll(shuffle: false);
+                          },
+                    onShuffle: () {
+                      if (mounted) playAll(shuffle: true);
+                    },
                     onRadio: canRadio ? () => startRadio(radioSeed) : null,
                     viaKeyboard: viaKeyboard,
                   ),

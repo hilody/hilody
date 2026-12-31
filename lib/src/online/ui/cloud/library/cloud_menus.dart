@@ -26,6 +26,7 @@ import '../../../../library/ui/menus/copy_menu.dart';
 import '../../../../library/ui/menus/go_to_menu.dart';
 import '../../../../library/ui/menus/keep_rows.dart';
 import '../../../../library/ui/menus/menu_action_runner.dart';
+import '../../../../library/ui/menus/menu_layout.dart';
 import '../../../../library/ui/menus/menu_model.dart';
 import '../../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../../library/ui/menus/menu_renderer.dart';
@@ -511,6 +512,7 @@ Future<void> openCloudCardMenu(
         trimmedCoverRef.isNotEmpty;
     final spec = onlineCollectionMenu(
       l10n,
+      kind: MenuKind.onlineCard,
       header: MenuHeader(
         image: isPlaylist ? MenuImage.playlist : MenuImage.album,
         title: title,
@@ -677,6 +679,8 @@ Future<void> openCloudPageMenu(
   String? artistId,
   required Future<List<CloudSongItem>?> Function({VoidCallback? onFailed})
   loadSongs,
+  required VoidCallback onShuffle,
+  VoidCallback? onPlay,
   bool viaKeyboard = false,
 }) {
   final savedKind = kind != null && remoteId != null
@@ -742,6 +746,9 @@ Future<void> openCloudPageMenu(
 
     final spec = buildOnlinePageMenu(
       l10n,
+      kind: MenuKind.cloudPage,
+      play: onPlay,
+      shuffle: onShuffle,
       header: MenuHeader(
         image: isArtist
             ? MenuImage.artist

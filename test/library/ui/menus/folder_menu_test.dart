@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/domain/browse/folder_tree.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/ui/folders/folder_locations.dart';
-import 'package:hilody/src/library/domain/browse/folder_tree.dart';
 import 'package:hilody/src/library/ui/menus/folder_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
@@ -34,6 +34,17 @@ MenuSpec _menu({
 );
 
 void main() {
+  test('without direct songs all five rows stay outside', () {
+    final spec = _menu(direct: 0);
+    expect(rowIds(spec.groups), <MenuItemId>[
+      .play,
+      .shuffle,
+      .goTo,
+      .copy,
+      .exclude,
+    ]);
+    expect(spec.advanced, isEmpty);
+  });
   test('a folder menu has no cover button', () {
     expect(_menu().header.action, isNull);
   });
@@ -60,8 +71,6 @@ void main() {
       MenuItemId.shuffle,
       MenuItemId.playDirect,
       MenuItemId.goTo,
-      MenuItemId.copy,
-      MenuItemId.advanced,
     ]);
     expect(rowOf(spec, MenuItemId.play).subtitle, 'Includes subfolders');
     expect(
@@ -75,8 +84,8 @@ void main() {
     );
     expect(spec.header.subtitle, '2 folders');
     expect(spec.header.note, '8 songs • 1 h 30 min');
-    expect(spec.queueIds, trackIds(8));
-    expect(rowIds(spec.advanced), [MenuItemId.exclude]);
+    expect(spec.actionBar!.queueIds, trackIds(8));
+    expect(rowIds(spec.advanced), [MenuItemId.copy, MenuItemId.exclude]);
   });
 
   test('go row opens the level and has the reveal button', () {
@@ -101,7 +110,7 @@ void main() {
     final spec = _menu(flat: true, direct: 4);
     expect(hasRow(spec, MenuItemId.playDirect), isFalse);
     expect(rowOf(spec, MenuItemId.play).subtitle, isNull);
-    expect(spec.queueIds, trackIds(4));
+    expect(spec.actionBar!.queueIds, trackIds(4));
     expect(spec.header.subtitle, '');
     expect(spec.header.note, '4 songs • 1 h 30 min');
     expect(
@@ -123,7 +132,7 @@ void main() {
     );
     final root = _menu(key: '');
     expect(hasRow(root, MenuItemId.exclude), isFalse);
-    expect(hasRow(root, MenuItemId.advanced), isFalse);
+    expect(root.advanced, isEmpty);
     final copyRows = root.pages[copyPageKey]!.groups.single;
     expect(
       copyRows.map((r) => r.action),
@@ -152,22 +161,23 @@ void main() {
     );
   });
 
-  test('own page: reveal moves to Advanced A1; no Go to, play, shuffle', () {
+  test('own page: play actions outside and reveal in Advanced', () {
     final spec = _menu(origin: const MenuOrigin.own());
     expect(hasRow(spec, MenuItemId.goTo), isFalse);
     expect(
       rowOf(spec, MenuItemId.reveal).action,
       const MenuAction.reveal('/home/u/Music/Jazz'),
     );
-    expect(rowIds(spec.advanced), [MenuItemId.reveal, MenuItemId.exclude]);
-    expect(hasRow(spec, MenuItemId.play), isFalse);
-    expect(hasRow(spec, MenuItemId.shuffle), isFalse);
+    expect(rowIds(spec.advanced), <MenuItemId>[.copy, .reveal, .exclude]);
+    expect(rowIds(spec.groups), <MenuItemId>[.play, .shuffle, .playDirect]);
+    expect(hasRow(spec, MenuItemId.play), isTrue);
+    expect(hasRow(spec, MenuItemId.shuffle), isTrue);
     expect(hasRow(spec, MenuItemId.playDirect), isTrue);
   });
 
-  test('without a file manager the reveal row is dimmed', () {
+  test('without a file manager the reveal row is hidden', () {
     final spec = _menu(origin: const MenuOrigin.own(), canReveal: false);
-    expect(rowOf(spec, MenuItemId.reveal).soon, isTrue);
+    expect(hasRow(spec, MenuItemId.reveal), isFalse);
     expect(rowOf(_menu(canReveal: false), MenuItemId.goTo).trailing, isNull);
   });
 

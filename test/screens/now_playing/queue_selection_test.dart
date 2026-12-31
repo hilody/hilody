@@ -73,7 +73,7 @@ Future<void> _openRowMenu(WidgetTester tester, String title) async {
   await tester.tap(
     find.descendant(of: _row(title), matching: find.byIcon(KIcons.moreVert)),
   );
-  await menuLoads(tester, until: find.text('Play this track'));
+  await menuLoads(tester, until: find.text('Play'));
 }
 
 Future<void> _tapWith(
@@ -156,7 +156,7 @@ void main() {
       final host = await _pump(tester);
       await tester.longPress(find.text('T3'));
       expect(_picked(host), [3]);
-      expect(find.text('Play this track'), findsNothing);
+      expect(find.text('Play'), findsNothing);
     });
   });
 

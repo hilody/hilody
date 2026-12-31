@@ -230,7 +230,16 @@ void main() {
       await _openMenu(t, 'Bravo');
       expect(find.text(l10n.libraryFavoriteRemove), findsNothing);
       expect(find.text(l10n.libraryFavoriteAdd), findsNothing);
+      final disabled = byIconButton(
+        '${l10n.libraryFavoriteAdd}, ${l10n.libraryMenuBarAlreadyFavorites}',
+      );
+      expect(disabled, findsOneWidget);
+      expect(canTap(t, disabled), isFalse);
       expect(find.text(l10n.playlistMenuRemoveFavorite), findsOneWidget);
+      expect(
+        t.getCenter(find.text(l10n.playlistMenuRemoveFavorite)).dy,
+        lessThan(t.getCenter(find.text(l10n.libraryMenuSelect)).dy),
+      );
       await t.tap(find.text(l10n.playlistMenuRemoveFavorite));
       await settlePlaylistPage(t);
       expect(find.text('Bravo'), findsNothing);

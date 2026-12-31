@@ -102,8 +102,7 @@ class MostPlayedRow extends StatelessWidget {
   /// "Lịch sử bài này": the song's own plays, from the Most played page.
   static MenuItemSpec _historyRow(AppLocalizations l10n, int trackId) =>
       MenuItemSpec(
-        // The id of the "go to" rows: no dedicated id exists for this one.
-        MenuItemId.link,
+        MenuItemId.songHistory,
         icon: KIcons.history,
         title: l10n.historyMenuTrackHistory,
         action: MenuAction.go(HistoryLocations.mostPlayedTrack(trackId)),

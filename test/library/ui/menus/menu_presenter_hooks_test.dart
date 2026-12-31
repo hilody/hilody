@@ -8,7 +8,6 @@ import 'package:hilody/src/library/ui/menus/menu_action_runner.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_presenter.dart';
 import 'package:hilody/src/library/ui/menus/menu_renderer.dart';
-import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -160,21 +159,6 @@ void main() {
       await tester.pump();
       expect(find.text('Timer - 09:59'), findsOneWidget);
       handle.dispose();
-    });
-
-    testWidgets('empty queueIds renders no footer, ids render it', (
-      tester,
-    ) async {
-      final context = await _pump(tester);
-      final l10n = AppLocalizations.of(context);
-      final runner = MenuActionRunner(
-        ProviderScope.containerOf(context),
-        context,
-      );
-      MenuSpec spec(List<TrackId> ids) =>
-          MenuSpec(header: _header, groups: const [], queueIds: ids);
-      expect(renderMenu(spec([]), l10n, runner).footer, isEmpty);
-      expect(renderMenu(spec([TrackId(1)]), l10n, runner).footer, hasLength(2));
     });
   });
 }

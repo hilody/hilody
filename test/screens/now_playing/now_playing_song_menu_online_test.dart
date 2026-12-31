@@ -182,16 +182,19 @@ void main() {
         tester.element(find.text('home', skipOffstage: false)),
         closeNowPlaying: () {},
       );
-      await menuLoads(tester, until: find.text('Remove from favorites'));
-      expect(find.text('Sleep timer'), findsOneWidget);
+      await menuLoads(
+        tester,
+        until: find.bySemanticsLabel('Remove from favorites'),
+      );
+      expect(find.text('Sleep'), findsOneWidget);
 
-      // Tapping the body ♥ row on an online song closes the menu once before
+      // Tapping the header heart on an online song closes the menu once before
       // opening the confirmation dialog.
-      await tester.tap(find.text('Remove from favorites'));
+      await tester.tap(find.bySemanticsLabel('Remove from favorites'));
       await tester.pump();
       await settleIo(tester);
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Sleep timer'), findsNothing);
+      expect(find.text('Sleep'), findsNothing);
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.text('Remove from Favorites?'), findsOneWidget);
 

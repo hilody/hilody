@@ -15,6 +15,7 @@ import '../../state/history/most_played_selection.dart';
 import '../browse/library_navigation.dart';
 import '../browse/library_labels.dart';
 import '../menus/menu_items.dart';
+import '../menus/menu_layout.dart';
 import '../menus/menu_model.dart';
 import '../menus/open_menu.dart';
 import 'history_delete_day.dart';
@@ -49,7 +50,8 @@ MenuSpec buildHistoryDayMenu(
   final ids = PlayableQueue(day.plays.map((p) => p.track)).ids;
   final full = historyFullDate(l10n, day.start);
   final label = historyDayLabel(l10n, day.start, today);
-  return MenuSpec(
+  final reason = ids.isNotEmpty ? null : l10n.libraryNothingToPlay;
+  final spec = MenuSpec(
     header: MenuHeader(
       image: MenuImage.tile,
       tileIcon: KIcons.dateAdded,
@@ -72,6 +74,7 @@ MenuSpec buildHistoryDayMenu(
           icon: KIcons.play,
           title: l10n.historyMenuPlayDay,
           enabled: ids.isNotEmpty,
+          subtitle: reason,
           action: MenuAction.run(
             (ctx) =>
                 playHistoryOrToast(ctx, (a) => a.playDay(day, label: full)),
@@ -82,6 +85,7 @@ MenuSpec buildHistoryDayMenu(
           icon: KIcons.shuffle,
           title: l10n.libraryShuffle,
           enabled: ids.isNotEmpty,
+          subtitle: reason,
           action: MenuAction.run(
             (ctx) => playHistoryOrToast(
               ctx,
@@ -89,7 +93,7 @@ MenuSpec buildHistoryDayMenu(
             ),
           ),
         ),
-        addToPlaylistRow(l10n, ids, full),
+        addToPlaylistRow(l10n, ids, full, disabledReason: reason),
         MenuItemSpec(
           // The id of the "go to" rows: no dedicated id exists for this one.
           MenuItemId.link,
@@ -100,7 +104,7 @@ MenuSpec buildHistoryDayMenu(
       ],
       [
         MenuItemSpec(
-          MenuItemId.delete,
+          MenuItemId.historyClear,
           icon: KIcons.delete,
           title: l10n.historyMenuDeleteDay,
           enabled: !clearing,
@@ -110,6 +114,7 @@ MenuSpec buildHistoryDayMenu(
       ],
     ],
   );
+  return placeMenu(spec, MenuKind.listPage);
 }
 
 /// Sets Most played to the one day [day] and opens the page. A push, so Back

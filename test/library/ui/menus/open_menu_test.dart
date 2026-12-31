@@ -73,18 +73,8 @@ Future<void> _hover(WidgetTester tester, Finder finder) async {
   await tester.pump(const Duration(milliseconds: 200));
 }
 
-/// The desktop dialog scrolls; "Advanced" is its last row.
 Future<void> _tapAdvanced(WidgetTester tester) async {
-  await tester.scrollUntilVisible(
-    find.text('Advanced'),
-    100,
-    scrollable: find
-        .descendant(of: find.byType(Dialog), matching: find.byType(Scrollable))
-        .first,
-  );
-  // Visible can still mean half under the footer: bring it fully into view.
-  await tester.ensureVisible(find.text('Advanced'));
-  await tester.pump();
+  expect(find.text('Advanced').hitTestable(), findsOneWidget);
   await tester.tap(find.text('Advanced'));
   await pumpMenu(tester);
 }
@@ -162,7 +152,7 @@ void main() {
     );
     expect(find.text('Go to'), findsOneWidget);
     expect(find.text('Copy'), findsOneWidget);
-    expect(find.text('Favorite'), findsOneWidget);
+    expect(find.bySemanticsLabel('Add to favorites'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
     expect(find.text('Queue'), findsOneWidget);
     await unmountApp(tester);
@@ -243,7 +233,11 @@ void main() {
   testWidgets('a sub-page keeps the parent visible and Back or Esc returns', (
     tester,
   ) async {
-    await _pump(tester, width: 1280);
+    await _pump(
+      tester,
+      width: 1280,
+      extraOverrides: [songLyricsEntryProvider.overrideWithValue(_Entry())],
+    );
     await _hover(tester, find.byType(SongTile).first);
     await tester.tap(_firstMore());
     await pumpMenu(tester);
@@ -303,21 +297,24 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('dimmed rows live inside Advanced and say "coming soon"', (
-    tester,
-  ) async {
+  testWidgets('placeholders are absent from both menu layers', (tester) async {
     final playback = FakePlaybackCommands();
-    await _pump(tester, playback: playback);
+    await _pump(
+      tester,
+      playback: playback,
+      extraOverrides: [songLyricsEntryProvider.overrideWithValue(_Entry())],
+    );
     await tester.tap(_firstMore());
     await pumpMenu(tester);
     // Root menu has no "Coming soon" rows.
     expect(find.text('Coming soon'), findsNothing);
     await tester.tap(find.text('Advanced'));
     await pumpMenu(tester);
-    expect(find.text('Coming soon'), findsWidgets);
-    await tester.tap(find.text('Move files to Trash'));
-    await pumpMenu(tester);
-    // Root sheet + stacked Advanced sub-sheet stay open when tapping a soon row.
+    expect(find.text('Coming soon'), findsNothing);
+    expect(find.text('Move files to Trash'), findsNothing);
+    expect(find.text('Delete files from device'), findsNothing);
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Remove from library'), findsOneWidget);
     expect(_sheet(), findsNWidgets(2));
     expect(playback.calls, isEmpty);
     await unmountApp(tester);
@@ -359,20 +356,26 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('the ♥ bar action sets the favorite of the captured track', (
+  testWidgets('the header heart sets the favorite of the captured track', (
     tester,
   ) async {
     await _pump(tester);
     await tester.tap(_firstMore());
     await pumpMenu(tester);
     await tester.tap(
-      find.descendant(of: _sheet(), matching: find.text('Favorite')),
+      find.descendant(
+        of: _sheet(),
+        matching: find.bySemanticsLabel('Add to favorites'),
+      ),
     );
     await pumpMenu(tester);
     // The heart toggles in place. Close the sheet before reopening it.
     expect(_sheet(), findsOneWidget);
     expect(
-      find.descendant(of: _sheet(), matching: find.text('Favorited')),
+      find.descendant(
+        of: _sheet(),
+        matching: find.bySemanticsLabel('Remove from favorites'),
+      ),
       findsOneWidget,
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -381,7 +384,10 @@ void main() {
     await tester.tap(_firstMore());
     await pumpMenu(tester);
     expect(
-      find.descendant(of: _sheet(), matching: find.text('Favorited')),
+      find.descendant(
+        of: _sheet(),
+        matching: find.bySemanticsLabel('Remove from favorites'),
+      ),
       findsOneWidget,
     );
     await unmountApp(tester);

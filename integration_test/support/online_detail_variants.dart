@@ -149,6 +149,8 @@ Future<void> detailSaveDialog(
     await pumpUntilFound(tester, find.text('Alone Again').first);
     await pumpFor(tester, 500);
     await openPageMenu(tester);
+    await tester.tap(find.text(l10n.libraryMenuAdvanced));
+    await pumpFor(tester, 600);
     await tester.tap(find.text(l10n.onlineSaveAsNewPlaylist));
     await pumpFor(tester, 900);
     return rig;
