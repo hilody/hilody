@@ -263,13 +263,19 @@ object DocumentChannel {
         var name: String? = null
         var size: Long? = null
         val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-        context.contentResolver.query(uri, columns, null, null, null, signal)?.use {
-            if (it.moveToFirst()) {
-                val nameAt = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (nameAt >= 0) name = it.getString(nameAt)
-                val sizeAt = it.getColumnIndex(OpenableColumns.SIZE)
-                if (sizeAt >= 0 && !it.isNull(sizeAt)) size = it.getLong(sizeAt)
+        // The dialog may already have made the document: a provider that fails
+        // here must not cost its uri, or nobody can delete it.
+        try {
+            context.contentResolver.query(uri, columns, null, null, null, signal)?.use {
+                if (it.moveToFirst()) {
+                    val nameAt = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameAt >= 0) name = it.getString(nameAt)
+                    val sizeAt = it.getColumnIndex(OpenableColumns.SIZE)
+                    if (sizeAt >= 0 && !it.isNull(sizeAt)) size = it.getLong(sizeAt)
+                }
             }
+        } catch (e: Exception) {
+            // Name and size stay unknown, so the document counts as holding something.
         }
         val documentId = try {
             if (DocumentsContract.isDocumentUri(context, uri)) DocumentsContract.getDocumentId(uri) else null
