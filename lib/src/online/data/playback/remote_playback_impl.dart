@@ -52,7 +52,10 @@ class OnlineRemotePlayback implements RemotePlayback {
     memory = FailureMemory(clock: clock, limits: limits);
     watcher = InstallWatcher(
       rows,
-      onDrop: (id) => playthroughs.dropInstall(id),
+      onDrop: (id) {
+        playthroughs.dropInstall(id);
+        unawaited(_sweep());
+      },
     );
     final failureLog = ProxyFailureLog.forRuns(runs, clock);
     wake = networkCost == null ? null : NetworkWake(networkCost);
@@ -84,6 +87,17 @@ class OnlineRemotePlayback implements RemotePlayback {
       bind: bind ?? (address, port) => HttpServer.bind(address, port),
     );
     _bind();
+    unawaited(_sweep());
+  }
+
+  /// Deletes the stored songs of plugins that are not installed now.
+  Future<void> _sweep() async {
+    final cache = this.cache;
+    if (cache == null) return;
+    await Future.wait([cache.store.ready, watcher.ready]);
+    // A watcher closed before its first snapshot is ready with no list.
+    if (_closed || !watcher.isReady) return;
+    await cache.sweep(watcher.views);
   }
 
   final ProxyLimits limits;

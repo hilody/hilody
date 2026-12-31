@@ -152,6 +152,7 @@ void main() {
       (await rig.port.failureOf(url))?.kind,
       RemoteFailureKind.sourceRemoved,
     );
+    await until(() => files().isEmpty);
   });
 
   test('another saved config fetches the song anew', () async {
@@ -292,4 +293,49 @@ void main() {
     expect(files(), isEmpty);
     expect(rig.w.playthroughs.lookup(rig.w.key(url))!.cacheSession, isNull);
   });
+
+  group('songs of plugins that are not installed', () {
+    Future<StreamKey> left(String uid) async {
+      final key = StreamKey(StreamRoute.plugin, uid, 'song-1');
+      final copy = await store.create(
+        key,
+        const StreamEntryInfo(trackUid: 't', total: 4, format: 'mp3'),
+      );
+      store.writeHead(copy!, Uint8List(4));
+      await store.closeCopy(copy);
+      return key;
+    }
+
+    test('go when the app starts', () async {
+      final gone = await left('src:gone');
+      final rig = await start();
+      await until(() => store.lookup(gone) == null);
+
+      await play(rig);
+      final other = StreamKey(StreamRoute.cloud, 'src:cloud', 'song-1');
+      expect(await store.create(other, _info), isNotNull);
+      // Removing another plugin runs the same sweep.
+      final second = await rig.w.installAnother();
+      await until(() => rig.port.watcher.view(second) != null);
+      final again = await left('src:gone-later');
+      await rig.w.rows.remove(second);
+      await until(() => store.lookup(again) == null);
+      await store.settle();
+      expect(store.lookup(keyOf(rig)), isNotNull, reason: 'still installed');
+      expect(store.lookup(other), isNotNull, reason: 'not a plugin');
+    });
+
+    test('stay while the installed plugins are not known', () async {
+      final kept = await left('src:gone');
+      final rig = await ImplRig.start(
+        rows: (w) => SilentRows(w.db),
+        cache: cacheOf(store),
+      );
+      await rig.close();
+      await store.settle();
+      expect(store.lookup(kept), isNotNull);
+    });
+  });
 }
+
+const _info = StreamEntryInfo(trackUid: 't', total: 4, format: 'mp3');

@@ -21,6 +21,12 @@ class PluginStreamCache {
   /// The saved config of an install. Only a hash of it reaches the disk.
   final Future<Map<String, Object?>> Function(String installId) _config;
 
+  /// Deletes what is stored for plugins outside [installed].
+  Future<bool> sweep(Iterable<InstallView> installed) => store.sweepGroups(
+    StreamRoute.plugin,
+    {for (final view in installed) view.sourceUid},
+  );
+
   /// Puts on [p] the store state of one answer of its song, ending the one
   /// before: bytes of another link never go into a copy unchecked. True when
   /// the stored copy was made under another config, so the plugin must not
