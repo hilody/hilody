@@ -18,9 +18,10 @@ undeclared table, column or key. A new part goes above `tracks` in
 `BackupPart`: `tracks` and `sources` hold what the parts before them named.
 
 Never in the file: passwords, tokens and keyring entry names of accounts, the
-device id, plugin settings and storage, package content, permissions (of the AI
-and of plugin web pages), search history, chat text, the queue, caches, scan
-state (except `status` and `missing_since` of a song), and what the app can
+device id, the size of the stream cache, plugin settings and storage, package
+content, permissions (of the AI and of plugin web pages), search history, chat
+text, the queue, caches, scan state (except `status` and `missing_since` of a
+song), and what the app can
 work out again (keys, search forms, the covers of the music files, the cached
 readings and translations of lyrics).
 
@@ -28,6 +29,8 @@ The file is not secret-free. It holds:
 
 - account names, server addresses and folder paths; a path often holds the
   user name of the computer;
+- for some sources, the account number and the display name of the user as the
+  account name, and chat titles as names of cloud folders;
 - which plugins, skins, skills and repositories the user has, and which
   plugins are used (`provider_id`, `provider_name`, `ai_plugin`);
 - the user's AI instructions, prompts and own skills, as typed;
@@ -140,7 +143,6 @@ manifest.json
 | `playlists` | `playlists`, `playlist_entries` (live, no saved queues); `library_tracks` (online songs in the Library); `saved_items` (live) and their `saved_item_tracks`, removed ones included |
 | `history` | `plays` (live rows, skips included) |
 | `edits` | `track_user` (rating, lyrics offset, excluded songs; a cleared value keeps its time); `track_edits` of songs still in the library table; `song_speeds`, `track_lyrics_choices`, `lyrics_pins`, `lyrics_rejects`, `track_reading_prefs`, `track_translation_prefs`; `excluded_folders` (live); `custom_covers` and their pictures (no covers of saved queues or removed playlists) |
-
 | `settings` | `cloud_folders` (live ones of live accounts); `settings`; `ai_guides`; `installed`. `sources` then lists every live cloud account, also one with no song or folder |
 
 `tracks` and `sources` hold what those parts name, removed sources included
