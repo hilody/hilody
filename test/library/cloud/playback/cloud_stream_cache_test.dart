@@ -805,16 +805,22 @@ void main() {
     }
 
     test('a failure on record blames the failure, not the copy', () async {
-      final (_, account, track) = await davSong();
+      final (nas, account, track) = await davSong();
       await play(account, track);
       await play(account, track);
       final uri = await urlOf(account, track);
+      nas.files['b'] = _flac(size);
+      final other = await addTrack(db, account.id, locator: 'b');
+      await play(account, other, locator: 'b');
+      await play(account, other, locator: 'b');
       needsLogin.add(account.uid);
       expect(await play(account, track, stores: false), isNull);
       needsLogin.clear();
 
       expect(cloud.dropCached(uri), isFalse);
       expect(whole(account), isTrue);
+      // The same but for the failure.
+      expect(cloud.dropCached(await urlOf(account, other)), isTrue);
     });
 
     test('an account signed out or removed keeps its own message', () async {
@@ -822,6 +828,12 @@ void main() {
       await play(account, track);
       await play(account, track);
       final uri = await urlOf(account, track);
+      // The same song of an account that stays.
+      providers['webdav:bob'] = _Dav()..files['a'] = _flac(size);
+      final bob = await addAccount(SourceKind.webdav, user: 'bob');
+      final kept = await addTrack(db, bob.id, locator: 'a');
+      await play(bob, kept);
+      await play(bob, kept);
 
       needsLogin.add(account.uid);
       expect(cloud.dropCached(uri), isFalse);
@@ -830,6 +842,7 @@ void main() {
           .write(const SourcesCompanion(deletedAt: Value(1)));
       await until(() => sessions.live(account.uid) == null, what: 'removal');
       expect(cloud.dropCached(uri), isFalse);
+      expect(cloud.dropCached(await urlOf(bob, kept)), isTrue);
     });
 
     test('only the latest URLs are remembered', () async {
@@ -837,12 +850,16 @@ void main() {
       await play(account, track);
       await play(account, track);
       final uri = await urlOf(account, track);
+      var latest = uri;
       for (var i = 0; i < 16; i++) {
         nas.files['s$i'] = _flac(size);
         final other = await addTrack(db, account.id, locator: 's$i');
         await play(account, other, locator: 's$i');
+        await play(account, other, locator: 's$i');
+        latest = await urlOf(account, other);
       }
       expect(cloud.dropCached(uri), isFalse);
+      expect(cloud.dropCached(latest), isTrue);
     });
   });
 
