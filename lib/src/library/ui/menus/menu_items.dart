@@ -123,10 +123,12 @@ MenuItemSpec addToPlaylistRow(
   List<TrackId> ids,
   String sourceLabel, {
   String? excludePlaylistUid,
+  String? disabledReason,
 }) => MenuItemSpec(
   MenuItemId.playlist,
   icon: KIcons.playlistAdd,
   title: l10n.libraryMenuAddToPlaylist,
+  subtitle: disabledReason,
   action: MenuAction.addToPlaylist(
     AddToPlaylistRequest(
       tracks: ids,

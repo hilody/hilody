@@ -70,16 +70,23 @@ List<List<MenuItemId>> _groups(MenuSpec spec) => [
 HistoryDay _day(List<HistoryPlay> plays) =>
     HistoryDay(DateTime(2026, 11, 19), plays);
 
+MenuItemSpec _action(MenuSpec spec, MenuItemId id) => spec.tiles!.contains(id)
+    ? spec.tileRows.singleWhere((r) => r.id == id)
+    : rowOf(spec, id);
+
 void main() {
   setUpAll(() => initializeDateFormatting('en'));
 
   group('page menu', () {
     test('lists the rows in their groups; every one is live', () {
       final spec = _page(plays: 12);
+      expect(spec.tiles, <MenuItemId>[.play, .shuffle, .playlist]);
+      expect(spec.tileRows.map((r) => r.id), spec.tiles);
+      expect(spec.advanced, isEmpty);
       expect(_groups(spec), [
-        [MenuItemId.play, MenuItemId.shuffle, MenuItemId.playlist],
-        [MenuItemId.link, MenuItemId.playlistExportM3u],
-        [MenuItemId.delete],
+        [MenuItemId.link],
+        [MenuItemId.playlistExportM3u],
+        [MenuItemId.historyClear],
       ]);
       expect(spec.header.subtitle, '12 plays');
       expect(rowOf(spec, MenuItemId.link).soon, isFalse);
@@ -92,9 +99,9 @@ void main() {
         MenuItemId.play,
         MenuItemId.shuffle,
         MenuItemId.playlist,
-        MenuItemId.delete,
+        MenuItemId.historyClear,
       ]) {
-        expect(rowOf(spec, id).active, isTrue, reason: '$id');
+        expect(_action(spec, id).active, isTrue, reason: '$id');
       }
     });
 
@@ -147,26 +154,30 @@ void main() {
           for (final i in g)
             if (i.danger) i.id,
       ];
-      expect(red, [MenuItemId.delete]);
-      expect(rowOf(spec, MenuItemId.delete).title, 'Clear history…');
+      expect(red, [MenuItemId.historyClear]);
+      expect(rowOf(spec, MenuItemId.historyClear).title, 'Clear history…');
     });
 
     test('with no plays every action is off', () {
       final spec = _page(plays: 0);
+      expect(
+        spec.tileRows.map((r) => r.subtitle),
+        List.filled(3, _l10n.libraryNothingToPlay),
+      );
       for (final id in [
         MenuItemId.play,
         MenuItemId.shuffle,
         MenuItemId.playlist,
-        MenuItemId.delete,
+        MenuItemId.historyClear,
       ]) {
-        expect(rowOf(spec, id).enabled, isFalse, reason: '$id');
+        expect(_action(spec, id).enabled, isFalse, reason: '$id');
       }
     });
 
     test('Clear history waits while a clear runs', () {
       final spec = _page(plays: 3, clearing: true);
-      expect(rowOf(spec, MenuItemId.delete).enabled, isFalse);
-      expect(rowOf(spec, MenuItemId.play).enabled, isTrue);
+      expect(rowOf(spec, MenuItemId.historyClear).enabled, isFalse);
+      expect(_action(spec, MenuItemId.play).enabled, isTrue);
     });
   });
 
@@ -181,21 +192,19 @@ void main() {
         today,
         clearing: false,
       );
+      expect(spec.tiles, <MenuItemId>[.play, .shuffle, .playlist]);
+      expect(spec.tileRows.map((r) => r.id), spec.tiles);
+      expect(spec.advanced, isEmpty);
       expect(_groups(spec), [
-        [
-          MenuItemId.play,
-          MenuItemId.shuffle,
-          MenuItemId.playlist,
-          MenuItemId.link,
-        ],
-        [MenuItemId.delete],
+        [MenuItemId.link],
+        [MenuItemId.historyClear],
       ]);
       expect(rowOf(spec, MenuItemId.link).title, 'Open in Most played');
       expect(rowOf(spec, MenuItemId.link).active, isTrue);
       expect(spec.header.title, 'Yesterday');
-      expect(rowOf(spec, MenuItemId.delete).danger, isTrue);
-      expect(rowOf(spec, MenuItemId.delete).enabled, isTrue);
-      expect(rowOf(spec, MenuItemId.play).title, 'Play the day');
+      expect(rowOf(spec, MenuItemId.historyClear).danger, isTrue);
+      expect(rowOf(spec, MenuItemId.historyClear).enabled, isTrue);
+      expect(_action(spec, MenuItemId.play).title, 'Play the day');
     });
 
     test('the header tells the date, plays, songs and time', () {
@@ -227,7 +236,7 @@ void main() {
         today,
         clearing: false,
       );
-      final action = rowOf(spec, MenuItemId.playlist).action;
+      final action = _action(spec, MenuItemId.playlist).action;
       final request = (action! as AddToPlaylistAction).request;
       expect([for (final t in request.tracks) t.value], [1, 2]);
       expect(request.sourceLabel, 'Thursday, November 19, 2026');
@@ -249,10 +258,14 @@ void main() {
           today,
           clearing: true,
         );
-        expect(rowOf(spec, MenuItemId.play).enabled, isFalse);
-        expect(rowOf(spec, MenuItemId.shuffle).enabled, isFalse);
-        expect(rowOf(spec, MenuItemId.playlist).enabled, isFalse);
-        expect(rowOf(spec, MenuItemId.delete).enabled, isFalse);
+        expect(
+          spec.tileRows.map((r) => r.subtitle),
+          List.filled(3, _l10n.libraryNothingToPlay),
+        );
+        expect(_action(spec, MenuItemId.play).enabled, isFalse);
+        expect(_action(spec, MenuItemId.shuffle).enabled, isFalse);
+        expect(_action(spec, MenuItemId.playlist).enabled, isFalse);
+        expect(rowOf(spec, MenuItemId.historyClear).enabled, isFalse);
         // The page can still show that day, whatever its songs.
         expect(rowOf(spec, MenuItemId.link).enabled, isTrue);
       },
@@ -323,6 +336,10 @@ void main() {
         l10n.libraryPlayAll,
         l10n.libraryShuffle,
         l10n.libraryMenuAddToPlaylist,
+      ]) {
+        expect(byMenuAction(label), findsOneWidget, reason: label);
+      }
+      for (final label in [
         l10n.historyMenuMostPlayed,
         l10n.historyMenuExportM3u,
         l10n.historyMenuClear,
@@ -349,9 +366,9 @@ void main() {
         final bar = find.text(l10n.historyDayYesterday).first;
         await tester.longPress(bar);
         await pumpMenu(tester);
-        expect(find.text(l10n.historyMenuPlayDay), findsOneWidget);
+        expect(byMenuAction(l10n.historyMenuPlayDay), findsOneWidget);
         expect(find.text(l10n.historyMenuDeleteDay), findsOneWidget);
-        await tester.tap(find.text(l10n.historyMenuPlayDay));
+        await tester.tap(byMenuAction(l10n.historyMenuPlayDay));
         await pumpMenu(tester);
         final call = h.playback.calls.single as PlayTracksCall;
         expect([for (final t in call.tracks) t.value], [3, 4, 5]);
@@ -400,7 +417,7 @@ void main() {
       );
       await mouse.up();
       await pumpMenu(tester);
-      expect(find.text(l10n.historyMenuPlayDay), findsOneWidget);
+      expect(byMenuAction(l10n.historyMenuPlayDay), findsOneWidget);
     });
 
     testWidgets('Shift+F10 on a day bar opens its menu from the keyboard', (
@@ -428,7 +445,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.f10);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await pumpMenu(tester);
-      expect(find.text(l10n.historyMenuPlayDay), findsOneWidget);
+      expect(byMenuAction(l10n.historyMenuPlayDay), findsOneWidget);
     });
 
     testWidgets('a missing play\'s menu holds only the two history rows', (
@@ -469,7 +486,7 @@ void main() {
       expect(header.note, l10n.historyMenuMissing);
       expect(find.text(l10n.historyMenuTrackHistory), findsOneWidget);
       expect(find.text(l10n.historyMenuRemovePlay), findsOneWidget);
-      expect(find.text(l10n.libraryMenuAddToPlaylist), findsNothing);
+      expect(byMenuAction(l10n.libraryMenuAddToPlaylist), findsNothing);
       await tester.tap(find.text(l10n.historyMenuRemovePlay));
       await pumpMenu(tester);
       expect(h.store.removed, [

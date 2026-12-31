@@ -431,7 +431,7 @@ void main() {
       expect(sheets, findsOneWidget);
       expect(tester.getRect(sheets.first).width, closeTo(menuWidth, 0.5));
 
-      // Reopen via row, pick Road Trip, tap Add -> closes both.
+      // Reopen via tile, pick Road Trip, tap Add -> closes both.
       await tester.tap(byMenuAction('Add to playlist…'));
       await h.settle(tester);
       await tester.pumpAndSettle();
@@ -486,7 +486,7 @@ void main() {
       expect(sheets, findsOneWidget);
       final menuWidth = tester.getRect(sheets.first).width;
 
-      await tester.tap(find.text('Add to playlist…'));
+      await tester.tap(byMenuAction('Add to playlist…'));
       await h.settle(tester);
       await tester.pumpAndSettle();
 
@@ -505,7 +505,7 @@ void main() {
       expect(sheets, findsOneWidget);
 
       // Reopen, pick Road Trip, tap Add -> closes both.
-      await tester.tap(find.text('Add to playlist…'));
+      await tester.tap(byMenuAction('Add to playlist…'));
       await h.settle(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Road Trip'));
