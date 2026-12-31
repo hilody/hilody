@@ -228,6 +228,22 @@ void main() {
     );
   });
 
+  testWidgets('only the chosen covers ask with the destructive button', (
+    tester,
+  ) async {
+    await _open(tester, _All());
+    for (final (trash, destructive) in [
+      ('Delete covers you chose', findsOneWidget),
+      ('Clear online covers', findsNothing),
+    ]) {
+      await tester.tap(_trash(trash));
+      await tester.pumpAndSettle();
+      expect(find.byType(KDestructiveButton), destructive, reason: trash);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('no dictionaries, no row', (tester) async {
     await _open(tester, _All());
     expect(find.text('Downloaded dictionaries'), findsNothing);

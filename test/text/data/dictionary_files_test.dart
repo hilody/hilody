@@ -1,10 +1,14 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/text/data/dict_storage.dart';
 import 'package:hilody/src/text/data/dictionary_files.dart';
 import 'package:hilody/src/text/domain/romanizer.dart';
+import 'package:hilody/src/text/state/text_providers.dart';
 
+import '../../support/test_app_paths.dart';
 import 'fake_dict_catalog.dart';
 
 /// Removes from disk like the downloader, unless [stuck].
@@ -20,6 +24,8 @@ class _Catalog extends FakeDictCatalog {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late Directory data;
   late DictStorage storage;
   late _Catalog catalog;
@@ -46,6 +52,26 @@ void main() {
     await files.clear();
     expect(files.isEmpty, isTrue);
     expect(await files.sizeBytes(), 0);
+  });
+
+  test('the providers see the dictionary until it is cleared', () async {
+    install();
+    final container = ProviderContainer(
+      overrides: [
+        appPathsProvider.overrideWithValue(TestAppPaths.single(data)),
+        dictNativeProvider.overrideWithValue((
+          loaders: const {},
+          unload: (_) async {},
+          formatVersion: () => 1,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(hasDictionaryProvider, (_, _) {});
+    expect(container.read(hasDictionaryProvider), isTrue);
+    await container.read(dictionaryStorageProvider).clear();
+    await pumpEventQueue();
+    expect(container.read(hasDictionaryProvider), isFalse);
   });
 
   test('a dictionary the catalog kept is a failed clear', () async {
