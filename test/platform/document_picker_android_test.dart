@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/app_logger.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/data/document_picker_android.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:logging/logging.dart';
 
 const _ext = 'com.android.externalstorage.documents';
 const _dl = 'com.android.providers.downloads.documents';
@@ -299,6 +301,25 @@ void main() {
         expect((result as Err<void, DocumentError>).error, error);
       });
     }
+
+    test('a failed writeFile logs its code, not its message', () async {
+      final lines = <String>[];
+      final sub = Logger.root.onRecord.listen(
+        (r) => lines.add(formatLogLine(r, release: true)),
+      );
+      addTearDown(sub.cancel);
+      handler = (_) async => throw PlatformException(
+        code: 'mismatch',
+        message: 'content://x/secret',
+      );
+      final result = await picker.writeFile(target, File('a'));
+      expect(
+        (result as Err<void, DocumentError>).error,
+        DocumentError.unwritable,
+      );
+      expect(lines.single, contains('writeFile failed: mismatch'));
+      expect(lines.single, isNot(contains('secret')));
+    });
 
     test('a new document is empty only when the provider says so', () async {
       for (final (answer, hadContent) in [

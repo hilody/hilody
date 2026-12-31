@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:logging/logging.dart';
 
 import '../../foundation/result.dart';
 import '../domain/document_picker.dart';
 import 'document_channel.dart';
 import 'media_store/media_store_channel_client.dart';
+
+final _log = Logger('platform.documents');
 
 const _externalStorageAuthority = 'com.android.externalstorage.documents';
 const _downloadsAuthority = 'com.android.providers.downloads.documents';
@@ -168,6 +171,8 @@ class AndroidDocumentPicker implements DocumentPicker {
       });
       return const Ok(null);
     } on PlatformException catch (e) {
+      // The code and the exception class only: a message can hold a uri.
+      _log.warning('writeFile failed: ${e.code} ${e.details ?? ''}');
       return Err(switch (e.code) {
         'no_space' => DocumentError.noSpace,
         'not_opened' => DocumentError.notOpened,

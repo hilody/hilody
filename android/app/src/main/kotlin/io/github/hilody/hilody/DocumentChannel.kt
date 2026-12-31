@@ -19,7 +19,6 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.lang.ref.WeakReference
@@ -235,6 +234,8 @@ object DocumentChannel {
                     }
                 } catch (e: TooLarge) {
                     fail("too_large", e)
+                } catch (e: Mismatch) {
+                    fail("mismatch", e)
                 } catch (e: NotOpened) {
                     fail("not_opened", e)
                 } catch (e: FileNotFoundException) {
@@ -338,7 +339,7 @@ object DocumentChannel {
         val stored = context.contentResolver.openInputStream(uri)
             ?: throw FileNotFoundException("no input stream")
         if (!MessageDigest.isEqual(written, stored.use { digestOf(it, null) })) {
-            throw IOException("the document does not read back as written")
+            throw Mismatch()
         }
     }
 
@@ -360,6 +361,8 @@ object DocumentChannel {
     }
 
     private class TooLarge : Exception("document is larger than the limit")
+
+    private class Mismatch : Exception("the document does not read back as written")
 
     /** A failure before the target was touched. */
     private class NotOpened(cause: Exception) : Exception(cause.message, cause)

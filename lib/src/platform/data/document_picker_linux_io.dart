@@ -3,10 +3,13 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:logging/logging.dart';
 
 import '../../foundation/disk_full.dart';
 import '../../foundation/result.dart';
 import '../domain/document_picker.dart';
+
+final _log = Logger('platform.documents');
 
 const _chunk = 1024 * 1024;
 
@@ -96,11 +99,16 @@ Future<Result<void, DocumentError>> _replace(
     } finally {
       await raf.close();
     }
-    if (!good) return const Err(DocumentError.unwritable);
+    if (!good) {
+      _log.warning('write failed: mismatch');
+      return const Err(DocumentError.unwritable);
+    }
     await temporary.rename(real);
     renamed = true;
     return const Ok(null);
   } on FileSystemException catch (e) {
+    // The error number only: the message holds the path.
+    _log.warning('write failed: errno ${e.osError?.errorCode}');
     return Err(
       isDiskFull(e) ? DocumentError.noSpace : DocumentError.unwritable,
     );
