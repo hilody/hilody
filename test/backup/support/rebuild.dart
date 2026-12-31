@@ -133,6 +133,7 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
     'track_translation_prefs',
     const {},
   );
+  await each(BackupPart.excludedFolders, 'excluded_folders', const {});
   await each(BackupPart.plays, 'play_log', const {
     'device_id': 'backup',
     'updated_at': 0,
@@ -283,6 +284,11 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
       BackupPart.trackTranslationPrefs,
       'track_translation_prefs',
       identity: song,
+    ),
+    'excluded_folders': await part(
+      BackupPart.excludedFolders,
+      'excluded_folders',
+      where: 'deleted_at IS NULL',
     ),
     'track_edits': await part(
       BackupPart.trackEdits,

@@ -224,6 +224,16 @@ const Map<String, List<Row>> _expected = {
   'track_translation_prefs': [
     {'track': 'trk-1', 'target_lang': 'vi', 'updated_at': 7800},
   ],
+  'excluded_folders': [
+    {
+      'uid': 'ex-1',
+      'source': 'src-local',
+      'folder_key': 'ringtones',
+      'display_path': 'Ringtones',
+      'added_at': 8100,
+      'updated_at': 8200,
+    },
+  ],
   'track_user': [
     {
       'track': 'trk-1',
@@ -612,6 +622,21 @@ Future<void> _fill(AppDatabase db) async {
         'ruby_json': '[]',
       },
       if (table == 'track_reading_prefs') 'ai_plugin_installed_at': 999,
+    });
+  }
+
+  for (final (uid, key, deletedAt) in [
+    ('ex-1', 'ringtones', null),
+    ('ex-gone', 'alarms', 1),
+  ]) {
+    await insertRow(db, 'excluded_folders', {
+      'uid': uid,
+      'source_id': local,
+      'folder_key': key,
+      'display_path': 'Ringtones',
+      'added_at': 8100,
+      'updated_at': 8200,
+      'deleted_at': deletedAt,
     });
   }
 

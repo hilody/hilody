@@ -58,6 +58,10 @@ const _queries = <BackupPart, ({String table, String? where})>{
     table: 'track_translation_prefs',
     where: null,
   ),
+  BackupPart.excludedFolders: (
+    table: 'excluded_folders',
+    where: 't.deleted_at IS NULL',
+  ),
   BackupPart.tracks: (table: 'tracks', where: null),
   BackupPart.sources: (table: 'sources', where: null),
 };

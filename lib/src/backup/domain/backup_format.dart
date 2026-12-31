@@ -42,12 +42,12 @@ enum BackupPart {
   lyricsRejects('lyrics_rejects', choice: BackupChoice.edits),
   trackReadingPrefs('track_reading_prefs', choice: BackupChoice.edits),
   trackTranslationPrefs('track_translation_prefs', choice: BackupChoice.edits),
+  excludedFolders('excluded_folders', choice: BackupChoice.edits),
   tracks('tracks'),
   sources('sources'),
 
   // Declared in the column table, not written yet. One that is written
   // moves above `tracks`, which takes what the parts before it name.
-  excludedFolders('excluded_folders', written: false),
   customCovers('custom_covers', written: false),
   cloudFolders('cloud_folders', written: false),
   aiGuides('ai_guides', written: false),
