@@ -164,22 +164,22 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     } on BackupCancelled {
       // Back to the form.
     } on BackupTooLarge catch (e) {
-      _log.warning('backup too large: $e');
+      _log.warning('backup too large: ${e.limit.name}');
       end = const BackupExportFailed(BackupExportError.tooLarge);
     } on BackupWriteFailed catch (e) {
-      _log.warning('backup not written: $e');
+      _log.warning('backup not written', e);
       end = BackupExportFailed(
         e.noSpace ? BackupExportError.noSpace : BackupExportError.write,
       );
     } on FileSystemException catch (e) {
-      _log.warning('backup not written: $e');
+      _log.warning('backup not written', e);
       end = BackupExportFailed(
         isDiskFull(e) ? BackupExportError.noSpace : BackupExportError.write,
       );
     } on DocumentPickerException catch (e) {
       // Another dialog of the app is open: nothing to report.
       if (e.failure != DocumentPickerFailure.busy) {
-        _log.warning('backup save dialog failed: $e');
+        _log.warning('backup save dialog failed', e);
         end = const BackupExportFailed(BackupExportError.write);
       }
     } on Object catch (e, stack) {
@@ -215,7 +215,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     try {
       return await picker.discard(target);
     } on Object catch (e) {
-      _log.warning('could not discard the backup document: $e');
+      _log.warning('could not discard the backup document', e);
       return false;
     }
   }

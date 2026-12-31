@@ -64,7 +64,7 @@ class BackupZipWriter {
       try {
         await _reply();
       } on BackupException catch (e) {
-        _log.warning('closing an unfinished backup failed: $e');
+        _log.warning('closing an unfinished backup failed', e);
       }
       _done = true;
       _port.close();

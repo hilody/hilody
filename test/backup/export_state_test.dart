@@ -11,11 +11,13 @@ import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/state/backup_export_provider.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/foundation/app_logger.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/data/document_picker_android.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:logging/logging.dart';
 
 import '../database/support/test_db.dart';
 import '../support/fake_document_picker.dart';
@@ -214,6 +216,26 @@ void main() {
       expect((state() as BackupExportFailed).error, BackupExportError.write);
       expect(calls, ['create', 'writeFile', 'discard']);
     });
+  });
+
+  test('a release log never holds a path or a uri', () async {
+    final lines = <String>[];
+    final sub = Logger.root.onRecord.listen(
+      (r) => lines.add(formatLogLine(r, release: true)),
+    );
+    addTearDown(sub.cancel);
+    // A cache folder that is a file: the error of the OS names the path.
+    File('${folder().parent.path}/backup').createSync();
+    await start();
+    picker.onCreate = (_, _) async => throw const DocumentPickerException(
+      DocumentPickerFailure.failed,
+      'content://x/secret',
+    );
+    await start();
+
+    expect(lines, hasLength(greaterThanOrEqualTo(2)));
+    expect(lines.join('\n'), isNot(contains(root.path)));
+    expect(lines.join('\n'), isNot(contains('secret')));
   });
 
   test('a cancel once the copy began changes nothing', () async {
