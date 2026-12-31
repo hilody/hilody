@@ -60,6 +60,14 @@ const backupExtraTagKeys = [
   'online',
 ];
 
+/// Fields a line loses when it would pass the line limit with them: a kept
+/// lyric matters more than its transliteration.
+const backupSheddableFields = {
+  'romanized_text',
+  'romanized_language',
+  'ruby_json',
+};
+
 /// Reason to keys of the blob that never go into the file.
 const backupOmittedExtraTagKeys = {
   'format number of the blob, which the import writes again': ['v'],
@@ -408,6 +416,10 @@ const backupTables = <String, BackupTable>{
         'synced_text',
         'plain_text',
         'instrumental',
+        // Sent by the lyrics plugin: the device cannot make them all again.
+        'romanized_text',
+        'romanized_language',
+        'ruby_json',
         'remote_duration_ms',
         'pinned_at',
         'updated_at',
@@ -415,11 +427,6 @@ const backupTables = <String, BackupTable>{
     },
     omitted: {
       'computed from the track uid': ['uid'],
-      'made again from the lyrics': [
-        'romanized_text',
-        'romanized_language',
-        'ruby_json',
-      ],
     },
   ),
   'lyrics_rejects': BackupTable(

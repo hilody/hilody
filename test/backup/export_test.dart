@@ -210,6 +210,9 @@ final Map<String, List<Row>> _expected = {
       'synced_text': '[00:01.00]a',
       'plain_text': 'a',
       'instrumental': 1,
+      'romanized_text': 'made',
+      'romanized_language': 'ja',
+      'ruby_json': '[]',
       'remote_duration_ms': 199000,
       'pinned_at': 7400,
       'updated_at': 7500,
@@ -648,13 +651,7 @@ Future<void> _fill(AppDatabase db) async {
       for (final MapEntry(:key, :value) in values.entries)
         if (key != 'track') key: value,
       'track_id': t1,
-      // Made again on the other device.
-      if (table == 'lyrics_pins') ...{
-        'uid': 'pin-1',
-        'romanized_text': 'made',
-        'romanized_language': 'ja',
-        'ruby_json': '[]',
-      },
+      if (table == 'lyrics_pins') 'uid': 'pin-1',
       if (table == 'track_reading_prefs') 'ai_plugin_installed_at': 999,
     });
   }
@@ -1162,6 +1159,27 @@ void main() {
 
     expect(result.dropped, 1);
     expect(readLines(target).containsKey('lyrics_pins'), isFalse);
+  });
+
+  test('a transliteration over the line limit goes, the lyric stays', () async {
+    final source = await addSource(db);
+    final track = await addTrack(db, source, locator: 'a');
+    await db.customStatement(
+      'INSERT INTO lyrics_pins (track_id, uid, provider_id, provider_name, '
+      'remote_id, plain_text, romanized_text, romanized_language, ruby_json, '
+      "pinned_at, updated_at) VALUES (?, 'u', 'p', 'P', 'r', 'words', ?, "
+      "'ja', '[]', 1, 1)",
+      [track, 'x' * 500],
+    );
+    final result = await export(
+      choices: {BackupChoice.edits},
+      limits: const BackupLimits(lineBytes: 400),
+    );
+
+    expect(result.dropped, 0);
+    final pin = readLines(target)['lyrics_pins']!.single;
+    expect(pin['plain_text'], 'words');
+    expect(pin.keys.where(backupSheddableFields.contains), isEmpty);
   });
 
   test('a cover without a picture to take is left out and counted', () async {

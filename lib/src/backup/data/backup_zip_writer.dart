@@ -8,6 +8,7 @@ import 'package:archive/archive_io.dart';
 import 'package:logging/logging.dart';
 
 import '../../foundation/disk_full.dart';
+import '../domain/backup_columns.dart';
 import '../domain/backup_format.dart';
 
 final _log = Logger('backup.writer');
@@ -184,7 +185,15 @@ class _Zip {
       _folder = folder;
     }
     for (final line in lines) {
-      final bytes = _encode(line);
+      var bytes = _encode(line);
+      if (bytes != null &&
+          bytes.length > _limits.lineBytes &&
+          line.keys.any(backupSheddableFields.contains)) {
+        bytes = _encode({
+          for (final MapEntry(:key, :value) in line.entries)
+            if (!backupSheddableFields.contains(key)) key: value,
+        });
+      }
       if (bytes == null || bytes.length > _limits.lineBytes) {
         _dropped++;
         continue;

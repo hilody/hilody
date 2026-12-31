@@ -24,8 +24,8 @@ named.
 Never in the file: passwords, tokens and keyring entry names of accounts, the
 device id, plugin settings and storage, chat text, the queue, caches, scan
 state (except `status` and `missing_since` of a song), and what the app can
-work out again (keys, search forms, the covers of the music files, the reading
-and romanization of lyrics).
+work out again (keys, search forms, the covers of the music files, the cached
+readings and translations of lyrics).
 
 The file is not secret-free. It holds:
 
@@ -77,6 +77,10 @@ manifest.json
   changed, and the tags of the file or source before that. An `albumId` in
   `edits` that starts with `hilody:` was made up by the app to keep albums of
   one name apart; it is not a MusicBrainz id.
+- A kept lyric (`lyrics_pins`) holds the transliteration its plugin sent
+  (`romanized_text`, `romanized_language`, `ruby_json`): the device cannot make
+  them all again. A line over the line limit loses those three and keeps the
+  lyric.
 - `custom_covers.item_key` is the app's key of the item: a playlist `uid`, or
   base64url of the album or artist key. A Various Artists album key holds the
   folder it came from as `<source uid>/<hash>`, where the app holds the number
