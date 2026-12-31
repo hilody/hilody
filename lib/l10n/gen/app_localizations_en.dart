@@ -8012,6 +8012,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Things you made or kept. Once deleted they are gone.';
 
   @override
+  String get settingsDataCustomCovers => 'Covers you chose';
+
+  @override
+  String get settingsDataCustomCoversDesc => 'Of albums, artists and playlists';
+
+  @override
+  String get settingsDataCustomCoversClear => 'Delete covers you chose';
+
+  @override
+  String get settingsDataCustomCoversTitle => 'Delete covers you chose?';
+
+  @override
+  String get settingsDataCustomCoversMessage =>
+      'The covers you chose for albums, artists and playlists are lost and the automatic ones come back. This cannot be undone.';
+
+  @override
   String get settingsDataLibrary => 'Library, playlists, listening history';
 
   @override

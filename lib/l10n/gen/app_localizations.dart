@@ -10584,6 +10584,36 @@ abstract class AppLocalizations {
   /// **'Things you made or kept. Once deleted they are gone.'**
   String get settingsDataYoursHint;
 
+  /// No description provided for @settingsDataCustomCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers you chose'**
+  String get settingsDataCustomCovers;
+
+  /// No description provided for @settingsDataCustomCoversDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Of albums, artists and playlists'**
+  String get settingsDataCustomCoversDesc;
+
+  /// No description provided for @settingsDataCustomCoversClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete covers you chose'**
+  String get settingsDataCustomCoversClear;
+
+  /// No description provided for @settingsDataCustomCoversTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete covers you chose?'**
+  String get settingsDataCustomCoversTitle;
+
+  /// No description provided for @settingsDataCustomCoversMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The covers you chose for albums, artists and playlists are lost and the automatic ones come back. This cannot be undone.'**
+  String get settingsDataCustomCoversMessage;
+
   /// No description provided for @settingsDataLibrary.
   ///
   /// In en, this message translates to:

@@ -7224,6 +7224,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsDataYoursHint => 'Do bạn tạo hoặc giữ lại, xoá là mất.';
 
   @override
+  String get settingsDataCustomCovers => 'Ảnh bìa tự chọn';
+
+  @override
+  String get settingsDataCustomCoversDesc => 'Ảnh của album, nghệ sĩ, playlist';
+
+  @override
+  String get settingsDataCustomCoversClear => 'Xoá ảnh bìa tự chọn';
+
+  @override
+  String get settingsDataCustomCoversTitle => 'Xoá ảnh bìa tự chọn?';
+
+  @override
+  String get settingsDataCustomCoversMessage =>
+      'Ảnh bạn chọn cho album, nghệ sĩ, playlist sẽ mất, bìa tự động hiện lại. Không hoàn tác được.';
+
+  @override
   String get settingsDataLibrary => 'Thư viện, playlist, lịch sử nghe';
 
   @override

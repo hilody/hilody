@@ -6,6 +6,7 @@ import 'package:hilody/src/foundation/domain/stored_data.dart';
 import 'package:hilody/src/library/domain/library_tabs.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/cover_storage_providers.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/library/state/library_tabs_providers.dart';
 import 'package:hilody/src/library/state/scan_providers.dart';
 import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
@@ -51,6 +52,7 @@ class _Data implements StoredData {
 class _All {
   final covers = _Data('c', bytes: 0);
   final onlineCovers = _Data('o', bytes: 0);
+  final customCovers = _Data('u', bytes: 0);
   final scan = StreamController<ScanStatus>.broadcast();
   bool extracting = false;
   final waveforms = _Data('w');
@@ -86,6 +88,7 @@ Future<void> _open(
       visibleLibraryTabsProvider.overrideWithValue([LibraryTab.offline]),
     extractedCoverStorageProvider.overrideWithValue(all.covers),
     onlineCoverStorageProvider.overrideWithValue(all.onlineCovers),
+    customCoverStorageProvider.overrideWithValue(all.customCovers),
     scanStatusProvider.overrideWith((ref) => all.scan.stream),
     coverExtractingProvider.overrideWith((ref) => all.extracting),
     waveformStorageProvider.overrideWithValue(all.waveforms),
@@ -114,12 +117,12 @@ void main() {
       expect(find.text(name), findsOneWidget, reason: name);
     }
     expect(find.text('8 KB'), findsOneWidget);
-    // Seven caches can be cleared; the library cannot.
+    // Eight categories can be cleared; the library cannot.
     expect(
       find.byWidgetPredicate(
         (w) => w is KIconButton && w.icon == KIcons.delete,
       ),
-      findsNWidgets(7),
+      findsNWidgets(8),
     );
     expect(find.text('3 KB · Not cleared here'), findsOneWidget);
   });

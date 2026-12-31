@@ -241,6 +241,9 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   unreadable sidecar/dir is transient `CoverError::Retry` (version kept). Cover
   pass writes `cover_colors`; `_fillColors` backfills in 200-key batches
   (**track keys only**). `coverMissesProvider` debounces 2 s (`CoverMissQueue`).
+- **Clearing custom covers (storage page):** `CustomCoverStore.clear` runs in
+  the store's queue, deletes the rows and then every unpinned file whatever its
+  age; files a pending undo needs go when the change is released.
 - **Clearing the song cover cache (`extracted_cover_storage.dart`, storage
   page):** deletes only files named like covers, never through a link, and drops
   `.layout-v1` before the first file and again after the last, so an app closed

@@ -6,6 +6,7 @@ import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
 import 'package:hilody/src/library/state/cover_storage_providers.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/library/state/scan_providers.dart';
 import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
@@ -92,6 +93,7 @@ void main() {
           pluginLogStorageProvider,
           databaseUsageProvider,
           extractedCoverStorageProvider,
+          customCoverStorageProvider,
           onlineCoverStorageProvider,
         ])
           provider.overrideWithValue(_NoData()),

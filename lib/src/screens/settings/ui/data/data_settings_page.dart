@@ -8,6 +8,7 @@ import '../../../../foundation/format/size_text.dart';
 import '../../../../library/domain/library_tabs.dart';
 import '../../../../library/domain/scan_status.dart';
 import '../../../../library/state/cover_storage_providers.dart';
+import '../../../../library/state/custom_cover_providers.dart';
 import '../../../../library/state/library_tabs_providers.dart';
 import '../../../../library/state/scan_providers.dart';
 import '../../../../lyrics/state/lyrics_storage_providers.dart';
@@ -115,6 +116,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     final scanning =
         ref.watch(coverExtractingProvider) || status is ScanRunning;
     final onlineCovers = ref.watch(onlineCoverStorageProvider);
+    final customCovers = ref.watch(customCoverStorageProvider);
     final waveforms = ref.watch(waveformStorageProvider);
     final lyrics = ref.watch(onlineLyricsStorageProvider);
     final translations = ref.watch(translationStorageProvider);
@@ -213,6 +215,16 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
           hint: l.settingsDataYoursHint,
           hintTooltip: l.settingsSectionHintTooltip(l.settingsDataYoursSection),
           children: [
+            _cache(
+              customCovers,
+              icon: KIcons.imageEdit,
+              title: l.settingsDataCustomCovers,
+              description: l.settingsDataCustomCoversDesc,
+              clearLabel: l.settingsDataCustomCoversClear,
+              confirmTitle: l.settingsDataCustomCoversTitle,
+              confirmMessage: l.settingsDataCustomCoversMessage,
+              destructive: true,
+            ),
             StoredDataRow.readOnly(
               data: database,
               leading: KIcons.dataStorage,
@@ -237,7 +249,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
                   l,
                   database: database,
                   inDatabase: inDatabase,
-                  files: [covers, onlineCovers, waveforms, logs],
+                  files: [covers, onlineCovers, waveforms, logs, customCovers],
                 ),
               ),
             ),
