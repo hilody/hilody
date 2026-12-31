@@ -548,6 +548,41 @@ void main() {
       expect(background.asked, isNotEmpty);
     });
 
+    test('keeps its turn after a flattened stream', () async {
+      final background = await heard(toEnd: true);
+      final flat = Playthrough(
+        url: 'flat',
+        origin: const CloudOrigin('uid'),
+        gen: 1,
+        itemId: 'flat',
+        limits: cacheLimits,
+        clock: hub.clock,
+        onCut: (_, _, _) {},
+        onEnded: (_) {},
+      );
+      flat.cacheSession = CacheSession(
+        store,
+        StreamKey(StreamRoute.cloud, 'uid', 'flat'),
+        trackUid: 'flat',
+      );
+      await flat.cacheSession!.acceptSlots(
+        Uint8List(8),
+        total: 100,
+        format: 'mov',
+        clock: hub.clock,
+        answerWithin: cacheLimits.openDeadline,
+      );
+      filler.watch(flat);
+      flat.opened.complete(const OpenDone());
+      flat.refs = 1;
+      flat.bodySentToEnd(flat.bodyStarted(0));
+      flat.end();
+
+      await idle();
+
+      expect(background.asked, isNotEmpty);
+    });
+
     test('is left when it was skipped', () async {
       final background = await heard(toEnd: false);
       await idle();

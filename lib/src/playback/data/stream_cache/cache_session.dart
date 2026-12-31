@@ -118,6 +118,9 @@ class CacheSession {
 
   bool get closed => _closed;
 
+  /// A flattened stream (see [acceptSlots]).
+  bool get slotted => _slotted;
+
   /// The one download of [fill] ran to its end or failed.
   bool get fillTried => _fillTried;
   var _fillTried = false;
