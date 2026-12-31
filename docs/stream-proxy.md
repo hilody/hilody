@@ -361,7 +361,10 @@ not yet.
   cap. An optional `mayKeep` is then asked; until it answers, the head and up to
   4 MiB stay in memory, freed when the playback ends. False drops the song's
   stored copy, however late it comes; false, an error or no answer within
-  `openDeadline` stores nothing. No step waits for the disk or the answer.
+  `openDeadline` stores nothing. Storing never waits for the disk or the
+  answer. Opening a song does wait for the store: the claim of the source's
+  folder and a stored copy go through its queues, behind a deletion that is
+  running.
 - **A disk slower than the network:** once the write queue (or the 4 MiB above)
   is full, nothing more is taken until the queue has drained to half (after the
   wait: nothing held further), so a copy gets a few large holes.

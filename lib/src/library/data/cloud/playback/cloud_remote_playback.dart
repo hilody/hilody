@@ -759,8 +759,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     isOffline: _isOffline,
   );
 
-  /// For requests nobody waits for: low priority, and no answer changes the
-  /// account, the song or the server's status.
+  /// For requests nobody waits for: low priority, and no answer is reported to
+  /// the account, the song or the server status. The host limiter sees it.
   CloudUpstreamOpener _background(
     _CloudPlaythrough p,
     StorageProvider provider,

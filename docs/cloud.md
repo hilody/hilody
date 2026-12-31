@@ -540,7 +540,8 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   song is stored, and again in the background when a whole copy plays while
   online; only its own "no" drops a copy. Requests nobody waits for (the last
   bytes of a song) use `SourcePriority.scan` and report nothing about the
-  account, the song or the server. The songs of an account are deleted when it
+  account, the song or the server status; the host limiter still sees them, so
+  a 429 to one pauses scans and browsing there. The songs of an account are deleted when it
   is removed or its address or user name changes, also at the next start when
   the app was closed first, and never while the account list is unread. A new
   password keeps them. Each opened song logs its `tracks.uid`, sizes and
