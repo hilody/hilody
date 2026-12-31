@@ -5404,6 +5404,64 @@
   "settingsUnreadableSkipped": "{count, plural, other{{count} tệp khác chưa đọc được lần này, thông tin cũ được giữ}}",
   "settingsUnreadableMore": "{count, plural, other{Xem thêm {count} tệp}}",
   "settingsUnreadableGroup": "{title} · {count}",
+  "settingsBackupSection": "Sao lưu",
+  "settingsBackupExport": "Xuất ra tệp",
+  "settingsBackupExportDesc": "Playlist và lịch sử nghe vào một tệp",
+  "settingsBackupChoose": "Chọn phần để xuất",
+  "settingsBackupPlaylists": "Playlist và Yêu thích",
+  "settingsBackupPlaylistsCount": "{playlists} playlist, {favorites} bài yêu thích, {saved} album và playlist trực tuyến đã lưu, {library} bài trực tuyến trong Thư viện",
+  "@settingsBackupPlaylistsCount": {
+    "placeholders": {
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "saved": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "library": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsBackupHistory": "Lịch sử nghe",
+  "settingsBackupHistoryCount": "{plays} lượt",
+  "@settingsBackupHistoryCount": {
+    "placeholders": {
+      "plays": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsBackupCountFailed": "Không đếm được",
+  "settingsBackupContents": "Tệp có tên bài hát. Bài đám mây kèm địa chỉ máy chủ và tên đăng nhập. Nhạc trong máy kèm đường dẫn thư mục.",
+  "settingsBackupNoAudio": "Không gồm tệp nhạc và nhạc giữ offline.",
+  "settingsBackupStart": "Xuất…",
+  "settingsBackupRunning": "Đang xuất",
+  "settingsBackupWriting": "Đang ghi tệp",
+  "settingsBackupCancel": "Huỷ",
+  "settingsBackupCancelled": "Đã huỷ, không có tệp nào được lưu",
+  "settingsBackupSaved": "Đã lưu bản sao lưu",
+  "settingsBackupDone": "Xong",
+  "settingsBackupError": "Không xuất được. Thử lại.",
+  "settingsBackupWriteError": "Không ghi được tệp vào chỗ đã chọn. Chọn chỗ khác rồi xuất lại.",
+  "settingsBackupSpaceError": "Máy không đủ chỗ trống để xuất. Giải phóng bớt rồi thử lại.",
+  "settingsBackupBrokenError": "Tệp ở chỗ đã chọn bị hỏng. Hãy xoá {file} rồi xuất lại.",
+  "@settingsBackupBrokenError": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsBackupTooLargeError": "Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần, ví dụ Lịch sử nghe.",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",

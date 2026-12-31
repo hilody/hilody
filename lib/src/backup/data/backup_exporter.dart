@@ -11,7 +11,8 @@ import 'backup_zip_writer.dart';
 /// that exists is overwritten, and deleted on failure.
 ///
 /// Throws [BackupException] when the file cannot be written or would be too
-/// large, and whatever the database throws; [target] is deleted then. Rows
+/// large, [BackupCancelled] once [cancelled] answers true (asked between
+/// batches), and whatever the database throws; [target] is deleted then. Rows
 /// that change while this runs may or may not be in the file.
 Future<BackupResult> exportBackup(
   AppDatabase db,
@@ -21,6 +22,7 @@ Future<BackupResult> exportBackup(
   DateTime? now,
   BackupLimits limits = const BackupLimits(),
   int batchRows = 5000,
+  bool Function()? cancelled,
 }) async {
   if (choices.isEmpty) {
     throw ArgumentError.value(choices, 'choices', 'nothing picked');
@@ -32,13 +34,19 @@ Future<BackupResult> exportBackup(
         part,
   ];
   final reader = BackupReader(db, batchRows: batchRows);
+  void checkCancelled() {
+    if (cancelled?.call() ?? false) throw const BackupCancelled();
+  }
+
   final writer = await BackupZipWriter.open(target, limits);
   try {
     for (final part in parts) {
       await for (final lines in reader.read(part)) {
+        checkCancelled();
         await writer.add(part, lines);
       }
     }
+    checkCancelled();
     final random = Random.secure();
     return await writer.finish({
       'format': backupFormatName,

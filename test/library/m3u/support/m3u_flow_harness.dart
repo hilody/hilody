@@ -89,7 +89,13 @@ class FlowPicker implements DocumentPicker {
   }
 
   @override
-  Future<void> discard(SaveTarget target) => inner.discard(target);
+  Future<Result<void, DocumentError>> writeFile(
+    SaveTarget target,
+    File source,
+  ) => inner.writeFile(target, source);
+
+  @override
+  Future<bool> discard(SaveTarget target) => inner.discard(target);
 }
 
 /// A service whose `importDocument` fails with [error] (the isolate or the

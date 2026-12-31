@@ -606,9 +606,13 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   only the rows it can change. Total sums what could be measured. Covers taken
   from the music cannot be cleared while a scan or a re-extract runs, chosen
   covers have a destructive question, and the dictionaries row exists only
-  while one is downloaded. The last block, Music files, opens
-  `/settings/data/unreadable` (`data/unreadable_files_page.dart`): the files and
-  folders the scan could not read ([library-scan.md](library-scan.md)).
+  while one is downloaded. The first block opens **Export to a file**
+  (`data/export/`, `/settings/data/export`): the boxes and their counts, then
+  the progress, result or error of the one export of the app
+  ([backup.md](backup.md)).
+  The last block, Music files, opens `/settings/data/unreadable`
+  (`data/unreadable_files_page.dart`): the files and folders the scan could not
+  read ([library-scan.md](library-scan.md)).
 - **Appearance (`appearance_settings_page.dart`):** `ThemeLanguageRows`,
   `AppColorRow` (colour source picker), pure
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,

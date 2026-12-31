@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -140,6 +141,23 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
       // Every row measures itself when built.
       buildAll: true,
       children: [
+        SetupSection(
+          title: Text(l.settingsBackupSection),
+          children: [
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                child: SetupRowFrame(
+                  leading: const Icon(KIcons.fileExport),
+                  title: Text(l.settingsBackupExport),
+                  subtitle: Text(l.settingsBackupExportDesc),
+                  trailing: const Icon(KIcons.chevronRight),
+                  onTap: () => context.push(SettingsPaths.dataExport),
+                ),
+              ),
+            ),
+          ],
+        ),
         SetupSection(
           title: Text(l.settingsDataCacheSection),
           hint: l.settingsDataCacheHint,

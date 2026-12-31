@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/foundation/result.dart';
@@ -8,6 +9,7 @@ import 'package:hilody/src/library/data/m3u/m3u_export_service.dart';
 import 'package:hilody/src/library/data/m3u/m3u_results.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/data/document_picker_android.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 
 import '../../database/support/test_db.dart';
@@ -281,6 +283,34 @@ void main() {
       throwsStateError,
     );
     expect(env.picker.discarded, [t]);
+  });
+
+  test('a failed write never deletes an Android file that was there', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('hilody/documents');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      throw PlatformException(code: 'io');
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final a = await addTrack(env.db, env.source, locator: 'a.mp3');
+    final uid = await playlist([a]);
+    final android = M3uExportService(
+      env.db,
+      AndroidDocumentPicker(channel: channel),
+      realPath,
+    );
+
+    final result = await android.exportPlaylist(
+      uid,
+      const SaveTarget(name: 'o.m3u', handle: 'content://x', hadContent: true),
+      relative: false,
+    );
+    expect((result as Err).error, M3uExportError.writeFailed);
+    expect(calls, ['write']);
   });
 
   test('a tombstoned source still exports through its mount', () async {
