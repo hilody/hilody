@@ -18,7 +18,7 @@ import '../../state/membership/membership_providers.dart';
 import '../../state/playlists/playlist_providers.dart';
 import '../../state/track_search_provider.dart';
 import '../playlists/dialogs/playlist_confirm_flows.dart'
-    show removeFavoriteEntries;
+    show waitForFavoriteWrites;
 import '../playlists/playlist_removal_toasts.dart';
 import 'membership_texts.dart';
 
@@ -139,6 +139,7 @@ Future<bool> unfavoriteAndSay(
   Future<bool> removeMany() async {
     try {
       final store = scope.read(playlistStoreProvider);
+      await waitForFavoriteWrites(scope);
       final playlist = await store.loadPlaylist(PlaylistUids.favorites);
       if (playlist == null) return false;
       final targets = distinct.toSet();
@@ -147,7 +148,8 @@ Future<bool> unfavoriteAndSay(
           if (targets.contains(entry.info.id)) entry.uid,
       ];
       if (uids.isEmpty) return true;
-      final removal = await removeFavoriteEntries(scope, uids);
+      final removal = await store.removeEntries(PlaylistUids.favorites, uids);
+      // Another write may have removed all targets since loadPlaylist.
       if (removal == null) return true;
       if (root.mounted) {
         showRemovalToast(

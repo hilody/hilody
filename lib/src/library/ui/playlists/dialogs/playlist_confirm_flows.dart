@@ -240,7 +240,7 @@ Future<void> clearFavoritesFlow(
         PlaylistRemoval? localRemoval;
         if (remainingUids.isNotEmpty) {
           try {
-            localRemoval = await removeFavoriteEntries(
+            localRemoval = await _removeFavoriteEntries(
               container,
               remainingUids,
             );
@@ -304,17 +304,23 @@ Future<void> clearFavoritesFlow(
   }
 }
 
-/// Removes Favorites through the open page when it owns pending edits.
-Future<PlaylistRemoval?> removeFavoriteEntries(
+/// The page may be covered or still loading. Wait for its edits but never
+/// filter a database write through the entries currently shown on it.
+Future<void> waitForFavoriteWrites(ProviderContainer container) async {
+  final page = playlistPageProvider(PlaylistUids.favorites);
+  if (container.read(page.exists)) {
+    await container.read(page.notifier).afterWrites();
+  }
+}
+
+Future<PlaylistRemoval?> _removeFavoriteEntries(
   ProviderContainer container,
   List<String> uids,
-) {
-  final page = playlistPageProvider(PlaylistUids.favorites);
-  return container.read(page.exists)
-      ? container.read(page.notifier).remove(uids)
-      : container
-            .read(playlistStoreProvider)
-            .removeEntries(PlaylistUids.favorites, uids);
+) async {
+  await waitForFavoriteWrites(container);
+  return container
+      .read(playlistStoreProvider)
+      .removeEntries(PlaylistUids.favorites, uids);
 }
 
 Future<void> _clearFavoritesEntries(
@@ -325,7 +331,7 @@ Future<void> _clearFavoritesEntries(
   List<String> uids,
 ) async {
   try {
-    final removal = await removeFavoriteEntries(container, uids);
+    final removal = await _removeFavoriteEntries(container, uids);
     if (removal == null || !rootContext.mounted) return;
     showRemovalToast(
       rootContext,

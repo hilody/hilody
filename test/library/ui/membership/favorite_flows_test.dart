@@ -12,6 +12,7 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/data/browse/throttled_query.dart';
 import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart'
     show purgeRemovedPlaylistEntries, removedEntryGraceMs;
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
@@ -19,6 +20,8 @@ import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_page_controller.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/library/ui/info/open_song_info.dart';
 import 'package:hilody/src/library/ui/info/song_info_actions.dart';
 import 'package:hilody/src/library/data/membership/saved_item_writes.dart'
@@ -415,6 +418,77 @@ void main() {
           ),
         ),
     ];
+    for (final mode in ['covered', 'loading', 'visible']) {
+      testWidgets('bulk removal uses stored favorites while page is $mode', (
+        tester,
+      ) async {
+        final ids = await localList();
+        final favorites = container.read(favoritesControllerProvider);
+        await favorites.setFavorite(ids.take(3).toList(), true);
+        if (mode == 'loading') {
+          container = ProviderContainer(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              playlistDetailProvider(favoritesPlaylistUid)
+                  .overrideWith((ref) => const Stream.empty()),
+            ],
+          );
+          addTearDown(container.dispose);
+        }
+        final ctx = await _pumpHost(tester, container);
+        final page = playlistPageProvider(favoritesPlaylistUid);
+        var enabled = true;
+        final overlay = OverlayEntry(
+          builder: (_) => TickerMode(
+            enabled: enabled,
+            child: Consumer(
+              builder: (_, ref, _) {
+                ref.watch(page);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        Overlay.of(ctx).insert(overlay);
+        addTearDown(() {
+          overlay.remove();
+          overlay.dispose();
+        });
+        await tester.pumpAndSettle();
+        List<TrackId> shown() => [
+          for (final entry in container.read(page).detail.requireValue!.entries)
+            entry.info.id,
+        ];
+        if (mode == 'loading') {
+          expect(container.read(page).detail.isLoading, isTrue);
+        } else {
+          expect(shown(), ids.take(3));
+        }
+        if (mode == 'covered') {
+          enabled = false;
+          overlay.markNeedsBuild();
+          await tester.pumpAndSettle();
+        }
+        await favorites.setFavorite([ids[3]], true);
+        await tester.pump(browseRefreshInterval);
+        await tester.pumpAndSettle();
+        if (mode == 'covered') expect(shown(), ids.take(3));
+        if (mode == 'visible') expect(shown(), ids.take(4));
+        expect(await unfavoriteAndSay(ctx, ids.sublist(1)), isTrue);
+        await tester.pump(browseRefreshInterval);
+        await tester.pumpAndSettle();
+        expect(await _favoriteIds(db), {ids.first});
+        expect(find.text(en.libraryUnfavoritedMany(3)), findsOneWidget);
+        if (mode == 'visible') expect(shown(), [ids.first]);
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        await tester.pump(browseRefreshInterval);
+        final stored = await container
+            .read(playlistStoreProvider)
+            .loadPlaylist(favoritesPlaylistUid);
+        expect(stored!.entries.map((e) => e.info.id), ids.take(4));
+      });
+    }
     for (final undo in [true, false]) {
       testWidgets(
         'removing three middle favorites preserves order or purges entries, undo=$undo',
