@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/membership/saved_item_flows.dart';
 import '../../../library/ui/menus/copy_menu.dart';
 import '../../../library/ui/menus/go_to_menu.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
+import '../../../library/ui/menus/menu_layout.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
@@ -26,13 +28,18 @@ import 'online_menu_actions.dart';
 import 'online_save_flow.dart';
 import 'online_song_menu.dart' show menuArtistRefs;
 
-/// The ⋮ of an album, playlist or artist page as plain data. Play and shuffle
-/// are not here: they are the buttons beside it.
+/// The ⋮ of an album, playlist or artist page as plain data. [play] and
+/// [shuffle] do what the buttons beside it do; [play] is null on a page with no
+/// Play button. Without [hasSongs] both are dimmed.
 MenuSpec buildOnlinePageMenu(
   AppLocalizations l10n, {
+  required MenuKind kind,
   required MenuHeader header,
   required String sourceName,
   required bool saved,
+  required VoidCallback shuffle,
+  VoidCallback? play,
+  bool hasSongs = true,
   Future<void> Function(BuildContext context)? library,
   List<MenuItemSpec> keep = const [],
   Future<void> Function(BuildContext context)? save,
@@ -43,7 +50,22 @@ MenuSpec buildOnlinePageMenu(
   MenuActionBarSpec? actionBar,
 }) => onlineCollectionMenu(
   l10n,
+  kind: kind,
   header: header,
+  first: [
+    for (final (id, icon, title, run) in [
+      if (play != null) (MenuItemId.play, KIcons.play, l10n.libraryPlay, play),
+      (MenuItemId.shuffle, KIcons.shuffle, l10n.libraryShuffle, shuffle),
+    ])
+      MenuItemSpec(
+        id,
+        icon: icon,
+        title: title,
+        subtitle: hasSongs ? null : l10n.libraryNothingToPlay,
+        enabled: hasSongs,
+        action: MenuAction.run((_) async => run()),
+      ),
+  ],
   saved: saved,
   library: library,
   keep: keep,
@@ -65,6 +87,8 @@ Future<void> openOnlinePageMenu(
   required DetailKey detailKey,
   required DetailLoaded loaded,
   required String sourceName,
+  required VoidCallback onShuffle,
+  VoidCallback? onPlay,
   String? ownerHint,
   VoidCallback? onRadio,
   bool viaKeyboard = false,
@@ -127,6 +151,10 @@ Future<void> openOnlinePageMenu(
     );
     final spec = buildOnlinePageMenu(
       l10n,
+      kind: MenuKind.onlinePage,
+      play: onPlay,
+      shuffle: onShuffle,
+      hasSongs: has,
       header: MenuHeader(
         image: switch (kind) {
           OnlineCardKind.artist => MenuImage.artist,

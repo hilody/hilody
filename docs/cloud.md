@@ -912,7 +912,7 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   `cloud_play.dart`): adding calls `browseTrackWriterProvider.addToLibrary` with
   a plain toast, removing runs `removeFromLibraryAndSay`. On Subsonic album and
   playlist card menus (`openCloudCardMenu`) and the detail page ⋮
-  (`openCloudPageMenu`, the same builder and collection bar, with no radio, link or Advanced), `cloud_saved_actions.dart` reads saved state via
+  (`openCloudPageMenu`, the same builder and footer, with Play and Shuffle running the page's buttons and no radio or link), `cloud_saved_actions.dart` reads saved state via
   `savedItemsProvider.savedRemoteIds` (`menuLoadLimit` timeout; errors or
   timeouts omit the row and log type only): unsaved saves via
   `browseTrackWriterProvider.saveItem` + `saveItemAndSay` (deduped, cap

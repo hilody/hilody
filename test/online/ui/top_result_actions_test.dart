@@ -213,18 +213,20 @@ void main() {
       // The card's own Phát button reads the same.
       expect(find.text(_en.libraryPlay), findsNWidgets(2));
       expect(find.text(_en.libraryShuffle), findsOneWidget);
-      expect(find.text(_en.libraryMenuCopy), findsOneWidget);
+      // Copy is under Advanced on a long card menu.
+      expect(find.text(_en.libraryMenuAdvanced), findsOneWidget);
       expect(byMenuAction(_en.libraryMenuPlayNext), findsOneWidget);
     });
 
-    testWidgets('without a page: copy and Advanced only, and copying works', (
+    testWidgets('without a page: copy and the link only, and copying works', (
       tester,
     ) async {
       final rig = MenuRig(capabilities: const OnlineCapabilities());
       await rig.pump(tester, _card(_album));
       await tester.tap(_label(_en.libraryMenuMore));
       await settleMenu(tester);
-      expect(find.text(_en.libraryMenuAdvanced), findsOneWidget);
+      expect(find.text(_en.libraryMenuAdvanced), findsNothing);
+      expect(find.text(_en.libraryInfoOpenOn('Audius')), findsOneWidget);
       expect(find.byType(KMenuActionBar), findsNothing);
       for (final gone in [
         _en.libraryPlay,

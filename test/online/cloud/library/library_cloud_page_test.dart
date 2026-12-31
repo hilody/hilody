@@ -3134,10 +3134,13 @@ void main() {
         'link', (tester) async {
       await open(tester, album: () async => Ok(detail()));
       expect(
-        byMenuAction('Thêm tất cả vào Yêu thích, Mở trang để thích từng bài'),
+        byIconButton('Thêm tất cả vào Yêu thích, Mở trang để thích từng bài'),
         findsOneWidget,
       );
-      expect(find.text('Nâng cao'), findsNothing);
+      await tester.ensureVisible(find.text('Nâng cao'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nâng cao'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Sao chép'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sao chép'));

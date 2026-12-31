@@ -90,11 +90,11 @@ const _cases = [
   ),
   (
     MenuKind.onlinePage,
-    'library keepOffline keepOffline playlistSaveAs goTo -copy -openOnSource',
+    'play shuffle library -playlistSaveAs radio goTo -copy -openOnSource',
   ),
   (
-    MenuKind.onlinePage,
-    'library playlistSaveAs radio goTo -copy -openOnSource',
+    MenuKind.cloudPage,
+    'play shuffle library keepOffline keepOffline -playlistSaveAs -goTo -copy',
   ),
   (MenuKind.short, 'play shuffle goTo copy'),
   (

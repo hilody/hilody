@@ -19,6 +19,7 @@ import 'package:hilody/src/library/ui/menus/folder_menu.dart';
 import 'package:hilody/src/library/ui/menus/go_to_menu.dart';
 import 'package:hilody/src/library/ui/menus/group_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
+import 'package:hilody/src/library/ui/menus/menu_items.dart';
 import 'package:hilody/src/library/ui/menus/menu_layout.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
@@ -30,6 +31,7 @@ import 'package:hilody/src/library/ui/playlists/menu/favorites_menu_spec.dart';
 import 'package:hilody/src/library/ui/playlists/menu/playlist_menu_spec.dart';
 import 'package:hilody/src/library/ui/playlists/page/playlist_entry_menu.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -40,6 +42,8 @@ import 'package:hilody/src/library/ui/menus/web_link_rows.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/ui/menus/browse_song_menu.dart';
+import 'package:hilody/src/online/ui/menus/online_card_menu.dart';
+import 'package:hilody/src/online/ui/menus/online_page_menu.dart';
 import 'package:hilody/src/online/ui/menus/online_song_menu.dart';
 import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
@@ -1081,6 +1085,116 @@ void main() {
         ),
         '/home/u/Music/Jazz/Blue',
       );
+    });
+  });
+
+  group('cards and page ⋮', () {
+    const keeps = [
+      MenuItemSpec(MenuItemId.keepOffline, icon: KIcons.play, title: 'K1'),
+      MenuItemSpec(MenuItemId.keepOffline, icon: KIcons.play, title: 'K2'),
+    ];
+    final artist = GoDestination(
+      kind: GoDestKind.artist,
+      name: 'The Weeknd',
+      action: MenuAction.run(_noop),
+    );
+    final copy = albumCopyFields(title: 'After Hours', artist: 'The Weeknd');
+
+    MenuSpec page(
+      MenuKind kind, {
+      List<MenuItemSpec> keep = const [],
+      bool play = true,
+      bool hasSongs = true,
+    }) => buildOnlinePageMenu(
+      l10n,
+      kind: kind,
+      header: _browseHeader('After Hours'),
+      sourceName: 'Audius',
+      saved: false,
+      play: play ? () {} : null,
+      shuffle: () {},
+      hasSongs: hasSongs,
+      library: _noop,
+      keep: keep,
+      save: _noop,
+      radio: kind == MenuKind.onlinePage ? (subtitle: 'r', run: _noop) : null,
+      goTo: [artist],
+      copy: copy,
+      openLink: kind == MenuKind.onlinePage ? _noop : null,
+    );
+
+    test('a plugin page keeps play, library, radio and Go to outside', () {
+      final spec = page(MenuKind.onlinePage);
+      expect(rowIds(spec.groups), [
+        MenuItemId.play,
+        MenuItemId.shuffle,
+        MenuItemId.library,
+        MenuItemId.radio,
+        MenuItemId.goTo,
+      ]);
+      expect(rowIds(spec.advanced), [
+        MenuItemId.playlistSaveAs,
+        MenuItemId.copy,
+        MenuItemId.openOnSource,
+      ]);
+    });
+
+    test('a cloud page with two Keep rows shows both outside', () {
+      final spec = page(MenuKind.cloudPage, keep: keeps);
+      expect(rowIds(spec.groups), [
+        MenuItemId.play,
+        MenuItemId.shuffle,
+        MenuItemId.library,
+        MenuItemId.keepOffline,
+        MenuItemId.keepOffline,
+      ]);
+      expect(rowIds(spec.advanced), [
+        MenuItemId.playlistSaveAs,
+        MenuItemId.goTo,
+        MenuItemId.copy,
+      ]);
+    });
+
+    test('a cloud card with two Keep rows puts them under Advanced', () {
+      final spec = onlineCollectionMenu(
+        l10n,
+        kind: MenuKind.onlineCard,
+        header: _browseHeader('After Hours'),
+        first: playRows(
+          l10n,
+          trackIds(1),
+          const PlayContext(PlayContextKind.album),
+        ),
+        library: _noop,
+        keep: keeps,
+        save: _noop,
+        goTo: [artist],
+        copy: copy,
+      );
+      expect(rowIds(spec.groups), [
+        MenuItemId.play,
+        MenuItemId.shuffle,
+        MenuItemId.library,
+        MenuItemId.playlistSaveAs,
+        MenuItemId.goTo,
+      ]);
+      expect(rowIds(spec.advanced), [
+        MenuItemId.keepOffline,
+        MenuItemId.keepOffline,
+        MenuItemId.copy,
+      ]);
+    });
+
+    test('a page with no Play button offers Shuffle only, and a page with '
+        'no song dims both', () {
+      final noPlay = page(MenuKind.onlinePage, play: false);
+      expect(hasRow(noPlay, MenuItemId.play), isFalse);
+      expect(rowOf(noPlay, MenuItemId.shuffle).enabled, isTrue);
+      final empty = page(MenuKind.onlinePage, hasSongs: false);
+      for (final id in [MenuItemId.play, MenuItemId.shuffle]) {
+        expect(rowOf(empty, id).enabled, isFalse);
+        expect(rowOf(empty, id).subtitle, l10n.libraryNothingToPlay);
+      }
     });
   });
 }

@@ -105,12 +105,14 @@ void main() {
     expect(find.text('Audius'), findsOneWidget);
     expect(find.text(_en.libraryPlay), findsOneWidget);
     expect(find.text(_en.libraryShuffle), findsOneWidget);
-    expect(find.text(_en.libraryMenuCopy), findsOneWidget);
-    expect(find.text(_en.libraryMenuAdvanced), findsOneWidget);
+    expect(find.text(_en.libraryMenuCopy), findsNothing);
     expect(_next, findsOneWidget);
     expect(_queueEnd, findsOneWidget);
     expect(_playlistSlot, findsOneWidget);
     expect(find.textContaining('Ask AI'), findsNothing);
+    await tapMenuRow(tester, find.text(_en.libraryMenuAdvanced));
+    await settleMenu(tester);
+    expect(find.text(_en.libraryMenuCopy), findsOneWidget);
   });
 
   testWidgets('an album card offers to save it as a playlist; an artist card '
@@ -228,6 +230,8 @@ void main() {
     final rig = MenuRig();
     await rig.pump(tester, _tile(_album));
     await _openMenu(tester, _album);
+    await tapMenuRow(tester, find.text(_en.libraryMenuAdvanced));
+    await settleMenu(tester);
     await tapMenuRow(tester, find.text(_en.libraryMenuCopy));
     await settleMenu(tester);
     expect(find.text(_en.libraryMenuCopyFieldAlbumName), findsOneWidget);
@@ -388,12 +392,12 @@ void main() {
   });
 
   group('the slots of the bar', () {
-    testWidgets('the like-all slot is dimmed and says why', (tester) async {
+    testWidgets('the like-all heart is dimmed and says why', (tester) async {
       final rig = MenuRig();
       await rig.pump(tester, _tile(_album));
       await _openMenu(tester, _album);
       expect(
-        byMenuAction(
+        bySheetIconButton(
           '${_en.libraryMenuFavoriteAll}, ${_en.onlineMenuBarNoFavoriteAll}',
         ),
         findsOneWidget,
