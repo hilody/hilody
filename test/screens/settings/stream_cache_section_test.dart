@@ -73,11 +73,11 @@ int _stored(SettingsHarness h) => readSetting(h.store, streamCacheMbSetting);
 
 final _row = find.text('Music you have streamed');
 
-KIconButton _trash(WidgetTester tester) => tester.widget(
-  find.byWidgetPredicate(
-    (w) => w is KIconButton && w.tooltip == _en.settingsStreamClear,
-  ),
+final _trashButton = find.byWidgetPredicate(
+  (w) => w is KIconButton && w.tooltip == _en.settingsStreamClear,
 );
+
+KIconButton _trash(WidgetTester tester) => tester.widget(_trashButton);
 
 Future<void> _pick(WidgetTester tester, String label) async {
   await tester.tap(find.text(_en.settingsStreamMax));
@@ -114,7 +114,7 @@ void main() {
       ..clearGate = Completer<void>()
       ..failClear = true;
     await _open(tester, cache);
-    await tester.tap(find.byTooltip(_en.settingsStreamClear));
+    await tester.tap(_trashButton);
     await tester.pumpAndSettle();
     expect(
       find.textContaining('2.0 MB. Playing these songs again'),
@@ -205,7 +205,7 @@ void main() {
     expect(find.text('2.0 MB · ${_en.settingsDataError}'), findsOneWidget);
 
     cache.failClear = false;
-    await tester.tap(find.byTooltip(_en.settingsStreamClear));
+    await tester.tap(_trashButton);
     await tester.pumpAndSettle();
     await tester.tap(find.text(_en.settingsDataClear));
     await tester.pumpAndSettle();
