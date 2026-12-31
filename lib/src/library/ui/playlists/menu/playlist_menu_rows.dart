@@ -82,20 +82,6 @@ AddToPlaylistRequest playlistCopyRequest(
   excludePlaylistUid: detail.summary.uid,
 );
 
-/// "Add to playlist…" (shared with Favorites): copies the playable songs to
-/// other playlists; disabled when none can be played.
-MenuItemSpec playlistCopyToRow(PlaylistDetail detail, AppLocalizations l10n) {
-  final request = playlistCopyRequest(detail, l10n);
-  return MenuItemSpec(
-    MenuItemId.playlist,
-    icon: KIcons.playlistAdd,
-    title: l10n.playlistMenuCopyTo,
-    hint: l10n.playlistMenuCopyToHint(request.tracks.length),
-    enabled: request.tracks.isNotEmpty,
-    action: MenuAction.addToPlaylist(request),
-  );
-}
-
 /// "Remove missing songs" with the uids captured when the menu opened, so a
 /// scan that marks another entry missing meanwhile leaves it alone.
 MenuItemSpec playlistRemoveMissingRow(

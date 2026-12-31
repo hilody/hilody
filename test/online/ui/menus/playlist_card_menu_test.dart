@@ -74,7 +74,9 @@ void main() {
       tester.getTopLeft(find.text(_en.libraryMenuAddToLibrary)).dy,
       lessThan(tester.getTopLeft(find.text(_en.onlineSaveAsPlaylist)).dy),
     );
-    expect(find.text(_en.libraryMenuCopy), findsOneWidget);
+    // Six rows: Copy and Open on source are under Advanced.
+    expect(find.text(_en.libraryMenuCopy), findsNothing);
+    expect(find.text(_en.libraryMenuAdvanced), findsOneWidget);
     expect(byMenuAction(_en.libraryMenuPlayNext), findsOneWidget);
     expect(byMenuAction(_en.libraryMenuAddToQueueEnd), findsOneWidget);
     expect(byMenuAction(_en.libraryMenuAddToPlaylist), findsOneWidget);

@@ -122,6 +122,15 @@ class PlaylistPageController extends Notifier<PlaylistPageState> {
     );
   }
 
+  /// Removes exactly [entryUids], shown or not: a covered or loading page may
+  /// not know them yet. Null when all are gone already.
+  Future<PlaylistRemoval?> removeStored(List<String> entryUids) =>
+      _enqueue<PlaylistRemoval?>(
+        removeEdit(entryUids.toSet()),
+        () => _store.removeEntries(uid, entryUids),
+        (_) => null, // already gone, not a failure
+      );
+
   /// Removes every repeat of a track; null (and no write) when there is none.
   Future<PlaylistRemoval?> removeDuplicates() {
     if ((_shown?.duplicateCount ?? 0) == 0) return Future.value();

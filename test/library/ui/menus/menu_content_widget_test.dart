@@ -6,8 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/covers/cover_dialog_head.dart';
+import 'package:hilody/src/library/ui/menus/album_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_action_runner.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
+import 'package:hilody/src/library/ui/menus/menu_layout.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
@@ -23,6 +25,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/async_settle.dart';
+import '../../../support/icon_button_finders.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../support/detail_fixture.dart';
 import '../support/library_harness.dart';
@@ -32,6 +35,106 @@ import 'menu_fixtures.dart';
 import 'menu_pump.dart';
 
 void main() {
+  testWidgets('empty album keeps three disabled tiles and a disabled heart', (
+    t,
+  ) async {
+    await t.pumpWidget(const MaterialApp(home: Scaffold()));
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final spec = buildAlbumMenu(
+      AlbumMenuData(
+        album: albumSummary('Blue', 'Miles'),
+        key: albumKeyOf('Blue', 'Miles'),
+        ids: const [],
+        folders: const [],
+      ),
+      const MenuOrigin.own(),
+      env(),
+    );
+    final page = renderMenu(
+      spec,
+      l10n,
+      MenuActionRunner(c, t.element(find.byType(Scaffold))),
+    );
+    expect(
+      page.actions.map((a) => a.disabledReason),
+      List.filled(3, l10n.libraryNothingToPlay),
+    );
+    expect(page.headerAction!.disabledReason, l10n.libraryNothingToPlay);
+  });
+  testWidgets(
+    'row tiles override bar slots and preserve live titles and disabled reasons',
+    (t) async {
+      await t.pumpWidget(const MaterialApp(home: Scaffold()));
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final runner = MenuActionRunner(c, t.element(find.byType(Scaffold)));
+      final title = ValueNotifier('Sleep in 5');
+      final short = ValueNotifier('5');
+      final running = ValueNotifier(true);
+      addTearDown(title.dispose);
+      addTearDown(short.dispose);
+      addTearDown(running.dispose);
+      final spec = MenuSpec(
+        header: const MenuHeader(image: MenuImage.tile, title: 'Song'),
+        groups: [
+          [
+            MenuItemSpec(
+              MenuItemId.sleepTimer,
+              icon: KIcons.play,
+              title: 'Sleep timer',
+              liveTitle: title,
+              liveTileLabel: short,
+              tileActive: running,
+              action: MenuAction.run((_) async {}),
+            ),
+            const MenuItemSpec(
+              MenuItemId.lyrics,
+              icon: KIcons.play,
+              title: 'Lyrics source',
+              enabled: false,
+              subtitle: 'Missing',
+            ),
+            const MenuItemSpec(
+              MenuItemId.playlist,
+              icon: KIcons.play,
+              title: 'Save song',
+              enabled: false,
+            ),
+          ],
+        ],
+        actionBar: const MenuActionBarSpec(kind: MenuBarKind.song),
+      );
+      final page = renderMenu(
+        placeMenu(spec, MenuKind.nowPlaying),
+        l10n,
+        runner,
+      );
+      expect(page.actions.map((a) => a.label), ['Playlist', 'Sleep', 'Lyrics']);
+      expect(page.actions.first.tooltip, 'Save song');
+      expect(page.actions.first.disabledReason, l10n.libraryRowCannotPlay);
+      expect(page.actions.last.disabledReason, 'Missing');
+      expect(page.actions[1].name, 'Sleep in 5');
+      expect(page.actions[1].liveLabel, same(short));
+      expect(page.actions[1].active, same(running));
+      title.value = 'Sleep in 4';
+      expect(page.actions[1].name, 'Sleep in 4');
+      expect(page.headerAction, isNotNull);
+      expect(page.groups, isEmpty);
+      expect(
+        renderMenu(
+          placeMenu(
+            spec.copyWith(groups: [], clearActionBar: true),
+            MenuKind.short,
+          ),
+          l10n,
+          runner,
+        ).actions,
+        isEmpty,
+      );
+    },
+  );
+
   group('Copy sub-page clipboard & snackbar', () {
     testWidgets(
       'tapping an item in Copy sub-page copies exact value, closes menu once, and shows "Copied"',
@@ -137,11 +240,12 @@ void main() {
         final spec = MenuSpec(
           header: const MenuHeader(image: MenuImage.track, title: 'Song'),
           groups: const [],
+          tiles: const [.playNext, .queueAppend, .playlist],
           actionBar: MenuActionBarSpec(
             kind: MenuBarKind.song,
             queueIds: trackIds(1),
             favoriteIds: trackIds(1),
-            selectDisabledReason: 'Selection unavailable here',
+            enqueueDisabledReason: 'Queue unavailable here',
           ),
         );
         final runner = MenuActionRunner(container, root);
@@ -149,27 +253,19 @@ void main() {
         unawaited(showKLayeredMenu(root, root: page));
         await tester.pumpAndSettle();
 
-        // All 5 slots rendered including disabled Select.
+        // All three slots rendered, the disabled Queue among them.
         expect(find.text('Next'), findsOneWidget);
         expect(find.text('Queue'), findsOneWidget);
-        expect(find.text('Favorite'), findsOneWidget);
         expect(find.text('Playlist'), findsOneWidget);
-        expect(find.text('Select'), findsOneWidget);
+        final name = '${l10n.libraryMenuAddToQueueEnd}, Queue unavailable here';
         expect(
-          find.byWidgetPredicate(
-            (w) =>
-                w is Tooltip &&
-                w.message == 'Select, Selection unavailable here',
-          ),
+          find.byWidgetPredicate((w) => w is Tooltip && w.message == name),
           findsOneWidget,
         );
-        expect(
-          find.bySemanticsLabel('Select, Selection unavailable here'),
-          findsOneWidget,
-        );
+        expect(find.bySemanticsLabel(name), findsOneWidget);
 
         // Tapping disabled slot does not close the menu.
-        await tester.tap(find.text('Select'));
+        await tester.tap(find.text('Queue'));
         await tester.pumpAndSettle();
         expect(find.byType(BottomSheet), findsOneWidget);
       },
@@ -226,14 +322,14 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tap when OFF -> stays open and flips to Favorited.
-        await tester.tap(find.text('Favorite'));
+        await tester.tap(bySheetIconButton(l10n.libraryFavoriteAdd));
         await tester.pumpAndSettle();
         expect(calls, [true]);
         expect(find.byType(BottomSheet), findsOneWidget);
-        expect(find.text('Favorited'), findsOneWidget);
+        expect(bySheetIconButton(l10n.libraryFavoriteRemove), findsOneWidget);
 
         // Tap when ON -> closes menu and runs removal.
-        await tester.tap(find.text('Favorited'));
+        await tester.tap(bySheetIconButton(l10n.libraryFavoriteRemove));
         await tester.pumpAndSettle();
         expect(find.byType(BottomSheet), findsNothing);
         await menu;
@@ -242,7 +338,7 @@ void main() {
     );
 
     testWidgets(
-      'collection Favorite all toggles in place through openAlbumMenu and real KMenuActionBar',
+      'collection adds in place and closes before offering undo on removal',
       (tester) async {
         final h = await pumpLibrary(
           tester,
@@ -261,15 +357,15 @@ void main() {
 
         // Real KMenuActionBar driven by presentMenu + favoriteTrackIdsProvider.
         expect(find.byType(KMenuActionBar), findsOneWidget);
-        expect(find.text('Favorite all'), findsOneWidget);
-        expect(find.text('Favorited'), findsNothing);
+        expect(bySheetIconButton('Add all to favorites'), findsOneWidget);
+        expect(bySheetIconButton('Remove all from favorites'), findsNothing);
 
         // Tap Favorite all -> stays open, flips live to Favorited, all tracks favorited.
-        await tester.tap(find.text('Favorite all'));
+        await tester.tap(bySheetIconButton('Add all to favorites'));
         await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 200));
         expect(find.byType(BottomSheet), findsOneWidget);
-        expect(find.text('Favorited'), findsOneWidget);
+        expect(bySheetIconButton('Remove all from favorites'), findsOneWidget);
         final favsAfterAdd = h.container.read(favoriteTrackIdsProvider).value!;
         expect(favsAfterAdd, hasLength(2));
 
@@ -278,12 +374,25 @@ void main() {
         ScaffoldMessenger.of(context).removeCurrentSnackBar();
         await tester.pump();
 
-        // Tap Favorited -> stays open, flips back to Favorite all, all tracks unfavorited.
-        await tester.tap(find.text('Favorited'));
+        // Keep watching after the menu releases its own subscription.
+        final favorites = h.container.listen(
+          favoriteTrackIdsProvider,
+          (_, _) {},
+        );
+        addTearDown(favorites.close);
+        // Removal closes the menu so Undo remains reachable.
+        await tester.tap(bySheetIconButton('Remove all from favorites'));
         await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 200));
-        expect(find.byType(BottomSheet), findsOneWidget);
-        expect(find.text('Favorite all'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(bySheetIconButton('Add all to favorites'), findsNothing);
+        expect(find.text('Undo').hitTestable(), findsOneWidget);
+        await pumpUntil(
+          tester,
+          () => favorites.read().value?.isEmpty == true,
+          what: 'Favorites stream after removal',
+        );
         final favsAfterRemove = h.container
             .read(favoriteTrackIdsProvider)
             .value!;
@@ -489,7 +598,7 @@ void main() {
 
   group('Labels depend on platform capability, not viewport width', () {
     for (final width in [400.0, 1300.0]) {
-      testWidgets('Trash label follows FileManager.canTrash at width $width', (
+      testWidgets('Unavailable delete actions stay hidden at width $width', (
         tester,
       ) async {
         final h = await pumpLibrary(
@@ -509,9 +618,9 @@ void main() {
 
         await tester.tap(find.byIcon(KIcons.moreVert).first);
         await pumpMenu(tester);
-        await tester.tap(find.text('Advanced'));
-        await pumpMenu(tester);
-        expect(find.text('Delete files from device'), findsOneWidget);
+        expect(find.text('Advanced'), findsNothing);
+        expect(find.text('Remove from library'), findsOneWidget);
+        expect(find.text('Delete files from device'), findsNothing);
         expect(find.text('Move files to Trash'), findsNothing);
         await unmountApp(tester);
       });

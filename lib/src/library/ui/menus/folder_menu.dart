@@ -10,6 +10,7 @@ import 'copy_menu.dart';
 import 'go_to_menu.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
+import 'menu_layout.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
 
@@ -70,16 +71,7 @@ class FolderMenuData {
   String get _excluded => excludeKey ?? key;
 }
 
-/// Menu of a folder in the fixed group order.
-///
-/// - Group 1 (Context): Play, Shuffle, Play direct only (tree with subfolders
-///   + direct songs) outside own page.
-/// - Group 3b (Go to + Copy): Go to folder (outside own page, keeping trailing
-///   file-manager button on local folders) + Copy › (Folder name, Path).
-/// - Group 4 (Advanced ›): A1 Source ("Show in file manager" on own local page),
-///   A4 Remove ("Exclude from library" on non-root local folder). Omitted when
-///   empty (e.g. root folder outside its own page, or cloud folder).
-/// - Action bar (4 slots): Like all is kept in place, dimmed with reason.
+/// Tree folders with direct songs can also play just those songs.
 MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
   final l10n = env.l10n;
   final own = origin is OwnOrigin;
@@ -120,8 +112,7 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
     if (copyResult.page != null) copyPageKey: copyResult.page!,
   };
 
-  // Advanced: A1 Source (reveal on own local page) · A4 Remove (exclude non-root local).
-  final advanced = <List<MenuItemSpec>>[
+  final otherGroups = <List<MenuItemSpec>>[
     if (own && data.folder.local != null) [revealRow(env, data.path)],
     if (!data.isRoot && data.folder.local != null)
       [
@@ -147,7 +138,8 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
       sourceLabel: l10n.playlistPickerFrom(data.name),
     ),
   );
-  final bar = collectionActionBar(
+  final (:bar, :tileRows) = collectionActionBar(
+    l10n,
     ids: data.ids,
     favoriteDisabledReason: l10n.libraryMenuBarNoFavoriteFolder,
     playlistAction: playlistAction,
@@ -158,7 +150,6 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
     l10n,
     data.ids,
     context,
-    own: own,
     playSubtitle: withSub ? l10n.libraryMenuIncludesSubfolders : null,
   );
   final contextGroup = <MenuItemSpec>[
@@ -176,12 +167,9 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
         ),
       ),
   ];
-  final saveGroup = bar != null
-      ? const <MenuItemSpec>[]
-      : [addToPlaylistRow(l10n, data.ids, l10n.playlistPickerFrom(data.name))];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
-  return MenuSpec(
+  final spec = MenuSpec(
     header: MenuHeader(
       image: MenuImage.folder,
       title: data.name,
@@ -192,14 +180,10 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
           : l10n.libraryFolderCount(data.subfolders),
       note: songsAndLength,
     ),
-    groups: withAdvanced(
-      [contextGroup, saveGroup, goCopyGroup],
-      advanced,
-      l10n.libraryMenuAdvanced,
-    ),
-    advanced: advanced,
+    groups: [contextGroup, goCopyGroup, ...otherGroups],
     pages: pages,
-    queueIds: data.ids,
     actionBar: bar,
+    tileRows: tileRows,
   );
+  return placeMenu(spec, MenuKind.folder);
 }

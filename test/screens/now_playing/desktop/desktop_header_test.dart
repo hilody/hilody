@@ -551,13 +551,12 @@ void main() {
     await _openMore(tester);
     final ys = [
       for (final l in [
-        'Sleep timer',
         'Translate lyrics…',
-        'Visual effects',
-        'Add to favorites',
-        'Add to playlist…',
-        'Lyrics source',
         'Go to folder',
+        'Copy',
+        'Edit song info',
+        'Remove from library',
+        'Playlist',
       ])
         tester.getTopLeft(find.text(l)).dy,
     ];
@@ -565,25 +564,48 @@ void main() {
     expect(find.text('Select'), findsNothing);
     expect(find.text('Play next'), findsNothing);
     expect(find.text('Track info'), findsNothing);
-    expect(find.byType(ProBadge), findsWidgets);
+    expect(find.text('Visual effects'), findsNothing);
+    expect(find.byType(ProBadge), findsNothing);
+    expect(find.text('Hide lyrics'), findsNothing);
+    expect(find.text('Lyrics in Now Playing…'), findsNothing);
+    expect(find.text('Advanced'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: byIconButton('Add to favorites'),
+      ),
+      findsOneWidget,
+    );
+    final xs = [
+      for (final label in ['Playlist', 'Sleep', 'Lyrics'])
+        tester
+            .getCenter(
+              find.descendant(
+                of: find.byType(KMenuActionBar),
+                matching: find.text(label),
+              ),
+            )
+            .dx,
+    ];
+    expect(xs, [...xs]..sort());
     // The header is the playing song's.
     expect(find.text('T0'), findsWidgets);
     expect(find.byType(Dialog), findsOneWidget);
   });
 
-  testWidgets('the sleep timer row is live and ticks', (tester) async {
+  testWidgets('the sleep timer tile is live and ticks', (tester) async {
     final host = await _open(tester);
     await _openMore(tester);
     final timer =
         host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer;
     timer.set(runningMinutes());
     await tester.pump();
-    expect(find.text('Sleep timer · 23:41 left'), findsOneWidget);
+    expect(byMenuAction('Sleep timer · 23:41 left'), findsOneWidget);
     timer.set(
       runningMinutes(remaining: const Duration(minutes: 23, seconds: 40)),
     );
     await tester.pump();
-    expect(find.text('Sleep timer · 23:40 left'), findsOneWidget);
+    expect(byMenuAction('Sleep timer · 23:40 left'), findsOneWidget);
   });
 
   testWidgets('the header stays shown while the menu is open and hides after '
@@ -594,7 +616,7 @@ void main() {
     expect(_headerOpacity(tester), 1);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.text('Sleep timer'), findsNothing);
+    expect(find.text('Sleep'), findsNothing);
     // The pin is given back: the header hides after the usual stillness.
     await tester.pump(const Duration(seconds: 4));
     await tester.pump(const Duration(milliseconds: 300));
@@ -609,7 +631,7 @@ void main() {
       matching: find.byType(KIconButton),
     );
     await _openMore(tester);
-    await tester.tap(find.text('Sleep timer'));
+    await tester.tap(find.text('Sleep'));
     await tester.pumpAndSettle();
     expect(find.text('Tap an item to start right away.'), findsOneWidget);
     // Header fully shown long after the usual stillness: the modal pins it.
@@ -620,11 +642,8 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Tap an item to start right away.'), findsNothing);
-    expect(find.text('Sleep timer'), findsOneWidget);
-    expect(
-      FocusScope.of(tester.element(find.text('Sleep timer'))).hasFocus,
-      isTrue,
-    );
+    expect(find.text('Sleep'), findsOneWidget);
+    expect(FocusScope.of(tester.element(find.text('Sleep'))).hasFocus, isTrue);
     expect(
       tester.widget<KIconButton>(more).focusNode!.hasPrimaryFocus,
       isFalse,
@@ -634,7 +653,7 @@ void main() {
     // Second Esc closes the menu: focus returns to ⋮ and the header unpins.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.text('Sleep timer'), findsNothing);
+    expect(find.text('Sleep'), findsNothing);
     expect(tester.widget<KIconButton>(more).focusNode!.hasPrimaryFocus, isTrue);
     // Pin given back: the header hides after the usual stillness.
     await tester.pump(const Duration(seconds: 4));

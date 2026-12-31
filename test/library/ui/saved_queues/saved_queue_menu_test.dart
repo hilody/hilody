@@ -25,21 +25,19 @@ void main() {
     await initializeDateFormatting('en');
   });
 
-  test('eight rows in the drawn order, the last one apart', () {
+  test('three tiles, add-only heart and four rows with deletion last', () {
     final spec = _menu(missing: {4});
-    expect(spec.groups, hasLength(2));
-    expect(rowIds([spec.groups.first]), [
-      MenuItemId.play,
-      MenuItemId.shuffle,
-      MenuItemId.queueAppend,
-      MenuItemId.playlist,
-      MenuItemId.playlistFavoriteAll,
-      MenuItemId.playlistExportM3u,
-      MenuItemId.playlistRemoveMissing,
+    expect(spec.tiles, <MenuItemId>[.play, .queueAppend, .playlist]);
+    expect(spec.tileRows.map((r) => r.id), spec.tiles);
+    expect(spec.actionBar!.favoriteIds, isEmpty);
+    expect(spec.actionBar!.favoriteAction, isA<RunAction>());
+    expect(spec.advanced, isEmpty);
+    expect(spec.groups.map((g) => rowIds([g])), <List<MenuItemId>>[
+      [.shuffle],
+      [.playlistExportM3u],
+      [.playlistRemoveMissing, .playlistDelete],
     ]);
-    expect(rowIds([spec.groups.last]), [MenuItemId.playlistDelete]);
   });
-
   test('"remove missing" only when a song is gone', () {
     expect(hasRow(_menu(), MenuItemId.playlistRemoveMissing), isFalse);
     expect(
@@ -78,24 +76,28 @@ void main() {
 
   test('titles follow the spec', () {
     final spec = _menu();
-    expect(rowOf(spec, MenuItemId.play).title, _en.savedQueueMenuPlay);
-    expect(rowOf(spec, MenuItemId.queueAppend).title, _en.savedQueueMenuAppend);
     expect(
-      rowOf(spec, MenuItemId.playlist).title,
+      spec.tileRows.singleWhere((r) => r.id == MenuItemId.play).title,
+      _en.savedQueueMenuPlay,
+    );
+    expect(
+      spec.tileRows.singleWhere((r) => r.id == MenuItemId.queueAppend).title,
+      _en.savedQueueMenuAppend,
+    );
+    expect(
+      spec.tileRows.singleWhere((r) => r.id == MenuItemId.playlist).title,
       _en.savedQueueMenuSaveAsPlaylist,
     );
   });
 
   test('rows that need a song are dim when none can play now', () {
     final spec = _menu(ids: [1, 2], missing: {1, 2});
-    for (final id in [
-      MenuItemId.play,
-      MenuItemId.shuffle,
-      MenuItemId.queueAppend,
-      MenuItemId.playlist,
-      MenuItemId.playlistFavoriteAll,
-    ]) {
-      expect(rowOf(spec, id).enabled, isFalse, reason: '$id');
+    expect(spec.actionBar!.favoriteDisabledReason, _en.libraryNothingToPlay);
+    expect(rowOf(spec, MenuItemId.shuffle).enabled, isFalse);
+    expect(spec.tileRows, hasLength(3));
+    for (final tile in spec.tileRows) {
+      expect(tile.enabled, isFalse);
+      expect(tile.subtitle, _en.libraryNothingToPlay);
     }
     // The export keeps the old paths of the missing songs: it still works.
     expect(rowOf(spec, MenuItemId.playlistExportM3u).enabled, isTrue);

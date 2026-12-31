@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
+import '../../../support/icon_button_finders.dart';
 import 'support/playlist_menu_support.dart';
 import 'support/playlist_ui_harness.dart';
 
@@ -86,19 +87,16 @@ void main() {
       l10n.playlistMenuGoTo,
       l10n.libraryPlay,
       l10n.libraryShuffle,
-      l10n.libraryMenuCopyItem(
-        l10n.libraryMenuCopyFieldPlaylistName.toLowerCase(),
-      ),
       l10n.libraryMenuAdvanced,
       l10n.libraryMenuBarNext,
       l10n.libraryMenuBarQueueEnd,
-      l10n.libraryMenuBarFavoriteAll,
+      l10n.playlistMenuEdit,
       l10n.libraryMenuBarPlaylist,
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
+    expect(bySheetIconButton(l10n.libraryMenuFavoriteAll), findsOneWidget);
     expect(find.text(l10n.playlistMenuEditHint), findsNothing);
-    expect(find.text(l10n.playlistMenuCopyToHint(3)), findsNothing);
   });
 
   uiTest('Play starts the songs in saved order with the playlist as source', (
@@ -147,6 +145,9 @@ void main() {
       andSettle: true,
     );
     for (final label in [
+      l10n.libraryMenuCopyItem(
+        l10n.libraryMenuCopyFieldPlaylistName.toLowerCase(),
+      ),
       l10n.playlistMenuDuplicate,
       l10n.playlistMenuExportM3u,
       l10n.playlistMenuExportM3uRelative,
@@ -171,6 +172,7 @@ void main() {
       ),
     );
     await _open(t, h, PlaylistUids.favorites);
+    expect(find.text(l10n.playlistMenuSaveAs), findsOneWidget);
     expect(find.text(l10n.playlistMenuGoToFavorites), findsOneWidget);
     expect(find.text(l10n.playlistMenuEdit), findsNothing);
     expect(find.bySemanticsLabel(l10n.playlistMenuChangeCover), findsNothing);
@@ -181,7 +183,7 @@ void main() {
       step: const Duration(milliseconds: 100),
       andSettle: true,
     );
-    expect(find.text(l10n.playlistMenuSaveAs), findsOneWidget);
+
     expect(find.text(l10n.playlistMenuClearFavorites), findsOneWidget);
     expect(find.text(l10n.playlistMenuDelete), findsNothing);
     semantics.dispose();
@@ -208,7 +210,7 @@ void main() {
   );
 
   group('on the playlist\'s own page', () {
-    uiTest('no Go to, Play or Shuffle', (t) async {
+    uiTest('Play and Shuffle without Go to', (t) async {
       final h = await _pump(t);
       final l10n = h.l10n(t);
       final uid = await _seed(t, h);
@@ -216,8 +218,9 @@ void main() {
       await _open(t, h, uid, own: true);
       expect(find.text(l10n.libraryMenuAdvanced), findsOneWidget);
       expect(find.text(l10n.playlistMenuGoTo), findsNothing);
-      expect(find.text(l10n.libraryPlay), findsNothing);
-      expect(find.text(l10n.libraryShuffle), findsNothing);
+      expect(find.text(l10n.libraryPlay), findsOneWidget);
+      expect(find.text(l10n.libraryShuffle), findsOneWidget);
+      expect(find.text(l10n.playlistMenuEdit), findsOneWidget);
       await t.tap(find.text(l10n.libraryMenuAdvanced));
       await settleIo(
         t,
@@ -225,7 +228,7 @@ void main() {
         step: const Duration(milliseconds: 100),
         andSettle: true,
       );
-      expect(find.text(l10n.playlistMenuEdit), findsOneWidget);
+      expect(find.text(l10n.playlistMenuDelete), findsOneWidget);
       sub.close();
       await t.pump(const Duration(seconds: 2));
     });

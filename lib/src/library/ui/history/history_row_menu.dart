@@ -17,17 +17,15 @@ List<MenuItemSpec> historyRowMenuItems(
   HistoryPlay play,
 ) => [
   MenuItemSpec(
-    // The id of the "go to" rows: no dedicated id exists for this one.
-    MenuItemId.link,
+    MenuItemId.songHistory,
     icon: KIcons.history,
     title: l10n.historyMenuTrackHistory,
     action: MenuAction.go(HistoryLocations.track(play.track.id.value)),
   ),
   MenuItemSpec(
-    MenuItemId.delete,
+    MenuItemId.historyRemove,
     icon: KIcons.delete,
     title: l10n.historyMenuRemovePlay,
-    danger: true,
     action: MenuAction.run((ctx) => removeHistoryPlay(ctx, play)),
   ),
 ];

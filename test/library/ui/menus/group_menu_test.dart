@@ -55,22 +55,26 @@ void main() {
     );
   });
 
-  test('genre rows: canonical order with split in Advanced and action bar', () {
+  test('genre rows: canonical order without split and with three tiles', () {
     final spec = _menu(GroupMenuKind.genre);
     expect(rowIds(spec.groups), [
       MenuItemId.play,
       MenuItemId.shuffle,
       MenuItemId.goTo,
       MenuItemId.copy,
-      MenuItemId.advanced,
     ]);
-    expect(rowIds(spec.advanced), [MenuItemId.split]);
-    expect(rowOf(spec, MenuItemId.split).soon, isTrue);
+    expect(spec.advanced, isEmpty);
+    expect(hasRow(spec, MenuItemId.split), isFalse);
+    expect(spec.tiles, [
+      MenuItemId.playNext,
+      MenuItemId.queueAppend,
+      MenuItemId.playlist,
+    ]);
     expect(spec.actionBar?.kind, MenuBarKind.collection);
     expect(spec.header.subtitle, '1 artist · 7 albums');
     expect(spec.header.note, '5 songs • 10 min');
     expect(rowOf(spec, MenuItemId.copy).icon, KIcons.copy);
-    expect(spec.queueIds, trackIds(5));
+    expect(spec.actionBar!.queueIds, trackIds(5));
   });
 
   test('a genre leaves out an artist count it cannot know', () {
@@ -90,17 +94,21 @@ void main() {
     expect(rows, hasLength(9));
   });
 
-  test('language rows put dimmed detection settings in Advanced', () {
+  test('language rows omit unavailable detection settings', () {
     final spec = _menu(GroupMenuKind.language, key: 'vie');
     expect(rowIds(spec.groups), [
       MenuItemId.play,
       MenuItemId.shuffle,
       MenuItemId.goTo,
       MenuItemId.copy,
-      MenuItemId.advanced,
     ]);
-    expect(rowIds(spec.advanced), [MenuItemId.languageSettings]);
-    expect(rowOf(spec, MenuItemId.languageSettings).soon, isTrue);
+    expect(spec.advanced, isEmpty);
+    expect(hasRow(spec, MenuItemId.languageSettings), isFalse);
+    expect(spec.tiles, [
+      MenuItemId.playNext,
+      MenuItemId.queueAppend,
+      MenuItemId.playlist,
+    ]);
     expect(spec.header.subtitle, '');
     expect(spec.header.note, '5 songs • 10 min');
     expect(rowOf(spec, MenuItemId.copy).icon, KIcons.copy);
@@ -112,13 +120,13 @@ void main() {
     expect(spec.header.note, '5 songs • 10 min');
   });
 
-  test('own page hides the kind link, play and shuffle', () {
+  test('own page hides only the kind link', () {
     for (final kind in GroupMenuKind.values) {
       final spec = _menu(kind, origin: const MenuOrigin.own(), key: 'k');
       expect(hasRow(spec, MenuItemId.goGenre), isFalse);
       expect(hasRow(spec, MenuItemId.goLanguage), isFalse);
-      expect(hasRow(spec, MenuItemId.play), isFalse);
-      expect(hasRow(spec, MenuItemId.shuffle), isFalse);
+      expect(hasRow(spec, MenuItemId.play), isTrue);
+      expect(hasRow(spec, MenuItemId.shuffle), isTrue);
       expect(
         goLocations(spec),
         isNot(

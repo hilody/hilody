@@ -14,6 +14,7 @@ import '../../state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
 import '../../state/history/history_providers.dart';
 import '../add_to_playlist/add_to_playlist.dart';
+import '../menus/menu_layout.dart';
 import '../menus/menu_model.dart';
 import '../menus/open_menu.dart';
 import 'history_clear_dialog.dart';
@@ -23,7 +24,7 @@ import 'history_toasts.dart';
 
 final _log = Logger('library.history');
 
-/// Opens the ⋮ menu of the History page (sheet on mobile, dropdown on
+/// Opens the ⋮ menu of the History page (sheet on mobile, dialog on
 /// desktop): play and shuffle every song ever played, add them to a playlist,
 /// Most played, export, and the clear dialog.
 Future<void> openHistoryPageMenu(
@@ -50,7 +51,8 @@ MenuSpec buildHistoryPageMenu(
   required Future<List<TrackId>> Function() playedTracks,
 }) {
   final any = plays > 0;
-  return MenuSpec(
+  final reason = any ? null : l10n.libraryNothingToPlay;
+  final spec = MenuSpec(
     header: MenuHeader(
       image: MenuImage.tile,
       tileIcon: KIcons.history,
@@ -66,6 +68,7 @@ MenuSpec buildHistoryPageMenu(
           icon: KIcons.play,
           title: l10n.libraryPlayAll,
           enabled: any,
+          subtitle: reason,
           action: MenuAction.run(
             (ctx) => playHistoryOrToast(
               ctx,
@@ -78,6 +81,7 @@ MenuSpec buildHistoryPageMenu(
           icon: KIcons.shuffle,
           title: l10n.libraryShuffle,
           enabled: any,
+          subtitle: reason,
           action: MenuAction.run(
             (ctx) => playHistoryOrToast(
               ctx,
@@ -90,6 +94,7 @@ MenuSpec buildHistoryPageMenu(
           icon: KIcons.playlistAdd,
           title: l10n.libraryMenuAddToPlaylist,
           enabled: any,
+          subtitle: reason,
           action: MenuAction.runOver(_addAllToPlaylist),
         ),
       ],
@@ -111,7 +116,7 @@ MenuSpec buildHistoryPageMenu(
       ],
       [
         MenuItemSpec(
-          MenuItemId.delete,
+          MenuItemId.historyClear,
           icon: KIcons.delete,
           title: l10n.historyMenuClear,
           enabled: any && !clearing,
@@ -121,6 +126,7 @@ MenuSpec buildHistoryPageMenu(
       ],
     ],
   );
+  return placeMenu(spec, MenuKind.listPage);
 }
 
 /// Every song ever played that can still play, last played first, read when

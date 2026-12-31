@@ -138,7 +138,7 @@ void main() {
       () => menuHeader.evaluate().isNotEmpty,
       what: 'the song menu of the playing song',
     );
-    expect(find.text(l10n.playbackSleepTimer), findsOneWidget);
+    expect(find.text(l10n.libraryMenuBarSleepTimer), findsOneWidget);
     await tester.tap(menuHeader);
     await app.pumpUntil(
       () => find.byType(SongInfoView).evaluate().isNotEmpty,

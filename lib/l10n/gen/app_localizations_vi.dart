@@ -1116,9 +1116,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackTranslateLyrics => 'Dịch lời…';
 
   @override
-  String get playbackVisualEffects => 'Hiệu ứng hình ảnh';
-
-  @override
   String playbackInfoSampleRate(String khz) {
     return '$khz kHz';
   }
@@ -2496,6 +2493,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryMenuCopied => 'Đã chép';
 
   @override
+  String get libraryMenuBarShuffle => 'Ngẫu nhiên';
+
+  @override
+  String get libraryMenuBarSleepTimer => 'Hẹn giờ';
+
+  @override
+  String get libraryMenuBarLyrics => 'Lời';
+
+  @override
   String get libraryMenuBarNext => 'Tiếp theo';
 
   @override
@@ -2505,28 +2511,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryMenuAddToQueueEnd => 'Thêm vào cuối hàng đợi';
 
   @override
-  String get libraryMenuBarFavorite => 'Yêu thích';
-
-  @override
-  String get libraryMenuBarFavorited => 'Đã thích';
-
-  @override
-  String get libraryMenuBarFavoriteAll => 'Thích hết';
-
-  @override
   String get libraryMenuBarUnfavoriteAll => 'Bỏ thích tất cả';
 
   @override
   String get libraryMenuBarPlaylist => 'Playlist';
-
-  @override
-  String get libraryMenuBarSelect => 'Chọn';
-
-  @override
-  String get libraryMenuBarDeselect => 'Bỏ chọn';
-
-  @override
-  String get libraryMenuBarNoSelect => 'Không chọn được ở đây';
 
   @override
   String get libraryMenuBarNoFavoriteFolder => 'Chưa có cho thư mục';
@@ -2548,9 +2536,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryMenuEditAlbum => 'Sửa thông tin album';
-
-  @override
-  String get libraryMenuEditNotInLibrary => 'Thêm vào Thư viện để sửa';
 
   @override
   String get libraryMenuSelect => 'Chọn';
@@ -2599,26 +2584,6 @@ class AppLocalizationsVi extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get libraryMenuSplitArtists => 'Tách hoặc gộp nghệ sĩ';
-
-  @override
-  String get libraryMenuSplitArtistsNote =>
-      'Coi một tên là hai nghệ sĩ, hoặc gộp các cách viết';
-
-  @override
-  String get libraryMenuSplitGenres => 'Tách hoặc gộp thể loại';
-
-  @override
-  String get libraryMenuSplitGenresNote =>
-      'Tách thể loại ghép trong tag, hoặc gộp các cách viết';
-
-  @override
-  String get libraryMenuLanguageDetection => 'Cách nhận diện ngôn ngữ';
-
-  @override
-  String get libraryMenuLanguageDetectionNote => 'Cài đặt › Thư viện';
 
   @override
   String get libraryMenuCopyPath => 'Sao chép đường dẫn';
@@ -2672,9 +2637,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryMenuPlayNext => 'Phát tiếp theo';
-
-  @override
-  String get libraryMenuAddToQueue => 'Thêm vào hàng đợi';
 
   @override
   String get libraryMenuPlayingNext => 'Sẽ phát tiếp theo';
@@ -3831,12 +3793,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đã thêm vào Yêu thích và Thư viện';
 
   @override
-  String get libraryAiNotForSong =>
-      'Nguồn của bài này không cho dùng dữ liệu với AI.';
+  String get libraryAiNotForSong => 'Nguồn này không cho dùng với AI';
 
   @override
-  String get libraryAiNotForSongs =>
-      'Nguồn của các bài này không cho dùng dữ liệu với AI.';
+  String get libraryAiNotForSongs => 'Nguồn các bài này không cho dùng với AI';
 
   @override
   String get librarySourceRetrying => 'Đang thử lại';
@@ -3996,18 +3956,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playlistMenuGoToFavorites => 'Đi tới Yêu thích';
 
   @override
-  String get playlistMenuCopyTo => 'Thêm vào playlist…';
-
-  @override
-  String playlistMenuCopyToHint(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return 'Chép $countString bài sang playlist khác.';
-  }
-
-  @override
   String get playlistMenuAskAi => 'Hỏi AI về playlist này';
 
   @override
@@ -4143,7 +4091,13 @@ class AppLocalizationsVi extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String skippedString = skippedNumberFormat.format(skipped);
 
-    return 'Đã thêm $addedString bài vào Yêu thích, bỏ qua $skippedString';
+    String _temp0 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: ', bỏ qua $skippedString',
+      zero: '',
+    );
+    return 'Đã thêm $addedString bài vào Yêu thích$_temp0';
   }
 
   @override
@@ -7047,16 +7001,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsDataTitle => 'Dữ liệu';
 
   @override
+  String get settingsDataMeasuring => 'Đang tính…';
+
+  @override
+  String get settingsDataClearing => 'Đang xoá…';
+
+  @override
   String get settingsDataClear => 'Xoá';
 
   @override
   String get settingsDataCleared => 'Đã xoá';
 
   @override
-  String get settingsDataError => 'Không xoá được dữ liệu';
+  String get settingsDataError => 'Chưa xoá hết. Thử lại.';
 
   @override
-  String get settingsDataUnknown => 'Không rõ dung lượng';
+  String get settingsDataUnknown => 'Không đọc được dung lượng';
 
   @override
   String get settingsSongSources => 'Nguồn thông tin bài';
@@ -7092,6 +7052,110 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSourcesLoading => 'Đang đọc plugin đã cài…';
+
+  @override
+  String get settingsDataCacheSection => 'Bộ nhớ đệm';
+
+  @override
+  String get settingsDataCacheHint =>
+      'Xoá được, Hilody tạo hoặc tải lại khi cần.';
+
+  @override
+  String get settingsDataReadings => 'Bản phiên âm';
+
+  @override
+  String get settingsDataReadingsDesc =>
+      'Bản trên máy được tạo lại khi hiện lời';
+
+  @override
+  String get settingsDataReadingsMessage =>
+      'Phiên âm trên máy được tạo lại khi hiện lời. Bản từ plugin chỉ có lại khi tìm lại lời, bản do AI tạo có thể tốn phí.';
+
+  @override
+  String get settingsDataWaveforms => 'Dạng sóng';
+
+  @override
+  String get settingsDataWaveformsDesc => 'Tạo lại khi phát';
+
+  @override
+  String get settingsDataWaveformsClear => 'Xoá dạng sóng';
+
+  @override
+  String get settingsDataWaveformsTitle => 'Xoá dạng sóng?';
+
+  @override
+  String get settingsDataWaveformsMessage =>
+      'Dạng sóng của mỗi bài được tạo lại khi phát.';
+
+  @override
+  String get settingsDataLyrics => 'Lời bài đã tải';
+
+  @override
+  String get settingsDataLyricsDesc => 'Lời bạn đã chọn giữ không bị xoá';
+
+  @override
+  String get settingsDataLyricsClear => 'Xoá lời bài đã tải';
+
+  @override
+  String get settingsDataLyricsTitle => 'Xoá lời bài đã tải?';
+
+  @override
+  String get settingsDataLyricsMessage =>
+      'Lời được tìm lại khi bạn mở bài. Lời bạn đã chọn giữ không mất.';
+
+  @override
+  String get settingsDataTranslations => 'Bản dịch lời';
+
+  @override
+  String get settingsDataTranslationsDesc => 'Dịch lại có thể tốn lượt gọi AI';
+
+  @override
+  String get settingsDataTranslationsClear => 'Xoá bản dịch lời';
+
+  @override
+  String get settingsDataTranslationsTitle => 'Xoá bản dịch lời?';
+
+  @override
+  String get settingsDataTranslationsMessage =>
+      'Bài đã dịch phải dịch lại. Nếu dùng dịch vụ AI, việc đó có thể tốn phí.';
+
+  @override
+  String get settingsDataLogs => 'Nhật ký plugin';
+
+  @override
+  String get settingsDataLogsDesc => 'Dùng khi báo lỗi plugin';
+
+  @override
+  String get settingsDataLogsClear => 'Xoá nhật ký plugin';
+
+  @override
+  String get settingsDataLogsTitle => 'Xoá nhật ký plugin?';
+
+  @override
+  String get settingsDataLogsMessage =>
+      'Lần chạy trước của plugin sẽ không còn trong nhật ký.';
+
+  @override
+  String get settingsDataYoursSection => 'Dữ liệu của bạn';
+
+  @override
+  String get settingsDataYoursHint => 'Do bạn tạo hoặc giữ lại, xoá là mất.';
+
+  @override
+  String get settingsDataLibrary => 'Thư viện, playlist, lịch sử nghe';
+
+  @override
+  String get settingsDataLibraryDesc => 'Không xoá ở đây';
+
+  @override
+  String get settingsDataTotal => 'Tổng';
+
+  @override
+  String get settingsDataEstimate => 'Ước tính';
+
+  @override
+  String get settingsDataEstimateOffline =>
+      'Ước tính. Nhạc giữ offline xem ở Thư viện › Offline';
 
   @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
@@ -10117,9 +10181,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsMenuLogsDesktop => 'Mở thư mục nhật ký';
-
-  @override
-  String get pluginsMenuLogsMobile => 'Chia sẻ nhật ký plugin…';
 
   @override
   String get pluginsSearchHint => 'Tìm tên, tác giả, repository, host, #loại';

@@ -1216,9 +1216,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackTranslateLyrics => 'Translate lyrics…';
 
   @override
-  String get playbackVisualEffects => 'Visual effects';
-
-  @override
   String playbackInfoSampleRate(String khz) {
     return '$khz kHz';
   }
@@ -2721,6 +2718,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryMenuCopied => 'Copied';
 
   @override
+  String get libraryMenuBarShuffle => 'Shuffle';
+
+  @override
+  String get libraryMenuBarSleepTimer => 'Sleep';
+
+  @override
+  String get libraryMenuBarLyrics => 'Lyrics';
+
+  @override
   String get libraryMenuBarNext => 'Next';
 
   @override
@@ -2730,28 +2736,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryMenuAddToQueueEnd => 'Add to end of queue';
 
   @override
-  String get libraryMenuBarFavorite => 'Favorite';
-
-  @override
-  String get libraryMenuBarFavorited => 'Favorited';
-
-  @override
-  String get libraryMenuBarFavoriteAll => 'Favorite all';
-
-  @override
   String get libraryMenuBarUnfavoriteAll => 'Remove all from favorites';
 
   @override
   String get libraryMenuBarPlaylist => 'Playlist';
-
-  @override
-  String get libraryMenuBarSelect => 'Select';
-
-  @override
-  String get libraryMenuBarDeselect => 'Deselect';
-
-  @override
-  String get libraryMenuBarNoSelect => 'Selection unavailable here';
 
   @override
   String get libraryMenuBarNoFavoriteFolder => 'Not available for folders';
@@ -2773,9 +2761,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryMenuEditAlbum => 'Edit album info';
-
-  @override
-  String get libraryMenuEditNotInLibrary => 'Add to Library to edit';
 
   @override
   String get libraryMenuSelect => 'Select';
@@ -2825,26 +2810,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get libraryMenuSplitArtists => 'Split or merge artists';
-
-  @override
-  String get libraryMenuSplitArtistsNote =>
-      'Treat one name as two artists, or merge spellings';
-
-  @override
-  String get libraryMenuSplitGenres => 'Split or merge genres';
-
-  @override
-  String get libraryMenuSplitGenresNote =>
-      'Split a combined genre tag, or merge spellings';
-
-  @override
-  String get libraryMenuLanguageDetection => 'How languages are detected';
-
-  @override
-  String get libraryMenuLanguageDetectionNote => 'Settings › Library';
 
   @override
   String get libraryMenuCopyPath => 'Copy path';
@@ -2900,9 +2865,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryMenuPlayNext => 'Play next';
-
-  @override
-  String get libraryMenuAddToQueue => 'Add to queue';
 
   @override
   String get libraryMenuPlayingNext => 'Playing next';
@@ -4194,12 +4156,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Added to Favorites and library';
 
   @override
-  String get libraryAiNotForSong =>
-      'The source of this song does not allow its data to be used with AI.';
+  String get libraryAiNotForSong => 'This source does not allow AI use';
 
   @override
-  String get libraryAiNotForSongs =>
-      'The source of these songs does not allow their data to be used with AI.';
+  String get libraryAiNotForSongs => 'These sources do not allow AI use';
 
   @override
   String get librarySourceRetrying => 'Retrying';
@@ -4378,24 +4338,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistMenuGoToFavorites => 'Go to Favorites';
 
   @override
-  String get playlistMenuCopyTo => 'Add to playlist…';
-
-  @override
-  String playlistMenuCopyToHint(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countString songs',
-      one: '1 song',
-    );
-    return 'Copy $_temp0 to another playlist.';
-  }
-
-  @override
   String get playlistMenuAskAi => 'Ask AI about this playlist';
 
   @override
@@ -4561,7 +4503,13 @@ class AppLocalizationsEn extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String skippedString = skippedNumberFormat.format(skipped);
 
-    return 'Added $addedString to Favorites, skipped $skippedString';
+    String _temp0 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: ', skipped $skippedString',
+      zero: '',
+    );
+    return 'Added $addedString to Favorites$_temp0';
   }
 
   @override
@@ -7826,13 +7774,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDataTitle => 'Data';
 
   @override
+  String get settingsDataMeasuring => 'Calculating…';
+
+  @override
+  String get settingsDataClearing => 'Clearing…';
+
+  @override
   String get settingsDataClear => 'Clear';
 
   @override
   String get settingsDataCleared => 'Cleared';
 
   @override
-  String get settingsDataError => 'Could not clear data';
+  String get settingsDataError => 'Not everything was cleared. Try again.';
 
   @override
   String get settingsDataUnknown => 'Size unavailable';
@@ -7878,6 +7832,112 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSourcesLoading => 'Reading installed plugins…';
+
+  @override
+  String get settingsDataCacheSection => 'Cache';
+
+  @override
+  String get settingsDataCacheHint =>
+      'Safe to clear: Hilody makes or downloads them again when needed.';
+
+  @override
+  String get settingsDataReadings => 'Transliterations';
+
+  @override
+  String get settingsDataReadingsDesc =>
+      'Ones made on this device come back with the lyrics';
+
+  @override
+  String get settingsDataReadingsMessage =>
+      'Transliterations made on this device are made again when lyrics are shown. Ones from a plugin come back only when the lyrics are looked up again, and ones made by AI may cost money.';
+
+  @override
+  String get settingsDataWaveforms => 'Waveforms';
+
+  @override
+  String get settingsDataWaveformsDesc => 'Made again when you play';
+
+  @override
+  String get settingsDataWaveformsClear => 'Clear waveforms';
+
+  @override
+  String get settingsDataWaveformsTitle => 'Clear waveforms?';
+
+  @override
+  String get settingsDataWaveformsMessage =>
+      'Each song\'s waveform is made again when you play it.';
+
+  @override
+  String get settingsDataLyrics => 'Downloaded lyrics';
+
+  @override
+  String get settingsDataLyricsDesc => 'Lyrics you chose to keep stay';
+
+  @override
+  String get settingsDataLyricsClear => 'Clear downloaded lyrics';
+
+  @override
+  String get settingsDataLyricsTitle => 'Clear downloaded lyrics?';
+
+  @override
+  String get settingsDataLyricsMessage =>
+      'Lyrics are looked up again when you open a song. Lyrics you chose to keep are not lost.';
+
+  @override
+  String get settingsDataTranslations => 'Lyrics translations';
+
+  @override
+  String get settingsDataTranslationsDesc =>
+      'Translating again may use AI calls';
+
+  @override
+  String get settingsDataTranslationsClear => 'Clear lyrics translations';
+
+  @override
+  String get settingsDataTranslationsTitle => 'Clear lyrics translations?';
+
+  @override
+  String get settingsDataTranslationsMessage =>
+      'Translated songs need translating again. With an AI service that may cost money.';
+
+  @override
+  String get settingsDataLogs => 'Plugin logs';
+
+  @override
+  String get settingsDataLogsDesc => 'Used when reporting a plugin problem';
+
+  @override
+  String get settingsDataLogsClear => 'Clear plugin logs';
+
+  @override
+  String get settingsDataLogsTitle => 'Clear plugin logs?';
+
+  @override
+  String get settingsDataLogsMessage =>
+      'Earlier plugin runs will no longer be in the log.';
+
+  @override
+  String get settingsDataYoursSection => 'Your data';
+
+  @override
+  String get settingsDataYoursHint =>
+      'Things you made or kept. Once deleted they are gone.';
+
+  @override
+  String get settingsDataLibrary => 'Library, playlists, listening history';
+
+  @override
+  String get settingsDataLibraryDesc => 'Not cleared here';
+
+  @override
+  String get settingsDataTotal => 'Total';
+
+  @override
+  String get settingsDataEstimate => 'Estimate';
+
+  @override
+  String get settingsDataEstimateOffline =>
+      'Estimate. Songs kept offline are under Library › Offline';
 
   @override
   String get sleepTimerHint => 'Tap an item to start right away.';
@@ -11018,9 +11078,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsMenuLogsDesktop => 'Open log folder';
-
-  @override
-  String get pluginsMenuLogsMobile => 'Share plugin logs…';
 
   @override
   String get pluginsSearchHint =>

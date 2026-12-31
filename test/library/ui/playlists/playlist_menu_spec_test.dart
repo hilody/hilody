@@ -94,6 +94,60 @@ void main() {
   }
 
   group('playlist menu', () {
+    for (final duplicate in [false, true]) {
+      for (final missing in [false, true]) {
+        test(
+          'page rows stay fixed with duplicates=$duplicate and missing=$missing',
+          () async {
+            final detail = await playlist(
+              duplicates: duplicate,
+              missing: missing,
+            );
+            final spec = buildPlaylistMenu(
+              detail,
+              MenuEnv(
+                l10n: enL10n,
+                canReveal: true,
+                pathOf: (_) => null,
+                askAi: _RecordingEntry([]),
+              ),
+              onOwnPage: true,
+              desktop: false,
+            );
+            expect(idsOf(spec.groups).expand((g) => g), <MenuItemId>[
+              .play,
+              .shuffle,
+              .playlistEdit,
+              .playlistAskAi,
+            ]);
+            expect(idsOf(spec.advanced).expand((g) => g), <MenuItemId>[
+              .copy,
+              .playlistDuplicate,
+              .playlistExportM3u,
+              .playlistExportM3uRelative,
+              if (duplicate) .playlistRemoveDuplicates,
+              if (missing) .playlistRemoveMissing,
+              .playlistDelete,
+            ]);
+            expect(spec.advanced.last.last.danger, isTrue);
+          },
+        );
+      }
+    }
+    void expectEmptyBar(MenuSpec spec) {
+      expect(spec.tiles, <MenuItemId>[.playNext, .queueAppend, .playlist]);
+      expect(hasRow(spec, MenuItemId.playlist), isFalse);
+      final tile = spec.tileRows.singleWhere(
+        (row) => row.id == MenuItemId.playlist,
+      );
+      expect(tile.active, isFalse);
+      expect(tile.subtitle, enL10n.libraryNothingToPlay);
+      final bar = spec.actionBar!;
+      expect(bar.favoriteDisabledReason, enL10n.libraryNothingToPlay);
+      expect(bar.playNextDisabledReason, enL10n.libraryNothingToPlay);
+      expect(bar.enqueueDisabledReason, enL10n.libraryNothingToPlay);
+    }
+
     test(
       'groups and rows elsewhere: canonical order with action bar and Advanced',
       () async {
@@ -101,10 +155,10 @@ void main() {
         expect(idsOf(spec.groups), [
           [MenuItemId.play, MenuItemId.shuffle],
           [MenuItemId.playlistEdit],
-          [MenuItemId.goTo, MenuItemId.copy],
-          [MenuItemId.advanced],
+          [MenuItemId.goTo],
         ]);
         expect(idsOf(spec.advanced), [
+          [MenuItemId.copy],
           [
             MenuItemId.playlistDuplicate,
             MenuItemId.playlistExportM3u,
@@ -121,12 +175,20 @@ void main() {
       },
     );
 
-    test('on its own page: no go to, Play or Shuffle', () async {
+    test('on its own page: Play and Shuffle without Go to', () async {
       final spec = _playlist(await playlist(), own: true);
       expect(idsOf(spec.groups), [
+        [MenuItemId.play, MenuItemId.shuffle],
         [MenuItemId.playlistEdit],
+      ]);
+      expect(idsOf(spec.advanced), [
         [MenuItemId.copy],
-        [MenuItemId.advanced],
+        [
+          MenuItemId.playlistDuplicate,
+          MenuItemId.playlistExportM3u,
+          MenuItemId.playlistExportM3uRelative,
+        ],
+        [MenuItemId.playlistDelete],
       ]);
     });
 
@@ -216,31 +278,30 @@ void main() {
         );
         final spec = _playlist(await _load(fx, uid));
         expect(rowOf(spec, MenuItemId.play).enabled, isFalse);
-        expect(rowOf(spec, MenuItemId.playlist).enabled, isFalse);
-        expect(rowOf(spec, MenuItemId.playlistFavoriteAll).enabled, isFalse);
+        expectEmptyBar(spec);
         expect(rowOf(spec, MenuItemId.playlistExportM3u).enabled, isTrue);
         expect(hasRow(spec, MenuItemId.playlistRemoveMissing), isTrue);
-        expect(spec.queueIds, isEmpty);
+        expect(spec.actionBar!.queueIds, isEmpty);
       },
     );
 
     test(
-      'an empty playlist: rows dimmed, no queue buttons, head says empty',
+      'an empty playlist: rows dimmed, disabled tiles, head says empty',
       () async {
         final uid = await fx.repo.createPlaylist(name: 'Void');
         final spec = _playlist(await _load(fx, uid));
         expect(spec.header.subtitle, enL10n.playlistTrackCount(0));
-        expect(spec.queueIds, isEmpty);
+        expect(spec.actionBar!.queueIds, isEmpty);
         for (final id in [
           MenuItemId.play,
           MenuItemId.shuffle,
-          MenuItemId.playlist,
-          MenuItemId.playlistFavoriteAll,
+
           MenuItemId.playlistExportM3u,
           MenuItemId.playlistExportM3uRelative,
         ]) {
           expect(rowOf(spec, id).enabled, isFalse, reason: '$id');
         }
+        expectEmptyBar(spec);
         expect(rowOf(spec, MenuItemId.playlistEdit).enabled, isTrue);
       },
     );
@@ -262,7 +323,7 @@ void main() {
           TrackId(entries[1].track),
         ];
         final spec = _playlist(await _load(fx, detail.summary.uid));
-        expect(spec.queueIds, expected);
+        expect(spec.actionBar!.queueIds, expected);
         final play = rowOf(spec, MenuItemId.play).action! as PlayAction;
         final shuffle = rowOf(spec, MenuItemId.shuffle).action! as PlayAction;
         expect(play.ids, expected);
@@ -374,11 +435,12 @@ void main() {
         final spec = _favorites(await favorites());
         expect(idsOf(spec.groups), [
           [MenuItemId.play, MenuItemId.shuffle],
-          [MenuItemId.goTo, MenuItemId.copy],
-          [MenuItemId.advanced],
+          [MenuItemId.playlistSaveAs],
+          [MenuItemId.goTo],
         ]);
         expect(idsOf(spec.advanced), [
-          [MenuItemId.playlistSaveAs, MenuItemId.playlistExportM3u],
+          [MenuItemId.copy],
+          [MenuItemId.playlistExportM3u],
           [MenuItemId.playlistClearFavorites],
         ]);
         expect(spec.actionBar?.kind, MenuBarKind.collection);
@@ -394,14 +456,51 @@ void main() {
       },
     );
 
-    test('on its own page the go to and play rows are left out', () async {
+    test('on its own page only Go to is left out', () async {
       final spec = _favorites(await favorites(), own: true);
       expect(idsOf(spec.groups), [
+        [MenuItemId.play, MenuItemId.shuffle],
+        [MenuItemId.playlistSaveAs],
+      ]);
+      expect(idsOf(spec.advanced), [
         [MenuItemId.copy],
-        [MenuItemId.advanced],
+        [MenuItemId.playlistExportM3u],
+        [MenuItemId.playlistClearFavorites],
       ]);
     });
 
+    test('three Favorites page rows stay outside when Keep is added', () async {
+      final detail = await favorites(missing: true);
+      for (final withKeep in [false, true]) {
+        final spec = buildFavoritesMenu(
+          detail,
+          menuEnv(),
+          onOwnPage: true,
+          desktop: false,
+          today: _today,
+          keep: [
+            if (withKeep)
+              const MenuItemSpec(
+                MenuItemId.keepOffline,
+                icon: KIcons.heart,
+                title: 'Keep',
+              ),
+          ],
+        );
+        expect(idsOf(spec.groups).expand((g) => g), <MenuItemId>[
+          .play,
+          .shuffle,
+          .playlistSaveAs,
+        ]);
+        expect(idsOf(spec.advanced).expand((g) => g), <MenuItemId>[
+          if (withKeep) .keepOffline,
+          .copy,
+          .playlistExportM3u,
+          .playlistRemoveMissing,
+          .playlistClearFavorites,
+        ]);
+      }
+    });
     test('Save as names the copy "Favorites (date)"', () async {
       final spec = _favorites(await favorites());
       final save = rowOf(spec, MenuItemId.playlistSaveAs);
@@ -427,7 +526,7 @@ void main() {
           isFalse,
         );
         expect(rowOf(empty, MenuItemId.playlistExportM3u).enabled, isFalse);
-        expect(empty.queueIds, isEmpty);
+        expect(empty.actionBar!.queueIds, isEmpty);
       },
     );
 
@@ -446,7 +545,7 @@ void main() {
           rowOf(spec, MenuItemId.playlistRemoveMissing).subtitle,
           enL10n.playlistMenuRemoveUnavailableHint(1),
         );
-        expect(spec.queueIds, hasLength(2));
+        expect(spec.actionBar!.queueIds, hasLength(2));
       },
     );
 
