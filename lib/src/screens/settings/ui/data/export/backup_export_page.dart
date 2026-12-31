@@ -202,45 +202,16 @@ class _Progress extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
-    return SetupCard(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(KSpace.x4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: KSpace.x3,
-            children: [
-              Row(
-                spacing: KSpace.x4,
-                children: [
-                  KSpinner(label: l.settingsBackupRunning),
-                  Expanded(
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(l.settingsBackupRunning, style: text.titleSmall),
-                          Text(l.settingsBackupWriting, style: text.bodyMedium),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const KProgressBar(),
-              if (cancellable)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton(
-                    onPressed: ref.read(backupExportProvider.notifier).cancel,
-                    child: Text(l.settingsBackupCancel),
-                  ),
-                ),
-            ],
+    return ProgressNoticeCard(
+      leading: KSpinner(label: l.settingsBackupRunning),
+      title: Text(l.settingsBackupRunning),
+      subtitle: Text(l.settingsBackupWriting),
+      actions: [
+        if (cancellable)
+          TextButton(
+            onPressed: ref.read(backupExportProvider.notifier).cancel,
+            child: Text(l.settingsBackupCancel),
           ),
-        ),
       ],
     );
   }

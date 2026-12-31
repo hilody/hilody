@@ -144,6 +144,14 @@ void main() {
     expect(find.text(en.settingsBackupCancel), findsNothing);
   });
 
+  testWidgets('the cancel button sits beside the progress', (tester) async {
+    await _open(tester, _Export(const BackupExportRunning(cancellable: true)));
+    final bar = tester.getRect(find.byType(KProgressBar));
+    final cancel = tester.getRect(find.byType(TextButton));
+    expect(cancel.left, greaterThanOrEqualTo(bar.right));
+    expect(cancel.top, lessThan(bar.bottom));
+  });
+
   testWidgets('a cancelled export says that nothing was saved', (tester) async {
     final export = _Export(const BackupExportRunning(cancellable: true));
     await _open(tester, export);
