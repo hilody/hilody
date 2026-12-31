@@ -191,7 +191,7 @@ void main() {
         expect(rowOf(mixedSelection, MenuItemId.hide).soon, isFalse);
         expect(rowOf(mixedSelection, MenuItemId.hide).active, isTrue);
         expect(rowOf(mixedSelection, MenuItemId.hide).subtitle, expectedMixed);
-        expect(rowOf(mixedSelection, MenuItemId.delete).subtitle, '1 file');
+        expect(hasRow(mixedSelection, MenuItemId.delete), isFalse);
       },
     );
   });

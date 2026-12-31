@@ -97,7 +97,10 @@ const _cases = [
     'library playlistSaveAs radio goTo -copy -openOnSource',
   ),
   (MenuKind.short, 'play shuffle goTo copy'),
-  (MenuKind.short, 'shuffle keepOffline keepOffline ai hide'),
+  (
+    MenuKind.selection,
+    'play shuffle keepOffline keepOffline -ai edit -hide -libraryRemove',
+  ),
   (MenuKind.short, 'library radio goTo copy openOnSource'),
   (MenuKind.short, 'play shuffle goTo copy openOnSource'),
   (
@@ -189,6 +192,7 @@ void main() {
             words.libraryVariousArtists,
             words.libraryInfoMissingTitle,
             words.libraryMenuEditNotInLibrary,
+            words.tagEditNothing,
             words.libraryNothingToPlay,
             words.libraryRowCannotPlay,
           ];

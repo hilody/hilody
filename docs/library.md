@@ -463,6 +463,9 @@ trio). Readers always use stored columns and never recompute keys. Changing
     short footer labels with the full row titles in tooltips. At default or
     smaller text, sheets with tiles and at least five rows fit titles and
     subtitles on one line each. Larger text wraps and the list scrolls.
+  - The selection menu shares Play and Edit with the panel. Both keep the
+    selection in picked order. Adding to a playlist ends selection. Keep
+    actions stay outside, with Ask AI and removal in Advanced above five rows.
   - History and day menus share the Play, Shuffle and Playlist tiles. Their
     destructive row uses `historyClear` and still asks for confirmation.
   - Most played puts Play, Shuffle and Playlist in tiles and keeps M3U as a

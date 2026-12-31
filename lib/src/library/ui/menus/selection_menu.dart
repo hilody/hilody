@@ -1,12 +1,22 @@
+import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 
+import '../../../../l10n/gen/app_localizations.dart';
+// reuse-ok: ui-no-data: appDatabaseProvider, passed on for the selected ids
+import '../../../database/state/database_providers.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/membership/library_membership.dart';
 import '../../domain/playlists/playlist_models.dart';
+import '../../state/browse/selection_providers.dart';
 import '../browse/library_labels.dart';
+import '../edit/tag_editor.dart';
+import 'menu_action_runner.dart';
+import 'menu_layout.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
 
@@ -45,9 +55,66 @@ class SelectionMenuData {
   final List<MenuItemSpec> keep;
 }
 
+/// Recheck the current selection before playing in panel order.
+Future<void> playSelection(BuildContext context) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final l10n = AppLocalizations.of(context);
+  final selection = container.read(librarySelectionProvider.notifier);
+  var ids = container.read(librarySelectionProvider).ids;
+  try {
+    final measured = await container.read(selectionDurationReaderProvider)(
+      container.read(appDatabaseProvider),
+      ids,
+    );
+    if (measured.absent.isNotEmpty) {
+      selection.removeAll(measured.absent);
+      final gone = measured.absent.toSet();
+      ids = [
+        for (final id in ids)
+          if (!gone.contains(id)) id,
+      ];
+    }
+  } on Object catch (e, s) {
+    Logger('library.selection').warning('checking the selection failed', e, s);
+  }
+  if (!context.mounted) return;
+  if (ids.isEmpty) {
+    showAppSnackBar(context, l10n.librarySelectionGone);
+    return;
+  }
+
+  await MenuActionRunner(container, context).run(
+    MenuAction.play(
+      ids,
+      shuffle: false,
+      context: PlayContext(
+        PlayContextKind.selection,
+        label: l10n.librarySongCount(ids.length),
+      ),
+    ),
+  );
+}
+
+Future<void> editSelection(BuildContext context) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  await openTagEditor(
+    context,
+    trackIds: container.read(librarySelectionProvider).ids,
+  );
+}
+
+MenuItemSpec selectionEditRow(AppLocalizations l10n, int count) => MenuItemSpec(
+  MenuItemId.edit,
+  icon: KIcons.edit,
+  title: l10n.libraryPanelEdit,
+  subtitle: count > 0 ? l10n.librarySongCount(count) : l10n.tagEditNothing,
+  enabled: count > 0,
+  action: MenuAction.run(editSelection),
+);
+
 /// Menu of the selected songs in the fixed group order.
 ///
-/// No "Go to" and no "Copy" row (0 copyable fields). The 4-slot action bar's
+/// No "Go to" and no "Copy" row (0 copyable fields). The footer's
 /// Playlist opens the picker over the menu and ends the selection once songs
 /// were added.
 MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
@@ -65,7 +132,7 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
     enabled: count > 0,
   );
   final remove = removeRows(env, count, kinds: data.kinds, ids: data.ids);
-  final advanced = <List<MenuItemSpec>>[if (remove.isNotEmpty) remove];
+  final editable = count > 0 && data.kinds != (local: 0, remote: 0);
   final (:bar, :tileRows) = collectionActionBar(
     l10n,
     ids: data.ids,
@@ -81,6 +148,13 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
 
   final contextGroup = <MenuItemSpec>[
     MenuItemSpec(
+      MenuItemId.play,
+      icon: KIcons.play,
+      title: l10n.libraryPlay,
+      enabled: count > 0,
+      action: MenuAction.run(playSelection),
+    ),
+    MenuItemSpec(
       MenuItemId.shuffle,
       icon: KIcons.shuffle,
       title: l10n.libraryShuffle,
@@ -95,9 +169,12 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
       enabled: count > 0,
     ),
   ];
-  final itemGroup = <MenuItemSpec>[?aiRow];
+  final itemGroup = <MenuItemSpec>[
+    ?aiRow,
+    selectionEditRow(l10n, editable ? count : 0),
+  ];
 
-  return MenuSpec(
+  final spec = MenuSpec(
     header: MenuHeader(
       image: MenuImage.tile,
       title: l10n.libraryMenuSelectionTitle(count),
@@ -109,15 +186,11 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
       // color).
       tileIcon: KIcons.multiSelect,
     ),
-    groups: withAdvanced(
-      [contextGroup, data.keep, itemGroup],
-      advanced,
-      l10n.libraryMenuAdvanced,
-    ),
-    advanced: advanced,
+    groups: [contextGroup, data.keep, itemGroup, remove],
     queueIds: data.ids,
     actionBar: bar,
     tileRows: tileRows,
     favoriteClosesWhenOn: hasRemote,
   );
+  return placeMenu(spec, MenuKind.selection);
 }

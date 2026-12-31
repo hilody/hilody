@@ -3,13 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-// reuse-ok: ui-no-data: appDatabaseProvider, passed on for the selected ids
-import '../../../database/state/database_providers.dart';
-import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../playback/ui/mini_card_drag.dart';
 import '../../../playback/ui/mini_player_vertical.dart';
@@ -21,12 +17,34 @@ import '../../state/edit/track_edits_providers.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../add_to_playlist/add_to_playlist.dart';
 import '../browse/library_labels.dart';
-import '../browse/play_actions.dart';
-import '../edit/tag_editor.dart';
+import '../menus/menu_loaders.dart' show selectionMenuSpec;
+import '../menus/menu_model.dart';
 import '../menus/open_menu.dart';
+import '../menus/selection_menu.dart';
 import '../songs/song_row_placeholder.dart';
 import 'selection_back.dart';
 import 'selection_row.dart';
+
+/// The panel also knows when a song's source has been removed.
+Future<MenuSpec> _loadPanelMenu(
+  ProviderContainer container,
+  MenuEnv env,
+) async {
+  final spec = await selectionMenuSpec(container, env);
+  if (await container.read(selectionEditableProvider.future)) return spec;
+  return spec.copyWith(
+    groups: [
+      for (final group in spec.groups)
+        [
+          for (final row in group)
+            if (row.id == MenuItemId.edit)
+              selectionEditRow(env.l10n, 0)
+            else
+              row,
+        ],
+    ],
+  );
+}
 
 /// The floating panel of the selected songs, in both shells' selection slot.
 ///
@@ -326,7 +344,7 @@ class _PanelHeader extends ConsumerWidget {
           _Button(
             icon: KIcons.playCircle,
             tooltip: l10n.libraryPanelPlayAll,
-            onPressed: () => _playAll(ref, context, l10n),
+            onPressed: () => playSelection(context),
           ),
           if (!thin) ...[
             _Button(
@@ -336,12 +354,7 @@ class _PanelHeader extends ConsumerWidget {
                   : '${l10n.libraryPanelEdit} · ${l10n.tagEditNothing}',
               // In the order picked; the selection stays.
               onPressed: editable
-                  ? () => unawaited(
-                      openTagEditor(
-                        context,
-                        trackIds: ref.read(librarySelectionProvider).ids,
-                      ),
-                    )
+                  ? () => unawaited(editSelection(context))
                   : null,
             ),
             _Button(
@@ -367,7 +380,7 @@ class _PanelHeader extends ConsumerWidget {
               icon: KIcons.moreVert,
               tooltip: l10n.libraryPanelMore,
               onPressed: () =>
-                  openSelectionMenu(context, viaKeyboard: viaKeyboard()),
+                  openMenu(context, _loadPanelMenu, viaKeyboard: viaKeyboard()),
             ),
           ),
           if (!thin) ...[
@@ -389,49 +402,6 @@ class _PanelHeader extends ConsumerWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-
-  /// Replaces the queue with the selection, in the order of the panel. The
-  /// selection stays. Tracks that are no longer in the library are dropped
-  /// first (from the selection too), so they are never played.
-  Future<void> _playAll(
-    WidgetRef ref,
-    BuildContext context,
-    AppLocalizations l10n,
-  ) async {
-    final selection = ref.read(librarySelectionProvider.notifier);
-    var ids = ref.read(librarySelectionProvider).ids;
-    try {
-      final measured = await ref.read(selectionDurationReaderProvider)(
-        ref.read(appDatabaseProvider),
-        ids,
-      );
-      if (measured.absent.isNotEmpty) {
-        selection.removeAll(measured.absent);
-        final gone = measured.absent.toSet();
-        ids = [
-          for (final id in ids)
-            if (!gone.contains(id)) id,
-        ];
-      }
-    } on Object catch (e, s) {
-      Logger('library.selection')
-          .warning('checking the selection failed', e, s);
-    }
-    if (!context.mounted) return;
-    if (ids.isEmpty) {
-      showAppSnackBar(context, l10n.librarySelectionGone);
-      return;
-    }
-    await playAll(
-      ref,
-      context,
-      ids,
-      PlayContext(
-        PlayContextKind.selection,
-        label: l10n.librarySongCount(ids.length),
       ),
     );
   }

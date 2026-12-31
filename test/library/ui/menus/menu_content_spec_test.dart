@@ -119,6 +119,7 @@ void _expectGroupInvariants(
       'D' => <MenuItemId>[.play, .shuffle, .playDirect, .goTo],
       'P' => <MenuItemId>[.play, .shuffle, .playlistEdit, .goTo],
       'Favorites' => <MenuItemId>[.play, .shuffle, .playlistSaveAs, .goTo],
+      'X' => <MenuItemId>[.play, .shuffle, .edit, .hide],
       'Genre' ||
       'Language' ||
       'Composer' => <MenuItemId>[.play, .shuffle, .goTo, .copy],

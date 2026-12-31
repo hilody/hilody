@@ -38,6 +38,7 @@ enum MenuKind {
   }),
   onlineCard({.play, .shuffle, .library, .playlistSaveAs, .goTo}),
   onlinePage({.library, .keepOffline, .radio, .playlistSaveAs, .goTo}),
+  selection({.play, .shuffle, .edit, .keepOffline}),
   short(null),
   savedQueue(null, tiles: [.play, .queueAppend, .playlist]),
   listPage(null, tiles: [.play, .shuffle, .playlist]);
