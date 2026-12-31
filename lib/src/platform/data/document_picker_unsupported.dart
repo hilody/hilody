@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import '../../foundation/result.dart';
@@ -32,5 +33,11 @@ class UnsupportedDocumentPicker implements DocumentPicker {
   ) async => const Err(DocumentError.unsupported);
 
   @override
-  Future<void> discard(SaveTarget target) async {}
+  Future<Result<void, DocumentError>> writeFile(
+    SaveTarget target,
+    File source,
+  ) async => const Err(DocumentError.unsupported);
+
+  @override
+  Future<bool> discard(SaveTarget target) async => true;
 }

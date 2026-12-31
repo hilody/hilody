@@ -10596,6 +10596,149 @@ abstract class AppLocalizations {
   /// **'Estimate. Songs kept offline are under Library › Offline'**
   String get settingsDataEstimateOffline;
 
+  /// No description provided for @settingsBackupSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get settingsBackupSection;
+
+  /// No description provided for @settingsBackupExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to a file'**
+  String get settingsBackupExport;
+
+  /// No description provided for @settingsBackupExportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists and listening history in one file'**
+  String get settingsBackupExportDesc;
+
+  /// No description provided for @settingsBackupChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick what to export'**
+  String get settingsBackupChoose;
+
+  /// No description provided for @settingsBackupPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists and Favorites'**
+  String get settingsBackupPlaylists;
+
+  /// No description provided for @settingsBackupPlaylistsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{playlists, plural, =1{1 playlist} other{{playlists} playlists}}, {favorites, plural, =1{1 favorite song} other{{favorites} favorite songs}}, {saved, plural, =1{1 saved online album or playlist} other{{saved} saved online albums and playlists}}, {library, plural, =1{1 online song in the Library} other{{library} online songs in the Library}}'**
+  String settingsBackupPlaylistsCount(
+    int playlists,
+    int favorites,
+    int saved,
+    int library,
+  );
+
+  /// No description provided for @settingsBackupHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening history'**
+  String get settingsBackupHistory;
+
+  /// No description provided for @settingsBackupHistoryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{plays, plural, =1{1 play} other{{plays} plays}}'**
+  String settingsBackupHistoryCount(int plays);
+
+  /// No description provided for @settingsBackupCountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not count'**
+  String get settingsBackupCountFailed;
+
+  /// No description provided for @settingsBackupContents.
+  ///
+  /// In en, this message translates to:
+  /// **'The file holds song names. Cloud songs come with the server address and user name. Songs on this device come with folder paths.'**
+  String get settingsBackupContents;
+
+  /// No description provided for @settingsBackupNoAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Music files and songs kept offline are not included.'**
+  String get settingsBackupNoAudio;
+
+  /// No description provided for @settingsBackupStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Export…'**
+  String get settingsBackupStart;
+
+  /// No description provided for @settingsBackupRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting'**
+  String get settingsBackupRunning;
+
+  /// No description provided for @settingsBackupWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing the file'**
+  String get settingsBackupWriting;
+
+  /// No description provided for @settingsBackupCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get settingsBackupCancel;
+
+  /// No description provided for @settingsBackupCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled, no file was saved'**
+  String get settingsBackupCancelled;
+
+  /// No description provided for @settingsBackupSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved'**
+  String get settingsBackupSaved;
+
+  /// No description provided for @settingsBackupDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get settingsBackupDone;
+
+  /// No description provided for @settingsBackupError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export. Try again.'**
+  String get settingsBackupError;
+
+  /// No description provided for @settingsBackupWriteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not write the file to the chosen place. Choose another place and export again.'**
+  String get settingsBackupWriteError;
+
+  /// No description provided for @settingsBackupSpaceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free space to export. Free some up and try again.'**
+  String get settingsBackupSpaceError;
+
+  /// No description provided for @settingsBackupBrokenError.
+  ///
+  /// In en, this message translates to:
+  /// **'The file at the place you chose is damaged. Delete {file}, then export again.'**
+  String settingsBackupBrokenError(String file);
+
+  /// No description provided for @settingsBackupTooLargeError.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history.'**
+  String get settingsBackupTooLargeError;
+
   /// No description provided for @sleepTimerHint.
   ///
   /// In en, this message translates to:

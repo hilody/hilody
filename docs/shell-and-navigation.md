@@ -606,7 +606,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   only the rows it can change. Total sums what could be measured. Covers taken
   from the music cannot be cleared while a scan or a re-extract runs, chosen
   covers have a destructive question, and the dictionaries row exists only
-  while one is downloaded.
+  while one is downloaded. The first block opens **Export to a file**
+  (`data/export/`, `/settings/data/export`): the boxes and their counts, then
+  the progress, result or error of the one export of the app
+  ([backup.md](backup.md)).
 - **Appearance (`appearance_settings_page.dart`):** `ThemeLanguageRows`,
   `AppColorRow` (colour source picker), pure
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,
