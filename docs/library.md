@@ -454,7 +454,8 @@ trio). Readers always use stored columns and never recompute keys. Changing
     on the root and the last tile opens Advanced. A new row defaults to
     Advanced on long menus. Kinds without an outside set assert at six rows.
     Go to and Copy pages retain their own order.
-  - For placed menus, `renderMenu` moves the heart to the header and uses
+  - Genre, language and composer menus use `MenuKind.short`.
+    For placed menus, `renderMenu` moves the heart to the header and uses
     short footer labels with the full row titles in tooltips. At default or
     smaller text, sheets with tiles and at least five rows fit titles and
     subtitles on one line each. Larger text wraps and the list scrolls.

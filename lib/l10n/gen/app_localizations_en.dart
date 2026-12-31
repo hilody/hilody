@@ -2843,19 +2843,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Treat one name as two artists, or merge spellings';
 
   @override
-  String get libraryMenuSplitGenres => 'Split or merge genres';
-
-  @override
-  String get libraryMenuSplitGenresNote =>
-      'Split a combined genre tag, or merge spellings';
-
-  @override
-  String get libraryMenuLanguageDetection => 'How languages are detected';
-
-  @override
-  String get libraryMenuLanguageDetectionNote => 'Settings › Library';
-
-  @override
   String get libraryMenuCopyPath => 'Copy path';
 
   @override

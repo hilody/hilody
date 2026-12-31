@@ -4054,30 +4054,6 @@ abstract class AppLocalizations {
   /// **'Treat one name as two artists, or merge spellings'**
   String get libraryMenuSplitArtistsNote;
 
-  /// No description provided for @libraryMenuSplitGenres.
-  ///
-  /// In en, this message translates to:
-  /// **'Split or merge genres'**
-  String get libraryMenuSplitGenres;
-
-  /// No description provided for @libraryMenuSplitGenresNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Split a combined genre tag, or merge spellings'**
-  String get libraryMenuSplitGenresNote;
-
-  /// No description provided for @libraryMenuLanguageDetection.
-  ///
-  /// In en, this message translates to:
-  /// **'How languages are detected'**
-  String get libraryMenuLanguageDetection;
-
-  /// No description provided for @libraryMenuLanguageDetectionNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Settings › Library'**
-  String get libraryMenuLanguageDetectionNote;
-
   /// No description provided for @libraryMenuCopyPath.
   ///
   /// In en, this message translates to:

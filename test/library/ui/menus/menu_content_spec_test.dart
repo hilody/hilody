@@ -497,6 +497,14 @@ void main() {
         env(),
       );
 
+      for (final spec in [genreSpec, langSpec, composerSpec]) {
+        expect(spec.tiles, [
+          MenuItemId.playNext,
+          MenuItemId.queueAppend,
+          MenuItemId.playlist,
+        ]);
+        expect(spec.advanced, isEmpty);
+      }
       for (final (label, spec, bar) in [
         ('L', lSpec, true),
         ('O', oSpec, true),

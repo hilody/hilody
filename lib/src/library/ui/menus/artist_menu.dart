@@ -18,6 +18,7 @@ import 'favorite_all.dart';
 import 'go_to_menu.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
+import 'menu_layout.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
 
@@ -305,7 +306,7 @@ MenuSpec buildComposerMenu(
           ),
         ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
-  return MenuSpec(
+  final spec = MenuSpec(
     header: MenuHeader(
       image: MenuImage.artist,
       title: composer.name,
@@ -325,4 +326,5 @@ MenuSpec buildComposerMenu(
     queueIds: data.ids,
     actionBar: bar,
   );
+  return placeMenu(spec, MenuKind.short);
 }

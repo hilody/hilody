@@ -2617,19 +2617,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Coi một tên là hai nghệ sĩ, hoặc gộp các cách viết';
 
   @override
-  String get libraryMenuSplitGenres => 'Tách hoặc gộp thể loại';
-
-  @override
-  String get libraryMenuSplitGenresNote =>
-      'Tách thể loại ghép trong tag, hoặc gộp các cách viết';
-
-  @override
-  String get libraryMenuLanguageDetection => 'Cách nhận diện ngôn ngữ';
-
-  @override
-  String get libraryMenuLanguageDetectionNote => 'Cài đặt › Thư viện';
-
-  @override
   String get libraryMenuCopyPath => 'Sao chép đường dẫn';
 
   @override
