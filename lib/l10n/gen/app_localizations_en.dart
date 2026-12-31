@@ -7838,7 +7838,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDataCacheHint =>
-      'Safe to clear: Hilody makes or downloads them again when needed.';
+      'Safe to clear: Hilody makes or downloads them again when needed. Dictionaries you download again yourself, in the lyrics settings.';
 
   @override
   String get settingsDataReadings => 'Transliterations';

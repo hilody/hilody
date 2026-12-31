@@ -10281,7 +10281,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDataCacheHint.
   ///
   /// In en, this message translates to:
-  /// **'Safe to clear: Hilody makes or downloads them again when needed.'**
+  /// **'Safe to clear: Hilody makes or downloads them again when needed. Dictionaries you download again yourself, in the lyrics settings.'**
   String get settingsDataCacheHint;
 
   /// No description provided for @settingsDataReadings.

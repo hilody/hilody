@@ -7058,7 +7058,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsDataCacheHint =>
-      'Xoá được, Hilody tạo hoặc tải lại khi cần.';
+      'Xoá được, Hilody tạo hoặc tải lại khi cần. Riêng từ điển, bạn tự tải lại trong cài đặt Lời bài.';
 
   @override
   String get settingsDataReadings => 'Bản phiên âm';

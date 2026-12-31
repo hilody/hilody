@@ -931,7 +931,7 @@
   "settingsSourcesShowLess": "Show less",
   "settingsSourcesLoading": "Reading installed plugins…",
   "settingsDataCacheSection": "Cache",
-  "settingsDataCacheHint": "Safe to clear: Hilody makes or downloads them again when needed.",
+  "settingsDataCacheHint": "Safe to clear: Hilody makes or downloads them again when needed. Dictionaries you download again yourself, in the lyrics settings.",
   "settingsDataReadings": "Transliterations",
   "settingsDataReadingsDesc": "Ones made on this device come back with the lyrics",
   "settingsDataReadingsMessage": "Transliterations made on this device are made again when lyrics are shown. Ones from a plugin come back only when the lyrics are looked up again, and ones made by AI may cost money.",

@@ -5331,7 +5331,7 @@
   "settingsSourcesShowLess": "Thu gọn",
   "settingsSourcesLoading": "Đang đọc plugin đã cài…",
   "settingsDataCacheSection": "Bộ nhớ đệm",
-  "settingsDataCacheHint": "Xoá được, Hilody tạo hoặc tải lại khi cần.",
+  "settingsDataCacheHint": "Xoá được, Hilody tạo hoặc tải lại khi cần. Riêng từ điển, bạn tự tải lại trong cài đặt Lời bài.",
   "settingsDataReadings": "Bản phiên âm",
   "settingsDataReadingsDesc": "Bản trên máy được tạo lại khi hiện lời",
   "settingsDataReadingsMessage": "Phiên âm trên máy được tạo lại khi hiện lời. Bản từ plugin chỉ có lại khi tìm lại lời, bản do AI tạo có thể tốn phí.",
