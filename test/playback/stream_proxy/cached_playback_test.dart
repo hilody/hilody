@@ -240,7 +240,12 @@ void main() {
     );
     await open.handle.close();
     expect(out, isA<OpenDone>());
-    await pumpEventQueue();
+    // The copy is made on disk: turns of the event loop alone do not wait for
+    // it. The second round takes the head queued once the file exists.
+    for (var i = 0; i < 2; i++) {
+      await pumpEventQueue();
+      await store.settle();
+    }
   }
 
   Future<({Uint8List bytes, bool cut})> play(
@@ -362,6 +367,62 @@ void main() {
     expect(await files(dir), isEmpty);
   });
 
+  group('the end of a playback', () {
+    test('commits what was stored', () async {
+      serve(_mp3(20000));
+      await playOnce();
+      // As a crash would find it: the store was not closed.
+      final later = await openStore(await snapshot(dir));
+      expect(later.lookup(_key)?.ranges.covers(20000), isTrue);
+    });
+
+    test('during a file read drops nothing', () async {
+      serve(_mp3(20000));
+      await playOnce();
+      final p = await reopen();
+      final session = p.cacheSession!;
+      final first = await CachedOpener(session, server, _unreadable).open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        4095,
+        cancel: p.token,
+        deadline: hub.limits.openDeadline,
+      );
+      final body = (first as Ok<ChunkResult, RemoteFailure?>).value;
+      p.end();
+      final read = await (body as ChunkOpen).handle.read(
+        maxBytes: 1024,
+        wait: hub.limits.stall,
+      );
+      expect((read as Err).error, isNull);
+      expect(session.broken, isFalse);
+      await store.settle();
+      expect(store.lookup(_key), isNotNull);
+    });
+  });
+
+  test('a song being played is not evicted', () async {
+    serve(_mp3(20000));
+    final p = playthrough();
+    await openFromServer(p);
+    await play(p);
+    await store.settle();
+    await store.setCap(1000);
+    expect(store.lookup(_key), isNotNull);
+    p.end();
+    await store.settle();
+    expect(store.lookup(_key), isNull);
+  });
+
+  test('a refusal drops what an earlier playback stored', () async {
+    serve(_mp3(20000));
+    await playOnce();
+    final p = playthrough(mayKeep: () async => false);
+    await openFromServer(p);
+    await store.settle();
+    expect(await files(dir), isEmpty);
+  });
+
   group('stored spans', () {
     test('a seek ahead and back asks only for what is missing', () async {
       serve(_mp3(20000));
@@ -393,9 +454,30 @@ void main() {
       serve(_mp3(40000));
       final p = playthrough();
       await openFromServer(p);
-      final both = await Future.wait([play(p), play(p, 700)]);
-      expect(both[0].bytes, server.data);
-      expect(both[1].bytes, server.data.sublist(700));
+      // The first body stops partway, the second starts while it is open.
+      final got = BytesBuilder();
+      final reached = Completer<void>();
+      final done = Completer<void>();
+      late final StreamSubscription<List<int>> first;
+      first = BodyPump(hub, p, from: 0, end: 39999).stream.listen((piece) {
+        got.add(piece);
+        if (got.length >= 12000 && !reached.isCompleted) {
+          first.pause();
+          reached.complete();
+        }
+      }, onDone: done.complete);
+      await reached.future;
+      await store.settle();
+      server.asked.clear();
+
+      expect((await play(p, 700)).bytes, server.data.sublist(700));
+      // What the first body stored is not asked for again.
+      for (final range in server.asked) {
+        expect(int.parse(range.split('-').first), greaterThanOrEqualTo(12000));
+      }
+      first.resume();
+      await done.future;
+      expect(got.takeBytes(), server.data);
       expect(await stored(), server.data);
     });
 
@@ -404,8 +486,14 @@ void main() {
       final p = playthrough();
       await openFromServer(p);
       server.breakAfter = 1500;
+      server.asked.clear();
       expect((await play(p)).bytes, server.data);
+      final resumed = '${p.headLength + 1500}-';
+      expect(server.asked, contains(startsWith(resumed)));
       expect(await stored(), server.data);
+      server.asked.clear();
+      expect((await play(p)).bytes, server.data);
+      expect(server.asked, isEmpty);
     });
 
     test('a server without ranges is stored from byte zero', () async {
