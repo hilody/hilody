@@ -18,7 +18,6 @@ import 'package:hilody/src/library/ui/info/song_info_view.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
-import 'package:hilody/src/online/state/actions/online_library_state.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_song_row.dart';
@@ -38,7 +37,7 @@ import '../../../playback/support/fake_local_copies.dart';
 import '../../../support/cloud_kinds.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../menus/menu_support.dart';
-import '../online_ui_support.dart' show sourceId, audius;
+import '../online_ui_support.dart' show audius, sourceId;
 
 const _list = SearchListKey((installId: sourceId, query: 'q'));
 const _song = CloudSongItem(
@@ -103,6 +102,7 @@ void main() {
       });
       final copies = FakeLocalCopies();
       late AppDatabase db;
+      String? account;
       var offline = false;
       var locked = false;
       var lapsed = false;
@@ -112,13 +112,18 @@ void main() {
       Stream<CloudSyncStatus>? status;
       final opened = <String>[];
       setUp(() {
+        account = null;
         copies.ready.clear();
         offline = locked = lapsed = removed = failed = false;
         phase = SyncPhase.idle;
         status = null;
         opened.clear();
       });
-      Future<void> mount(WidgetTester tester, {double width = 412}) async {
+      Future<void> mount(
+        WidgetTester tester, {
+        double width = 412,
+        String? origin,
+      }) async {
         db = openTestDb();
         addTearDown(db.close);
         if (cloud && removed) {
@@ -132,6 +137,14 @@ void main() {
               const SourcesCompanion(deletedAt: Value(1000)),
             );
           });
+        }
+        if (origin != null) {
+          final plugin = audius().copyWith(origin: origin, installedAt: 1234);
+          account = 'install:${plugin.installedAt}';
+          rig = MenuRig(
+            pluginRowOverride: installedPluginProvider(sourceId)
+                .overrideWithValue(AsyncData(plugin)),
+          );
         }
         if (!cloud && removed) {
           rig = MenuRig(
@@ -192,7 +205,7 @@ void main() {
                 sourceId: RemoteSourceEntry(
                   name: 'Audius',
                   live: !removed,
-                  account: null,
+                  account: account,
                   locked: locked,
                 ),
               });
@@ -211,13 +224,21 @@ void main() {
         final track = cloud
             ? rig.writer.idOf(id).value
             : (await tester.runAsync(() async {
-                final uid = pluginSourceUid(audius(), sourceId);
+                final uid = sourceUidForRemote(
+                  SourceKind.plugin,
+                  account,
+                  sourceId,
+                );
                 final src = await addSource(
                   db,
                   kind: SourceKind.plugin,
                   root: sourceId,
                   uid: uid,
                 );
+                if (account != null) {
+                  await (db.update(db.sources)..where((s) => s.id.equals(src)))
+                      .write(SourcesCompanion(account: Value(account)));
+                }
                 return addTrack(
                   db,
                   src,
@@ -247,6 +268,14 @@ void main() {
           );
           final tile = find.bySemanticsLabel(name);
           expect(tile, findsOneWidget);
+          final opacity = find.descendant(
+            of: tile,
+            matching: find.byType(Opacity),
+          );
+          expect(
+            tester.widget<Opacity>(opacity).opacity,
+            reason == null ? 1.0 : lessThan(1.0),
+          );
           expect(
             tester
                 .getSemantics(tile)
@@ -346,6 +375,81 @@ void main() {
       Future<void> left(WidgetTester tester) async {
         await tester.drag(row, const Offset(-160, 0));
         await tester.pumpAndSettle();
+      }
+
+      Future<void> expectBlockedSwipe(
+        WidgetTester tester,
+        String reason,
+      ) async {
+        await left(tester);
+        expect(rig.writer.written, isEmpty);
+        expect(rig.commands.calls, isEmpty);
+        expect(await db.select(db.tracks).get(), isEmpty);
+        expect(find.text(reason), findsOneWidget);
+        expect(find.text(_en.libraryMenuPlayingNext), findsNothing);
+      }
+
+      if (cloud) {
+        testWidgets(
+          'revoked access disables both menu actions even with a copy',
+          (tester) async {
+            locked = true;
+            await mount(tester);
+            await keep(tester);
+            await menu(tester, reasonFor('locked'));
+            expect(await db.select(db.tracks).get(), isEmpty);
+          },
+        );
+
+        testWidgets('left explains revoked access even with a copy', (
+          tester,
+        ) async {
+          locked = true;
+          await mount(tester);
+          await keep(tester);
+          await expectBlockedSwipe(tester, reasonFor('locked'));
+        });
+
+        testWidgets(
+          'a lapsed subscription still allows a copy in the menu and on swipe',
+          (tester) async {
+            locked = lapsed = true;
+            await mount(tester);
+            await keep(tester);
+            await menu(tester, null);
+            await tester.binding.handlePopRoute();
+            await settleMenu(tester);
+            await left(tester);
+            checkNext();
+          },
+        );
+      } else {
+        for (final origin in [
+          PluginOriginValues.file,
+          PluginOriginValues.link,
+        ]) {
+          testWidgets('offline $origin install explains a missing copy', (
+            tester,
+          ) async {
+            offline = true;
+            await mount(tester, origin: origin);
+            await menu(tester, reasonFor('offline'));
+            await expectBlockedSwipe(tester, reasonFor('offline'));
+          });
+
+          testWidgets('offline $origin install queues its own copy', (
+            tester,
+          ) async {
+            offline = true;
+            await mount(tester, origin: origin);
+            await keep(tester);
+            await menu(tester, null);
+            await tester.binding.handlePopRoute();
+            await settleMenu(tester);
+            await left(tester);
+            checkNext();
+          });
+        }
       }
 
       for (final scenario in [
