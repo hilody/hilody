@@ -180,7 +180,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   final CloudAccountSessions sessions;
   final void Function(String uid)? onReachable;
 
-  /// The stream cache; null when it is off.
+  /// The stream cache; null when the caller has none.
   final StreamStore? store;
   final NetworkCost? _networkCost;
   final bool ownSessions;
