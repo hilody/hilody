@@ -13,6 +13,7 @@ import '../../library/domain/tags/track_edits.dart';
 import '../../media/domain/library_keys.dart';
 import '../domain/backup_columns.dart';
 import '../domain/backup_format.dart';
+import '../domain/shareable_link.dart';
 
 typedef BackupLine = Map<String, Object?>;
 
@@ -48,6 +49,15 @@ const _queries = <BackupPart, ({String table, String? where})>{
   // Its rows of songs no longer in the table are left out by the join on the
   // song: the user cannot see those songs.
   BackupPart.trackEdits: (table: 'track_edits', where: null),
+  BackupPart.songSpeeds: (table: 'song_speeds', where: null),
+  BackupPart.trackLyricsChoices: (table: 'track_lyrics_choices', where: null),
+  BackupPart.lyricsPins: (table: 'lyrics_pins', where: null),
+  BackupPart.lyricsRejects: (table: 'lyrics_rejects', where: null),
+  BackupPart.trackReadingPrefs: (table: 'track_reading_prefs', where: null),
+  BackupPart.trackTranslationPrefs: (
+    table: 'track_translation_prefs',
+    where: null,
+  ),
   BackupPart.tracks: (table: 'tracks', where: null),
   BackupPart.sources: (table: 'sources', where: null),
 };
@@ -212,6 +222,10 @@ class BackupReader {
       };
       if (part == BackupPart.savedItems) {
         line['snapshot_json'] = _snapshot(line['snapshot_json']! as String);
+      }
+      // The one value of these parts a plugin chooses.
+      if (part == BackupPart.lyricsPins || part == BackupPart.lyricsRejects) {
+        line['remote_id'] = shareableLink(line['remote_id']! as String);
       }
       if (part == BackupPart.tracks) {
         _extraTags(line);

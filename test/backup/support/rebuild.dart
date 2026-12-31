@@ -123,6 +123,16 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
   await each(BackupPart.savedItems, 'saved_items', const {});
   await each(BackupPart.savedItemTracks, 'saved_item_tracks', const {});
   await each(BackupPart.trackEdits, 'track_edits', const {});
+  await each(BackupPart.songSpeeds, 'song_speeds', const {});
+  await each(BackupPart.trackLyricsChoices, 'track_lyrics_choices', const {});
+  await each(BackupPart.lyricsPins, 'lyrics_pins', const {'uid': 'rebuilt'});
+  await each(BackupPart.lyricsRejects, 'lyrics_rejects', const {});
+  await each(BackupPart.trackReadingPrefs, 'track_reading_prefs', const {});
+  await each(
+    BackupPart.trackTranslationPrefs,
+    'track_translation_prefs',
+    const {},
+  );
   await each(BackupPart.plays, 'play_log', const {
     'device_id': 'backup',
     'updated_at': 0,
@@ -179,6 +189,8 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
       (byTrack[row['track_id']] ??= []).add(row['name']);
     }
   }
+
+  String song(Row row) => uids['tracks']![row['track_id']]! as String;
 
   Future<Map<String, Row>> part(
     BackupPart part,
@@ -241,6 +253,37 @@ Future<Map<String, Map<String, Row>>> dump(AppDatabase db) async {
           '${uids['tracks']![row['track_id']]}',
     ),
     'plays': await part(BackupPart.plays, 'play_log'),
+    'song_speeds': await part(
+      BackupPart.songSpeeds,
+      'song_speeds',
+      identity: song,
+    ),
+    'track_lyrics_choices': await part(
+      BackupPart.trackLyricsChoices,
+      'track_lyrics_choices',
+      identity: song,
+    ),
+    'lyrics_pins': await part(
+      BackupPart.lyricsPins,
+      'lyrics_pins',
+      identity: song,
+    ),
+    'lyrics_rejects': await part(
+      BackupPart.lyricsRejects,
+      'lyrics_rejects',
+      identity: (row) =>
+          '${song(row)} ${row['provider_id']} ${row['remote_id']}',
+    ),
+    'track_reading_prefs': await part(
+      BackupPart.trackReadingPrefs,
+      'track_reading_prefs',
+      identity: song,
+    ),
+    'track_translation_prefs': await part(
+      BackupPart.trackTranslationPrefs,
+      'track_translation_prefs',
+      identity: song,
+    ),
     'track_edits': await part(
       BackupPart.trackEdits,
       'track_edits',

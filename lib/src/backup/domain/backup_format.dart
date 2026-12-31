@@ -36,17 +36,17 @@ enum BackupPart {
   plays('plays', choice: BackupChoice.history),
   trackUser('track_user', choice: BackupChoice.edits),
   trackEdits('track_edits', choice: BackupChoice.edits),
+  songSpeeds('song_speeds', choice: BackupChoice.edits),
+  trackLyricsChoices('track_lyrics_choices', choice: BackupChoice.edits),
+  lyricsPins('lyrics_pins', choice: BackupChoice.edits),
+  lyricsRejects('lyrics_rejects', choice: BackupChoice.edits),
+  trackReadingPrefs('track_reading_prefs', choice: BackupChoice.edits),
+  trackTranslationPrefs('track_translation_prefs', choice: BackupChoice.edits),
   tracks('tracks'),
   sources('sources'),
 
   // Declared in the column table, not written yet. One that is written
   // moves above `tracks`, which takes what the parts before it name.
-  songSpeeds('song_speeds', written: false),
-  trackLyricsChoices('track_lyrics_choices', written: false),
-  lyricsPins('lyrics_pins', written: false),
-  lyricsRejects('lyrics_rejects', written: false),
-  trackReadingPrefs('track_reading_prefs', written: false),
-  trackTranslationPrefs('track_translation_prefs', written: false),
   excludedFolders('excluded_folders', written: false),
   customCovers('custom_covers', written: false),
   cloudFolders('cloud_folders', written: false),

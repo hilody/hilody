@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/backup/data/backup_exporter.dart';
 import 'package:hilody/src/backup/domain/backup_columns.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
+import 'package:hilody/src/backup/domain/shareable_link.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
@@ -181,6 +182,48 @@ const Map<String, List<Row>> _expected = {
       'updated_at': 7100,
     },
   ],
+  'song_speeds': [
+    {'track': 'trk-1', 'speed_pct': 125, 'updated_at': 7200},
+  ],
+  'track_lyrics_choices': [
+    {'track': 'trk-1', 'mode': 'off', 'updated_at': 7300},
+  ],
+  'lyrics_pins': [
+    {
+      'track': 'trk-1',
+      'provider_id': 'prov',
+      'provider_name': 'Prov',
+      'remote_id': 'r-1',
+      'synced_text': '[00:01.00]a',
+      'plain_text': 'a',
+      'instrumental': 1,
+      'remote_duration_ms': 199000,
+      'pinned_at': 7400,
+      'updated_at': 7500,
+    },
+  ],
+  'lyrics_rejects': [
+    {
+      'track': 'trk-1',
+      'provider_id': 'prov',
+      'remote_id': 'r-2',
+      'content_hash': 'h',
+      'rejected_at': 7600,
+    },
+  ],
+  'track_reading_prefs': [
+    {
+      'track': 'trk-1',
+      'enabled': 1,
+      'style': 'pinyin',
+      'source': 'auto',
+      'updated_at': 7700,
+      'ai_plugin': 'plugin-ai',
+    },
+  ],
+  'track_translation_prefs': [
+    {'track': 'trk-1', 'target_lang': 'vi', 'updated_at': 7800},
+  ],
   'track_user': [
     {
       'track': 'trk-1',
@@ -285,6 +328,16 @@ const Map<String, List<Row>> _expected = {
     {'uid': 'play-2', 'track': 'trk-4', 'played_at': 2000, 'skipped': 1},
     {'uid': 'play-3', 'track': 'trk-3', 'played_at': 3000, 'skipped': 0},
   ],
+};
+
+/// The parts `playlists` and `history` bring, apart from the songs.
+const _otherBoxes = {
+  'playlists',
+  'playlist_entries',
+  'library_tracks',
+  'saved_items',
+  'saved_item_tracks',
+  'plays',
 };
 
 /// Fills [db] with what [_expected] holds, plus rows that must stay out: a
@@ -535,6 +588,33 @@ Future<void> _fill(AppDatabase db) async {
   );
   await mine(t2, 'rating_updated_at = 6300');
 
+  for (final line in [
+    for (final table in const [
+      'song_speeds',
+      'track_lyrics_choices',
+      'lyrics_pins',
+      'lyrics_rejects',
+      'track_reading_prefs',
+      'track_translation_prefs',
+    ])
+      (table, _expected[table]!.single),
+  ]) {
+    final (table, values) = line;
+    await insertRow(db, table, {
+      for (final MapEntry(:key, :value) in values.entries)
+        if (key != 'track') key: value,
+      'track_id': t1,
+      // Made again on the other device.
+      if (table == 'lyrics_pins') ...{
+        'uid': 'pin-1',
+        'romanized_text': 'made',
+        'romanized_language': 'ja',
+        'ruby_json': '[]',
+      },
+      if (table == 'track_reading_prefs') 'ai_plugin_installed_at': 999,
+    });
+  }
+
   // The second row is of a song that is gone: it stays out.
   for (final uid in ['trk-8', 'trk-gone']) {
     await insertRow(db, 'track_edits', {
@@ -723,7 +803,10 @@ void main() {
     final lines = readLines(target);
     expect(
       lines.keys,
-      unorderedEquals(['track_user', 'track_edits', 'tracks', 'sources']),
+      unorderedEquals([
+        for (final part in _expected.keys)
+          if (!_otherBoxes.contains(part)) part,
+      ]),
     );
     expect(
       lines['tracks']!.map((l) => l['uid']),
@@ -921,6 +1004,56 @@ void main() {
         'edited': true,
       },
     });
+  });
+
+  test('a link that may carry a token keeps its host only', () async {
+    for (final (value, shared) in [
+      ('https://a.example/l?id=secret', 'a.example'),
+      ('https://me:secret@b.example/x', 'b.example'),
+      ('//c.example/x#secret', 'c.example'),
+      ('https://d.example/x/5', 'https://d.example/x/5'),
+      ('https://e.example/@name', 'https://e.example/@name'),
+      ('song?5#2', 'song?5#2'),
+    ]) {
+      expect(shareableLink(value), shared, reason: value);
+    }
+
+    final source = await addSource(db);
+    final track = await addTrack(db, source, locator: 'a');
+    await db.customStatement(
+      'INSERT INTO lyrics_pins (track_id, uid, provider_id, provider_name, '
+      'remote_id, plain_text, pinned_at, updated_at) '
+      "VALUES (?, 'u', 'p', 'P', 'https://a.example/l?k=secret', 'a', 1, 1)",
+      [track],
+    );
+    await db.customStatement(
+      'INSERT INTO lyrics_rejects (track_id, provider_id, remote_id, '
+      "rejected_at) VALUES (?, 'p', 'https://b.example/l?k=secret', 1)",
+      [track],
+    );
+    await export(choices: {BackupChoice.edits});
+
+    final lines = readLines(target);
+    expect(lines['lyrics_pins']!.single['remote_id'], 'a.example');
+    expect(lines['lyrics_rejects']!.single['remote_id'], 'b.example');
+  });
+
+  test('lyrics over the line limit are left out and counted', () async {
+    final source = await addSource(db);
+    final track = await addTrack(db, source, locator: 'a');
+    await db.customStatement(
+      'INSERT INTO lyrics_pins (track_id, uid, provider_id, provider_name, '
+      'remote_id, plain_text, pinned_at, updated_at) '
+      "VALUES (?, 'u', 'p', 'P', 'r', ?, 1, 1)",
+      [track, 'x' * 500],
+    );
+    final result = await export(
+      choices: {BackupChoice.edits},
+      limits: const BackupLimits(lineBytes: 400),
+    );
+
+    expect(result.dropped, 1);
+    expect(readLines(target).containsKey('lyrics_pins'), isFalse);
   });
 
   test('an edited plugin song keeps what the plugin said', () async {
