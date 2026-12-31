@@ -116,6 +116,17 @@ extension _Cut on PlayerController {
     return _furthest >= known - margin;
   }
 
+  /// [RemotePlayback.dropCached]; a port that misbehaves keeps the usual
+  /// path.
+  bool _dropCached(Uri uri) {
+    try {
+      return _remote.dropCached(uri);
+    } on Object catch (e) {
+      _log.warning('drop-cached question failed: $e');
+      return false;
+    }
+  }
+
   /// Handles the cut [f] of the opened remote entry [c]. [advancedTo] is the
   /// token mpv already moved on to, when the cut shows as an advance.
   Future<void> _actOnCut(
@@ -128,6 +139,8 @@ extension _Cut on PlayerController {
     // The resume point: ticks of the next file or a stalled buffer are not.
     _position = _furthest;
     _startAt = _furthest;
+    // A bad stored copy says nothing about the song or its source.
+    if (_dropCached(info.uri)) return _reloadFailed(c);
     // A handshake refused mid-song is the network changing (a sign-in page),
     // not this song: it just played from there.
     if (f.failureClass != RemoteFailureClass.track ||

@@ -227,6 +227,8 @@ extension _Events on PlayerController {
     if (_abandoned) return;
     final copy = _copyOf.remove(token);
     if (copy != null) return _onCopyFailed(token, copy);
+    final stored = _remoteUri[token];
+    if (stored != null && _dropCached(stored.uri)) return _reloadFailed(token);
     if (restoring && (token == _loaded || token == _handedNext)) {
       // The restored file did not open (drive gone, file moved) although the
       // library lists it. It stays current; nothing is said, skipped or
@@ -265,6 +267,12 @@ extension _Events on PlayerController {
     if (_resolver case final LocalCopyResolver resolver) {
       unawaited(resolver.refuse(copy, token.entryId));
     }
+    return _reloadFailed(token);
+  }
+
+  /// What was given up for [token] does not come back: its entry loads again
+  /// from what is left, at the same place.
+  Future<void> _reloadFailed(EngineToken token) async {
     final current = _loaded;
     if (current != null && token == _handedNext) {
       // mpv went idle: the opened current may have been cut short.
