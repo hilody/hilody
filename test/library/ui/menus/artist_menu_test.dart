@@ -138,9 +138,9 @@ void main() {
       expect(rowIds(onlineOnly.advanced), [
         MenuItemId.goAlbum,
         MenuItemId.split,
-        MenuItemId.library,
+        MenuItemId.libraryRemove,
       ]);
-      final remove = rowOf(onlineOnly, MenuItemId.library);
+      final remove = rowOf(onlineOnly, MenuItemId.libraryRemove);
       expect(remove.title, 'Remove from library');
       expect(remove.subtitle, '4 online songs');
       expect(remove.icon, KIcons.removeFromLibrary);

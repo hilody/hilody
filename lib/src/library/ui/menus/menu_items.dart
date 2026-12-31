@@ -271,7 +271,7 @@ List<MenuItemSpec> removeRows(
   if (kinds != null && local == 0 && remote > 0 && ids.isNotEmpty) {
     return [
       MenuItemSpec(
-        MenuItemId.library,
+        MenuItemId.libraryRemove,
         icon: KIcons.removeFromLibrary,
         title: l10n.libraryMenuRemoveFromLibrary,
         subtitle: onlineSongsSubtitle(l10n, remote),

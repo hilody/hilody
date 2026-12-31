@@ -138,8 +138,8 @@ void main() {
       expect(rowOf(mixed, MenuItemId.delete).subtitle, '3 files');
 
       final onlineOnly = _menu(count: 3, kinds: (local: 0, remote: 3));
-      expect(rowIds(onlineOnly.advanced), [MenuItemId.library]);
-      final remove = rowOf(onlineOnly, MenuItemId.library);
+      expect(rowIds(onlineOnly.advanced), [MenuItemId.libraryRemove]);
+      final remove = rowOf(onlineOnly, MenuItemId.libraryRemove);
       expect(remove.title, 'Remove from library');
       expect(remove.subtitle, '3 online songs');
       expect(remove.icon, KIcons.removeFromLibrary);
@@ -150,7 +150,7 @@ void main() {
       expect(rowIds(noneInLibrary.advanced), isEmpty);
       expect(hasRow(noneInLibrary, MenuItemId.hide), isFalse);
       expect(hasRow(noneInLibrary, MenuItemId.delete), isFalse);
-      expect(hasRow(noneInLibrary, MenuItemId.library), isFalse);
+      expect(hasRow(noneInLibrary, MenuItemId.libraryRemove), isFalse);
     },
   );
 

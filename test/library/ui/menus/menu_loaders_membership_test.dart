@@ -503,7 +503,7 @@ void main() {
       final spec = await selectionMenuSpec(container, env());
       expect(hasRow(spec, MenuItemId.hide), isFalse);
       expect(hasRow(spec, MenuItemId.delete), isFalse);
-      expect(hasRow(spec, MenuItemId.library), isFalse);
+      expect(hasRow(spec, MenuItemId.libraryRemove), isFalse);
       expect(hasRow(spec, MenuItemId.hide), isFalse);
       expect(hasRow(spec, MenuItemId.delete), isFalse);
       expect(hasRow(spec, MenuItemId.library), isFalse);
