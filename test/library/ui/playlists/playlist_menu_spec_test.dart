@@ -138,6 +138,11 @@ void main() {
       expect(spec.tiles, <MenuItemId>[.playNext, .queueAppend, .playlist]);
       expect(hasRow(spec, MenuItemId.playlist), isFalse);
       expect(hasRow(spec, MenuItemId.playlistFavoriteAll), isFalse);
+      final tile = spec.tileRows.singleWhere(
+        (row) => row.id == MenuItemId.playlist,
+      );
+      expect(tile.active, isFalse);
+      expect(tile.subtitle, enL10n.libraryNothingToPlay);
       final bar = spec.actionBar!;
       expect(bar.favoriteDisabledReason, enL10n.libraryNothingToPlay);
       expect(bar.playNextDisabledReason, enL10n.libraryNothingToPlay);

@@ -20,7 +20,7 @@ import 'saved_queue_play.dart';
 import 'saved_queue_read.dart';
 
 /// Opens the menu of saved queue [uid] (a sheet on the mobile shell, a
-/// dropdown on desktop), built from the queue as it is when it opens. A queue
+/// dialog on desktop), built from the queue as it is when it opens. A queue
 /// that is gone says so and opens no menu.
 ///
 /// [pageRoute]: the route of the queue's own page (`ModalRoute.of` of the
@@ -122,7 +122,6 @@ MenuSpec buildSavedQueueMenu(
             (ctx) => saveSavedQueueAsPlaylist(ctx, uid, name, stacked: true),
           ),
         ),
-
         MenuItemSpec(
           MenuItemId.playlistExportM3u,
           icon: KIcons.fileExport,
