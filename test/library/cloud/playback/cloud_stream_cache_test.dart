@@ -701,6 +701,9 @@ void main() {
       await cloud.close();
       await store.close();
       final scan = Completer<void>();
+      addTearDown(() {
+        if (!scan.isCompleted) scan.complete();
+      });
       store = StreamStore(
         Directory('${dir.path}/stream'),
         freeSpace: (_) async => null,
@@ -710,7 +713,10 @@ void main() {
       final (nas, account, track) = await davSong();
 
       expect(await play(account, track, stores: false), [nas.files['a']]);
-      expect(Directory('${dir.path}/stream').listSync(), hasLength(2));
+      expect(
+        Directory('${dir.path}/stream').listSync().whereType<Directory>(),
+        isEmpty,
+      );
 
       scan.complete();
       await store.ready;
@@ -734,5 +740,7 @@ void main() {
     expect(store, isNotNull);
     expect(container.read(cloudPlaybackProvider).store, same(store));
     await store!.ready;
+    container.dispose();
+    await store.close();
   });
 }
