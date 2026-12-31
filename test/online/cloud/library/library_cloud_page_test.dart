@@ -1136,7 +1136,7 @@ void main() {
       // 4) Song menu OFF with check OFF -> unfavorites only, keeps in Library.
       await tester.tap(byIconButton('Tùy chọn khác'));
       await tester.pumpAndSettle();
-      await tester.tap(byMenuAction('Bỏ khỏi Yêu thích'));
+      await tester.tap(bySheetIconButton('Bỏ khỏi Yêu thích'));
       await tester.pumpAndSettle();
       expect(find.text('Bỏ khỏi Yêu thích?'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Bỏ khỏi Yêu thích'));
@@ -1149,9 +1149,9 @@ void main() {
       // plain "Đã thêm vào Yêu thích" toast.
       await tester.tap(byIconButton('Tùy chọn khác'));
       await tester.pumpAndSettle();
-      await tester.tap(byMenuAction('Thêm vào Yêu thích'));
+      await tester.tap(bySheetIconButton('Thêm vào Yêu thích'));
       await tester.pumpAndSettle();
-      expect(byMenuAction('Bỏ khỏi Yêu thích'), findsOneWidget);
+      expect(bySheetIconButton('Bỏ khỏi Yêu thích'), findsOneWidget);
       expect(find.text('Đã thêm vào Yêu thích'), findsOneWidget);
     },
   );
