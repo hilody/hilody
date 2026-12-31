@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import 'stream_store_scan.dart';
+
 final _log = Logger('playback.stream_cache');
 
 /// Ownership of the store folder: an exclusive lock on `.lock`, plus a random
@@ -36,6 +38,8 @@ class StreamStoreLock {
     if (!_held.add(path)) return null;
     RandomAccessFile? file;
     try {
+      await removeLink(p.join(path, '.lock'));
+      await removeLink(p.join(path, '.owner'));
       // Append: never truncates, and an exclusive lock needs write access.
       file = await File(p.join(path, '.lock')).open(mode: FileMode.append);
       await file.lock(FileLock.exclusive);

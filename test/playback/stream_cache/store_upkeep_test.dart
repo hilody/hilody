@@ -32,6 +32,7 @@ void main() {
       pause: pauses?.call,
     );
     addTearDown(store.close);
+    if (pauses != null) addTearDown(pauses.releaseAll);
     await store.ready;
     return store;
   }
@@ -241,6 +242,15 @@ void main() {
     final group = (await files(dir)).first.split('/').first;
     final item = 'f' * 64;
     final outside = File('${dir.path}/outside');
+    final elsewhere = await Directory('${dir.path}/elsewhere').create();
+    final linked = Link('${dir.path}/plugin-$item');
+    await linked.create(elsewhere.path);
+    for (final name in ['.owner', '$group/.group']) {
+      if (await File('${dir.path}/$name').exists()) {
+        await File('${dir.path}/$name').delete();
+      }
+      await Link('${dir.path}/$name').create(outside.path);
+    }
     await outside.writeAsString('keep me');
     await Link('${dir.path}/$group/$item.json').create(outside.path);
     await File('${dir.path}/$group/$item.${'0' * 32}.data').writeAsString('x');
@@ -251,6 +261,9 @@ void main() {
     expect(await outside.readAsString(), 'keep me');
     expect(await files(dir), hasLength(4));
     expect(await Link('${dir.path}/$group/$item.json').exists(), isFalse);
+    expect(await Link('${dir.path}/$group/.group').exists(), isFalse);
+    expect(await linked.exists(), isFalse);
+    expect(await elsewhere.exists(), isTrue);
     expect(await File('${dir.path}/$group/note.txt').exists(), isTrue);
   });
 }

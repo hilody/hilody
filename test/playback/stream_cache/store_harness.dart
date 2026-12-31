@@ -12,7 +12,21 @@ class Pauses {
   final hits = <String>[];
   final _gates = <String, Gate>{};
 
-  Gate hold(String step) => _gates[step] = Gate();
+  final _all = <Gate>[];
+
+  Gate hold(String step) {
+    final gate = _gates[step] = Gate();
+    _all.add(gate);
+    return gate;
+  }
+
+  /// Lets a failed test end: a store cannot close behind a closed gate.
+  void releaseAll() {
+    _gates.clear();
+    for (final gate in _all) {
+      if (!gate._open.isCompleted) gate.release();
+    }
+  }
 
   Future<void> call(String step) {
     hits.add(step);
@@ -65,6 +79,8 @@ Future<Directory> snapshot(Directory dir) async {
 Future<StreamStore> openStore(Directory dir, {Pauses? pauses}) async {
   final store = StreamStore(dir, pause: pauses?.call);
   addTearDown(store.close);
+  // Registered last, so it runs before the close.
+  if (pauses != null) addTearDown(pauses.releaseAll);
   await store.ready;
   return store;
 }

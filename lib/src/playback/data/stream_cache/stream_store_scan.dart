@@ -20,6 +20,12 @@ typedef ScannedCopy = ({
   DateTime lastUsed,
 });
 
+/// Deletes [path] if it is a link, so nothing is ever read or written
+/// through one. The target is not touched.
+Future<void> removeLink(String path) async {
+  if (await FileSystemEntity.isLink(path)) await Link(path).delete();
+}
+
 /// The group folders under [root]; links are not followed.
 Future<List<Directory>> streamGroupFolders(Directory root) async => [
   await for (final e in root.list(followLinks: false))
@@ -30,6 +36,11 @@ Future<List<Directory>> streamGroupFolders(Directory root) async => [
 /// files, data no JSON names, JSON whose data is missing or short, links.
 Future<List<ScannedCopy>> scanStreamStore(Directory root) async {
   final found = <ScannedCopy>[];
+  await for (final e in root.list(followLinks: false)) {
+    if (e is Link && streamGroupPattern.hasMatch(p.basename(e.path))) {
+      await removeLink(e.path);
+    }
+  }
   for (final dir in await streamGroupFolders(root)) {
     try {
       await _scanGroup(dir, found);
@@ -42,6 +53,7 @@ Future<List<ScannedCopy>> scanStreamStore(Directory root) async {
 }
 
 Future<void> _scanGroup(Directory dir, List<ScannedCopy> found) async {
+  await removeLink(p.join(dir.path, '.group'));
   final own = <String, FileSystemEntity>{};
   await for (final e in dir.list(followLinks: false)) {
     final name = p.basename(e.path);
