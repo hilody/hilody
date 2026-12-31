@@ -231,7 +231,12 @@ void main() {
   testWidgets('only the chosen covers ask with the destructive button', (
     tester,
   ) async {
-    await _open(tester, _All());
+    await _open(
+      tester,
+      _All()
+        ..customCovers.bytes = 1024
+        ..onlineCovers.bytes = 1024,
+    );
     for (final (trash, destructive) in [
       ('Delete covers you chose', findsOneWidget),
       ('Clear online covers', findsNothing),
