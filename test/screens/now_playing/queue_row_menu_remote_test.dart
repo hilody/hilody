@@ -24,8 +24,8 @@ import '../../playback/support/ui_host.dart';
 import '../../support/async_settle.dart';
 import 'support/song_menu_pump.dart';
 
-const _playThis = 'Play this track';
-const _moveUpNext = 'Move up next';
+const _playThis = 'Play';
+const _moveUpNext = 'Next';
 
 /// The queue menu of the first row, an online song of install `inst-1`
 /// ([sources] says whether its plugin is live), opened by a right click.

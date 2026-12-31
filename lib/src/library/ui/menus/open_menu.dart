@@ -9,6 +9,7 @@ import '../../domain/browse/folder_tree.dart';
 import '../../state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
 import '../info/open_song_info.dart' show showSongInfo;
+import 'menu_layout.dart';
 import 'menu_loaders.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
@@ -24,19 +25,11 @@ Future<void> openMenu(
   bool viaKeyboard = false,
 }) => presentMenu(context, build, viaKeyboard: viaKeyboard);
 
-/// Opens the menu of a song in the fixed group order. [origin] is the page
-/// the song is listed on. [playlistGroup] is split into Group 1 (context) and
-/// Group 5 (removal); [favoriteRow] false leaves out the body heart row when
-/// [queueButtons] is false. The header's `›` (and Alt+Enter) opens the song
-/// info over the menu; the heart control follows the favorite mark while the
-/// menu is open.
-///
-/// For contextual callers (Now Playing, Queue): [leadingGroup] is Group 1
-/// (Context), [selectRow] and [queueButtons] false leave out "Select" and the
-/// sticky action bar, [selectReplacement] replaces the "Select" row,
-/// [tailGroup] is Group 5 ("Remove from here", always last on root), and
-/// [openLyrics] replaces what the lyrics row opens. The returned future waits
-/// for any `MenuAction.run` chosen in the menu to finish.
+/// Opens the song menu with the host's rows and tile [kind]. Playlist and
+/// history rows also travel through Song info so reopening keeps their layout.
+/// [favoriteRow] false dims the header heart in Favorites. [selectReplacement]
+/// lets the queue manage its own selection. [openLyrics] overrides the lyrics
+/// action. The future waits for the chosen action to finish.
 ///
 /// [fallback] builds the menu shown when the song's data cannot be read (see
 /// [presentMenu]). [stillWanted] as there.
@@ -55,7 +48,7 @@ Future<void> openSongMenu(
   bool reread = false,
   VoidCallback? beforeNavigate,
   bool selectRow = true,
-  bool queueButtons = true,
+  MenuKind? kind,
   bool askRow = true,
   List<MenuItemSpec> leadingGroup = const [],
   MenuItemSpec? selectReplacement,
@@ -91,7 +84,6 @@ Future<void> openSongMenu(
         origin,
         openLyrics: openLyrics,
         beforeNavigate: beforeNavigate,
-        useActionBar: queueButtons,
         liveLyricsLabel: liveLyrics,
         onLyricsWatch: (stop) => stopLyrics = stop,
         abandoned: () => stopped,
@@ -100,7 +92,7 @@ Future<void> openSongMenu(
       playlistGroup: playlistGroup,
       favoriteRow: favoriteRow,
       selectRow: selectRow,
-      queueButtons: queueButtons,
+      kind: kind,
       askRow: askRow,
       leadingGroup: leadingGroup,
       selectReplacement: selectReplacement,

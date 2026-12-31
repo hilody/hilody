@@ -577,7 +577,7 @@ void main() {
 
   group('Labels depend on platform capability, not viewport width', () {
     for (final width in [400.0, 1300.0]) {
-      testWidgets('Trash label follows FileManager.canTrash at width $width', (
+      testWidgets('Unavailable delete actions stay hidden at width $width', (
         tester,
       ) async {
         final h = await pumpLibrary(
@@ -597,9 +597,9 @@ void main() {
 
         await tester.tap(find.byIcon(KIcons.moreVert).first);
         await pumpMenu(tester);
-        await tester.tap(find.text('Advanced'));
-        await pumpMenu(tester);
-        expect(find.text('Delete files from device'), findsOneWidget);
+        expect(find.text('Advanced'), findsNothing);
+        expect(find.text('Remove from library'), findsOneWidget);
+        expect(find.text('Delete files from device'), findsNothing);
         expect(find.text('Move files to Trash'), findsNothing);
         await unmountApp(tester);
       });

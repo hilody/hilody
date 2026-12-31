@@ -14,6 +14,7 @@ import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
+import 'package:hilody/src/library/ui/menus/menu_layout.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';
@@ -185,19 +186,24 @@ void main() {
       expect(port.targets.single.trackIds, [info.id.value]);
       expect(port.targets.single.kind, isNull);
       expect(port.locales.single, const Locale('en'));
-      // A screen with its own buttons drops the bar and keeps the row.
       final adapted = withSongPageRows(
         spec,
         l10n: env().l10n,
-        queueButtons: false,
+        kind: MenuKind.queueSong,
+        tailGroup: const [
+          MenuItemSpec(
+            MenuItemId.removeFromQueue,
+            icon: KIcons.remove,
+            title: 'Remove',
+          ),
+        ],
       );
-      final ids = [
-        for (final g in adapted.groups) [for (final r in g) r.id],
-      ];
-      expect(
-        ids.firstWhere((g) => g.contains(MenuItemId.keepOffline)),
-        contains(MenuItemId.playlist),
-      );
+      expect(rowOf(adapted, MenuItemId.keepOffline), same(_keep(spec).single));
+      expect(adapted.tiles, [
+        MenuItemId.playThis,
+        MenuItemId.playNext,
+        MenuItemId.playlist,
+      ]);
     });
   }
 

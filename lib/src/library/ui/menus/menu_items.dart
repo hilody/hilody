@@ -32,6 +32,15 @@ MenuItemSpec soonRow(
   danger: danger,
 );
 
+MenuItemSpec songSelectRow(AppLocalizations l10n, TrackId id, bool selected) =>
+    MenuItemSpec(
+      MenuItemId.select,
+      icon: selected ? KIcons.deselect : KIcons.select,
+      title: selected ? l10n.libraryMenuDeselect : l10n.libraryMenuSelect,
+      selected: selected,
+      action: MenuAction.select(id, on: !selected),
+    );
+
 /// "Edit song info": dimmed with the reason for a song whose file is gone or
 /// that is not in the Library.
 MenuItemSpec editSongRow(

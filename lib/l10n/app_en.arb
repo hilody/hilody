@@ -767,7 +767,6 @@
   "playbackAddToPlaylist": "Add to playlist",
   "playbackLyricsSource": "Lyrics source",
   "playbackTranslateLyrics": "Translate lyrics…",
-  "playbackVisualEffects": "Visual effects",
   "playbackInfoSampleRate": "{khz} kHz",
   "@playbackInfoSampleRate": {
     "placeholders": {

@@ -319,10 +319,21 @@ void main() {
         }
         expect(playback.calls, isEmpty);
         expect(find.byType(KMenuActionBar), findsOneWidget);
-        // The other slots still work: the heart toggles in place.
-        await tester.tap(find.text(_en.libraryMenuBarFavorite));
+        // The header heart still works when playback is unavailable.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: byIconButton(_en.libraryFavoriteAdd),
+          ),
+        );
         await pumpMenu(tester);
-        expect(find.text(_en.libraryMenuBarFavorite), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: byIconButton(_en.libraryFavoriteAdd),
+          ),
+          findsNothing,
+        );
         semantics.dispose();
       });
     }

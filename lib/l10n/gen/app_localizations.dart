@@ -1886,12 +1886,6 @@ abstract class AppLocalizations {
   /// **'Translate lyrics…'**
   String get playbackTranslateLyrics;
 
-  /// No description provided for @playbackVisualEffects.
-  ///
-  /// In en, this message translates to:
-  /// **'Visual effects'**
-  String get playbackVisualEffects;
-
   /// No description provided for @playbackInfoSampleRate.
   ///
   /// In en, this message translates to:

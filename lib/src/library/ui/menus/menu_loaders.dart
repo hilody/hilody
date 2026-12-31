@@ -167,7 +167,6 @@ Future<MenuSpec> songMenuSpec(
   MenuOrigin origin, {
   Future<bool> Function(BuildContext context)? openLyrics,
   VoidCallback? beforeNavigate,
-  bool useActionBar = true,
   ValueNotifier<String>? liveLyricsLabel,
   void Function(VoidCallback stop)? onLyricsWatch,
   bool Function()? abandoned,
@@ -264,7 +263,6 @@ Future<MenuSpec> songMenuSpec(
     ),
     origin,
     aiEnv,
-    useActionBar: useActionBar,
   );
 }
 

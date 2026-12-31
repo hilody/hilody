@@ -217,9 +217,12 @@ void main() {
           const MenuOrigin.list(),
         );
         expect(spy.inLibraryOfCalls, 2);
-        expect(rowOf(inSpec, MenuItemId.library).title, 'Remove from library');
         expect(
-          rowOf(inSpec, MenuItemId.library).icon,
+          rowOf(inSpec, MenuItemId.libraryRemove).title,
+          'Remove from library',
+        );
+        expect(
+          rowOf(inSpec, MenuItemId.libraryRemove).icon,
           KIcons.removeFromLibrary,
         );
         final inGo = inSpec.pages[goToPageKey]!.groups.single;
@@ -297,7 +300,10 @@ void main() {
         ),
       );
       expect(hasRow(inSpec, MenuItemId.openOnSource), isFalse);
-      expect(rowOf(inSpec, MenuItemId.library).title, 'Remove from library');
+      expect(
+        rowOf(inSpec, MenuItemId.libraryRemove).title,
+        'Remove from library',
+      );
     });
 
     test('songMenuSpec reflects cloud gone, removed account, and live sync errors on header line 3', () async {

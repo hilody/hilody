@@ -50,7 +50,6 @@ enum MenuItemId {
   favorite(2),
   playlistFavoriteAll(2),
   sleepTimer(2),
-  visualEffects(2),
 
   songHistory(3),
   goAlbum(3),

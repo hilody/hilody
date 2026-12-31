@@ -1216,9 +1216,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackTranslateLyrics => 'Translate lyrics…';
 
   @override
-  String get playbackVisualEffects => 'Visual effects';
-
-  @override
   String playbackInfoSampleRate(String khz) {
     return '$khz kHz';
   }

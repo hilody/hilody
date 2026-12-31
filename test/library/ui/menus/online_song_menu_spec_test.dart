@@ -13,6 +13,7 @@ import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/menus/menu_layout.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/state/menus/online_song_entry.dart';
@@ -119,6 +120,7 @@ MenuSpec _menu(
     selected: false,
     inLibrary: inLibrary,
     online: facts,
+    openLyrics: (_) async => false,
   ),
   origin,
   env(),
@@ -129,6 +131,26 @@ List<List<MenuItemId>> _ids(MenuSpec s) => [
 ];
 
 void main() {
+  test('five rows without a plugin web link need no submenu or edit', () {
+    final spec = _menu(_facts(TrackSourceState.available, _noLink));
+    expect(rowIds(spec.groups), [
+      MenuItemId.library,
+      MenuItemId.lyrics,
+      MenuItemId.select,
+      MenuItemId.goTo,
+      MenuItemId.copy,
+    ]);
+    expect(spec.advanced, isEmpty);
+    expect(hasRow(spec, MenuItemId.edit), isFalse);
+    expect(spec.favoriteClosesWhenOff, isTrue);
+    final inside = _menu(
+      _facts(TrackSourceState.available, _noLink),
+      inLibrary: true,
+    );
+    expect(rowOf(inside, MenuItemId.edit).active, isTrue);
+    expect(inside.favoriteClosesWhenOff, isFalse);
+  });
+
   setUp(() {
     _opened.clear();
   });
@@ -138,15 +160,10 @@ void main() {
     () {
       final spec = _menu(_facts(TrackSourceState.available, _full));
       expect(_ids(spec), [
-        [MenuItemId.library],
-        [MenuItemId.goTo, MenuItemId.copy],
-        [MenuItemId.advanced],
+        [MenuItemId.library, MenuItemId.lyrics, MenuItemId.select],
+        [MenuItemId.goTo],
       ]);
-      expect(rowIds(spec.advanced), [
-        MenuItemId.openOnSource,
-        MenuItemId.edit,
-        MenuItemId.lyrics,
-      ]);
+      expect(rowIds(spec.advanced), [MenuItemId.copy, MenuItemId.openOnSource]);
       expect(spec.actionBar?.kind, MenuBarKind.song);
       expect(spec.queueIds, [TrackId(1)]);
       expect(spec.header.note, '3:20 · Audius');
@@ -158,21 +175,20 @@ void main() {
   );
 
   test(
-    'plugin song in library uses Library go-to links and Remove in Advanced A4',
+    'plugin song in library uses Library destinations and Remove in Advanced',
     () {
       final spec = _menu(
         _facts(TrackSourceState.available, _full),
         inLibrary: true,
       );
       expect(_ids(spec), [
-        [MenuItemId.goTo, MenuItemId.copy],
-        [MenuItemId.advanced],
+        [MenuItemId.lyrics, MenuItemId.select],
+        [MenuItemId.goTo, MenuItemId.edit],
       ]);
       expect(rowIds(spec.advanced), [
+        MenuItemId.copy,
         MenuItemId.openOnSource,
-        MenuItemId.edit,
-        MenuItemId.lyrics,
-        MenuItemId.library,
+        MenuItemId.libraryRemove,
       ]);
       expect(
         goLocations(spec),
@@ -181,7 +197,7 @@ void main() {
           LibraryLocations.artist(ArtistKey(groupKey('The Weeknd'))),
         ]),
       );
-      final lib = rowOf(spec, MenuItemId.library);
+      final lib = rowOf(spec, MenuItemId.libraryRemove);
       expect(lib.title, 'Remove from library');
       expect(lib.icon, KIcons.removeFromLibrary);
       expect(lib.active, isTrue);
@@ -345,8 +361,8 @@ void main() {
       inLibrary: true,
     );
     expect(_ids(spec), [
-      [MenuItemId.goTo, MenuItemId.copy],
-      [MenuItemId.advanced],
+      [MenuItemId.lyrics, MenuItemId.select],
+      [MenuItemId.goTo, MenuItemId.edit],
     ]);
     expect(spec.actionBar, isNotNull);
     expect(spec.actionBar!.playNextDisabledReason, isNotNull);
@@ -357,8 +373,8 @@ void main() {
     );
     expect(rowOf(spec, MenuItemId.openOnSource).enabled, isFalse);
     expect(rowOf(spec, MenuItemId.openOnSource).action, isNull);
-    expect(rowOf(spec, MenuItemId.library).enabled, isTrue);
-    expect(rowOf(spec, MenuItemId.library).title, 'Remove from library');
+    expect(rowOf(spec, MenuItemId.libraryRemove).enabled, isTrue);
+    expect(rowOf(spec, MenuItemId.libraryRemove).title, 'Remove from library');
     expect(spec.queueIds, isEmpty);
     expect(spec.header.note, '3:20 · Plugin removed · Audius');
     expect(spec.header.noteDanger, isTrue);
@@ -392,25 +408,20 @@ void main() {
   test('cloud row in library gets Library go-to and Remove in Advanced, never web links', () {
     final spec = _menu(null, isCloud: true, inLibrary: true);
     expect(_ids(spec), [
-      [MenuItemId.goTo, MenuItemId.copy],
-      [MenuItemId.advanced],
+      [MenuItemId.lyrics, MenuItemId.select],
+      [MenuItemId.goTo, MenuItemId.edit],
     ]);
-    expect(rowIds(spec.advanced), [
-      MenuItemId.edit,
-      MenuItemId.lyrics,
-      MenuItemId.library,
-    ]);
+    expect(rowIds(spec.advanced), [MenuItemId.copy, MenuItemId.libraryRemove]);
     expect(hasRow(spec, MenuItemId.openOnSource), isFalse);
     expect(hasRow(spec, MenuItemId.radio), isFalse);
-    expect(rowOf(spec, MenuItemId.library).title, 'Remove from library');
+    expect(rowOf(spec, MenuItemId.libraryRemove).title, 'Remove from library');
   });
 
   test('cloud row not in library gets no go-to, no web links, and Add row', () {
     final spec = _menu(null, isCloud: true, inLibrary: false);
     expect(_ids(spec), [
-      [MenuItemId.library],
+      [MenuItemId.library, MenuItemId.lyrics, MenuItemId.select],
       [MenuItemId.copy],
-      [MenuItemId.advanced],
     ]);
     expect(hasRow(spec, MenuItemId.goTo), isFalse);
     expect(hasRow(spec, MenuItemId.openOnSource), isFalse);
@@ -438,19 +449,16 @@ void main() {
     expect(inSpec.header.note, '3:20 · Navidrome');
   });
 
-  test(
-    'a locked source: no footer/bar, shows Select in body and source name',
-    () {
-      final spec = _menu(_facts(TrackSourceState.locked, _full));
-      expect(spec.queueIds, isEmpty);
-      expect(spec.actionBar, isNotNull);
-      expect(spec.actionBar!.queueIds, [TrackId(1)]);
-      expect(spec.actionBar!.playNextDisabledReason, isNotNull);
-      expect(spec.actionBar!.enqueueDisabledReason, isNotNull);
-      expect(spec.header.note, '3:20 · Audius');
-      expect(hasRow(spec, MenuItemId.select), isFalse);
-    },
-  );
+  test('a locked source disables the queue tiles, shows Select in body and source name', () {
+    final spec = _menu(_facts(TrackSourceState.locked, _full));
+    expect(spec.queueIds, isEmpty);
+    expect(spec.actionBar, isNotNull);
+    expect(spec.actionBar!.queueIds, [TrackId(1)]);
+    expect(spec.actionBar!.playNextDisabledReason, isNotNull);
+    expect(spec.actionBar!.enqueueDisabledReason, isNotNull);
+    expect(spec.header.note, '3:20 · Audius');
+    expect(rowOf(spec, MenuItemId.select).active, isTrue);
+  });
 
   test(
     'an old row without ids has no Go to when not in library, keeps Copy link',
@@ -480,9 +488,8 @@ void main() {
   test('a port that failed drops Go to and Open on source and still opens', () {
     final spec = _menu(_facts(TrackSourceState.available, null));
     expect(_ids(spec), [
-      [MenuItemId.library],
+      [MenuItemId.library, MenuItemId.lyrics, MenuItemId.select],
       [MenuItemId.copy],
-      [MenuItemId.advanced],
     ]);
     expect(spec.queueIds, [TrackId(1)]);
   });
@@ -664,20 +671,20 @@ void main() {
         );
         final ctx = await pumpHost(tester, container);
 
-        // Open menu while outside library: shows Favorite in action bar + Add to library.
+        // Open menu while outside library: shows the header heart + Add to library.
         final firstMenu = openSongMenu(ctx, info);
         await tester.pumpAndSettle();
-        expect(find.text('Favorite'), findsOneWidget);
+        expect(find.bySemanticsLabel('Add to favorites'), findsOneWidget);
         expect(find.text('Add to library'), findsOneWidget);
         expect(find.text('Remove from library'), findsNothing);
 
         // Tap heart: closes menu (no stale Add to library alongside Liked),
         // and DB trigger adds the song to the Library.
-        await tester.tap(find.text('Favorite'));
+        await tester.tap(find.bySemanticsLabel('Add to favorites'));
         await tester.pumpAndSettle();
 
         expect(find.text('Add to library'), findsNothing);
-        expect(find.text('Favorited'), findsNothing);
+        expect(find.bySemanticsLabel('Remove from favorites'), findsNothing);
         await firstMenu;
         expect(
           await container.read(libraryMembershipProvider).inLibraryOf([id]),
@@ -689,11 +696,11 @@ void main() {
         // closes the menu and opens the un-heart confirmation dialog.
         final secondMenu = openSongMenu(ctx, info);
         await tester.pumpAndSettle();
-        expect(find.text('Favorited'), findsOneWidget);
+        expect(find.bySemanticsLabel('Remove from favorites'), findsOneWidget);
         expect(find.text('Add to library'), findsNothing);
         expect(find.text('Go to'), findsOneWidget);
 
-        await tester.tap(find.text('Favorited'));
+        await tester.tap(find.bySemanticsLabel('Remove from favorites'));
         await tester.pumpAndSettle();
         expect(find.text('Remove from Favorites?'), findsOneWidget);
         expect(find.text('Go to'), findsNothing);
@@ -807,7 +814,7 @@ void main() {
         // Confirm with box ON: Undo SnackBar is immediately hit-testable with no manual dismiss.
         final menu = openSongMenu(ctx, r1Info);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Favorited'));
+        await tester.tap(find.bySemanticsLabel('Remove from favorites'));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(SelectionRow));
         await tester.pumpAndSettle();
@@ -858,7 +865,7 @@ void main() {
         // Cancel writes nothing.
         final cancelMenu = openSongMenu(ctx, r1Info);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Favorited'));
+        await tester.tap(find.bySemanticsLabel('Remove from favorites'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
@@ -967,21 +974,21 @@ void main() {
         // keeps the menu open with its live heart action tile.
         final menu = openSongMenu(ctx, r1Info);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Favorite'));
+        await tester.tap(find.bySemanticsLabel('Add to favorites'));
         await tester.pumpAndSettle();
-        expect(find.text('Favorited'), findsOneWidget);
-        expect(find.text('Advanced'), findsOneWidget);
+        expect(find.bySemanticsLabel('Remove from favorites'), findsOneWidget);
+        expect(find.text('Edit song info'), findsOneWidget);
 
         // Un-favoriting with box ON from that still-open menu pops the menu and
         // leaves Undo hit-testable with nothing closed by hand.
-        await tester.tap(find.text('Favorited'));
+        await tester.tap(find.bySemanticsLabel('Remove from favorites'));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(SelectionRow));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(KDestructiveButton));
         await tester.pumpAndSettle();
 
-        expect(find.text('Advanced'), findsNothing);
+        expect(find.text('Edit song info'), findsNothing);
         await menu;
         expect(await FavoritesRepository(db).watchIds().first, isEmpty);
         expect(
@@ -1110,11 +1117,10 @@ void main() {
           ),
         );
 
-        // Tap Remove from library through Advanced in the real menu.
+        // Tap Remove from library directly in the real menu.
         final removeMenu = openSongMenu(ctx, r1Info);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Advanced'));
-        await tester.pumpAndSettle();
+        expect(find.text('Advanced'), findsNothing);
         await tester.tap(find.text('Remove from library'));
         await tester.pumpAndSettle();
 
@@ -1174,7 +1180,7 @@ void main() {
       title: 'Remove',
     );
 
-    test('tailGroup always lands last (Group 5) after Advanced', () {
+    test('playlist removal leads even when provided at the tail', () {
       for (final facts in [
         _facts(TrackSourceState.available, _full),
         _facts(TrackSourceState.removed, _plainLink),
@@ -1187,7 +1193,7 @@ void main() {
           l10n: l10n,
           tailGroup: [remove],
         );
-        expect(_ids(spec).last, [MenuItemId.playlistRemove]);
+        expect(_ids(spec).first, [MenuItemId.playlistRemove]);
       }
     });
 
@@ -1204,18 +1210,25 @@ void main() {
       }
     });
 
-    test('the Now Playing choices leave Select and the footer/bar out', () {
-      for (final state in TrackSourceState.values) {
-        final spec = withSongPageRows(
-          _menu(_facts(state, _full)),
-          l10n: l10n,
-          selectRow: false,
-          queueButtons: false,
-        );
-        expect(hasRow(spec, MenuItemId.select), isFalse);
-        expect(spec.actionBar, isNull, reason: '$state');
-        expect(spec.queueIds, isEmpty);
-      }
-    });
+    test(
+      'the Now Playing choices replace the standard tiles and omit Select',
+      () {
+        for (final state in TrackSourceState.values) {
+          final spec = withSongPageRows(
+            _menu(_facts(state, _full)),
+            l10n: l10n,
+            selectRow: false,
+            kind: MenuKind.nowPlaying,
+          );
+          expect(hasRow(spec, MenuItemId.select), isFalse);
+          expect(spec.actionBar!.favoriteIds, [TrackId(1)], reason: '$state');
+          expect(spec.tiles, [
+            MenuItemId.playlist,
+            MenuItemId.sleepTimer,
+            MenuItemId.lyrics,
+          ]);
+        }
+      },
+    );
   });
 }

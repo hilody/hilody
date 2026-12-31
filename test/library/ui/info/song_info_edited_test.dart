@@ -13,7 +13,10 @@ import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/ui/info/open_song_info.dart';
 import 'package:hilody/src/library/ui/info/song_info_actions.dart';
+import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
+import 'package:hilody/src/library/ui/playlists/page/playlist_entry_menu.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/data/track_info_rows.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -236,13 +239,13 @@ void main() {
       );
       await tester.pump();
       await _press(tester, find.widgetWithText(FilledButton, 'Save'));
-      expect(find.text('Advanced'), findsNothing);
+      expect(find.text('Edit song info'), findsNothing);
       expect(_pencilOf('Title'), findsOneWidget);
       // Closing the info lands on the list: no menu with the old name.
       h.router.routerDelegate.navigatorKey.currentState!.pop();
       await _io(tester);
       expect(find.text('Perfect Duet'), findsNothing);
-      expect(find.text('Advanced'), findsNothing);
+      expect(find.text('Edit song info'), findsNothing);
     },
   );
 
@@ -280,6 +283,44 @@ void main() {
     );
   });
 
+  testWidgets('Song info reopens the playlist layout with removal first', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester, height: 1200);
+    final id = await _song(h);
+    final info = (await pumpFuture(
+      tester,
+      loadTrackInfos(h.db, [TrackId(id)]),
+    )).single;
+    final context = h.router.routerDelegate.navigatorKey.currentContext!;
+    final words = AppLocalizations.of(context);
+    unawaited(
+      showSongInfo(
+        context,
+        info,
+        origin: const MenuOrigin.playlist('road'),
+        playlistGroup: playlistEntryMenuGroup(
+          words,
+          isFavorites: false,
+          canStep: false,
+          isFirst: true,
+          isLast: true,
+          onStep: (_) {},
+          onRemove: (_) async {},
+        ),
+      ),
+    );
+    await _io(tester);
+    await _press(tester, find.byType(SongInfoMoreButton));
+    expect(
+      tester.getCenter(find.text(words.playlistMenuRemoveEntry)).dy,
+      lessThan(tester.getCenter(find.text(words.libraryMenuSelect)).dy),
+    );
+    expect(find.text(words.libraryMenuEditSong), findsNothing);
+    await _press(tester, find.text(words.libraryMenuAdvanced));
+    expect(find.text(words.libraryMenuEditSong), findsOneWidget);
+  });
+
   testWidgets('the menu of the info page names the song as saved', (
     tester,
   ) async {
@@ -291,7 +332,7 @@ void main() {
       await _edit(tester, h, id, {TrackEditField.title: title});
       await _io(tester);
       await _press(tester, find.byType(SongInfoMoreButton));
-      expect(find.text('Advanced'), findsOneWidget);
+      expect(find.text('Edit song info'), findsOneWidget);
       expect(find.text(old), findsNothing, reason: title);
       h.router.routerDelegate.navigatorKey.currentState!.pop();
       await _io(tester);

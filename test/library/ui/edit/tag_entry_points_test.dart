@@ -69,15 +69,13 @@ BuildContext _root(LibraryHarness h) =>
 Future<void> _io(WidgetTester tester) =>
     settleIo(tester, rounds: 10, step: const Duration(milliseconds: 100));
 
-/// Opens the menu of song [id] and its Advanced page.
+/// Opens the menu of song [id].
 Future<void> _songMenu(WidgetTester tester, LibraryHarness h, int id) async {
   final info = (await pumpFuture(
     tester,
     loadTrackInfos(h.db, [TrackId(id)]),
   )).single;
   unawaited(openSongMenu(_root(h), info));
-  await _io(tester);
-  await tester.tap(find.text('Advanced'));
   await _io(tester);
 }
 
@@ -112,7 +110,7 @@ void main() {
   // A missing song has no menu to open (the loader answers "no longer in
   // your library"), so its dimmed row is checked on the built menu in
   // song_menu_test.
-  testWidgets('the song menu says why it cannot edit a song outside the '
+  testWidgets('the song menu omits edit for a song outside the '
       'library', (tester) async {
     const reason = 'Add to Library to edit';
     final h = await pumpLibrary(tester, height: 900);
@@ -123,11 +121,10 @@ void main() {
       inLibrary: false,
     );
     await _songMenu(tester, h, id);
-    expect(find.text(reason), findsOneWidget);
-    await _tap(tester, find.text('Edit song info'));
+    expect(find.text(reason), findsNothing);
+    expect(find.text('Edit song info'), findsNothing);
+    expect(find.text('Add to library'), findsOneWidget);
     expect(_saveButton, findsNothing);
-    // The menu stays: the row is inert.
-    expect(find.text(reason), findsOneWidget);
   });
 
   testWidgets('a local song taken out of the library cannot be edited', (
@@ -142,8 +139,9 @@ void main() {
           .write(const TracksCompanion(excludedAt: Value(1))),
     );
     await _songMenu(tester, h, id);
-    expect(find.text('Add to Library to edit'), findsOneWidget);
-    await _tap(tester, find.text('Edit song info'));
+    expect(find.text('Add to Library to edit'), findsNothing);
+    expect(find.text('Edit song info'), findsNothing);
+    expect(find.text('Select'), findsOneWidget);
     expect(_saveButton, findsNothing);
   });
 

@@ -464,12 +464,21 @@ trio). Readers always use stored columns and never recompute keys. Changing
     Both local removal and keeping online songs in the library use playlist
     entry removal, so Undo restores the original order. Single-song behavior
     is unchanged.
-  - Legacy overflow menu structure (`go_to_menu.dart`, `copy_menu.dart`,
-    `menu_model.dart`, `menu_renderer.dart`, `menu_presenter.dart`): each unplaced menu
-    follows the fixed group order — Context, Save, This item, Go to + Copy,
-    Advanced › (Source / Pro / Edit / Remove), and Remove from here — with a
-    sticky 5-slot (song) or 4-slot (collection) `KMenuActionBar`
-    (`MenuActionBarSpec`, omitted on Queue and Now Playing). `buildGoToRow`
+  - Song menus put Select in the list and Next, Queue and Playlist at the
+    foot. Edit appears for library songs, disabled with a reason for a
+    missing file. Scanned cloud songs use the same offline placement as
+    remote cloud songs. On long lists of song actions, Keep stays outside
+    Advanced for cloud songs opened directly from the library.
+  - `withSongPageRows` reorders both levels after adding the caller's rows.
+    Playlist, Favorites and History removal leads the list, even from Song
+    info. Favorites disables the header heart. Most played keeps the link to
+    the song's history. A queue entry starts with Remove and offers Play,
+    Next and Playlist tiles. Queue operations recheck the entry at tap time.
+  - Now Playing offers Playlist, Sleep and Lyrics. Lyrics follows the playing track at
+    tap time. Both dialogs open over the menu. Translate stays in the list.
+    Visibility and placement are phone controls. If song data cannot load,
+    the short menu keeps its timer row and has no tiles.
+  - Unplaced menus keep their original groups and action bar. `buildGoToRow`
     consolidates destinations into one direct row (1 target) or a "Go to"
     sub-page (≥ 2 targets), showing a missing-data row only when sole;
     `buildCopyRow` consolidates copyable fields (1 field direct, ≥ 2 opens
@@ -480,10 +489,11 @@ trio). Readers always use stored columns and never recompute keys. Changing
   - Online song menu (`buildOnlineSongMenuSpec`, `online_song_menu_spec.dart`):
     library Go-to destinations when `inLibrary` (omitting missing album;
     unnamed albums fall back to `libraryMenuUntitledAlbum`) or plugin pages
-    outside the Library; lyrics source; `openOnSourceRow` in Advanced › Source
+    outside the Library, lyrics source, `openOnSourceRow`
     (dimmed with `libraryMenuPluginGone` when removed and a link is known;
-    omitted for cloud-only); and `Remove from library` in Advanced › Remove
-    when `inLibrary`. `songMenuSpec` queries `inLibraryOf` only for
+    omitted for cloud-only), and `Remove from library`
+    when `inLibrary`. The latter two move to Advanced on long menus.
+    `songMenuSpec` queries `inLibraryOf` only for
     `TrackAvailability.remote` rows; `_first` bounds stream subscriptions
     inside `try`/`finally` (`_foldersWait`, `menuLoadLimit`) and `loadMenuEnv`
     logs folder load errors by type only.

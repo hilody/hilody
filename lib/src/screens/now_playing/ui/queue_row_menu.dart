@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/state/browse/selection_providers.dart';
+import '../../../library/ui/menus/menu_layout.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/open_menu.dart';
 import '../../../media/domain/remote_sources.dart';
@@ -20,11 +21,8 @@ import 'queue_host.dart';
 
 final _log = Logger('QueueRowMenu');
 
-/// Opens the menu of one queue row: the song menu of that entry (the library's
-/// renderer and way of opening) with the queue's own rows around it:
-/// [Play this, Move up next] first, "Select" acting on the queue selection,
-/// [Remove from queue] before "Advanced", no "Play next / Add to queue" footer
-/// and none of the Now Playing rows.
+/// Removal leads the queue menu. Play and Move up next are tiles, and
+/// Select acts on queue entries.
 ///
 /// Every queue action checks the entry is still queued (else a toast). A song
 /// that is not in the library ([info] null) shows the "not in your library"
@@ -88,7 +86,7 @@ void openQueueRowMenu(
       info,
       viaKeyboard: viaKeyboard,
       beforeNavigate: beforeNavigate,
-      queueButtons: false,
+      kind: MenuKind.queueSong,
       leadingGroup: [
         MenuItemSpec(
           MenuItemId.playThis,

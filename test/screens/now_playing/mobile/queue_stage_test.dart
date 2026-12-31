@@ -257,10 +257,10 @@ void main() {
           )
           .first,
     );
-    await menuLoads(tester, until: find.text('Play this track'));
+    await menuLoads(tester, until: find.text('Play'));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _frames(tester);
-    expect(find.text('Play this track'), findsNothing);
+    expect(find.text('Play'), findsNothing);
     expect(_sheet, findsOneWidget, reason: 'the sheet stays');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);

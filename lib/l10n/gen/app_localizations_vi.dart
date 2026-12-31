@@ -1116,9 +1116,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackTranslateLyrics => 'Dịch lời…';
 
   @override
-  String get playbackVisualEffects => 'Hiệu ứng hình ảnh';
-
-  @override
   String playbackInfoSampleRate(String khz) {
     return '$khz kHz';
   }

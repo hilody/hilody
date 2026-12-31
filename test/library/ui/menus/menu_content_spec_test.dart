@@ -19,6 +19,7 @@ import 'package:hilody/src/library/ui/menus/folder_menu.dart';
 import 'package:hilody/src/library/ui/menus/go_to_menu.dart';
 import 'package:hilody/src/library/ui/menus/group_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
+import 'package:hilody/src/library/ui/menus/menu_layout.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/state/menus/online_song_entry.dart';
@@ -60,8 +61,7 @@ int _groupBucket(MenuItemId id) => switch (id) {
   MenuItemId.showLyrics ||
   MenuItemId.hideLyrics ||
   MenuItemId.lyricsPlace ||
-  MenuItemId.translate ||
-  MenuItemId.visualEffects => 1,
+  MenuItemId.translate => 1,
   MenuItemId.favorite ||
   MenuItemId.playlist ||
   MenuItemId.library ||
@@ -95,7 +95,8 @@ void _expectGroupInvariants(
   // 2. Non-decreasing group order on root.
   final buckets = [
     for (final g in spec.groups)
-      for (final row in g) _groupBucket(row.id),
+      for (final row in g)
+        spec.tiles == null ? _groupBucket(row.id) : row.id.index,
   ];
   expect(
     buckets,
@@ -129,7 +130,6 @@ Future<bool> _noopOver(BuildContext _) async => false;
 
 MenuSpec _localSong({
   MenuOrigin origin = const MenuOrigin.list(),
-  bool useActionBar = true,
   bool trash = false,
   List<String> artists = const ['Miles'],
   List<String> albumArtists = const [],
@@ -151,7 +151,6 @@ MenuSpec _localSong({
   ),
   origin,
   env(trash: trash, canReveal: canReveal),
-  useActionBar: useActionBar,
 );
 
 BrowseSongActions _browseActions() => BrowseSongActions(
@@ -406,9 +405,9 @@ void main() {
         env(),
       );
       final qSpec = withSongPageRows(
-        _localSong(useActionBar: false),
+        _localSong(),
         l10n: l10n,
-        queueButtons: false,
+        kind: MenuKind.queueSong,
         leadingGroup: [
           MenuItemSpec(
             MenuItemId.playThis,
@@ -430,10 +429,10 @@ void main() {
         ],
       );
       final nSpec = withSongPageRows(
-        _localSong(useActionBar: false),
+        _localSong(),
         l10n: l10n,
         selectRow: false,
-        queueButtons: false,
+        kind: MenuKind.nowPlaying,
         leadingGroup: [
           MenuItemSpec(
             MenuItemId.sleepTimer,
@@ -444,13 +443,6 @@ void main() {
             MenuItemId.translate,
             icon: KIcons.language,
             title: l10n.playbackTranslateLyrics,
-          ),
-          MenuItemSpec(
-            MenuItemId.visualEffects,
-            icon: KIcons.image,
-            title: l10n.playbackVisualEffects,
-            enabled: false,
-            pro: true,
           ),
         ],
       );
@@ -517,8 +509,8 @@ void main() {
         ('E', eSpec, true),
         ('D', dSpec, true),
         ('X', xSpec, true),
-        ('Q', qSpec, false),
-        ('N', nSpec, false),
+        ('Q', qSpec, true),
+        ('N', nSpec, true),
         ('Genre', genreSpec, true),
         ('Language', langSpec, true),
         ('Composer', composerSpec, true),
@@ -549,7 +541,7 @@ void main() {
         MenuItemId.library,
       ]);
 
-      // Playlist entry in Favorites disables the Favorite bar slot and removes at tail.
+      // Playlist entry in Favorites disables the Favorite bar slot and removes first.
       final eFav = withSongPageRows(
         lSpec,
         l10n: l10n,
@@ -568,7 +560,7 @@ void main() {
         eFav.actionBar!.favoriteDisabledReason,
         l10n.libraryMenuBarAlreadyFavorites,
       );
-      expect(eFav.groups.last.single.id, MenuItemId.playlistRemove);
+      expect(eFav.groups.first.single.id, MenuItemId.playlistRemove);
     });
   });
 
@@ -1024,21 +1016,13 @@ void main() {
       );
     });
 
-    test(
-      'Trash vs Delete label follows canTrash capability, not viewport width',
-      () {
-        final withTrash = _localSong(trash: true);
-        final withoutTrash = _localSong(trash: false);
-        expect(
-          rowOf(withTrash, MenuItemId.delete).title,
-          l10n.libraryMenuMoveToTrash,
-        );
-        expect(
-          rowOf(withoutTrash, MenuItemId.delete).title,
-          l10n.libraryMenuDeleteFiles,
-        );
-      },
-    );
+    test('song menus hide both unavailable deletion variants', () {
+      for (final trash in [true, false]) {
+        final spec = _localSong(trash: trash);
+        expect(hasRow(spec, MenuItemId.delete), isFalse);
+        expect(rowOf(spec, MenuItemId.hide).active, isTrue);
+      }
+    });
 
     test('Queue move-up-next wording in English and Vietnamese', () {
       final en = lookupAppLocalizations(const Locale('en'));

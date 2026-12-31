@@ -183,7 +183,6 @@
   "playbackAddToPlaylist": "Thêm vào playlist",
   "playbackLyricsSource": "Nguồn lời bài",
   "playbackTranslateLyrics": "Dịch lời…",
-  "playbackVisualEffects": "Hiệu ứng hình ảnh",
   "playbackInfoSampleRate": "{khz} kHz",
   "@playbackInfoSampleRate": {
     "placeholders": {

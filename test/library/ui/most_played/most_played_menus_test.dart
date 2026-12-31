@@ -251,6 +251,8 @@ void main() {
       await pumpMostPlayed(tester, top: topList([topEntry(7)]));
       final tile = tester.widget<SongTile>(find.byType(SongTile));
       expect([for (final r in tile.menuExtras) r.title], ['Lịch sử bài này']);
+      // Its own id picks the Most played layout of the song menu.
+      expect(tile.menuExtras.single.id, MenuItemId.songHistory);
       expect(
         tile.menuExtras.single.action,
         MenuAction.go(HistoryLocations.mostPlayedTrack(7)),

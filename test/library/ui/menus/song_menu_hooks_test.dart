@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/ui/menus/menu_layout.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';
@@ -7,7 +8,7 @@ import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
 import 'menu_fixtures.dart';
 
-MenuSpec _base({bool useActionBar = true}) => buildSongMenu(
+MenuSpec _base() => buildSongMenu(
   SongMenuData(
     info: trackInfo(),
     links: trackLinks(),
@@ -17,7 +18,6 @@ MenuSpec _base({bool useActionBar = true}) => buildSongMenu(
   ),
   const MenuOrigin.list(),
   env(),
-  useActionBar: useActionBar,
 );
 
 MenuItemSpec _row(MenuItemId id) =>
@@ -33,94 +33,136 @@ void main() {
     expect(identical(withSongPageRows(spec, l10n: l10n), spec), isTrue);
   });
 
-  test('leadingGroup is Group 1 (Context) before Save and Lyrics', () {
-    final spec = withSongPageRows(
-      _base(useActionBar: false),
-      l10n: l10n,
-      leadingGroup: [
-        _row(MenuItemId.sleepTimer),
-        _row(MenuItemId.translate),
-        _row(MenuItemId.visualEffects),
-      ],
-      selectRow: false,
-      queueButtons: false,
+  for (final movable in [true, false]) {
+    test(
+      'playlist removal leads and navigation stays outside, move $movable',
+      () {
+        final spec = withSongPageRows(
+          _base(),
+          l10n: l10n,
+          playlistGroup: [
+            if (movable) _row(MenuItemId.playlistMove),
+            _row(MenuItemId.playlistRemove),
+          ],
+        );
+        expect(_ids(spec), [
+          [MenuItemId.playlistRemove, if (movable) MenuItemId.playlistMove],
+          [MenuItemId.lyrics, MenuItemId.select],
+          [MenuItemId.goTo],
+        ]);
+        expect(rowIds(spec.advanced), [
+          MenuItemId.copy,
+          MenuItemId.edit,
+          MenuItemId.hide,
+        ]);
+      },
     );
-    expect(_ids(spec), [
-      [MenuItemId.sleepTimer, MenuItemId.translate, MenuItemId.visualEffects],
-      [MenuItemId.favorite, MenuItemId.playlist],
-      [MenuItemId.lyrics],
-      [MenuItemId.goTo, MenuItemId.copy],
-      [MenuItemId.advanced],
-    ]);
-  });
+  }
 
-  test('selectRow false drops Select from body when queueButtons is false', () {
-    final spec = withSongPageRows(
-      _base(),
-      l10n: l10n,
-      selectRow: false,
-      queueButtons: false,
-    );
-    final ids = _ids(spec).expand((g) => g);
-    expect(ids, isNot(contains(MenuItemId.select)));
-    expect(ids, containsAll([MenuItemId.favorite, MenuItemId.playlist]));
-  });
-
-  test(
-    'queueButtons false clears actionBar and promotes Save/Select to body',
-    () {
-      expect(_base().queueIds, [TrackId(1)]);
-      expect(_base().actionBar, isNotNull);
-      final noBar = withSongPageRows(_base(), queueButtons: false, l10n: l10n);
-      expect(noBar.queueIds, isEmpty);
-      expect(noBar.actionBar, isNull);
-      expect(_ids(noBar), [
-        [MenuItemId.favorite, MenuItemId.playlist],
-        [MenuItemId.lyrics, MenuItemId.select],
-        [MenuItemId.goTo, MenuItemId.copy],
-        [MenuItemId.advanced],
-      ]);
-    },
-  );
-
-  test('all Now Playing hooks give canonical order: Context · Save · Lyrics · Go/Copy · Advanced', () {
+  test('history removes first, most played keeps edit outside', () {
     final spec = withSongPageRows(
       _base(),
       l10n: l10n,
-      selectRow: false,
-      queueButtons: false,
-      leadingGroup: [
-        _row(MenuItemId.sleepTimer),
-        _row(MenuItemId.translate),
-        _row(MenuItemId.visualEffects),
+      playlistGroup: [
+        _row(MenuItemId.songHistory),
+        _row(MenuItemId.historyRemove),
       ],
     );
-    expect(_ids(spec).map((g) => g.first), [
-      MenuItemId.sleepTimer,
-      MenuItemId.favorite,
+    expect(rowIds(spec.groups), [
+      MenuItemId.historyRemove,
       MenuItemId.lyrics,
+      MenuItemId.select,
+      MenuItemId.songHistory,
       MenuItemId.goTo,
-      MenuItemId.advanced,
     ]);
-    expect(_ids(spec).expand((g) => g), isNot(contains(MenuItemId.select)));
-    expect(spec.queueIds, isEmpty);
-    expect(spec.actionBar, isNull);
+    final history = MenuItemSpec(
+      MenuItemId.songHistory,
+      icon: KIcons.history,
+      title: l10n.historyMenuTrackHistory,
+      action: const MenuAction.go('/history'),
+    );
+    final top = withSongPageRows(_base(), l10n: l10n, playlistGroup: [history]);
+    expect(rowIds(top.groups), [
+      MenuItemId.lyrics,
+      MenuItemId.select,
+      MenuItemId.songHistory,
+      MenuItemId.goTo,
+      MenuItemId.edit,
+    ]);
+    expect(rowOf(top, MenuItemId.songHistory).action, history.action);
   });
 
-  test(
-    'selectReplacement takes the Select row place when queueButtons is false',
-    () {
-      final replacement = _row(MenuItemId.select);
-      final spec = withSongPageRows(
-        _base(useActionBar: false),
-        l10n: l10n,
-        queueButtons: false,
-        selectReplacement: replacement,
-      );
-      final all = spec.groups.expand((g) => g).toList();
-      expect(all.where((i) => i.id == MenuItemId.select), [replacement]);
-    },
-  );
+  test('Now Playing replaces song ask, promotes lyrics and timer and keeps five rows', () {
+    final base = _base();
+    final ask = _row(MenuItemId.ai);
+    final spec = withSongPageRows(
+      base.copyWith(
+        advanced: [
+          ...base.advanced,
+          [_row(MenuItemId.ai), _row(MenuItemId.keepOffline)],
+        ],
+      ),
+      l10n: l10n,
+      kind: MenuKind.nowPlaying,
+      selectRow: false,
+      askRow: false,
+      leadingGroup: [
+        ask,
+        _row(MenuItemId.sleepTimer),
+        _row(MenuItemId.translate),
+        _row(MenuItemId.hideLyrics),
+        _row(MenuItemId.lyricsPlace),
+      ],
+    );
+    expect(rowIds(spec.groups), [
+      MenuItemId.translate,
+      MenuItemId.hideLyrics,
+      MenuItemId.ai,
+      MenuItemId.goTo,
+      MenuItemId.edit,
+    ]);
+    expect(rowOf(spec, MenuItemId.ai), same(ask));
+    expect(rowIds(spec.advanced), [
+      MenuItemId.keepOffline,
+      MenuItemId.lyricsPlace,
+      MenuItemId.copy,
+      MenuItemId.hide,
+    ]);
+    expect(spec.tiles, [
+      MenuItemId.playlist,
+      MenuItemId.sleepTimer,
+      MenuItemId.lyrics,
+    ]);
+    expect(spec.tileRows.map((r) => r.id), [
+      MenuItemId.lyrics,
+      MenuItemId.sleepTimer,
+    ]);
+    expect(spec.actionBar!.playlistAction, isNotNull);
+    expect(spec.actionBar!.favoriteIds, [TrackId(1)]);
+  });
+
+  test('desktop without chat shows all five rows and three tiles', () {
+    final spec = withSongPageRows(
+      _base(),
+      l10n: l10n,
+      kind: MenuKind.nowPlaying,
+      selectRow: false,
+      leadingGroup: [_row(MenuItemId.sleepTimer), _row(MenuItemId.translate)],
+    );
+    expect(rowIds(spec.groups), [
+      MenuItemId.translate,
+      MenuItemId.goTo,
+      MenuItemId.copy,
+      MenuItemId.edit,
+      MenuItemId.hide,
+    ]);
+    expect(spec.advanced, isEmpty);
+    expect(spec.tiles, [
+      MenuItemId.playlist,
+      MenuItemId.sleepTimer,
+      MenuItemId.lyrics,
+    ]);
+  });
 
   test('selectReplacement uses explicit selected flag rather than inferring from icon', () {
     final customAction = MenuAction.run((_) async {});
@@ -137,72 +179,57 @@ void main() {
         action: customAction,
       ),
     );
-    expect(spec.actionBar!.selectAction, customAction);
-    expect(spec.actionBar!.selected, isTrue);
+    expect(rowOf(spec, MenuItemId.select).action, customAction);
+    expect(rowOf(spec, MenuItemId.select).selected, isTrue);
   });
 
   test('selectRow false wins over selectReplacement', () {
     final spec = withSongPageRows(
       _base(),
       l10n: l10n,
-      queueButtons: false,
+      kind: MenuKind.nowPlaying,
       selectRow: false,
       selectReplacement: _row(MenuItemId.select),
     );
     expect(_ids(spec).expand((g) => g), isNot(contains(MenuItemId.select)));
   });
 
-  test('tailGroup is Group 5, after Advanced', () {
-    final spec = withSongPageRows(
-      _base(),
-      l10n: l10n,
-      tailGroup: [_row(MenuItemId.removeFromQueue)],
-    );
-    final ids = _ids(spec);
-    expect(ids[ids.length - 2], [MenuItemId.advanced]);
-    expect(ids.last, [MenuItemId.removeFromQueue]);
-  });
-
-  test('tailGroup goes last when the menu has no Advanced group', () {
-    final base = _base();
-    final spec = withSongPageRows(
-      base.copyWith(
-        groups: [
-          for (final g in base.groups)
-            [
-              for (final i in g)
-                if (i.id != MenuItemId.advanced) i,
-            ],
-        ],
-      ),
-      l10n: l10n,
-      tailGroup: [_row(MenuItemId.removeFromQueue)],
-    );
-    expect(_ids(spec).last, [MenuItemId.removeFromQueue]);
-  });
-
-  test(
-    'all queue-row hooks together give the canonical queue row menu order',
-    () {
+  for (final short in [true, false]) {
+    test('queue removal leads and select is replaced once, short $short', () {
+      final base = _base();
+      final replacement = _row(MenuItemId.select);
       final spec = withSongPageRows(
-        _base(),
+        short ? base.copyWith(advanced: []) : base,
         l10n: l10n,
-        queueButtons: false,
+        kind: MenuKind.queueSong,
         leadingGroup: [_row(MenuItemId.playThis), _row(MenuItemId.playNext)],
-        selectReplacement: _row(MenuItemId.select),
         tailGroup: [_row(MenuItemId.removeFromQueue)],
+        selectReplacement: replacement,
       );
-      final ids = _ids(spec);
-      expect(ids, [
-        [MenuItemId.playThis, MenuItemId.playNext],
-        [MenuItemId.favorite, MenuItemId.playlist],
-        [MenuItemId.lyrics, MenuItemId.select],
-        [MenuItemId.goTo, MenuItemId.copy],
-        [MenuItemId.advanced],
+      expect(_ids(spec), [
         [MenuItemId.removeFromQueue],
+        [MenuItemId.lyrics, MenuItemId.select],
+        [MenuItemId.goTo, MenuItemId.edit],
       ]);
-      expect(spec.queueIds, isEmpty);
-      expect(spec.actionBar, isNull);
-    },
-  );
+      expect(
+        rowIds(spec.advanced),
+        short ? isEmpty : [MenuItemId.copy, MenuItemId.hide],
+      );
+      expect(spec.tiles, [
+        MenuItemId.playThis,
+        MenuItemId.playNext,
+        MenuItemId.playlist,
+      ]);
+      expect(spec.tileRows.map((r) => r.id), [
+        MenuItemId.playThis,
+        MenuItemId.playNext,
+      ]);
+      expect(
+        spec.groups.expand((g) => g).where((r) => r.id == MenuItemId.select),
+        [replacement],
+      );
+      expect(spec.actionBar!.favoriteIds, [TrackId(1)]);
+      expect(spec.actionBar!.playlistAction, isNotNull);
+    });
+  }
 }

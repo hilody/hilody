@@ -4,6 +4,7 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/online_song_menu_spec.dart';
@@ -20,6 +21,8 @@ import '../../../database/support/test_db.dart';
 import '../../browse/support/library_fixture.dart';
 import 'menu_fixtures.dart';
 
+class _Ask extends Fake implements AskAiEntry {}
+
 MenuSpec _menu({
   MenuOrigin origin = const MenuOrigin.list(),
   List<String> artists = const ['Miles'],
@@ -32,7 +35,6 @@ MenuSpec _menu({
   bool trash = false,
   String? lyricsLabel,
   Future<bool> Function(BuildContext)? openLyrics,
-  bool useActionBar = true,
 }) => buildSongMenu(
   SongMenuData(
     info: trackInfo(artists: artists, album: album),
@@ -49,7 +51,6 @@ MenuSpec _menu({
   ),
   origin,
   env(canReveal: canReveal, trash: trash),
-  useActionBar: useActionBar,
 );
 
 List<MenuItemSpec> _goItems(MenuSpec spec) {
@@ -117,17 +118,12 @@ void main() {
       final spec = _menu(openLyrics: (_) async => false);
       expect(rowIds(spec.groups), [
         MenuItemId.lyrics,
+        MenuItemId.select,
         MenuItemId.goTo,
-        MenuItemId.copy,
-        MenuItemId.advanced,
-      ]);
-      // No coming-soon rows on root.
-      expect(spec.groups.expand((g) => g).every((r) => !r.soon), isTrue);
-      expect(rowIds(spec.advanced), [
         MenuItemId.edit,
-        MenuItemId.hide,
-        MenuItemId.delete,
       ]);
+      expect(spec.groups.expand((g) => g).every((r) => !r.soon), isTrue);
+      expect(rowIds(spec.advanced), [MenuItemId.copy, MenuItemId.hide]);
       expect(spec.queueIds, [TrackId(1)]);
       expect(spec.actionBar, isNotNull);
       expect(spec.actionBar!.kind, MenuBarKind.song);
@@ -137,18 +133,22 @@ void main() {
     },
   );
 
-  test('without action bar (Queue/NP), Save and Select stay in body', () {
-    final spec = _menu(openLyrics: (_) async => false, useActionBar: false);
-    expect(rowIds(spec.groups), [
-      MenuItemId.favorite,
+  test('a five-row song uses three tiles without Advanced', () {
+    final spec = _menu();
+    expect(spec.tiles, [
+      MenuItemId.playNext,
+      MenuItemId.queueAppend,
       MenuItemId.playlist,
-      MenuItemId.lyrics,
+    ]);
+    expect(rowIds(spec.groups), [
       MenuItemId.select,
       MenuItemId.goTo,
       MenuItemId.copy,
-      MenuItemId.advanced,
+      MenuItemId.edit,
+      MenuItemId.hide,
     ]);
-    expect(spec.actionBar, isNull);
+    expect(spec.advanced, isEmpty);
+    expect(spec.actionBar!.favoriteIds, [TrackId(1)]);
   });
 
   test('a remote song keeps only the actions that work for it', () {
@@ -170,14 +170,13 @@ void main() {
       const MenuOrigin.list(),
       env(),
     );
-    // Advanced holds the one edit row.
     expect(rowIds(spec.groups), [
       MenuItemId.library,
       MenuItemId.lyrics,
+      MenuItemId.select,
       MenuItemId.copy,
-      MenuItemId.advanced,
     ]);
-    expect(rowIds(spec.advanced), [MenuItemId.edit]);
+    expect(spec.advanced, isEmpty);
     expect(spec.queueIds, [TrackId(1)]);
     expect(spec.actionBar, isNotNull);
     expect(spec.favoriteClosesWhenOn, isTrue);
@@ -225,10 +224,35 @@ void main() {
           ),
           favorite: false,
           selected: false,
+          openLyrics: (_) async => false,
+          keep: const [
+            MenuItemSpec(
+              MenuItemId.keepOffline,
+              icon: KIcons.lyrics,
+              title: 'Keep',
+            ),
+          ],
         ),
         const MenuOrigin.list(),
-        env(),
+        MenuEnv(
+          l10n: l10n,
+          canReveal: true,
+          pathOf: env().pathOf,
+          askAi: _Ask(),
+        ),
       );
+      expect(rowIds(spec.groups), [
+        MenuItemId.keepOffline,
+        MenuItemId.lyrics,
+        MenuItemId.select,
+        MenuItemId.goTo,
+        MenuItemId.edit,
+      ]);
+      expect(rowIds(spec.advanced), [
+        MenuItemId.ai,
+        MenuItemId.copy,
+        MenuItemId.hide,
+      ]);
       expect(spec.header.note, '6:18 · NAS');
       expect(spec.header.noteDanger, isFalse);
       expect(rowOf(spec, MenuItemId.hide).active, isTrue);
@@ -320,11 +344,21 @@ void main() {
         const MenuOrigin.list(),
         env(),
       );
-      expect(hasRow(spec, MenuItemId.advanced), isTrue);
-      expect(rowIds(spec.advanced), [MenuItemId.edit, MenuItemId.library]);
-      expect(rowOf(spec, MenuItemId.library).title, 'Remove from library');
-      // Not in root body anymore.
-      expect(rowIds(spec.groups), isNot(contains(MenuItemId.library)));
+      expect(rowIds(spec.groups), [
+        MenuItemId.lyrics,
+        MenuItemId.select,
+        MenuItemId.goTo,
+        MenuItemId.edit,
+      ]);
+      expect(rowIds(spec.advanced), [
+        MenuItemId.copy,
+        MenuItemId.libraryRemove,
+      ]);
+      expect(
+        rowOf(spec, MenuItemId.libraryRemove).title,
+        'Remove from library',
+      );
+      expect(rowIds(spec.groups), isNot(contains(MenuItemId.libraryRemove)));
     },
   );
 
@@ -392,7 +426,10 @@ void main() {
   test('the lyrics source row lives in Group 3 when active', () {
     Future<bool> open(BuildContext _) async => false;
     final spec = _menu(lyricsLabel: 'Lyrics in tag · Synced', openLyrics: open);
-    expect(spec.groups.first.map((i) => i.id), [MenuItemId.lyrics]);
+    expect(spec.groups.first.map((i) => i.id), [
+      MenuItemId.lyrics,
+      MenuItemId.select,
+    ]);
     final row = rowOf(spec, MenuItemId.lyrics);
     expect(row.title, 'Lyrics source');
     expect(row.subtitle, 'Lyrics in tag · Synced');
@@ -401,14 +438,14 @@ void main() {
     expect(row.active, isTrue);
   });
 
-  test('without a lyrics module the soon row stays inside Advanced', () {
+  test('without a lyrics module the lyrics placeholder is omitted', () {
     final spec = _menu();
     expect(rowIds(spec.groups), isNot(contains(MenuItemId.lyrics)));
-    expect(rowOf(spec, MenuItemId.lyrics).soon, isTrue);
-    expect(rowOf(spec, MenuItemId.lyrics).active, isFalse);
+    expect(hasRow(spec, MenuItemId.lyrics), isFalse);
+    expect(spec.advanced, isEmpty);
   });
 
-  test('on a playlist page the removal sits last (Group 5) after Advanced', () {
+  test('on a playlist page removal comes first', () {
     final spec = withSongPageRows(
       _menu(openLyrics: (_) async => false),
       l10n: l10n,
@@ -421,31 +458,30 @@ void main() {
       ],
     );
     expect(rowIds(spec.groups), [
-      MenuItemId.lyrics,
-      MenuItemId.goTo,
-      MenuItemId.copy,
-      MenuItemId.advanced,
       MenuItemId.playlistRemove,
+      MenuItemId.lyrics,
+      MenuItemId.select,
+      MenuItemId.goTo,
+    ]);
+    expect(rowIds(spec.advanced), [
+      MenuItemId.copy,
+      MenuItemId.edit,
+      MenuItemId.hide,
     ]);
   });
 
-  test(
-    'rows that are not built are dimmed with coming-soon inside Advanced',
-    () {
-      final spec = _menu();
-      expect(rowOf(spec, MenuItemId.edit).active, isTrue);
-      expect(rowOf(spec, MenuItemId.edit).action, isA<RunAction>());
-      expect(rowIds(spec.groups), isNot(contains(MenuItemId.edit)));
-      expect(rowOf(spec, MenuItemId.delete).soon, isTrue);
-      expect(rowOf(spec, MenuItemId.delete).active, isFalse);
-      expect(rowIds(spec.groups), isNot(contains(MenuItemId.delete)));
-      expect(hasRow(spec, MenuItemId.ai), isFalse);
-      expect(rowOf(spec, MenuItemId.delete).danger, isTrue);
-      expect(rowOf(spec, MenuItemId.hide).soon, isFalse);
-      expect(rowOf(spec, MenuItemId.hide).active, isTrue);
-      expect(rowOf(spec, MenuItemId.hide).action, isA<RunAction>());
-    },
-  );
+  test('unimplemented actions are absent at both levels', () {
+    final spec = _menu();
+    expect(rowOf(spec, MenuItemId.edit).active, isTrue);
+    expect(rowOf(spec, MenuItemId.edit).action, isA<RunAction>());
+    expect(rowIds(spec.groups), contains(MenuItemId.edit));
+    expect(hasRow(spec, MenuItemId.delete), isFalse);
+    expect(hasRow(spec, MenuItemId.ai), isFalse);
+    expect(spec.advanced, isEmpty);
+    expect(rowOf(spec, MenuItemId.hide).soon, isFalse);
+    expect(rowOf(spec, MenuItemId.hide).active, isTrue);
+    expect(rowOf(spec, MenuItemId.hide).action, isA<RunAction>());
+  });
 
   test('a song whose file is gone dims "Edit song info" with the reason', () {
     final spec = buildSongMenu(
@@ -463,26 +499,21 @@ void main() {
     expect(row.subtitle, 'File not found');
   });
 
-  test('the delete row follows trash capability', () {
-    expect(rowOf(_menu(), MenuItemId.delete).title, 'Delete files from device');
-    expect(
-      rowOf(_menu(trash: true), MenuItemId.delete).title,
-      'Move files to Trash',
-    );
-  });
+  test(
+    'neither trash nor permanent deletion is offered before implementation',
+    () {
+      for (final trash in [true, false]) {
+        expect(hasRow(_menu(trash: trash), MenuItemId.delete), isFalse);
+      }
+    },
+  );
 
-  test('favorite and select flip with state in action bar and body', () {
-    final onBar = _menu(favorite: true, selected: true).actionBar!;
-    expect(onBar.favoriteOn, isTrue);
-    expect(onBar.selected, isTrue);
-    expect(onBar.selectAction, MenuAction.select(TrackId(1), on: false));
-
-    final onBody = _menu(favorite: true, selected: true, useActionBar: false);
-    expect(
-      rowOf(onBody, MenuItemId.favorite).action,
-      MenuAction.favorite([TrackId(1)], on: false),
-    );
-    expect(rowOf(onBody, MenuItemId.favorite).title, 'Remove from favorites');
+  test('favorite and select flip with state in header and body', () {
+    final onBody = _menu(favorite: true, selected: true);
+    expect(onBody.actionBar!.favoriteOn, isTrue);
+    expect(onBody.actionBar!.favoriteIds, [TrackId(1)]);
+    expect(hasRow(onBody, MenuItemId.favorite), isFalse);
+    expect(rowOf(onBody, MenuItemId.select).selected, isTrue);
     expect(
       rowOf(onBody, MenuItemId.select).action,
       MenuAction.select(TrackId(1), on: false),
@@ -565,7 +596,11 @@ void main() {
       final row = rowOf(spec, MenuItemId.reveal);
       expect(row.action, const MenuAction.reveal('/home/u/Music/Blue/1.flac'));
       expect(row.active, isTrue);
-      expect(rowIds(spec.advanced).first, MenuItemId.reveal);
+      expect(rowIds(spec.advanced), [
+        MenuItemId.copy,
+        MenuItemId.reveal,
+        MenuItemId.hide,
+      ]);
     });
 
     test('folder page above the song folder keeps folder in Go to', () {
@@ -575,13 +610,13 @@ void main() {
     });
 
     test(
-      'reveal in Advanced is dimmed where the file manager is unavailable',
+      'reveal in Advanced is omitted where the file manager is unavailable',
       () {
         final spec = _menu(
           origin: const MenuOrigin.folder(1, 'Blue'),
           canReveal: false,
         );
-        expect(rowOf(spec, MenuItemId.reveal).soon, isTrue);
+        expect(hasRow(spec, MenuItemId.reveal), isFalse);
       },
     );
 
