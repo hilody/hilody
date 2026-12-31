@@ -211,40 +211,54 @@ fn cancelling_during_a_fetch_ends_the_run_cancelled() {
     );
 }
 
-#[test]
-fn the_twenty_ninth_concurrent_job_is_busy() {
+fn assert_capacity<F: Future<Output = PluginScriptResult>>(
+    capacity: usize,
+    run: impl Fn(u32) -> F,
+) {
     let _t = serial();
-    // 12 workers, 16 queued, one too many.
-    let total = 29;
-    let (done_tx, done) = channel();
     let mut guards = Vec::new();
     let mut runs = Vec::new();
-    for _ in 0..total {
+    // Admission happens on the first poll. Keep each accepted job blocked
+    // on its fetch until the next job has been refused.
+    let mut cx = Context::from_waker(Waker::noop());
+    for _ in 0..capacity {
         let job = begin_plugin_job();
         guards.push(CancelOnDrop(job));
-        let tx = done_tx.clone();
-        runs.push(thread::spawn(move || {
-            let r = block_on(run_plugin_script(request(job, FETCHES), never));
-            let _ = tx.send(r.status);
-            r.status
-        }));
+        let mut pending = Box::pin(run(job));
+        assert!(pending.as_mut().poll(&mut cx).is_pending());
+        runs.push(pending);
     }
-    // Only the job that found no room ends while every callback is blocked.
-    let first = done
-        .recv_timeout(Duration::from_secs(10))
-        .expect("a result");
-    assert_eq!(first, PluginScriptStatus::Busy);
+    let extra = begin_plugin_job();
+    let _extra_guard = CancelOnDrop(extra);
+    let Poll::Ready(result) = Box::pin(run(extra)).as_mut().poll(&mut cx) else {
+        panic!("accepted more than {capacity} jobs");
+    };
+    assert_eq!(result.status, PluginScriptStatus::Busy);
     drop(guards);
-    let statuses: Vec<_> = runs.into_iter().map(|h| h.join().unwrap()).collect();
-    let busy = statuses
-        .iter()
-        .filter(|s| **s == PluginScriptStatus::Busy)
-        .count();
-    let cancelled = statuses
-        .iter()
-        .filter(|s| **s == PluginScriptStatus::Cancelled)
-        .count();
-    assert_eq!((busy, cancelled), (1, total - 1), "{statuses:?}");
+    for pending in runs {
+        assert_eq!(block_on(pending).status, PluginScriptStatus::Cancelled);
+    }
+}
+
+#[test]
+fn the_twenty_ninth_concurrent_job_is_busy() {
+    // 12 workers and 16 queued jobs.
+    assert_capacity(28, |job| run_plugin_script(request(job, FETCHES), never));
+}
+
+#[test]
+fn the_second_concurrent_streaming_job_is_busy() {
+    assert_capacity(1, |job| {
+        run_plugin_stream_script(
+            request(job, FETCHES),
+            PluginStreamOptions {
+                idle_timeout_ms: 0,
+                events: false,
+            },
+            never,
+            |_| Box::pin(async { no_stream_reply() }),
+        )
+    });
 }
 
 #[test]

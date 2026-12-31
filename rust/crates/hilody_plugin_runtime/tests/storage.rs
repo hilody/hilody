@@ -229,7 +229,15 @@ fn storage_survives_in_the_result_when_the_script_then_fails() {
 #[test]
 fn a_bad_storage_json_is_internal_not_silently_dropped() {
     let _t = common::test();
-    for bad in ["[1]", "{\"a\":1}", "not json", "\"s\"", "null"] {
+    for bad in [
+        "[]",
+        r#"["a"]"#,
+        "[1]",
+        "{\"a\":1}",
+        "not json",
+        "\"s\"",
+        "null",
+    ] {
         let r = run(
             "function execute() { return Response.success(1); }",
             &[],
