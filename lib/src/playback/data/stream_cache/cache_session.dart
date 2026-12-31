@@ -162,8 +162,8 @@ class CacheSession {
 
   /// Before the first byte, takes the partial copy an earlier playback left,
   /// if upstream still sends the same bytes right before its first gap.
-  /// Another file drops it. An error is returned for the open to fail with,
-  /// and keeps the copy.
+  /// Another file, or a track failure for those bytes, drops it. Any other
+  /// error is returned for the open to fail with, and keeps the copy.
   ///
   /// After the link was renewed ([gen]), the bytes before [start] are checked
   /// the same way before anything is added; when they cannot be, the playback
@@ -216,11 +216,17 @@ class CacheSession {
         deadline: deadline,
         takeRequest: takeRequest,
       );
-      if (answer case Err(:final error)) {
-        unawaited(reader.close());
-        return Err(error);
+      switch (answer) {
+        // A file that became shorter refuses the range as a track failure;
+        // being offline, busy or signed out says nothing about the file.
+        case Err(:final error) when error?.kind != RemoteFailureKind.track:
+          unawaited(reader.close());
+          return Err(error);
+        case Err():
+          break;
+        case Ok(:final value):
+          same = value != null;
       }
-      same = (answer as Ok<Uint8List?, RemoteFailure?>).value != null;
     }
     if (_closed) {
       unawaited(reader?.close());
