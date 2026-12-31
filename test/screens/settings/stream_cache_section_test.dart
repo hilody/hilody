@@ -4,14 +4,19 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
+import 'package:hilody/src/library/state/cover_storage_providers.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
 import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
+import 'package:hilody/src/online/state/online_cover_providers.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/state/stream_store_provider.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
 import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/text/state/text_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -56,7 +61,13 @@ Future<SettingsHarness> _open(
     quietStreamCache: false,
     overrides: [
       streamCacheStorageProvider.overrideWithValue(cache),
+      hasDictionaryProvider.overrideWithValue(false),
+      scanStatusProvider.overrideWith((ref) => const Stream.empty()),
+      coverExtractingProvider.overrideWith((ref) => false),
       for (final (provider, id) in [
+        (extractedCoverStorageProvider, 'c'),
+        (onlineCoverStorageProvider, 'o'),
+        (customCoverStorageProvider, 'u'),
         (waveformStorageProvider, 'w'),
         (onlineLyricsStorageProvider, 'l'),
         (translationStorageProvider, 't'),

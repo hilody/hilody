@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 import '../../foundation/result.dart';
@@ -50,6 +52,15 @@ class IosDocumentPicker implements DocumentPicker {
     Uint8List bytes,
   ) async => const Err(DocumentError.unsupported);
 
+  // shortcut: iOS takes the whole file in memory through [exportDocument] and
+  // nothing reads it back; stream and verify it once iPhone export is checked
+  // on a device.
   @override
-  Future<void> discard(SaveTarget target) async {}
+  Future<Result<void, DocumentError>> writeFile(
+    SaveTarget target,
+    File source,
+  ) async => const Err(DocumentError.unsupported);
+
+  @override
+  Future<bool> discard(SaveTarget target) async => true;
 }

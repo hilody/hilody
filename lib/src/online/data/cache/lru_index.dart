@@ -21,6 +21,10 @@ class LruIndex {
   final _trimmed = <String>{};
   final _owned = <String>{};
   var _total = 0;
+  var _overCap = false;
+
+  /// The last [evict] left a side over its cap, because of holds.
+  bool get overCap => _overCap;
 
   /// Bytes of the indexed pairs.
   int get totalBytes => _total;
@@ -94,6 +98,8 @@ class LruIndex {
     _owned.add(group);
   }
 
+  List<LruEntry> get entries => _entries.values.toList();
+
   List<LruEntry> entriesOf(String group) => [
     for (final e in _entries.values)
       if (e.group == group) e,
@@ -115,16 +121,19 @@ class LruIndex {
   /// folders share [liveCap]; sealed folders share [sealedCap] (default
   /// [liveCap]) but only once trimmed: before that their pairs count on no
   /// side, so browsing covers cannot push out the ones the library keeps.
-  List<LruEntry> evict(int liveCap, {int? sealedCap}) => [
-    ..._evictSide(
-      (e) => _owned.contains(e.group) && !_sealed.contains(e.group),
-      liveCap,
-    ),
-    ..._evictSide(
-      (e) => _sealed.contains(e.group) && _trimmed.contains(e.group),
-      sealedCap ?? liveCap,
-    ),
-  ];
+  List<LruEntry> evict(int liveCap, {int? sealedCap}) {
+    _overCap = false;
+    return [
+      ..._evictSide(
+        (e) => _owned.contains(e.group) && !_sealed.contains(e.group),
+        liveCap,
+      ),
+      ..._evictSide(
+        (e) => _sealed.contains(e.group) && _trimmed.contains(e.group),
+        sealedCap ?? liveCap,
+      ),
+    ];
+  }
 
   List<LruEntry> _evictSide(bool Function(LruEntry) inSide, int cap) {
     final side = _entries.values.where(inSide).toList();
@@ -141,6 +150,7 @@ class LruIndex {
       left -= e.bytes;
       victims.add(e);
     }
+    if (left > cap) _overCap = true;
     return victims;
   }
 }

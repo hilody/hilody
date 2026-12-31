@@ -7058,7 +7058,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsDataCacheHint =>
-      'Xoá được, Hilody tạo hoặc tải lại khi cần.';
+      'Xoá được, Hilody tạo hoặc tải lại khi cần. Riêng từ điển, bạn tự tải lại trong cài đặt Lời bài.';
 
   @override
   String get settingsDataReadings => 'Bản phiên âm';
@@ -7136,10 +7136,82 @@ class AppLocalizationsVi extends AppLocalizations {
       'Lần chạy trước của plugin sẽ không còn trong nhật ký.';
 
   @override
+  String get settingsDataDictionaries => 'Từ điển đã tải';
+
+  @override
+  String get settingsDataDictionariesDesc => 'Dùng để phiên âm trên máy';
+
+  @override
+  String get settingsDataDictionariesClear => 'Xoá từ điển đã tải';
+
+  @override
+  String get settingsDataDictionariesTitle => 'Xoá từ điển đã tải?';
+
+  @override
+  String get settingsDataDictionariesMessage =>
+      'Phiên âm cần từ điển sẽ tạm không có, tới khi bạn tải lại trong cài đặt Lời bài.';
+
+  @override
+  String get settingsDataCovers => 'Ảnh bìa trích từ nhạc';
+
+  @override
+  String get settingsDataCoversDesc => 'Tạo hoặc tải lại khi cần';
+
+  @override
+  String get settingsDataCoversScanning =>
+      'Đang quét, chờ quét xong mới xoá được';
+
+  @override
+  String get settingsDataCoversClear => 'Xoá ảnh bìa trích từ nhạc';
+
+  @override
+  String get settingsDataCoversTitle => 'Xoá ảnh bìa trích từ nhạc?';
+
+  @override
+  String get settingsDataCoversMessage =>
+      'Bìa của nhạc trong máy được tạo lại ngay bằng một lượt quét. Bìa của nhạc đám mây tải lại qua mạng khi cần.';
+
+  @override
+  String get settingsDataOnlineCovers => 'Ảnh bìa trực tuyến';
+
+  @override
+  String get settingsDataOnlineCoversDesc => 'Tải lại khi cần';
+
+  @override
+  String get settingsDataOnlineCoversKept =>
+      'Ảnh đang dùng trong app được giữ lại. Mở lại app rồi xoá nốt.';
+
+  @override
+  String get settingsDataOnlineCoversClear => 'Xoá ảnh bìa trực tuyến';
+
+  @override
+  String get settingsDataOnlineCoversTitle => 'Xoá ảnh bìa trực tuyến?';
+
+  @override
+  String get settingsDataOnlineCoversMessage =>
+      'Bìa của bài trực tuyến được tải lại khi bạn mở tới. Bìa của plugin đã gỡ chỉ có lại khi cài lại plugin đó.';
+
+  @override
   String get settingsDataYoursSection => 'Dữ liệu của bạn';
 
   @override
   String get settingsDataYoursHint => 'Do bạn tạo hoặc giữ lại, xoá là mất.';
+
+  @override
+  String get settingsDataCustomCovers => 'Ảnh bìa tự chọn';
+
+  @override
+  String get settingsDataCustomCoversDesc => 'Ảnh của album, nghệ sĩ, playlist';
+
+  @override
+  String get settingsDataCustomCoversClear => 'Xoá ảnh bìa tự chọn';
+
+  @override
+  String get settingsDataCustomCoversTitle => 'Xoá ảnh bìa tự chọn?';
+
+  @override
+  String get settingsDataCustomCoversMessage =>
+      'Ảnh bạn chọn cho album, nghệ sĩ, playlist sẽ mất, bìa tự động hiện lại. Không hoàn tác được.';
 
   @override
   String get settingsDataLibrary => 'Thư viện, playlist, lịch sử nghe';
@@ -7156,6 +7228,107 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get settingsDataEstimateOffline =>
       'Ước tính. Nhạc giữ offline xem ở Thư viện › Offline';
+
+  @override
+  String get settingsBackupSection => 'Sao lưu';
+
+  @override
+  String get settingsBackupExport => 'Xuất ra tệp';
+
+  @override
+  String get settingsBackupExportDesc => 'Playlist và lịch sử nghe vào một tệp';
+
+  @override
+  String get settingsBackupChoose => 'Chọn phần để xuất';
+
+  @override
+  String get settingsBackupPlaylists => 'Playlist và Yêu thích';
+
+  @override
+  String settingsBackupPlaylistsCount(
+    int playlists,
+    int favorites,
+    int saved,
+    int library,
+  ) {
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat savedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String savedString = savedNumberFormat.format(saved);
+    final intl.NumberFormat libraryNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String libraryString = libraryNumberFormat.format(library);
+
+    return '$playlistsString playlist, $favoritesString bài yêu thích, $savedString album và playlist trực tuyến đã lưu, $libraryString bài trực tuyến trong Thư viện';
+  }
+
+  @override
+  String get settingsBackupHistory => 'Lịch sử nghe';
+
+  @override
+  String settingsBackupHistoryCount(int plays) {
+    final intl.NumberFormat playsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playsString = playsNumberFormat.format(plays);
+
+    return '$playsString lượt';
+  }
+
+  @override
+  String get settingsBackupCountFailed => 'Không đếm được';
+
+  @override
+  String get settingsBackupContents =>
+      'Tệp có tên bài hát. Bài đám mây kèm địa chỉ máy chủ và tên đăng nhập. Nhạc trong máy kèm đường dẫn thư mục.';
+
+  @override
+  String get settingsBackupNoAudio => 'Không gồm tệp nhạc và nhạc giữ offline.';
+
+  @override
+  String get settingsBackupStart => 'Xuất…';
+
+  @override
+  String get settingsBackupRunning => 'Đang xuất';
+
+  @override
+  String get settingsBackupWriting => 'Đang ghi tệp';
+
+  @override
+  String get settingsBackupCancel => 'Huỷ';
+
+  @override
+  String get settingsBackupCancelled => 'Đã huỷ, không có tệp nào được lưu';
+
+  @override
+  String get settingsBackupSaved => 'Đã lưu bản sao lưu';
+
+  @override
+  String get settingsBackupDone => 'Xong';
+
+  @override
+  String get settingsBackupError => 'Không xuất được. Thử lại.';
+
+  @override
+  String get settingsBackupWriteError =>
+      'Không ghi được tệp vào chỗ đã chọn. Chọn chỗ khác rồi xuất lại.';
+
+  @override
+  String get settingsBackupSpaceError =>
+      'Máy không đủ chỗ trống để xuất. Giải phóng bớt rồi thử lại.';
+
+  @override
+  String settingsBackupBrokenError(String file) {
+    return 'Tệp ở chỗ đã chọn bị hỏng. Hãy xoá $file rồi xuất lại.';
+  }
+
+  @override
+  String get settingsBackupTooLargeError =>
+      'Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần, ví dụ Lịch sử nghe.';
 
   @override
   String get settingsStreamSection => 'Nhạc nghe trực tuyến';

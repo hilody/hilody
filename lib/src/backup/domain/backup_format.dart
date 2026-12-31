@@ -112,11 +112,43 @@ final class BackupTooLarge extends BackupException {
 
 /// The file could not be written (no space, no permission, …).
 final class BackupWriteFailed extends BackupException {
-  const BackupWriteFailed(this.detail);
+  const BackupWriteFailed(this.detail, {this.noSpace = false});
+
+  /// For the log only: it may hold paths.
   final String detail;
+
+  /// The storage is full.
+  final bool noSpace;
 
   @override
   String toString() => 'BackupWriteFailed: $detail';
+}
+
+/// The caller asked the export to stop.
+final class BackupCancelled extends BackupException {
+  const BackupCancelled();
+}
+
+/// How much there is to export.
+class BackupCounts {
+  const BackupCounts({
+    required this.playlists,
+    required this.favorites,
+    required this.savedItems,
+    required this.libraryTracks,
+    required this.plays,
+  });
+
+  /// Without Favorites and the saved queue.
+  final int playlists;
+  final int favorites;
+
+  /// Saved online albums and playlists.
+  final int savedItems;
+
+  /// Online songs added to the Library.
+  final int libraryTracks;
+  final int plays;
 }
 
 /// What an export wrote.

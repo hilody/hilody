@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/scan/cover_layout.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 
 import 'support/cover_fixtures.dart';
 import 'support/scan_fixtures.dart';
@@ -56,6 +57,21 @@ void main() {
     expect(r.reset, isTrue);
     expect(r.statements, 0);
     expect(log.updatesMatching('cover_scan_version'), 0);
+  });
+
+  test('a song still waiting for its first play keeps that mark', () async {
+    await addManyTracks(db, sourceId, 3);
+    await db.customStatement(
+      'UPDATE tracks SET cover_scan_version = $cloudCoverDeferred',
+    );
+    await db.customStatement(
+      "UPDATE tracks SET cover_key = 'ab/${'0' * 32}' "
+      'WHERE id = (SELECT MIN(id) FROM tracks)',
+    );
+    final r = await ensureCoverLayout(db, cache.path);
+    // Only the row whose cover file went with the cache.
+    expect(r.rowsReset, 1);
+    expect(await nonZero(), 2);
   });
 
   test('a present marker changes nothing', () async {
