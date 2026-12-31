@@ -37,6 +37,15 @@ class _Export extends BackupExportNotifier {
   @override
   BackupExportState build() => first;
 
+  Set<BackupChoice>? started;
+
+  @override
+  Future<void> start(
+    Set<BackupChoice> choices, {
+    required DocumentFilter filter,
+    required Future<bool> Function(String name) confirmReplace,
+  }) async => started = choices;
+
   @override
   void cancel() => cancels++;
 
@@ -77,21 +86,29 @@ FilledButton _button(WidgetTester tester) =>
 void main() {
   final en = lookupAppLocalizations(const Locale('en'));
 
-  testWidgets('the form shows both boxes with their counts', (tester) async {
-    await _open(tester, _Export(const BackupExportIdle()));
+  testWidgets('the form shows every box, all picked', (tester) async {
+    final export = _Export(const BackupExportIdle());
+    await _open(tester, export);
     expect(
       find.text(en.settingsBackupPlaylistsCount(24, 312, 18, 46)),
       findsOneWidget,
     );
     expect(find.text('8,412 plays'), findsOneWidget);
+    expect(find.text(en.settingsBackupEditsDesc), findsOneWidget);
     expect(find.textContaining(en.settingsBackupContents), findsOneWidget);
-    expect(_button(tester).onPressed, isNotNull);
+    await tester.tap(find.byType(FilledButton));
+    expect(export.started, {
+      BackupChoice.playlists,
+      BackupChoice.history,
+      BackupChoice.edits,
+    });
   });
 
   testWidgets('nothing picked locks the button', (tester) async {
     await _open(tester, _Export(const BackupExportIdle()));
     await tester.tap(find.text(en.settingsBackupPlaylists));
     await tester.tap(find.text(en.settingsBackupHistory));
+    await tester.tap(find.text(en.settingsBackupEdits));
     await tester.pump();
     expect(_button(tester).onPressed, isNull);
     expect(find.textContaining(en.settingsBackupContents), findsNothing);

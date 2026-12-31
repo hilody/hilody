@@ -17,20 +17,29 @@ device. `test/backup/coverage_test.dart` fails for an undeclared table, column
 or key.
 
 A part marked `written: false` in `BackupPart` has its columns declared but is
-not written yet. No settings are written yet.
+not written yet. No settings are written yet. A written part goes above
+`tracks` in that enum: `tracks` and `sources` hold what the parts before them
+named.
 
 Never in the file: passwords, tokens and keyring entry names of accounts, the
 device id, plugin settings and storage, chat text, the queue, caches, scan
-state (except `status` and `missing_since` of a song), and what the app can work out again from the fields that are written
-(keys, search forms, covers).
+state (except `status` and `missing_since` of a song), and what the app can
+work out again (keys, search forms, the covers of the music files, the reading
+and romanization of lyrics).
 
 The file is not secret-free. It holds:
 
 - account names, server addresses and folder paths; a path often holds the
   user name of the computer;
 - listening history and playlist names;
+- the user's own changes: tags, lyrics they kept, pictures they chose, folders
+  they excluded;
 - song ids and links as a plugin or server gave them. An id or a path that is
   itself a token cannot be told apart and is written as it is.
+
+A lyrics id of a plugin (`remote_id`) that is a link with a query, a fragment
+or a login is cut to its host, since any of them may be a token. Such a line no
+longer names one result.
 
 ## File layout
 
@@ -44,6 +53,17 @@ saved_items/0001.ndjson
 saved_item_tracks/0001.ndjson
 plays/0001.ndjson
 plays/0002.ndjson
+track_user/0001.ndjson
+track_edits/0001.ndjson
+song_speeds/0001.ndjson
+track_lyrics_choices/0001.ndjson
+lyrics_pins/0001.ndjson
+lyrics_rejects/0001.ndjson
+track_reading_prefs/0001.ndjson
+track_translation_prefs/0001.ndjson
+excluded_folders/0001.ndjson
+covers/ab/0123456789abcdef0123456789abcdef.jpg
+custom_covers/0001.ndjson
 tracks/0001.ndjson
 sources/0001.ndjson
 manifest.json
@@ -52,7 +72,19 @@ manifest.json
 - One JSON object per line. Field names are column names and values are the
   stored ones (booleans are 0 or 1). A NULL column has no field.
 - Numeric keys become the `uid` of the row: `track`, `source`,
-  `origin_source`, `playlist`, `item`.
+  `origin_source`, `playlist`, `item`. `track_edits.track_uid` is `track` too.
+- `track_edits.edits` and `source` are the stored JSON texts: what the user
+  changed, and the tags of the file or source before that. An `albumId` in
+  `edits` that starts with `hilody:` was made up by the app to keep albums of
+  one name apart; it is not a MusicBrainz id.
+- `custom_covers.item_key` is the app's key of the item: a playlist `uid`, or
+  base64url of the album or artist key. A Various Artists album key holds the
+  folder it came from as `<source uid>/<hash>`, where the app holds the number
+  of the source. An app-made album id may be part of an album key.
+- The picture of a `custom_covers` line is the entry `covers/<cover_key>.jpg`,
+  stored as it is (1024 px JPEG). Lines that share a picture share the entry.
+  A line whose picture is gone, empty, unreadable or over the entry limit is
+  left out.
 - `sources.mount_root` is the folder of a local source on the exporting device.
 - `tracks.artists`, `album_artists`, `composers` and `genres` are the names as
   the app holds them, in order. A reader takes a list as it is and never splits
@@ -64,17 +96,18 @@ manifest.json
 - A part is cut into chunks; a part with no rows has no entry.
 - `manifest.json` is last: `format`, `formatVersion`, `appVersion`,
   `createdAt` (epoch ms), `choices` (the boxes picked), `parts`, `counts` per
-  part, `dropped` (lines left out: over the line limit, or holding a number
-  JSON cannot write), `random` (32 bytes, so the
+  part, `dropped` (lines left out: over the line limit, holding a number JSON
+  cannot write, or a cover without a picture to take), `random` (32 bytes, so the
   checksum of a later locked file says nothing about its content).
 
 | Box | Parts |
 |---|---|
 | `playlists` | `playlists`, `playlist_entries` (live, no saved queues); `library_tracks` (online songs in the Library); `saved_items` (live) and their `saved_item_tracks`, removed ones included |
 | `history` | `plays` (live rows, skips included) |
+| `edits` | `track_user` (rating, lyrics offset, excluded songs; a cleared value keeps its time); `track_edits` of songs still in the library table; `song_speeds`, `track_lyrics_choices`, `lyrics_pins`, `lyrics_rejects`, `track_reading_prefs`, `track_translation_prefs`; `excluded_folders` (live); `custom_covers` and their pictures (no covers of saved queues or removed playlists) |
 
 `tracks` and `sources` hold what those parts name, removed sources included
-(`deleted_at`), so history and Favorites survive a removed folder, account or
+(`deleted_at`), so history, Favorites and edits survive a removed folder, account or
 plugin.
 
 For an edited song every field a user can edit is that of the file or source,
@@ -135,6 +168,12 @@ No importer exists yet. These are the fields its matching and merge rules need.
 | Same imported playlist | `origin_source`, `origin_locator` | `playlists` |
 | Saved item identity | `source`, `kind`, `remote_id` | `saved_items` |
 | Removed from a saved item | `deleted_at`, `kept` | `saved_item_tracks` |
+| The later change wins | `rating_updated_at`, `lyrics_offset_updated_at` | `track_user` |
+| The later change wins | `updated_at` | `track_edits`, `song_speeds`, `track_lyrics_choices`, `lyrics_pins`, `track_*_prefs`, `custom_covers`, `excluded_folders` |
+| Put an edit back, or undo it | `edits`, `source`, `source_kind`, `version` | `track_edits` |
+| Same rejected result | `track`, `provider_id`, `remote_id`, `content_hash` | `lyrics_rejects` |
+| Same excluded folder | `source`, `folder_key` | `excluded_folders` |
+| Same chosen cover | `kind`, `item_key` | `custom_covers` |
 
 `uid`s of local sources are random, so local songs never match by `uid` after a
 reinstall.

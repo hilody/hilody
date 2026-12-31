@@ -5364,7 +5364,7 @@
   "settingsDataEstimateOffline": "Ước tính. Nhạc giữ offline xem ở Thư viện › Offline",
   "settingsBackupSection": "Sao lưu",
   "settingsBackupExport": "Xuất ra tệp",
-  "settingsBackupExportDesc": "Playlist và lịch sử nghe vào một tệp",
+  "settingsBackupExportDesc": "Playlist, lịch sử nghe và chỉnh sửa vào một tệp",
   "settingsBackupChoose": "Chọn phần để xuất",
   "settingsBackupPlaylists": "Playlist và Yêu thích",
   "settingsBackupPlaylistsCount": "{playlists} playlist, {favorites} bài yêu thích, {saved} album và playlist trực tuyến đã lưu, {library} bài trực tuyến trong Thư viện",
@@ -5398,6 +5398,8 @@
       }
     }
   },
+  "settingsBackupEdits": "Chỉnh sửa của tôi",
+  "settingsBackupEditsDesc": "Tag, lời, ảnh bìa tự chọn, bài đã loại",
   "settingsBackupCountFailed": "Không đếm được",
   "settingsBackupContents": "Tệp có tên bài hát. Bài đám mây kèm địa chỉ máy chủ và tên đăng nhập. Nhạc trong máy kèm đường dẫn thư mục.",
   "settingsBackupNoAudio": "Không gồm tệp nhạc và nhạc giữ offline.",

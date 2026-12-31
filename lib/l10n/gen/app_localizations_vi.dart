@@ -7164,7 +7164,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsBackupExport => 'Xuất ra tệp';
 
   @override
-  String get settingsBackupExportDesc => 'Playlist và lịch sử nghe vào một tệp';
+  String get settingsBackupExportDesc =>
+      'Playlist, lịch sử nghe và chỉnh sửa vào một tệp';
 
   @override
   String get settingsBackupChoose => 'Chọn phần để xuất';
@@ -7206,6 +7207,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
     return '$playsString lượt';
   }
+
+  @override
+  String get settingsBackupEdits => 'Chỉnh sửa của tôi';
+
+  @override
+  String get settingsBackupEditsDesc =>
+      'Tag, lời, ảnh bìa tự chọn, bài đã loại';
 
   @override
   String get settingsBackupCountFailed => 'Không đếm được';

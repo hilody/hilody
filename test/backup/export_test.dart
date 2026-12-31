@@ -1164,7 +1164,7 @@ void main() {
     const empty = 'dd/dddddddddddddddddddddddddddddddd';
     const large = 'ee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
     _image(covers, empty, const []);
-    _image(covers, large, List.filled(2000, 7));
+    _image(covers, large, List.filled(5000, 7));
     // A real file that only a path, not a key, would reach.
     File('${dir.path}/secret.jpg').writeAsStringSync('MARKER-PATH');
     Future<void> cover(String kind, String itemKey, String key) =>
@@ -1183,7 +1183,7 @@ void main() {
 
     final result = await export(
       choices: {BackupChoice.edits},
-      limits: const BackupLimits(entryBytes: 1000),
+      limits: const BackupLimits(entryBytes: 4000),
     );
 
     expect(result.dropped, 5);

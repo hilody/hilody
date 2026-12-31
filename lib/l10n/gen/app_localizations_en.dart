@@ -7947,7 +7947,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackupExportDesc =>
-      'Playlists and listening history in one file';
+      'Playlists, listening history and your edits in one file';
 
   @override
   String get settingsBackupChoose => 'Pick what to export';
@@ -8019,6 +8019,13 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get settingsBackupEdits => 'My edits';
+
+  @override
+  String get settingsBackupEditsDesc =>
+      'Tags, lyrics, chosen covers, excluded songs';
 
   @override
   String get settingsBackupCountFailed => 'Could not count';

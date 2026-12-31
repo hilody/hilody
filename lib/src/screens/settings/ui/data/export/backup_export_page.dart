@@ -22,7 +22,7 @@ class BackupExportPage extends ConsumerStatefulWidget {
 }
 
 class _BackupExportPageState extends ConsumerState<BackupExportPage> {
-  final _choices = {BackupChoice.playlists, BackupChoice.history};
+  final _choices = {...BackupChoice.values};
 
   void _toggle(BackupChoice choice) => setState(() {
     if (!_choices.remove(choice)) _choices.add(choice);
@@ -136,6 +136,11 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
             BackupChoice.history,
             l.settingsBackupHistory,
             count((c) => l.settingsBackupHistoryCount(c.plays)),
+          ),
+          box(
+            BackupChoice.edits,
+            l.settingsBackupEdits,
+            l.settingsBackupEditsDesc,
           ),
         ],
       ),
