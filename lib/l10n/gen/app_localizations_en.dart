@@ -8020,7 +8020,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackupExportDesc =>
-      'Playlists and listening history in one file';
+      'Playlists, listening history and your edits in one file';
 
   @override
   String get settingsBackupChoose => 'Pick what to export';
@@ -8094,6 +8094,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsBackupEdits => 'My edits';
+
+  @override
+  String get settingsBackupEditsDesc =>
+      'Tags, lyrics, chosen covers, excluded songs';
+
+  @override
   String get settingsBackupCountFailed => 'Could not count';
 
   @override
@@ -8121,6 +8128,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackupSaved => 'Backup saved';
+
+  @override
+  String settingsBackupDropped(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString items could not be read and were left out.',
+      one: '1 item could not be read and was left out.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get settingsBackupDone => 'Done';

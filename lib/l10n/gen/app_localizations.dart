@@ -10611,7 +10611,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackupExportDesc.
   ///
   /// In en, this message translates to:
-  /// **'Playlists and listening history in one file'**
+  /// **'Playlists, listening history and your edits in one file'**
   String get settingsBackupExportDesc;
 
   /// No description provided for @settingsBackupChoose.
@@ -10648,6 +10648,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{plays, plural, =1{1 play} other{{plays} plays}}'**
   String settingsBackupHistoryCount(int plays);
+
+  /// No description provided for @settingsBackupEdits.
+  ///
+  /// In en, this message translates to:
+  /// **'My edits'**
+  String get settingsBackupEdits;
+
+  /// No description provided for @settingsBackupEditsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags, lyrics, chosen covers, excluded songs'**
+  String get settingsBackupEditsDesc;
 
   /// No description provided for @settingsBackupCountFailed.
   ///
@@ -10702,6 +10714,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Backup saved'**
   String get settingsBackupSaved;
+
+  /// No description provided for @settingsBackupDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 item could not be read and was left out.} other{{n} items could not be read and were left out.}}'**
+  String settingsBackupDropped(int n);
 
   /// No description provided for @settingsBackupDone.
   ///

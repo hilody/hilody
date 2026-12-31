@@ -1,13 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/backup/data/backup_exporter.dart';
+import 'package:hilody/src/backup/data/backup_reader.dart';
 import 'package:hilody/src/backup/domain/backup_columns.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
+import 'package:hilody/src/backup/domain/shareable_link.dart';
 import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables/library_cover_tables.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
@@ -20,8 +24,17 @@ const _keyringMarker = 'MARKER-KEYRING';
 const _deviceMarker = 'MARKER-DEVICE';
 const _extraMarker = 'MARKER-EXTRA';
 
+const _coverA = 'aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const _coverB = 'bb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+const _imageA = [0xff, 0xd8, 0xff, 1, 2, 3];
+const _imageB = [0xff, 0xd8, 0xff, 9];
+
+/// A Various Artists album of the folder of a source.
+String _vaAlbum(Object source) =>
+    encodeKey('\u001Fva\u001F$source/0a1b2c3d\u0000hits');
+
 /// The lines [_fill] must give. Written by hand, never read from the writer.
-const Map<String, List<Row>> _expected = {
+final Map<String, List<Row>> _expected = {
   'sources': [
     {
       'uid': 'src-local',
@@ -45,6 +58,8 @@ const Map<String, List<Row>> _expected = {
       'deleted_at': 5000,
     },
     {'uid': 'src-added', 'kind': 'plugin', 'name': 'Added only'},
+    // Named by the key of a chosen cover alone.
+    {'uid': 'src-cover', 'kind': 'local', 'name': 'Other'},
   ],
   'tracks': [
     {
@@ -157,6 +172,117 @@ const Map<String, List<Row>> _expected = {
       'added_at': 8000,
       'status': 'remote',
     },
+    {
+      'uid': 'trk-8',
+      'source': 'src-local',
+      'locator': 'eight.flac',
+      'rel_path': 'eight.flac',
+      'title': 'Eight',
+      'title_sort': '',
+      'language_detected': 0,
+      'added_at': 1,
+      'status': 'present',
+      'edited': true,
+    },
+  ],
+  'track_edits': [
+    // A row of a newer app version goes into the file as it is.
+    {
+      'track': 'trk-8',
+      'edits': '{"v":2,"title":"Mine"}',
+      'source': '{"v":2,"title":"Theirs"}',
+      'source_kind': 'file',
+      'version': 2,
+      'updated_at': 7100,
+    },
+  ],
+  'song_speeds': [
+    {'track': 'trk-1', 'speed_pct': 125, 'updated_at': 7200},
+  ],
+  'track_lyrics_choices': [
+    {'track': 'trk-1', 'mode': 'off', 'updated_at': 7300},
+  ],
+  'lyrics_pins': [
+    {
+      'track': 'trk-1',
+      'provider_id': 'prov',
+      'provider_name': 'Prov',
+      'remote_id': 'r-1',
+      'synced_text': '[00:01.00]a',
+      'plain_text': 'a',
+      'instrumental': 1,
+      'romanized_text': 'made',
+      'romanized_language': 'ja',
+      'ruby_json': '[]',
+      'remote_duration_ms': 199000,
+      'pinned_at': 7400,
+      'updated_at': 7500,
+    },
+  ],
+  'lyrics_rejects': [
+    {
+      'track': 'trk-1',
+      'provider_id': 'prov',
+      'remote_id': 'r-2',
+      'content_hash': 'h',
+      'rejected_at': 7600,
+    },
+  ],
+  'track_reading_prefs': [
+    {
+      'track': 'trk-1',
+      'enabled': 1,
+      'style': 'pinyin',
+      'source': 'auto',
+      'updated_at': 7700,
+      'ai_plugin': 'plugin-ai',
+    },
+  ],
+  'track_translation_prefs': [
+    {'track': 'trk-1', 'target_lang': 'vi', 'updated_at': 7800},
+  ],
+  'custom_covers': [
+    {
+      'kind': 'playlist',
+      'item_key': 'pl-1',
+      'cover_key': _coverA,
+      'updated_at': 8300,
+    },
+    {
+      'kind': 'album',
+      'item_key': _vaAlbum('src-cover'),
+      'cover_key': _coverB,
+      'updated_at': 8400,
+    },
+    // The same picture as the playlist.
+    {
+      'kind': 'artist',
+      'item_key': encodeKey('ann'),
+      'cover_key': _coverA,
+      'updated_at': 8500,
+    },
+  ],
+  'excluded_folders': [
+    {
+      'uid': 'ex-1',
+      'source': 'src-local',
+      'folder_key': 'ringtones',
+      'display_path': 'Ringtones',
+      'added_at': 8100,
+      'updated_at': 8200,
+    },
+  ],
+  'track_user': [
+    {
+      'track': 'trk-1',
+      'rating': 80,
+      'rating_updated_at': 6100,
+      'lyrics_offset_ms': -250,
+      'lyrics_offset_updated_at': 6200,
+    },
+    // A rating taken back.
+    {'track': 'trk-2', 'rating_updated_at': 6300, 'lyrics_offset_ms': 0},
+    {'track': 'trk-8', 'lyrics_offset_ms': 0, 'excluded_at': 9500},
   ],
   'library_tracks': [
     {'track': 'trk-2', 'added_at': 7000},
@@ -250,6 +376,16 @@ const Map<String, List<Row>> _expected = {
     {'uid': 'play-2', 'track': 'trk-4', 'played_at': 2000, 'skipped': 1},
     {'uid': 'play-3', 'track': 'trk-3', 'played_at': 3000, 'skipped': 0},
   ],
+};
+
+/// The parts `playlists` and `history` bring, apart from the songs.
+const _otherBoxes = {
+  'playlists',
+  'playlist_entries',
+  'library_tracks',
+  'saved_items',
+  'saved_item_tracks',
+  'plays',
 };
 
 /// Fills [db] with what [_expected] holds, plus rows that must stay out: a
@@ -488,7 +624,84 @@ Future<void> _fill(AppDatabase db) async {
   await play('play-2', t4, 2000, {'skipped': 1});
   await play('play-3', t3, 3000);
   await play('play-gone', t5, 4000, {'deleted_at': 4001});
+
+  // Named by the edits alone.
+  await track('trk-8', local, 'eight.flac', 'Eight', {'excluded_at': 9500});
+  Future<void> mine(int id, String set) =>
+      db.customStatement('UPDATE tracks SET $set WHERE id = ?', [id]);
+  await mine(
+    t1,
+    'rating = 80, rating_updated_at = 6100, lyrics_offset_ms = -250, '
+    'lyrics_offset_updated_at = 6200',
+  );
+  await mine(t2, 'rating_updated_at = 6300');
+
+  for (final line in [
+    for (final table in const [
+      'song_speeds',
+      'track_lyrics_choices',
+      'lyrics_pins',
+      'lyrics_rejects',
+      'track_reading_prefs',
+      'track_translation_prefs',
+    ])
+      (table, _expected[table]!.single),
+  ]) {
+    final (table, values) = line;
+    await insertRow(db, table, {
+      for (final MapEntry(:key, :value) in values.entries)
+        if (key != 'track') key: value,
+      'track_id': t1,
+      if (table == 'lyrics_pins') 'uid': 'pin-1',
+      if (table == 'track_reading_prefs') 'ai_plugin_installed_at': 999,
+    });
+  }
+
+  for (final (uid, key, deletedAt) in [
+    ('ex-1', 'ringtones', null),
+    ('ex-gone', 'alarms', 1),
+  ]) {
+    await insertRow(db, 'excluded_folders', {
+      'uid': uid,
+      'source_id': local,
+      'folder_key': key,
+      'display_path': 'Ringtones',
+      'added_at': 8100,
+      'updated_at': 8200,
+      'deleted_at': deletedAt,
+    });
+  }
+
+  final other = await source('src-cover', 'local', 'Other');
+  Future<void> cover(String kind, String itemKey, String key, int at) =>
+      insertRow(db, 'custom_covers', {
+        'kind': kind,
+        'item_key': itemKey,
+        'cover_key': key,
+        'updated_at': at,
+      });
+  await cover('playlist', 'pl-1', _coverA, 8300);
+  await cover('playlist', 'pl-queue', _coverB, 1);
+  await cover('album', _vaAlbum(other), _coverB, 8400);
+  await cover('artist', encodeKey('ann'), _coverA, 8500);
+
+  // The second row is of a song that is gone: it stays out.
+  for (final uid in ['trk-8', 'trk-gone']) {
+    await insertRow(db, 'track_edits', {
+      'track_uid': uid,
+      'edits': '{"v":2,"title":"Mine"}',
+      'source': '{"v":2,"title":"Theirs"}',
+      'source_kind': 'file',
+      'version': 2,
+      'updated_at': 7100,
+    });
+  }
 }
+
+void _image(Directory covers, String key, List<int> bytes) =>
+    File('${covers.path}/covers/full/$key.jpg')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(bytes);
 
 class _Statements extends QueryInterceptor {
   final selects = <String>[];
@@ -513,6 +726,7 @@ void main() {
   late AppDatabase db;
   late Directory dir;
   late File target;
+  late Directory covers;
   final statements = _Statements();
 
   setUp(() async {
@@ -524,6 +738,9 @@ void main() {
     );
     dir = await Directory.systemTemp.createTemp('backup_test');
     target = File('${dir.path}/backup.zip');
+    covers = Directory('${dir.path}/custom_covers');
+    _image(covers, _coverA, _imageA);
+    _image(covers, _coverB, _imageB);
   });
   tearDown(() async {
     await db.close();
@@ -534,6 +751,7 @@ void main() {
     Set<BackupChoice> choices = const {
       BackupChoice.playlists,
       BackupChoice.history,
+      BackupChoice.edits,
     },
     BackupLimits limits = const BackupLimits(),
     int batchRows = 2,
@@ -542,6 +760,7 @@ void main() {
     target,
     choices: choices,
     appVersion: '9.9.9',
+    customCovers: covers,
     now: DateTime.fromMillisecondsSinceEpoch(12345),
     limits: limits,
     batchRows: batchRows,
@@ -560,7 +779,7 @@ void main() {
       'formatVersion': 1,
       'appVersion': '9.9.9',
       'createdAt': 12345,
-      'choices': ['playlists', 'history'],
+      'choices': ['playlists', 'history', 'edits'],
       'parts': manifest['parts'],
       'counts': {
         for (final MapEntry(:key, :value) in _expected.entries)
@@ -572,6 +791,30 @@ void main() {
     expect(manifest['parts'], unorderedEquals(_expected.keys));
     expect(base64Decode(manifest['random']! as String), hasLength(32));
     expect(result.counts, manifest['counts']);
+
+    // A reader gets no name twice; the unpacked map above would hide one.
+    final decoder = ZipDecoder()..decodeBytes(target.readAsBytesSync());
+    final names = [for (final h in decoder.directory.fileHeaders) h.filename];
+    expect(names.toSet(), hasLength(names.length));
+
+    // Each picture once, byte for byte, not compressed again.
+    final images = [
+      for (final entry in ZipDecoder().decodeBytes(target.readAsBytesSync()))
+        if (entry.name.startsWith('covers/')) entry,
+    ];
+    expect(images.map((e) => e.name), [
+      'covers/$_coverA.jpg',
+      'covers/$_coverB.jpg',
+    ]);
+    expect(images.map((e) => e.content), [_imageA, _imageB]);
+    expect(images.map((e) => e.compression), [
+      CompressionType.none,
+      CompressionType.none,
+    ]);
+    expect(
+      _expected['custom_covers']!.map((l) => l['kind']).toSet(),
+      CustomCoverKinds.values,
+    );
 
     final copy = openTestDb();
     addTearDown(copy.close);
@@ -633,7 +876,8 @@ void main() {
       expect(sql, isNot(contains('*')));
     }
     for (final MapEntry(:key, :value) in unzip(target).entries) {
-      final text = utf8.decode(value);
+      // The pictures are not text.
+      final text = utf8.decode(value, allowMalformed: true);
       for (final marker in [
         _configMarker,
         _keyringMarker,
@@ -657,6 +901,28 @@ void main() {
     );
   });
 
+  test('my edits alone bring their songs and sources', () async {
+    await _fill(db);
+    await export(choices: {BackupChoice.edits});
+
+    final lines = readLines(target);
+    expect(
+      lines.keys,
+      unorderedEquals([
+        for (final part in _expected.keys)
+          if (!_otherBoxes.contains(part)) part,
+      ]),
+    );
+    expect(
+      lines['tracks']!.map((l) => l['uid']),
+      unorderedEquals(['trk-1', 'trk-2', 'trk-8']),
+    );
+    expect(
+      lines['sources']!.map((l) => l['uid']),
+      unorderedEquals(['src-local', 'src-plugin', 'src-cover']),
+    );
+  });
+
   test('songs of removed sources keep their song and source lines', () async {
     await _fill(db);
     await db.customStatement('UPDATE sources SET deleted_at = 9000');
@@ -667,8 +933,9 @@ void main() {
 
     final lines = readLines(target);
     expect(lines['plays'], hasLength(3));
-    expect(lines['tracks'], hasLength(6));
+    expect(lines['tracks'], hasLength(7));
     expect(lines['sources']!.map((l) => l['deleted_at']), [
+      9000,
       9000,
       9000,
       9000,
@@ -843,6 +1110,251 @@ void main() {
         'edited': true,
       },
     });
+  });
+
+  test('a link that may carry a token keeps its host only', () async {
+    for (final (value, shared) in [
+      ('https://a.example/l?id=secret', 'a.example'),
+      ('https://me:secret@b.example/x', 'b.example'),
+      ('//c.example/x#secret', 'c.example'),
+      ('https://d.example/x/5', 'https://d.example/x/5'),
+      ('https://e.example/@name', 'https://e.example/@name'),
+      ('song?5#2', 'song?5#2'),
+    ]) {
+      expect(shareableLink(value), shared, reason: value);
+    }
+
+    final source = await addSource(db);
+    final track = await addTrack(db, source, locator: 'a');
+    await db.customStatement(
+      'INSERT INTO lyrics_pins (track_id, uid, provider_id, provider_name, '
+      'remote_id, plain_text, pinned_at, updated_at) '
+      "VALUES (?, 'u', 'p', 'P', 'https://a.example/l?k=secret', 'a', 1, 1)",
+      [track],
+    );
+    await db.customStatement(
+      'INSERT INTO lyrics_rejects (track_id, provider_id, remote_id, '
+      "rejected_at) VALUES (?, 'p', 'https://b.example/l?k=secret', 1)",
+      [track],
+    );
+    await export(choices: {BackupChoice.edits});
+
+    final lines = readLines(target);
+    expect(lines['lyrics_pins']!.single['remote_id'], 'a.example');
+    expect(lines['lyrics_rejects']!.single['remote_id'], 'b.example');
+  });
+
+  test('lyrics over the line limit are left out and counted', () async {
+    final source = await addSource(db);
+    final track = await addTrack(db, source, locator: 'a');
+    await db.customStatement(
+      'INSERT INTO lyrics_pins (track_id, uid, provider_id, provider_name, '
+      'remote_id, plain_text, pinned_at, updated_at) '
+      "VALUES (?, 'u', 'p', 'P', 'r', ?, 1, 1)",
+      [track, 'x' * 500],
+    );
+    final result = await export(
+      choices: {BackupChoice.edits},
+      limits: const BackupLimits(lineBytes: 400),
+    );
+
+    expect(result.dropped, 1);
+    expect(readLines(target).containsKey('lyrics_pins'), isFalse);
+  });
+
+  test('a transliteration over the line limit goes, the lyric stays', () async {
+    final source = await addSource(db);
+    final track = await addTrack(db, source, locator: 'a');
+    await db.customStatement(
+      'INSERT INTO lyrics_pins (track_id, uid, provider_id, provider_name, '
+      'remote_id, plain_text, romanized_text, romanized_language, ruby_json, '
+      "pinned_at, updated_at) VALUES (?, 'u', 'p', 'P', 'r', 'words', ?, "
+      "'ja', '[]', 1, 1)",
+      [track, 'x' * 500],
+    );
+    final result = await export(
+      choices: {BackupChoice.edits},
+      limits: const BackupLimits(lineBytes: 400),
+    );
+
+    expect(result.dropped, 0);
+    final pin = readLines(target)['lyrics_pins']!.single;
+    expect(pin['plain_text'], 'words');
+    expect(pin.keys.where(backupSheddableFields.contains), isEmpty);
+  });
+
+  test(
+    'a play started from a Various Artists album names its source by uid',
+    () async {
+      final source = await addSource(db, uid: 'src-a');
+      // Named by the play alone.
+      final other = await addSource(db, uid: 'src-va');
+      final track = await addTrack(db, source, locator: 'a');
+      for (final (at, kind, ref) in [
+        (1, 'album', _vaAlbum(other)),
+        (2, 'album', _vaAlbum(999)),
+        (3, 'artist', encodeKey('ann')),
+        (4, 'folder', 'src-a:x/y'),
+      ]) {
+        await db.customStatement(
+          'INSERT INTO play_log (uid, track_id, played_at, device_id, '
+          'context_kind, context_ref, updated_at) '
+          "VALUES (?, ?, ?, 'd', ?, ?, ?)",
+          ['p$at', track, at, kind, ref, at],
+        );
+      }
+      final result = await export(choices: {BackupChoice.history});
+
+      expect(result.dropped, 0);
+      final lines = readLines(target);
+      expect(
+        {for (final l in lines['plays']!) l['uid']: l['context_ref']},
+        {
+          'p1': _vaAlbum('src-va'),
+          'p2': null,
+          'p3': encodeKey('ann'),
+          'p4': 'src-a:x/y',
+        },
+      );
+      expect(
+        lines['sources']!.map((l) => l['uid']),
+        unorderedEquals(['src-a', 'src-va']),
+      );
+    },
+  );
+
+  test('a cover kind nobody declared stops the export', () async {
+    await db.customStatement('PRAGMA ignore_check_constraints = 1');
+    await db.customStatement(
+      'INSERT INTO custom_covers (kind, item_key, cover_key, updated_at) '
+      "VALUES ('song', 'trk-1', '$_coverA', 1)",
+    );
+
+    await expectLater(export(choices: {BackupChoice.edits}), throwsStateError);
+    expect(target.existsSync(), isFalse);
+  });
+
+  test('rated songs are read a range of the table at a time', () async {
+    final source = await addSource(db);
+    for (var i = 0; i < 6; i++) {
+      await addTrack(db, source, uid: 't$i', locator: '$i');
+    }
+    await db.customStatement(
+      "UPDATE tracks SET rating = 1 WHERE uid IN ('t0', 't5')",
+    );
+
+    final batches = await BackupReader(
+      db,
+      batchRows: 2,
+    ).read(BackupPart.trackUser).toList();
+
+    expect(
+      [
+        for (final batch in batches) [for (final l in batch) l['track']],
+      ],
+      [
+        ['t0'],
+        <Object?>[],
+        ['t5'],
+      ],
+    );
+  });
+
+  test('a batch of kept lyrics is bounded by size', () async {
+    final source = await addSource(db);
+    for (final (i, length) in [60, 60, 500, 10, 10].indexed) {
+      final track = await addTrack(db, source, locator: '$i');
+      await db.customStatement(
+        'INSERT INTO lyrics_pins (track_id, uid, provider_id, provider_name, '
+        "remote_id, plain_text, pinned_at, updated_at) "
+        "VALUES (?, ?, 'p', 'P', 'r', ?, 1, 1)",
+        [track, 'u$i', 'x' * length],
+      );
+    }
+
+    final batches = await BackupReader(
+      db,
+      batchRows: 10,
+      batchChars: 130,
+    ).read(BackupPart.lyricsPins).toList();
+
+    // Each row once; one longer than the bound goes alone.
+    expect([for (final batch in batches) batch.length], [2, 1, 2]);
+  });
+
+  test('a cover without a picture to take is left out and counted', () async {
+    const gone = 'cc/cccccccccccccccccccccccccccccccc';
+    const empty = 'dd/dddddddddddddddddddddddddddddddd';
+    const large = 'ee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+    _image(covers, empty, const []);
+    _image(covers, large, List.filled(5000, 7));
+    // A real file that only a path, not a key, would reach.
+    File('${dir.path}/secret.jpg').writeAsStringSync('MARKER-PATH');
+    Future<void> cover(String kind, String itemKey, String key) =>
+        db.customStatement(
+          'INSERT INTO custom_covers (kind, item_key, cover_key, updated_at) '
+          'VALUES (?, ?, ?, 1)',
+          [kind, itemKey, key],
+        );
+    await cover('artist', encodeKey('a'), _coverA);
+    await cover('artist', encodeKey('b'), gone);
+    await cover('artist', encodeKey('c'), empty);
+    await cover('artist', encodeKey('d'), large);
+    await cover('artist', encodeKey('e'), '../../../secret');
+    // No source has this number.
+    await cover('album', _vaAlbum(999), _coverB);
+
+    final result = await export(
+      choices: {BackupChoice.edits},
+      limits: const BackupLimits(entryBytes: 4000),
+    );
+
+    expect(result.dropped, 5);
+    expect(result.counts['custom_covers'], 1);
+    expect(readLines(target)['custom_covers']!.single['cover_key'], _coverA);
+    expect(unzip(target).keys.where((name) => name.startsWith('covers/')), [
+      'covers/$_coverA.jpg',
+    ]);
+  });
+
+  test('an edited plugin song keeps what the plugin said', () async {
+    final source = await addSource(db, uid: 'src-p');
+    await addTrack(db, source, uid: 'p', locator: 'p', title: 'Mine');
+    await upsertTrackEdit(
+      db,
+      trackUid: 'p',
+      edits: TrackEdits({TrackEditField.title: 'Mine'}),
+      source: TrackSource(
+        title: 'Theirs',
+        genres: ['Jazz'],
+        composers: ['D'],
+        year: 1999,
+      ),
+      sourceKind: 'plugin',
+      now: 1,
+    );
+    final stored =
+        (await db
+                .customSelect('SELECT edits, source FROM track_edits')
+                .getSingle())
+            .data;
+    await export(choices: {BackupChoice.edits});
+
+    final lines = readLines(target);
+    final edit = lines['track_edits']!.single;
+    expect(edit['edits'], stored['edits']);
+    expect(edit['source'], stored['source']);
+    expect(
+      (decodeTrackSource(
+        edit['source']! as String,
+      ) as TrackSourceDecoded).source.year,
+      1999,
+    );
+    final song = lines['tracks']!.single;
+    expect(
+      [song['title'], song['genre'], song['composer'], song['year']],
+      ['Theirs', 'Jazz', 'D', 1999],
+    );
   });
 
   test('a large part is cut into chunks with every row once', () async {

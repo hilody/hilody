@@ -22,7 +22,7 @@ class BackupExportPage extends ConsumerStatefulWidget {
 }
 
 class _BackupExportPageState extends ConsumerState<BackupExportPage> {
-  final _choices = {BackupChoice.playlists, BackupChoice.history};
+  final _choices = {...BackupChoice.values};
   late final BackupExportNotifier _export;
 
   @override
@@ -80,11 +80,14 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
         BackupExportRunning(:final cancellable) => [
           _Progress(cancellable: cancellable),
         ],
-        BackupExportSaved(:final name, :final bytes) => [
+        BackupExportSaved(:final name, :final bytes, :final dropped) => [
           KEmpty(
             icon: KIcons.select,
             title: l.settingsBackupSaved,
-            message: '$name · ${formatBytes(bytes, l.localeName)}',
+            message: [
+              '$name · ${formatBytes(bytes, l.localeName)}',
+              if (dropped > 0) l.settingsBackupDropped(dropped),
+            ].join('\n'),
             announce: true,
             action: FilledButton(
               onPressed: () {
@@ -130,26 +133,43 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
           onTap: () => _toggle(choice),
         );
     final theme = Theme.of(context);
+    final start = FilledButton(
+      onPressed: _choices.isEmpty ? null : () => _start(l),
+      child: Text(l.settingsBackupStart),
+    );
     return [
       SetupSection(
         title: Text(l.settingsBackupChoose),
         children: [
-          box(
-            BackupChoice.playlists,
-            l.settingsBackupPlaylists,
-            count(
-              (c) => l.settingsBackupPlaylistsCount(
-                c.playlists,
-                c.favorites,
-                c.savedItems,
-                c.libraryTracks,
-              ),
+          // Picked rows next to each other read as one block.
+          SetupChoices(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                box(
+                  BackupChoice.playlists,
+                  l.settingsBackupPlaylists,
+                  count(
+                    (c) => l.settingsBackupPlaylistsCount(
+                      c.playlists,
+                      c.favorites,
+                      c.savedItems,
+                      c.libraryTracks,
+                    ),
+                  ),
+                ),
+                box(
+                  BackupChoice.history,
+                  l.settingsBackupHistory,
+                  count((c) => l.settingsBackupHistoryCount(c.plays)),
+                ),
+                box(
+                  BackupChoice.edits,
+                  l.settingsBackupEdits,
+                  l.settingsBackupEditsDesc,
+                ),
+              ],
             ),
-          ),
-          box(
-            BackupChoice.history,
-            l.settingsBackupHistory,
-            count((c) => l.settingsBackupHistoryCount(c.plays)),
           ),
         ],
       ),
@@ -165,13 +185,11 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
           ),
         ),
       ),
-      Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: FilledButton(
-          onPressed: _choices.isEmpty ? null : () => _start(l),
-          child: Text(l.settingsBackupStart),
-        ),
-      ),
+      // The full width of a phone; at the end of the column in a window.
+      if (FormFactor.of(context) == FormFactor.mobile)
+        start
+      else
+        Align(alignment: AlignmentDirectional.centerEnd, child: start),
     ];
   }
 }
@@ -184,45 +202,16 @@ class _Progress extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
-    return SetupCard(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(KSpace.x4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: KSpace.x3,
-            children: [
-              Row(
-                spacing: KSpace.x4,
-                children: [
-                  KSpinner(label: l.settingsBackupRunning),
-                  Expanded(
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(l.settingsBackupRunning, style: text.titleSmall),
-                          Text(l.settingsBackupWriting, style: text.bodyMedium),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const KProgressBar(),
-              if (cancellable)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton(
-                    onPressed: ref.read(backupExportProvider.notifier).cancel,
-                    child: Text(l.settingsBackupCancel),
-                  ),
-                ),
-            ],
+    return ProgressNoticeCard(
+      leading: const KSpinner(),
+      title: Text(l.settingsBackupRunning),
+      subtitle: Text(l.settingsBackupWriting),
+      actions: [
+        if (cancellable)
+          TextButton(
+            onPressed: ref.read(backupExportProvider.notifier).cancel,
+            child: Text(l.settingsBackupCancel),
           ),
-        ),
       ],
     );
   }

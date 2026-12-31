@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:drift/drift.dart' show Variable;
 
 import '../../database/app_database.dart';
+import '../../database/tables/library_cover_tables.dart' show CustomCoverKinds;
 import '../../database/tables/library_track_edits_tables.dart'
     show TrackEditSourceKind;
 import '../../foundation/path/posix_path.dart';
@@ -13,8 +15,23 @@ import '../../library/domain/tags/track_edits.dart';
 import '../../media/domain/library_keys.dart';
 import '../domain/backup_columns.dart';
 import '../domain/backup_format.dart';
+import '../domain/shareable_link.dart';
 
 typedef BackupLine = Map<String, Object?>;
+
+/// The long texts of the parts whose batch is bounded by size too.
+const _longColumns = <BackupPart, List<String>>{
+  BackupPart.lyricsPins: [
+    'synced_text',
+    'plain_text',
+    'romanized_text',
+    'ruby_json',
+  ],
+  BackupPart.trackEdits: ['edits', 'source'],
+};
+
+/// Rows measured for one such batch: measuring reads the texts.
+const _measuredRows = 500;
 
 /// Ids one `IN (...)` statement takes.
 const _idChunk = 500;
@@ -37,6 +54,38 @@ const _queries = <BackupPart, ({String table, String? where})>{
   BackupPart.savedItems: (table: 'saved_items', where: 't.deleted_at IS NULL'),
   BackupPart.savedItemTracks: (table: 'saved_item_tracks', where: null),
   BackupPart.plays: (table: 'play_log', where: 't.deleted_at IS NULL'),
+  BackupPart.trackUser: (
+    table: 'tracks',
+    // A cleared rating or offset keeps its time: the later change wins.
+    where:
+        '(t.rating IS NOT NULL OR t.rating_updated_at IS NOT NULL '
+        'OR t.lyrics_offset_ms <> 0 OR t.lyrics_offset_updated_at IS NOT NULL '
+        'OR t.excluded_at IS NOT NULL)',
+  ),
+  // Its rows of songs no longer in the table are left out by the join on the
+  // song: the user cannot see those songs.
+  BackupPart.trackEdits: (table: 'track_edits', where: null),
+  BackupPart.songSpeeds: (table: 'song_speeds', where: null),
+  BackupPart.trackLyricsChoices: (table: 'track_lyrics_choices', where: null),
+  BackupPart.lyricsPins: (table: 'lyrics_pins', where: null),
+  BackupPart.lyricsRejects: (table: 'lyrics_rejects', where: null),
+  BackupPart.trackReadingPrefs: (table: 'track_reading_prefs', where: null),
+  BackupPart.trackTranslationPrefs: (
+    table: 'track_translation_prefs',
+    where: null,
+  ),
+  BackupPart.excludedFolders: (
+    table: 'excluded_folders',
+    where: 't.deleted_at IS NULL',
+  ),
+  // A saved queue is not exported, so neither is its cover.
+  BackupPart.customCovers: (
+    table: 'custom_covers',
+    where:
+        "(t.kind <> 'playlist' OR EXISTS (SELECT 1 FROM playlists AS p "
+        'WHERE p.uid = t.item_key AND p.deleted_at IS NULL '
+        "AND p.kind IS NOT 'queue'))",
+  ),
   BackupPart.tracks: (table: 'tracks', where: null),
   BackupPart.sources: (table: 'sources', where: null),
 };
@@ -65,16 +114,25 @@ const _parents = <BackupPart, ({String column, BackupPart part})>{
 /// Parts must be read in [BackupPart] order: `tracks` and `sources` take what
 /// the earlier parts named.
 class BackupReader {
-  BackupReader(this._db, {required this.batchRows});
+  BackupReader(this._db, {required this.batchRows, this.batchChars = 4 << 20});
 
   final AppDatabase _db;
   final int batchRows;
 
+  /// The long text one batch may hold; a single row may be longer.
+  final int batchChars;
+
   /// Referenced table to the ids named so far.
   final _named = <String, Set<int>>{};
 
+  /// Source number to its uid, null when there is no such source.
+  final _sourceUids = <int, Object?>{};
+
   /// Row ids written per parent part.
   final _written = <BackupPart, Set<int>>{};
+
+  /// Lines left out here, for the count of the manifest.
+  int dropped = 0;
 
   Stream<List<BackupLine>> read(BackupPart part) async* {
     final query = _queries[part]!;
@@ -95,6 +153,21 @@ class BackupReader {
     }
     final where = query.where == null ? '' : ' AND ${query.where}';
     var after = 0;
+    // Rated songs: few match and no index finds them, so a LIMIT on the matches
+    // would walk the whole table in one statement. Long texts: the end of a
+    // batch is measured first.
+    if (part == BackupPart.trackUser || _longColumns.containsKey(part)) {
+      while (true) {
+        final end = await _rangeEnd(part, query.table, after);
+        if (end == null) return;
+        final rows = await _query(
+          '$select WHERE t.rowid > ? AND t.rowid <= ?$where ORDER BY t.rowid',
+          [after, end],
+        );
+        after = end;
+        yield await _lines(part, rows);
+      }
+    }
     while (true) {
       final rows = await _query(
         '$select WHERE t.rowid > ?$where ORDER BY t.rowid LIMIT ?',
@@ -105,6 +178,27 @@ class BackupReader {
       yield await _lines(part, rows);
       if (rows.length < batchRows) return;
     }
+  }
+
+  /// The last key of the next batch of [table], null past the end: at most
+  /// [batchRows] rows, and for long texts at most [batchChars] of them.
+  Future<int?> _rangeEnd(BackupPart part, String table, int after) async {
+    final columns = _longColumns[part];
+    final size =
+        columns?.map((c) => 'coalesce(length("$c"), 0)').join(' + ') ?? '0';
+    final rows = await _query(
+      'SELECT rowid AS id, $size AS size FROM "$table" '
+      'WHERE rowid > ? ORDER BY rowid LIMIT ?',
+      [after, columns == null ? batchRows : min(batchRows, _measuredRows)],
+    );
+    int? end;
+    var total = 0;
+    for (final row in rows) {
+      total += row['size']! as int;
+      if (end != null && total > batchChars) break;
+      end = row['id']! as int;
+    }
+    return end;
   }
 
   Future<List<BackupLine>> _query(String sql, List<int> arguments) async {
@@ -152,11 +246,16 @@ class BackupReader {
           ..add('$alias."$column" AS "_$column"');
       }
     }
-    if (part == BackupPart.libraryTracks) {
+    if (part == BackupPart.libraryTracks || part == BackupPart.trackUser) {
       // The part is a list of songs: each row names itself.
       fields
         ..add('t.uid AS "track"')
         ..add('t.id AS "_track_id"');
+    }
+    if (part == BackupPart.trackEdits) {
+      // Keyed by the uid of the song, not its number.
+      fields.add('s.id AS "_track_id"');
+      joins.write(' CROSS JOIN tracks AS s ON s.uid = t.track_uid');
     }
     return 'SELECT ${fields.join(', ')} FROM "$base" AS t$joins';
   }
@@ -197,6 +296,38 @@ class BackupReader {
       if (part == BackupPart.savedItems) {
         line['snapshot_json'] = _snapshot(line['snapshot_json']! as String);
       }
+      // The one value of these parts a plugin chooses.
+      if (part == BackupPart.lyricsPins || part == BackupPart.lyricsRejects) {
+        line['remote_id'] = shareableLink(line['remote_id']! as String);
+      }
+      if (part == BackupPart.plays) {
+        if (line['context_ref'] case final String ref) {
+          final portable = await _portableKey(ref);
+          if (portable == null) {
+            // Only where it was started from is lost, never the play.
+            line.remove('context_ref');
+          } else {
+            line['context_ref'] = portable;
+          }
+        }
+      }
+      if (part == BackupPart.customCovers) {
+        final kind = line['kind']! as String;
+        final key = line['item_key']! as String;
+        final itemKey = switch (kind) {
+          CustomCoverKinds.playlist => key,
+          CustomCoverKinds.album ||
+          CustomCoverKinds.artist => await _portableKey(key),
+          // Its key may hold a number of this device, and the songs and
+          // sources it names must go into the file.
+          _ => throw StateError('declare how a "$kind" cover key is written'),
+        };
+        if (itemKey == null) {
+          dropped++;
+          continue;
+        }
+        line['item_key'] = itemKey;
+      }
       if (part == BackupPart.tracks) {
         _extraTags(line);
         final edit = edits[line['uid']];
@@ -210,6 +341,26 @@ class BackupReader {
       lines.add(line);
     }
     return lines;
+  }
+
+  /// The key of a Various Artists album holds the number of a source of this
+  /// device: the file holds its uid there, and the source goes with it. Null
+  /// when there is no such source; any other text comes back as it is.
+  Future<String?> _portableKey(String key) async {
+    final raw = decodeKey(key);
+    final scope = raw == null ? null : _vaScope.firstMatch(raw);
+    if (scope == null) return key;
+    final id = int.parse(scope[1]!);
+    if (!_sourceUids.containsKey(id)) {
+      final rows = await _query('SELECT uid FROM sources WHERE id = ?', [id]);
+      _sourceUids[id] = rows.isEmpty ? null : rows.single['uid'];
+    }
+    final uid = _sourceUids[id];
+    if (uid == null) return null;
+    (_named['sources'] ??= {}).add(id);
+    return encodeKey(
+      raw!.replaceRange(scope.start, scope.end, '$vaAlbumArtistPrefix$uid/'),
+    );
   }
 
   /// Track id to field to the names of that list. [ids] are one chunk.
@@ -234,6 +385,9 @@ class BackupReader {
     return out;
   }
 }
+
+/// The source number inside a Various Artists key, see `vaAlbumScope`.
+final _vaScope = RegExp('^$vaAlbumArtistPrefix(\\d+)/');
 
 Map<String, Object?>? _object(String raw) {
   try {

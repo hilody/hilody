@@ -7236,7 +7236,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsBackupExport => 'Xuất ra tệp';
 
   @override
-  String get settingsBackupExportDesc => 'Playlist và lịch sử nghe vào một tệp';
+  String get settingsBackupExportDesc =>
+      'Playlist, lịch sử nghe và chỉnh sửa vào một tệp';
 
   @override
   String get settingsBackupChoose => 'Chọn phần để xuất';
@@ -7280,6 +7281,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get settingsBackupEdits => 'Chỉnh sửa của tôi';
+
+  @override
+  String get settingsBackupEditsDesc =>
+      'Tag, lời, ảnh bìa tự chọn, bài đã loại';
+
+  @override
   String get settingsBackupCountFailed => 'Không đếm được';
 
   @override
@@ -7306,6 +7314,16 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsBackupSaved => 'Đã lưu bản sao lưu';
+
+  @override
+  String settingsBackupDropped(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return 'Bỏ qua $nString mục không đọc được.';
+  }
 
   @override
   String get settingsBackupDone => 'Xong';

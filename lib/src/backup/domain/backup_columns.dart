@@ -42,6 +42,7 @@ const backupFieldRenames = <String, String>{
   'track_composers.composer_name': 'composers',
   'track_genres.genre_name': 'genres',
   'source_mounts.root': 'mount_root',
+  'track_edits.track_uid': 'track',
 };
 
 /// The keys of `track_details.extra_tags` that go into the file: `online` as a
@@ -58,6 +59,14 @@ const backupExtraTagKeys = [
   'rgAlbumPeak',
   'online',
 ];
+
+/// Fields a line loses when it would pass the line limit with them: a kept
+/// lyric matters more than its transliteration.
+const backupSheddableFields = {
+  'romanized_text',
+  'romanized_language',
+  'ruby_json',
+};
 
 /// Reason to keys of the blob that never go into the file.
 const backupOmittedExtraTagKeys = {
@@ -407,6 +416,10 @@ const backupTables = <String, BackupTable>{
         'synced_text',
         'plain_text',
         'instrumental',
+        // Sent by the lyrics plugin: the device cannot make them all again.
+        'romanized_text',
+        'romanized_language',
+        'ruby_json',
         'remote_duration_ms',
         'pinned_at',
         'updated_at',
@@ -414,11 +427,6 @@ const backupTables = <String, BackupTable>{
     },
     omitted: {
       'computed from the track uid': ['uid'],
-      'made again from the lyrics': [
-        'romanized_text',
-        'romanized_language',
-        'ruby_json',
-      ],
     },
   ),
   'lyrics_rejects': BackupTable(
