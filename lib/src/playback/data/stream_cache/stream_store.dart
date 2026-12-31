@@ -90,6 +90,15 @@ class StreamStore {
   /// Groups being deleted: nothing new goes in meanwhile.
   final _sealed = <String>{};
 
+  /// The owner mark of each claimed group, to write it back with the folder.
+  final _owners = <String, String>{};
+
+  /// Runs claims and deletions of whole groups one at a time.
+  final _groupChain = SerialChain();
+
+  /// Keeps a claim from seeing a folder whose mark is still being written.
+  final _marks = SerialChain();
+
   bool get enabled => _scanned && _lock != null && !_closed;
 
   /// One event after the stored songs or their bytes changed.
@@ -254,13 +263,23 @@ class StreamStore {
     await _at('create');
     if (copy._dead || copy._slot.blocked || !await _own()) return;
     try {
-      await Directory(p.join(root.path, copy._slot.group)).create();
+      await _makeGroup(copy._slot.group);
       await _data(copy).create(exclusive: true);
       copy._live = true;
     } on FileSystemException catch (e) {
       _log.warning('stream cache create failed: ${e.osError?.errorCode}');
     }
   }
+
+  /// Creates the folder of [group] and, if it was claimed, its owner mark.
+  Future<void> _makeGroup(String group) => _marks.run(() async {
+    final dir = Directory(p.join(root.path, group));
+    await dir.create();
+    final owner = _owners[group];
+    if (owner == null) return;
+    final mark = File(p.join(dir.path, '.group'));
+    if (!await mark.exists()) await mark.writeAsString(owner, flush: true);
+  });
 
   bool _accepts(StreamCopy copy) =>
       enabled && !_full && !copy._dead && !copy._failed;
@@ -436,6 +455,7 @@ class StreamStore {
       }
     }
 
+    await _groupChain.whenIdle();
     await songs();
     await _sweeper.whenIdle();
     await songs();
@@ -445,6 +465,7 @@ class StreamStore {
   Future<void> close() async {
     await ready;
     await _recovering;
+    await _groupChain.whenIdle();
     await _sweeper.whenIdle();
     for (final slot in _slots.values.toList()) {
       await slot.chain.run(() async {

@@ -219,6 +219,44 @@ void main() {
     expect(kept(store, ['b']), isEmpty);
   });
 
+  test('the owner mark comes back with its folder', () async {
+    final store = await open();
+    Future<bool> claim() => store.claimGroup(StreamRoute.cloud, 'source', 'me');
+
+    expect(await claim(), isTrue);
+    await store.clear();
+    await put(store, 'a');
+    expect(await claim(), isTrue);
+    expect(kept(store, ['a']), {'a'});
+
+    await dir.delete(recursive: true);
+    // Finds the folder gone and takes it again.
+    expect(await claim(), isFalse);
+    await put(store, 'b');
+    expect(await claim(), isTrue);
+    expect(kept(store, ['b']), {'b'});
+  });
+
+  test('claims of one group run one after the other', () async {
+    final pauses = Pauses();
+    final store = await open(pauses: pauses);
+    Future<bool> claim(String owner) =>
+        store.claimGroup(StreamRoute.cloud, 'source', owner);
+    await claim('old');
+    await put(store, 'a');
+
+    pauses.hits.clear();
+    final gate = pauses.hold('drop.json');
+    final first = claim('new');
+    await gate.reached;
+    final second = claim('new');
+    await pumpEventQueue();
+    expect(pauses.hits.where((s) => s == 'claim'), hasLength(1));
+    gate.release();
+    expect(await first, isTrue);
+    expect(await second, isTrue);
+  });
+
   test('a sweep takes only gone sources of its own route', () async {
     final store = await open();
     await put(store, 'a');

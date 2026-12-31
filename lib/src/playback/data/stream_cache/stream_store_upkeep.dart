@@ -65,26 +65,33 @@ extension StreamStoreUpkeep on StreamStore {
   /// Compares the owner of a source's songs with the one they were stored
   /// for, and deletes them first when it differs. False when the group must
   /// not be used. Only a hash of [owner] reaches the disk.
-  Future<bool> claimGroup(StreamRoute route, String uid, String owner) async {
-    if (!enabled || !await _own()) return false;
-    final group = _groupName(route, uid);
-    final dir = Directory(p.join(root.path, group));
-    final mark = File(p.join(dir.path, '.group'));
-    final wanted = _hash(owner);
-    try {
-      if (await dir.exists()) {
-        final stored = await mark.exists() ? await mark.readAsString() : null;
-        if (stored == wanted) return true;
-        if (!await _deleteGroup(group)) return false;
-      }
-      await dir.create();
-      await mark.writeAsString(wanted, flush: true);
-      return true;
-    } on FileSystemException catch (e) {
-      _log.warning('stream cache group unusable: ${e.osError?.errorCode}');
-      return false;
-    }
-  }
+  Future<bool> claimGroup(StreamRoute route, String uid, String owner) =>
+      _groupChain.run(() async {
+        await _at('claim');
+        if (!enabled || !await _own()) return false;
+        final group = _groupName(route, uid);
+        final dir = Directory(p.join(root.path, group));
+        final mark = File(p.join(dir.path, '.group'));
+        final wanted = _hash(owner);
+        try {
+          final (exists, stored) = await _marks.run(
+            () async => (
+              await dir.exists(),
+              await mark.exists() ? await mark.readAsString() : null,
+            ),
+          );
+          if (stored != wanted) {
+            _owners.remove(group);
+            if (exists && !await _deleteGroup(group)) return false;
+          }
+          _owners[group] = wanted;
+          await _makeGroup(group);
+          return true;
+        } on FileSystemException catch (e) {
+          _log.warning('stream cache group unusable: ${e.osError?.errorCode}');
+          return false;
+        }
+      });
 
   Future<void> deleteGroup(StreamRoute route, String uid) async {
     if (enabled && await _own()) await _deleteGroup(_groupName(route, uid));
