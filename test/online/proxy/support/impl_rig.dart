@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/online/data/playback/remote_playback_impl.dart';
+import 'package:hilody/src/online/data/proxy/plugin_stream_cache.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/online/data/run/streaming_run_client.dart';
 import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
@@ -62,6 +63,7 @@ class ImplRig {
     ProxyLimits limits = implLimits,
     OpenClock? clock,
     PluginRows Function(ProxyWorld w)? rows,
+    PluginStreamCache? cache,
   }) async {
     final w = await ProxyWorld.start(body: body, limits: limits, clock: clock);
     final servers = <HttpServer>[];
@@ -77,6 +79,7 @@ class ImplRig {
       },
       limits: limits,
       clock: w.clock,
+      cache: cache,
       bind: (address, p) async {
         if (binds.failBind) throw const SocketException('bind refused');
         final server = await HttpServer.bind(address, p);

@@ -19,6 +19,7 @@ import '../proxy/lock_gate.dart';
 import '../../../playback/data/stream_proxy/loopback_listener.dart';
 import '../../../playback/data/stream_proxy/network_wake.dart';
 import '../proxy/playthroughs.dart';
+import '../proxy/plugin_stream_cache.dart';
 import '../proxy/prepare_flow.dart';
 import '../proxy/proxy_handler.dart';
 import '../../../playback/data/stream_proxy/proxy_routes.dart';
@@ -43,6 +44,7 @@ class OnlineRemotePlayback implements RemotePlayback {
     required Future<Set<String>> Function() lockedIds,
     this.limits = const ProxyLimits(),
     this.clock = const SystemOpenClock(),
+    this.cache,
     NetworkCost? networkCost,
     BindServer? bind,
   }) {
@@ -65,6 +67,7 @@ class OnlineRemotePlayback implements RemotePlayback {
       limits: limits,
       failureLog: failureLog,
       wake: wake,
+      cache: cache,
       onCut: failureLog.noteCut,
     );
     final handler = ProxyHandler(
@@ -85,6 +88,9 @@ class OnlineRemotePlayback implements RemotePlayback {
 
   final ProxyLimits limits;
   final OpenClock clock;
+
+  /// The stream cache; null when the caller has none.
+  final PluginStreamCache? cache;
   final token = ProxyToken();
   final routes = ProxyRoutes();
   late final LockGate gate;

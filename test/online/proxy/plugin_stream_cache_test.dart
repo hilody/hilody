@@ -1,0 +1,295 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/row_uids.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/online/data/proxy/plugin_stream_cache.dart';
+import 'package:hilody/src/playback/data/stream_cache/stream_entry_file.dart';
+import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+
+import '../../support/async_settle.dart';
+import 'hls/support/hls_rig.dart';
+import 'support/impl_rig.dart';
+import 'support/proxy_world.dart';
+import 'support/sniff_bytes.dart';
+
+const _limits = ProxyLimits(
+  chunkBytes: 100 << 10,
+  readBytes: 32 << 10,
+  markerScan: 1024,
+  maxTagBytes: 2048,
+  minChunkProgress: 1,
+  reconnectDelay: Duration(milliseconds: 5),
+  reconnectDelayCap: Duration(milliseconds: 10),
+  gateReuse: Duration.zero,
+);
+
+/// Small enough that a playback cut short is completed afterwards.
+const _short = 300 << 10;
+
+/// Too long to be completed after a playback that heard only its start.
+const _long = 1400 << 10;
+
+/// Ends a ranged GET: enough stored to be checked again.
+const _heard = 150 << 10;
+
+void main() {
+  late Directory dir;
+  late StreamStore store;
+  late Map<String, Object?> config;
+  late int configReads;
+
+  StreamStore open({int capBytes = 1 << 30}) =>
+      StreamStore(dir, capBytes: capBytes, freeSpace: (_) async => null);
+
+  PluginStreamCache cacheOf(StreamStore store) =>
+      PluginStreamCache(store, (_) async {
+        configReads++;
+        return config;
+      });
+
+  setUp(() async {
+    dir = Directory.systemTemp.createTempSync('hilody-plugin-stream-');
+    config = {'quality': 'high', 'region': 'vn'};
+    configReads = 0;
+    store = open();
+    await store.ready;
+  });
+
+  tearDown(() async {
+    await store.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  Future<ImplRig> start({int size = _short}) async {
+    final rig = await ImplRig.start(
+      body: mp3Stream(size),
+      limits: _limits,
+      cache: cacheOf(store),
+    );
+    addTearDown(rig.close);
+    return rig;
+  }
+
+  String uidOf(ImplRig rig) =>
+      sourceUidForRemote(SourceKind.plugin, null, rig.w.installId);
+
+  StreamKey keyOf(ImplRig rig, [String item = 'song-1']) =>
+      StreamKey(StreamRoute.plugin, uidOf(rig), item);
+
+  int storedOf(ImplRig rig, [String item = 'song-1']) =>
+      store.lookup(keyOf(rig, item))?.ranges.length ?? 0;
+
+  List<String> files() => [
+    for (final e in dir.listSync(recursive: true))
+      if (e is File && (e.path.endsWith('.data') || e.path.endsWith('.json')))
+        e.path,
+  ];
+
+  /// Opens [item], reads [range] of it and lets go, then waits until the store
+  /// holds at least [stored] bytes of it.
+  Future<Uint8List> play(
+    ImplRig rig, {
+    String item = 'song-1',
+    String? range,
+    int stored = _short,
+  }) async {
+    final url = await rig.url(locator: item);
+    final done = Completer<void>();
+    expect(await rig.open(url, done.future), isNotNull);
+    final (_, bytes) = await rig.get(url, range: range);
+    await until(() => storedOf(rig, item) >= stored);
+    done.complete();
+    await until(() => rig.port.playthroughs.count == 0);
+    await store.settle();
+    return bytes;
+  }
+
+  test(
+    'a song heard whole plays again with no script and no request',
+    () async {
+      final rig = await start();
+      expect(await play(rig), rig.w.fixture.body);
+      expect(rig.w.runner.calls, hasLength(1));
+      final asked = rig.w.fixture.requests.length;
+      expect(asked, greaterThan(1));
+
+      expect(await play(rig), rig.w.fixture.body);
+      expect(rig.w.runner.calls, hasLength(1));
+      expect(rig.w.fixture.requests, hasLength(asked));
+
+      final json = File(files().singleWhere((f) => f.endsWith('.json')));
+      final entry = StreamEntryFile.decode(json.readAsBytesSync())!;
+      expect(entry.info.trackUid, trackUid(uidOf(rig), 'song-1'));
+      expect(entry.info.configSignature, hasLength(64));
+      expect(json.readAsStringSync(), isNot(contains('high')));
+    },
+  );
+
+  test('a stored song of a locked or removed plugin does not play', () async {
+    final rig = await start();
+    await play(rig);
+    final url = await rig.url();
+
+    rig.lock();
+    expect(await rig.open(url), isNull);
+    expect((await rig.port.failureOf(url))?.kind, RemoteFailureKind.proLocked);
+
+    rig.w.locked = {};
+    final done = Completer<void>();
+    expect(await rig.open(url, done.future), isNotNull);
+    done.complete();
+    expect(files(), hasLength(2), reason: 'a lock keeps what is stored');
+
+    await rig.w.remove();
+    await until(() => rig.port.watcher.view(rig.w.installId) == null);
+    expect(await rig.open(url), isNull);
+    expect(
+      (await rig.port.failureOf(url))?.kind,
+      RemoteFailureKind.sourceRemoved,
+    );
+  });
+
+  test('another saved config fetches the song anew', () async {
+    final rig = await start();
+    await play(rig);
+    final asked = rig.w.fixture.requests.length;
+
+    // The same values in another order are the same config.
+    config = {'region': 'vn', 'quality': 'high'};
+    await play(rig);
+    expect(rig.w.fixture.requests, hasLength(asked));
+
+    config = {'region': 'vn', 'quality': 'low'};
+    await play(rig);
+    expect(rig.w.fixture.requests.length, greaterThan(asked));
+    expect(rig.w.runner.calls, hasLength(2));
+    // The plugin may hold the link of the old quality.
+    expect(rig.w.runner.calls.last.input, containsPair('fresh', true));
+  });
+
+  test('a half stored song is checked, then only the rest is asked', () async {
+    final rig = await start(size: _long);
+    await play(rig, range: 'bytes=0-${_heard - 1}', stored: _heard);
+    final asked = rig.w.fixture.requests.length;
+
+    expect(await play(rig, stored: _long), rig.w.fixture.body);
+    final later = [
+      for (final r in rig.w.fixture.requests.skip(asked)) r.range!,
+    ];
+    expect(later.first, 'bytes=${_heard - (64 << 10)}-${_heard - 1}');
+    expect(later[1], startsWith('bytes=$_heard-'));
+  });
+
+  test('another file of the same size is not joined to a half copy', () async {
+    final rig = await start(size: _long);
+    await play(rig, range: 'bytes=0-${_heard - 1}', stored: _heard);
+    final body = rig.w.fixture.body;
+    // Payload bytes only, so it still passes as MP3.
+    for (var i = 417 + 100; i < body.length; i += 417) {
+      body[i] = 7;
+    }
+
+    expect(await play(rig, stored: _long), body);
+  });
+
+  test('a link that expires mid song still stores the right bytes', () async {
+    final rig = await start(size: _long);
+    rig.w.scriptStream(url: '$streamUrl?sig=1');
+    // The old link serves the open and one chunk, then it is dead.
+    rig.w.fixture.forbidUnless(
+      (r) => rig.w.fixture.requests.length <= 2 ? 'sig=2' : r.query,
+      {'sig=2'},
+    );
+    final url = await rig.url();
+    expect(await rig.open(url), isNotNull);
+    rig.w.scriptStream(url: '$streamUrl?sig=2');
+
+    final (_, bytes) = await rig.get(url);
+
+    expect(bytes, rig.w.fixture.body);
+    expect(rig.w.runner.calls, hasLength(2));
+    await until(() => storedOf(rig) == _long);
+  });
+
+  for (final later in [false, true]) {
+    final when = later ? 'on a later chunk' : 'on the first answer';
+    test('no-store $when leaves no file of the song', () async {
+      final rig = await start();
+      rig.w.fixture.extraHeaders = (index) => [
+        ('cache-control', 'max-age=60'),
+        if (!later || index > 0) ('cache-control', 'no-store'),
+      ];
+      final url = await rig.url();
+      expect(await rig.open(url), isNotNull);
+      final (_, bytes) = await rig.get(url);
+      expect(bytes, rig.w.fixture.body);
+      rig.port.playthroughs.lookup(rig.w.key(url))!.end();
+      await store.settle();
+      expect(files(), isEmpty);
+    });
+  }
+
+  test('another cache-control value does not stop storing', () async {
+    final rig = await start();
+    rig.w.fixture.extraHeaders = (_) => [('cache-control', 'max-age=60')];
+    await play(rig);
+    expect(files(), hasLength(2));
+  });
+
+  test(
+    'the end of a nearly whole song is fetched with the same link',
+    () async {
+      final rig = await start();
+      await play(rig, range: 'bytes=0-${_heard - 1}', stored: _heard);
+      await until(() => storedOf(rig) == _short);
+      expect(rig.w.runner.calls, hasLength(1));
+    },
+  );
+
+  test('a refused end of a song asks for no new link', () async {
+    final rig = await start();
+    final url = await rig.url();
+    final done = Completer<void>();
+    expect(await rig.open(url, done.future), isNotNull);
+    await rig.get(url, range: 'bytes=0-${_heard - 1}');
+    await until(() => storedOf(rig) >= _heard);
+    final asked = rig.w.fixture.requests.length;
+    rig.w.fixture.failStatus(403);
+
+    done.complete();
+    await until(() => rig.w.fixture.requests.length > asked);
+    await until(() => rig.port.playthroughs.count == 0);
+    await store.settle();
+
+    expect(rig.w.runner.calls, hasLength(1));
+    expect(storedOf(rig), lessThan(_short));
+  });
+
+  test('a cache that is off reads no config and stores nothing', () async {
+    await store.close();
+    store = open(capBytes: 0);
+    await store.ready;
+    final rig = await start();
+    final url = await rig.url();
+    expect(await rig.open(url), isNotNull);
+    await rig.get(url);
+    await store.settle();
+    expect(configReads, 0);
+    expect(files(), isEmpty);
+  });
+
+  test('an HLS stream is not stored', () async {
+    final rig = await HlsRig.start(cache: cacheOf(store));
+    addTearDown(rig.close);
+    final url = await rig.opened();
+    expect((await rig.get(url)).status, 200);
+    await store.settle();
+    expect(files(), isEmpty);
+    expect(rig.w.playthroughs.lookup(rig.w.key(url))!.cacheSession, isNull);
+  });
+}

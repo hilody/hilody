@@ -165,6 +165,13 @@ class CacheSession {
     unawaited(drop ? store.dropCopy(copy) : store.closeCopy(copy));
   }
 
+  /// The source forbids keeping the song: nothing more of this playback is
+  /// stored, and what was stored before is dropped.
+  void forbid() {
+    _giveUp(drop: false);
+    unawaited(store.drop(key));
+  }
+
   /// Before the first byte, takes the partial copy an earlier playback left,
   /// if upstream still sends the same bytes right before its first gap.
   /// Another file drops it. A track failure for those bytes leaves it unused,
@@ -235,9 +242,10 @@ class CacheSession {
           same = value != null;
       }
     }
-    if (_closed) {
+    // A refusal to store may have arrived with the answer just checked.
+    if (_closed || _off) {
       unawaited(reader?.close());
-      return const Err(null);
+      return _closed ? const Err(null) : const Ok(null);
     }
     _looked = true;
     // The check went over the current link.
