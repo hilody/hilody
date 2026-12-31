@@ -61,6 +61,21 @@ void main() {
     ]);
   });
 
+  test('writes close together do not each read the list again', () async {
+    final seen = <List<UnreadableFile>>[];
+    final sub = watchUnreadableFiles(db).listen(seen.add);
+    addTearDown(sub.cancel);
+    await pumpEventQueue();
+
+    for (var i = 0; i < 5; i++) {
+      await add('$i.mp3');
+      db.markTablesUpdated({db.tracks});
+      await pumpEventQueue();
+    }
+
+    expect(seen, [isEmpty]);
+  });
+
   test('leaves out excluded songs', () async {
     await add('excluded.mp3', excludedAt: 5);
 
