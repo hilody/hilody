@@ -92,8 +92,8 @@ manifest.json
   folder it came from as `<source uid>/<hash>`, where the app holds the number
   of the source. An app-made album id may be part of an album key.
 - `plays.context_ref` is what `context_kind` started from: a key as in
-  `item_key` (album, artist, genre, language), with the source `uid` in the same
-  place; a playlist `uid`; `<source uid>:<folder or id>`; or a Home shelf id. A
+  `item_key` (album, artist, genre, language; `_unknown` for songs without a
+  language), with the source `uid` in the same place; a playlist `uid`; `<source uid>:<folder or id>`; or a Home shelf id. A
   play of a Various Artists album whose source is gone has no `context_ref`.
 - The picture of a `custom_covers` line is the entry `covers/<cover_key>.jpg`,
   stored as it is (1024 px JPEG). Lines that share a picture share the entry.

@@ -203,7 +203,7 @@ class _Progress extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     return ProgressNoticeCard(
-      leading: KSpinner(label: l.settingsBackupRunning),
+      leading: const KSpinner(),
       title: Text(l.settingsBackupRunning),
       subtitle: Text(l.settingsBackupWriting),
       actions: [
