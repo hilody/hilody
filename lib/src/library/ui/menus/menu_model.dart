@@ -156,6 +156,8 @@ class MenuItemSpec {
     this.cover,
     this.hint,
     this.shortcut,
+    this.liveTileLabel,
+    this.tileActive,
     this.liveTitle,
     this.liveSubtitle,
   });
@@ -201,6 +203,11 @@ class MenuItemSpec {
   /// build time).
   final ValueListenable<String>? liveTitle;
   final ValueListenable<String>? liveSubtitle;
+
+  /// Short status and emphasis when the row becomes a tile. An empty
+  /// status keeps the default label. The full live title remains the tooltip.
+  final ValueListenable<String>? liveTileLabel;
+  final ValueListenable<bool>? tileActive;
 
   /// Whether the row does anything when chosen.
   bool get active => enabled && !soon;

@@ -152,6 +152,8 @@ KMenuAction _tile(
     },
     tooltip: item.title,
     liveTooltip: item.liveTitle,
+    liveLabel: item.liveTileLabel,
+    active: item.tileActive,
     disabledReason: item.active
         ? null
         : item.subtitle ?? l10n.libraryRowCannotPlay,

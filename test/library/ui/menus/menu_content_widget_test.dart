@@ -41,6 +41,11 @@ void main() {
       addTearDown(c.dispose);
       final runner = MenuActionRunner(c, t.element(find.byType(Scaffold)));
       final title = ValueNotifier('Sleep in 5');
+      final short = ValueNotifier('5');
+      final running = ValueNotifier(true);
+      addTearDown(title.dispose);
+      addTearDown(short.dispose);
+      addTearDown(running.dispose);
       final spec = MenuSpec(
         header: const MenuHeader(image: MenuImage.tile, title: 'Song'),
         groups: [
@@ -50,6 +55,8 @@ void main() {
               icon: KIcons.play,
               title: 'Sleep timer',
               liveTitle: title,
+              liveTileLabel: short,
+              tileActive: running,
               action: MenuAction.run((_) async {}),
             ),
             const MenuItemSpec(
@@ -80,6 +87,8 @@ void main() {
       expect(page.actions.first.disabledReason, l10n.libraryRowCannotPlay);
       expect(page.actions.last.disabledReason, 'Missing');
       expect(page.actions[1].name, 'Sleep in 5');
+      expect(page.actions[1].liveLabel, same(short));
+      expect(page.actions[1].active, same(running));
       title.value = 'Sleep in 4';
       expect(page.actions[1].name, 'Sleep in 4');
       expect(page.headerAction, isNotNull);
