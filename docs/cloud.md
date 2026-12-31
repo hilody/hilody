@@ -526,6 +526,7 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   | Column | Effect |
   |---|---|
   | `size_bytes`: both set, unlike | the copy is dropped (every source) |
+  | `size_bytes`: empty before, set now | kept when it is the length of the stored file, else dropped once (every source) |
   | `revision`: both set, unlike | dropped, unless the source `refreshesSongs` |
   | `revision`: set before, empty now | kept with its old stamp |
   | `revision`: empty before, set now | dropped once, unless `refreshesSongs` |

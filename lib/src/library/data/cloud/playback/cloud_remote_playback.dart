@@ -849,9 +849,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   /// stamp, to compare once there is one again.
   bool _outdated(StreamEntryInfo stored, CloudTrackRecord now, String uid) {
     final size = now.sizeBytes;
-    if (size != null && stored.sizeBytes != null && size != stored.sizeBytes) {
-      return true;
-    }
+    // A copy made before the database knew the size is held against its own.
+    if (size != null && size != (stored.sizeBytes ?? stored.total)) return true;
     if (sessions.traitsOf(uid)?.refreshesSongs ?? false) return false;
     return now.revision != null && now.revision != stored.revision;
   }

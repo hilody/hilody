@@ -433,6 +433,29 @@ void main() {
         expect(await downloads(nas, account, track), isFalse);
         await setRow(track, sizeBytes: size + 1);
         expect(await downloads(nas, account, track), isTrue);
+        // Held against what the database said, not the length of the file.
+        expect(await downloads(nas, account, track), isFalse);
+      });
+
+      test('$kind: a first size equal to the file keeps the copy', () async {
+        final (nas, account, track) = kind == SourceKind.webdav
+            ? await davSong()
+            : await subSong();
+        expect(await downloads(nas, account, track), isTrue);
+        await setRow(track, sizeBytes: size);
+        expect(await downloads(nas, account, track), isFalse);
+        await setRow(track, sizeBytes: size + 1);
+        expect(await downloads(nas, account, track), isTrue);
+      });
+
+      test('$kind: a first size unlike the file downloads once more', () async {
+        final (nas, account, track) = kind == SourceKind.webdav
+            ? await davSong()
+            : await subSong();
+        expect(await downloads(nas, account, track), isTrue);
+        await setRow(track, sizeBytes: size + 1);
+        expect(await downloads(nas, account, track), isTrue);
+        expect(await downloads(nas, account, track), isFalse);
       });
     }
 
