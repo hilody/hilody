@@ -163,7 +163,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   /// Deletes the songs of the account [uid] when it is gone, or when they were
   /// stored for another user. A new password keeps them.
   Future<void> _claim(StreamStore store, String uid) async {
-    if (_closed) return;
+    // Closed sessions know no owner, which says nothing about the account.
+    if (_closed || sessions.liveUids == null) return;
     final owner = sessions.ownerOf(uid);
     if (owner == null) {
       await store.deleteGroup(StreamRoute.cloud, uid);
