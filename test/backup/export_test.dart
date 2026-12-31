@@ -10,6 +10,7 @@ import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 import '../database/support/test_db.dart';
 import 'support/rebuild.dart';
@@ -675,9 +676,9 @@ void main() {
     ]);
   });
 
-  test('an edited song carries the names of its file', () async {
+  test('an edited song carries the values of its file', () async {
     final source = await addSource(db, uid: 'src-a');
-    for (final uid in ['tagged', 'untitled', 'unread']) {
+    for (final uid in ['tagged', 'plugged', 'untitled', 'unread']) {
       final id = await addTrack(
         db,
         source,
@@ -685,23 +686,40 @@ void main() {
         locator: 'x/$uid.mp3',
         title: 'Mine',
       );
+      // Every column a user can change holds the edited value.
       await db.customStatement(
         "UPDATE tracks SET artist = 'Me', album = 'My album', "
-        "album_artist = 'Me' WHERE id = ?",
+        "album_artist = 'Me', genre = 'Mine', composer = 'Me', "
+        "language = 'vie', track_no = 7, track_total = 7, disc_no = 7, "
+        "disc_total = 7, year = 2020, mb_album_id = 'hilody:1-x' "
+        'WHERE id = ?',
         [id],
       );
+      await db.customStatement(
+        'INSERT INTO track_details (track_id, comment, extra_tags) '
+        "VALUES (?, 'My note', ?)",
+        [
+          id,
+          jsonEncode({'v': 1, 'releaseDate': '2020', 'rgTrackGain': -3.5}),
+        ],
+      );
+      await insertRow(db, 'track_genres', {
+        'track_id': id,
+        'genre_key': 'mine',
+        'genre_name': 'Mine',
+        'position': 0,
+      });
       await addPlay(db, id, playedAt: 1);
     }
-    Future<void> edit(String uid, TrackSource? tags) async {
-      await upsertTrackEdit(
-        db,
-        trackUid: uid,
-        edits: TrackEdits({TrackEditField.title: 'Mine'}),
-        source: tags,
-        sourceKind: 'file',
-        now: 1,
-      );
-    }
+    Future<void> edit(String uid, TrackSource? tags, [String kind = 'file']) =>
+        upsertTrackEdit(
+          db,
+          trackUid: uid,
+          edits: TrackEdits({TrackEditField.title: 'Mine'}),
+          source: tags,
+          sourceKind: kind,
+          now: 1,
+        );
 
     await edit(
       'tagged',
@@ -710,7 +728,29 @@ void main() {
         artists: ['A', 'B'],
         album: 'Record',
         albumArtists: ['C'],
+        genres: ['Jazz'],
+        composers: ['D'],
+        year: 1999,
+        releaseDate: '1999-01-02',
+        trackNo: 3,
+        trackTotal: 9,
+        discNo: 1,
+        discTotal: 2,
+        titleSort: 'Sorted',
+        artistSort: 'Sorted artist',
+        albumSort: 'Sorted album',
+        languageTag: 'ja',
+        comment: 'Their note',
+        description: 'Their words',
+        compilation: false,
+        releaseTypes: ['Album', 'Live'],
+        mbAlbumId: 'mb-9',
       ),
+    );
+    await edit(
+      'plugged',
+      TrackSource(title: 'Theirs', artists: ['A, B'], artistText: 'A, B'),
+      'plugin',
     );
     await edit('untitled', TrackSource());
     await edit('unread', null);
@@ -723,24 +763,75 @@ void main() {
           ..remove('source')
           ..remove('locator')
           ..remove('rel_path')
-          ..remove('title_sort')
-          ..remove('language_detected')
-          ..remove('added_at')
-          ..remove('status'),
+          ..remove('status')
+          ..remove('added_at'),
     };
+    const loudness = {'rgTrackGain': -3.5};
     expect(byUid, {
       'tagged': {
         'title': 'Theirs',
+        'title_sort': sortForm('Sorted'),
         'artist': 'A; B',
+        'artist_sort': sortForm('Sorted artist'),
         'album': 'Record',
+        'album_sort': sortForm('Sorted album'),
         'album_artist': 'C',
+        'genre': 'Jazz',
+        'composer': 'D',
+        'language': 'jpn',
+        'language_detected': 0,
+        'track_no': 3,
+        'track_total': 9,
+        'disc_no': 1,
+        'disc_total': 2,
+        'year': 1999,
+        'compilation': 0,
+        'release_type': 'live',
+        'mb_album_id': 'mb-9',
+        'comment': 'Their note',
+        'extra_tags': {
+          ...loudness,
+          'releaseDate': '1999-01-02',
+          'description': 'Their words',
+        },
+        'artists': ['A', 'B'],
+        'album_artists': ['C'],
+        'genres': ['Jazz'],
+        'composers': ['D'],
+        'raw_names': true,
       },
-      'untitled': {'title': 'untitled'},
+      'plugged': {
+        'title': 'Theirs',
+        'title_sort': sortForm('Theirs'),
+        'artist': 'A, B',
+        'language_detected': 0,
+        'extra_tags': loudness,
+        'artists': ['A, B'],
+      },
+      'untitled': {
+        'title': 'untitled',
+        'title_sort': sortForm('untitled'),
+        'language_detected': 0,
+        'extra_tags': loudness,
+      },
       'unread': {
         'title': 'Mine',
+        'title_sort': '',
         'artist': 'Me',
         'album': 'My album',
         'album_artist': 'Me',
+        'genre': 'Mine',
+        'composer': 'Me',
+        'language': 'vie',
+        'language_detected': 0,
+        'track_no': 7,
+        'track_total': 7,
+        'disc_no': 7,
+        'disc_total': 7,
+        'year': 2020,
+        'comment': 'My note',
+        'extra_tags': {...loudness, 'releaseDate': '2020'},
+        'genres': ['Mine'],
         'edited': true,
       },
     });

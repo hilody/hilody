@@ -3,9 +3,14 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Variable;
 
 import '../../database/app_database.dart';
+import '../../database/tables/library_track_edits_tables.dart'
+    show TrackEditSourceKind;
 import '../../foundation/path/posix_path.dart';
 import '../../library/data/edits/track_edits_store.dart';
+import '../../library/domain/scan/release_type.dart';
 import '../../library/domain/tags/extra_tags.dart' show extraTagsVersion;
+import '../../library/domain/tags/track_edits.dart';
+import '../../media/domain/library_keys.dart';
 import '../domain/backup_columns.dart';
 import '../domain/backup_format.dart';
 
@@ -195,7 +200,12 @@ class BackupReader {
       if (part == BackupPart.tracks) {
         _extraTags(line);
         final edit = edits[line['uid']];
-        if (edit != null) _originalNames(line, edit);
+        if (edit != null) _originals(line, edit);
+        // An id the app made up is not a MusicBrainz id.
+        if (line['mb_album_id'] case final String id
+            when id.startsWith(appAlbumIdPrefix)) {
+          line.remove('mb_album_id');
+        }
       }
       lines.add(line);
     }
@@ -259,29 +269,75 @@ void _extraTags(BackupLine line) {
   }
 }
 
-/// An edited song's row holds the edited names; matching on another device
-/// needs the names of the file or source. Without them the line says
-/// `edited: true`.
-void _originalNames(BackupLine line, StoredTrackEdit edit) {
+/// An edited song's row holds the edited values; matching on another device,
+/// and undoing the edit, need those of the file or source. Every field a user
+/// can edit comes from there, or the line says `edited: true`.
+///
+/// `raw_names: true` marks lists that are tag values, still to be split the
+/// way a tag read splits them.
+void _originals(BackupLine line, StoredTrackEdit edit) {
   final source = edit is UsableTrackEdit ? edit.source : null;
-  if (source == null) {
+  if (edit is! UsableTrackEdit || source == null) {
     line['edited'] = true;
     return;
   }
   String? joined(List<String> names) => names.isEmpty ? null : names.join('; ');
-  final title = source.titleFromFilename ? null : source.title;
-  final names = {
-    // As the row builder falls back for a file without a title tag.
-    'title': title ?? fileStemOf(line['locator']! as String),
+  List<String>? listed(List<String> names) => names.isEmpty ? null : names;
+  String? sorted(String? tag) => tag == null ? null : sortForm(tag);
+  // As the row builder derives each column from the tags.
+  final title =
+      (source.titleFromFilename ? null : source.title) ??
+      fileStemOf(line['locator']! as String);
+  final tagLanguage = languageKey(source.languageTag);
+  final detected = languageKey(source.detectedLanguage);
+  final originals = <String, Object?>{
+    'title': title,
+    'title_sort': sortForm(source.titleSort ?? title),
     'artist': source.artistText ?? joined(source.artists),
+    'artist_sort': sorted(source.artistSort),
     'album': source.album,
+    'album_sort': sorted(source.albumSort),
     'album_artist': joined(source.albumArtists),
+    'genre': joined(source.genres),
+    'composer': joined(source.composers),
+    'language': tagLanguage ?? detected,
+    'language_detected': tagLanguage == null && detected != null ? 1 : 0,
+    'track_no': source.trackNo,
+    'track_total': source.trackTotal,
+    'disc_no': source.discNo,
+    'disc_total': source.discTotal,
+    'year': source.year,
+    'compilation': switch (source.compilation) {
+      null => null,
+      true => 1,
+      false => 0,
+    },
+    'release_type': normalizeReleaseType(source.releaseTypes),
+    'mb_album_id': source.mbAlbumId,
+    'comment': source.comment,
+    'artists': listed(source.artists),
+    'album_artists': listed(source.albumArtists),
+    'genres': listed(source.genres),
+    'composers': listed(source.composers),
   };
-  for (final MapEntry(:key, :value) in names.entries) {
+  for (final MapEntry(:key, :value) in originals.entries) {
     if (value == null) {
       line.remove(key);
     } else {
       line[key] = value;
     }
+  }
+  // Loudness cannot be edited and a server may have filled it in: it stays.
+  final extra = {
+    ...?line.remove('extra_tags') as Map<String, Object?>?,
+    'releaseDate': source.releaseDate,
+    'description': source.description,
+  }..removeWhere((_, value) => value == null);
+  if (extra.isNotEmpty) line['extra_tags'] = extra;
+  const lists = ['artists', 'album_artists', 'genres', 'composers'];
+  // A plugin sends its names already apart.
+  if (edit.sourceKind != TrackEditSourceKind.plugin &&
+      lists.any(line.containsKey)) {
+    line['raw_names'] = true;
   }
 }

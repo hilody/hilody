@@ -47,7 +47,7 @@ manifest.json
 - `sources.mount_root` is the folder of a local source on the exporting device.
 - `tracks.artists`, `album_artists`, `composers` and `genres` are the names as
   the app holds them, in order. A reader takes a list as it is and never splits
-  it again: the text fields `artist`, `album_artist`, `composer` and `genre`
+  it again (`raw_names`, below, is the one exception): the text fields `artist`, `album_artist`, `composer` and `genre`
   cannot give the names back.
 - `tracks.online` is the `online` object of `track_details.extra_tags`, and
   `tracks.extra_tags` holds its release date, description and ReplayGain keys.
@@ -67,9 +67,12 @@ manifest.json
 (`deleted_at`), so history and Favorites survive a removed folder, account or
 plugin.
 
-For an edited song the four names in `tracks` are those of the file or source,
-taken from `track_edits.source`; without it the line says `edited: true`. The
-`_unsave` key is removed from `snapshot_json`.
+For an edited song every field a user can edit is that of the file or source,
+taken from `track_edits.source`; ReplayGain, which cannot be edited, is the
+stored one. Lists with `raw_names: true` are tag values, which a reader splits
+as a tag read does. Without the source the line holds the edited values and
+says `edited: true`. An album id the app made up (`hilody:`) is never written
+as `mb_album_id`. The `_unsave` key is removed from `snapshot_json`.
 
 ## Writing
 
