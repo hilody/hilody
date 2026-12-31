@@ -19,6 +19,7 @@ import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart'
     show
         CloudSyncStatus,
+        SyncPhase,
         cloudAccountRemoved,
         cloudAvailabilityOf,
         readCloudSyncStatus;
