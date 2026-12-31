@@ -42,6 +42,7 @@ const Map<String, List<Row>> _expected = {
       'root': 'https://nas.example/dav',
       'deleted_at': 5000,
     },
+    {'uid': 'src-added', 'kind': 'plugin', 'name': 'Added only'},
   ],
   'tracks': [
     {
@@ -93,9 +94,17 @@ const Map<String, List<Row>> _expected = {
       'rel_path': 'p6',
       'title': 'Six',
     },
+    {
+      'uid': 'trk-7',
+      'source': 'src-added',
+      'locator': 'p7',
+      'rel_path': 'p7',
+      'title': 'Seven',
+    },
   ],
   'library_tracks': [
     {'track': 'trk-2', 'added_at': 7000},
+    {'track': 'trk-7', 'added_at': 8000},
   ],
   'playlists': [
     {
@@ -189,7 +198,7 @@ const Map<String, List<Row>> _expected = {
 
 /// Fills [db] with what [_expected] holds, plus rows that must stay out: a
 /// saved queue, a deleted playlist, saved item, entry and play, and a song
-/// nothing else names.
+/// nothing else names. `trk-7` is named by the Library alone.
 Future<void> _fill(AppDatabase db) async {
   Future<int> source(
     String uid,
@@ -269,6 +278,12 @@ Future<void> _fill(AppDatabase db) async {
   final t4 = await track('trk-4', plugin, 'p4', 'Four', remote);
   final t5 = await track('trk-5', local, 'five.flac', 'Five');
   final t6 = await track('trk-6', plugin, 'p6', 'Six', remote);
+  final added = await source('src-added', 'plugin', 'Added only');
+  await track('trk-7', added, 'p7', 'Seven', {
+    ...remote,
+    'in_library': 1,
+    'added_at': 8000,
+  });
 
   Future<int> playlist(String uid, String name, Row more) =>
       insertRow(db, 'playlists', {'uid': uid, 'name': name, ...more});
@@ -532,8 +547,11 @@ void main() {
 
     final lines = readLines(target);
     expect(lines['plays'], hasLength(3));
-    expect(lines['tracks'], hasLength(5));
-    expect(lines['sources']!.map((l) => l['deleted_at']), [9000, 9000, 9000]);
+    expect(lines['tracks'], hasLength(6));
+    expect(
+      lines['sources']!.map((l) => l['deleted_at']),
+      [9000, 9000, 9000, 9000],
+    );
   });
 
   test('an edited song carries the names of its file', () async {
