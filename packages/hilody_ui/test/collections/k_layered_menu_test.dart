@@ -1316,6 +1316,10 @@ void _tileTests() {
           isNot(tester.getSemantics(find.bySemanticsLabel('Like')).id),
         );
       }
+      expect(
+        tester.getSize(find.byType(KIconButton)).shortestSide,
+        greaterThanOrEqualTo(48),
+      );
       await tester.tap(find.bySemanticsLabel('Like'));
       await tester.pumpAndSettle();
       expect(calls, 0);

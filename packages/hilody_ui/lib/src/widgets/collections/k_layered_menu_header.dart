@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
 import '../../tokens/k_shape.dart';
+import '../../tokens/k_space.dart';
 import 'k_menu_row.dart';
 import '../k_icon_button.dart';
 
@@ -59,6 +60,8 @@ class KMenuHeader extends StatelessWidget {
       selected: action.on?.value,
       selectedIcon: action.onIcon,
       tooltip: action.name,
+      // A 48 dp target: the title beside it opens another page.
+      padding: const EdgeInsets.all(KSpace.x3),
       onPressed: action.handler(
         onActivate: onActivate,
         onToggle: onStay,
