@@ -22,3 +22,58 @@ not written yet. No settings are written yet.
 Never in the file: logins and keyring entry names of accounts, the device id,
 plugin settings and storage, chat text, the queue, caches, and anything the app
 derives again.
+
+## File layout
+
+A ZIP:
+
+```
+playlists/0001.ndjson
+playlist_entries/0001.ndjson
+library_tracks/0001.ndjson
+saved_items/0001.ndjson
+saved_item_tracks/0001.ndjson
+plays/0001.ndjson
+plays/0002.ndjson
+tracks/0001.ndjson
+sources/0001.ndjson
+manifest.json
+```
+
+- One JSON object per line. Field names are column names and values are the
+  stored ones (booleans are 0 or 1). A NULL column has no field.
+- Numeric keys become the `uid` of the row: `track`, `source`,
+  `origin_source`, `playlist`, `item`.
+- `sources.mount_root` is the folder of a local source on the exporting device.
+- `tracks.online` is the `online` object of `track_details.extra_tags`.
+- A part is cut into chunks; a part with no rows has no entry.
+- `manifest.json` is last: `format`, `formatVersion`, `appVersion`,
+  `createdAt` (epoch ms), `choices` (the boxes picked), `parts`, `counts` per
+  part, `dropped` (lines over the line limit), `random` (32 bytes, so the
+  checksum of a later locked file says nothing about its content).
+
+| Box | Parts |
+|---|---|
+| `playlists` | `playlists`, `playlist_entries` (live, no saved queues); `library_tracks` (online songs in the Library); `saved_items` (live) and their `saved_item_tracks`, removed ones included |
+| `history` | `plays` (live rows, skips included) |
+
+`tracks` and `sources` hold what those parts name, removed sources included
+(`deleted_at`), so history and Favorites survive a removed folder, account or
+plugin.
+
+For an edited song the four names in `tracks` are those of the file or source,
+taken from `track_edits.source`; without it the line says `edited: true`. The
+`_unsave` key is removed from `snapshot_json`.
+
+## Writing
+
+`exportBackup` reads one batch per statement by rowid and holds no
+transaction: the app has one connection. Rows that change meanwhile may or may
+not be in the file, and a line may name a song removed meanwhile, which a
+reader drops. Children whose parent line was not written are left out.
+
+The ZIP is written on its own isolate, which holds one chunk; the next batch is
+read once the last one is taken. `BackupLimits` are checked against the file
+being made, so the app never writes a file a reader with the same limits would
+refuse. On any failure the file is deleted; write errors and limits are a typed
+`BackupException`.

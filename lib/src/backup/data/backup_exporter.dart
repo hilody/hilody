@@ -1,0 +1,61 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import '../../database/app_database.dart';
+import '../domain/backup_format.dart';
+import 'backup_reader.dart';
+import 'backup_zip_writer.dart';
+
+/// Writes the picked parts of [db] to [target].
+///
+/// Throws [BackupException] when the file cannot be written or would be too
+/// large, and whatever the database throws; [target] is deleted then. Rows
+/// that change while this runs may or may not be in the file.
+Future<BackupResult> exportBackup(
+  AppDatabase db,
+  File target, {
+  required Set<BackupChoice> choices,
+  required String appVersion,
+  DateTime? now,
+  BackupLimits limits = const BackupLimits(),
+  int batchRows = 5000,
+}) async {
+  if (choices.isEmpty) {
+    throw ArgumentError.value(choices, 'choices', 'nothing picked');
+  }
+  final parts = [
+    for (final part in BackupPart.values)
+      if (part.written &&
+          (part.choice == null || choices.contains(part.choice)))
+        part,
+  ];
+  final reader = BackupReader(db, batchRows: batchRows);
+  final writer = await BackupZipWriter.open(target, limits);
+  try {
+    for (final part in parts) {
+      await for (final lines in reader.read(part)) {
+        await writer.add(part, lines);
+      }
+    }
+    final random = Random.secure();
+    return await writer.finish({
+      'format': backupFormatName,
+      'formatVersion': backupFormatVersion,
+      'appVersion': appVersion,
+      'createdAt': (now ?? DateTime.now()).millisecondsSinceEpoch,
+      'choices': [
+        for (final c in BackupChoice.values)
+          if (choices.contains(c)) c.name,
+      ],
+      'parts': [for (final part in parts) part.folder],
+      // A locked file shows the checksum of its content; this makes it useless.
+      'random': base64Encode([
+        for (var i = 0; i < 32; i++) random.nextInt(256),
+      ]),
+    });
+  } on Object {
+    await writer.abort();
+    rethrow;
+  }
+}
