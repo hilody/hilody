@@ -7204,6 +7204,104 @@ class AppLocalizationsVi extends AppLocalizations {
       'Ước tính. Nhạc giữ offline xem ở Thư viện › Offline';
 
   @override
+  String get settingsBackupSection => 'Sao lưu';
+
+  @override
+  String get settingsBackupExport => 'Xuất ra tệp';
+
+  @override
+  String get settingsBackupExportDesc => 'Playlist và lịch sử nghe vào một tệp';
+
+  @override
+  String get settingsBackupChoose => 'Chọn phần để xuất';
+
+  @override
+  String get settingsBackupPlaylists => 'Playlist và Yêu thích';
+
+  @override
+  String settingsBackupPlaylistsCount(
+    int playlists,
+    int favorites,
+    int saved,
+    int library,
+  ) {
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat savedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String savedString = savedNumberFormat.format(saved);
+    final intl.NumberFormat libraryNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String libraryString = libraryNumberFormat.format(library);
+
+    return '$playlistsString playlist, $favoritesString bài yêu thích, $savedString album và playlist trực tuyến đã lưu, $libraryString bài trực tuyến trong Thư viện';
+  }
+
+  @override
+  String get settingsBackupHistory => 'Lịch sử nghe';
+
+  @override
+  String settingsBackupHistoryCount(int plays) {
+    final intl.NumberFormat playsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playsString = playsNumberFormat.format(plays);
+
+    return '$playsString lượt';
+  }
+
+  @override
+  String get settingsBackupCountFailed => 'Không đếm được';
+
+  @override
+  String get settingsBackupContents =>
+      'Tệp có tên bài hát. Bài đám mây kèm địa chỉ máy chủ và tên đăng nhập. Nhạc trong máy kèm đường dẫn thư mục.';
+
+  @override
+  String get settingsBackupNoAudio => 'Không gồm tệp nhạc và nhạc giữ offline.';
+
+  @override
+  String get settingsBackupStart => 'Xuất…';
+
+  @override
+  String get settingsBackupRunning => 'Đang xuất';
+
+  @override
+  String get settingsBackupWriting => 'Đang ghi tệp';
+
+  @override
+  String get settingsBackupCancel => 'Huỷ';
+
+  @override
+  String get settingsBackupCancelled => 'Đã huỷ, không có tệp nào được lưu';
+
+  @override
+  String get settingsBackupSaved => 'Đã lưu bản sao lưu';
+
+  @override
+  String get settingsBackupDone => 'Xong';
+
+  @override
+  String get settingsBackupWriteError =>
+      'Không ghi được tệp vào chỗ đã chọn. Chọn chỗ khác rồi xuất lại.';
+
+  @override
+  String get settingsBackupSpaceError =>
+      'Máy không đủ chỗ trống để xuất. Giải phóng bớt rồi thử lại.';
+
+  @override
+  String settingsBackupBrokenError(String file) {
+    return 'Tệp vừa ghi bị hỏng và chưa xoá được. Hãy xoá $file rồi xuất lại.';
+  }
+
+  @override
+  String get settingsBackupTooLargeError =>
+      'Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần, ví dụ Lịch sử nghe.';
+
+  @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
 
   @override

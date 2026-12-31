@@ -7992,6 +7992,136 @@ class AppLocalizationsEn extends AppLocalizations {
       'Estimate. Songs kept offline are under Library › Offline';
 
   @override
+  String get settingsBackupSection => 'Backup';
+
+  @override
+  String get settingsBackupExport => 'Export to a file';
+
+  @override
+  String get settingsBackupExportDesc =>
+      'Playlists and listening history in one file';
+
+  @override
+  String get settingsBackupChoose => 'Pick what to export';
+
+  @override
+  String get settingsBackupPlaylists => 'Playlists and Favorites';
+
+  @override
+  String settingsBackupPlaylistsCount(
+    int playlists,
+    int favorites,
+    int saved,
+    int library,
+  ) {
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat savedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String savedString = savedNumberFormat.format(saved);
+    final intl.NumberFormat libraryNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String libraryString = libraryNumberFormat.format(library);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString playlists',
+      one: '1 playlist',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString favorite songs',
+      one: '1 favorite song',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      saved,
+      locale: localeName,
+      other: '$savedString saved online albums and playlists',
+      one: '1 saved online album or playlist',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      library,
+      locale: localeName,
+      other: '$libraryString online songs in the Library',
+      one: '1 online song in the Library',
+    );
+    return '$_temp0, $_temp1, $_temp2, $_temp3';
+  }
+
+  @override
+  String get settingsBackupHistory => 'Listening history';
+
+  @override
+  String settingsBackupHistoryCount(int plays) {
+    final intl.NumberFormat playsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playsString = playsNumberFormat.format(plays);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      plays,
+      locale: localeName,
+      other: '$playsString plays',
+      one: '1 play',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsBackupCountFailed => 'Could not count';
+
+  @override
+  String get settingsBackupContents =>
+      'The file holds song names. Cloud songs come with the server address and user name. Songs on this device come with folder paths.';
+
+  @override
+  String get settingsBackupNoAudio =>
+      'Music files and songs kept offline are not included.';
+
+  @override
+  String get settingsBackupStart => 'Export…';
+
+  @override
+  String get settingsBackupRunning => 'Exporting';
+
+  @override
+  String get settingsBackupWriting => 'Writing the file';
+
+  @override
+  String get settingsBackupCancel => 'Cancel';
+
+  @override
+  String get settingsBackupCancelled => 'Cancelled, no file was saved';
+
+  @override
+  String get settingsBackupSaved => 'Backup saved';
+
+  @override
+  String get settingsBackupDone => 'Done';
+
+  @override
+  String get settingsBackupWriteError =>
+      'Could not write the file to the chosen place. Choose another place and export again.';
+
+  @override
+  String get settingsBackupSpaceError =>
+      'Not enough free space to export. Free some up and try again.';
+
+  @override
+  String settingsBackupBrokenError(String file) {
+    return 'The file just written is damaged and could not be deleted. Delete $file, then export again.';
+  }
+
+  @override
+  String get settingsBackupTooLargeError =>
+      'The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history.';
+
+  @override
   String get sleepTimerHint => 'Tap an item to start right away.';
 
   @override

@@ -600,7 +600,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   element of the page's `children`. The library, playlists and history row is
   the database's pages in use (`DatabaseUsage`) less what the rows of the
   caches inside it measured, so no cache is read twice; a clear measures again
-  only the rows it can change. Total sums what could be measured.
+  only the rows it can change. Total sums what could be measured. Its first
+  block opens **Export to a file** (`data/export/`, `/settings/data/export`):
+  the boxes and their counts, then the progress, result or error of the one
+  export of the app ([backup.md](backup.md)).
 - **Appearance (`appearance_settings_page.dart`):** `ThemeLanguageRows`,
   `AppColorRow` (colour source picker), pure
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,
