@@ -274,7 +274,6 @@ void main() {
     () async {
       final first = await start();
       await play(first);
-      await first.close();
       await store.close();
 
       final pauses = Pauses();
