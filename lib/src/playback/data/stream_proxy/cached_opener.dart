@@ -61,6 +61,8 @@ Future<OpenOutcome?> openStored(
     p.target = null;
     return out;
   }
+  // Out of time says nothing against the copy, and leaves none for upstream.
+  if (out != null && left() <= Duration.zero && !session.broken) return out;
   session.discard();
   return null;
 }

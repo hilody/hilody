@@ -742,6 +742,16 @@ void main() {
       expect(await stored(), server.data);
     });
 
+    test('out of time to check is kept', () async {
+      serve(_mp3(20000));
+      await playOnce();
+      final p = playthrough();
+      final out = await openStored(p, 'Cloud', hub.limits, () => Duration.zero);
+      expect(out, isA<OpenFailed>());
+      await store.settle();
+      expect(store.lookup(_key), isNotNull);
+    });
+
     test('with a cover over 8 MiB is stored and played again', () async {
       const limits = ProxyLimits(markerScan: 1024);
       serve(concat([id3Tag(9 << 20), _mp3(200000)]), limits);
