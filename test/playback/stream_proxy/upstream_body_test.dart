@@ -11,28 +11,10 @@ import 'package:hilody/src/playback/data/stream_proxy/failure_memory.dart';
 import 'package:hilody/src/playback/data/stream_proxy/network_wake.dart';
 import 'package:hilody/src/playback/data/stream_proxy/playthrough.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:hilody/src/playback/data/stream_proxy/stream_cache.dart';
 import 'package:hilody/src/playback/data/stream_proxy/stream_hub.dart';
 import 'package:hilody/src/playback/data/stream_proxy/upstream_opener.dart';
 import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
-
-class _Cache extends NoStreamCache {
-  final calls = <String>[];
-  Uint8List? hit;
-
-  @override
-  Uint8List? lookup(Object key, int offset) {
-    calls.add('lookup $offset');
-    return hit ?? super.lookup(key, offset);
-  }
-
-  @override
-  void offer(Object key, int offset, Uint8List bytes) {
-    calls.add('offer $offset $bytes');
-    super.offer(key, offset, bytes);
-  }
-}
 
 class _Clock implements OpenClock {
   DateTime _now = DateTime(2026);
@@ -72,7 +54,6 @@ class _Hub implements StreamHub, UpstreamOpener {
   StreamConnection connectionFor(Playthrough playthrough) =>
       (target: UpstreamTarget(Uri(), const {}), opener: this);
 
-  final cache = _Cache();
   bool honoursRange = true;
   UpstreamBody Function(int start)? makeBody;
   final opens = <int>[];
@@ -84,7 +65,6 @@ class _Hub implements StreamHub, UpstreamOpener {
     itemId: 'song',
     limits: limits,
     clock: clock,
-    cache: cache,
     onCut: (_, _, failure) => cuts.add(failure),
     onEnded: (_) {},
   )..total = 12;
@@ -169,26 +149,13 @@ class _Bytes implements UpstreamBody {
 }
 
 void main() {
-  test(
-    'no-op cache looks up each chunk and receives each read once at its offset',
-    () async {
-      final hub = _Hub();
-      expect(await hub.play(2, 6), [2, 3, 4, 5, 6]);
-      expect(hub.cache.calls, [
-        'lookup 2',
-        'offer 2 [2, 3]',
-        'offer 4 [4, 5]',
-        'lookup 6',
-        'offer 6 [6]',
-      ]);
-      expect(hub.opens, [2, 6]);
-      expect(await hub.play(2, 3), [2, 3]);
-      expect(hub.opens, [2, 6, 2]);
-      hub.cache.hit = Uint8List.fromList([8, 9, 10]);
-      expect(await hub.play(8, 9), [8, 9]);
-      expect(hub.opens, [2, 6, 2]);
-    },
-  );
+  test('each chunk of a body is opened where the last one ended', () async {
+    final hub = _Hub();
+    expect(await hub.play(2, 6), [2, 3, 4, 5, 6]);
+    expect(hub.opens, [2, 6]);
+    expect(await hub.play(2, 3), [2, 3]);
+    expect(hub.opens, [2, 6, 2]);
+  });
   test(
     'one full GET crosses chunk boundaries and a seek reopens at zero',
     () async {

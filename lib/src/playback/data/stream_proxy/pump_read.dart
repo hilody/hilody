@@ -66,13 +66,18 @@ extension PumpRead on PumpSource {
                   math.min(value.bytes.length, discard + span - got),
                 );
           got += bytes.length;
-          if (bytes.isNotEmpty) _p.noteFed();
+          if (bytes.isNotEmpty && !open.fromStore) _p.noteFed();
           await sink(bytes);
           if (gone()) return (got: got, end: const AttemptOver());
+          // Bytes from disk refill no budget and end no run of failed tries.
+          if (open.fromStore) continue;
           _sinceProgress += bytes.length;
           if (_sinceProgress >= _hub.limits.minChunkProgress) _progress();
       }
     }
+    // A hole in the stored copy is smaller than a chunk: filled whole, it
+    // costs no budget, or many of them would end a healthy body.
+    if (open.endsAtStored) grant(1);
     return (got: got, end: const AttemptDone());
   }
 
@@ -82,6 +87,7 @@ extension PumpRead on PumpSource {
   Future<Uint8List?> refetchHead(PumpRecover recover) async {
     final want = _p.headLength;
     final all = BytesBuilder(copy: false);
+    var stored = false;
     final done = await recover.run(() async {
       while (all.length < want) {
         final from = all.length;
@@ -89,6 +95,7 @@ extension PumpRead on PumpSource {
         final o = await open(from, to);
         final chunk = o.chunk;
         if (chunk == null) return o.stop!;
+        stored = stored || chunk.fromStore;
         final r = await consume(chunk, to - from + 1, (b) async => all.add(b));
         closeHandle();
         if (r.end is! AttemptDone) return r.end;
@@ -99,7 +106,10 @@ extension PumpRead on PumpSource {
     final bytes = all.takeBytes();
     final same = await _p.headMatches(bytes);
     if (gone()) return null;
-    if (same) return bytes;
+    if (same) {
+      _p.headFromStore = stored;
+      return bytes;
+    }
     recover.fail(refusal(ProxyRefusal.headChanged));
     return null;
   }
