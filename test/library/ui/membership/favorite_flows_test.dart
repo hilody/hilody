@@ -547,6 +547,10 @@ void main() {
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(await _favoriteIds(db), {local1, r1});
+      final restored = await container
+          .read(playlistStoreProvider)
+          .loadPlaylist(favoritesPlaylistUid);
+      expect(restored!.entries.map((entry) => entry.info.id), [local1, r1]);
     });
     testWidgets(
       'adding favorites while ids load skips the count without delaying the write',
