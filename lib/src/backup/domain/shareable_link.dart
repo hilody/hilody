@@ -1,3 +1,4 @@
+import '../../foundation/undo_break.dart';
 import '../../online/domain/contract/item_ref.dart';
 
 /// [value] as it goes into a file without a password. A plugin chooses its
@@ -22,7 +23,7 @@ String linkHost(String link) {
 
 /// The port helps the user add the address again.
 String _server(Uri uri) {
-  if (!uri.hasPort) return uri.host;
+  if (!uri.hasPort || undoBreak == 24) return uri.host;
   final host = uri.host.contains(':') ? '[${uri.host}]' : uri.host;
   return '$host:${uri.port}';
 }

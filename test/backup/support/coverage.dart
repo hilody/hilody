@@ -1,4 +1,5 @@
 import 'package:hilody/src/backup/domain/backup_columns.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 
 const _columnsHelp =
     'Open lib/src/backup/domain/backup_columns.dart. Would the user lose this '
@@ -147,7 +148,8 @@ List<String> columnGaps(Map<String, Set<String>> schema) {
       // Top level only: a constant inside a function says nothing about a name
       // used elsewhere.
       for (final m in RegExp(
-        r"^const\s+(\w+)\s*=\s*'([^'$]*)'",
+        '${undoBreak == 17 ? '' : '^'}'
+        r"const\s+(\w+)\s*=\s*'([^'$]*)'",
         multiLine: true,
       ).allMatches(text))
         m[1]!: m[2]!,

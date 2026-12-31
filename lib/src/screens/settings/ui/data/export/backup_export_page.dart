@@ -8,6 +8,7 @@ import '../../../../../../l10n/gen/app_localizations.dart';
 import '../../../../../backup/domain/backup_format.dart';
 import '../../../../../backup/state/backup_export_provider.dart';
 import '../../../../../foundation/format/size_text.dart';
+import '../../../../../foundation/undo_break.dart';
 import '../../../../../platform/domain/document_picker.dart';
 import '../../../settings_routes.dart';
 import '../../settings_scaffold.dart';
@@ -22,7 +23,10 @@ class BackupExportPage extends ConsumerStatefulWidget {
 }
 
 class _BackupExportPageState extends ConsumerState<BackupExportPage> {
-  final _choices = {...BackupChoice.values};
+  final _choices = {
+    for (final c in BackupChoice.values)
+      if (undoBreak != 13 || c != BackupChoice.settings) c,
+  };
   late final BackupExportNotifier _export;
 
   @override
@@ -168,11 +172,12 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
                   l.settingsBackupEdits,
                   l.settingsBackupEditsDesc,
                 ),
-                box(
-                  BackupChoice.settings,
-                  l.settingsBackupSettings,
-                  l.settingsBackupSettingsDesc,
-                ),
+                if (undoBreak != 14)
+                  box(
+                    BackupChoice.settings,
+                    l.settingsBackupSettings,
+                    l.settingsBackupSettingsDesc,
+                  ),
               ],
             ),
           ),
@@ -183,7 +188,8 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
         child: Text(
           [
             if (_choices.isNotEmpty) l.settingsBackupContents,
-            if (_choices.contains(BackupChoice.settings))
+            if (undoBreak != 22 &&
+                (undoBreak == 23 || _choices.contains(BackupChoice.settings)))
               l.settingsBackupSettingsContents,
             l.settingsBackupNoAudio,
           ].join(' '),

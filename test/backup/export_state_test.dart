@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/backup/data/backup_counts.dart';
 import 'package:hilody/src/backup/data/backup_exporter.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/src/backup/state/backup_export_provider.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
@@ -56,6 +57,18 @@ class _FullDirectory extends Fake implements Directory {
 }
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [0, 12]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late AppDatabase db;
   late Directory root;
   late FakeDocumentPicker picker;

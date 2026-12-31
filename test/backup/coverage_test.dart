@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/backup/domain/backup_columns.dart';
 import 'package:hilody/src/backup/domain/backup_settings.dart';
@@ -28,6 +29,18 @@ Map<String, String> _appSources() => {
 };
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [0, 17]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   test('every table and column is declared', () async {
     final db = openTestDb();
     addTearDown(db.close);

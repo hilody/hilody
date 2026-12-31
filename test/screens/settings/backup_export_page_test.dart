@@ -7,6 +7,7 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/state/backup_export_provider.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
@@ -85,6 +86,18 @@ FilledButton _button(WidgetTester tester) =>
     tester.widget(find.byType(FilledButton));
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [0, 13, 14, 22, 23]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   final en = lookupAppLocalizations(const Locale('en'));
 
   testWidgets('the form shows every box, all picked', (tester) async {

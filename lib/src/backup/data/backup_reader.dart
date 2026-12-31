@@ -10,6 +10,7 @@ import '../../database/tables/library_track_edits_tables.dart'
     show TrackEditSourceKind;
 import '../../database/tables/plugin_tables.dart' show PluginOriginValues;
 import '../../foundation/path/posix_path.dart';
+import '../../foundation/undo_break.dart';
 import '../../library/data/edits/track_edits_store.dart';
 import '../../library/domain/scan/release_type.dart';
 import '../../library/domain/tags/extra_tags.dart' show extraTagsVersion;
@@ -58,14 +59,14 @@ List<BackupLine> settingLines(SettingsStore store, Iterable<String> keys) => [
 
 Object? _settingValue(String key, Object? value) => switch (key) {
   // `used` says when this device used each source: only the pins go.
-  'online.sources' => switch (value) {
+  'online.sources' when undoBreak != 2 => switch (value) {
     {'pins': final List<Object?> pins} => {
       'pins': [...pins.whereType<String>()],
     },
     _ => null,
   },
   // `installedAt` belongs to the install on this device.
-  'lyrics.reading.ai_plugin' => switch (value) {
+  'lyrics.reading.ai_plugin' when undoBreak != 18 => switch (value) {
     {'id': final String id} => {'id': id},
     _ => null,
   },
@@ -188,15 +189,19 @@ class BackupReader {
             "'${list.type}' AS \"type\"",
             if (list.manifest) 't.manifest_json AS "_manifest"',
           ]),
-          list.where,
+          undoBreak == 5 && table == 'plugins' ||
+                  undoBreak == 6 && table == 'skins'
+              ? null
+              : list.where,
         );
       }
       return;
     }
     // Every account is listed, also one that no song and no folder names.
-    if (part == BackupPart.cloudFolders) {
+    if (part == BackupPart.cloudFolders && undoBreak != 8) {
       final accounts = await _query(
-        'SELECT id FROM sources WHERE deleted_at IS NULL AND kind NOT IN '
+        'SELECT id FROM sources WHERE '
+        '${undoBreak == 9 ? '1' : 'deleted_at IS NULL'} AND kind NOT IN '
         "('${SourceKind.local}', '${SourceKind.plugin}')",
         const [],
       );
@@ -237,7 +242,16 @@ class BackupReader {
         yield await _lines(part, rows);
       }
     }
-    yield* _pages(part, select, query.where);
+    var condition = query.where;
+    if (part == BackupPart.cloudFolders && undoBreak == 10) {
+      condition =
+          'EXISTS (SELECT 1 FROM sources AS s '
+          'WHERE s.id = t.source_id AND s.deleted_at IS NULL)';
+    }
+    if (part == BackupPart.cloudFolders && undoBreak == 20) {
+      condition = 't.deleted_at IS NULL';
+    }
+    yield* _pages(part, select, condition);
   }
 
   /// The rows of [select], [batchRows] at a time by rowid.
@@ -266,7 +280,12 @@ class BackupReader {
     final columns = _longColumns[part];
     final size =
         // Bytes, without loading the text.
-        columns?.map((c) => 'coalesce(octet_length("$c"), 0)').join(' + ') ??
+        columns
+            ?.map(
+              (c) =>
+                  'coalesce(${undoBreak == 15 ? '' : 'octet_'}length("$c"), 0)',
+            )
+            .join(' + ') ??
         '0';
     final rows = await _query(
       'SELECT rowid AS id, $size AS size FROM "$table" '
@@ -334,6 +353,9 @@ class BackupReader {
       fields
         ..add('t.uid AS "track"')
         ..add('t.id AS "_track_id"');
+    }
+    if (undoBreak == 25 && part == BackupPart.tracks) {
+      fields.add('t.scan_error AS "scan_error"');
     }
     if (part == BackupPart.trackEdits) {
       // Keyed by the uid of the song, not its number.
@@ -477,16 +499,31 @@ class BackupReader {
 BackupLine _installedLine(BackupLine line, Object? manifest) {
   // A shared link may hold a token anywhere: of a link install the host stays.
   final fromLink =
-      line['type'] == 'plugin' && line['origin'] == PluginOriginValues.link;
+      undoBreak != 3 &&
+      line['type'] == 'plugin' &&
+      line['origin'] == PluginOriginValues.link;
+  if (undoBreak == 19 && fromLink) {
+    return {
+      'type': 'plugin',
+      'name': line['name'],
+      'origin': line['origin'],
+      'origin_label': linkHost(line['origin_label']! as String),
+    };
+  }
   for (final field in const ['url', 'repo_url', 'origin_label']) {
     if (line[field] case final String value) {
       line[field] = fromLink && field == 'origin_label'
           ? linkHost(value)
+          : undoBreak == 4
+          ? value
           : shareableLink(value);
     }
   }
   if (manifest is String) {
-    if (_object(manifest)?['name'] case final String name) line['name'] = name;
+    if (_object(manifest)?['name'] case final String name when undoBreak != 7) {
+      line['name'] = name;
+    }
+    if (undoBreak == 16) line['manifest'] = manifest;
   }
   return line;
 }

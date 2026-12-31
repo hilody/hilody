@@ -12,6 +12,7 @@ import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/domain/backup_settings.dart';
 import 'package:hilody/src/backup/domain/shareable_link.dart';
 import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/src/database/tables/library_cover_tables.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
@@ -1014,6 +1015,39 @@ Matcher _lines(Map<String, List<Row>> expected) => equals({
 });
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    15,
+    16,
+    18,
+    19,
+    20,
+    21,
+    24,
+    25,
+  ]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late AppDatabase db;
   late Directory dir;
   late File target;
