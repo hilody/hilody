@@ -1,17 +1,24 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
+import '../../domain/remote_playback.dart';
 import '../stream_cache/cache_session.dart';
+import '../stream_cache/stream_store.dart';
 import 'upstream_opener.dart';
 
-/// An opener that stores what [inner] delivers in the [session] of the
-/// playback.
+/// Serves what the [session] of the playback has stored, and stores what
+/// [inner] delivers for the rest.
 class CachedOpener implements UpstreamOpener {
-  const CachedOpener(this.session, this.inner);
+  const CachedOpener(this.session, this.inner, this.fileFailure);
 
   final CacheSession session;
   final UpstreamOpener inner;
+
+  /// What a failed read of the stored file is reported as. It never goes on
+  /// over the network: the file there may be another one by now.
+  final RemoteFailure fileFailure;
 
   @override
   Future<BodyResult<ChunkResult>> open(
@@ -22,10 +29,20 @@ class CachedOpener implements UpstreamOpener {
     required Duration deadline,
     bool Function()? takeRequest,
   }) async {
+    if (session.broken) return Err(fileFailure);
+    final stored = await session.storedAt(start);
+    if (stored != null) {
+      final total = session.total!;
+      final last = math.min(end ?? total - 1, stored.end - 1);
+      final body = _StoredBody(this, stored.reader, start, last + 1, total);
+      return Ok(ChunkOpen(body, start, last, total, target, fromStore: true));
+    }
+    // Ask only up to what is stored already.
+    final next = session.nextStored(start);
     final result = await inner.open(
       target,
       start,
-      end,
+      next == null ? end : math.min(end ?? next - 1, next - 1),
       cancel: cancel,
       deadline: deadline,
       takeRequest: takeRequest,
@@ -81,4 +98,49 @@ class _StoringBody implements UpstreamBody {
 
   @override
   Future<void> close() => _inner.close();
+}
+
+class _StoredBody implements UpstreamBody {
+  _StoredBody(
+    this._opener,
+    this._reader,
+    this._at,
+    this._stop,
+    this.totalLength,
+  );
+
+  final CachedOpener _opener;
+  final StreamReader _reader;
+  int _at;
+  final int _stop;
+
+  @override
+  final int totalLength;
+  @override
+  int get status => 206;
+  @override
+  bool get rangeHonoured => true;
+
+  @override
+  Future<BodyResult<UpstreamRead>> read({
+    required int maxBytes,
+    required Duration wait,
+  }) async {
+    if (_at >= _stop) {
+      return Ok((bytes: Uint8List(0), isIdle: false, done: true));
+    }
+    final bytes = await _reader.read(_at, math.min(maxBytes, _stop - _at));
+    // The playback ended and closed the reader: no fault of the file.
+    if (_opener.session.closed) return const Err(null);
+    if (bytes == null) {
+      _opener.session.markBroken();
+      return Err(_opener.fileFailure);
+    }
+    _at += bytes.length;
+    return Ok((bytes: bytes, isIdle: false, done: false));
+  }
+
+  /// The reader belongs to the session.
+  @override
+  Future<void> close() async {}
 }

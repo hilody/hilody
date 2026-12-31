@@ -45,7 +45,14 @@ class CacheSession {
   /// so nothing touches the disk before the answer of [mayKeep].
   List<(int, Uint8List)>? _waiting;
   var _waitingBytes = 0;
+  Future<StreamReader?>? _reader;
   var _closed = false;
+  var _broken = false;
+
+  bool get closed => _closed;
+
+  /// The stored file could not be read: this playback cannot go on.
+  bool get broken => _broken;
 
   /// Size of the file being stored; null when this playback stores nothing.
   int? get total => _total;
@@ -66,6 +73,10 @@ class CacheSession {
     final held = _waiting!;
     _waiting = null;
     if (copy == null) return;
+    if (!_closed) {
+      // Queued ahead of the writes, so a read never waits behind them.
+      _reader = store.openReader(copy);
+    }
     // A copy without its start could never be complete.
     if (_closed || !store.writeHead(copy, head)) {
       unawaited(store.dropCopy(copy));
@@ -124,6 +135,24 @@ class CacheSession {
     return out.future;
   }
 
+  /// The stored run holding [offset] and where it ends; null when that byte
+  /// has to come from upstream.
+  Future<({StreamReader reader, int end})?> storedAt(int offset) async {
+    final end = _copy?.ranges.availableEnd(offset);
+    if (end == null || _closed) return null;
+    final reader = await _reader;
+    return reader == null ? null : (reader: reader, end: end);
+  }
+
+  /// Where the next stored run after [offset] begins, or null.
+  int? nextStored(int offset) => _copy?.ranges.nextStart(offset);
+
+  /// Drops the copy whose file failed a read.
+  void markBroken() {
+    _broken = true;
+    if (_copy case final copy?) unawaited(store.dropCopy(copy));
+  }
+
   /// Offers bytes of the file for [offset]. Never waits for the disk.
   void add(int offset, Uint8List bytes) {
     final total = _total;
@@ -145,6 +174,7 @@ class CacheSession {
     if (_closed) return;
     _closed = true;
     store.release(key);
+    unawaited(_reader?.then((reader) => reader?.close()));
     if (_copy case final copy?) unawaited(store.closeCopy(copy));
   }
 }

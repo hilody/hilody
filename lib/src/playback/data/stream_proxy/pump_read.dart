@@ -66,9 +66,11 @@ extension PumpRead on PumpSource {
                   math.min(value.bytes.length, discard + span - got),
                 );
           got += bytes.length;
-          if (bytes.isNotEmpty) _p.noteFed();
+          if (bytes.isNotEmpty && !open.fromStore) _p.noteFed();
           await sink(bytes);
           if (gone()) return (got: got, end: const AttemptOver());
+          // Bytes from disk refill no budget and end no run of failed tries.
+          if (open.fromStore) continue;
           _sinceProgress += bytes.length;
           if (_sinceProgress >= _hub.limits.minChunkProgress) _progress();
       }

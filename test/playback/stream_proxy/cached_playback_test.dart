@@ -58,6 +58,13 @@ class _Server implements UpstreamOpener {
   final Uint8List data;
   bool ranges = true;
 
+  /// From this offset on the network is gone.
+  int? offlineFrom;
+
+  /// The next body ends after this many bytes.
+  int? breakAfter;
+  _Clock? clock;
+
   /// The `start-end` of every request.
   final asked = <String>[];
 
@@ -70,15 +77,27 @@ class _Server implements UpstreamOpener {
     required Duration deadline,
     bool Function()? takeRequest,
   }) async {
-    takeRequest?.call();
-    final last = math.min(end ?? data.length - 1, data.length - 1);
+    if (!(takeRequest?.call() ?? true)) return const Err(_unreadable);
+    var last = math.min(end ?? data.length - 1, data.length - 1);
     asked.add('$start-$last');
-    final body = _Body(
-      data,
-      ranges ? start : 0,
-      ranges ? last + 1 : data.length,
-      ranges,
-    );
+    if (offlineFrom case final from? when start >= from) {
+      clock?.time = clock!.time.add(const Duration(seconds: 4));
+      return const Err(
+        RemoteFailure(
+          RemoteFailureKind.offline,
+          origin: CloudOrigin('uid'),
+          sourceName: 'Cloud',
+          code: 'unreachable',
+        ),
+      );
+    }
+    var stop = ranges ? last + 1 : data.length;
+    final from = ranges ? start : 0;
+    if (breakAfter case final n?) {
+      breakAfter = null;
+      stop = from + n;
+    }
+    final body = _Body(data, from, stop, ranges);
     return Ok(ChunkOpen(body, start, last, data.length, target));
   }
 }
@@ -142,6 +161,12 @@ Uint8List _mp3(int n) {
   return data;
 }
 
+const _unreadable = RemoteFailure(
+  RemoteFailureKind.track,
+  origin: CloudOrigin('uid'),
+  sourceName: 'Cloud',
+);
+
 final _key = StreamKey(StreamRoute.cloud, 'uid', 'song.mp3');
 
 void main() {
@@ -163,9 +188,13 @@ void main() {
   void serve(Uint8List data, [ProxyLimits limits = _limits]) {
     server = _Server(data);
     hub = _Hub(server, limits);
+    server.clock = hub.clock;
   }
 
-  Playthrough playthrough({Future<bool> Function()? mayKeep}) {
+  Playthrough playthrough({
+    Future<bool> Function()? mayKeep,
+    List<RemoteFailure>? cuts,
+  }) {
     final p = Playthrough(
       url: 'track',
       origin: const CloudOrigin('uid'),
@@ -173,7 +202,7 @@ void main() {
       itemId: 'song',
       limits: hub.limits,
       clock: hub.clock,
-      onCut: (_, _, _) {},
+      onCut: (_, _, failure) => cuts?.add(failure),
       onEnded: (_) {},
     );
     p.cacheSession = CacheSession(
@@ -188,7 +217,7 @@ void main() {
 
   /// Opens [p] as a route does, from the network.
   Future<void> openFromServer(Playthrough p) async {
-    final opener = CachedOpener(p.cacheSession!, server);
+    final opener = CachedOpener(p.cacheSession!, server, _unreadable);
     final first = await opener.open(
       UpstreamTarget(Uri(), const {}),
       0,
@@ -301,5 +330,207 @@ void main() {
     expect((await play(p)).bytes, server.data);
     await store.settle();
     expect(await files(dir), isEmpty);
+  });
+
+  group('stored spans', () {
+    test('a seek ahead and back asks only for what is missing', () async {
+      serve(_mp3(20000));
+      final p = playthrough();
+      await openFromServer(p);
+      final head = p.headLength;
+      expect(
+        (await play(p, 10000, 13999)).bytes,
+        server.data.sublist(10000, 14000),
+      );
+      await store.settle();
+      server.asked.clear();
+      expect((await play(p)).bytes, server.data);
+      expect(server.asked, [
+        '$head-${head + 4095}',
+        '${head + 4096}-${head + 8191}',
+        '${head + 8192}-9999',
+        '14000-18095',
+        '18096-19999',
+      ]);
+      expect(await stored(), server.data);
+
+      server.asked.clear();
+      expect((await play(p, 5000)).bytes, server.data.sublist(5000));
+      expect(server.asked, isEmpty);
+    });
+
+    test('two bodies of one song both get the whole file', () async {
+      serve(_mp3(40000));
+      final p = playthrough();
+      await openFromServer(p);
+      final both = await Future.wait([play(p), play(p, 700)]);
+      expect(both[0].bytes, server.data);
+      expect(both[1].bytes, server.data.sublist(700));
+      expect(await stored(), server.data);
+    });
+
+    test('a broken connection is resumed and stored right', () async {
+      serve(_mp3(20000));
+      final p = playthrough();
+      await openFromServer(p);
+      server.breakAfter = 1500;
+      expect((await play(p)).bytes, server.data);
+      expect(await stored(), server.data);
+    });
+
+    test('a server without ranges is stored from byte zero', () async {
+      serve(_mp3(20000));
+      server.ranges = false;
+      final p = playthrough();
+      await openFromServer(p);
+      expect((await play(p)).bytes, server.data);
+      expect(await stored(), server.data);
+      server.asked.clear();
+      expect((await play(p, 9000)).bytes, server.data.sublist(9000));
+      expect(server.asked, isEmpty);
+    });
+
+    test('after a stored start a whole answer is read from zero', () async {
+      serve(_mp3(20000));
+      final p = playthrough();
+      await openFromServer(p);
+      await store.settle();
+      server.ranges = false;
+      expect((await play(p)).bytes, server.data);
+      expect(await stored(), server.data);
+    });
+
+    test('a file that cannot be read ends the body at once', () async {
+      serve(_mp3(20000));
+      final cuts = <RemoteFailure>[];
+      final p = playthrough(cuts: cuts);
+      await openFromServer(p);
+      await play(p);
+      await store.settle();
+      final data = (await files(dir)).firstWhere((f) => f.endsWith('.data'));
+      File('${dir.path}/$data').writeAsBytesSync(server.data.sublist(0, 8000));
+      server.asked.clear();
+
+      final got = await play(p, p.headLength);
+      expect(got.cut, isTrue);
+      expect(cuts.single.kind, RemoteFailureKind.track);
+      expect(p.dead, same(cuts.single));
+      expect(p.cacheSession!.broken, isTrue);
+      expect(server.asked, isEmpty);
+      await store.settle();
+      expect(store.lookup(_key), isNull);
+    });
+
+    test('clearing the store during a body does not stop it', () async {
+      serve(_mp3(20000));
+      final p = playthrough();
+      await openFromServer(p);
+      await play(p);
+      await store.settle();
+      final got = BytesBuilder();
+      var cleared = false;
+      await for (final piece in BodyPump(hub, p, from: 0, end: 19999).stream) {
+        got.add(piece);
+        if (!cleared && got.length > 8000) {
+          cleared = true;
+          expect(await store.clear(), isTrue);
+        }
+      }
+      expect(got.takeBytes(), server.data);
+      // Nothing is left to read, and the next body comes from the network.
+      expect((await play(p)).bytes, server.data);
+    });
+
+    test('a full disk stores nothing and the song plays', () async {
+      await store.close();
+      store = StreamStore(dir, freeSpace: (_) async => 0);
+      await store.ready;
+      await store.settle();
+      serve(_mp3(20000));
+      final p = playthrough();
+      await openFromServer(p);
+      expect((await play(p)).bytes, server.data);
+      await store.settle();
+      expect(await files(dir), isEmpty);
+    });
+  });
+
+  group('stored bytes are no proof of the network', () {
+    const big = ProxyLimits(
+      chunkBytes: 1 << 20,
+      markerScan: 1024,
+      maxTagBytes: 2048,
+      reconnectDelay: Duration.zero,
+      reconnectDelayCap: Duration.zero,
+    );
+
+    /// A playback that stored the first [bytes] of its song, then lost the
+    /// network, and starts the song again.
+    Future<Playthrough> replayOffline(int bytes) async {
+      serve(_mp3(bytes + 200000), big);
+      final p = playthrough();
+      await openFromServer(p);
+      await play(p, 0, bytes - 1);
+      await store.settle();
+      server.offlineFrom = bytes;
+      return p;
+    }
+
+    for (final (sent, lost) in [(300 * 1024, true), (3 * 1024 * 1024, false)]) {
+      test('after $sent stored bytes start lost is $lost', () async {
+        final p = await replayOffline(sent);
+        final got = await play(p);
+        expect(got.cut, isTrue);
+        expect(got.bytes.length, sent);
+        expect(p.startLost, lost);
+      });
+    }
+
+    test('they clear no older cut', () async {
+      serve(_mp3(20000));
+      final p = playthrough();
+      await openFromServer(p);
+      await play(p);
+      await store.settle();
+      const failure = RemoteFailure(
+        RemoteFailureKind.offline,
+        origin: CloudOrigin('uid'),
+        sourceName: 'Cloud',
+      );
+      hub.memory.record(p.url, failure, seq: p.seq);
+      p.noteCut(9000);
+
+      server.asked.clear();
+      await play(p, p.headLength);
+      expect(server.asked, isEmpty);
+      expect(p.cutAt, 9000);
+      expect(hub.memory.of(p.url), same(failure));
+    });
+
+    test('they refill no request budget', () async {
+      // Progress is one network chunk of less than this, then disk.
+      const limits = ProxyLimits(
+        chunkBytes: 4096,
+        readBytes: 1024,
+        markerScan: 1024,
+        maxTagBytes: 2048,
+        minChunkProgress: 6000,
+        reconnectDelay: Duration.zero,
+        reconnectDelayCap: Duration.zero,
+      );
+      serve(_mp3(20000), limits);
+      final p = playthrough();
+      await openFromServer(p);
+      await play(p, 8192, 16383);
+      await store.settle();
+      server
+        ..offlineFrom = 16384
+        // Time stands still: only the request budget can end the body.
+        ..clock = null
+        ..asked.clear();
+      expect((await play(p, 4096)).cut, isTrue);
+      // The one request before the stored run is paid from the same budget.
+      expect(server.asked, hasLength(limits.requestBudget(20000)));
+    });
   });
 }

@@ -98,7 +98,11 @@ class PumpSource {
     final session = _p.cacheSession;
     final opener = session == null
         ? connection.opener
-        : CachedOpener(session, connection.opener);
+        : CachedOpener(
+            session,
+            connection.opener,
+            refusal(ProxyRefusal.badAnswer),
+          );
     final result = await opener.open(
       _p.target ?? connection.target,
       from,
@@ -150,7 +154,14 @@ class PumpSource {
         return (
           chunk: o.handle.rangeHonoured
               ? o
-              : ChunkOpen(o.handle, from, o.total - 1, o.total, o.target),
+              : ChunkOpen(
+                  o.handle,
+                  from,
+                  o.total - 1,
+                  o.total,
+                  o.target,
+                  fromStore: o.fromStore,
+                ),
           stop: null,
         );
       case Ok():

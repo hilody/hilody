@@ -55,9 +55,10 @@ class BodyPump extends BodyStream {
     final o = await src.open(pos, to);
     final chunk = o.chunk;
     if (chunk == null) return o.stop!;
-    reached(cuts);
+    if (!chunk.fromStore) reached(cuts);
     final limit = (chunk.handle.rangeHonoured ? to : end) - pos + 1;
-    final r = await src.consume(chunk, limit, send);
+    final sink = chunk.fromStore ? sendStored : send;
+    final r = await src.consume(chunk, limit, sink);
     src.closeHandle();
     return r.end;
   });

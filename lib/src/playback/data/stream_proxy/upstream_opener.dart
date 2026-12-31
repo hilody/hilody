@@ -54,13 +54,23 @@ sealed class ChunkResult {
 /// A validated response: the body to read covers `start..end` of [total] bytes.
 /// [target] is where it came from, to start the next chunk with.
 class OpenedChunk<H> extends ChunkResult {
-  const OpenedChunk(this.handle, this.start, this.end, this.total, this.target);
+  const OpenedChunk(
+    this.handle,
+    this.start,
+    this.end,
+    this.total,
+    this.target, {
+    this.fromStore = false,
+  });
 
   final H handle;
   final int start;
   final int end;
   final int total;
   final UpstreamTarget target;
+
+  /// Read from the stream cache: it says nothing about the network.
+  final bool fromStore;
 }
 
 typedef ChunkOpen = OpenedChunk<UpstreamBody>;
