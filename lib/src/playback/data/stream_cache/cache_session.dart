@@ -49,6 +49,9 @@ class CacheSession {
 
   /// A piece did not fit: nothing after it is kept, so the copy gets one hole.
   var _waitingFull = false;
+
+  /// Ends the wait for [mayKeep].
+  void Function()? _stopAsking;
   Future<StreamReader?>? _reader;
   var _closed = false;
   var _broken = false;
@@ -130,8 +133,6 @@ class CacheSession {
     Duration answerWithin,
   ) async {
     final allowed = await _answer(clock, answerWithin);
-    // A refusal also covers what an earlier playback stored.
-    if (allowed == false) unawaited(store.drop(key));
     if (allowed != true || _closed) return null;
     return store.create(
       key,
@@ -151,18 +152,22 @@ class CacheSession {
     final ask = mayKeep;
     if (ask == null) return Future.value(true);
     final out = Completer<bool?>();
+    Timer? timer;
     void settle(bool? allowed) {
+      timer?.cancel();
       if (!out.isCompleted) out.complete(allowed);
     }
 
-    final timer = clock.timer(within, () => settle(null));
+    timer = clock.timer(within, () => settle(null));
+    _stopAsking = () => settle(null);
     Future.sync(ask).then(
       (allowed) {
-        timer.cancel();
+        // A refusal also covers what an earlier playback stored, even one
+        // that comes after this playback stopped waiting.
+        if (allowed == false) unawaited(store.drop(key));
         settle(allowed);
       },
       onError: (Object e) {
-        timer.cancel();
         _log.warning('stream cache keep check failed: ${e.runtimeType}');
         settle(null);
       },
@@ -209,6 +214,9 @@ class CacheSession {
   void close() {
     if (_closed) return;
     _closed = true;
+    // A skipped song must not hold its bytes until the source answers.
+    _waiting?.clear();
+    _stopAsking?.call();
     store.release(key);
     unawaited(_reader?.then((reader) => reader?.close()));
     if (_copy case final copy?) unawaited(store.closeCopy(copy));

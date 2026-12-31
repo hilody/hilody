@@ -399,6 +399,28 @@ void main() {
       await store.settle();
       expect(store.lookup(_key), isNotNull);
     });
+
+    test('frees what waited for the source, whose no still counts', () async {
+      serve(_mp3(20000));
+      final first = playthrough();
+      await openFromServer(first);
+      await play(first, 0, 7999);
+      first.end();
+      await store.settle();
+
+      final answer = Completer<bool>();
+      final p = playthrough(mayKeep: () => answer.future);
+      await openFromServer(p);
+      await play(p);
+      expect(p.cacheSession!.waitingBytes, greaterThan(0));
+      p.end();
+      expect(p.cacheSession!.waitingBytes, 0);
+      await pumpEventQueue();
+      answer.complete(false);
+      await pumpEventQueue();
+      await store.settle();
+      expect(await files(dir), isEmpty);
+    });
   });
 
   test('a song being played is not evicted', () async {
