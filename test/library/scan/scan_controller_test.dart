@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/data/scan/library_counts.dart';
 import 'package:hilody/src/library/data/scan/scan_pipeline_types.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/scan/scan_controller.dart';
+import 'package:hilody/src/library/state/scan/scan_controller_provider.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
 
 import 'support/fake_timers.dart';
 
@@ -268,6 +271,35 @@ void main() {
     await timers.settle();
     expect(controller.problems.value.unreachable, isEmpty);
     expect(controller.problems.value.skipped, 0);
+  });
+
+  test('the problems provider follows the passes', () async {
+    final container = ProviderContainer(
+      overrides: [scanControllerProvider.overrideWithValue(controller)],
+    );
+    addTearDown(container.dispose);
+    final seen = <ScanProblems>[];
+    container.listen(
+      scanProblemsProvider,
+      (_, next) => seen.add(next),
+      fireImmediately: true,
+    );
+
+    onPass = (_, _, _) async => _done()
+      ..unreachable.add('/card')
+      ..skipped = 2;
+    await controller.rescan();
+    await timers.settle();
+    await container.pump();
+    expect(seen.last.unreachable, ['/card']);
+    expect(seen.last.skipped, 2);
+
+    onPass = (_, _, _) async => _done();
+    await controller.rescan();
+    await timers.settle();
+    await container.pump();
+    expect(seen.last.unreachable, isEmpty);
+    expect(seen.last.skipped, 0);
   });
 
   test('retrying unreadable files holds for one pass only', () async {
