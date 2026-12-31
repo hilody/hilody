@@ -260,7 +260,7 @@ void main() {
   });
 
   group('row menu', () {
-    test('adds the song\'s history and the red removal', () {
+    test('adds the song\'s history and the reversible removal', () {
       final play = playAt(7, DateTime(2026, 11, 19, 20));
       final rows = historyRowMenuItems(_l10n, play);
       expect(
@@ -269,7 +269,11 @@ void main() {
       );
       expect(rows.first.action, MenuAction.go(HistoryLocations.track(7)));
       expect(rows.first.danger, isFalse);
-      expect(rows.last.danger, isTrue);
+      expect(rows.last.danger, isFalse);
+      expect(rows.map((r) => r.id), [
+        MenuItemId.songHistory,
+        MenuItemId.historyRemove,
+      ]);
       expect(rows.last.action, isA<RunAction>());
     });
   });
