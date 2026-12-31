@@ -8126,13 +8126,7 @@ class AppLocalizationsEn extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Show $countString more files',
-      one: 'Show 1 more file',
-    );
-    return '$_temp0';
+    return 'Show more ($countString left)';
   }
 
   @override

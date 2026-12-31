@@ -7340,12 +7340,7 @@ class AppLocalizationsVi extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Xem thêm $countString tệp',
-    );
-    return '$_temp0';
+    return 'Xem thêm (còn $countString tệp)';
   }
 
   @override

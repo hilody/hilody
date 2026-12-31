@@ -10707,7 +10707,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsUnreadableMore.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Show 1 more file} other{Show {count} more files}}'**
+  /// **'Show more ({count} left)'**
   String settingsUnreadableMore(int count);
 
   /// No description provided for @settingsUnreadableGroup.

@@ -5402,7 +5402,7 @@
   "settingsUnreadableTransient": "Lỗi tạm thời ở lần quét vừa rồi",
   "settingsUnreadableTransientHint": "Hilody tự thử lại ở lần quét sau.",
   "settingsUnreadableSkipped": "{count, plural, other{{count} tệp khác chưa đọc được lần này, thông tin cũ được giữ}}",
-  "settingsUnreadableMore": "{count, plural, other{Xem thêm {count} tệp}}",
+  "settingsUnreadableMore": "Xem thêm (còn {count} tệp)",
   "settingsUnreadableGroup": "{title} · {count}",
   "settingsBackupSection": "Sao lưu",
   "settingsBackupExport": "Xuất ra tệp",

@@ -5644,7 +5644,7 @@
       }
     }
   },
-  "settingsUnreadableMore": "{count, plural, =1{Show 1 more file} other{Show {count} more files}}",
+  "settingsUnreadableMore": "Show more ({count} left)",
   "@settingsUnreadableMore": {
     "placeholders": {
       "count": {

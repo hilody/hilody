@@ -111,7 +111,7 @@ void main() {
     await _open(tester, _State(), _broken(1000));
     expect(find.text('49.mp3'), findsOneWidget);
     expect(find.text('50.mp3'), findsNothing);
-    await tester.tap(find.text('Show 950 more files'));
+    await tester.tap(find.text('Show more (950 left)'));
     await tester.pumpAndSettle();
     expect(find.text('50.mp3'), findsOneWidget);
   });
