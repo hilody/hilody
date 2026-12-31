@@ -310,3 +310,23 @@ adopted on open; plugin prepares end on urgent open), but **no production caller
 invokes `RemotePlayback.prepare`** (`RoutedRemotePlayback.prepare` only
 forwards). **Todo:** wire into `PlayerController` / `MediaKitEngine` next-track
 hand-off, or remove.
+
+## Implemented, not wired: the stream cache store
+
+`StreamStore` (`lib/src/playback/data/stream_cache/`) keeps remote audio on
+disk, but nothing creates one yet: the pump still runs on `NoStreamCache`, so
+playback does not change.
+
+- **Layout:** `<root>/<cloud|plugin>-<sha256(sources.uid)>/<item>.<code>.data`
+  plus `<item>.json` (copy code, `tracks.uid`, size, format, present byte
+  ranges, version stamps; never a URL, header, token, locator or title).
+- **Copies:** each copy has its own code and data file. Replacing one deletes
+  the JSON first, so a late write or a crash cannot mix two copies. The JSON is
+  written to a temp file and renamed after the data is flushed.
+- **Ownership:** an exclusive lock on `.lock` and a random code in `.owner`.
+  A second window or process runs without the store; a folder deleted while
+  running is taken again. Nothing is read or written before the opening scan.
+- **Limits:** a size cap (1 GiB by default) and 500 MiB left free on the disk
+  (`platform/data/free_space.dart`). Songs outside the play queue go first,
+  least recently used first; held songs stay.
+- A disk error never reaches the caller: the song is just not cached.
