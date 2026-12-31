@@ -295,14 +295,17 @@ Future<void> waitForFavoriteWrites(ProviderContainer container) async {
   }
 }
 
+/// Through the open page's queue, so its list updates at once.
 Future<PlaylistRemoval?> _removeFavoriteEntries(
   ProviderContainer container,
   List<String> uids,
-) async {
-  await waitForFavoriteWrites(container);
-  return container
-      .read(playlistStoreProvider)
-      .removeEntries(PlaylistUids.favorites, uids);
+) {
+  final page = playlistPageProvider(PlaylistUids.favorites);
+  return container.read(page.exists)
+      ? container.read(page.notifier).removeStored(uids)
+      : container
+            .read(playlistStoreProvider)
+            .removeEntries(PlaylistUids.favorites, uids);
 }
 
 Future<void> _clearFavoritesEntries(

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../icons/k_icons.dart';
 import '../../tokens/k_shape.dart';
 import 'k_menu_row.dart';
-import 'k_menu_action_bar.dart';
 import '../k_icon_button.dart';
 
 /// Header of a menu's root page. A plain widget when the page has no action;

@@ -99,8 +99,8 @@ KMenuPage renderMenu(
             for (final id in tiles)
               if (rows[id] case final item?)
                 _tile(item, pageOf, l10n, runner)
-              else if (slots[id] case final slot?)
-                slot,
+              else
+                ?slots[id],
             if (spec.advanced.any((group) => group.isNotEmpty))
               _tile(
                 MenuItemSpec(
