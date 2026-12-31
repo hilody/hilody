@@ -38,6 +38,9 @@ class Playthrough extends core.Playthrough {
   /// plugin.
   bool fromStore = false;
 
+  /// Opened again because the stored copy failed.
+  bool reload = false;
+
   final run = RunCancel();
   StreamAnswer? answer;
   @override

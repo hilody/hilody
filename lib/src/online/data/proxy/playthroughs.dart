@@ -180,6 +180,7 @@ class Playthroughs implements StreamHub {
     );
     p.seq = c.seq;
     p.prepared = prepared;
+    p.reload = cache?.served.begin(url) ?? false;
     _live[url] = p;
     // A prepared playthrough holds nothing until the engine counts it.
     if (!prepared) memory.hold(url, p);

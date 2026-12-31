@@ -271,6 +271,51 @@ void main() {
     expect(storedOf(rig), lessThan(_short));
   });
 
+  test('a stored file that fails mid song is dropped and said once', () async {
+    final rig = await start();
+    await play(rig);
+    final url = await rig.url();
+    expect(await rig.open(url), isNotNull);
+    final data = File(files().singleWhere((f) => f.endsWith('.data')));
+    data.openSync(mode: FileMode.append)
+      ..truncateSync(40 << 10)
+      ..closeSync();
+
+    // The body is cut short of its length.
+    await rig.get(url).then((_) {}, onError: (Object _) {});
+    expect(rig.w.runner.proxyFailures, isEmpty);
+    expect(rig.port.dropCached(url), isTrue);
+    expect(rig.port.dropCached(url), isFalse);
+    await store.settle();
+    expect(store.lookup(keyOf(rig)), isNull);
+
+    // The reload reads upstream, and is not blamed on a copy again.
+    final asked = rig.w.fixture.requests.length;
+    expect(await rig.open(url), isNotNull);
+    expect(rig.w.fixture.requests.length, greaterThan(asked));
+    expect(rig.port.dropCached(url), isFalse);
+  });
+
+  test('only a copy of an earlier playback is blamed', () async {
+    final rig = await start();
+    final url = await rig.url();
+    final first = Completer<void>();
+    expect(await rig.open(url, first.future), isNotNull);
+    expect(rig.port.dropCached(url), isFalse, reason: 'just fetched');
+    await rig.get(url);
+    await until(() => storedOf(rig) == _short);
+    first.complete();
+    await until(() => rig.port.playthroughs.count == 0);
+
+    expect(await rig.open(url), isNotNull);
+    rig.lock();
+    expect((await rig.get(url)).$1, 404);
+    expect(rig.port.dropCached(url), isFalse, reason: 'the lock is to blame');
+    rig.w.locked = {};
+    expect(await rig.open(url), isNotNull);
+    expect(rig.port.dropCached(url), isTrue);
+  });
+
   test('a cache that is off reads no config and stores nothing', () async {
     await store.close();
     store = open(capBytes: 0);

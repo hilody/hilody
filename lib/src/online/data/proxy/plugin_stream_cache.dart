@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/row_uids.dart';
 import '../../../playback/data/stream_cache/cache_session.dart';
+import '../../../playback/data/stream_cache/served_copies.dart';
 import '../../../playback/data/stream_cache/stream_store.dart';
 import '../../../playback/data/stream_proxy/upstream_opener.dart';
 import 'install_view.dart';
@@ -20,6 +21,8 @@ class PluginStreamCache {
 
   /// The saved config of an install. Only a hash of it reaches the disk.
   final Future<Map<String, Object?>> Function(String installId) _config;
+
+  final served = ServedCopies();
 
   /// Deletes what is stored for plugins outside [installed].
   Future<bool> sweep(Iterable<InstallView> installed) => store.sweepGroups(
@@ -61,6 +64,7 @@ class PluginStreamCache {
       configSignature: signature,
       background: background,
     );
+    if (!p.reload) served.note(p.url, p.cacheSession!);
     return stale;
   }
 

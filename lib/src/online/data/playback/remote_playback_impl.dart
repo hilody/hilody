@@ -71,7 +71,12 @@ class OnlineRemotePlayback implements RemotePlayback {
       failureLog: failureLog,
       wake: wake,
       cache: cache,
-      onCut: failureLog.noteCut,
+      // A stored file that cannot be read says nothing about the plugin.
+      onCut: (p, offset, failure) {
+        if (p.cacheSession?.broken != true) {
+          failureLog.noteCut(p, offset, failure);
+        }
+      },
     );
     final handler = ProxyHandler(
       hub: playthroughs,
@@ -229,9 +234,27 @@ class OnlineRemotePlayback implements RemotePlayback {
         );
   }
 
-  /// Plugin streams keep no stored copy.
   @override
-  bool dropCached(Uri uri) => false;
+  bool dropCached(Uri uri) {
+    final url = canonicalProxyUrl(uri.toString());
+    final cache = this.cache;
+    if (url == null || cache == null) return false;
+    final dropped = cache.served.drop(
+      url,
+      unexplained: () => memory.of(url) == null,
+      allowed: () {
+        final target = matchProxyPath(
+          uri.pathSegments,
+          uri.path,
+          token: token.value,
+        );
+        return target != null && playthroughs.view(target) != null;
+      },
+    );
+    // The reload must not join the playback that failed.
+    if (dropped) playthroughs.lookup(url)?.end();
+    return dropped;
+  }
 
   /// Ends the watcher, every playthrough, the server and the gate's timer.
   Future<void> close() async {
