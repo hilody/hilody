@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:hilody_source_api/hilody_source_api.dart' show StorageProvider;
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show CancelToken, KeepPolicyProvider, SourcePriority, StorageProvider;
 import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
@@ -11,6 +12,10 @@ import '../../../../foundation/result.dart';
 import '../../../../platform/domain/network_cost.dart';
 import '../../../../playback/data/remote_open_coordinator.dart'
     show OpenClock, SystemOpenClock;
+import '../../../../playback/data/stream_cache/cache_session.dart';
+import '../../../../playback/data/stream_cache/stream_entry_file.dart';
+import '../../../../playback/data/stream_cache/stream_store.dart';
+import '../../../../playback/data/stream_proxy/cached_opener.dart';
 import '../../../../playback/data/stream_proxy/failure_memory.dart';
 import '../../../../playback/data/stream_proxy/loopback_listener.dart';
 import '../../../../playback/data/stream_proxy/media_sniff.dart';
@@ -37,7 +42,9 @@ final _log = Logger('cloud.proxy');
 
 /// Single-query database lookup for cloud playback routing.
 typedef CloudTrackRecord = ({
+  String uid,
   String locator,
+  String? revision,
   int? sizeBytes,
   String status,
   String? scanError,
@@ -59,6 +66,9 @@ class _CloudPlaythrough extends Playthrough {
   final int trackId;
   String? locator;
   int? knownSize;
+
+  /// Served from the complete stored copy of the song.
+  bool fromStore = false;
   CloudOrigin get cloudOrigin => origin as CloudOrigin;
 
   /// The providers this stream reads from, borrowed until it ends.
@@ -111,6 +121,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     required this.db,
     required this.sessions,
     this.onReachable,
+    this.store,
     this.limits = const ProxyLimits(),
     this.clock = const SystemOpenClock(),
     NetworkCost? networkCost,
@@ -134,11 +145,40 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     );
     _unlistenDrops = sessions.addDropListener(_dropAccount);
     _bind();
+    if (store case final store?) unawaited(_clearStale(store));
+  }
+
+  /// Deletes what was stored for an account removed, or moved to another user,
+  /// while nothing here was running.
+  Future<void> _clearStale(StreamStore store) async {
+    await Future.wait([store.ready, sessions.ready]);
+    final live = sessions.liveUids;
+    if (_closed || live == null) return;
+    await store.sweepGroups(StreamRoute.cloud, live);
+    for (final uid in live) {
+      await _claim(store, uid);
+    }
+  }
+
+  /// Deletes the songs of the account [uid] when it is gone, or when they were
+  /// stored for another user. A new password keeps them.
+  Future<void> _claim(StreamStore store, String uid) async {
+    // Closed sessions know no owner, which says nothing about the account.
+    if (_closed || sessions.liveUids == null) return;
+    final owner = sessions.ownerOf(uid);
+    if (owner == null) {
+      await store.deleteGroup(StreamRoute.cloud, uid);
+    } else {
+      await store.claimGroup(StreamRoute.cloud, uid, owner);
+    }
   }
 
   final AppDatabase db;
   final CloudAccountSessions sessions;
   final void Function(String uid)? onReachable;
+
+  /// The stream cache; null when it is off.
+  final StreamStore? store;
   final NetworkCost? _networkCost;
   final bool ownSessions;
 
@@ -204,7 +244,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   Future<CloudTrackRecord?> _trackById(String uid, int trackId) async {
     final row = await db
         .customSelect(
-          'SELECT t.locator, t.size_bytes, t.status, t.scan_error '
+          'SELECT t.uid, t.locator, t.revision, t.size_bytes, t.status, '
+          't.scan_error '
           'FROM tracks t JOIN sources s ON s.id = t.source_id '
           'WHERE t.id = ? AND s.uid = ? AND s.deleted_at IS NULL',
           variables: [Variable.withInt(trackId), Variable.withString(uid)],
@@ -212,7 +253,9 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         .getSingleOrNull();
     if (row == null) return null;
     return (
+      uid: row.read<String>('uid'),
       locator: row.read<String>('locator'),
+      revision: row.readNullable<String>('revision'),
       sizeBytes: row.readNullable<int>('size_bytes'),
       status: row.read<String>('status'),
       scanError: row.readNullable<String>('scan_error'),
@@ -595,20 +638,63 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     }
     p.hold(provider, sessions.borrow);
     var trackGone = false;
-    final opener = CloudUpstreamOpener(
-      provider: provider,
-      locator: record.locator,
-      origin: p.cloudOrigin,
-      sourceName: account.name,
-      limits: limits,
-      clock: clock,
-      onAuthFailed: sessions.reportAuthFailed,
+    final opener = _opener(
+      p,
+      provider,
+      record.locator,
+      account.name,
       onTrackGone: () => trackGone = true,
-      onReachable: onReachable,
-      knownSize: record.sizeBytes,
-      isOffline: _isOffline,
     );
-    final chunk = await opener.open(
+    final cache = store == null
+        ? null
+        : await _cacheFor(
+            p,
+            account.uid,
+            record,
+            background: _background(p, provider, record.locator, account.name),
+            mayKeep: switch (provider) {
+              final KeepPolicyProvider policy => () => _mayKeep(
+                provider,
+                policy,
+                record.locator,
+              ),
+              _ => null,
+            },
+          );
+    if (p.token.isCancelled) return const OpenFailed(null);
+    var storedBefore = 0;
+    UpstreamOpener upstream = opener;
+    if (cache != null) {
+      final stored = await openStored(
+        p,
+        account.name,
+        limits,
+        left,
+        allowed: cloudSniffFormats,
+      );
+      if (stored != null) {
+        if (stored is OpenDone) {
+          p.fromStore = true;
+          p.answerGen = 1;
+          if (cache.mayKeep != null && !_isOffline()) {
+            unawaited(_dropIfRefused(cache));
+          }
+          _logOpened(record.uid, 'from the store, ${p.total} bytes');
+        }
+        return stored;
+      }
+      storedBefore = cache.store.lookup(cache.key)?.ranges.length ?? 0;
+      upstream = CachedOpener(
+        cache,
+        opener,
+        failureOfRefusal(
+          ProxyRefusal.badAnswer,
+          origin: p.cloudOrigin,
+          sourceName: account.name,
+        ),
+      );
+    }
+    final chunk = await upstream.open(
       UpstreamTarget(Uri(), const {}),
       0,
       limits.chunkBytes - 1,
@@ -633,17 +719,147 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         p,
         account.name,
         open,
-        opener,
+        upstream,
         limits,
         left,
         allowed: cloudSniffFormats,
       );
-      if (out is OpenDone) p.answerGen = 1;
+      if (out is OpenDone) {
+        p.answerGen = 1;
+        if (cache != null) {
+          _logOpened(
+            record.uid,
+            'from the network, ${p.total} bytes, $storedBefore stored before',
+          );
+        }
+      }
       return out;
     } finally {
       await open.handle.close();
     }
   }
+
+  CloudUpstreamOpener _opener(
+    _CloudPlaythrough p,
+    StorageProvider provider,
+    String locator,
+    String name, {
+    required void Function() onTrackGone,
+  }) => CloudUpstreamOpener(
+    provider: provider,
+    locator: locator,
+    origin: p.cloudOrigin,
+    sourceName: name,
+    limits: limits,
+    clock: clock,
+    onAuthFailed: sessions.reportAuthFailed,
+    onTrackGone: onTrackGone,
+    onReachable: onReachable,
+    knownSize: p.knownSize,
+    isOffline: _isOffline,
+  );
+
+  /// For requests nobody waits for: low priority, and no answer is reported to
+  /// the account, the song or the server status. The host limiter sees it.
+  CloudUpstreamOpener _background(
+    _CloudPlaythrough p,
+    StorageProvider provider,
+    String locator,
+    String name,
+  ) => CloudUpstreamOpener(
+    provider: provider,
+    locator: locator,
+    origin: p.cloudOrigin,
+    sourceName: name,
+    limits: limits,
+    clock: clock,
+    onAuthFailed: (_) {},
+    knownSize: p.knownSize,
+    isOffline: _isOffline,
+    priority: SourcePriority.scan,
+  );
+
+  /// The store state of this playback of [record], put on [p]. Null when the
+  /// playback leaves the cache alone: the cache is off or still scanning, or
+  /// the folder of the account could not be made this user's.
+  Future<CacheSession?> _cacheFor(
+    _CloudPlaythrough p,
+    String uid,
+    CloudTrackRecord record, {
+    required UpstreamOpener background,
+    required Future<bool> Function()? mayKeep,
+  }) async {
+    final store = this.store;
+    final owner = sessions.ownerOf(uid);
+    if (store == null || owner == null) return null;
+    // Not remembered when refused: the next song asks again.
+    if (!await store.claimGroup(StreamRoute.cloud, uid, owner)) return null;
+    final key = StreamKey(StreamRoute.cloud, uid, record.locator);
+    final copy = store.lookup(key);
+    if (copy != null && _outdated(copy.info, record, uid)) {
+      await store.dropCopy(copy);
+    }
+    // An ended playback would never close its session.
+    if (p.ended) return null;
+    return p.cacheSession = CacheSession(
+      store,
+      key,
+      trackUid: record.uid,
+      revision: record.revision,
+      sizeBytes: record.sizeBytes,
+      background: background,
+      mayKeep: mayKeep,
+    );
+  }
+
+  /// Asks the source, with its provider borrowed until it answered. Only its
+  /// own answer is returned: a failed borrow or question and one given up
+  /// throw, which stores nothing and drops nothing.
+  Future<bool> _mayKeep(
+    StorageProvider provider,
+    KeepPolicyProvider policy,
+    String locator,
+  ) async {
+    final end = sessions.borrow(provider);
+    final cancel = CancelToken();
+    final timer = clock.timer(limits.openDeadline, cancel.cancel);
+    try {
+      return switch (await policy.mayKeep(locator, cancel: cancel)) {
+        Ok(:final value) => value,
+        Err(:final error) => throw error,
+      };
+    } finally {
+      timer.cancel();
+      end();
+    }
+  }
+
+  /// A source may forbid a song after it was stored: asked while the copy
+  /// plays, and only a plain no drops it.
+  Future<void> _dropIfRefused(CacheSession cache) async {
+    try {
+      if (!await cache.mayKeep!()) await cache.store.drop(cache.key);
+    } on Object catch (e) {
+      _log.fine('keep check failed (${e.runtimeType})');
+    }
+  }
+
+  /// Whether the database now describes another file than the one stored. A
+  /// source that refreshes songs puts a hash of the tags in `revision`, which
+  /// says nothing about the file. An emptied `revision` keeps the copy and its
+  /// stamp, to compare once there is one again.
+  bool _outdated(StreamEntryInfo stored, CloudTrackRecord now, String uid) {
+    final size = now.sizeBytes;
+    // A copy made before the database knew the size is held against its own.
+    if (size != null && size != (stored.sizeBytes ?? stored.total)) return true;
+    if (sessions.traitsOf(uid)?.refreshesSongs ?? false) return false;
+    return now.revision != null && now.revision != stored.revision;
+  }
+
+  /// shortcut: a warning, so that a release build prints it while the cache is
+  /// checked on a phone; lower it to info once the cache is on by default.
+  void _logOpened(String trackUid, String what) =>
+      _log.warning('cloud stream $trackUid: $what');
 
   void _recordRefusal(
     String url,
@@ -797,31 +1013,45 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     final provider = sessions
         .providerFor(uid)
         .fold<StorageProvider?>((p) => p, (_) => null);
-    if (account == null || account.needsLogin || provider == null) return null;
+    if (account == null || account.needsLogin) return null;
+    final target = UpstreamTarget(Uri(), const {});
+    if (provider == null) {
+      // A stored song plays to its end without one; null would cut it at the
+      // next chunk.
+      if (!playthrough.fromStore) return null;
+      return (
+        target: target,
+        opener: NoUpstreamOpener(
+          failureOfRefusal(
+            ProxyRefusal.badAnswer,
+            origin: playthrough.cloudOrigin,
+            sourceName: account.name,
+          ),
+        ),
+      );
+    }
     playthrough.hold(provider, sessions.borrow);
     return (
-      target: UpstreamTarget(Uri(), const {}),
-      opener: CloudUpstreamOpener(
-        provider: provider,
-        locator: locator,
-        origin: playthrough.cloudOrigin,
-        sourceName: account.name,
-        limits: limits,
-        clock: clock,
-        onAuthFailed: sessions.reportAuthFailed,
+      target: target,
+      opener: _opener(
+        playthrough,
+        provider,
+        locator,
+        account.name,
         onTrackGone: () =>
             unawaited(_markCloudGone(uid, playthrough.trackId, locator)),
-        onReachable: onReachable,
-        knownSize: playthrough.knownSize,
-        isOffline: _isOffline,
       ),
     );
   }
 
-  void _dropAccount(String uid) => _endWhere(
-    (p) => p.cloudOrigin.sourceUid == uid,
-    ProxyRefusal.sourceRemoved,
-  );
+  void _dropAccount(String uid) {
+    // Ended first: an ended playback adds nothing to what is deleted next.
+    _endWhere(
+      (p) => p.cloudOrigin.sourceUid == uid,
+      ProxyRefusal.sourceRemoved,
+    );
+    if (store case final store?) unawaited(_claim(store, uid));
+  }
 
   void _endAll() => _endWhere((_) => true, ProxyRefusal.serverDown);
 
