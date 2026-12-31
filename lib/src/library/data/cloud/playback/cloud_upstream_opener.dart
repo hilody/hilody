@@ -124,6 +124,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
     this.onReachable,
     this.knownSize,
     this.isOffline,
+    this.priority = SourcePriority.playback,
   });
 
   final StorageProvider provider;
@@ -139,6 +140,9 @@ class CloudUpstreamOpener implements UpstreamOpener {
   final void Function(String uid)? onReachable;
   final int? knownSize;
   final bool Function()? isOffline;
+
+  /// Below [SourcePriority.playback] for work nobody waits for.
+  final SourcePriority priority;
 
   RemoteFailure _refusal(ProxyRefusal why) =>
       failureOfRefusal(why, origin: origin, sourceName: sourceName);
@@ -199,7 +203,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
         locator,
         start: start,
         endInclusive: end,
-        priority: SourcePriority.playback,
+        priority: priority,
         cancel: reqCancel,
       );
     } on SourceError catch (e) {
@@ -309,7 +313,16 @@ class CloudUpstreamOpener implements UpstreamOpener {
         cancel: cancel,
         mapError: _mapError,
       );
-      return Ok(ChunkOpen(body, span.start, span.end, span.total, target));
+      return Ok(
+        ChunkOpen(
+          body,
+          span.start,
+          span.end,
+          span.total,
+          target,
+          etag: _version(response),
+        ),
+      );
     }
     if (response.status == 200) {
       final headerLen = int.tryParse(
@@ -334,7 +347,16 @@ class CloudUpstreamOpener implements UpstreamOpener {
         cancel: cancel,
         mapError: _mapError,
       );
-      return Ok(ChunkOpen(body, start, total - 1, total, target));
+      return Ok(
+        ChunkOpen(
+          body,
+          start,
+          total - 1,
+          total,
+          target,
+          etag: _version(response),
+        ),
+      );
     }
     final rangeHeader = response.headers['content-range'];
     final retryHeader = response.headers['retry-after'];
@@ -357,6 +379,11 @@ class CloudUpstreamOpener implements UpstreamOpener {
     );
   }
 }
+
+/// What tells this file from another of the same size. A server without an
+/// `ETag` (Navidrome) may still date the file.
+String? _version(SourceStreamResponse response) =>
+    response.headers['etag'] ?? response.headers['last-modified'];
 
 ({int start, int end, int? total})? parseContentRange(String? value) {
   if (value == null) return null;
