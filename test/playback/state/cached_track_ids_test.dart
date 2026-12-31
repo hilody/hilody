@@ -62,6 +62,8 @@ void main() {
         extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
       ],
     );
+    store = c.read(streamStoreProvider);
+    await store.ready;
   });
   tearDown(() async {
     c.dispose();
@@ -72,8 +74,6 @@ void main() {
 
   /// Listens as a row does, and waits for the first answer.
   Future<ProviderSubscription<AsyncValue<Set<int>>>> watch() async {
-    store = c.read(streamStoreProvider);
-    await store.ready;
     final sub = c.listen(cachedTrackIdsProvider, (_, _) {});
     await until(() => sub.read().hasValue);
     return sub;
@@ -184,6 +184,8 @@ void main() {
 
   test('a limit of zero asks nothing', () async {
     await writeSetting(settings, streamCacheMbSetting, 0);
+    await idle();
+    expect(store.capBytes, 0);
     await track('a');
     reads.count = 0;
     final sub = await watch();

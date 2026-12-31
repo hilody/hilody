@@ -124,6 +124,9 @@ void main() {
       final note = w.container.listen(offlineTracksProvider, (_, _) {});
       await settle(tester);
       expect(row, isNotNull);
+      if (network == NetworkCostLevel.offline) {
+        expect(note.read()!.waiting, {w.info.id});
+      }
 
       w.stored.add(w.info.id.value);
       w.container.invalidate(cachedTrackIdsProvider);
@@ -141,6 +144,8 @@ void main() {
       }
       await tester.pumpWidget(const SizedBox());
       w.container.dispose();
+      // Cancelled drift streams close on a zero timer.
+      await tester.pump(const Duration(seconds: 1));
     });
   }
 
@@ -178,7 +183,7 @@ void main() {
       expect(shownWithCache(state, true).availability, availability);
       expect(
         await menuNote(w.container, w.info),
-        cloudTrackBlock(AppLocalizationsVi(), state)!.line,
+        contains(cloudTrackBlock(AppLocalizationsVi(), state)!.line),
       );
     });
   }

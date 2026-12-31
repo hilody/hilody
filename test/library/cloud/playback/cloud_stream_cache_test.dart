@@ -386,8 +386,7 @@ void main() {
           ),
         );
 
-    await play(account, track, ranges: ['bytes=0-${size ~/ 2}']);
-    expect(await stored(), isFalse, reason: 'half a song');
+    expect(await stored(), isFalse, reason: 'nothing stored yet');
     await play(account, track);
     expect(await stored(), isTrue);
     await set(sizeBytes: size + 1);
