@@ -114,13 +114,13 @@ const _parents = <BackupPart, ({String column, BackupPart part})>{
 /// Parts must be read in [BackupPart] order: `tracks` and `sources` take what
 /// the earlier parts named.
 class BackupReader {
-  BackupReader(this._db, {required this.batchRows, this.batchChars = 4 << 20});
+  BackupReader(this._db, {required this.batchRows, this.batchBytes = 4 << 20});
 
   final AppDatabase _db;
   final int batchRows;
 
   /// The long text one batch may hold; a single row may be longer.
-  final int batchChars;
+  final int batchBytes;
 
   /// Referenced table to the ids named so far.
   final _named = <String, Set<int>>{};
@@ -185,7 +185,9 @@ class BackupReader {
   Future<int?> _rangeEnd(BackupPart part, String table, int after) async {
     final columns = _longColumns[part];
     final size =
-        columns?.map((c) => 'coalesce(length("$c"), 0)').join(' + ') ?? '0';
+        // Bytes, without loading the text.
+        columns?.map((c) => 'coalesce(octet_length("$c"), 0)').join(' + ') ??
+        '0';
     final rows = await _query(
       'SELECT rowid AS id, $size AS size FROM "$table" '
       'WHERE rowid > ? ORDER BY rowid LIMIT ?',
@@ -195,7 +197,7 @@ class BackupReader {
     var total = 0;
     for (final row in rows) {
       total += row['size']! as int;
-      if (end != null && total > batchChars) break;
+      if (end != null && total > batchBytes) break;
       end = row['id']! as int;
     }
     return end;
