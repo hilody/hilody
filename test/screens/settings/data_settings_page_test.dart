@@ -109,6 +109,13 @@ Finder _trash(String name) =>
     find.byWidgetPredicate((w) => w is KIconButton && w.tooltip == name);
 
 void main() {
+  testWidgets('the backup row opens the export page', (tester) async {
+    await _open(tester, _All());
+    await tester.tap(find.text('Export to a file'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pick what to export'), findsOneWidget);
+  });
+
   testWidgets('lists every category and the total', (tester) async {
     await _open(tester, _All());
     for (final name in [
