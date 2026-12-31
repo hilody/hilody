@@ -396,11 +396,13 @@ of a removed plugin come back only after it is installed again.
 - **Song row gestures:** Only tracks in `OnlineCardRow` take horizontal drags.
   Opening the song menu and releasing a left swipe past the threshold both
   check the current plugin and network state. A locked or removed plugin,
-  or an offline device without a ready copy of this song, disables Next and
+  or an offline device with neither a ready copy of this song nor the song
+  stored whole, disables Next and
   Queue. Both tiles give the library's reason in the tooltip and screen
   reader label. A blocked swipe shows that reason without Retry and writes
   nothing. Otherwise the swipe runs `OnlineMenuActions.queue`, including
-  when the check fails or times out. The root navigator keeps the notice
+  when the check fails or times out; offline, a song not looked up in time
+  stays blocked. The root navigator keeps the notice
   visible if the results change. A right swipe shares the guarded
   `RemoteSongInfoOpener` with Alt+Enter. Both actions are available to screen
   readers. Other cards leave horizontal drags to the pager.
