@@ -5,12 +5,19 @@ import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../media/domain/cover_files.dart';
+import '../../domain/cloud/cloud_versions.dart';
 import 'scan_yield.dart';
 
 final _log = Logger('library.scan.covers');
 
 /// Rows reset per statement.
 const int coverResetChunk = 200;
+
+/// Rows with a cover pass to undo. A cloud song waiting for its first play has
+/// no cover file to lose, and at 0 nothing would ask for its picture again.
+const _resettable =
+    'cover_scan_version <> 0 AND NOT '
+    '(cover_key IS NULL AND cover_scan_version = $cloudCoverDeferred)';
 
 /// What [ensureCoverLayout] did.
 class CoverLayoutResult {
@@ -32,7 +39,7 @@ class CoverLayoutResult {
 
 /// Checks `<cacheDir>/covers/.layout-v1`. When it is missing (the cache was
 /// cleared by the system or a cleaner) every row's `cover_scan_version` goes
-/// back to 0, in statements of at most [coverResetChunk] rows with a yield
+/// back to 0 (except [_resettable]'s waiting songs), in statements of at most [coverResetChunk] rows with a yield
 /// between them, then the shard folders and the marker are created.
 ///
 /// The marker is written last, so a reset that was cut short runs again. A
@@ -52,7 +59,7 @@ Future<CoverLayoutResult> ensureCoverLayout(
   while (true) {
     final ids = await db
         .customSelect(
-          'SELECT id FROM tracks WHERE id > ? AND cover_scan_version <> 0 '
+          'SELECT id FROM tracks WHERE id > ? AND $_resettable '
           'ORDER BY id LIMIT ?',
           variables: [
             Variable.withInt(after),
@@ -65,7 +72,7 @@ Future<CoverLayoutResult> ensureCoverLayout(
     after = ids.last.read<int>('id');
     rows += await db.customUpdate(
       'UPDATE tracks SET cover_scan_version = 0 '
-      'WHERE id >= ? AND id <= ? AND cover_scan_version <> 0',
+      'WHERE id >= ? AND id <= ? AND $_resettable',
       variables: [Variable.withInt(from), Variable.withInt(after)],
     );
     statements++;

@@ -236,7 +236,8 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   `<cacheDir>/covers/{thumb,full}/<2 hex>/<32 hex>.jpg` (256/1024 px, blake3 in
   Rust only). `cacheDir` must be absolute; malformed keys cannot escape cache
   (`isCoverKey`, `coverRelativePath` throws). Missing `.layout-v1`:
-  `ensureCoverLayout` resets `cover_scan_version = 0` in 200-row chunks, writes
+  `ensureCoverLayout` resets `cover_scan_version = 0` in 200-row chunks (not the
+  cloud songs still waiting for their first play without a cover), writes
   marker **last**. `sidecars` run off Android or with images permission;
   unreadable sidecar/dir is transient `CoverError::Retry` (version kept). Cover
   pass writes `cover_colors`; `_fillColors` backfills in 200-key batches
