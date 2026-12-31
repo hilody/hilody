@@ -9,6 +9,7 @@ class FakeStreamCache implements StreamCacheStorage {
   int bytes;
   int cleared = 0;
   bool failClear = false;
+  bool failWouldDrop = false;
   Completer<void>? sizeGate;
   Completer<void>? clearGate;
   final _changes = StreamController<void>.broadcast();
@@ -55,6 +56,7 @@ class FakeStreamCache implements StreamCacheStorage {
 
   @override
   Future<int> wouldDrop(int mb) async {
+    if (failWouldDrop) throw StateError('measure failed');
     final over = bytes - (mb << 20);
     return over > 0 ? over : 0;
   }

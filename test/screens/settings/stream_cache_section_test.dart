@@ -146,6 +146,21 @@ void main() {
     expect(_stored(h), 512);
   });
 
+  testWidgets('a limit that cannot be weighed stays, and the row says why', (
+    tester,
+  ) async {
+    final cache = FakeStreamCache(bytes: 700 * _mb)..failWouldDrop = true;
+    final h = await _open(tester, cache);
+    await _pick(tester, '512 MB');
+    expect(_stored(h), 1024);
+    expect(find.text('700.0 MB · ${_en.settingsDataUnknown}'), findsOneWidget);
+
+    cache.failWouldDrop = false;
+    await tester.tap(find.text('512 MB').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(_en.settingsDataUnknown), findsNothing);
+  });
+
   testWidgets('a lower limit that drops nothing is not asked about', (
     tester,
   ) async {

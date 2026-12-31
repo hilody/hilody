@@ -38,6 +38,9 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
   /// Turning off could not delete everything: the row stays to say so.
   var _offFailed = false;
 
+  /// A new limit could not be weighed, so the old one stayed.
+  var _unmeasured = false;
+
   /// The caption promises free space only when it can be measured.
   var _keepsReserve = false;
 
@@ -111,12 +114,14 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
     final current = ref.read(streamCacheMbProvider);
     if (mb == current || current == 0 || mb > current) return true;
     final off = mb == 0;
+    setState(() => _unmeasured = false);
     final int bytes;
     try {
       bytes = off ? await _data.sizeBytes() : await _data.wouldDrop(mb);
     } on Object catch (error, stack) {
       // Unknown what would go: the limit stays.
       _log.warning('Measure ${_data.id}', error, stack);
+      if (mounted) setState(() => _unmeasured = true);
       return false;
     }
     if (!mounted) return false;
@@ -163,6 +168,8 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
             locked: _data.locked,
             warning: _offFailed
                 ? l.settingsDataError
+                : _unmeasured
+                ? l.settingsDataUnknown
                 : _data.outOfSpace
                 ? l.settingsStreamFull
                 : null,
