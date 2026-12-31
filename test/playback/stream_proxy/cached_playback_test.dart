@@ -640,7 +640,7 @@ void main() {
       serve(_mp3(20000));
       final p = playthrough();
       await openFromServer(p);
-      await play(p, 10000, 13999);
+      await play(p, p.headLength + 2000, p.headLength + 5999);
       await store.settle();
       server
         ..everyBody = sent
