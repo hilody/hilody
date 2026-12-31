@@ -215,25 +215,44 @@ class StreamStore {
     return null;
   }
 
-  /// Forgets the song at once and deletes its files in order.
-  Future<void> drop(StreamKey key) async {
-    if (!enabled) return;
-    await _retire(_slot(key.group, key.item));
+  /// Forgets the song at once and deletes its files in order. False when they
+  /// may still be there.
+  Future<bool> drop(StreamKey key) =>
+      _delete(() => _retire(_slot(key.group, key.item)));
+
+  /// Runs a deletion once the opening scan is done, and once more if it found
+  /// the folder lost and took it back. False when the store is off or closed,
+  /// or something stayed.
+  Future<bool> _delete(Future<bool> Function() work) async {
+    for (var turn = 0; turn < 2; turn++) {
+      if (!enabled) {
+        await ready;
+        await _recovering;
+        if (!enabled) break;
+      }
+      final lock = _lock;
+      if (await work()) return true;
+      if (identical(lock, _lock)) break;
+    }
+    return false;
   }
 
   /// The JSON goes first: from then on a crash leaves only files the next
   /// scan deletes, and no JSON ever describes another copy's bytes.
-  Future<void> _retire(_Slot slot) {
+  Future<bool> _retire(_Slot slot) async {
     final old = slot.current;
     old?._dead = true;
     slot.current = null;
-    unawaited(slot.chain.run(() => _deleteEntry(slot)));
-    return slot.chain.run(() => _deleteData(old));
+    final (entry, data) = await (
+      slot.chain.run(() => _deleteEntry(slot)),
+      slot.chain.run(() => _deleteData(old)),
+    ).wait;
+    return entry && data;
   }
 
-  Future<void> _deleteEntry(_Slot slot) async {
+  Future<bool> _deleteEntry(_Slot slot) async {
     await _at('drop.json');
-    if (!await _own()) return;
+    if (!await _own()) return false;
     try {
       await File(_path(slot, 'json')).delete();
     } on PathNotFoundException {
@@ -241,12 +260,15 @@ class StreamStore {
     } on FileSystemException catch (e) {
       _log.warning('stream cache entry stays: ${e.osError?.errorCode}');
       slot.blocked = true;
+      return false;
     }
+    return true;
   }
 
-  Future<void> _deleteData(StreamCopy? old) async {
+  Future<bool> _deleteData(StreamCopy? old) async {
     await _at('drop.data');
-    if (old == null) return;
+    if (old == null) return true;
+    var gone = true;
     await old._closeWriter();
     try {
       await _data(old).delete();
@@ -255,8 +277,10 @@ class StreamStore {
     } on FileSystemException catch (e) {
       // The next scan deletes it.
       _log.warning('stream cache data stays: ${e.osError?.errorCode}');
+      gone = false;
     }
     _changed();
+    return gone;
   }
 
   Future<void> _createData(StreamCopy copy) async {

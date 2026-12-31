@@ -257,6 +257,53 @@ void main() {
     expect(await second, isTrue);
   });
 
+  final deletions = <String, Future<bool> Function(StreamStore)>{
+    'drop': (s) => s.drop(key('a')),
+    'deleteGroup': (s) => s.deleteGroup(StreamRoute.cloud, 'source'),
+    'sweepGroups': (s) => s.sweepGroups(StreamRoute.cloud, {}),
+    'clear': (s) => s.clear(),
+  };
+  for (final MapEntry(key: name, value: delete) in deletions.entries) {
+    test('$name asked during the scan waits for it', () async {
+      var store = await open();
+      await put(store, 'a');
+      await store.close();
+      final pauses = Pauses();
+      final scan = pauses.hold('scan');
+      store = StreamStore(dir, pause: pauses.call);
+      addTearDown(store.close);
+      await scan.reached;
+
+      final deleted = delete(store);
+      scan.release();
+      expect(await deleted, isTrue);
+      expect(await files(dir), isEmpty);
+    });
+
+    test('$name deletes after taking a lost folder back', () async {
+      final store = await open();
+      await put(store, 'a');
+      await File('${dir.path}/.owner').writeAsString('other');
+
+      expect(await delete(store), isTrue);
+      expect(await files(dir), isEmpty);
+      expect(store.lookup(key('a')), isNull);
+    });
+  }
+
+  test('a deletion that did not happen says so', () async {
+    final store = await open();
+    await put(store, 'a');
+    final json = (await files(dir)).firstWhere((f) => f.endsWith('.json'));
+    await File('${dir.path}/$json').delete();
+    await File('${dir.path}/$json/x').create(recursive: true);
+    expect(await store.drop(key('a')), isFalse);
+
+    await store.close();
+    expect(await store.drop(key('a')), isFalse);
+    expect(await store.clear(), isFalse);
+  });
+
   test('a sweep takes only gone sources of its own route', () async {
     final store = await open();
     await put(store, 'a');

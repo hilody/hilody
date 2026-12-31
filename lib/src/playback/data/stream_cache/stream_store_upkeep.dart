@@ -93,32 +93,35 @@ extension StreamStoreUpkeep on StreamStore {
         }
       });
 
-  Future<void> deleteGroup(StreamRoute route, String uid) async {
-    if (enabled && await _own()) await _deleteGroup(_groupName(route, uid));
-  }
+  /// False when the source's songs may still be there.
+  Future<bool> deleteGroup(StreamRoute route, String uid) => _delete(
+    () => _groupChain.run(() => _deleteGroup(_groupName(route, uid))),
+  );
 
   /// Deletes the groups of [route] whose source is not in [liveUids]. Call it
-  /// only with a list that was really read.
-  Future<void> sweepGroups(StreamRoute route, Set<String> liveUids) async {
-    if (!enabled || !await _own()) return;
+  /// only with a list that was really read. False when one may still be there.
+  Future<bool> sweepGroups(StreamRoute route, Set<String> liveUids) {
     final live = {for (final uid in liveUids) _groupName(route, uid)};
-    for (final group in await _groups()) {
-      if (group.startsWith('${route.name}-') && !live.contains(group)) {
-        await _deleteGroup(group);
-      }
-    }
+    return _delete(
+      () => _groupChain.run(
+        () => _deleteGroups(
+          (group) =>
+              group.startsWith('${route.name}-') && !live.contains(group),
+        ),
+      ),
+    );
   }
 
-  /// Deletes every stored song. The lock files stay.
-  Future<void> clear() async {
-    if (!enabled || !await _own()) return;
-    for (final group in await _groups()) {
-      await _deleteGroup(group);
-    }
-  }
+  /// Deletes every stored song; the lock files stay. False when something may
+  /// still be there.
+  Future<bool> clear() =>
+      _delete(() => _groupChain.run(() => _deleteGroups((_) => true)));
 
-  /// Every group on disk or being written.
-  Future<Set<String>> _groups() async {
+  /// Deletes the groups, on disk or being written, that are [wanted].
+  Future<bool> _deleteGroups(bool Function(String group) wanted) async {
+    // Also with nothing to delete: a lost folder has to be taken back first.
+    if (!await _own()) return false;
+    var all = true;
     final known = {
       for (final slot in _slots.values)
         if (slot.current != null) slot.group,
@@ -129,19 +132,27 @@ extension StreamStoreUpkeep on StreamStore {
       }
     } on FileSystemException catch (e) {
       _log.warning('stream cache list failed: ${e.osError?.errorCode}');
+      all = false;
     }
-    return known;
+    for (final group in known) {
+      if (wanted(group) && !await _deleteGroup(group)) all = false;
+    }
+    return all;
   }
 
   /// Drops each song through its own chain, so queued writes end first, then
   /// removes the folder. False when something stayed.
   Future<bool> _deleteGroup(String group) async {
-    if (!_sealed.add(group)) return false;
+    final lock = _lock;
+    _sealed.add(group);
     try {
       await Future.wait([
         for (final slot in _slots.values.toList())
           if (slot.group == group) _retire(slot),
       ]);
+      // Lost meanwhile: the folder may be someone else's now, or was scanned
+      // again with songs that were being dropped.
+      if (!await _own() || !identical(lock, _lock)) return false;
       await Directory(p.join(root.path, group)).delete(recursive: true);
       return true;
     } on PathNotFoundException {

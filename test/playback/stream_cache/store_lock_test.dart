@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store_lock.dart';
 
 import 'other_process.dart';
@@ -11,6 +12,15 @@ void main() {
 
   setUp(() async => dir = await Directory.systemTemp.createTemp('lock'));
   tearDown(() => dir.delete(recursive: true));
+
+  /// Another process takes the folder over, as it would after a recreation.
+  Future<OtherProcess> takeOver() async {
+    await File('${dir.path}/.lock').delete();
+    final other = await OtherProcess.tryLock(dir);
+    expect(other.gotLock, isTrue);
+    await File('${dir.path}/.owner').writeAsString('other');
+    return other;
+  }
 
   test(
     'a second lock in this process is refused and keeps the first',
@@ -106,6 +116,21 @@ void main() {
     pauses.hits.clear();
     await store.commit(copy);
     expect(pauses.hits, isNot(contains('commit.rename')));
+  });
+
+  test('a group folder taken over mid deletion stays', () async {
+    final pauses = Pauses();
+    final store = await openStore(dir, pauses: pauses);
+    await store.create(song, info());
+    final gate = pauses.hold('drop.data');
+    final deleted = store.deleteGroup(StreamRoute.cloud, 'source');
+    await gate.reached;
+    final other = await takeOver();
+    gate.release();
+
+    expect(await deleted, isFalse);
+    expect(await Directory('${dir.path}/${song.group}').exists(), isTrue);
+    await other.stop();
   });
 
   test('a deleted folder someone else now holds is left alone', () async {
