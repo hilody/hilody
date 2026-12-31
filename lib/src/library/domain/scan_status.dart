@@ -48,6 +48,13 @@ final class ScanFailed extends ScanStatus {
   final String kind;
 }
 
+/// What the last completed scan of this run could not read and no row records:
+/// music folders it could not enter and how many files it skipped because of a
+/// passing error.
+typedef ScanProblems = ({List<String> unreachable, int skipped});
+
+const ScanProblems noScanProblems = (unreachable: [], skipped: 0);
+
 /// What other modules may ask the scanner to do.
 abstract interface class LibraryScanCommands {
   /// Asks for a scan of every enabled folder; [full] re-reads files that did

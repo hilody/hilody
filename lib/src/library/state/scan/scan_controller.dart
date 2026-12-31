@@ -97,6 +97,9 @@ class ScanController
   /// True while lost covers are re-extracted, which publishes no status.
   final extractingCovers = ValueNotifier(false);
 
+  /// What the last pass that ended well could not read.
+  final problems = ValueNotifier(noScanProblems);
+
   final ScanSession _session = ScanSession();
   bool _disposed = false;
   bool _looping = false;
@@ -237,6 +240,10 @@ class ScanController
           } else if (counts != null) {
             // Set before publishing, so a reader of the status sees it.
             _finishWasRequested = requested;
+            problems.value = (
+              unreachable: out.unreachable,
+              skipped: out.skipped,
+            );
             _status.finish(
               ScanFinished(
                 tracks: counts.tracks,

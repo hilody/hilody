@@ -75,6 +75,8 @@ Future<ScanOutcome> runScanPass(
           out.added += result.report.added;
           affectedBaseTitles.addAll(result.affectedAlbumBaseTitles);
           final r = result.report;
+          if (r.unreachable) out.unreachable.add(folder.root);
+          out.skipped += r.transientSkipped - r.unreadSkipped;
           if (r.added + r.updated + r.missingMarked > 0) {
             // A copy that went missing may have been the shown one.
             await _applyDuplicateHiding(d, hooks);

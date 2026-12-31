@@ -100,6 +100,25 @@ void main() {
     expect(out.counts?.tracks, 4);
   });
 
+  test('a pass hands out the folders it cannot enter and the files a passing '
+      'error left unrecorded', () async {
+    final lost = await addScanFolder(db, uid: 'src-lost', root: '/lost');
+    await addManyTracks(db, lost.sourceId, 3);
+    await addScanFolder(db);
+    final catalog = MapCatalog({
+      scanRoot: listingOf(scanRoot, ['a.mp3', 'new.mp3']),
+    });
+    reader.byName['new.mp3'] = failed('timeout', transient: true);
+    await run(catalog);
+    reader.byName['a.mp3'] = failed('timeout', transient: true);
+
+    final out = await run(catalog, full: true);
+
+    expect(out.unreachable, ['/lost']);
+    // `new.mp3` already carries its error on its row.
+    expect(out.skipped, 1);
+  });
+
   test('the audio permission denied fails before any read or write', () async {
     await addScanFolder(db);
     final out = await run(

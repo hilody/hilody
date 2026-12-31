@@ -36,6 +36,10 @@ class ScanReport {
   /// Existing rows left untouched after a transient read error.
   int transientSkipped = 0;
 
+  /// Of [transientSkipped], rows that were never read and already carry the
+  /// error.
+  int unreadSkipped = 0;
+
   /// Existing rows left untouched after a permanent error on a file that
   /// did not change (nothing new is known about it).
   int permanentKept = 0;
@@ -73,6 +77,7 @@ class ScanReport {
     undecodable += other.undecodable;
     staleListing += other.staleListing;
     transientSkipped += other.transientSkipped;
+    unreadSkipped += other.unreadSkipped;
     permanentKept += other.permanentKept;
     keptUnderLostMount += other.keptUnderLostMount;
     uncertainKept += other.uncertainKept;

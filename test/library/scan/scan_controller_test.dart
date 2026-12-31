@@ -249,6 +249,27 @@ void main() {
     expect(timers.created, 0);
   });
 
+  test('what a pass could not read stays until a pass ends well', () async {
+    onPass = (_, _, _) async => _done()
+      ..unreachable.add('/card')
+      ..skipped = 2;
+    await controller.rescan();
+    await timers.settle();
+    expect(controller.problems.value.unreachable, ['/card']);
+    expect(controller.problems.value.skipped, 2);
+
+    onPass = (_, _, _) async => ScanOutcome()..failureKind = 'io';
+    await controller.rescan();
+    await timers.settle();
+    expect(controller.problems.value.skipped, 2);
+
+    onPass = (_, _, _) async => _done();
+    await controller.rescan();
+    await timers.settle();
+    expect(controller.problems.value.unreachable, isEmpty);
+    expect(controller.problems.value.skipped, 0);
+  });
+
   test('a failure kind from the pass is published', () async {
     onPass = (_, _, _) async => ScanOutcome()..failureKind = 'permission';
     await controller.rescan();
