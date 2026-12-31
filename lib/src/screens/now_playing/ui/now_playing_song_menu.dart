@@ -425,7 +425,7 @@ class _SleepTimerLabel extends ValueNotifier<String> {
   void _show() {
     final s = _container.read(sleepTimerProvider);
     final queue = _container.read(queueEndShortProvider);
-    value = _texts.menuLabel(s);
+    value = _texts.menuLabel(s, queue: queue);
     tile.value = switch (s.mode) {
       SleepTimerMode.minutes || SleepTimerMode.tracks => _texts.pillLabel(s),
       SleepTimerMode.endOfQueue when queue?.left != null => _texts.pillLabel(

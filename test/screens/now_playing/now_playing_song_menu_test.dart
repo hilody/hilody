@@ -1515,6 +1515,15 @@ void main() {
     void check(String label, String tooltip) {
       final text = tile(label);
       expect(tester.getSemantics(text).label, tooltip);
+      expect(
+        find.ancestor(
+          of: text,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Tooltip && widget.message == tooltip,
+          ),
+        ),
+        findsOneWidget,
+      );
       final surface = find
           .ancestor(of: text, matching: find.byType(Material))
           .first;
@@ -1559,7 +1568,9 @@ void main() {
       await tester.pumpAndSettle();
       check(
         left == null ? 'Sleep' : '$left tracks',
-        'Sleep timer · end of the queue',
+        left == null
+            ? 'Sleep timer · end of the queue'
+            : 'Sleep timer · end of the queue, $left tracks left',
       );
     }
     expect(listening, isTrue);
