@@ -4,20 +4,27 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_proxy_paths.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
+import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/state/stream_store_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../online/proxy/support/sniff_bytes.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/test_app_paths.dart';
 import '../../../support/test_cloud_connections.dart';
 
 typedef _Asked = ({
@@ -686,5 +693,46 @@ void main() {
       expect(sessions.liveUids, isNull);
       expect(whole(account), isTrue);
     });
+  });
+
+  test(
+    'a song opened during the scan is not stored, the next one is',
+    () async {
+      await cloud.close();
+      await store.close();
+      final scan = Completer<void>();
+      store = StreamStore(
+        Directory('${dir.path}/stream'),
+        freeSpace: (_) async => null,
+        pause: (step) => step == 'scan' ? scan.future : Future.value(),
+      );
+      cloud = playback();
+      final (nas, account, track) = await davSong();
+
+      expect(await play(account, track, stores: false), [nas.files['a']]);
+      expect(Directory('${dir.path}/stream').listSync(), hasLength(2));
+
+      scan.complete();
+      await store.ready;
+      await play(account, track);
+      expect(whole(account), isTrue);
+    },
+  );
+
+  test('the player of the app gets the store while the cache is on', () async {
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        appPathsProvider.overrideWithValue(TestAppPaths.under(dir)),
+        networkCostProvider.overrideWithValue(network),
+        cloudAccountSessionsProvider.overrideWithValue(sessions),
+        streamStoreCapProvider.overrideWithValue(1 << 20),
+      ],
+    );
+    addTearDown(container.dispose);
+    final store = container.read(streamStoreProvider);
+    expect(store, isNotNull);
+    expect(container.read(cloudPlaybackProvider).store, same(store));
+    await store!.ready;
   });
 }
