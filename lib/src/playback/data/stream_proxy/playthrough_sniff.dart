@@ -77,9 +77,10 @@ Future<OpenOutcome> sniffPlaythrough(
             p.sequential = !open.handle.rangeHonoured;
             p.target = open.target;
             p.setHead(bytes, digest);
+            p.headFromStore = open.fromStore;
             // Only now: a login page in place of the file must not be stored.
             final session = p.cacheSession;
-            if (session != null) {
+            if (session != null && !open.fromStore) {
               unawaited(
                 session.accept(
                   bytes,

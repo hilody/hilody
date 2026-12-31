@@ -57,6 +57,33 @@ class CacheSession {
   /// Size of the file being stored; null when this playback stores nothing.
   int? get total => _total;
 
+  /// Takes the stored copy of the song, when it is complete and its file
+  /// opens.
+  Future<bool> useStored() async {
+    final copy = store.lookup(key);
+    if (copy == null || !copy.ranges.covers(copy.info.total)) return false;
+    final reader = await store.openReader(copy);
+    if (reader == null) return false;
+    if (_closed) {
+      unawaited(reader.close());
+      return false;
+    }
+    _copy = copy;
+    _total = copy.info.total;
+    _reader = Future.value(reader);
+    return true;
+  }
+
+  /// Drops the copy taken by [useStored]: the song is opened from upstream.
+  void discard() {
+    if (_copy case final copy?) unawaited(store.dropCopy(copy));
+    unawaited(_reader?.then((reader) => reader?.close()));
+    _copy = null;
+    _reader = null;
+    _total = null;
+    _broken = false;
+  }
+
   /// Starts a copy for a stream whose format was checked on [head], the start
   /// of the file.
   Future<void> accept(

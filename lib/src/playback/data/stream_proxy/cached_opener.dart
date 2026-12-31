@@ -6,7 +6,64 @@ import '../../../foundation/result.dart';
 import '../../domain/remote_playback.dart';
 import '../stream_cache/cache_session.dart';
 import '../stream_cache/stream_store.dart';
+import 'media_sniff.dart';
+import 'playthrough.dart';
+import 'playthrough_sniff.dart';
+import 'proxy_limits.dart';
+import 'proxy_refusal.dart';
 import 'upstream_opener.dart';
+
+/// Opens [p] from the complete stored copy of its song, with the same format
+/// check as an open from upstream. Null: there is none that passes, so the
+/// caller opens it from upstream.
+Future<OpenOutcome?> openStored(
+  Playthrough p,
+  String sourceName,
+  ProxyLimits limits,
+  Duration Function() left, {
+  Set<String> allowed = pluginSniffFormats,
+}) async {
+  final session = p.cacheSession;
+  if (session == null) return null;
+  final stored = await session.useStored();
+  if (p.token.isCancelled || p.closing) return const OpenFailed(null);
+  if (!stored) return null;
+  final failure = failureOfRefusal(
+    ProxyRefusal.badAnswer,
+    origin: p.origin,
+    sourceName: sourceName,
+  );
+  final opener = CachedOpener(session, NoUpstreamOpener(failure), failure);
+  final first = await opener.open(
+    // Every byte comes from the copy.
+    UpstreamTarget(Uri(), const {}),
+    0,
+    limits.chunkBytes - 1,
+    cancel: p.token,
+    deadline: left(),
+  );
+  OpenOutcome? out;
+  if (first case Ok(value: final ChunkOpen open)) {
+    out = await sniffPlaythrough(
+      p,
+      sourceName,
+      open,
+      opener,
+      limits,
+      left,
+      allowed: allowed,
+    );
+    await open.handle.close();
+  }
+  if (p.token.isCancelled || p.closing) return const OpenFailed(null);
+  if (out is OpenDone) {
+    // The route's own target, not the placeholder above.
+    p.target = null;
+    return out;
+  }
+  session.discard();
+  return null;
+}
 
 /// Serves what the [session] of the playback has stored, and stores what
 /// [inner] delivers for the rest.

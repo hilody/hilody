@@ -206,6 +206,9 @@ class Playthrough {
   /// last waiter leaving): the caller recorded what it needed to.
   bool cancelledByUs = false;
 
+  /// The head in hand was read from the stream cache.
+  bool headFromStore = false;
+
   Uint8List? _head;
   Digest? _headDigest;
   int headLength = 0;

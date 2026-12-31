@@ -6,7 +6,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
-import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
+import 'package:hilody/src/playback/data/remote_open_coordinator.dart'
+    show OpenClock;
 import 'package:hilody/src/playback/data/stream_cache/cache_session.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_proxy/body_pump.dart';
@@ -256,6 +257,32 @@ void main() {
     }
     return (bytes: got.takeBytes(), cut: cut);
   }
+
+  /// A second playback of the song, opened from the store.
+  Future<Playthrough> reopen({List<RemoteFailure>? cuts}) async {
+    final p = playthrough(cuts: cuts);
+    server.asked.clear();
+    final out = await openStored(
+      p,
+      'Cloud',
+      hub.limits,
+      () => hub.limits.openDeadline,
+    );
+    expect(out, isA<OpenDone>());
+    return p;
+  }
+
+  /// Plays the song once into the store.
+  Future<void> playOnce() async {
+    final p = playthrough();
+    await openFromServer(p);
+    await play(p);
+    p.end();
+    await store.settle();
+  }
+
+  Future<OpenOutcome?> tryStored(Playthrough p) =>
+      openStored(p, 'Cloud', hub.limits, () => hub.limits.openDeadline);
 
   /// What the store holds of the whole song, or null.
   Future<List<int>?> stored() async {
@@ -532,5 +559,91 @@ void main() {
       // The one request before the stored run is paid from the same budget.
       expect(server.asked, hasLength(limits.requestBudget(20000)));
     });
+  });
+
+  group('a complete copy', () {
+    test('plays again with no request, byte for byte', () async {
+      serve(_mp3(20000));
+      await playOnce();
+      final p = await reopen();
+      expect(p.format, 'mp3');
+      expect(p.total, 20000);
+      expect(p.target, isNull);
+      expect((await play(p)).bytes, server.data);
+      // The head was freed by the first body and is read again.
+      expect((await play(p)).bytes, server.data);
+      expect(server.asked, isEmpty);
+    });
+
+    test('keeps playing when the store is cleared', () async {
+      serve(_mp3(20000));
+      await playOnce();
+      final p = await reopen();
+      expect(await store.clear(), isTrue);
+      expect((await play(p)).bytes, server.data);
+    });
+
+    test('that fails the format check is replaced from upstream', () async {
+      serve(_mp3(20000));
+      await playOnce();
+      final data = (await files(dir)).firstWhere((f) => f.endsWith('.data'));
+      File('${dir.path}/$data').writeAsBytesSync(Uint8List(20000));
+
+      final p = playthrough();
+      expect(await tryStored(p), isNull);
+      await store.settle();
+      expect(await files(dir), isEmpty);
+      await openFromServer(p);
+      expect((await play(p)).bytes, server.data);
+      expect(await stored(), server.data);
+    });
+
+    test('a partial copy is not played, and is replaced', () async {
+      serve(_mp3(20000));
+      final first = playthrough();
+      await openFromServer(first);
+      await play(first, 0, 7999);
+      first.end();
+      await store.settle();
+      final old = store.lookup(_key)!;
+
+      final p = playthrough();
+      expect(await tryStored(p), isNull);
+      server.asked.clear();
+      await openFromServer(p);
+      expect((await play(p)).bytes, server.data);
+      expect(server.asked.first, '0-4095');
+      expect(old.dead, isTrue);
+      expect(await stored(), server.data);
+    });
+
+    test('with a cover over 8 MiB is stored and played again', () async {
+      const limits = ProxyLimits(markerScan: 1024);
+      serve(concat([id3Tag(9 << 20), _mp3(200000)]), limits);
+      await playOnce();
+      final p = await reopen();
+      expect(p.headLength, greaterThan(8 << 20));
+      expect((await play(p)).bytes, server.data);
+      expect(server.asked, isEmpty);
+    });
+
+    for (final released in [false, true]) {
+      test('a stored head clears no older cut, released: $released', () async {
+        serve(_mp3(20000));
+        await playOnce();
+        final p = await reopen();
+        if (released) p.releaseHead();
+        const failure = RemoteFailure(
+          RemoteFailureKind.offline,
+          origin: CloudOrigin('uid'),
+          sourceName: 'Cloud',
+        );
+        hub.memory.record(p.url, failure, seq: p.seq);
+        p.noteCut(100);
+        await play(p, 0, 999);
+        expect(p.cutAt, 100);
+        expect(hub.memory.of(p.url), same(failure));
+      });
+    }
   });
 }

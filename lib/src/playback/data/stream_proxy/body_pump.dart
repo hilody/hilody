@@ -38,7 +38,8 @@ class BodyPump extends BodyStream {
     if (bytes == null || stopped) return false;
     final from = pos;
     final upto = math.min(p.headLength, end + 1);
-    await send(Uint8List.sublistView(bytes, from, upto));
+    final sink = p.headFromStore ? sendStored : send;
+    await sink(Uint8List.sublistView(bytes, from, upto));
     // The first body that took the whole head frees it.
     if (!stopped && from == 0 && upto == p.headLength) p.releaseHead();
     return !stopped;
