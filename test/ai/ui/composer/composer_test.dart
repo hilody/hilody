@@ -45,6 +45,9 @@ void main() {
           .read(fakeChatReadinessProvider.notifier)
           .set(const ChatReady());
       await tester.pump();
+      // Nothing written: nothing to send.
+      expect(byEnabledState('Send', enabled: false), findsOneWidget);
+      await typeInComposer(tester, 'hello');
       expect(byEnabledState('Send', enabled: true), findsOneWidget);
       handle.dispose();
     });
@@ -647,6 +650,7 @@ void main() {
       await pumpComposer(tester, plugins: [chatPlugin(tools: false)]);
       expect(find.byType(FilledButton), findsNothing);
       expect(find.textContaining('does not use tools'), findsNothing);
+      await typeInComposer(tester, 'hello');
       expect(byEnabledState('Send', enabled: true), findsOneWidget);
       handle.dispose();
     });
