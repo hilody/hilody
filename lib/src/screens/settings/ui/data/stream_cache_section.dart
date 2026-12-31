@@ -203,6 +203,16 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
               ),
           ],
         ),
+        KDependentRows(
+          visible: on,
+          child: KSwitchRow(
+            leading: const Icon(KIcons.skipNext),
+            title: Text(l.settingsStreamPreload),
+            subtitle: Text(l.settingsStreamPreloadDesc),
+            value: ref.watch(preloadNextProvider),
+            onChanged: ref.read(preloadNextProvider.notifier).set,
+          ),
+        ),
       ],
     );
   }

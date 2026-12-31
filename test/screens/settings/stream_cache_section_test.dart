@@ -249,6 +249,21 @@ void main() {
     expect(find.textContaining(_en.settingsDataMeasuring), findsNothing);
   });
 
+  testWidgets('downloading ahead is on by default and can be turned off', (
+    tester,
+  ) async {
+    final h = await _open(tester, FakeStreamCache());
+    expect(find.text(_en.settingsStreamPreloadDesc), findsOneWidget);
+    expect(readSetting(h.store, preloadNextSetting), isTrue);
+    await tester.tap(find.text(_en.settingsStreamPreload));
+    await tester.pumpAndSettle();
+    expect(readSetting(h.store, preloadNextSetting), isFalse);
+
+    // Nothing is stored while the cache is off, so there is nothing to offer.
+    await _pick(tester, _en.settingsStreamOff);
+    expect(find.text(_en.settingsStreamPreload), findsNothing);
+  });
+
   testWidgets('a window without the folder shows the size only', (
     tester,
   ) async {
