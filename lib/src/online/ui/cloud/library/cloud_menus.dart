@@ -36,6 +36,8 @@ import '../../../../media/domain/play_context.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../playback/state/playback_data_providers.dart';
+import '../../../../playback/state/stream_store_provider.dart'
+    show readTrackCached;
 import '../../../../playback/ui/track_block.dart';
 import '../../../domain/paging/card_page_merge.dart' show maxPagedRows;
 import '../../../domain/contract/online_card.dart' show OnlineCardKind;
@@ -197,16 +199,25 @@ Future<void> openCloudSongMenu(
           _log.warning('cloud local copy check failed: ${e.runtimeType}');
         }
       }
-      final block = cloudTrackBlock(
-        l10n,
-        shownWithCopy(
-          account,
-          hasCopy,
-          lapsed:
-              sourceBlock == CloudSourceBlock.locked &&
-              container.read(cloudSourceLapsedProvider(kind.name)),
-        ),
+      final shown = shownWithCopy(
+        account,
+        hasCopy,
+        lapsed:
+            sourceBlock == CloudSourceBlock.locked &&
+            container.read(cloudSourceLapsedProvider(kind.name)),
       );
+      var cached = false;
+      if (waitsForNetwork(shown.availability)) {
+        try {
+          cached = await readTrackCached(
+            container,
+            await rows.timeout(menuLoadLimit),
+          );
+        } on Object catch (e) {
+          _log.warning('cloud stored song check failed: ${e.runtimeType}');
+        }
+      }
+      final block = cloudTrackBlock(l10n, shownWithCache(shown, cached));
       final keep = await keepRows;
       final artistName = cloudSongArtist(song);
       final albumId = tags?.albumId?.trim();
