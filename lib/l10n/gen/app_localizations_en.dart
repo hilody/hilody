@@ -4561,7 +4561,13 @@ class AppLocalizationsEn extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String skippedString = skippedNumberFormat.format(skipped);
 
-    return 'Added $addedString to Favorites, skipped $skippedString';
+    String _temp0 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: ', skipped $skippedString',
+      zero: '',
+    );
+    return 'Added $addedString to Favorites$_temp0';
   }
 
   @override

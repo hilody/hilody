@@ -4143,7 +4143,13 @@ class AppLocalizationsVi extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String skippedString = skippedNumberFormat.format(skipped);
 
-    return 'Đã thêm $addedString bài vào Yêu thích, bỏ qua $skippedString';
+    String _temp0 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: ', bỏ qua $skippedString',
+      zero: '',
+    );
+    return 'Đã thêm $addedString bài vào Yêu thích$_temp0';
   }
 
   @override

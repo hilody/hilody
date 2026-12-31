@@ -5783,7 +5783,7 @@ abstract class AppLocalizations {
   /// No description provided for @playlistFavoritedAll.
   ///
   /// In en, this message translates to:
-  /// **'Added {added} to Favorites, skipped {skipped}'**
+  /// **'Added {added} to Favorites{skipped, plural, =0{} other{, skipped {skipped}}}'**
   String playlistFavoritedAll(int added, int skipped);
 
   /// No description provided for @playlistCreateTitle.

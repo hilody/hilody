@@ -454,6 +454,11 @@ trio). Readers always use stored columns and never recompute keys. Changing
     on the root and the last tile opens Advanced. A new row defaults to
     Advanced on long menus. Kinds without an outside set assert at six rows.
     Go to and Copy pages retain their own order.
+  - A live heart keeps the menu open when adding a collection and reports
+    the count over the menu. Removing multiple favorites closes it first.
+    Both local removal and keeping online songs in the library use playlist
+    entry removal, so Undo restores the original order. Single-song behavior
+    is unchanged.
   - Legacy overflow menu structure (`go_to_menu.dart`, `copy_menu.dart`,
     `menu_model.dart`, `menu_renderer.dart`, `menu_presenter.dart`): each unplaced menu
     follows the fixed group order — Context, Save, This item, Go to + Copy,

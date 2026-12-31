@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart'
-    show confirmWithCheck, showAppSnackBarOn;
+    show KSheetToastHost, confirmWithCheck, showAppSnackBarOn;
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
     show ScaffoldMessenger, ScaffoldMessengerState;
@@ -11,10 +11,15 @@ import 'package:material_ui/material_ui.dart'
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/membership/library_membership.dart';
+import '../../domain/playlists/playlist_ids.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/favorites_providers.dart';
 import '../../state/membership/membership_providers.dart';
+import '../../state/playlists/playlist_providers.dart';
 import '../../state/track_search_provider.dart';
+import '../playlists/dialogs/playlist_confirm_flows.dart'
+    show removeFavoriteEntries;
+import '../playlists/playlist_removal_toasts.dart';
 import 'membership_texts.dart';
 
 final _log = Logger('library.membership');
@@ -57,6 +62,7 @@ Future<bool> favoriteAndSay(
   final root =
       Navigator.maybeOf(context, rootNavigator: true)?.context ?? context;
   final rootMessenger = ScaffoldMessenger.maybeOf(root);
+  final say = _favoriteNotice(context, localMessenger, rootMessenger);
   final membership = scope.read(libraryMembershipProvider);
   final favorites = scope.read(favoritesControllerProvider);
   final addedWithLibrary = l10n.libraryFavoriteAddedWithLibrary;
@@ -71,14 +77,14 @@ Future<bool> favoriteAndSay(
     await favorites.setFavorite(distinct, true);
   } on Object catch (e) {
     _log.warning('favoriting tracks failed: ${e.runtimeType}');
-    _showPlainToast(localMessenger, rootMessenger, failedMessage);
+    say(failedMessage);
     return false;
   }
 
   if (addedRemoteToLibrary) {
-    _showPlainToast(localMessenger, rootMessenger, addedWithLibrary);
+    say(addedWithLibrary);
   } else if (fallbackToast != null) {
-    _showPlainToast(localMessenger, rootMessenger, fallbackToast);
+    say(fallbackToast);
   }
   return true;
 }
@@ -87,10 +93,10 @@ Future<bool> favoriteAndSay(
 /// song in the library.
 ///
 /// - When no target is a favorited online song in the library, un-favorites
-///   directly with no dialog and no new toast.
+///   directly. Multiple songs get Undo, one stays silent.
 /// - Cancel writes nothing and returns `false` so callers can restore state.
 /// - Confirm with "Also remove from library" off un-favorites all [ids] and
-///   shows a plain toast (no Undo).
+///   offers Undo for multiple songs or a plain toast for one.
 /// - Confirm with "Also remove from library" on removes the online songs via
 ///   [LibraryMembership.removeRemoteConfirmed] (re-asking if loss grew while
 ///   the dialog was open, taking the timestamp after confirmation), then
@@ -112,6 +118,7 @@ Future<bool> unfavoriteAndSay(
   final navigator = Navigator.maybeOf(context, rootNavigator: true);
   final root = navigator?.context ?? context;
   final rootMessenger = ScaffoldMessenger.maybeOf(root);
+  final say = _favoriteNotice(context, localMessenger, rootMessenger);
   final membership = scope.read(libraryMembershipProvider);
   final favorites = scope.read(favoritesControllerProvider);
   final selection = scope.read(librarySelectionProvider.notifier);
@@ -125,8 +132,39 @@ Future<bool> unfavoriteAndSay(
     impact = await membership.impactOf(distinct);
   } on Object catch (e) {
     _log.warning('reading unfavorite impact failed: ${e.runtimeType}');
-    _showPlainToast(localMessenger, rootMessenger, failedMessage);
+    say(failedMessage);
     return false;
+  }
+
+  Future<bool> removeMany() async {
+    try {
+      final store = scope.read(playlistStoreProvider);
+      final playlist = await store.loadPlaylist(PlaylistUids.favorites);
+      if (playlist == null) return false;
+      final targets = distinct.toSet();
+      final uids = [
+        for (final entry in playlist.entries)
+          if (targets.contains(entry.info.id)) entry.uid,
+      ];
+      if (uids.isEmpty) return true;
+      final removal = await removeFavoriteEntries(scope, uids);
+      if (removal == null) return true;
+      if (root.mounted) {
+        showRemovalToast(
+          root,
+          scope,
+          removal,
+          l10n.libraryUnfavoritedMany(removal.entryUids.length),
+        );
+      } else {
+        await store.commitRemoval(removal);
+      }
+      return true;
+    } on Object catch (e) {
+      _log.warning('removing favorite entries failed: ${e.runtimeType}');
+      say(failedMessage);
+      return false;
+    }
   }
 
   var resolvedTitle = singleTitle;
@@ -135,11 +173,12 @@ Future<bool> unfavoriteAndSay(
       impact.favoriteRemote,
     );
     if (targetRemote.isEmpty) {
+      if (distinct.length > 1) return removeMany();
       try {
         await favorites.setFavorite(distinct, false);
       } on Object catch (e) {
         _log.warning('unfavoriting tracks failed: ${e.runtimeType}');
-        _showPlainToast(localMessenger, rootMessenger, failedMessage);
+        say(failedMessage);
         return false;
       }
       return true;
@@ -174,20 +213,17 @@ Future<bool> unfavoriteAndSay(
     if (answer == null) return false;
 
     if (!answer.checked) {
+      if (distinct.length > 1) return removeMany();
       final List<TrackId> removed;
       try {
         removed = await favorites.removeFavorites(distinct);
       } on Object catch (e) {
         _log.warning('unfavoriting tracks failed: ${e.runtimeType}');
-        _showPlainToast(localMessenger, rootMessenger, failedMessage);
+        say(failedMessage);
         return false;
       }
       if (removed.isNotEmpty) {
-        _showPlainToast(
-          localMessenger,
-          rootMessenger,
-          unfavoritedToastText(l10n, count: removed.length),
-        );
+        say(unfavoritedToastText(l10n, count: removed.length));
       }
       return true;
     }
@@ -204,7 +240,7 @@ Future<bool> unfavoriteAndSay(
       _log.warning(
         'removing unfavorited online tracks from library failed: ${e.runtimeType}',
       );
-      _showPlainToast(localMessenger, rootMessenger, failedMessage);
+      say(failedMessage);
       return false;
     }
 
@@ -234,7 +270,7 @@ Future<bool> unfavoriteAndSay(
                 );
               }
             }
-            _showPlainToast(localMessenger, rootMessenger, failedMessage);
+            say(failedMessage);
             return false;
           }
         }
@@ -286,6 +322,19 @@ Future<bool> unfavoriteAndSay(
     }
   }
 }
+
+void Function(String) _favoriteNotice(
+  BuildContext context,
+  ScaffoldMessengerState? local,
+  ScaffoldMessengerState? root,
+) => (message) {
+  if (context.mounted &&
+      context.findAncestorWidgetOfExactType<KSheetToastHost>() != null) {
+    KSheetToastHost.show(context, message);
+  } else {
+    _showPlainToast(local, root, message);
+  }
+};
 
 /// Confirmation step for removing one online song from the Favorites page.
 ///

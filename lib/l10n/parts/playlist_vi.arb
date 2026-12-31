@@ -188,7 +188,7 @@
       }
     }
   },
-  "playlistFavoritedAll": "Đã thêm {added} bài vào Yêu thích, bỏ qua {skipped}",
+  "playlistFavoritedAll": "Đã thêm {added} bài vào Yêu thích{skipped, plural, =0{} other{, bỏ qua {skipped}}}",
   "@playlistFavoritedAll": {
     "placeholders": {
       "added": {

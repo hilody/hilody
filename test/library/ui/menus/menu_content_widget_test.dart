@@ -242,7 +242,7 @@ void main() {
     );
 
     testWidgets(
-      'collection Favorite all toggles in place through openAlbumMenu and real KMenuActionBar',
+      'collection adds in place and closes before offering undo on removal',
       (tester) async {
         final h = await pumpLibrary(
           tester,
@@ -278,12 +278,25 @@ void main() {
         ScaffoldMessenger.of(context).removeCurrentSnackBar();
         await tester.pump();
 
-        // Tap Favorited -> stays open, flips back to Favorite all, all tracks unfavorited.
+        // Keep watching after the menu releases its own subscription.
+        final favorites = h.container.listen(
+          favoriteTrackIdsProvider,
+          (_, _) {},
+        );
+        addTearDown(favorites.close);
+        // Removal closes the menu so Undo remains reachable.
         await tester.tap(find.text('Favorited'));
         await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 200));
-        expect(find.byType(BottomSheet), findsOneWidget);
-        expect(find.text('Favorite all'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text('Favorite all'), findsNothing);
+        expect(find.text('Undo').hitTestable(), findsOneWidget);
+        await pumpUntil(
+          tester,
+          () => favorites.read().value?.isEmpty == true,
+          what: 'Favorites stream after removal',
+        );
         final favsAfterRemove = h.container
             .read(favoriteTrackIdsProvider)
             .value!;

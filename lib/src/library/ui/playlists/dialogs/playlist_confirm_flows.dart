@@ -240,7 +240,7 @@ Future<void> clearFavoritesFlow(
         PlaylistRemoval? localRemoval;
         if (remainingUids.isNotEmpty) {
           try {
-            localRemoval = await _removeFavoriteEntries(
+            localRemoval = await removeFavoriteEntries(
               container,
               remainingUids,
             );
@@ -304,7 +304,8 @@ Future<void> clearFavoritesFlow(
   }
 }
 
-Future<PlaylistRemoval?> _removeFavoriteEntries(
+/// Removes Favorites through the open page when it owns pending edits.
+Future<PlaylistRemoval?> removeFavoriteEntries(
   ProviderContainer container,
   List<String> uids,
 ) {
@@ -324,7 +325,7 @@ Future<void> _clearFavoritesEntries(
   List<String> uids,
 ) async {
   try {
-    final removal = await _removeFavoriteEntries(container, uids);
+    final removal = await removeFavoriteEntries(container, uids);
     if (removal == null || !rootContext.mounted) return;
     showRemovalToast(
       rootContext,

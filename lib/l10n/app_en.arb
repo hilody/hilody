@@ -3009,7 +3009,7 @@
       }
     }
   },
-  "playlistFavoritedAll": "Added {added} to Favorites, skipped {skipped}",
+  "playlistFavoritedAll": "Added {added} to Favorites{skipped, plural, =0{} other{, skipped {skipped}}}",
   "@playlistFavoritedAll": {
     "placeholders": {
       "added": {

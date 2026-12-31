@@ -84,7 +84,8 @@ KMenuPage renderMenu(
             l10n,
             runner,
             favorite: favorite,
-            favoriteClosesWhenOn: spec.favoriteClosesWhenOn,
+            favoriteClosesWhenOn:
+                spec.favoriteClosesWhenOn || bar.favoriteIds.length > 1,
             favoriteClosesWhenOff: spec.favoriteClosesWhenOff,
           ),
     footer: bar != null || spec.queueIds.isEmpty
