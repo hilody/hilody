@@ -100,10 +100,20 @@ void main() {
     expect(out.counts?.tracks, 4);
   });
 
-  test('a pass hands out the folders it cannot enter and the files a passing '
-      'error left unrecorded', () async {
-    final lost = await addScanFolder(db, uid: 'src-lost', root: '/lost');
-    await addManyTracks(db, lost.sourceId, 3);
+  test('a pass hands out the folders it cannot enter', () async {
+    await addScanFolder(db, uid: 'src-lost', root: '/lost');
+    await addScanFolder(db);
+
+    final out = await run(
+      MapCatalog({
+        scanRoot: listingOf(scanRoot, ['a.mp3']),
+      }),
+    );
+
+    expect(out.unreachable, ['/lost']);
+  });
+
+  test('a pass counts the files a passing error left unrecorded', () async {
     await addScanFolder(db);
     final catalog = MapCatalog({
       scanRoot: listingOf(scanRoot, ['a.mp3', 'new.mp3']),
@@ -114,7 +124,6 @@ void main() {
 
     final out = await run(catalog, full: true);
 
-    expect(out.unreachable, ['/lost']);
     // `new.mp3` already carries its error on its row.
     expect(out.skipped, 1);
   });

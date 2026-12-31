@@ -143,11 +143,12 @@ void main() {
     expect(find.text('3 KB · Not cleared here'), findsOneWidget);
   });
 
-  for (final (files, folders, value) in [
-    (0, <String>[], 'No files'),
-    (12, <String>[], '12 files'),
-    (1000, <String>[], '1,000 files'),
-    (0, ['/card'], '1 folder cannot be opened'),
+  for (final (files, skipped, folders, value) in [
+    (0, 0, <String>[], 'No files'),
+    (1, 0, <String>[], '1 file'),
+    (12, 3, <String>[], '15 files'),
+    (1000, 0, <String>[], '1,000 files'),
+    (0, 0, ['/card'], '1 folder cannot be opened'),
   ]) {
     testWidgets('the Music files row says "$value"', (tester) async {
       await _open(
@@ -157,7 +158,7 @@ void main() {
             for (var i = 0; i < files; i++)
               (path: '/music/$i.mp3', reason: UnreadableReason.broken),
           ]
-          ..problems = (unreachable: folders, skipped: 0),
+          ..problems = (unreachable: folders, skipped: skipped),
       );
       expect(find.text(value), findsOneWidget);
     });

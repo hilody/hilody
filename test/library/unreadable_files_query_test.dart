@@ -61,12 +61,22 @@ void main() {
     ]);
   });
 
-  test('leaves out excluded, missing, hidden and server songs', () async {
-    final cloud = await addSource(db, kind: 'webdav', name: 'Server');
-    await addMount(db, cloud, root: '/server');
+  test('leaves out excluded songs', () async {
     await add('excluded.mp3', excludedAt: 5);
+
+    expect(await watchUnreadableFiles(db).first, isEmpty);
+  });
+
+  test('leaves out missing and hidden songs', () async {
     await add('missing.mp3', status: TrackStatus.missing);
     await add('hidden.mp3', status: TrackStatus.hidden);
+
+    expect(await watchUnreadableFiles(db).first, isEmpty);
+  });
+
+  test('leaves out server songs', () async {
+    final cloud = await addSource(db, kind: 'webdav', name: 'Server');
+    await addMount(db, cloud, root: '/server');
     await add('gone.mp3', source: cloud, scanError: 'cloud_gone');
 
     expect(await watchUnreadableFiles(db).first, isEmpty);
