@@ -156,13 +156,19 @@ void main() {
     expect(store.whole(key())!.code, code);
   });
 
-  test('a half copy of another layout is replaced', () async {
+  test('a half copy that starts otherwise is replaced', () async {
     await start();
-    await play((l) => 'bytes=0-${l.slotStart(1) - 1}');
+    final first = await play((l) => 'bytes=0-${l.slotStart(1) - 1}');
     final code = store.lookup(key())!.code;
-    rig.up.text('/media.m3u8', mediaText(segments: 3));
+    // The same slot sizes and total, other durations in the index.
+    rig.up.text(
+      '/media.m3u8',
+      mediaText(segments: _segments, seconds: '10.001'),
+    );
 
     final next = await play();
+
+    expect(next.layout!.total, first.layout!.total);
 
     expect(store.whole(key())!.code, isNot(code));
     expect(data().single.readAsBytesSync(), next.body);

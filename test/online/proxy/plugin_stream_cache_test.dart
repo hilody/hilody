@@ -707,7 +707,9 @@ void main() {
     addTearDown(rig.close);
     final url = await rig.opened();
     // The segment fetched at open is stored.
-    await until(() => files().length == 2);
+    final view = rig.w.watcher.view(rig.w.installId)!;
+    final key = StreamKey(StreamRoute.plugin, view.sourceUid, 'song-1');
+    await until(() => (store.lookup(key)?.ranges.length ?? 0) > 100 << 10);
     await store.settle();
     // The filler does see the stream, as it does a progressive one.
     final next = rig.w.playthroughs.lookup(rig.w.key(url))!;
