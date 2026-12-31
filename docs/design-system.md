@@ -252,7 +252,6 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | A panel of rows of your own (sheet on the phone, anchored panel on desktop) | `showPickerFrame` |
 | 2-4 always-visible mutually exclusive values | `KSegmented` (`compact: true` when it shares a line with its name; `KSegment.icons` draws a choice as its set of buttons), `KSegmentedOutlined`; one named option of a tuning block: `KSegmentedRow`, a block of them: `KSegmentedRows` |
 | Wrapping filter chips | `KChip`, `KChipLine`, `KChipEditor` |
-| Context or skill chip of a chat message | `KContextChip` (`tone: context` or `skill`) |
 | Suggestions while typing, above a field | `KSuggestionList` inside `KSuggestionAnchor` |
 | Preview card choice (theme, seek style) | `showPreviewCardPicker`, `KSeekStyleCard` |
 | A style among many, on a settings page (lyrics style, seek bar, Now Playing) | `KPreviewStrip` (one row, `KCheckMark` under each card, arrows on desktop); "see all" is `KPreviewCardGroup(tiles: true)` |
@@ -288,7 +287,6 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | A small pill that floats over every page: a round cover and 48 dp buttons, dragged to either edge, tucked half past it when left alone | `KFloatingPill` (`tint` puts the cover gradient on its surface, as on any `KFloatingBlock`; laid over the area of its scope; the caller remembers `side` and `height`, a share 0 to 1; `KFloatingPillController` tucks and wakes it; `hidden`, it follows the floors but keeps the last one where there is none, until woken); a page says how low it may stand by wrapping its bottom block in `KFloatingFloor` (snack bars of `showAppSnackBar*` / `showCountdownSnackBar` already do), under one `KFloatingFloorScope`; a thing over the page that is not a route wraps itself in `KFloatingCover(active:)` (`KFabMenu` and `KSuggestionAnchor` already do) |
 | Icon, text and buttons on one line, the buttons below when the text gets narrow | `KMinTextRow` |
 | A card floating over the end of a body, above a bottom bar, its height the body's bottom padding | `KFloatingOverBody` |
-| Something above a field that gives way when the field grows in a short window | `KYieldingHead` |
 | A widget that takes a smaller form when the height offered is too small | `KAreaBuilder` (decide from the height offered and tokens, never from the widget's own size) |
 | One line cut at its start (a host: the end names the site) | `KTailText` |
 | One line of a name and a detail: the name is cut first | `KKeptDetailLine` |

@@ -4,25 +4,43 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../library/domain/ask_ai_target.dart';
 import '../domain/conversation/parts.dart';
 import '../domain/variables/chip_ref.dart';
+import '../domain/variables/mention.dart';
+import 'chat_view/composer_draft.dart';
 
-/// Chips attached to the message being written, and the chips offered as
-/// one-tap suggestions (the page on screen and the current selection).
+/// The chips the composer's text may name, each under its name, and the ones
+/// the "@" list offers (the playing song, the selection, the page on screen).
 class ChatAttachments {
-  const ChatAttachments({
-    this.attached = const [],
-    this.suggestions = const [],
-  });
+  const ChatAttachments()
+    : named = const {},
+      attached = const [],
+      suggestions = const [];
 
+  const ChatAttachments._(this.named, this.attached, this.suggestions);
+
+  /// Name -> chip, in the order added.
+  final Map<String, ChipPart> named;
+
+  /// The chips of [named]: kept as one list, so a watcher of it only rebuilds
+  /// when the chips change.
   final List<ChipPart> attached;
   final List<ChipPart> suggestions;
 
-  ChatAttachments copyWith({
-    List<ChipPart>? attached,
-    List<ChipPart>? suggestions,
-  }) => ChatAttachments(
-    attached: attached ?? this.attached,
-    suggestions: suggestions ?? this.suggestions,
-  );
+  /// Every name the text may use.
+  Iterable<String> get names => {...named.keys, nowPlayingMention};
+
+  /// The chips [text] names, in the order it first names them.
+  Map<String, ChipPart> mentionsIn(String text) => {
+    for (final span in findMentions(text, names))
+      span.name: span.name == nowPlayingMention
+          ? _nowPlaying()
+          : named[span.name]!,
+  };
+
+  /// The suggestion first: it names the song that plays now.
+  ChipPart _nowPlaying() =>
+      suggestions.where((c) => c.kind == ChipKind.nowPlaying).firstOrNull ??
+      named[nowPlayingMention] ??
+      const ChipPart(kind: ChipKind.nowPlaying);
 }
 
 /// Same thing a chip points at (kind, key and track ids), whatever its label.
@@ -34,22 +52,61 @@ bool sameChip(ChipPart a, ChipPart b) =>
       [for (final t in b.tracks) t.trackId],
     );
 
-/// The chips of the composer. An attached chip stays until the user removes
-/// it or a send is accepted (`clearAttached`); a refused send keeps them.
+/// The names the composer knows. A name stays after its text is deleted or
+/// sent, so an undo or a paste is a mention again.
 class ChatAttachmentsNotifier extends Notifier<ChatAttachments> {
   @override
   ChatAttachments build() => const ChatAttachments();
 
-  /// Attaches [chip]; one that points at the same thing is not added twice.
-  void attach(ChipPart chip) {
-    if (state.attached.any((c) => sameChip(c, chip))) return;
-    state = state.copyWith(attached: [...state.attached, chip]);
+  /// The name [chip] has in the text, or would get from [attach].
+  String nameFor(ChipPart chip) {
+    final base = mentionBase(chip);
+    if (chip.kind == ChipKind.nowPlaying) return base;
+    for (final e in state.named.entries) {
+      if (sameChip(e.value, chip)) return e.key;
+    }
+    if (chip.kind != ChipKind.songs) {
+      return freeMention(
+        base,
+        (n) =>
+            n == nowPlayingMention ||
+            n == selectedMention ||
+            state.named.containsKey(n),
+      );
+    }
+    // A selection's name is short lived: it is taken only while the draft
+    // still uses it. A song or album of that name keeps it.
+    final written = {
+      for (final span in findMentions(
+        ref.read(composerDraftProvider).text,
+        state.names,
+      ))
+        span.name,
+    };
+    return freeMention(base, (n) {
+      final held = state.named[n];
+      return written.contains(n) ||
+          (held != null && held.kind != ChipKind.songs);
+    });
   }
 
-  /// Attaches what an "Ask AI" entry handed over.
-  void attachTarget(AskAiTarget target) {
+  /// Keeps [chip] under its name and returns the name. A chip that points at
+  /// the same thing is not added twice; the playing song takes the newest one.
+  String attach(ChipPart chip) {
+    final name = nameFor(chip);
+    final held = state.named[name];
+    final keep =
+        held != null &&
+        chip.kind != ChipKind.nowPlaying &&
+        sameChip(held, chip);
+    if (!keep) _setNamed({...state.named}..[name] = chip);
+    return name;
+  }
+
+  /// Attaches what an "Ask AI" entry handed over and returns its name.
+  String attachTarget(AskAiTarget target) {
     final ref = chipRefOf(target);
-    attach(
+    return attach(
       ChipPart(
         kind: ref.kind,
         ref: ref.ref,
@@ -59,33 +116,52 @@ class ChatAttachmentsNotifier extends Notifier<ChatAttachments> {
     );
   }
 
-  void detach(ChipPart chip) {
-    state = state.copyWith(
-      attached: [
-        for (final c in state.attached)
-          if (!sameChip(c, chip)) c,
-      ],
+  /// Replaces the suggestions (the chat screen calls it when the page or the
+  /// selection changes). With another selection, `@selected` typed by hand must
+  /// not mean the one before; a draft that names that one keeps it.
+  void setSuggestions(List<ChipPart> suggestions) {
+    ChipPart? selection(List<ChipPart> of) =>
+        of.where((c) => c.kind == ChipKind.songs).firstOrNull;
+    final before = selection(state.suggestions);
+    final after = selection(suggestions);
+    if (before == null || after == null
+        ? before != after
+        : !sameChip(before, after)) {
+      forgetSelected(ref.read(composerDraftProvider).text);
+    }
+    state = ChatAttachments._(
+      state.named,
+      state.attached,
+      List.unmodifiable(suggestions),
     );
   }
 
-  /// Replaces the suggestions (the chat screen calls it when the page or the
-  /// selection changes).
-  void setSuggestions(List<ChipPart> suggestions) {
-    state = state.copyWith(suggestions: List.unmodifiable(suggestions));
+  /// Called by the session once a send of every chip was accepted: drops the
+  /// chips that were [sent] with the message (all of them when null). A chip
+  /// attached while the send was being prepared stays.
+  void clearAttached([List<ChipPart>? sent]) =>
+      _removeWhere((_, c) => sent == null || sent.any((s) => sameChip(s, c)));
+
+  /// Drops the selections [text] no longer names. Other names are kept, so an
+  /// undo or a paste of one is a mention again.
+  void forgetSelected(String text) {
+    final written = state.mentionsIn(text);
+    _removeWhere(
+      (name, c) => c.kind == ChipKind.songs && !written.containsKey(name),
+    );
   }
 
-  /// Called by the session once a send was accepted: drops the chips that
-  /// were [sent] with the message (all of them when null). A chip attached
-  /// while the send was being prepared stays.
-  void clearAttached([List<ChipPart>? sent]) {
-    final keep = sent == null
-        ? const <ChipPart>[]
-        : [
-            for (final c in state.attached)
-              if (!sent.any((s) => sameChip(s, c))) c,
-          ];
-    if (keep.length == state.attached.length) return;
-    state = state.copyWith(attached: keep);
+  void _removeWhere(bool Function(String name, ChipPart chip) test) {
+    final keep = {...state.named}..removeWhere(test);
+    if (keep.length != state.named.length) _setNamed(keep);
+  }
+
+  void _setNamed(Map<String, ChipPart> named) {
+    state = ChatAttachments._(
+      Map.unmodifiable(named),
+      List.unmodifiable(named.values),
+      state.suggestions,
+    );
   }
 }
 

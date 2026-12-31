@@ -34,6 +34,9 @@ class StandInChatCore extends ChatCore {
   /// What [prepare] refuses with, while set.
   SendResult? failure;
 
+  /// Leaves out the data that follows each chip, which no engine may do.
+  bool dropChipData = false;
+
   Completer<void>? holdDispose;
 
   /// In place of writing recovery: call [StandInChatDriver.recovered] to
@@ -86,7 +89,18 @@ class StandInChatCore extends ChatCore {
           tools: skill.tools,
           content: [TextPart(skill.instructions)],
         ),
-      ...request.chips,
+      for (final chip in request.chips) ...[
+        chip,
+        if (!dropChipData)
+          DataPart(
+            source: switch (chip.kind) {
+              ChipKind.nowPlaying => DataSource.nowPlaying,
+              ChipKind.album => DataSource.album,
+              _ => DataSource.track,
+            },
+            text: 'data of ${chip.label}',
+          ),
+      ],
       if (request.text.isNotEmpty) TextPart(request.text),
     ], request.text);
   }

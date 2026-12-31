@@ -83,14 +83,11 @@ void main() {
       ),
       _answer(2),
     ]);
-    // The sent chip comes before the context chips.
-    final chip = find.text('DJ').first;
-    expect(
-      t.getTopLeft(chip).dx,
-      lessThan(
-        t.getTopLeft(find.byIcon(chipIcon(ChipKind.nowPlaying)).first).dx,
-      ),
-    );
+    // The name leads the words; the chip no word names stays under them.
+    expect(find.text('/DJ q', findRichText: true), findsOneWidget);
+    expect(find.byIcon(chipIcon(ChipKind.nowPlaying)), findsOneWidget);
+    // Only at the foot of the answer, no longer under the message too.
+    expect(find.text('DJ'), findsOneWidget);
     expect(_used('DJ'), findsOneWidget);
   });
 
@@ -113,7 +110,8 @@ void main() {
   });
 
   for (final scale in [1.0, 2.0]) {
-    testWidgets('a long name is cut on one line at ${scale}x', (t) async {
+    testWidgets('a long name wraps in the bubble and is cut under the answer '
+        'at ${scale}x', (t) async {
       final long = 'Một tên skill rất dài ' * 6;
       t.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
@@ -122,7 +120,8 @@ void main() {
       for (final name in t.widgetList<Text>(find.text(long))) {
         expect((name.maxLines, name.overflow), (1, TextOverflow.ellipsis));
       }
-      expect(find.text(long), findsNWidgets(2));
+      expect(find.text(long), findsOneWidget);
+      expect(find.text('/$long q', findRichText: true), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }
@@ -207,8 +206,6 @@ void main() {
           expect(window.contains(t.getCenter(kept)), isTrue);
         }
         // What does not fit is reached by scrolling.
-        await t.ensureVisible(find.byType(KContextChip).first);
-        await t.pumpAndSettle();
         await t.drag(
           find.byType(ChatNoticeCard),
           const Offset(0, 400),
@@ -277,6 +274,9 @@ void main() {
     await t.tap(find.byType(KPromptButton).first);
     await t.pump();
     expect(list.session.calls.where((c) => c.startsWith('send')), hasLength(1));
-    expect(find.widgetWithText(KContextChip, 'Talk'), findsOneWidget);
+    expect(
+      t.widget<TextField>(find.byType(TextField)).controller!.text,
+      '/Talk ',
+    );
   });
 }

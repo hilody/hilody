@@ -15,6 +15,7 @@ class ComposerButtons extends StatelessWidget {
   const ComposerButtons({
     super.key,
     required this.view,
+    required this.canSend,
     required this.onSend,
     required this.onStop,
     required this.holdOpen,
@@ -24,6 +25,9 @@ class ComposerButtons extends StatelessWidget {
   final Future<void> Function(Future<void> Function() open) holdOpen;
 
   final ComposerView view;
+
+  /// Off also while there is nothing to send.
+  final bool canSend;
   final VoidCallback onSend;
   final VoidCallback onStop;
 
@@ -39,7 +43,7 @@ class ComposerButtons extends StatelessWidget {
         ),
         SendButton(
           action: view.action,
-          canSend: view.canSend,
+          canSend: canSend,
           toolsRunning: view.toolsRunning,
           onSend: onSend,
           onStop: onStop,
