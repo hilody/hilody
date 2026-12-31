@@ -36,14 +36,31 @@ extension StreamStoreUpkeep on StreamStore {
     for (final dir in await streamGroupFolders(root)) {
       await for (final e in dir.list(followLinks: false)) {
         if (e is! File || !e.path.endsWith('.data')) continue;
-        try {
-          bytes += await e.length();
-        } on PathNotFoundException {
-          // Deleted by the window that owns the folder.
+        // A data file has holes where nothing was stored: its entry says what
+        // is really there.
+        final copy = p.withoutExtension(e.path); // <item>.<code>
+        final entry = await _entryAt('${p.withoutExtension(copy)}.json');
+        if (entry != null && copy.endsWith('.${entry.code}')) {
+          bytes += entry.ranges.length;
+        } else if (enabled) {
+          // Left by a clear. In another window's folder it is not stored yet.
+          try {
+            bytes += await e.length();
+          } on PathNotFoundException {
+            // Gone meanwhile.
+          }
         }
       }
     }
     return bytes;
+  }
+
+  Future<StreamEntryFile?> _entryAt(String path) async {
+    try {
+      return StreamEntryFile.decode(await File(path).readAsBytes());
+    } on FileSystemException {
+      return null;
+    }
   }
 
   /// The bytes a limit of [cap] would delete now, in the order they would go.

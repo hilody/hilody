@@ -135,16 +135,23 @@ void main() {
     () async {
       final owner = await openStore(Directory('${root.path}/cache/stream'));
       await put(owner, 'a', 1000);
+      // Ten bytes far into a song: its file is mostly a hole.
+      final sparse = (await owner.create(
+        StreamKey(StreamRoute.cloud, 'source', 'b'),
+        info(1 << 20, 'b'),
+      ))!;
+      owner.write(sparse, 900000, bytes(10));
+      await owner.closeCopy(sparse);
 
       final storage = container().read(streamCacheStorageProvider);
       await storage.ready;
       expect(storage.locked, isTrue);
-      expect(await storage.sizeBytes(), 1000);
+      expect(await storage.sizeBytes(), 1010);
       await expectLater(storage.clear(), throwsStateError);
       await setMb(0);
       await pumpEventQueue();
-      expect(owner.totalBytes, 1000);
-      expect(await storage.sizeBytes(), 1000);
+      expect(owner.totalBytes, 1010);
+      expect(await storage.sizeBytes(), 1010);
     },
   );
 
