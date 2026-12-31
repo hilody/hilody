@@ -1195,6 +1195,21 @@ void main() {
       "consented_hosts_json = '[\"MARKER-HOST\"]', "
       "package_dir = 'MARKER-DIR', package_sha256 = 'MARKER-HASH'",
     );
+    // A token in the path alone: no query or login gives the link away.
+    await insertRow(db, 'plugins', {
+      'install_id': 'plugin-path',
+      'kind': 'lyrics',
+      'name': 'Shared',
+      'version': 1,
+      'api_version': 1,
+      'manifest_json': '{}',
+      'package_sha256': 'sum',
+      'consented_hosts_json': '[]',
+      'origin': 'link',
+      'origin_label': 'https://share.example/dl/MARKER-PATH/p.zip',
+      'installed_at': 1,
+      'updated_at': 1,
+    });
     for (final table in ['skins', 'ai_store_skills']) {
       await db.customStatement('UPDATE $table SET repo_url = ?', [address]);
     }
@@ -1227,6 +1242,7 @@ void main() {
         'repo.example',
         'repo.example',
         'repo.example',
+        'share.example',
         'share.example',
         'tube.zip',
       ]),
