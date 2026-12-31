@@ -154,6 +154,61 @@ void main() {
       },
     );
 
+    /// The current song opens, plays to its end and the queue moves on.
+    Future<void> hear(Harness h) async {
+      final token = h.loadedToken;
+      h.engine.emit(EngineLoaded(token, const Duration(seconds: 100)));
+      await _settle(h);
+      h.engine.tickPosition(const Duration(seconds: 99));
+      await _settle(h);
+      h.engine.emit(EngineEnded(token));
+      await _settle(h);
+    }
+
+    test('a lost song that has opened since is chosen again', () async {
+      final port = FakeRemotePlayback()
+        ..fallback = _failure(RemoteFailureKind.offline)
+        ..cached.addAll({'r0', 'r1'});
+      final h = await _make(port, remote: 2);
+      await h.playUnasked();
+      await h.c.setRepeat(RepeatMode.all);
+      await _settle(h);
+      await fail(h);
+      expect(h.c.queueState.current, 1);
+
+      await hear(h);
+      expect(h.c.queueState.current, 0);
+      await hear(h);
+      expect(h.c.queueState.current, 1);
+      await fail(h);
+
+      expect(h.c.queueState.current, 0);
+      expect(h.c.intent, PlayIntent.playing);
+    });
+
+    test('a press of play forgets which songs were lost', () async {
+      final port = FakeRemotePlayback()
+        ..fallback = _failure(RemoteFailureKind.offline)
+        ..cached.addAll({'r0', 'r1', 'r2'});
+      final h = await _make(port, remote: 3);
+      await h.playUnasked();
+      await h.c.setRepeat(RepeatMode.all);
+      await _settle(h);
+      await fail(h);
+      await fail(h);
+      await fail(h);
+      expect(h.c.intent, PlayIntent.paused);
+
+      await h.c.play();
+      await _settle(h);
+      await hear(h);
+      expect(h.c.queueState.current, 0);
+      await fail(h);
+
+      // r1 has not opened again: only the press of play gave it another try.
+      expect(h.c.queueState.current, 1);
+    });
+
     for (final stored in [true, false]) {
       test('a rate limit ${stored ? 'does not hold' : 'holds'} a '
           '${stored ? 'stored' : 'streamed'} song', () async {

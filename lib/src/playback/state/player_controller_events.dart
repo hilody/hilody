@@ -20,6 +20,7 @@ extension _Events on PlayerController {
         }
         _loadedOk = true;
         _askedEntry = null;
+        _lostEntries.remove(token.entryId);
         _endFailRun();
         if (_trackOfEntry(token.entryId) case final id?) _mark(id, null);
         _reresolveEntry = null;
