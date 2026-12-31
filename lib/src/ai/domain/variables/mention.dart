@@ -141,8 +141,9 @@ class MarkedText {
             source: data.source,
             text: first == null
                 ? data.text
-                : 'note: the same ${data.source.wire} data as data block '
-                      '$first of this message',
+                // Counted back: a skill's own data blocks go before these.
+                : 'note: the same ${data.source.wire} data as the data block '
+                      '${blocks + 1 - first} back from this one',
             display: _names[index],
           ),
         );

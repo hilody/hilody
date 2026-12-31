@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
@@ -265,6 +264,18 @@ void main() {
       n.forgetSelected('keep @selected (2)');
       expect(read().named, {'@selected (2)': songs(2)});
       expect(read().attached, [songs(2)]);
+    });
+
+    test('a selection never takes the name of an album', () async {
+      await start();
+      final n = t.container.read(chatAttachmentsProvider.notifier);
+      const album = ChipPart(kind: ChipKind.album, ref: 'x', label: 'selected');
+      expect(n.attach(album), '@selected (2)');
+      n.attach(songs(1));
+      write('play @selected');
+
+      expect(n.attach(songs(2)), '@selected (3)');
+      expect(read().named['@selected (2)'], album);
     });
 
     test('@nowplaying takes the newest song that is known', () async {

@@ -64,7 +64,7 @@ void main() {
   test('braces in a label never make a variable', () {
     for (final label in ['{{title}}', '{{{title}}}']) {
       final name = mentionBase(_album(label));
-      final switches = (Object _) => true;
+      bool switches(Object _) => true;
       expect(analyzeTemplate('see $name', switches).spans, isEmpty);
     }
   });
@@ -135,12 +135,12 @@ void main() {
     final data = parts.whereType<DataPart>().toList();
     expect(data.map((d) => d.display), [null, '@Divide', '@Divide', '@Divide']);
     expect(data[1].text, 'tracks of D');
-    // The variable is block 1, so the album is block 2.
-    for (final repeat in data.skip(2)) {
+    for (final (i, repeat) in data.skip(2).indexed) {
       expect(repeat.source, DataSource.album);
       expect(
         repeat.text,
-        'note: the same album data as data block 2 of this message',
+        'note: the same album data as the data block ${i + 1} back from this '
+        'one',
       );
     }
   });

@@ -216,6 +216,16 @@ void main() {
       }
     });
 
+    test('keeps the names it sent, for an undo or a paste', () async {
+      await start();
+      t.container.read(chatAttachmentsProvider.notifier).attach(divide);
+
+      final sent = await sendNamed('see @Divide', const {'@Divide': divide});
+
+      expect(sent.userMessageId, isNotNull);
+      expect(attachments().named, {'@Divide': divide});
+    });
+
     test('takes only the chips it was given and keeps the others', () async {
       await start();
       t.container.read(chatAttachmentsProvider.notifier).attach(divide);

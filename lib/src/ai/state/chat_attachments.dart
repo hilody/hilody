@@ -77,7 +77,7 @@ class ChatAttachmentsNotifier extends Notifier<ChatAttachments> {
       );
     }
     // A selection's name is short lived: it is taken only while the draft
-    // still uses it.
+    // still uses it. A song or album of that name keeps it.
     final written = {
       for (final span in findMentions(
         ref.read(composerDraftProvider).text,
@@ -85,7 +85,11 @@ class ChatAttachmentsNotifier extends Notifier<ChatAttachments> {
       ))
         span.name,
     };
-    return freeMention(base, written.contains);
+    return freeMention(base, (n) {
+      final held = state.named[n];
+      return written.contains(n) ||
+          (held != null && held.kind != ChipKind.songs);
+    });
   }
 
   /// Keeps [chip] under its name and returns the name. A chip that points at
