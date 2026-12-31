@@ -322,11 +322,22 @@ playback does not change.
   ranges, version stamps; never a URL, header, token, locator or title).
 - **Copies:** each copy has its own code and data file. Replacing one deletes
   the JSON first, so a late write or a crash cannot mix two copies. The JSON is
-  written to a temp file and renamed after the data is flushed.
+  written to a temp file and renamed after the data is flushed. A copy whose
+  data failed to flush is dropped; a failed JSON write is tried again at the
+  next commit. `dropCopy` drops a copy only while it is still the current one.
 - **Ownership:** an exclusive lock on `.lock` and a random code in `.owner`.
   A second window or process runs without the store; a folder deleted while
   running is taken again. Nothing is read or written before the opening scan.
+  The in-process half of the lock works within one isolate, so only the main
+  isolate opens a store.
+- **Source owners:** `claimGroup` empties a source's folder when its owner
+  changed; claims and deletions run one at a time, and the owner mark is
+  written back whenever the store recreates the folder.
+- **Deletions:** `drop`, `dropCopy`, `deleteGroup`, `sweepGroups` and `clear`
+  wait for the scan, run once more after taking a lost folder back, and return
+  false when something may still be there.
 - **Limits:** a size cap (1 GiB by default) and 500 MiB left free on the disk
   (`platform/data/free_space.dart`). Songs outside the play queue go first,
-  least recently used first; held songs stay.
+  least recently used first; held songs stay. `capBytes` reads the cap; zero
+  turns storing off.
 - A disk error never reaches the caller: the song is just not cached.
