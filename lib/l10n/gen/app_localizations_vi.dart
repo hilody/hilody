@@ -7058,7 +7058,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsDataCacheHint =>
-      'Xoá được, Hilody tạo hoặc tải lại khi cần.';
+      'Xoá được, Hilody tạo hoặc tải lại khi cần. Riêng từ điển, bạn tự tải lại trong cài đặt Lời bài.';
 
   @override
   String get settingsDataReadings => 'Bản phiên âm';
@@ -7136,10 +7136,82 @@ class AppLocalizationsVi extends AppLocalizations {
       'Lần chạy trước của plugin sẽ không còn trong nhật ký.';
 
   @override
+  String get settingsDataDictionaries => 'Từ điển đã tải';
+
+  @override
+  String get settingsDataDictionariesDesc => 'Dùng để phiên âm trên máy';
+
+  @override
+  String get settingsDataDictionariesClear => 'Xoá từ điển đã tải';
+
+  @override
+  String get settingsDataDictionariesTitle => 'Xoá từ điển đã tải?';
+
+  @override
+  String get settingsDataDictionariesMessage =>
+      'Phiên âm cần từ điển sẽ tạm không có, tới khi bạn tải lại trong cài đặt Lời bài.';
+
+  @override
+  String get settingsDataCovers => 'Ảnh bìa trích từ nhạc';
+
+  @override
+  String get settingsDataCoversDesc => 'Tạo hoặc tải lại khi cần';
+
+  @override
+  String get settingsDataCoversScanning =>
+      'Đang quét, chờ quét xong mới xoá được';
+
+  @override
+  String get settingsDataCoversClear => 'Xoá ảnh bìa trích từ nhạc';
+
+  @override
+  String get settingsDataCoversTitle => 'Xoá ảnh bìa trích từ nhạc?';
+
+  @override
+  String get settingsDataCoversMessage =>
+      'Bìa của nhạc trong máy được tạo lại ngay bằng một lượt quét. Bìa của nhạc đám mây tải lại qua mạng khi cần.';
+
+  @override
+  String get settingsDataOnlineCovers => 'Ảnh bìa trực tuyến';
+
+  @override
+  String get settingsDataOnlineCoversDesc => 'Tải lại khi cần';
+
+  @override
+  String get settingsDataOnlineCoversKept =>
+      'Ảnh đang dùng trong app được giữ lại. Mở lại app rồi xoá nốt.';
+
+  @override
+  String get settingsDataOnlineCoversClear => 'Xoá ảnh bìa trực tuyến';
+
+  @override
+  String get settingsDataOnlineCoversTitle => 'Xoá ảnh bìa trực tuyến?';
+
+  @override
+  String get settingsDataOnlineCoversMessage =>
+      'Bìa của bài trực tuyến được tải lại khi bạn mở tới. Bìa của plugin đã gỡ chỉ có lại khi cài lại plugin đó.';
+
+  @override
   String get settingsDataYoursSection => 'Dữ liệu của bạn';
 
   @override
   String get settingsDataYoursHint => 'Do bạn tạo hoặc giữ lại, xoá là mất.';
+
+  @override
+  String get settingsDataCustomCovers => 'Ảnh bìa tự chọn';
+
+  @override
+  String get settingsDataCustomCoversDesc => 'Ảnh của album, nghệ sĩ, playlist';
+
+  @override
+  String get settingsDataCustomCoversClear => 'Xoá ảnh bìa tự chọn';
+
+  @override
+  String get settingsDataCustomCoversTitle => 'Xoá ảnh bìa tự chọn?';
+
+  @override
+  String get settingsDataCustomCoversMessage =>
+      'Ảnh bạn chọn cho album, nghệ sĩ, playlist sẽ mất, bìa tự động hiện lại. Không hoàn tác được.';
 
   @override
   String get settingsDataLibrary => 'Thư viện, playlist, lịch sử nghe';
