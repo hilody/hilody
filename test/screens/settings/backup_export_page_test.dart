@@ -114,6 +114,16 @@ void main() {
     });
   }
 
+  testWidgets('the boxes are the choice rows of one card', (tester) async {
+    await _open(tester, _Export(const BackupExportIdle()));
+    final rows = find.descendant(
+      of: find.byType(SetupChoices),
+      matching: find.byType(SelectionRow),
+    );
+    expect(rows, findsNWidgets(3));
+    expect(KRowEdgesScope.maybeOf(tester.element(rows.first)), KRowEdges.card);
+  });
+
   testWidgets('nothing picked locks the button', (tester) async {
     await _open(tester, _Export(const BackupExportIdle()));
     await tester.tap(find.text(en.settingsBackupPlaylists));

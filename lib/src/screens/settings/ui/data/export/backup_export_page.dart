@@ -141,27 +141,35 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
       SetupSection(
         title: Text(l.settingsBackupChoose),
         children: [
-          box(
-            BackupChoice.playlists,
-            l.settingsBackupPlaylists,
-            count(
-              (c) => l.settingsBackupPlaylistsCount(
-                c.playlists,
-                c.favorites,
-                c.savedItems,
-                c.libraryTracks,
-              ),
+          // Picked rows next to each other read as one block.
+          SetupChoices(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                box(
+                  BackupChoice.playlists,
+                  l.settingsBackupPlaylists,
+                  count(
+                    (c) => l.settingsBackupPlaylistsCount(
+                      c.playlists,
+                      c.favorites,
+                      c.savedItems,
+                      c.libraryTracks,
+                    ),
+                  ),
+                ),
+                box(
+                  BackupChoice.history,
+                  l.settingsBackupHistory,
+                  count((c) => l.settingsBackupHistoryCount(c.plays)),
+                ),
+                box(
+                  BackupChoice.edits,
+                  l.settingsBackupEdits,
+                  l.settingsBackupEditsDesc,
+                ),
+              ],
             ),
-          ),
-          box(
-            BackupChoice.history,
-            l.settingsBackupHistory,
-            count((c) => l.settingsBackupHistoryCount(c.plays)),
-          ),
-          box(
-            BackupChoice.edits,
-            l.settingsBackupEdits,
-            l.settingsBackupEditsDesc,
           ),
         ],
       ),
