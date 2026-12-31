@@ -80,6 +80,7 @@ const Map<String, List<Row>> _expected = {
       'codec': 'FLAC',
       'added_at': 6000,
       'online': {'artist': 'a-1'},
+      'status': 'present',
     },
     {
       'uid': 'trk-2',
@@ -90,6 +91,7 @@ const Map<String, List<Row>> _expected = {
       'title_sort': '',
       'language_detected': 0,
       'added_at': 7000,
+      'status': 'remote',
     },
     {
       'uid': 'trk-3',
@@ -100,6 +102,8 @@ const Map<String, List<Row>> _expected = {
       'title_sort': '',
       'language_detected': 0,
       'added_at': 1,
+      'status': 'missing',
+      'missing_since': 4500,
     },
     {
       'uid': 'trk-4',
@@ -110,6 +114,7 @@ const Map<String, List<Row>> _expected = {
       'title_sort': '',
       'language_detected': 0,
       'added_at': 1,
+      'status': 'remote',
     },
     {
       'uid': 'trk-6',
@@ -120,6 +125,7 @@ const Map<String, List<Row>> _expected = {
       'title_sort': '',
       'language_detected': 0,
       'added_at': 1,
+      'status': 'remote',
     },
     {
       'uid': 'trk-7',
@@ -130,6 +136,7 @@ const Map<String, List<Row>> _expected = {
       'title_sort': '',
       'language_detected': 0,
       'added_at': 8000,
+      'status': 'remote',
     },
   ],
   'library_tracks': [
@@ -318,7 +325,8 @@ Future<void> _fill(AppDatabase db) async {
     'added_at': 7000,
   });
   final t3 = await track('trk-3', cloud, 'c/three.mp3', 'Three', {
-    'status': 'hidden',
+    'status': 'missing',
+    'missing_since': 4500,
   });
   final t4 = await track('trk-4', plugin, 'p4', 'Four', remote);
   final t5 = await track('trk-5', local, 'five.flac', 'Five');
@@ -649,7 +657,8 @@ void main() {
           ..remove('rel_path')
           ..remove('title_sort')
           ..remove('language_detected')
-          ..remove('added_at'),
+          ..remove('added_at')
+          ..remove('status'),
     };
     expect(byUid, {
       'tagged': {

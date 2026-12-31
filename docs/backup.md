@@ -93,6 +93,7 @@ No importer exists yet. These are the fields its matching and merge rules need.
 | Rebuild a removed source and its songs | `deleted_at`, `name`, `kind`, the song fields | `sources`, `tracks` |
 | Create a plugin song | `locator`, `rel_path`, names, `cover_url`, `web_url`, `online` | `tracks` |
 | Song in the Library | `track`, `added_at` | `library_tracks` |
+| Song whose file is gone | `status`, `missing_since` | `tracks` |
 | Entry order, Favorites | `sort_key`, `added_at`, `playlist`, `track` | `playlist_entries` |
 | Same imported playlist | `origin_source`, `origin_locator` | `playlists` |
 | Saved item identity | `source`, `kind`, `remote_id` | `saved_items` |

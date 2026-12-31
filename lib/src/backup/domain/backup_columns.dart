@@ -115,6 +115,10 @@ const backupTables = <String, BackupTable>{
         'channels',
         'codec',
         'added_at',
+        // Tells a song whose file is gone, which no scan will find again,
+        // from a hidden or an online one.
+        'status',
+        'missing_since',
       ],
       BackupPart.libraryTracks: ['added_at'],
       BackupPart.trackUser: [
@@ -156,8 +160,6 @@ const backupTables = <String, BackupTable>{
         'cover_error',
         'dup_hidden',
         'lib',
-        'status',
-        'missing_since',
         'updated_at',
       ],
       'the library_tracks part is the list of these songs': ['in_library'],
