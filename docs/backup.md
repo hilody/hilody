@@ -31,6 +31,7 @@ The file is not secret-free. It holds:
 
 - account names, server addresses and folder paths; a path often holds the
   user name of the computer;
+- which plugins the user uses (`provider_id`, `provider_name`, `ai_plugin`);
 - listening history and playlist names;
 - the user's own changes: tags, lyrics they kept, pictures they chose, folders
   they excluded;
@@ -39,7 +40,9 @@ The file is not secret-free. It holds:
 
 A lyrics id of a plugin (`remote_id`) that is a link with a query, a fragment
 or a login is cut to its host, since any of them may be a token. Such a line no
-longer names one result.
+longer names one result, and two `lyrics_rejects` lines of one song may then
+share `track`, `provider_id` and `remote_id`: a reader keeps both
+`content_hash`es.
 
 ## File layout
 
@@ -73,6 +76,9 @@ manifest.json
   stored ones (booleans are 0 or 1). A NULL column has no field.
 - Numeric keys become the `uid` of the row: `track`, `source`,
   `origin_source`, `playlist`, `item`. `track_edits.track_uid` is `track` too.
+- A field named `source` is a source `uid` in the other parts, but not in two:
+  in `track_edits` it is a JSON text (next line), and in `track_reading_prefs`
+  it is who reads (`auto`, `onDeviceOnly` or `aiPlugin`).
 - `track_edits.edits` and `source` are the stored JSON texts: what the user
   changed, and the tags of the file or source before that. An `albumId` in
   `edits` that starts with `hilody:` was made up by the app to keep albums of
