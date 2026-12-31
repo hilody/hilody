@@ -302,6 +302,26 @@ void main() {
     expect(store.write(copy, 13 * mib, Uint8List(2 * mib)), isTrue);
   });
 
+  test('a cap of zero writes nothing to disk', () async {
+    final store = await openStore(dir, pauses: pauses);
+    store.hold(song);
+    final copy = (await store.create(song, info()))!;
+    final gate = pauses.hold('write');
+    expect(store.write(copy, 0, bytes(50)), isTrue);
+    await gate.reached;
+    await store.setCap(0);
+    expect(store.capBytes, 0);
+    gate.release();
+    await store.settle();
+    expect(copy.ranges.length, 0);
+    expect(store.write(copy, 50, bytes(50, 50)), isFalse);
+    expect(store.writeHead(copy, bytes(10)), isFalse);
+
+    final other = StreamKey(StreamRoute.cloud, 'source', 'other.mp3');
+    expect(await store.create(other, info()), isNull);
+    expect(await files(dir), hasLength(1));
+  });
+
   test('an open reader outlives the drop', () async {
     final store = await openStore(dir);
     final copy = await stored(store);

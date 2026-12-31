@@ -101,6 +101,9 @@ class StreamStore {
 
   bool get enabled => _scanned && _lock != null && !_closed;
 
+  /// The size limit; zero turns storing off.
+  int get capBytes => _cap;
+
   /// One event after the stored songs or their bytes changed.
   Stream<void> get changes => _changes.stream;
 
@@ -193,7 +196,7 @@ class StreamStore {
   /// Drops the song's copy, if any, and starts an empty one. Null when the
   /// store cannot take it; a call that finds the folder lost is one of those.
   Future<StreamCopy?> create(StreamKey key, StreamEntryInfo info) async {
-    if (!enabled || info.total <= 0) return null;
+    if (!enabled || info.total <= 0 || _cap <= 0) return null;
     if (_full) await _upkeep(askSpace: true);
     final slot = _slot(key.group, key.item);
     if (_full || slot.blocked || _sealed.contains(key.group)) return null;
@@ -306,7 +309,7 @@ class StreamStore {
   });
 
   bool _accepts(StreamCopy copy) =>
-      enabled && !_full && !copy._dead && !copy._failed;
+      enabled && _cap > 0 && !_full && !copy._dead && !copy._failed;
 
   /// Queues [bytes] for [offset]; false when they will not be stored. Never
   /// waits for the disk. The caller must not change [bytes] afterwards.
@@ -370,7 +373,7 @@ class StreamStore {
   Future<void> _write(StreamCopy copy, int offset, Uint8List bytes) async {
     try {
       await _at('write');
-      if (copy._dead || copy._failed) return;
+      if (copy._dead || copy._failed || _cap <= 0) return;
       final writer = await _writerOf(copy);
       if (writer == null) return;
       for (final (from, to) in copy.ranges.missing(
