@@ -1,0 +1,214 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../foundation/domain/stored_data.dart';
+import '../../../../foundation/format/size_text.dart';
+import '../../../../library/domain/library_tabs.dart';
+import '../../../../library/state/library_tabs_providers.dart';
+import '../../../../lyrics/state/lyrics_storage_providers.dart';
+import '../../../../lyrics/state/reading/lyrics_reading_provider.dart';
+import '../../../../playback/state/waveform_providers.dart';
+import '../../../../plugins/state/plugin_services_provider.dart';
+import '../../settings_routes.dart';
+import '../settings_scaffold.dart';
+import 'stored_data_row.dart';
+
+/// Data and storage: what each kind of data takes and, for what the app can
+/// make again, a way to clear it.
+class DataSettingsPage extends ConsumerStatefulWidget {
+  const DataSettingsPage({super.key});
+
+  @override
+  ConsumerState<DataSettingsPage> createState() => _DataSettingsPageState();
+}
+
+class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
+  /// Grows for a row, by category id, when another row's clear changed it.
+  final _revisions = <String, int>{};
+
+  /// The last size each row measured, by category id; null when unreadable.
+  final _sizes = <String, int?>{};
+
+  void _measured(StoredData data, int? bytes) =>
+      setState(() => _sizes[data.id] = bytes);
+
+  Widget _cache(
+    StoredData data, {
+    required IconData icon,
+    required String title,
+    required String description,
+    required String clearLabel,
+    required String confirmTitle,
+    required String confirmMessage,
+    List<StoredData> alsoChanges = const [],
+  }) => StoredDataRow(
+    data: data,
+    leading: icon,
+    title: title,
+    description: description,
+    clearLabel: clearLabel,
+    confirmTitle: confirmTitle,
+    confirmMessage: confirmMessage,
+    sizeInMessage: true,
+    revision: _revisions[data.id] ?? 0,
+    onMeasured: (bytes) => _measured(data, bytes),
+    // The row measures itself again.
+    onCleared: () => setState(() {
+      for (final other in alsoChanges) {
+        _revisions[other.id] = (_revisions[other.id] ?? 0) + 1;
+      }
+    }),
+  );
+
+  /// The database without [caches], which have rows of their own.
+  ({bool pending, int? bytes}) _withoutCaches(
+    int used,
+    List<StoredData> caches,
+  ) {
+    if (caches.any((d) => !_sizes.containsKey(d.id))) {
+      return (pending: true, bytes: null);
+    }
+    var bytes = used;
+    for (final cache in caches) {
+      final size = _sizes[cache.id];
+      if (size == null) return (pending: false, bytes: null);
+      bytes -= size;
+    }
+    return (pending: false, bytes: bytes < 0 ? 0 : bytes);
+  }
+
+  /// The sum of what could be read; one unreadable category leaves the others.
+  /// A readable [database] already holds [inDatabase].
+  String _total(
+    AppLocalizations l, {
+    required StoredData database,
+    required List<StoredData> inDatabase,
+    required List<StoredData> files,
+  }) {
+    final all = [database, ...inDatabase, ...files];
+    if (all.any((d) => !_sizes.containsKey(d.id))) {
+      return l.settingsDataMeasuring;
+    }
+    final counted = _sizes[database.id] == null ? all : [database, ...files];
+    final known = [for (final d in counted) ?_sizes[d.id]];
+    return known.isEmpty
+        ? l.settingsDataUnknown
+        : formatBytes(known.fold(0, (sum, b) => sum + b), l.localeName);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final waveforms = ref.watch(waveformStorageProvider);
+    final lyrics = ref.watch(onlineLyricsStorageProvider);
+    final translations = ref.watch(translationStorageProvider);
+    final readings = ref.watch(readingCacheProvider);
+    final logs = ref.watch(pluginLogStorageProvider);
+    final database = ref.watch(databaseUsageProvider);
+    final inDatabase = [lyrics, translations, readings];
+    final offlineTab = ref
+        .watch(visibleLibraryTabsProvider)
+        .contains(LibraryTab.offline);
+    return SettingsScaffold(
+      title: l.settingsRootData,
+      parentPath: SettingsPaths.root,
+      // Every row measures itself when built.
+      buildAll: true,
+      children: [
+        SetupSection(
+          title: Text(l.settingsDataCacheSection),
+          hint: l.settingsDataCacheHint,
+          hintTooltip: l.settingsSectionHintTooltip(l.settingsDataCacheSection),
+          children: [
+            _cache(
+              waveforms,
+              icon: KIcons.seekBar,
+              title: l.settingsDataWaveforms,
+              description: l.settingsDataWaveformsDesc,
+              clearLabel: l.settingsDataWaveformsClear,
+              confirmTitle: l.settingsDataWaveformsTitle,
+              confirmMessage: l.settingsDataWaveformsMessage,
+            ),
+            _cache(
+              lyrics,
+              icon: KIcons.lyrics,
+              title: l.settingsDataLyrics,
+              description: l.settingsDataLyricsDesc,
+              clearLabel: l.settingsDataLyricsClear,
+              confirmTitle: l.settingsDataLyricsTitle,
+              confirmMessage: l.settingsDataLyricsMessage,
+              // Its rows also hold transliterations.
+              alsoChanges: [readings, database],
+            ),
+            _cache(
+              translations,
+              icon: KIcons.languages,
+              title: l.settingsDataTranslations,
+              description: l.settingsDataTranslationsDesc,
+              clearLabel: l.settingsDataTranslationsClear,
+              confirmTitle: l.settingsDataTranslationsTitle,
+              confirmMessage: l.settingsDataTranslationsMessage,
+              alsoChanges: [database],
+            ),
+            _cache(
+              readings,
+              icon: KIcons.readings,
+              title: l.settingsDataReadings,
+              description: l.settingsDataReadingsDesc,
+              clearLabel: l.lyricsReadingClear,
+              confirmTitle: l.lyricsReadingClearTitle,
+              confirmMessage: l.settingsDataReadingsMessage,
+              alsoChanges: [database],
+            ),
+            _cache(
+              logs,
+              icon: KIcons.pluginLogs,
+              title: l.settingsDataLogs,
+              description: l.settingsDataLogsDesc,
+              clearLabel: l.settingsDataLogsClear,
+              confirmTitle: l.settingsDataLogsTitle,
+              confirmMessage: l.settingsDataLogsMessage,
+            ),
+          ],
+        ),
+        SetupSection(
+          title: Text(l.settingsDataYoursSection),
+          hint: l.settingsDataYoursHint,
+          hintTooltip: l.settingsSectionHintTooltip(l.settingsDataYoursSection),
+          children: [
+            StoredDataRow.readOnly(
+              data: database,
+              leading: KIcons.dataStorage,
+              title: l.settingsDataLibrary,
+              description: l.settingsDataLibraryDesc,
+              shown: (used) => _withoutCaches(used, inDatabase),
+              revision: _revisions[database.id] ?? 0,
+              onMeasured: (bytes) => _measured(database, bytes),
+            ),
+            SetupRowFrame(
+              title: Text(l.settingsDataTotal),
+              titleStyle: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
+              subtitle: Text(
+                offlineTab
+                    ? l.settingsDataEstimateOffline
+                    : l.settingsDataEstimate,
+              ),
+              sharedTrailing: true,
+              trailing: Text(
+                _total(
+                  l,
+                  database: database,
+                  inDatabase: inDatabase,
+                  files: [waveforms, logs],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

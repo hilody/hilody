@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../../foundation/domain/stored_data.dart';
 import '../../platform/state/platform_providers.dart';
 import '../data/waveform_cache.dart';
 import '../data/waveform_native.dart';
@@ -20,16 +21,25 @@ import 'waveform_loader.dart';
 /// version folder and the old one is simply no longer read.
 const waveformCacheFolder = 'waveforms/v1';
 
+final _waveformCacheProvider = Provider<WaveformCache>(
+  (ref) => WaveformCache(
+    Directory(
+      p.joinAll([
+        ref.watch(appPathsProvider).cacheDir.path,
+        ...waveformCacheFolder.split('/'),
+      ]),
+    ),
+  ),
+);
+
+/// The waveform files as a category the storage page measures and clears.
+final waveformStorageProvider = Provider<StoredData>(
+  (ref) => ref.watch(_waveformCacheProvider),
+);
+
 final waveformRepositoryProvider = Provider<WaveformRepository>(
   (ref) => WaveformRepository(
-    cache: WaveformCache(
-      Directory(
-        p.joinAll([
-          ref.watch(appPathsProvider).cacheDir.path,
-          ...waveformCacheFolder.split('/'),
-        ]),
-      ),
-    ),
+    cache: ref.watch(_waveformCacheProvider),
     start: startNativeWaveform,
   ),
 );
