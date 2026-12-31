@@ -1,0 +1,541 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
+import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
+import 'package:hilody/src/library/data/cloud/playback/cloud_proxy_paths.dart';
+import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
+import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+
+import '../../../database/support/test_db.dart';
+import '../../../online/proxy/support/sniff_bytes.dart';
+import '../../../support/async_settle.dart';
+import '../../../support/test_cloud_connections.dart';
+
+typedef _Asked = ({
+  String locator,
+  int start,
+  int? end,
+  SourcePriority priority,
+});
+
+/// Files behind ranged requests.
+class _Server implements StorageProvider {
+  final files = <String, Uint8List>{};
+  final asked = <_Asked>[];
+  var headers = <String, String>{};
+  SourceError? failure;
+
+  /// Answered to requests below playback priority alone.
+  SourceError? backgroundFailure;
+
+  int get bytesAsked => asked.fold(0, (sum, r) {
+    final length = files[r.locator]!.length;
+    return sum + math.min(r.end ?? length - 1, length - 1) - r.start + 1;
+  });
+
+  @override
+  Future<Result<SourceStreamResponse, SourceError>> openRange(
+    String locator, {
+    required int start,
+    int? endInclusive,
+    SourcePriority priority = SourcePriority.playback,
+    required CancelToken cancel,
+  }) async {
+    asked.add((
+      locator: locator,
+      start: start,
+      end: endInclusive,
+      priority: priority,
+    ));
+    final refused =
+        failure ??
+        (priority == SourcePriority.playback ? null : backgroundFailure);
+    if (refused != null) return Err(refused);
+    final data = files[locator]!;
+    final end = math.min(endInclusive ?? data.length - 1, data.length - 1);
+    return Ok(
+      SourceStreamResponse(
+        status: 206,
+        headers: {
+          ...headers,
+          'content-length': '${end - start + 1}',
+          'content-range': 'bytes $start-$end/${data.length}',
+        },
+        body: Stream.value(Uint8List.sublistView(data, start, end + 1)),
+        close: () {},
+      ),
+    );
+  }
+
+  @override
+  Future<Result<ConnectionResult, SourceError>> connect({
+    required CancelToken cancel,
+  }) async => const Ok(ConnectionResult(auth: {}));
+
+  @override
+  Future<Result<Uint8List?, SourceError>> fetchCover(
+    String locator, {
+    required CancelToken cancel,
+  }) async => const Ok(null);
+
+  @override
+  Future<Result<String?, SourceError>> fetchLyrics(
+    String locator, {
+    required CancelToken cancel,
+  }) async => const Ok(null);
+
+  @override
+  Future<Result<CloudFolderPage, SourceError>> browseFolders(
+    String? folderId, {
+    String? pageToken,
+    required CancelToken cancel,
+  }) async => const Ok(CloudFolderPage(folders: []));
+}
+
+/// A WebDAV-like provider: it scans.
+class _Dav extends _Server implements RemoteScanProvider {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnsupportedError('This fake does not scan');
+}
+
+/// A Subsonic-like provider: it refreshes songs.
+class _Sub extends _Server implements SongRefreshProvider {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnsupportedError('This fake does not refresh songs');
+}
+
+class _Network implements NetworkCost {
+  @override
+  NetworkCostLevel current = NetworkCostLevel.unmetered;
+  @override
+  Stream<NetworkCostLevel> get changes => const Stream.empty();
+  @override
+  Future<void> dispose() async {}
+}
+
+typedef _Account = ({int id, String uid});
+
+/// A file that passes as FLAC; [seed] makes another one of the same size.
+Uint8List _flac(int length, {int seed = 0}) => Uint8List.fromList([
+  ...text('fLaC'),
+  for (var i = 4; i < length; i++) (i * 7 + seed) % 251,
+]);
+
+Future<Uint8List> _get(Uri uri, String? range) async {
+  final client = HttpClient();
+  try {
+    final request = await client.getUrl(uri);
+    if (range != null) request.headers.set('range', range);
+    final response = await request.close();
+    final out = BytesBuilder(copy: false);
+    await for (final chunk in response) {
+      out.add(chunk);
+    }
+    return out.takeBytes();
+  } finally {
+    client.close(force: true);
+  }
+}
+
+void main() {
+  const size = 300 << 10;
+  const limits = ProxyLimits(
+    chunkBytes: 100 << 10,
+    readBytes: 32 << 10,
+    minChunkProgress: 1,
+    reconnectDelay: Duration(milliseconds: 5),
+    reconnectDelayCap: Duration(milliseconds: 10),
+  );
+
+  late Directory dir;
+  late AppDatabase db;
+  late _Network network;
+  late Set<String> needsLogin;
+  late List<String> authFailed;
+  late List<String> reachable;
+  late Map<String, StorageProvider> providers;
+  late CloudAccountSessions sessions;
+  late StreamStore store;
+  late CloudRemotePlayback cloud;
+
+  Future<StreamStore> openStore() async {
+    final opened = StreamStore(
+      Directory('${dir.path}/stream'),
+      freeSpace: (_) async => null,
+    );
+    await opened.ready;
+    return opened;
+  }
+
+  CloudRemotePlayback playback() => CloudRemotePlayback(
+    db: db,
+    sessions: sessions,
+    store: store,
+    onReachable: reachable.add,
+    networkCost: network,
+    limits: limits,
+  );
+
+  CloudAccountSessions watchAccounts() => CloudAccountSessions(
+    db,
+    testCloudConnections(
+      (kind, request) => providers['$kind:${request.user}']!,
+    ),
+    isNeedsLogin: needsLogin.contains,
+    onAuthFailed: (uid) {
+      needsLogin.add(uid);
+      authFailed.add(uid);
+    },
+  );
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('cloud-store');
+    db = openTestDb();
+    network = _Network();
+    needsLogin = {};
+    authFailed = [];
+    reachable = [];
+    providers = {};
+    sessions = watchAccounts();
+    store = await openStore();
+    cloud = playback();
+  });
+
+  tearDown(() async {
+    await cloud.close();
+    await sessions.close();
+    await store.close();
+    await db.close();
+    await dir.delete(recursive: true);
+  });
+
+  Future<_Account> addAccount(
+    String kind, {
+    String user = 'alice',
+    String password = 'secret',
+  }) async {
+    final id = await addSource(
+      db,
+      kind: kind,
+      name: 'NAS $user',
+      root: 'https://nas.internal/music',
+    );
+    await (db.update(db.sources)..where((s) => s.id.equals(id))).write(
+      SourcesCompanion(
+        account: Value(user),
+        configJson: Value(cloudConfig('{}', {'password': password})),
+      ),
+    );
+    await db
+        .into(db.sourceMounts)
+        .insert(SourceMountsCompanion.insert(sourceId: Value(id), addedAt: 1));
+    final row = await (db.select(
+      db.sources,
+    )..where((s) => s.id.equals(id))).getSingle();
+    await until(() => sessions.live(row.uid) != null, what: 'account');
+    return (id: id, uid: row.uid);
+  }
+
+  /// A WebDAV account with one song `a` of [length] bytes.
+  Future<(_Dav, _Account, int)> davSong({
+    int length = size,
+    _Dav? server,
+  }) async {
+    final nas = server ?? _Dav();
+    nas.files['a'] = _flac(length);
+    providers['webdav:alice'] = nas;
+    final account = await addAccount(SourceKind.webdav);
+    final track = await addTrack(db, account.id, locator: 'a');
+    return (nas, account, track);
+  }
+
+  StreamKey keyOf(_Account account, String locator) =>
+      StreamKey(StreamRoute.cloud, account.uid, locator);
+
+  bool whole(_Account account, {String locator = 'a', int length = size}) =>
+      store.lookup(keyOf(account, locator))?.ranges.covers(length) ?? false;
+
+  Future<Uri> urlOf(_Account account, int track) async {
+    await sessions.ready;
+    await cloud.listener.ready;
+    return buildCloudProxyUrl(
+      cloud.listener.port!,
+      cloud.token.value,
+      account.uid,
+      track,
+    );
+  }
+
+  /// One playback of the song: opens it, reads [ranges] and leaves. Null when
+  /// it does not open. With [stores] it leaves only once a copy holds bytes.
+  Future<List<Uint8List>?> play(
+    _Account account,
+    int track, {
+    String locator = 'a',
+    List<String?> ranges = const [null],
+    bool stores = true,
+    Future<void> Function()? opened,
+  }) async {
+    final uri = await urlOf(account, track);
+    final leave = Completer<void>();
+    final options = await cloud.openOptionsFor(uri, abandoned: leave.future);
+    if (options == null) return null;
+    final session = cloud.lookup(canonicalCloudProxyUrl(uri)!)!.cacheSession;
+    await opened?.call();
+    final bodies = [for (final range in ranges) await _get(uri, range)];
+    if (stores) {
+      await until(
+        () => (store.lookup(keyOf(account, locator))?.ranges.length ?? 0) > 0,
+        what: 'a stored copy',
+      );
+    }
+    leave.complete();
+    await until(() => cloud.openPlaythroughs == 0, what: 'the end');
+    await session?.filled;
+    await store.settle();
+    return bodies;
+  }
+
+  test('a song heard whole plays again without the server', () async {
+    final (nas, account, track) = await davSong();
+    nas.files['b'] = _flac(size);
+    final other = await addTrack(db, account.id, locator: 'b');
+    expect(await play(account, track), [nas.files['a']]);
+    expect(whole(account), isTrue);
+
+    nas.asked.clear();
+    reachable.clear();
+    nas.failure = const SourceError(SourceErrorKind.unreachable);
+    expect(await play(account, track), [nas.files['a']]);
+    expect(nas.asked, isEmpty);
+    // Stored bytes say nothing about the server.
+    expect(reachable, isEmpty);
+    expect(await play(account, other, locator: 'b', stores: false), isNull);
+    expect(await cloud.failureOf(await urlOf(account, other)), isNotNull);
+  });
+
+  test('a song heard halfway downloads the rest and one check', () async {
+    const length = 2560 << 10;
+    const half = length ~/ 2;
+    final (nas, account, track) = await davSong(length: length);
+    await play(account, track, ranges: ['bytes=0-${half - 1}']);
+    nas.asked.clear();
+
+    expect(await play(account, track), [nas.files['a']]);
+    expect(
+      nas.bytesAsked,
+      lessThanOrEqualTo(length - half + (64 << 10) + limits.chunkBytes),
+    );
+    expect(whole(account, length: length), isTrue);
+  });
+
+  for (final (name, format) in [
+    (
+      'MP3 with an ID3v1 tag',
+      concat([mp3Stream(size - 128), text('TAG'), zeros(125)]),
+    ),
+    ('FLAC', _flac(size)),
+    ('M4A', concat([ftyp(32), zeros(size - 32)])),
+    ('OGG', concat([text('OggS'), zeros(size - 4)])),
+    ('WAV', concat([text('RIFF'), zeros(4), text('WAVE'), zeros(size - 12)])),
+  ]) {
+    test('$name read at its end first becomes a whole copy', () async {
+      final (nas, account, track) = await davSong();
+      nas.files['a'] = format;
+      final bodies = await play(
+        account,
+        track,
+        ranges: ['bytes=${size - 4096}-', null],
+      );
+      expect(bodies, [Uint8List.sublistView(format, size - 4096), format]);
+      expect(whole(account), isTrue);
+
+      nas.asked.clear();
+      expect(await play(account, track), [format]);
+      expect(nas.asked, isEmpty);
+    });
+  }
+
+  group('a changed database row', () {
+    Future<void> set(int track, {int? sizeBytes, String? revision}) =>
+        (db.update(db.tracks)..where((t) => t.id.equals(track))).write(
+          TracksCompanion(
+            sizeBytes: Value(sizeBytes),
+            revision: Value(revision),
+          ),
+        );
+
+    /// Whether a playback downloaded anything.
+    Future<bool> downloads(_Server nas, _Account account, int track) async {
+      nas.asked.clear();
+      expect(await play(account, track), [nas.files['a']]);
+      return nas.asked.isNotEmpty;
+    }
+
+    Future<(_Server, _Account, int)> subSong() async {
+      final nas = _Sub()..files['a'] = _flac(size);
+      providers['subsonic:alice'] = nas;
+      final account = await addAccount(SourceKind.subsonic);
+      final track = await addTrack(
+        db,
+        account.id,
+        locator: 'a',
+        status: TrackStatus.remote,
+      );
+      return (nas, account, track);
+    }
+
+    for (final kind in [SourceKind.webdav, SourceKind.subsonic]) {
+      test('$kind: another size drops the copy', () async {
+        final (nas, account, track) = kind == SourceKind.webdav
+            ? await davSong()
+            : await subSong();
+        await set(track, sizeBytes: size);
+        expect(await downloads(nas, account, track), isTrue);
+        expect(await downloads(nas, account, track), isFalse);
+        await set(track, sizeBytes: size + 1);
+        expect(await downloads(nas, account, track), isTrue);
+      });
+    }
+
+    test('another revision drops the copy', () async {
+      final (nas, account, track) = await davSong();
+      await set(track, revision: 'r1');
+      expect(await downloads(nas, account, track), isTrue);
+      await set(track, revision: 'r2');
+      expect(await downloads(nas, account, track), isTrue);
+      expect(await downloads(nas, account, track), isFalse);
+    });
+
+    test('an emptied revision keeps the copy and its stamp', () async {
+      final (nas, account, track) = await davSong();
+      await set(track, revision: 'r1');
+      expect(await downloads(nas, account, track), isTrue);
+      await set(track);
+      expect(await downloads(nas, account, track), isFalse);
+      await set(track, revision: 'r1');
+      expect(await downloads(nas, account, track), isFalse);
+      await set(track);
+      expect(await downloads(nas, account, track), isFalse);
+      await set(track, revision: 'r2');
+      expect(await downloads(nas, account, track), isTrue);
+    });
+
+    test('a first revision downloads once more', () async {
+      final (nas, account, track) = await davSong();
+      expect(await downloads(nas, account, track), isTrue);
+      await set(track, revision: 'r1');
+      expect(await downloads(nas, account, track), isTrue);
+      expect(await downloads(nas, account, track), isFalse);
+    });
+
+    test('a source that refreshes songs ignores the revision', () async {
+      final (nas, account, track) = await subSong();
+      await set(track, revision: 'tags1');
+      expect(await downloads(nas, account, track), isTrue);
+      await set(track, revision: 'tags2');
+      expect(await downloads(nas, account, track), isFalse);
+    });
+  });
+
+  test('a stored song is still refused like any other', () async {
+    final (_, account, track) = await davSong();
+    await play(account, track);
+    Future<void> set({
+      String? scanError,
+      String status = TrackStatus.present,
+    }) => (db.update(db.tracks)..where((t) => t.id.equals(track))).write(
+      TracksCompanion(
+        scanError: Value(scanError),
+        status: Value(status),
+        missingSince: Value(status == TrackStatus.missing ? 1 : null),
+      ),
+    );
+
+    await set(scanError: 'cloud_gone');
+    expect(await play(account, track, stores: false), isNull);
+    await set(status: TrackStatus.missing);
+    expect(await play(account, track, stores: false), isNull);
+    await set();
+    needsLogin.add(account.uid);
+    expect(await play(account, track, stores: false), isNull);
+  });
+
+  test('a stored song plays to its end without a provider', () async {
+    final (nas, account, track) = await davSong();
+    await play(account, track);
+    nas.asked.clear();
+
+    final bodies = await play(
+      account,
+      track,
+      opened: () async {
+        sessions.reportAuthFailed(account.uid);
+        needsLogin.clear();
+        providers.clear();
+      },
+    );
+    expect(bodies, [nas.files['a']]);
+    expect(nas.asked, isEmpty);
+  });
+
+  test('another date of a file without an ETag replaces the copy', () async {
+    final (nas, account, track) = await davSong(length: 1536 << 10);
+    nas.headers = {'last-modified': 'Mon'};
+    await play(account, track, ranges: const []);
+    nas.headers = {'last-modified': 'Tue'};
+    nas.asked.clear();
+
+    await play(account, track, ranges: const []);
+    expect(nas.asked.map((r) => r.start), contains(0));
+  });
+
+  test('the last bytes are fetched below playback priority', () async {
+    final (nas, account, track) = await davSong();
+    await play(account, track, ranges: const []);
+    expect(whole(account), isTrue);
+    expect(nas.asked.last.priority, SourcePriority.scan);
+  });
+
+  for (final (name, error) in [
+    ('401', const SourceError(SourceErrorKind.authFailed, statusCode: 401)),
+    ('403', const SourceError(SourceErrorKind.authFailed, statusCode: 403)),
+    (
+      'a gone song',
+      const SourceError(SourceErrorKind.notFound, trackGone: true),
+    ),
+  ]) {
+    test('$name on a background request changes nothing', () async {
+      final nas = _Sub()
+        ..files['a'] = _flac(size)
+        ..backgroundFailure = error;
+      providers['subsonic:alice'] = nas;
+      final account = await addAccount(SourceKind.subsonic);
+      final track = await addTrack(
+        db,
+        account.id,
+        locator: 'a',
+        status: TrackStatus.remote,
+      );
+      await play(account, track, ranges: const []);
+      expect(nas.asked.last.priority, SourcePriority.scan);
+      expect(whole(account), isFalse);
+      expect(authFailed, isEmpty);
+      final row = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(track))).getSingle();
+      expect(row.scanError, isNull);
+    });
+  }
+}
