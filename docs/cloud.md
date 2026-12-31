@@ -874,10 +874,16 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   (`confirmRemoveCloudFolder`), or dimmed ancestor-covered row. Files reuse
   `CloudSongRow`, `playCloudSongs`, `openCloudSongMenu`.
 - **Song rows:** In folders, search and detail pages, a left swipe on
-  `CloudSongRow` runs the same `queueCloudSongs` action as the song menu.
-  The account warning in the header does not disable queueing. The write
-  starts on release past the threshold and the root navigator owns the
-  notice. A right swipe opens song info through the same guard as Alt+Enter.
+  `CloudSongRow` checks the account on release past the threshold. The
+  song menu uses the same check when it opens. A playback block disables
+  Next and Queue with the library's reason in the tooltip and screen
+  reader label. A blocked swipe writes nothing and shows that reason with
+  Sign in or Add again when available, without Retry. The root navigator
+  owns the notice even if the row disappears. A ready copy covers offline,
+  sign-in and expired-licence states. A removed account or revoked access
+  still blocks queueing. An unreachable server is advisory. If the check
+  fails or times out, queueing proceeds through `queueCloudSongs`. A right
+  swipe opens song info through the same guard as Alt+Enter.
 - **A source's own rows in a folder (`CloudSourceEntry.folderInserts`):** a
   source of folders may put `FolderInsert(beforeSong, key, builder)` rows
   between the songs. The app draws nothing of them and knows nothing about
