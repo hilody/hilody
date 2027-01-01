@@ -105,13 +105,18 @@ Future<void> matchSongs(ImportSession s) async {
   await _claimFiles(s);
   // Without an artist the title is only the file name, as in `Track 01`.
   final tagged = await s.rows(
+    // A song lost before still counts, so a tie stays one; it is only not
+    // taken.
+    'SELECT * FROM ('
     'SELECT b.uid, b.rel_path AS wanted, min(r.id) AS id, r.rel_path '
     'FROM restore_batch AS b $_ofFolder '
     'JOIN restore_tracks AS r ON r.title = b.title AND r.artist = b.artist '
     'AND r.album IS b.album AND abs(r.duration_ms - b.duration_ms) <= 2000 '
-    'WHERE $_unmatched AND $_notLost '
+    'WHERE $_unmatched '
     'AND b.edited = 0 AND r.edited = 0 AND r.gone = 0 '
-    'GROUP BY b.n HAVING count(*) = 1',
+    'GROUP BY b.n HAVING count(*) = 1) AS f '
+    'WHERE NOT EXISTS (SELECT 1 FROM restore_lost AS l '
+    'WHERE l.uid = f.uid AND l.track_id = f.id)',
   );
   await _claim(s, {
     for (final row in tagged)
@@ -123,11 +128,11 @@ Future<void> matchSongs(ImportSession s) async {
 /// in common from the end. A tie names nothing.
 Future<void> _claimFiles(ImportSession s) async {
   final candidates = await s.rows(
-    'SELECT b.uid, b.rel_path AS wanted, r.id, r.rel_path '
+    'SELECT b.uid, b.rel_path AS wanted, r.id, r.rel_path, $_notLost AS free '
     'FROM restore_batch AS b $_ofFolder '
     'JOIN restore_tracks AS r ON r.name = ${fileName('b.rel_path')} '
     'AND r.size_bytes = b.size_bytes '
-    'WHERE $_unmatched AND $_notLost AND r.gone = 0',
+    'WHERE $_unmatched AND r.gone = 0',
   );
   final best = <String, ({int score, int? id})>{};
   for (final row in candidates) {
@@ -135,7 +140,9 @@ Future<void> _claimFiles(ImportSession s) async {
     final score = _score(row);
     final current = best[uid];
     if (current == null || score > current.score) {
-      best[uid] = (score: score, id: row.read<int>('id'));
+      // The best one, lost before, leaves the song waiting.
+      final free = row.read<int>('free') == 1;
+      best[uid] = (score: score, id: free ? row.read<int>('id') : null);
     } else if (score == current.score) {
       best[uid] = (score: score, id: null);
     }
@@ -166,6 +173,8 @@ Future<void> _claim(
 /// and none when another line already is that song. The others wait, and their
 /// waiting line remembers what they lost.
 Future<void> resolveClaims(ImportSession s) async {
+  // Called for every batch, and the marking below reads every waiting song.
+  if (await s.count('SELECT count(*) AS n FROM restore_claim') == 0) return;
   await s.run(
     'INSERT OR IGNORE INTO restore_map SELECT uid, track_id FROM '
     '(SELECT uid, track_id, score, '

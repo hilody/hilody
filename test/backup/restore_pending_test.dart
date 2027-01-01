@@ -503,6 +503,38 @@ void main() {
     expect(await waiting(), 1);
   });
 
+  // /one holds the file of A, /q a copy that neither of the two songs is.
+  for (final (by, a, b, other, more) in <(String, String, String, String, Row)>[
+    ('name', '01.mp3', '01.mp3', '01.mp3', {'size_bytes': 5}),
+    ('tags', 'a.mp3', 'b.mp3', 'c.mp3', tags),
+  ]) {
+    test('a song lost before by its $by still counts against '
+        'the others', () async {
+      await run(
+        backup({
+          BackupPart.sources: [
+            source('A', 'local', {'mount_root': '/one'}),
+            source('B', 'local', {'mount_root': '/two'}),
+          ],
+          BackupPart.tracks: [song('a', 'A', a, more), song('b', 'B', b, more)],
+          BackupPart.plays: [play('h-a', 'a'), play('h-b', 'b')],
+        }),
+      );
+      for (final (uid, root, locator) in [
+        ('N1', '/one', a),
+        ('N3', '/q', other),
+      ]) {
+        final id = await folder(uid, root);
+        await track(id, locator, more);
+        await scanned(id);
+        await retry();
+      }
+      expect(await all('SELECT uid FROM play_log'), [
+        {'uid': 'h-a'},
+      ]);
+    });
+  }
+
   // One file of this device, and two songs of the old one that name it in
   // different ways, so only what the loser remembers keeps it off later.
   for (final (name, first, second) in <(String, Row, Row)>[
