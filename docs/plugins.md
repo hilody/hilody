@@ -414,9 +414,10 @@ An extension reaches these through `package:hilody`
   is over while its run stands (a song that came late). It is read only for a
   source that failed or did not answer: the busy pause notice, the row and
   player line of a busy song, the "server down" frame and band, and the failed
-  line of "Tất cả". A lost network keeps the app's words. `only` keeps one of
-  the app's two buttons on the pause notice (retry, or the next song; with no
-  next song, retry).
+  line of "Tất cả". The band shows the sentence, or the short words when
+  compact; only the compact one has the action, beside its retry. A lost
+  network keeps the app's words. `only` keeps one of the app's two buttons on
+  the pause notice (retry, or the next song; with no next song, retry).
 - **Reading an install's `plugin.json`.** `installedManifestProvider` gives the
   checked manifest, the stored text (blocks the app does not know included) and
   the config a run would get.

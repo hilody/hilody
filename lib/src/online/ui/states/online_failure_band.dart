@@ -160,6 +160,8 @@ class OnlineFailureBand extends ConsumerWidget {
         : invalid
         ? () => context.push(onlinePluginStoreLocation)
         : onRetry;
+    // The footer under kept rows has no frame above it to offer the action.
+    final own = compact && problem?.actionLabel != null ? problem : null;
     return KInlineNotice(
       tone: KInlineNoticeTone.error,
       icon: custom ? onlineErrorIcon : icon,
@@ -170,8 +172,10 @@ class OnlineFailureBand extends ConsumerWidget {
           : custom
           ? compactMessage!
           : (compact ? title : (message ?? '')),
-      actionLabel: actionLabel,
-      onAction: onAction,
+      actionLabel: own != null ? own.actionLabel!(context) : actionLabel,
+      onAction: own != null ? () => own.onAction!(context) : onAction,
+      secondaryActionLabel: own != null ? actionLabel : null,
+      onSecondaryAction: own != null ? onAction : null,
       iconAction: needsConfig
           ? KInlineNoticeIconAction(
               icon: KIcons.openInNew,

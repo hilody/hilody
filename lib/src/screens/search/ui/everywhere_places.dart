@@ -241,7 +241,7 @@ class EverywherePlaces extends ConsumerWidget {
               _ => l10n.searchPlaceNoAnswer,
             },
       retry: failed && !strip || p.retrying,
-      below: problem != null && problem.actionLabel != null
+      below: problem != null
           ? Padding(
               padding: const EdgeInsets.fromLTRB(
                 KSpace.x2,
@@ -253,8 +253,10 @@ class EverywherePlaces extends ConsumerWidget {
                 tone: KInlineNoticeTone.error,
                 icon: onlineServerDownIcon,
                 message: problem.text(context),
-                actionLabel: problem.actionLabel!(context),
-                onAction: () => problem.onAction!(context),
+                actionLabel: problem.actionLabel?.call(context),
+                onAction: problem.onAction == null
+                    ? null
+                    : () => problem.onAction!(context),
               ),
             )
           : !strip

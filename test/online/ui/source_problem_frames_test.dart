@@ -198,6 +198,43 @@ void main() {
     expect(calls, ['own']);
   });
 
+  testWidgets('a failed line with no action still says the sentence', (
+    tester,
+  ) async {
+    final container = await pump(
+      tester,
+      CustomScrollView(
+        slivers: [
+          EverywherePlaces(
+            places: const [
+              PlaceStatus(
+                PluginPlace('i'),
+                PlaceState.failed,
+                failure: OnlineFailure(OnlineFailureKind.server),
+              ),
+            ],
+            names: const {'i': 'Audius'},
+            clouds: const {},
+            single: true,
+            onRetry: (_) {},
+          ),
+        ],
+      ),
+    );
+    container
+        .read(sourceProblemsProvider.notifier)
+        .attach(
+          'i',
+          SourceProblem(
+            text: (_) => 'Own sentence',
+            shortText: (_) => 'Own words',
+          ),
+        );
+    await tester.pump();
+    expect(find.text('Own words'), findsOneWidget);
+    expect(find.text('Own sentence'), findsOneWidget);
+  });
+
   testWidgets('a song row says the words', (tester) async {
     final db = openTestDb();
     addTearDown(db.close);
@@ -248,9 +285,10 @@ void main() {
           sourceName: 'Audius',
           compact: compact,
           compactMessage: 'Kept rows',
-          onRetry: () {},
+          onRetry: () => calls.add('retry'),
         ),
       );
+      calls.clear();
       final own = compact ? 'Kept rows' : en.onlineServerDownMessage;
       expect(find.text(own), findsOneWidget);
       container.read(sourceProblemsProvider.notifier).attach('i', problem);
@@ -261,6 +299,11 @@ void main() {
         compact ? findsNothing : findsOneWidget,
       );
       expect(find.text('Own words'), findsOneWidget);
+      // Under kept rows the action stands beside the retry.
+      expect(find.text('Own action'), compact ? findsOneWidget : findsNothing);
+      if (compact) await tester.tap(find.text('Own action'));
+      await tester.tap(find.text(en.onlineRetry));
+      expect(calls, [if (compact) 'own', 'retry']);
       await tester.pumpWidget(const SizedBox());
     }
   });
