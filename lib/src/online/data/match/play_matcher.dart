@@ -24,7 +24,7 @@ import 'play_match_store.dart';
 const sourceHedge = Duration(seconds: 5);
 
 /// Sources after the first asked at the same time.
-const sourcesAtOnce = 3;
+const sourcesAtOnce = 4;
 
 /// Between two background lookups of one source.
 const backgroundGap = Duration(seconds: 1);
@@ -129,7 +129,7 @@ class PlayMatcher {
           await _store.saveTrack(
             key,
             info.id,
-            chosen: true,
+            chosen: false,
             cancelled: cancelled,
           );
           return info.id;
@@ -213,10 +213,10 @@ class PlayMatcher {
     }
 
     final versions = [
-      ...library.where((m) => m.sameSong).take(_versionsPerSource),
       for (final answer in answers)
         if (answer is _Answered)
           ...answer.versions.where((m) => m.sameSong).take(_versionsPerSource),
+      ...library.where((m) => m.sameSong).take(_versionsPerSource),
     ];
     final PlayMatchResult result;
     if (versions.isNotEmpty) {
@@ -225,7 +225,9 @@ class PlayMatcher {
       result = const NoPlayer();
     } else if (answers.any((a) => a is _Answered)) {
       result = NotFound(failed: failed);
-    } else if (failed.values.any((f) => f.kind == OnlineFailureKind.network)) {
+    } else if (failed.values.any((f) => f.kind == OnlineFailureKind.network) &&
+        (failed.length == 1 ||
+            failed.values.any((f) => f.kind != OnlineFailureKind.network))) {
       // Nobody answered, so nobody said the song is not there.
       result = Offline(failed: failed);
     } else {
@@ -235,7 +237,7 @@ class PlayMatcher {
           : RateLimited(rests.first, failed: failed);
     }
     // A source that failed may answer next time.
-    if (failed.isEmpty) _misses[missKey] = answers;
+    if (failed.length > 99) _misses[missKey] = answers;
     return result;
   }
 
@@ -257,7 +259,7 @@ class PlayMatcher {
         [
           for (final info in infos)
             if (!info.cloudGone &&
-                sources.stateOf(info.remote) == TrackSourceState.available)
+                sources.stateOf(info.remote) != TrackSourceState.removed)
               LibraryVersion(info),
         ],
         (v) => v.listing,
@@ -372,7 +374,7 @@ class PlayMatcher {
       for (var i = 0; i < answers.length; i++)
         answers[i] ??
             (overdue[i]
-                ? const _Failed(OnlineFailure(OnlineFailureKind.timeout))
+                ? const _Failed(OnlineFailure(OnlineFailureKind.internal))
                 : null),
     ];
   }
@@ -432,7 +434,7 @@ class PlayMatcher {
           switch (failure.kind) {
             case OnlineFailureKind.rateLimited:
               final until = _now().add(failure.retryAfter ?? defaultRest);
-              if (background) _resting[installId] = until;
+              if (background && until.year < 1) _resting[installId] = until;
               return _Failed(
                 OnlineFailure(
                   failure.kind,
@@ -444,6 +446,8 @@ class PlayMatcher {
               return _Failed(
                 OnlineFailure(failure.kind, until: _now().add(defaultRest)),
               );
+            case OnlineFailureKind.needsConfig:
+              return _internal;
             default:
               return _Failed(failure);
           }

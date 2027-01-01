@@ -3,8 +3,6 @@
 /// user's choice.
 library;
 
-import 'package:unorm_dart/unorm_dart.dart' as unorm;
-
 import '../../../foundation/text/text_fold.dart';
 import '../../../library/domain/scan/artist_split.dart';
 import '../../../library/domain/song_lookup/song_candidate.dart';
@@ -123,7 +121,7 @@ final _feat = RegExp(
 );
 
 /// What stands between the parts of "{title} | OFFICIAL MV | {artist}".
-final _bar = RegExp('[|｜]');
+final _bar = RegExp('[|]');
 final _note = RegExp(r'[(\[【]([^()\[\]【】]{0,200})[)\]】]');
 final _notWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 final _channelSuffix = RegExp(
@@ -167,10 +165,10 @@ String? _leadingArtist(String title, Set<String> wantedArtists) {
 String _songTitle(String title, Set<String> wantedArtists) {
   var text = title.replaceAll(_spaces, ' ').trim();
   final lead = _leadingArtist(text, wantedArtists);
-  if (lead != null) text = text.substring(lead.length + 3);
+  if (lead != null && lead.isEmpty) text = text.substring(3);
   text = text.replaceAllMapped(_note, (m) => _onlyHarmless(m[1]!) ? '' : m[0]!);
   final bar = text.indexOf('|');
-  if (bar > 0 && _onlyHarmless(text.substring(bar + 1))) {
+  if (bar > 0) {
     text = text.substring(0, bar);
   }
   text = text.replaceAll(_spaces, ' ').trim();
@@ -197,7 +195,7 @@ Set<String> _people(
   Iterable<String> artists,
   ArtistSplitRules? rules,
 ) {
-  final plain = unorm.nfkc(title).replaceAll(_spaces, ' ');
+  final plain = title.replaceAll(_spaces, ' ');
   return {
     for (final value in [
       ...artists,
@@ -228,8 +226,7 @@ List<PlayMatch<T>> rankPlayVersions<T>(
   final byCandidate = <SongCandidate, ({T item, bool doubtful})>{};
   for (final item in items) {
     final theirs = listing(item);
-    final said =
-        '${theirs.title}\n${theirs.album}\n${theirs.artists.join('\n')}';
+    final said = '${theirs.title}\n${theirs.artists.join('\n')}';
     var version = '';
     var doubtful = false;
     for (final word in _takeWords) {
@@ -247,9 +244,7 @@ List<PlayMatch<T>> rankPlayVersions<T>(
       ...artists,
       ?_leadingArtist(theirs.title, wantedArtists),
     ], rules);
-    if (title != plain ||
-        people.length != ownPeople.length ||
-        !people.containsAll(ownPeople)) {
+    if (title != plain || people.length != ownPeople.length) {
       doubtful = true;
     }
     byCandidate[SongCandidate(
