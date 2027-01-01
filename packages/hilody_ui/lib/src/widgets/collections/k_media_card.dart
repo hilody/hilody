@@ -90,6 +90,7 @@ class KMediaCard extends StatefulWidget {
     this.broken = false,
     this.line3Strong = false,
     this.line3Error = false,
+    this.line3Accent = false,
     this.editing = false,
     this.onTap,
     this.onLongPress,
@@ -225,6 +226,9 @@ class KMediaCard extends StatefulWidget {
 
   /// [line3] in the error colour on a row that otherwise looks as usual.
   final bool line3Error;
+
+  /// [line3] in the accent colour: where the playing song comes from.
+  final bool line3Accent;
 
   /// The row of a list in edit mode: focusable by Tab and by click although it
   /// has no tap action (no tap callback runs); the focus ring shows while it
@@ -480,6 +484,8 @@ class _KMediaCardState extends State<KMediaCard> {
                     ? scheme.error
                     : widget.line3Strong
                     ? ink
+                    : widget.line3Accent
+                    ? scheme.primary
                     : null,
                 line3Strong: widget.line3Strong,
                 ink: titleInk,
