@@ -272,10 +272,12 @@ removed or remote source.
 and songs of a music folder here that the old device had lost (`missing`, or
 `hidden` in an excluded or turned off folder; only once steps 3 and 4 could
 run). Songs of a removed music folder wait for steps 3 and 4 as well. The rest
-wait for a scan. Name lists are written as the file has them;
-`raw_names` are split by the rules of this device. Cover and web links are kept
-for plugin songs only, and only `https` to a public host without a credential:
-such a cover is loaded from that host, which then sees the IP address.
+wait for a scan. While this device has no music folder yet, the songs of a
+folder removed on the old device are created hidden at once, as they were
+there. Name lists are written as the file has them; `raw_names` are split by
+the rules of this device. Cover and web links are kept for plugin songs only,
+and only `https` to a public host without a credential: such a cover is loaded
+from that host, which then sees the IP address.
 
 **Writing**: an existing row stays as it is; a removed one comes back when the
 user asked for the import. A playlist keeps the name it has here and gains the
