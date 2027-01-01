@@ -224,8 +224,9 @@ or to the database.
 - A reader that stops or is killed ends the stream with an error.
 
 Errors are `BackupException`s that hold no text of the file and no path:
-`BackupNotBackup` (not a ZIP, no manifest, another `format`), `BackupDamaged`,
-`BackupTooLarge`, `BackupNewerVersion`, and `BackupUnreadable`, which says
+`BackupNotBackup` (not a ZIP, no manifest, another `format`), `BackupDamaged`
+(data that does not match its entry included), `BackupTooLarge` (only over a
+limit), `BackupNewerVersion`, and `BackupUnreadable`, which says
 nothing about the file (no space, the copy is gone, the reader stopped).
 
 ## Fields an import matches on

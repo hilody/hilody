@@ -617,6 +617,16 @@ void main() {
       await rejects(bytes, throwsA(isA<BackupDamaged>()));
     });
 
+    test('data longer than its entry declares is damage', () async {
+      final bytes = _zip(good);
+      // The last place the name stands is its central record, whose unpacked
+      // size is 22 bytes ahead of the end of the fixed part.
+      final name = utf8.encode('tracks/0001.ndjson');
+      final record = _lastIndexOf(bytes, name) - 46;
+      bytes.setRange(record + 24, record + 28, [1, 0, 0, 0]);
+      await rejects(bytes, throwsA(isA<BackupDamaged>()));
+    });
+
     test('a lost chunk', () async {
       final entries = _entries({
         BackupPart.plays: [_play('a'), _play('b')],
@@ -641,6 +651,13 @@ void main() {
       await rejects(
         _zip({
           'a.txt': [1],
+        }),
+        notBackup,
+      );
+      await rejects(
+        _zip({
+          'note.txt': [1],
+          'NOTE.txt': [2],
         }),
         notBackup,
       );
@@ -803,6 +820,17 @@ void main() {
       );
     });
   });
+}
+
+int _lastIndexOf(List<int> bytes, List<int> part) {
+  var at = _indexOf(bytes, part);
+  while (true) {
+    try {
+      at += 1 + _indexOf(bytes.sublist(at + 1), part);
+    } on StateError {
+      return at;
+    }
+  }
 }
 
 Object _nested(int depth) => depth == 0 ? 1 : {'a': _nested(depth - 1)};

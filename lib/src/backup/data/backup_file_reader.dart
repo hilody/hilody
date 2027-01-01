@@ -106,7 +106,8 @@ Future<void> _work((SendPort, String, BackupLimits, int, bool) start) async {
       'error',
       switch (e.problem) {
         TooManyEntries() => const BackupTooLarge(BackupLimit.entries),
-        PackageTooLarge() => const BackupTooLarge(BackupLimit.entryBytes),
+        // `PackageTooLarge` too: sizes are checked before unpacking, so here
+        // it means data longer than its entry declares.
         final problem => BackupDamaged('${problem.runtimeType}'),
       },
     ));
@@ -181,7 +182,7 @@ class _Reading {
     // shortcut: the whole ZIP is in the memory of this isolate while it reads;
     // read entries from the file once backups of hundreds of MiB are real.
     final entries = _entries(file.readAsBytesSync());
-    final counts = _readManifest(entries[backupManifestName]);
+    final counts = _readManifest(entries[backupManifestName]!);
 
     final chunks = <String, List<(int, ZipFileHeader)>>{};
     for (final MapEntry(key: name, value: header) in entries.entries) {
@@ -251,6 +252,10 @@ class _Reading {
       }
       rethrow;
     }
+    // Before the names are checked: any other ZIP is not a damaged backup.
+    if (!headers.any((h) => h.filename == backupManifestName)) {
+      throw const BackupNotBackup();
+    }
     for (final header in headers) {
       checkEntryName(header.filename);
       checkNotSymlink(header);
@@ -260,8 +265,7 @@ class _Reading {
   }
 
   /// The lines each part must at least have.
-  Map<String, int> _readManifest(ZipFileHeader? header) {
-    if (header == null) throw const BackupNotBackup();
+  Map<String, int> _readManifest(ZipFileHeader header) {
     final Object? manifest;
     try {
       manifest = jsonDecode(utf8.decode(_unpack(header)));
