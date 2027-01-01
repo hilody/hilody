@@ -192,8 +192,10 @@ and reads it back. Only a matching SHA-256 counts as saved.
 
 `copyBackup` copies the picked document to `<cacheDir>/backup-import/` with
 `DocumentPicker.readFile` (64 KiB pieces, at most `fileBytes`; iOS takes it
-through memory), not to `backup/`, which every export empties. The next pick
-removes what is left; `deleteBackupCopy` removes it once it is done with.
+through memory), not to `backup/`, which every export empties. Every copy has
+a name of its own and a new pick does not wait for an earlier one: it removes
+the older copies, and each removes only its own when done
+(`deleteBackupCopy`).
 
 `BackupFileReader` reads the copy on an isolate that ends with each call:
 `inspect` answers what the file holds, `batches` hands the checked lines over.

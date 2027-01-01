@@ -70,8 +70,10 @@ void main() {
         .whenComplete(sub.close);
   }
 
-  Future<void> gone(Directory folder) =>
-      until(() => !folder.existsSync(), what: 'the copy to be removed');
+  Future<void> gone(Directory folder) => until(
+    () => !folder.existsSync() || folder.listSync().isEmpty,
+    what: 'the copy to be removed',
+  );
 
   Future<int> playlists() async =>
       (await db
@@ -132,6 +134,36 @@ void main() {
     import().discard();
     expect(state(), isA<BackupImportIdle>());
     await gone(copies());
+  });
+
+  test('a new pick does not wait for an earlier copy', () async {
+    final copy = picker.onReadFile!;
+    final started = Completer<void>();
+    final held = Completer<void>();
+    picker
+      ..onReadFile = (doc, target, max) async {
+        if (doc.handle != 'slow') return copy(doc, target, max);
+        started.complete();
+        await held.future;
+        // A late writer: its file is there again after the newer pick.
+        target.writeAsStringSync('late');
+        return const Ok(null);
+      }
+      ..onOpen = (_) async =>
+          const PickedDocument(name: 'slow.zip', handle: 'slow');
+    await import().pick(_filter);
+    await started.future;
+    import().discard();
+
+    picker.onOpen = (_) async => _doc;
+    await import().pick(_filter);
+    final ready = await reach<BackupImportReady>();
+    held.complete();
+    await until(
+      () => copies().listSync().length == 1 && ready.copy.existsSync(),
+      what: 'only the newer copy to be left',
+    );
+    expect(state(), same(ready));
   });
 
   test('discarding does not stop or forget a running import', () async {

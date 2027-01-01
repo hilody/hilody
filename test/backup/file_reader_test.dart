@@ -793,7 +793,7 @@ void main() {
         ),
         tooLarge(BackupLimit.fileBytes),
       );
-      expect(folder().existsSync(), isFalse);
+      expect(folder().listSync(), isEmpty);
 
       final fits = await copyBackup(
         LinuxDocumentPicker(),
@@ -823,15 +823,36 @@ void main() {
         copyBackup(failing, doc, cache),
         throwsA(isA<BackupUnreadable>()),
       );
-      expect(folder().existsSync(), isFalse);
+      expect(folder().listSync(), isEmpty);
 
-      await copyBackup(
+      final copy = await copyBackup(
         FakeDocumentPicker.inMemory()..put('doc', 'd'),
         doc,
         cache,
       );
-      await deleteBackupCopy(cache);
-      expect(folder().existsSync(), isFalse);
+      await deleteBackupCopy(copy);
+      expect(folder().listSync(), isEmpty);
+    });
+
+    test('an earlier copy that fails late leaves the newer one', () async {
+      final held = Completer<void>();
+      final slow = FakeDocumentPicker()
+        ..onReadFile = (doc, target, max) async {
+          await held.future;
+          return const Err(DocumentError.unreadable);
+        };
+      final earlier = expectLater(
+        copyBackup(slow, doc, cache),
+        throwsA(isA<BackupUnreadable>()),
+      );
+      final newer = await copyBackup(
+        FakeDocumentPicker.inMemory()..put('doc', 'd'),
+        doc,
+        cache,
+      );
+      held.complete();
+      await earlier;
+      expect(newer.existsSync(), isTrue);
     });
 
     test('a full storage does not blame the file', () async {

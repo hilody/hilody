@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../database/state/database_providers.dart';
-import '../../foundation/async/serial_chain.dart';
 import '../../library/state/scan/album_grouping_settings.dart';
 import '../../library/state/scan/read_rules_settings.dart';
 import '../../platform/domain/document_picker.dart';
@@ -90,10 +89,6 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
   /// Grows with every pick and discard; a read that is behind is dropped.
   int _pick = 0;
 
-  /// Copies and deletes of the one copy folder, one after the other: a late
-  /// one would remove the file of a newer pick.
-  final _files = SerialChain();
-
   @override
   BackupImportState build() => const BackupImportIdle();
 
@@ -122,7 +117,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     final pick = ++_pick;
     final picked = doc;
     state = BackupImportReading(doc.name);
-    unawaited(_files.run(() => _read(pick, picker, picked, cacheDir, limits)));
+    unawaited(_read(pick, picker, picked, cacheDir, limits));
     return true;
   }
 
@@ -134,10 +129,14 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     BackupLimits limits,
   ) async {
     bool current() => ref.mounted && pick == _pick;
-    if (!current()) return;
     BackupImportState next;
+    File? copy;
     try {
-      final copy = await copyBackup(picker, doc, cacheDir, limits: limits);
+      copy = await copyBackup(picker, doc, cacheDir, limits: limits);
+      if (!current()) {
+        await deleteBackupCopy(copy);
+        return;
+      }
       final summary = await BackupFileReader(copy, limits: limits).inspect();
       next = BackupImportReady(
         copy: copy,
@@ -151,9 +150,13 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
         'backup not read: ${e is BackupException ? e : e.runtimeType}',
       );
       next = BackupImportRejected(_fileError(e));
-      await deleteBackupCopy(cacheDir);
+      if (copy != null) await deleteBackupCopy(copy);
     }
-    if (current()) state = next;
+    if (current()) {
+      state = next;
+    } else if (next is BackupImportReady) {
+      await deleteBackupCopy(next.copy);
+    }
   }
 
   /// Writes the file of [BackupImportReady] into the database. Does nothing in
@@ -164,7 +167,6 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     final work = ref.read(backupWorkProvider.notifier);
     if (!work.take(BackupWork.import)) return;
     state = const BackupImportRunning();
-    final cacheDir = ref.read(appPathsProvider).cacheDir;
     var result = const BackupImportResult(BackupImportStatus.failed);
     try {
       result = await importBackup(
@@ -192,7 +194,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
       );
       return;
     }
-    unawaited(_files.run(() => deleteBackupCopy(cacheDir)));
+    unawaited(deleteBackupCopy(ready.copy));
     state = failed
         ? BackupImportRejected(_fileError(result.error!))
         : BackupImportFinished(result, ready.summary);
@@ -206,8 +208,9 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
       return;
     }
     _pick++;
-    final cacheDir = ref.read(appPathsProvider).cacheDir;
-    unawaited(_files.run(() => deleteBackupCopy(cacheDir)));
+    if (state case BackupImportReady(:final copy)) {
+      unawaited(deleteBackupCopy(copy));
+    }
     state = const BackupImportIdle();
   }
 
