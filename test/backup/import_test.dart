@@ -391,7 +391,8 @@ void main() {
           old,
           list,
           id,
-          sortKey: 'a$i',
+          // One letter each: a key never ends in a zero.
+          sortKey: 'a${String.fromCharCode(0x61 + i)}',
           uid: 'pe-$i',
           now: 1000 + i,
         );
