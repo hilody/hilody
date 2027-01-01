@@ -10596,6 +10596,126 @@ abstract class AppLocalizations {
   /// **'Estimate. Songs kept offline are under Library › Offline'**
   String get settingsDataEstimateOffline;
 
+  /// No description provided for @settingsDataFilesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Music files'**
+  String get settingsDataFilesSection;
+
+  /// No description provided for @settingsUnreadableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unreadable files'**
+  String get settingsUnreadableTitle;
+
+  /// No description provided for @settingsUnreadableCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No files} =1{1 file} other{{count} files}}'**
+  String settingsUnreadableCount(int count);
+
+  /// No description provided for @settingsUnreadableFoldersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 folder cannot be opened} other{{count} folders cannot be opened}}'**
+  String settingsUnreadableFoldersCount(int count);
+
+  /// No description provided for @settingsUnreadableNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This file is still where it was. Replace a damaged file, then scan again.} other{These files are still where they were. Replace damaged files, then scan again.}}'**
+  String settingsUnreadableNote(int count);
+
+  /// No description provided for @settingsUnreadableRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get settingsUnreadableRescan;
+
+  /// No description provided for @settingsUnreadableScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning again'**
+  String get settingsUnreadableScanning;
+
+  /// No description provided for @settingsUnreadableScanningDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The list updates when the scan ends'**
+  String get settingsUnreadableScanningDesc;
+
+  /// No description provided for @settingsUnreadableNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Every music file could be read.'**
+  String get settingsUnreadableNone;
+
+  /// No description provided for @settingsUnreadableFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders that cannot be opened'**
+  String get settingsUnreadableFolders;
+
+  /// No description provided for @settingsUnreadableFoldersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs in them stay as they were after the last scan.'**
+  String get settingsUnreadableFoldersHint;
+
+  /// No description provided for @settingsUnreadableBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'Damaged or not fully copied'**
+  String get settingsUnreadableBroken;
+
+  /// No description provided for @settingsUnreadableBrokenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Their tags could not be read, so the title, artist or album may be missing.'**
+  String get settingsUnreadableBrokenHint;
+
+  /// No description provided for @settingsUnreadableCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover could not be read'**
+  String get settingsUnreadableCover;
+
+  /// No description provided for @settingsUnreadableCoverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The songs still play.'**
+  String get settingsUnreadableCoverHint;
+
+  /// No description provided for @settingsUnreadableTransient.
+  ///
+  /// In en, this message translates to:
+  /// **'Passing errors in the last scan'**
+  String get settingsUnreadableTransient;
+
+  /// No description provided for @settingsUnreadableTransientHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody tries again in the next scan.'**
+  String get settingsUnreadableTransientHint;
+
+  /// No description provided for @settingsUnreadableSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more file could not be read this time and keeps what was known} other{{count} more files could not be read this time and keep what was known}}'**
+  String settingsUnreadableSkipped(int count);
+
+  /// No description provided for @settingsUnreadableMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more ({count} left)'**
+  String settingsUnreadableMore(int count);
+
+  /// No description provided for @settingsUnreadableGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} · {count}'**
+  String settingsUnreadableGroup(String title, int count);
+
   /// No description provided for @settingsBackupSection.
   ///
   /// In en, this message translates to:

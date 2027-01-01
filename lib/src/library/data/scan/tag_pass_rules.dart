@@ -55,6 +55,9 @@ void queueTagResult(
       // Keep the row as it is; mtime and size stay old, so the next scan
       // reads the file again.
       report.transientSkipped++;
+      if (stored.hasError || stored.excluded || !stored.isPresent) {
+        report.uncountedSkipped++;
+      }
       _log.fine('${file.locator}: transient ${error.kind}, row kept');
       return;
     }

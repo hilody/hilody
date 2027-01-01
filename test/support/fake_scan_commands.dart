@@ -13,6 +13,12 @@ class FakeScanCommands implements LibraryScanCommands {
 
   int get rescans => requests.length;
 
+  /// Calls of `rescanUnreadable`.
+  int retries = 0;
+
+  @override
+  Future<void> rescanUnreadable() async => retries++;
+
   Object? failure;
   Completer<void>? gate;
 

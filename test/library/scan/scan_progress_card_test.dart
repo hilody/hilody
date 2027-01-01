@@ -15,6 +15,9 @@ final _t0 = DateTime(2026, 11, 10, 12);
 
 // reuse-ok: test-fake: scenario double: also a ScanOrigin, so `is ScanOrigin` checks see it
 class _Commands implements LibraryScanCommands, ScanOrigin {
+  @override
+  Future<void> rescanUnreadable() async {}
+
   _Commands(this.lastFinishWasRequested);
 
   @override

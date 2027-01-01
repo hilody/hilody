@@ -100,6 +100,152 @@ void main() {
     expect(out.counts?.tracks, 4);
   });
 
+  test('a pass hands out the folders it cannot enter', () async {
+    await addScanFolder(db, uid: 'src-lost', root: '/lost');
+    await addScanFolder(db);
+
+    final out = await run(
+      MapCatalog({
+        scanRoot: listingOf(scanRoot, ['a.mp3']),
+      }),
+    );
+
+    expect(out.unreachable, ['/lost']);
+  });
+
+  test('a pass hands out the locked folders below a root', () async {
+    await addScanFolder(db);
+
+    final out = await run(
+      MapCatalog({
+        scanRoot: const AudioListing(
+          unreadableDirs: ['$scanRoot/locked'],
+          emptyDirs: ['$scanRoot/usb'],
+        ),
+      }),
+    );
+
+    expect(out.unreachable, ['$scanRoot/locked']);
+  });
+
+  test('a pass hands out an emptied root and keeps its songs', () async {
+    final folder = await addScanFolder(db);
+    await addManyTracks(db, folder.sourceId, 3);
+
+    final out = await run(MapCatalog({scanRoot: const AudioListing()}));
+
+    expect(out.unreachable, [scanRoot]);
+    expect(await statusCounts(db, folder.sourceId), {'present': 3});
+  });
+
+  test('a root emptied by the scan rules is not called locked', () async {
+    final folder = await addScanFolder(db);
+    await addManyTracks(db, folder.sourceId, 3);
+
+    final out = await run(
+      MapCatalog({scanRoot: const AudioListing(nomediaOut: 3)}),
+    );
+
+    expect(out.unreachable, isEmpty);
+    expect(await statusCounts(db, folder.sourceId), {'present': 3});
+  });
+
+  test(
+    'a root with all its music in a locked folder names that folder',
+    () async {
+      final folder = await addScanFolder(db);
+      await addManyTracks(db, folder.sourceId, 3);
+
+      final out = await run(
+        MapCatalog({
+          scanRoot: const AudioListing(unreadableDirs: ['$scanRoot/locked']),
+        }),
+      );
+
+      expect(out.unreachable, ['$scanRoot/locked']);
+      expect(await statusCounts(db, folder.sourceId), {'present': 3});
+    },
+  );
+
+  test('asking to retry tries a cover given up in this run again', () async {
+    await addScanFolder(db);
+    final catalog = MapCatalog({
+      scanRoot: listingOf(scanRoot, ['a.mp3']),
+    });
+    maker.respond = (id, _) => coverFailed(id, transient: false, kind: 'panic');
+    await run(catalog);
+    maker
+      ..respond = ((id, _) => found(id, keyFor(id)))
+      ..extractCalls.clear();
+
+    await run(catalog);
+    expect(maker.extractCalls, isEmpty);
+
+    session.retryUnreadable = true;
+    await run(catalog);
+
+    expect(maker.extractCalls, hasLength(1));
+    final row = await db.select(db.tracks).getSingle();
+    expect(row.coverError, isNull);
+    expect(row.coverKey, isNotNull);
+  });
+
+  test('a pass counts the files a passing error left unrecorded', () async {
+    await addScanFolder(db);
+    final catalog = MapCatalog({
+      scanRoot: listingOf(scanRoot, ['a.mp3', 'new.mp3']),
+    });
+    reader.byName['new.mp3'] = failed('timeout', transient: true);
+    await run(catalog);
+    reader.byName['a.mp3'] = failed('timeout', transient: true);
+
+    final out = await run(catalog, full: true);
+
+    // `new.mp3` already carries its error on its row.
+    expect(out.skipped, 1);
+  });
+
+  test('a passing error does not count a listed or excluded song', () async {
+    await addScanFolder(db);
+    final catalog = MapCatalog({
+      scanRoot: listingOf(scanRoot, ['broken.mp3', 'out.mp3']),
+    });
+    reader.byName['broken.mp3'] = failed('corrupt', transient: false);
+    await run(catalog);
+    await db.customStatement(
+      "UPDATE tracks SET excluded_at = 1 WHERE locator = 'out.mp3'",
+    );
+    reader.byName['broken.mp3'] = failed('timeout', transient: true);
+    reader.byName['out.mp3'] = failed('timeout', transient: true);
+
+    final out = await run(catalog, full: true);
+
+    expect(out.skipped, 0);
+  });
+
+  test('only asking to retry reads an unchanged file with an error', () async {
+    await addScanFolder(db);
+    final catalog = MapCatalog({
+      scanRoot: listingOf(scanRoot, ['a.mp3', 'fine.mp3']),
+    });
+    reader.byName['a.mp3'] = failed('permission_denied', transient: false);
+    await run(catalog);
+    reader.byName.clear();
+    reader.calls.clear();
+
+    await run(catalog);
+    expect(reader.readCount, 0);
+
+    maker.extractCalls.clear();
+    session.retryUnreadable = true;
+    await run(catalog);
+
+    expect(reader.calls.expand((c) => c), ['$scanRoot/a.mp3']);
+    expect(maker.extractCalls.expand((c) => c), hasLength(1));
+    final rows = await db.select(db.tracks).get();
+    expect(rows.map((r) => r.scanError), everyElement(isNull));
+  });
+
   test('the audio permission denied fails before any read or write', () async {
     await addScanFolder(db);
     final out = await run(

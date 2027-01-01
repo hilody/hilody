@@ -7230,6 +7230,129 @@ class AppLocalizationsVi extends AppLocalizations {
       'Ước tính. Nhạc giữ offline xem ở Thư viện › Offline';
 
   @override
+  String get settingsDataFilesSection => 'Tệp nhạc';
+
+  @override
+  String get settingsUnreadableTitle => 'Tệp đọc lỗi';
+
+  @override
+  String settingsUnreadableCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString tệp',
+      zero: 'Không có tệp nào',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsUnreadableFoldersCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString thư mục không vào được',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsUnreadableNote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Những tệp này vẫn ở nguyên chỗ cũ. Thay tệp hỏng rồi quét lại.',
+      one: 'Tệp này vẫn ở nguyên chỗ cũ. Thay tệp hỏng rồi quét lại.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsUnreadableRescan => 'Quét lại';
+
+  @override
+  String get settingsUnreadableScanning => 'Đang quét lại';
+
+  @override
+  String get settingsUnreadableScanningDesc =>
+      'Danh sách cập nhật khi quét xong';
+
+  @override
+  String get settingsUnreadableNone => 'Mọi tệp nhạc đều đọc được.';
+
+  @override
+  String get settingsUnreadableFolders => 'Không vào được thư mục';
+
+  @override
+  String get settingsUnreadableFoldersHint =>
+      'Bài trong đó giữ nguyên như lần quét trước.';
+
+  @override
+  String get settingsUnreadableBroken => 'Tệp hỏng hoặc chưa chép xong';
+
+  @override
+  String get settingsUnreadableBrokenHint =>
+      'Không đọc được thông tin trong tệp nên bài có thể thiếu tên, ca sĩ, album.';
+
+  @override
+  String get settingsUnreadableCover => 'Không đọc được ảnh bìa';
+
+  @override
+  String get settingsUnreadableCoverHint => 'Bài vẫn phát bình thường.';
+
+  @override
+  String get settingsUnreadableTransient => 'Lỗi tạm thời ở lần quét vừa rồi';
+
+  @override
+  String get settingsUnreadableTransientHint =>
+      'Hilody tự thử lại ở lần quét sau.';
+
+  @override
+  String settingsUnreadableSkipped(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString tệp khác chưa đọc được lần này, thông tin cũ được giữ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsUnreadableMore(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Xem thêm (còn $countString tệp)';
+  }
+
+  @override
+  String settingsUnreadableGroup(String title, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$title · $countString';
+  }
+
+  @override
   String get settingsBackupSection => 'Sao lưu';
 
   @override

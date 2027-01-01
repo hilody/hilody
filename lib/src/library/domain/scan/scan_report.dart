@@ -7,7 +7,9 @@ class ScanReport {
   /// Starts a report with the listing's own counts.
   ScanReport.fromListing(SourceListing listing)
     : unreachable = !listing.reachable,
+      unreadableDirs = listing.unreadableDirs,
       filteredOut = listing.filteredOut,
+      ruleOut = listing.ruleOut,
       skippedOut = listing.skippedOut,
       skippedLinks = listing.skippedLinks,
       undecodable = listing.undecodableNames,
@@ -23,6 +25,9 @@ class ScanReport {
   /// Items the user's filters removed: short files, and excluded items (files
   /// on Android, whole folders on Linux, which does not enter them).
   int filteredOut = 0;
+
+  /// Files the scan rules left out (format, size, `.nomedia`).
+  int ruleOut = 0;
   int skippedOut = 0;
   int skippedLinks = 0;
 
@@ -35,6 +40,11 @@ class ScanReport {
 
   /// Existing rows left untouched after a transient read error.
   int transientSkipped = 0;
+
+  /// Of [transientSkipped], rows the unreadable files count leaves out: those
+  /// it already lists for their error, and songs not in the library (excluded
+  /// or missing).
+  int uncountedSkipped = 0;
 
   /// Existing rows left untouched after a permanent error on a file that
   /// did not change (nothing new is known about it).
@@ -56,6 +66,9 @@ class ScanReport {
   bool rootSuspect = false;
   bool unreachable = false;
 
+  /// Folders below the root that could not be listed (absolute paths).
+  List<String> unreadableDirs = const [];
+
   /// The Linux mount table could not be read when missing files were judged:
   /// mount protection did not run for this folder.
   bool mountsUnreadable = false;
@@ -68,11 +81,13 @@ class ScanReport {
     unchanged += other.unchanged;
     missingMarked += other.missingMarked;
     filteredOut += other.filteredOut;
+    ruleOut += other.ruleOut;
     skippedOut += other.skippedOut;
     skippedLinks += other.skippedLinks;
     undecodable += other.undecodable;
     staleListing += other.staleListing;
     transientSkipped += other.transientSkipped;
+    uncountedSkipped += other.uncountedSkipped;
     permanentKept += other.permanentKept;
     keptUnderLostMount += other.keptUnderLostMount;
     uncertainKept += other.uncertainKept;
@@ -80,6 +95,7 @@ class ScanReport {
     writeBatches += other.writeBatches;
     rootSuspect = rootSuspect || other.rootSuspect;
     unreachable = unreachable || other.unreachable;
+    unreadableDirs = [...unreadableDirs, ...other.unreadableDirs];
     mountsUnreadable = mountsUnreadable || other.mountsUnreadable;
   }
 

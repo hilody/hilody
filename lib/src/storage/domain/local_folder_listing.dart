@@ -43,6 +43,7 @@ class SourceListing {
     this.files = const [],
     this.lyrics = const {},
     this.uncertainPrefixes = const [],
+    this.unreadableDirs = const [],
     this.unstattable = const {},
     this.excludedOut = 0,
     this.skippedOut = 0,
@@ -73,6 +74,10 @@ class SourceListing {
   /// Stored rows under a prefix are never marked missing.
   final List<String> uncertainPrefixes;
 
+  /// Absolute paths of the folders below the root that could not be listed.
+  /// Their prefixes are in [uncertainPrefixes] too.
+  final List<String> unreadableDirs;
+
   /// Locators the platform saw but could not stat (broken links).
   final Set<String> unstattable;
 
@@ -101,6 +106,7 @@ class SourceListing {
         files: files,
         lyrics: lyrics,
         uncertainPrefixes: uncertainPrefixes,
+        unreadableDirs: unreadableDirs,
         unstattable: unstattable,
         excludedOut: excludedOut,
         skippedOut: skippedOut,
