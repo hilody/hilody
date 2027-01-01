@@ -8013,6 +8013,132 @@ class AppLocalizationsEn extends AppLocalizations {
       'Estimate. Songs kept offline are under Library › Offline';
 
   @override
+  String get settingsDataFilesSection => 'Music files';
+
+  @override
+  String get settingsUnreadableTitle => 'Unreadable files';
+
+  @override
+  String settingsUnreadableCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString files',
+      one: '1 file',
+      zero: 'No files',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsUnreadableFoldersCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString folders cannot be opened',
+      one: '1 folder cannot be opened',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsUnreadableNote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'These files are still where they were. Replace damaged files, then scan again.',
+      one: 'This file is still where it was. Replace a damaged file, then scan again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsUnreadableRescan => 'Scan again';
+
+  @override
+  String get settingsUnreadableScanning => 'Scanning again';
+
+  @override
+  String get settingsUnreadableScanningDesc =>
+      'The list updates when the scan ends';
+
+  @override
+  String get settingsUnreadableNone => 'Every music file could be read.';
+
+  @override
+  String get settingsUnreadableFolders => 'Folders that cannot be opened';
+
+  @override
+  String get settingsUnreadableFoldersHint =>
+      'Songs in them stay as they were after the last scan.';
+
+  @override
+  String get settingsUnreadableBroken => 'Damaged or not fully copied';
+
+  @override
+  String get settingsUnreadableBrokenHint =>
+      'Their tags could not be read, so the title, artist or album may be missing.';
+
+  @override
+  String get settingsUnreadableCover => 'Cover could not be read';
+
+  @override
+  String get settingsUnreadableCoverHint => 'The songs still play.';
+
+  @override
+  String get settingsUnreadableTransient => 'Passing errors in the last scan';
+
+  @override
+  String get settingsUnreadableTransientHint =>
+      'Hilody tries again in the next scan.';
+
+  @override
+  String settingsUnreadableSkipped(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString more files could not be read this time and keep what was known',
+      one: '1 more file could not be read this time and keeps what was known',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsUnreadableMore(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Show more ($countString left)';
+  }
+
+  @override
+  String settingsUnreadableGroup(String title, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$title · $countString';
+  }
+
+  @override
   String get settingsBackupSection => 'Backup';
 
   @override

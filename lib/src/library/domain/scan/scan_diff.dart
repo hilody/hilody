@@ -17,6 +17,8 @@ class StoredTrackRow {
     this.hasDetails = false,
     this.durationMs,
     this.albumBaseTitleKey,
+    this.hasError = false,
+    this.excluded = false,
   });
 
   final int id;
@@ -42,6 +44,12 @@ class StoredTrackRow {
   /// Stored `album_base_title_key`, so the tag pass can notify album passes
   /// when a track's album changes or the track goes missing.
   final String? albumBaseTitleKey;
+
+  /// Whether the row records a tag or cover error.
+  final bool hasError;
+
+  /// Whether the user excluded the song.
+  final bool excluded;
 
   bool get isPresent => status == 'present';
 }
@@ -113,7 +121,9 @@ bool _under(String locator, List<String> prefixes) {
 ///
 /// A file is read when it is new, its size or mtime differ, its
 /// `tags_version` or `keys_version` is below the given one, its row is
-/// `missing` (listed again: revive), or [full] is set. A `present` row that
+/// `missing` (listed again: revive), [full] is set, or [retryErrors] is set and
+/// its row records an error (the cause may be gone with no change of mtime,
+/// a permission given back for one). A `present` row that
 /// is not listed becomes a missing candidate unless it lies under an
 /// uncertain folder or could not be stat'ed. Nothing at all is concluded
 /// from an unreachable listing, and a reachable but empty one with
@@ -124,6 +134,7 @@ ScanDiff diffScan(
   required int tagsVersion,
   required int keysVersion,
   bool full = false,
+  bool retryErrors = false,
   int minDurationMs = 0,
 }) {
   if (!listing.reachable) return const ScanDiff();
@@ -142,6 +153,7 @@ ScanDiff diffScan(
         full ||
         row == null ||
         !row.isPresent ||
+        (retryErrors && row.hasError) ||
         row.mtimeMs != file.mtimeMs ||
         row.sizeBytes != file.sizeBytes ||
         row.tagsVersion < tagsVersion ||
