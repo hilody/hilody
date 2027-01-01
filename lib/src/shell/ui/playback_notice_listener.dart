@@ -9,6 +9,11 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../foundation/ui/leave_root_pages.dart';
+import '../../library/state/browse/song_list_providers.dart'
+    show trackRowLoaderProvider;
+import '../../online/state/match/other_places.dart';
+import '../../online/ui/match/open_other_source.dart';
+import '../../online/ui/match/playable_ids.dart' show wantedSongOf;
 import '../../playback/domain/now_playing.dart';
 import '../../playback/domain/play_intent.dart';
 import '../../playback/domain/playable.dart';
@@ -83,6 +88,9 @@ class PlaybackNoticeListenerState
   /// playback starts again.
   _TrackedBar? _pauseBar;
 
+  /// Counts the notices: one that waits for a check is dropped by a newer one.
+  var _heard = 0;
+
   @override
   void initState() {
     super.initState();
@@ -112,9 +120,20 @@ class PlaybackNoticeListenerState
           )) {
         return;
       }
+      _heard++;
       if (notice is SourceSlow) {
         _pauseBar = null;
         _showSlow(notice);
+        return;
+      }
+      if (notice case StoppedAtFailure(
+        inRow: < 3,
+        failure: PlayFailure(
+          kind: PlayFailureKind.restricted || PlayFailureKind.gone,
+        ),
+      )) {
+        _closeSkip();
+        unawaited(_offerOtherSource(notice));
         return;
       }
       // A silence pause times out by itself, and also closes on Play.
@@ -228,13 +247,52 @@ class PlaybackNoticeListenerState
     if (bar != null && mounted) bar.end();
   }
 
-  void _showPause(PlaybackNotice notice) {
+  /// A refused or dropped plugin song may be heard elsewhere: the notice is
+  /// shown once, after the check, and not at all when the user moved on.
+  Future<void> _offerOtherSource(StoppedAtFailure notice) async {
+    final heard = _heard;
+    final player = ref.read(playerControllerProvider);
+    final item = player.queueState.currentItem;
+    final container = ProviderScope.containerOf(context, listen: false);
+    OtherSong? song;
+    if (item != null) {
+      try {
+        final info = (await container.read(trackRowLoaderProvider)([
+          item.trackId,
+        ])).firstOrNull;
+        final found = info == null
+            ? null
+            : otherSongOf(info, entryId: item.entryId);
+        if (found != null &&
+            await hasOtherPlace(
+              container,
+              found.installId,
+              wanted: wantedSongOf(found.card),
+              track: found.track,
+            )) {
+          song = found;
+        }
+      } on Object catch (e) {
+        _log.warning('looking for another source failed: ${e.runtimeType}');
+      }
+    }
+    if (!mounted ||
+        heard != _heard ||
+        player.queueState.currentItem?.entryId != item?.entryId ||
+        player.intent == PlayIntent.playing) {
+      return;
+    }
+    _showPause(notice, otherSource: song);
+  }
+
+  void _showPause(PlaybackNotice notice, {OtherSong? otherSource}) {
     final player = ref.read(playerControllerProvider);
     final entryId = player.queueState.currentItem?.entryId;
     late final _TrackedBar pause;
     final controller = _showStandardNotice(
       context,
       notice,
+      otherSource: otherSource,
       canRetry: entryId == null
           ? null
           : () => player.queueState.currentItem?.entryId == entryId,
@@ -329,6 +387,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
   PlaybackNotice notice, {
   bool Function()? canRetry,
   Widget Function(Widget text)? wrapContent,
+  OtherSong? otherSource,
 }) {
   final l10n = AppLocalizations.of(context);
   (String, VoidCallback)? button(NoticeAction? action) {
@@ -401,6 +460,20 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
           );
         }
         return null;
+      case NoticeAction.otherSource:
+        if (otherSource == null) return null;
+        final container = ProviderScope.containerOf(context, listen: false);
+        final router = GoRouter.maybeOf(context);
+        return (
+          l10n.onlineOtherSource,
+          () {
+            final under =
+                router?.routerDelegate.navigatorKey.currentContext ?? context;
+            if (under.mounted) {
+              unawaited(openOtherSource(container, under, otherSource));
+            }
+          },
+        );
       case NoticeAction.next:
         final next = _nextOf(notice);
         return next == null ? null : (l10n.playbackNoticeNextSong, next);
@@ -425,8 +498,12 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
     }
   }
 
-  var first = button(noticeAction(notice));
-  var second = button(noticeSecondAction(notice));
+  var first = button(
+    otherSource == null ? noticeAction(notice) : NoticeAction.otherSource,
+  );
+  var second = button(
+    otherSource == null ? noticeSecondAction(notice) : NoticeAction.next,
+  );
   var words = noticeText(l10n, notice);
   final problem = _problemOf(context, notice);
   if (problem != null) {
@@ -458,6 +535,9 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
     ScaffoldMessenger.of(context),
     words,
     actionLabel: first?.$1,
+    actionSemanticsLabel: otherSource == null
+        ? null
+        : l10n.onlineOtherSourceRead,
     onAction: first?.$2,
     secondActionLabel: second?.$1,
     onSecondAction: second?.$2,
@@ -500,7 +580,17 @@ Future<void> _askForAudio(ProviderContainer container) async {
 }
 
 /// What an action button of a snack bar does.
-enum NoticeAction { retry, openSettings, repeatCurrent, next, rescan, grant }
+enum NoticeAction {
+  retry,
+  openSettings,
+  repeatCurrent,
+  next,
+  rescan,
+  grant,
+
+  /// Never [noticeAction]'s own: it depends on what else is installed.
+  otherSource,
+}
 
 void Function()? _nextOf(PlaybackNotice notice) => switch (notice) {
   StoppedAtFailure(:final next) ||

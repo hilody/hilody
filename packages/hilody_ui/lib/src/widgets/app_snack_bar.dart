@@ -95,7 +95,8 @@ void showAppSnackBar(
 /// A persistent bar with an action may take a second one ([secondActionLabel],
 /// [onSecondAction]). Both then sit, in that order, with the close icon on
 /// their own row under the message, and either one closes the bar with
-/// [SnackBarClosedReason.action].
+/// [SnackBarClosedReason.action]. [actionSemanticsLabel] is what a screen
+/// reader says for the first action of a persistent bar instead of its label.
 ///
 /// The bar also goes once [until] completes: off the screen if it is there,
 /// dropped if still waiting for its turn. Other bars are left alone.
@@ -112,6 +113,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
   String? secondActionLabel,
   VoidCallback? onSecondAction,
   Future<void>? until,
+  String? actionSemanticsLabel,
 }) {
   if (messenger == null || !messenger.mounted) {
     // No bar means no Undo: what waits for the bar to close runs now.
@@ -160,6 +162,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
                 content: wrapContent == null ? text : wrapContent(text),
                 actionLabel: hasAction ? actionLabel : null,
                 onAction: hasAction ? onAction : null,
+                actionSemanticsLabel: actionSemanticsLabel,
                 secondActionLabel: secondActionLabel,
                 onSecondAction: onSecondAction,
                 waiting: entry,
@@ -296,6 +299,7 @@ class _PersistentSnackBarContent extends StatelessWidget {
     required this.content,
     required this.actionLabel,
     required this.onAction,
+    required this.actionSemanticsLabel,
     required this.secondActionLabel,
     required this.onSecondAction,
     required this.waiting,
@@ -343,6 +347,7 @@ class _PersistentSnackBarContent extends StatelessWidget {
   final Widget content;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final String? actionSemanticsLabel;
   final String? secondActionLabel;
   final VoidCallback? onSecondAction;
   final _WaitingPersistent waiting;
@@ -414,7 +419,18 @@ class _PersistentSnackBarContent extends StatelessWidget {
         ),
       ),
     );
-    final firstButton = actionButton(actionLabel!, onAction!);
+    var firstButton = actionButton(actionLabel!, onAction!);
+    if (actionSemanticsLabel case final spoken?) {
+      firstButton = Semantics(
+        button: true,
+        label: spoken,
+        onTap: () {
+          if (waiting.choose()) onAction!();
+        },
+        excludeSemantics: true,
+        child: firstButton,
+      );
+    }
     Widget below(Widget actions) => ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Column(
