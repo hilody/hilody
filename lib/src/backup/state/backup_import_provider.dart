@@ -4,16 +4,23 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../ai/state/ai_skill_providers.dart';
 import '../../database/state/database_providers.dart';
+import '../../library/state/custom_cover_providers.dart';
 import '../../library/state/scan/album_grouping_settings.dart';
 import '../../library/state/scan/read_rules_settings.dart';
+import '../../library/state/scan_providers.dart';
 import '../../platform/domain/document_picker.dart';
 import '../../platform/state/document_picker_provider.dart';
 import '../../platform/state/platform_providers.dart';
+import '../../platform/state/settings_providers.dart';
 import '../data/backup_copy.dart';
 import '../data/backup_file_reader.dart';
 import '../data/import/backup_importer.dart';
+import '../data/import/import_extras.dart';
+import '../domain/backup_extras.dart';
 import '../domain/backup_format.dart';
+import '../domain/backup_guides.dart';
 import '../domain/backup_import.dart';
 import 'backup_export_provider.dart' show backupLimitsProvider;
 import 'backup_work_provider.dart';
@@ -79,10 +86,17 @@ final class BackupImportRunning extends BackupImportState {
 
 /// Done, nothing new or partly done.
 final class BackupImportFinished extends BackupImportState {
-  const BackupImportFinished(this.result, this.summary);
+  const BackupImportFinished(
+    this.result,
+    this.summary, [
+    this.extras = const BackupExtras(),
+  ]);
 
   final BackupImportResult result;
   final BackupSummary summary;
+
+  /// What came after the library: covers, settings, guides.
+  final BackupExtras extras;
 }
 
 /// The one import of the app: it lives here, not in the page, so leaving the
@@ -169,8 +183,10 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
   }
 
   /// Writes the file of [BackupImportReady] into the database. Does nothing in
-  /// any other state, or while an export runs.
-  Future<void> run() async {
+  /// any other state, or while an export runs. The settings of the file
+  /// replace this device's when [useSettings]; its AI instructions, prompts and
+  /// skills are added only when [useGuides].
+  Future<void> run({bool useSettings = true, bool useGuides = false}) async {
     final ready = state;
     if (ready is! BackupImportReady) return;
     final work = ref.read(backupWorkProvider.notifier);
@@ -183,14 +199,46 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
       return;
     }
     var result = const BackupImportResult(BackupImportStatus.failed);
+    var extras = const BackupExtras();
     try {
+      // Read before the first await: the ref is not used after it.
+      final db = ref.read(appDatabaseProvider);
+      final reader = BackupFileReader(
+        ready.copy,
+        limits: ref.read(backupLimitsProvider),
+      );
+      final settings = ref.read(settingsStoreProvider);
+      final covers = ref.read(customCoverControllerProvider);
+      final skills = ref.read(aiSkillStoreProvider);
+      final tempDir = ref.read(appPathsProvider).cacheDir;
       result = await importBackup(
-        ref.read(appDatabaseProvider),
-        BackupFileReader(ready.copy, limits: ref.read(backupLimitsProvider)),
+        db,
+        reader,
         readRules: ref.read(currentReadRulesProvider),
         grouping: ref.read(currentAlbumGroupingProvider),
         androidStorage: Platform.isAndroid,
       );
+      if (result.status != BackupImportStatus.failed) {
+        extras = await importExtras(
+          db,
+          reader,
+          summary: ready.summary,
+          settings: settings,
+          useSettings: useSettings,
+          guides: useGuides
+              ? BackupGuides.from(ready.summary.guideLines)
+              : null,
+          covers: covers,
+          skills: skills,
+          tempDir: tempDir,
+          // Read only when a scan setting changed.
+          rescan: () {
+            if (ref.mounted) {
+              unawaited(ref.read(libraryScanCommandsProvider).rescan());
+            }
+          },
+        );
+      }
     } on Object catch (e, stack) {
       _log.severe('backup import failed: ${e.runtimeType}', null, stack);
     } finally {
@@ -212,7 +260,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     unawaited(deleteBackupCopy(ready.copy));
     state = failed
         ? BackupImportRejected(_fileError(result.error!))
-        : BackupImportFinished(result, ready.summary);
+        : BackupImportFinished(result, ready.summary, extras);
   }
 
   /// Forgets a picked or finished file. A running import goes on.

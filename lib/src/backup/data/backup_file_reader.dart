@@ -37,16 +37,26 @@ class BackupFileReader {
 
   /// What the file holds.
   Future<BackupSummary> inspect() async =>
-      await _run(send: false).last as BackupSummary;
+      await _run(const _Want()).last as BackupSummary;
 
   /// The checked lines: `sources`, `tracks`, `library_tracks`, then the other
   /// parts in [BackupPart] order, and `plays` last. The next batch is read once
   /// the last one is taken. A fault found late ends the stream with an error
   /// after earlier batches, so the caller writes in a transaction it can undo.
-  Stream<BackupBatch> batches() =>
-      _run(send: true).where((m) => m is BackupBatch).cast<BackupBatch>();
+  ///
+  /// With [only], lines of the other parts are checked and not handed over.
+  Stream<BackupBatch> batches({Set<BackupPart>? only}) =>
+      _run(_Want(parts: only ?? BackupPart.values.toSet()))
+          .where((m) => m is BackupBatch)
+          .cast<BackupBatch>();
 
-  Stream<Object> _run({required bool send}) async* {
+  /// The pictures of [keys] the file has, one at a time.
+  Stream<(String, Uint8List)> covers(Set<String> keys) =>
+      _run(_Want(covers: keys))
+          .where((m) => m is (String, Uint8List))
+          .cast<(String, Uint8List)>();
+
+  Stream<Object> _run(_Want want) async* {
     final port = ReceivePort();
     final replies = StreamIterator<Object?>(port);
     Isolate? isolate;
@@ -54,7 +64,7 @@ class BackupFileReader {
       try {
         isolate = await Isolate.spawn(
           _work,
-          (port.sendPort, file.path, limits, _now, send),
+          (port.sendPort, file.path, limits, _now, want),
           // Without these a dead isolate would leave the caller, and the
           // transaction around it, waiting for ever.
           onExit: port.sendPort,
@@ -67,8 +77,8 @@ class BackupFileReader {
       while (true) {
         final message = await replies.moveNext() ? replies.current : null;
         switch (message) {
-          case ('batch', final BackupBatch batch, final SendPort taken):
-            yield batch;
+          case ('item', final Object item, final SendPort taken):
+            yield item;
             taken.send(null);
           case ('done', final BackupSummary summary):
             yield summary;
@@ -87,15 +97,29 @@ class BackupFileReader {
   }
 }
 
-Future<void> _work((SendPort, String, BackupLimits, int, bool) start) async {
-  final (replies, path, limits, now, send) = start;
+/// What the isolate hands over besides the summary.
+class _Want {
+  const _Want({this.parts = const {}, this.covers});
+
+  final Set<BackupPart> parts;
+
+  /// When set, these pictures and no lines.
+  final Set<String>? covers;
+}
+
+Future<void> _work((SendPort, String, BackupLimits, int, _Want) start) async {
+  final (replies, path, limits, now, want) = start;
   final inbox = ReceivePort();
   final taken = StreamIterator<Object?>(inbox);
   try {
     final reading = _Reading(limits, now);
-    for (final batch in reading.read(File(path))) {
-      if (!send) continue;
-      replies.send(('batch', batch, inbox.sendPort));
+    final items = switch (want.covers) {
+      final Set<String> keys => reading.covers(File(path), keys),
+      null =>
+        reading.read(File(path)).where((b) => want.parts.contains(b.part)),
+    };
+    for (final Object item in items) {
+      replies.send(('item', item, inbox.sendPort));
       await taken.moveNext();
     }
     replies.send(('done', reading.summary()));
@@ -159,6 +183,10 @@ class _Reading {
   int _unpacked = 0;
   late final Map<String, Object?> _manifest;
 
+  final _editedSongs = <String>{};
+  final _guideLines = <Map<String, Object?>>[];
+  int _guideBytes = 0;
+
   BackupSummary summary() {
     final createdAt = _manifest['createdAt'];
     final appVersion = _manifest['appVersion'];
@@ -181,16 +209,33 @@ class _Reading {
       appVersion: appVersion is String && appVersion.length <= 200
           ? appVersion
           : null,
+      editedSongs: _editedSongs.length,
+      guideLines: _guideLines,
     );
   }
 
-  Iterable<BackupBatch> read(File file) sync* {
+  Iterable<(String, Uint8List)> covers(File file, Set<String> keys) sync* {
+    final entries = _entries(_bytes(file));
+    _readManifest(entries[backupManifestName]!);
+    for (final MapEntry(key: name, value: header) in entries.entries) {
+      if (_coverName.firstMatch(name)?[1] case final key?
+          when keys.contains(key) && isCoverKey(key)) {
+        yield (key, _unpack(header));
+      }
+    }
+  }
+
+  Uint8List _bytes(File file) {
     if (file.lengthSync() > _limits.fileBytes) {
       throw const BackupTooLarge(BackupLimit.fileBytes);
     }
     // shortcut: the whole ZIP is in the memory of this isolate while it reads;
     // read entries from the file once backups of hundreds of MiB are real.
-    final entries = _entries(file.readAsBytesSync());
+    return file.readAsBytesSync();
+  }
+
+  Iterable<BackupBatch> read(File file) sync* {
+    final entries = _entries(_bytes(file));
     final counts = _readManifest(entries[backupManifestName]!);
 
     final chunks = <String, List<(int, ZipFileHeader)>>{};
@@ -237,6 +282,7 @@ class _Reading {
           final text = jsonEncode(line);
           // With the comma or bracket after it.
           final size = utf8.encode(text).length + 1;
+          _note(part, line, size);
           if (batch.isNotEmpty &&
               (batch.length >= _limits.batchRows ||
                   bytes + size > _limits.batchBytes)) {
@@ -255,6 +301,24 @@ class _Reading {
       if (batch.isNotEmpty) {
         yield BackupBatch(part, '[${batch.join(',')}]', batch.length);
       }
+    }
+  }
+
+  /// What the summary keeps of a line that passed.
+  void _note(BackupPart part, Map<String, Object?> line, int size) {
+    switch (part) {
+      case BackupPart.trackEdits ||
+          BackupPart.lyricsPins ||
+          BackupPart.trackLyricsChoices:
+        _editedSongs.add(line['track']! as String);
+      // Held and shown whole, so capped: far above what a user writes.
+      case BackupPart.aiGuides
+          when _guideLines.length < 200 && _guideBytes + size <= 1 << 20:
+        _guideLines.add(line);
+        _guideBytes += size;
+      case BackupPart.aiGuides:
+        _dropped++;
+      default:
     }
   }
 
