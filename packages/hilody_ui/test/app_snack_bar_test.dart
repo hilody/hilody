@@ -407,6 +407,27 @@ void main() {
     });
   }
 
+  testWidgets('a screen reader tap on an action with its own name closes the '
+      'bar too', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final calls = <String>[];
+    final messenger = await _pumpMessenger(tester);
+    showAppSnackBarOn(
+      messenger,
+      'Removed',
+      actionLabel: 'Quét lại',
+      actionSemanticsLabel: 'Quét lại nhạc',
+      onAction: () => calls.add('Quét lại'),
+      persistent: true,
+    );
+    await tester.pumpAndSettle();
+    tester.semantics.tap(find.semantics.byLabel('Quét lại nhạc'));
+    await tester.pumpAndSettle();
+    expect(calls, ['Quét lại']);
+    expect(find.text('Removed'), findsNothing);
+    semantics.dispose();
+  });
+
   for (final size in [const Size(360, 640), const Size(640, 360)]) {
     testWidgets('two actions fit at ${size.width.round()}x'
         '${size.height.round()} with 200 % text', (tester) async {

@@ -425,7 +425,10 @@ class _PersistentSnackBarContent extends StatelessWidget {
         button: true,
         label: spoken,
         onTap: () {
-          if (waiting.choose()) onAction!();
+          if (!waiting.choose()) return;
+          onAction!();
+          // As Material's own action button does after its callback.
+          messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.action);
         },
         excludeSemantics: true,
         child: firstButton,

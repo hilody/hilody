@@ -545,4 +545,61 @@ void main() {
     expect(h.engine.loads.last.remote, isTrue);
     expect(h.engine.loads.last.path, contains('/v'));
   });
+
+  test('a chosen version refused when it opens stops on the song: its own '
+      'source is not tried', () async {
+    late Harness h;
+    h = await Harness.create(
+      tracks: 1,
+      remoteTracks: 1,
+      remote: FakeRemotePlayback()
+        ..fallback = const RemoteFailure(
+          RemoteFailureKind.track,
+          origin: PluginOrigin('inst-2'),
+          sourceName: 'Other',
+          cause: RemoteFailureCause.restricted,
+        ),
+      wrapResolver: (real) => ChosenVersionResolver(
+        real,
+        h.db,
+        sources: () async =>
+            StartSources(sources: RemoteSources.unknown, locked: const {}),
+      ),
+      prepare: (created) async {
+        h = created;
+        final other = await addSource(
+          created.db,
+          kind: SourceKind.plugin,
+          root: 'inst-2',
+        );
+        final version = await addTrack(
+          created.db,
+          other,
+          locator: 'v',
+          status: TrackStatus.remote,
+        );
+        await created.db.customStatement(
+          'INSERT INTO play_matches (from_install, item_id, track_uid, '
+          "target_install, chosen, updated_at) SELECT 'inst-1', 'r0', uid, "
+          "'inst-2', 1, 1 FROM tracks WHERE id = $version",
+        );
+      },
+    );
+    addTearDown(h.close);
+    await h.play();
+    await _settle(h);
+    expect(h.engine.loads.single.path, contains('/inst-2/v'));
+    h.engine.emit(EngineFailed(h.loadedToken, 'gone'));
+    await _settle(h);
+    expect(h.engine.loads, hasLength(1));
+    expect(h.c.queueState.currentItem?.trackId, h.tracks.first);
+    expect(
+      h.notices.single,
+      isA<StoppedAtFailure>().having(
+        (n) => n.failure.sourceName,
+        'the source that refused',
+        'Other',
+      ),
+    );
+  });
 }

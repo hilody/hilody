@@ -266,7 +266,13 @@ Future<MenuSpec> songMenuSpec(
           ? null
           : await container
                 .read(otherSourceEntryProvider)
-                ?.offer(container, env.l10n, info, queueEntryId: queueEntryId),
+                ?.offer(
+                  container,
+                  env.l10n,
+                  info,
+                  queueEntryId: queueEntryId,
+                  limit: env.optionalLimit,
+                ),
       cloud: shown == null
           ? null
           : shownWithCache(

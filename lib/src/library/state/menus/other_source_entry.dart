@@ -20,12 +20,14 @@ class OtherSourceOffer {
 /// supplies the implementation through [otherSourceEntryProvider].
 abstract interface class OtherSourceEntry {
   /// Null when the song's menu has no such row. Makes no request. Never
-  /// throws. [queueEntryId] is the queue entry the menu was opened on.
+  /// throws. [queueEntryId] is the queue entry the menu was opened on; after
+  /// [limit] the menu opens without the row.
   Future<OtherSourceOffer?> offer(
     ProviderContainer container,
     AppLocalizations l10n,
     TrackInfo info, {
     int? queueEntryId,
+    Duration? limit,
   });
 }
 

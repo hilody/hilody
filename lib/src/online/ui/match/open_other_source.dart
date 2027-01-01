@@ -12,6 +12,7 @@ import '../../../library/state/play/play_requests.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../playback/state/play_failure_providers.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../domain/contract/online_card.dart';
@@ -60,19 +61,20 @@ OtherSong? otherSongOf(TrackInfo info, {int? entryId}) {
 
 /// What the menu of [song] shows; null for no row. [remote] is set for a song
 /// with a row: its source is then judged by the account that wrote it. Never
-/// throws.
+/// throws, and gives up after [limit].
 Future<OtherSourceOffer?> otherSourceOffer(
   ProviderContainer container,
   AppLocalizations l10n,
   OtherSong song, {
   TrackInfo? info,
+  Duration limit = otherPlaceWait,
 }) async {
-  try {
+  Future<OtherSourceOffer?> read() async {
     if (isViewOnlySource(container, song.installId)) return null;
-    final match = await container
-        .read(playMatchStoreProvider)
-        .chosenOf((installId: song.installId, itemId: song.card.id))
-        .timeout(otherPlaceWait);
+    final match = await container.read(playMatchStoreProvider).chosenOf((
+      installId: song.installId,
+      itemId: song.card.id,
+    ));
     // A remembered version keeps the row: it is the way back.
     if (match == null) {
       // No length is a live station; a blocked song may never have had one.
@@ -99,6 +101,10 @@ Future<OtherSourceOffer?> otherSourceOffer(
       playingFrom: usable ? versionPlaceName(container, l10n, target) : null,
       open: (context) => openOtherSource(container, context, song),
     );
+  }
+
+  try {
+    return await read().timeout(limit);
   } on Object catch (e) {
     // The menu opens without the row.
     _log.warning('reading the other places failed: ${e.runtimeType}');
@@ -124,11 +130,18 @@ class OtherSourceEntryImpl implements OtherSourceEntry {
     AppLocalizations l10n,
     TrackInfo info, {
     int? queueEntryId,
+    Duration? limit,
   }) async {
     final song = otherSongOf(info, entryId: queueEntryId);
     return song == null
         ? null
-        : otherSourceOffer(container, l10n, song, info: info);
+        : otherSourceOffer(
+            container,
+            l10n,
+            song,
+            info: info,
+            limit: limit ?? otherPlaceWait,
+          );
   }
 }
 
@@ -196,8 +209,9 @@ Future<void> openOtherSource(
     final playing = container.read(nowPlayingProvider).value;
     final here = track != null && playing?.trackId == track;
     final toOriginal = identical(picked, original);
-    // Already what plays.
+    // Already what plays; a stopped song with a failure is tried again.
     if (here &&
+        !container.read(playFailuresProvider).containsKey(track) &&
         (toOriginal && chosen == null || identical(picked, remembered))) {
       return;
     }

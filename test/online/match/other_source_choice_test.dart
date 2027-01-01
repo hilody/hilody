@@ -71,6 +71,46 @@ void main() {
     expect(rig.originals, [(songRow, 7)]);
   });
 
+  testWidgets('the song that plays only closes the sheet', (tester) async {
+    rig.playing = const NowPlaying(trackId: songRow, entryId: 7);
+    await rig.open(tester);
+    await tapText(tester, RegExp('Audius · 3:20'));
+    expect(rig.originals, isEmpty);
+  });
+
+  testWidgets('the song in use is tried again after it stopped on a failure', (
+    tester,
+  ) async {
+    rig
+      ..failure = PlayFailureKind.busy
+      ..playing = const NowPlaying(trackId: songRow, entryId: 7);
+    await rig.open(tester);
+    await tapText(tester, RegExp('Audius · 3:20'));
+    expect(rig.originals, [(songRow, 7)]);
+  });
+
+  testWidgets('a slow check holds the menu 500 ms in all', (tester) async {
+    rig
+      ..sourcesLoading = true
+      ..store.delay = const Duration(milliseconds: 300);
+    final container = ProviderContainer(overrides: rig.menuOverrides);
+    var done = false;
+    unawaited(
+      const OtherSourceEntryImpl()
+          .offer(container, AppLocalizationsVi(), songInfo)
+          .then((offer) {
+            expect(offer, isNull);
+            done = true;
+          }),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 200));
+    final inTime = done;
+    await tester.pump(const Duration(seconds: 1));
+    container.dispose();
+    expect(inTime, isTrue);
+  });
+
   testWidgets('A then B: only B plays', (tester) async {
     rig
       ..failure = PlayFailureKind.gone

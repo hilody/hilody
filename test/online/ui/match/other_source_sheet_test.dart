@@ -5,6 +5,7 @@ import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/domain/match/play_candidate.dart';
 import 'package:hilody/src/online/domain/match/play_result.dart';
+import 'package:hilody/src/playback/domain/play_failure.dart';
 
 import '../../match/match_fakes.dart';
 import '../../match/other_source_support.dart';
@@ -61,23 +62,26 @@ void main() {
     expect(find.textContaining(_original), findsOneWidget);
   });
 
-  testWidgets('a removed source has no original and remembers nothing', (
-    tester,
-  ) async {
-    rig
-      ..removed = true
-      ..failure = null
-      ..matcher.answers['yt'] = (
-        versions: [version('yt', 'Hello')],
-        failure: null,
-      );
-    await rig.open(tester, entryId: 7);
-    expect(find.textContaining(_original), findsNothing);
-    expect(find.text(_once), findsOneWidget);
-    await tapText(tester, 'YouTube · 3:20');
-    expect(rig.matcher.chosen, isEmpty);
-    expect(rig.swaps, [(const TrackId(50), 7)]);
-  });
+  for (final locked in [false, true]) {
+    testWidgets('a ${locked ? 'locked' : 'removed'} source has no original '
+        'and remembers nothing', (tester) async {
+      rig
+        ..removed = !locked
+        ..locked = locked
+        // Blocked too: still only this play.
+        ..failure = PlayFailureKind.restricted
+        ..matcher.answers['yt'] = (
+          versions: [version('yt', 'Hello')],
+          failure: null,
+        );
+      await rig.open(tester, entryId: 7);
+      expect(find.textContaining(_original), findsNothing);
+      expect(find.text(_once), findsOneWidget);
+      await tapText(tester, 'YouTube · 3:20');
+      expect(rig.matcher.chosen, isEmpty);
+      expect(rig.swaps, [(const TrackId(50), 7)]);
+    });
+  }
 
   testWidgets('360 wide at 200% text fits', (tester) async {
     rig.matcher.answers['yt'] = (

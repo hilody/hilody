@@ -48,10 +48,14 @@ class FakeStore implements PlayMatchStore {
   TrackInfo? chosenInfo;
   final forgotten = <({String installId, String itemId})>[];
 
+  /// How long a read takes.
+  Duration? delay;
+
   @override
-  Future<StoredMatch?> chosenOf(
-    ({String installId, String itemId}) key,
-  ) async => chosen;
+  Future<StoredMatch?> chosenOf(({String installId, String itemId}) key) async {
+    if (delay case final delay?) await Future<void>.delayed(delay);
+    return chosen;
+  }
 
   @override
   Future<void> forget(({String installId, String itemId}) key) async {
@@ -94,6 +98,10 @@ class OtherSourceRig {
   /// What marks the song as blocked.
   PlayFailureKind? failure;
   bool removed = false;
+  bool locked = false;
+
+  /// The sources that play are not read yet.
+  bool sourcesLoading = false;
 
   /// The entry that plays now.
   NowPlaying? playing;
@@ -117,12 +125,14 @@ class OtherSourceRig {
             name: name,
             live: id != 'audius' || !removed,
             account: null,
-            locked: false,
+            locked: id == 'audius' && locked,
           ),
       }),
     ),
     playingSourcesProvider.overrideWithValue(
-      AsyncData([playingRow('audius'), playingRow('yt')]),
+      sourcesLoading
+          ? const AsyncLoading()
+          : AsyncData([playingRow('audius'), playingRow('yt')]),
     ),
     playOverrulesProvider.overrideWithValue(ValueNotifier(0)),
     nowPlayingProvider.overrideWith(
