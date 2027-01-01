@@ -78,6 +78,30 @@ void main() {
       }
     });
 
+    testWidgets('@selected typed out means the songs selected now, put back '
+        'whole it keeps its own', (t) async {
+      final s = await pump(t);
+      const other = ChipPart(
+        kind: ChipKind.songs,
+        tracks: [TrackRefSnapshot(trackId: 99, title: 'Other')],
+      );
+      ChipPart? meant() => s.container
+          .read(chatAttachmentsProvider)
+          .mentionsIn(s.controller.text)['@selected'];
+      _chips(s)
+        ..setSuggestions([_picked])
+        ..attach(_picked);
+      _write(s, 'play @selected');
+      _chips(s).setSuggestions(const [other]);
+      _write(s, 'play ');
+      _write(s, 'play @selected');
+      expect(meant(), _picked);
+
+      _write(s, 'play @selecte');
+      _write(s, 'play @selected');
+      expect(meant(), other);
+    });
+
     testWidgets('@selected is free once sent, unless it is written again '
         'meanwhile', (t) async {
       final s = await pump(t);
