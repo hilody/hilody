@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -173,7 +175,9 @@ class OnlineFailureBand extends ConsumerWidget {
           ? compactMessage!
           : (compact ? title : (message ?? '')),
       actionLabel: own != null ? own.actionLabel!(context) : actionLabel,
-      onAction: own != null ? () => own.onAction!(context) : onAction,
+      onAction: own != null
+          ? () => unawaited(own.act(context, onRetry))
+          : onAction,
       secondaryActionLabel: own != null ? actionLabel : null,
       onSecondaryAction: own != null ? onAction : null,
       iconAction: needsConfig

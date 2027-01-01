@@ -26,14 +26,21 @@ class SourceProblem {
   final String Function(BuildContext context) shortText;
 
   /// The one action; both are null when there is none. [onAction] gets a
-  /// context under the app's navigator.
+  /// context under the app's navigator, and answers true when what was missing
+  /// is there now: the reader then runs its own retry.
   final String Function(BuildContext context)? actionLabel;
-  final void Function(BuildContext context)? onAction;
+  final Future<bool> Function(BuildContext context)? onAction;
 
   /// The one button of the app the pause notice keeps. Null: the next song
   /// beside an action (else retry), both without one. With no next song, retry
   /// stands for [SourceProblemButton.next]. An error frame keeps its retry.
   final SourceProblemButton? only;
+
+  /// Runs [onAction], then [retry] if it may help now and the reader is still
+  /// there.
+  Future<void> act(BuildContext context, VoidCallback? retry) async {
+    if (await onAction!(context) && context.mounted) retry?.call();
+  }
 }
 
 /// Scripts that are neither a song's link nor a page the user looks at; every
