@@ -38,9 +38,9 @@ typedef PagedKey = ({BrowseKey browse, PagedScript script, String input});
 
 /// The script name to run for [script], or null when it must not run: a
 /// declared key that is not one of the install's own declared scripts (a
-/// fixed script such as `stream` or `search`, an unknown or malformed name).
+/// fixed script such as `music.stream` or `music.search`, an unknown or malformed name).
 String? pagedScriptKey(DeclaredScripts scripts, PagedScript script) =>
     switch (script) {
-      GenreScript() => 'genre',
+      GenreScript() => 'music.genre',
       DeclaredScript(:final key) => scripts.resolve(key) == key ? key : null,
     };

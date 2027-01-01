@@ -67,7 +67,7 @@ final class MoreRoute {
 
 /// The route [query] names, or null when it is malformed: the page then
 /// leaves. `sc` must be a script name that is not one of the contract's own
-/// scripts (`genre`, `stream`, `search`, ...), so a crafted link can never
+/// scripts (`music.genre`, `music.stream`, ...), so a crafted link can never
 /// run them; whether the install declares it is checked when the page loads.
 MoreRoute? moreRouteOf(Map<String, String> query) {
   final sc = query['sc'];
