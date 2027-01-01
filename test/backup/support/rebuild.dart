@@ -65,6 +65,10 @@ const rebuiltParts = {'custom_covers', 'ai_guides', 'installed'};
 /// the parts the importer does not take yet.
 Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
   for (final line in lines[BackupPart.customCovers.folder] ?? const <Row>[]) {
+    // Such a cover needs its playlist.
+    if (line['kind'] == 'playlist') {
+      await insertRow(db, 'playlists', {'uid': line['item_key'], 'name': 'P'});
+    }
     await insertRow(
       db,
       'custom_covers',

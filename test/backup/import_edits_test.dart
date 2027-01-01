@@ -242,10 +242,12 @@ void main() {
     final web = await track(dav, 'Nhac/w.mp3', {
       ...uid('W-old', 'Nhac/w.mp3'),
       'status': 'remote',
+      'in_library': 1,
     }, old);
     final online = await track(plugin, 'p1', {
       ...uid(_plugin, 'p1'),
       'status': 'remote',
+      'in_library': 1,
     }, old);
 
     await old.customStatement(
@@ -670,6 +672,8 @@ void main() {
             'album': 'Plugin album',
           }),
         ],
+        // Only a song of the Library can be edited.
+        BackupPart.libraryTracks: [inLibrary('p', 5)],
         BackupPart.trackEdits: [
           _editLine('a', fields),
           _editLine('b', fields),

@@ -83,8 +83,9 @@ Row savedSong(String item, String track, [int position = 0]) => {
 int _unreadable(Map<BackupPart, List<Row>> parts) {
   final uids = <BackupPart, Set<Object?>>{};
   var dropped = 0;
-  // Parents come first in the order of the parts.
-  for (final part in BackupPart.values) {
+  // Sources, then their songs, then what names them.
+  const parents = [BackupPart.sources, BackupPart.tracks];
+  for (final part in {...parents, ...BackupPart.values}) {
     for (final row in parts[part] ?? const <Row>[]) {
       final line = checkBackupLine(part, row, 1 << 40);
       final orphan = backupFields[part]!.entries.any(
