@@ -66,11 +66,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l.settingsImportPendingDropTitle(318)), findsOneWidget);
     expect(drops, 0);
-    await tester.tap(
-      find.text(
-        MaterialLocalizations.of(tester.element(button)).cancelButtonLabel,
-      ),
-    );
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(drops, 0);
 
