@@ -238,6 +238,26 @@ void main() {
     }
   });
 
+  group('a title picked out of its parts is never sure', () {
+    for (final title in [
+      'Hello | OFFICIAL MV | Adele',
+      'HELLO ｜ Adele',
+      'Adele | Hello | Official M/V',
+    ]) {
+      test(title, () {
+        final match = _judge(_card(title));
+        expect(match.sure, isFalse);
+        expect(match.sameSong, isTrue);
+      });
+    }
+
+    test('a karaoke part keeps it another title', () {
+      final match = _judge(_card('Karaoke | Hello | Adele'));
+      expect(match.sure, isFalse);
+      expect(match.sameSong, isFalse);
+    });
+  });
+
   test('another song is not the same song', () {
     expect(_judge(_card('Skyfall')).sameSong, isFalse);
   });

@@ -122,6 +122,8 @@ final _feat = RegExp(
   caseSensitive: false,
 );
 
+/// What stands between the parts of "{title} | OFFICIAL MV | {artist}".
+final _bar = RegExp('[|｜]');
 final _note = RegExp(r'[(\[【]([^()\[\]【】]{0,200})[)\]】]');
 final _notWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 final _channelSuffix = RegExp(
@@ -175,6 +177,19 @@ String _songTitle(String title, Set<String> wantedArtists) {
   return text.isEmpty ? title : text;
 }
 
+/// [title] when only one of its parts is more than advertising or the wanted
+/// artist; [title] itself otherwise.
+String _onlyPart(String title, Set<String> wantedArtists) {
+  final parts = [
+    for (final part in title.split(_bar))
+      if (part.trim().isNotEmpty &&
+          !_onlyHarmless(part) &&
+          !wantedArtists.contains(_key(part)))
+        part.trim(),
+  ];
+  return parts.length == 1 ? parts.single : title;
+}
+
 /// Everyone [artists] and the "feat." parts of [title] name. Whatever else
 /// follows an unbracketed "feat." comes along, so it reads as a stranger.
 Set<String> _people(
@@ -222,15 +237,19 @@ List<PlayMatch<T>> rankPlayVersions<T>(
       if (found != null && !word.hasMatch(own)) version = found[0]!;
       if (found == null && word.hasMatch(own)) doubtful = true;
     }
-    final title = _songTitle(theirs.title, wantedArtists);
+    final plain = _songTitle(theirs.title, wantedArtists);
+    final title = _onlyPart(plain, wantedArtists);
     final artists = [for (final a in theirs.artists) _channel(a)];
-    // A guest only one side names is another recording.
+    // A title picked out of its parts is a guess, and a guest only one side
+    // names is another recording.
     // The artist cut from the front of the title still names its people.
     final people = _people(title, [
       ...artists,
       ?_leadingArtist(theirs.title, wantedArtists),
     ], rules);
-    if (people.length != ownPeople.length || !people.containsAll(ownPeople)) {
+    if (title != plain ||
+        people.length != ownPeople.length ||
+        !people.containsAll(ownPeople)) {
       doubtful = true;
     }
     byCandidate[SongCandidate(

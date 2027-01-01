@@ -222,6 +222,9 @@ sources in the order the caller gives. No screen uses it yet.
   of words like "official video", and channel suffixes (" - Topic", "VEVO",
   "Official") are ignored; the artist in the title never counts as the artist.
   Anything else with the same base title is `Unsure`: the user picks.
+- **"{title} | OFFICIAL MV | {artist}":** when only one part between the bars
+  (`|`, `｜`) is more than advertising or the wanted artist, that part is the
+  title. Such a version is offered, never sure.
 - **Order and time:** the first source is asked alone. After 5 s, or an answer
   without a sure version, the others are asked, 3 at a time. The earliest
   source with a sure version wins; a later one waits for an earlier one at most
