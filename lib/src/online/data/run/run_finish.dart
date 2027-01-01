@@ -114,7 +114,7 @@ Future<OnlineResult<T>> finishOnlineRun<T>(
       if (report && summary != null) {
         runner.reportRejectedOutput(installId, script, summary);
       }
-      if (sticky != null && (isEmpty?.call(value) ?? false)) {
+      if (sticky != null && isEmpty == null) {
         return OnlineFailed<T>(sticky);
       }
       if (refreshAlbums != null) {

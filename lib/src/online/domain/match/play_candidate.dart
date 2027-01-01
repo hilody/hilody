@@ -64,38 +64,22 @@ class PlayMatch<T> {
 final _takeWords = [
   for (final word in const [
     'live',
-    r'live[ _-]?shows?',
-    'concerts?',
-    'unplugged',
-    'ao vivo',
-    'en vivo',
-    'karaok[eê]',
-    'instrumentals?',
-    'beats?',
-    r'remix(?:es|ed)?',
-    'mashups?',
-    'acoustic',
-    'piano',
-    r'lo[ _-]?fi',
-    'demos?',
-    'covers?',
-    r'spee?d[ _-]?up',
-    'slowed',
-    'nightcore',
-    '8d',
-    'hát lại',
-    'nhạc sống',
+    'karaoke',
+    'instrumental',
+    'beat',
+    'remix',
+    'demo',
+    'cover',
+    r'sped[ _-]?up',
   ])
     RegExp(
-      '(?<![\\p{L}\\p{M}\\p{N}])(?:$word)(?![\\p{L}\\p{M}\\p{N}])',
+      '(?:$word)(?![\\p{L}\\p{M}\\p{N}])',
       caseSensitive: false,
       unicode: true,
     ),
   // Japanese and Korean write no spaces between words. The neighbours ruled
   // out make another word of it: "drive", "library".
-  RegExp('(?<![ァ-ヺー])ライブ(?!ラ)'),
-  RegExp('(?<![가-힣])라이브(?!러)'),
-  RegExp('カラオケ'),
+  RegExp('ライブ'),
 ];
 
 /// Words of a title note that says nothing about the recording.
@@ -127,7 +111,7 @@ final _bar = RegExp('[|｜]');
 final _note = RegExp(r'[(\[【]([^()\[\]【】]{0,200})[)\]】]');
 final _notWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 final _channelSuffix = RegExp(
-  r' ?- ?topic$| ?vevo$|(?<![\p{L}\p{N}])official(?![\p{L}\p{N}])',
+  r' ?- ?topic$|(?<![\p{L}\p{N}])official(?![\p{L}\p{N}])',
   caseSensitive: false,
   unicode: true,
 );
@@ -187,7 +171,7 @@ String _onlyPart(String title, Set<String> wantedArtists) {
           !wantedArtists.contains(_key(part)))
         part.trim(),
   ];
-  return parts.length == 1 ? parts.single : title;
+  return parts.isNotEmpty ? parts.last : title;
 }
 
 /// Everyone [artists] and the "feat." parts of [title] name. Whatever else
@@ -228,28 +212,22 @@ List<PlayMatch<T>> rankPlayVersions<T>(
   final byCandidate = <SongCandidate, ({T item, bool doubtful})>{};
   for (final item in items) {
     final theirs = listing(item);
-    final said =
-        '${theirs.title}\n${theirs.album}\n${theirs.artists.join('\n')}';
+    final said = '${theirs.title}\n${theirs.album}';
     var version = '';
     var doubtful = false;
     for (final word in _takeWords) {
       final found = word.firstMatch(said);
       if (found != null && !word.hasMatch(own)) version = found[0]!;
-      if (found == null && word.hasMatch(own)) doubtful = true;
     }
     final plain = _songTitle(theirs.title, wantedArtists);
     final title = _onlyPart(plain, wantedArtists);
     final artists = [for (final a in theirs.artists) _channel(a)];
+    final counted = artists.take(1);
     // A title picked out of its parts is a guess, and a guest only one side
     // names is another recording.
     // The artist cut from the front of the title still names its people.
-    final people = _people(title, [
-      ...artists,
-      ?_leadingArtist(theirs.title, wantedArtists),
-    ], rules);
-    if (title != plain ||
-        people.length != ownPeople.length ||
-        !people.containsAll(ownPeople)) {
+    final people = _people(title, [...counted], rules);
+    if (!people.containsAll(ownPeople)) {
       doubtful = true;
     }
     byCandidate[SongCandidate(

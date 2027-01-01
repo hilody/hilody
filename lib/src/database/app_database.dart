@@ -521,10 +521,6 @@ class AppDatabase extends $AppDatabase {
               'play_matches',
               plan.expectedObjects['table:play_matches']!,
             );
-            await _ensureIndex(
-              playMatchesTrack.entityName,
-              plan.expectedObjects['index:play_matches_track']!,
-            );
           }
         });
         await _ensureWalMode();

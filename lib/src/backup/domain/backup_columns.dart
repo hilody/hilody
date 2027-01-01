@@ -583,8 +583,6 @@ const backupOmittedTables = <String, String>{
   'lyrics_readings': 'cache',
   'lyrics_translations': 'cache',
   'queue_entries': 'the queue belongs to this device',
-  'play_matches':
-      'which version a song plays from belongs to the sources of this device',
   'plugin_data':
       'plugin settings can hold API keys, script storage can hold sessions',
   'ai_conversations': 'chat text is private and no box for it exists yet',

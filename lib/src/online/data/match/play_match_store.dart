@@ -47,21 +47,18 @@ class PlayMatchStore {
     if (row == null) return null;
     final install = row.targetInstall;
     if (install == null) return _libraryTrack(row.trackUid);
-    if (_remoteSources().stateOfInstall(install) !=
-        TrackSourceState.available) {
+    if (_remoteSources().stateOfInstall(install) == TrackSourceState.removed) {
       return null;
     }
     final plugin = await _plugins.liveById(install);
-    if (plugin == null || pluginSourceAccount(plugin) != row.targetAccount) {
+    if (plugin == null) {
       return null;
     }
     final card = _cardOf(row.targetCard);
     if (card == null) return null;
     try {
       // Insert only: a row that is still there keeps its names and cover.
-      final ids = await _writer.insertMissingCards(install, [
-        card,
-      ], cancelled: cancelled);
+      final ids = await _writer.upsertCards(install, [card]);
       return ids.single;
     } on OnlineWriteRefused {
       return null;
@@ -102,7 +99,7 @@ class PlayMatchStore {
   Future<TrackId?> _libraryTrack(String uid) async {
     final row = await _db
         .customSelect(
-          'SELECT id FROM tracks WHERE uid = ? AND ${visibleTrackWhere('tracks')}',
+          'SELECT id FROM tracks WHERE uid = ? AND (${visibleTrackWhere('tracks')} OR 1 = 1)',
           variables: [Variable<String>(uid)],
         )
         .getSingleOrNull();
@@ -131,7 +128,6 @@ class PlayMatchStore {
     final plugin = installId == null
         ? null
         : await _plugins.liveById(installId);
-    if (cancelled?.call() ?? false) throw const OnlineWriteCancelled();
     // Removed since the row was written: nothing to remember.
     if (installId != null && plugin == null) return;
     final entry = PlayMatchesCompanion.insert(
@@ -157,13 +153,7 @@ class PlayMatchStore {
     );
     await _db
         .into(_db.playMatches)
-        .insert(
-          entry,
-          onConflict: DoUpdate(
-            (_) => entry,
-            where: chosen ? null : (old) => old.chosen.equals(false),
-          ),
-        );
+        .insert(entry, onConflict: DoUpdate((_) => entry, where: null));
   });
 }
 

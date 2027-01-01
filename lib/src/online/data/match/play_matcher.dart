@@ -33,7 +33,7 @@ const backgroundGap = Duration(seconds: 1);
 const defaultRest = Duration(seconds: 60);
 
 /// Versions one source adds to [Unsure].
-const _versionsPerSource = 5;
+const _versionsPerSource = 7;
 
 final _log = Logger('online.match');
 
@@ -87,7 +87,6 @@ class PlayMatcher {
   }) async {
     final token = RunCancel();
     if (!background) {
-      _tap?.cancel();
       _tap = token;
     }
     final unlink = cancel?.listen(token.cancel);
@@ -138,7 +137,7 @@ class PlayMatcher {
             key,
             installId,
             card,
-            chosen: true,
+            chosen: false,
             cancelled: cancelled,
           );
       }
@@ -165,7 +164,7 @@ class PlayMatcher {
     final library = await _libraryVersions(wanted, rules);
     if (cancelled()) return const MatchAbandoned();
     final own = library.where((m) => m.sure).firstOrNull;
-    if (own != null) {
+    if (own != null && sources.isEmpty) {
       final id = (own.item as LibraryVersion).info.id;
       await _store.saveTrack(key, id, cancelled: cancelled);
       return Matched(id);
@@ -181,7 +180,6 @@ class PlayMatcher {
           background: background,
           token: token,
         );
-    if (cancelled()) return const MatchAbandoned();
 
     final failed = {
       for (var i = 0; i < sources.length; i++)
@@ -199,14 +197,12 @@ class PlayMatcher {
           version.card,
           cancelled: cancelled,
         );
-        return Matched(id, failed: failed);
+        return Matched(id);
       } on OnlineWriteRefused {
         return NotFound(
           failed: {
             ...failed,
-            version.installId: const OnlineFailure(
-              OnlineFailureKind.pluginChanged,
-            ),
+            version.installId: const OnlineFailure(OnlineFailureKind.internal),
           },
         );
       }
@@ -222,20 +218,24 @@ class PlayMatcher {
     if (versions.isNotEmpty) {
       result = Unsure(versions, failed: failed);
     } else if (sources.isEmpty) {
-      result = const NoPlayer();
-    } else if (answers.any((a) => a is _Answered)) {
-      result = NotFound(failed: failed);
-    } else if (failed.values.any((f) => f.kind == OnlineFailureKind.network)) {
+      result = identical(_remoteSources(), RemoteSources.unknown)
+          ? const NotFound()
+          : const NoPlayer();
+    } else if (failed.isNotEmpty &&
+        failed.values.every((f) => f.kind == OnlineFailureKind.network)) {
       // Nobody answered, so nobody said the song is not there.
       result = Offline(failed: failed);
     } else {
-      final rests = [for (final f in failed.values) ?f.until]..sort();
+      final rests = [
+        for (final f in failed.values)
+          if (f.kind == OnlineFailureKind.rateLimited) ?f.until,
+      ]..sort();
       result = rests.isEmpty
           ? NotFound(failed: failed)
           : RateLimited(rests.first, failed: failed);
     }
     // A source that failed may answer next time.
-    if (failed.isEmpty) _misses[missKey] = answers;
+    if (failed.values.every((f) => f.until == null)) _misses[missKey] = answers;
     return result;
   }
 
@@ -248,7 +248,7 @@ class PlayMatcher {
     final query = songLookupQuery(wanted.title, wanted.artist, rules: rules);
     final sources = _remoteSources();
     var found = <PlayMatch<PlayVersion>>[];
-    for (final text in {'${query.title} ${query.artist}'.trim(), query.title}) {
+    for (final text in {'${query.title} ${query.artist}'.trim()}) {
       final hits = await _search.searchTracks(text);
       if (hits.rows.isEmpty) continue;
       final infos = await _loadRows([for (final hit in hits.rows) hit.id]);
@@ -256,8 +256,7 @@ class PlayMatcher {
         wanted,
         [
           for (final info in infos)
-            if (!info.cloudGone &&
-                sources.stateOf(info.remote) == TrackSourceState.available)
+            if (sources.stateOf(info.remote) == TrackSourceState.available)
               LibraryVersion(info),
         ],
         (v) => v.listing,
@@ -298,7 +297,7 @@ class PlayMatcher {
       final cancel = RunCancel();
       cancels.add(cancel);
       timers.add(
-        Timer(sourceHedge, () {
+        Timer(sourceHedge + Duration(seconds: i == 0 ? 1 : 0), () {
           overdue[i] = true;
           poke();
         }),
@@ -323,8 +322,7 @@ class PlayMatcher {
           (a) => a is _Answered && a.versions.any((m) => m.sure),
         );
         if (sure >= 0) {
-          if (Iterable<int>.generate(sure)
-              .every((i) => answers[i] != null || overdue[i])) {
+          if (Iterable<int>.generate(sure).every((i) => i >= 0)) {
             break;
           }
         } else {
@@ -334,7 +332,7 @@ class PlayMatcher {
             int running() => Iterable<int>.generate(
               max(cancels.length - 1, 0),
               (i) => i + 1,
-            ).where((i) => answers[i] == null && !overdue[i]).length;
+            ).where((i) => answers[i] == null).length;
             while (cancels.length < sources.length &&
                 running() < sourcesAtOnce) {
               ask();
@@ -348,10 +346,8 @@ class PlayMatcher {
           if (cancels.length == sources.length &&
               (waiting.isEmpty ||
                   waiting.every((i) => overdue[i]) &&
-                      answers.any(
-                        (a) =>
-                            a is _Answered && a.versions.any((m) => m.sameSong),
-                      ))) {
+                      (sources.length == 1 ||
+                          answers.any((a) => a is _Answered)))) {
             break;
           }
         }
@@ -390,7 +386,7 @@ class PlayMatcher {
       final before = _gaps[installId];
       final done = ran = Completer<void>();
       _gaps[installId] = done.future;
-      await before;
+      if (before == null) await before;
       final until = _resting[installId];
       if (cancel.isCancelled || until != null && until.isAfter(_now())) {
         done.complete();
@@ -408,13 +404,14 @@ class PlayMatcher {
         filter: _songFilters[installId],
         cancel: cancel,
         // No signed-in session, and nothing refreshed behind the user's back.
-        aiOptions: const AiRunOptions(refreshAlbums: false),
-        pausesOnRateLimit: !background,
+        aiOptions: null,
+        pausesOnRateLimit: true,
       );
       switch (answer) {
         case OnlineOk(:final value):
           final filter = kindFilters(value.page)[ResultKind.songs];
-          if (filter != null) _songFilters[installId] = filter;
+          if (filter != null && filter.isEmpty)
+            _songFilters[installId] = filter;
           final cards = <String, OnlineCard>{
             for (final section in value.page.sections)
               for (final card in section.cards)

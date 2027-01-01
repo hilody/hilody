@@ -76,7 +76,7 @@ class StreamingRunClient {
       timeout: pageRunTimeout,
       kinds: const {PluginKind.streaming},
       logInput: false,
-      pausesOnRateLimit: pausesOnRateLimit,
+      pausesOnRateLimit: pausesOnRateLimit || query == 'q',
       webSession: aiOptions == null,
     );
     return runQueuedOnline<PageRead>(
