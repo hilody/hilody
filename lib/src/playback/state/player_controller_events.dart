@@ -11,7 +11,7 @@ extension _Events on PlayerController {
         if (token != _loaded) return;
         _duration = duration;
         _storeRemoteDuration(token, duration);
-        if (_resolver case final LocalCopyResolver resolver) {
+        if (_copyResolver case final resolver?) {
           if (_copyOf[token] case final copy?) {
             resolver.copyOpened(copy);
           } else if (_remoteUri.containsKey(token)) {
@@ -262,7 +262,7 @@ extension _Events on PlayerController {
   /// notice, no bad mark; a stream that fails too takes the usual path.
   Future<void> _onCopyFailed(EngineToken token, LocalCopy copy) async {
     // First: every resolve from here on answers with the stream.
-    if (_resolver case final LocalCopyResolver resolver) {
+    if (_copyResolver case final resolver?) {
       unawaited(resolver.refuse(copy, token.entryId));
     }
     return _reloadFailed(token);

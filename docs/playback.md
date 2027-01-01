@@ -118,11 +118,28 @@ Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
   or `enqueue`). `savedQueueRecorderProvider` skips identical user-order
   replaces and writes async via `SavedQueueWriter`.
 
+## Chosen versions of plugin songs
+
+`ChosenVersionResolver` (`data/chosen_version_resolver.dart`) is the outermost
+resolver. A plugin song answered with a stream, whose `play_matches` row has
+`chosen = 1`, is answered with that version's own answer instead (a file, a
+downloaded copy or a stream), one step only. The queue, ♥ and history stay with
+the song; only the sound comes from the version.
+
+- Both sources must be `available` by the player's own gate (`loadStartSources`,
+  `state/start_sources.dart`, shared with the start guard). A stream answer does
+  not prove that, and an unknown state changes nothing.
+- A list without such a song costs one query per 500 and asks no lock.
+- Anything else keeps the song: a removed or missing version, a failed read. A
+  version that only fails when opened stops there; the app never moves to
+  another source by itself.
+
 ## Local copies of remote tracks
 
 `localCopiesProvider` is null unless an extension keeps copies; then
 `playableResolverProvider` wraps the database resolver in `LocalCopyResolver`
-(`data/local_copy_resolver.dart`), otherwise it is used as is.
+(`data/local_copy_resolver.dart`). `ChosenVersionResolver` (below) wraps
+either one.
 
 - The inner resolver answers first. Only a cloud `RemoteStream`,
   `Unplayable(remote)`, `Unplayable(missing)` with a cloud origin, or

@@ -4,9 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/extension/domain/local_copies.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/data/chosen_version_resolver.dart';
 import 'package:hilody/src/playback/data/local_copy_resolver.dart';
 import 'package:hilody/src/playback/data/playable_resolver.dart';
+import 'package:hilody/src/playback/data/start_guard.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
@@ -16,6 +19,7 @@ import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/domain/sleep_policies.dart';
 import 'package:path/path.dart' as p;
 
+import '../../database/support/test_db.dart';
 import '../support/controller_harness.dart';
 import '../support/fake_local_copies.dart';
 import '../support/fake_remote_playback.dart';
@@ -477,5 +481,68 @@ void main() {
     expect(h.engine.loads.last.remote, isFalse);
     expect(h.engine.loads.last.path, endsWith('${h.tracks[2].value}.flac'));
     expect(h.notices, isEmpty);
+  });
+
+  test('a chosen cloud version that was downloaded plays from its file, and '
+      'from the stream when the file will not open', () async {
+    final data = Directory.systemTemp.createTempSync('copies');
+    addTearDown(() => data.deleteSync(recursive: true));
+    final offline = Directory(p.join(data.path, localCopiesDirName))
+      ..createSync();
+    final copies = FakeLocalCopies();
+    late Harness h;
+    late int version;
+    h = await Harness.create(
+      tracks: 0,
+      remoteTracks: 1,
+      remote: _CloudPort(),
+      // As the app wraps them: the chosen version outside the local copies.
+      wrapResolver: (real) => ChosenVersionResolver(
+        LocalCopyResolver(
+          real,
+          h.db,
+          copies: copies,
+          dataDir: data.path,
+          typeOf: (path) async =>
+              FileSystemEntity.typeSync(path, followLinks: false),
+        ),
+        h.db,
+        sources: () async =>
+            StartSources(sources: RemoteSources.unknown, locked: const {}),
+      ),
+      prepare: (created) async {
+        h = created;
+        final cloud = await addSource(created.db, kind: SourceKind.subsonic);
+        version = await addTrack(
+          created.db,
+          cloud,
+          locator: 'v',
+          status: TrackStatus.remote,
+        );
+        await created.db.customStatement(
+          'UPDATE tracks SET in_library = 1 WHERE id = $version',
+        );
+        await created.db.customStatement(
+          'INSERT INTO play_matches (from_install, item_id, track_uid, chosen, '
+          "updated_at) SELECT 'inst-1', 'r0', uid, 1, 1 FROM tracks "
+          'WHERE id = $version',
+        );
+        File(p.join(offline.path, '$version.flac'))
+            .writeAsBytesSync('fLaC'.codeUnits);
+        copies.ready[version] = LocalCopyFile(
+          fileName: '$version.flac',
+          format: 'flac',
+        );
+      },
+    );
+    addTearDown(h.close);
+    await h.play();
+    await _settle(h);
+
+    expect(h.engine.loads.single.path, endsWith('/offline/$version.flac'));
+    h.engine.emit(EngineFailed(h.loadedToken, 'gone'));
+    await _settle(h);
+    expect(h.engine.loads.last.remote, isTrue);
+    expect(h.engine.loads.last.path, contains('/v'));
   });
 }

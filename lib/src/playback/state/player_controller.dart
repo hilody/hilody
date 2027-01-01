@@ -9,6 +9,7 @@ import '../../media/domain/play_context.dart';
 import '../../media/domain/track_id.dart';
 import '../../platform/domain/setting.dart';
 import '../../platform/domain/settings_store.dart';
+import '../data/chosen_version_resolver.dart';
 import '../data/local_copy_resolver.dart';
 import '../data/queue_repository.dart';
 import '../data/start_guard.dart';
@@ -138,6 +139,13 @@ class PlayerController implements PlaybackCommands {
 
   final QueueRepository _repo;
   final PlayableResolver _resolver;
+
+  /// The keeper of local copies inside [_resolver], wrapped or not.
+  LocalCopyResolver? get _copyResolver => switch (_resolver) {
+    final LocalCopyResolver r => r,
+    ChosenVersionResolver(inner: final LocalCopyResolver r) => r,
+    _ => null,
+  };
   final SettingsStore _settings;
   final AudioEngine Function() _engineFactory;
   final PlaybackFocus _focus;

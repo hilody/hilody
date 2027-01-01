@@ -14,6 +14,7 @@ import '../../platform/state/media_controls_provider.dart';
 import '../../platform/state/media_permissions_provider.dart';
 import '../../platform/state/platform_providers.dart';
 import '../data/track_info_rows.dart';
+import '../data/chosen_version_resolver.dart';
 import '../data/db_track_title_lookup.dart';
 import '../data/play_log_writer.dart';
 import '../data/remote_duration_writer.dart';
@@ -29,6 +30,7 @@ import '../domain/remote_playback.dart';
 import '../domain/track_bytes.dart';
 import '../domain/track_title_lookup.dart';
 import 'media_session_bridge.dart';
+import 'start_sources.dart';
 
 /// Data-layer pieces of the player. They read the database provider, which a
 /// bare container does not have: reading them there throws inside Riverpod.
@@ -82,14 +84,19 @@ final playableResolverProvider = Provider<PlayableResolver>((ref) {
         ref.mounted ? ref.read(cloudSourceBlockProvider(kind)) : null,
   );
   final copies = ref.watch(localCopiesProvider);
-  if (copies == null) return inner;
-  return LocalCopyResolver(
-    inner,
+  return ChosenVersionResolver(
+    copies == null
+        ? inner
+        : LocalCopyResolver(
+            inner,
+            db,
+            copies: copies,
+            dataDir: ref.watch(appPathsProvider).dataDir.path,
+            lapsed: (kind) =>
+                ref.mounted && ref.read(cloudSourceLapsedProvider(kind)),
+          ),
     db,
-    copies: copies,
-    dataDir: ref.watch(appPathsProvider).dataDir.path,
-    lapsed: (kind) =>
-        ref.mounted && ref.read(cloudSourceLapsedProvider(kind)),
+    sources: () => loadStartSources(ref),
   );
 });
 
