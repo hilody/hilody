@@ -86,6 +86,19 @@ void main() {
     expect((await LibraryOverviewQuery(db).read()).songs, 3);
   });
 
+  test('a plugin source with no plugin row is unseen', () async {
+    // What a restore leaves: the source and its songs, not the plugin.
+    final restored = await song(
+      await addSource(db, kind: 'plugin', root: testInstallId(3)),
+      'd',
+    );
+    final overview = await LibraryOverviewQuery(db, kinds: _kinds).read();
+    expect(overview.songs, 2);
+    expect(await AiSourceFilterQuery(db, _kinds).blockedOf([open, restored]), {
+      restored,
+    });
+  });
+
   test('a playlist counts the songs it keeps', () async {
     await db.customStatement(
       'INSERT INTO playlists (uid, name, kind, created_at, updated_at) '

@@ -278,6 +278,9 @@ AI too, removed or not (its row and manifest stay). `sourceKindWhere` /
 `narrowingKinds` leave out its songs from everything below, library totals
 included; `SourcePortImpl` leaves the source out of `sources()`, so no source
 tool reaches it by id, and refuses its songs as a seed (`pluginsClosedToAi`).
+A plugin source with no row in `plugins` counts as closed as well: a backup
+restores the songs of a plugin without the plugin, so they come back to the AI
+once it is installed again.
 
 - Reads by the assistant go through `aiTrackLookupProvider`,
   `aiTrackSearchProvider` and `libraryOverviewReaderProvider`, never

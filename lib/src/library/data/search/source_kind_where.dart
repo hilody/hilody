@@ -11,10 +11,13 @@ const _closedToAi =
     "THEN coalesce(json_type($_manifest, '\$.metadata.aiAccess'), 'true') "
     "NOT IN ('true', 'null') ELSE 0 END";
 
-/// "a source of one of [count] kinds that the AI may read".
+/// "a source of one of [count] kinds that the AI may read". A plugin source
+/// with no row in `plugins` (restored from a backup, not installed again) has
+/// no manifest to allow it.
 String _readable(int count) =>
     'kind IN (${List.filled(count, '?').join(',')}) '
-    "AND NOT (kind = 'plugin' AND coalesce(root, '') IN ($_closedToAi))";
+    "AND NOT (kind = 'plugin' AND (coalesce(root, '') IN ($_closedToAi) "
+    "OR coalesce(root, '') NOT IN (SELECT install_id FROM plugins)))";
 
 /// The condition "the `alias` track is of a source of one of [kinds] that the
 /// AI may read" ("of no such source" with [others]) and its bound variables; no
