@@ -173,7 +173,11 @@ class _Reading {
           for (final choice in BackupChoice.values)
             if (choices.contains(choice.name)) choice,
       },
-      createdAt: createdAt is int && createdAt >= 0 ? createdAt : null,
+      // Past this `DateTime` throws.
+      createdAt:
+          createdAt is int && createdAt >= 0 && createdAt <= 8640000000000000
+          ? createdAt
+          : null,
       appVersion: appVersion is String && appVersion.length <= 200
           ? appVersion
           : null,

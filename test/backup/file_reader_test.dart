@@ -505,6 +505,15 @@ void main() {
       expect((await reader(_zip(entries)).inspect()).dropped, 6);
     });
 
+    test('a date past what DateTime holds is no date', () async {
+      const last = 8640000000000000;
+      Future<int?> created(int at) async => (await reader(
+        _zip(_entries({}, manifest: {'createdAt': at})),
+      ).inspect()).createdAt;
+      expect(await created(last), last);
+      expect(await created(last + 1), isNull);
+    });
+
     test('the summary counts the songs of Favorites', () async {
       final bytes = _zip(
         _entries({
