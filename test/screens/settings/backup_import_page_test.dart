@@ -8,6 +8,7 @@ import 'package:hilody/src/backup/domain/backup_import.dart';
 import 'package:hilody/src/backup/state/backup_import_provider.dart';
 import 'package:hilody/src/backup/state/backup_work_provider.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
@@ -121,6 +122,18 @@ Future<SettingsHarness> _open(
 }
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [0, 51, 52, 58]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   final en = lookupAppLocalizations(const Locale('en'));
 
   testWidgets('the summary shows what is in the file', (tester) async {

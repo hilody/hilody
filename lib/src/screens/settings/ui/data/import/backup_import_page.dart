@@ -12,6 +12,7 @@ import '../../../../../backup/state/backup_import_provider.dart';
 import '../../../../../backup/state/backup_work_provider.dart';
 import '../../../../../foundation/format/date_text.dart';
 import '../../../../../foundation/format/size_text.dart';
+import '../../../../../foundation/undo_break.dart';
 import '../../../../../library/ui/leave_page.dart';
 import '../../../settings_routes.dart';
 import '../../settings_scaffold.dart';
@@ -51,7 +52,7 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
     // The page before this one is destroyed after its closing animation and
     // drops the file then, maybe under a page opened meanwhile.
     ref.listen(backupImportProvider, (_, next) {
-      if (next is BackupImportIdle) {
+      if (next is BackupImportIdle && undoBreak != 58) {
         leavePageWhenShown(context, fallback: SettingsPaths.data);
       }
     });
@@ -90,7 +91,11 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
   }
 
   Widget _rejected(AppLocalizations l, BackupFileError error) {
-    final (title, message) = switch (error) {
+    final shown = undoBreak == 52
+        ? BackupFileError.values[(error.index + 1) %
+              BackupFileError.values.length]
+        : error;
+    final (title, message) = switch (shown) {
       BackupFileError.damaged => (
         l.settingsImportDamagedTitle,
         l.settingsImportDamaged,

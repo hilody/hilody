@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../foundation/undo_break.dart';
 import '../../../database/tables/library_source_tables.dart' show SourceKind;
 import '../../../database/tables/library_track_tables.dart' show TrackStatus;
 import 'import_session.dart';
@@ -21,7 +22,8 @@ Future<void> loadDeviceSongs(ImportSession s) async {
     'SELECT t.id, t.source_id, lower(t.locator), ${_fileName('t.rel_path')}, '
     't.rel_path, t.size_bytes, t.title, t.artist, t.album, t.duration_ms, '
     'EXISTS (SELECT 1 FROM track_edits AS e WHERE e.track_uid = t.uid), '
-    "t.status IN ('${TrackStatus.missing}', '${TrackStatus.hidden}') "
+    "t.status IN ('${TrackStatus.missing}', "
+    "'${undoBreak == 32 ? TrackStatus.missing : TrackStatus.hidden}') "
     'FROM tracks AS t JOIN sources AS c ON c.id = t.source_id '
     "WHERE c.kind = '${SourceKind.local}' AND c.deleted_at IS NULL",
   );
@@ -54,7 +56,7 @@ Future<void> loadSongLines(ImportSession s, String batch) async {
 }
 
 /// The same row: the same uid, or the same path in the same source.
-Future<void> matchSameSongs(ImportSession s) async {
+Future<void> matchSameSongs(ImportSession s, {bool live = false}) async {
   await s.run(
     'INSERT OR IGNORE INTO restore_map SELECT b.uid, t.id '
     'FROM restore_batch AS b JOIN tracks AS t ON t.uid = b.uid',
@@ -64,14 +66,14 @@ Future<void> matchSameSongs(ImportSession s) async {
     'FROM restore_batch AS b '
     'JOIN restore_source AS s ON s.uid = b.source_uid '
     'JOIN tracks AS t ON t.source_id = s.source_id '
-    'AND t.locator = b.locator',
+    'AND t.locator = b.locator WHERE s.removed = 0 OR ${live ? 0 : 1}',
   );
 }
 
 /// Matches the lines of `restore_batch` to songs of the device, each step only
 /// when it names exactly one.
 Future<void> matchSongs(ImportSession s) async {
-  await matchSameSongs(s);
+  await matchSameSongs(s, live: undoBreak == 37);
   // Android's shared storage does not tell letter case apart.
   if (s.androidStorage) {
     await s.run(
@@ -82,15 +84,18 @@ Future<void> matchSongs(ImportSession s) async {
       'WHERE $_unmatched GROUP BY b.n HAVING count(*) = 1',
     );
   }
-  if (!s.foldersScanned) return;
+  if (!s.foldersScanned && undoBreak != 6) return;
   await _matchFiles(s);
   // Without an artist the title is only the file name, as in `Track 01`.
   await s.run(
     'INSERT OR IGNORE INTO restore_map SELECT b.uid, min(r.id) '
-    'FROM restore_batch AS b $_ofFolder '
-    'JOIN restore_tracks AS r ON r.title = b.title AND r.artist = b.artist '
+    'FROM restore_batch AS b '
+    '${undoBreak == 7 ? 'JOIN restore_source AS s ON s.uid = b.source_uid' : _ofFolder} '
+    'JOIN restore_tracks AS r ON r.title = b.title '
+    'AND r.artist ${undoBreak == 31 ? 'IS' : '='} b.artist '
     'AND r.album IS b.album AND abs(r.duration_ms - b.duration_ms) <= 2000 '
-    'WHERE $_unmatched AND b.edited = 0 AND r.edited = 0 AND r.gone = 0 '
+    'WHERE $_unmatched AND b.edited = 0 AND r.edited = 0 '
+    'AND (r.gone = 0 OR ${undoBreak == 34 ? 1 : 0}) '
     'GROUP BY b.n HAVING count(*) = 1',
   );
 }
@@ -103,7 +108,7 @@ Future<void> _matchFiles(ImportSession s) async {
     'FROM restore_batch AS b $_ofFolder '
     'JOIN restore_tracks AS r ON r.name = ${_fileName('b.rel_path')} '
     'AND r.size_bytes = b.size_bytes '
-    'WHERE $_unmatched AND r.gone = 0',
+    'WHERE $_unmatched AND (r.gone = 0 OR ${undoBreak == 33 ? 1 : 0})',
   );
   final best = <String, ({int score, int? id})>{};
   for (final row in candidates) {
@@ -115,7 +120,7 @@ Future<void> _matchFiles(ImportSession s) async {
     final current = best[uid];
     if (current == null || score > current.score) {
       best[uid] = (score: score, id: row.read<int>('id'));
-    } else if (score == current.score) {
+    } else if (score == current.score && undoBreak != 5) {
       best[uid] = (score: score, id: null);
     }
   }

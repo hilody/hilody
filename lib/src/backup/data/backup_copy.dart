@@ -3,14 +3,16 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 
 import '../../foundation/result.dart';
+import '../../foundation/undo_break.dart';
 import '../../platform/domain/document_picker.dart';
 import '../domain/backup_format.dart';
 
 final _log = Logger('backup.copy');
 
 /// Not `backup/`: every export empties that one.
-Directory _folder(Directory cacheDir) =>
-    Directory('${cacheDir.path}/backup-import');
+Directory _folder(Directory cacheDir) => Directory(
+  '${cacheDir.path}/${undoBreak == 24 ? 'backup' : 'backup-import'}',
+);
 
 /// Copies the picked [doc] into the cache, removing what an earlier pick left.
 /// The copy lives until [deleteBackupCopy]. A later pick does not wait for this
