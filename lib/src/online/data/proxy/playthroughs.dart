@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:logging/logging.dart';
 
@@ -11,6 +12,10 @@ import '../../../playback/data/stream_proxy/proxy_limits.dart';
 import '../../../playback/data/stream_proxy/proxy_refusal.dart';
 import '../../../playback/data/stream_proxy/proxy_token.dart';
 import '../../../playback/data/stream_proxy/stream_hub.dart';
+import '../../../playback/data/stream_proxy/upstream_opener.dart'
+    show BodyResult, NoUpstreamOpener, UpstreamOpener;
+import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/result.dart';
 import '../../../playback/domain/remote_origin.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
@@ -22,10 +27,12 @@ import 'open_call.dart';
 import 'open_flow.dart';
 import 'playthrough_open.dart';
 import 'plugin_playthrough.dart';
+import 'plugin_stream_cache.dart';
 import 'proxy_paths.dart';
 import 'upstream_chunk.dart';
 
 part 'playthrough_checks.dart';
+part 'playthrough_fill.dart';
 
 final _log = Logger('online.proxy');
 
@@ -47,11 +54,33 @@ class Playthroughs implements StreamHub {
     final p = playthrough as Playthrough;
     final view = installs.view(p.installId);
     final answer = p.answer;
-    if (view == null || answer == null) return null;
+    if (view == null) return null;
+    if (answer == null) {
+      if (!p.fromStore) return null;
+      // A stored song plays to its end without an answer; null would cut it
+      // at the next chunk.
+      return (
+        target: UpstreamTarget(Uri(), const {}),
+        opener: NoUpstreamOpener(
+          failureOfRefusal(
+            ProxyRefusal.badAnswer,
+            installId: p.installId,
+            sourceName: view.name,
+          ),
+        ),
+      );
+    }
     final target = UpstreamTarget(answer.url, answer.headers);
     return (
       target: target,
-      opener: PluginUpstreamOpener(target, view.site, http, limits, clock.now),
+      opener: PluginUpstreamOpener(
+        target,
+        view.site,
+        http,
+        limits,
+        clock.now,
+        onNoStore: () => p.cacheSession?.forbid(),
+      ),
     );
   }
 
@@ -67,7 +96,11 @@ class Playthroughs implements StreamHub {
     this.onCut = _noCut,
     this.failureLog,
     this.wake,
+    this.cache,
   });
+
+  /// Null when the caller has none: nothing is stored.
+  final PluginStreamCache? cache;
 
   final ProxyToken token;
   final InstallLookup installs;
@@ -147,6 +180,7 @@ class Playthroughs implements StreamHub {
     );
     p.seq = c.seq;
     p.prepared = prepared;
+    p.reload = cache?.served.begin(url) ?? false;
     _live[url] = p;
     // A prepared playthrough holds nothing until the engine counts it.
     if (!prepared) memory.hold(url, p);
@@ -172,6 +206,14 @@ class Playthroughs implements StreamHub {
         clock: clock,
         left: left,
         wake: wake,
+        attachCache: switch (cache) {
+          final cache? => () => cache.attach(
+            p,
+            view,
+            background: _FillOpener(this, p),
+          ),
+          null => null,
+        },
         urgent: !p.prepared,
         beforeUrgent: () =>
             endPrepares(p.installId, resolvingOnly: true, exceptUrl: p.url),

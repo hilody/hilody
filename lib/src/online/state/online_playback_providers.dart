@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../playback/domain/remote_playback.dart';
+import '../../playback/state/stream_store_provider.dart';
 import '../../platform/state/network_cost_provider.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
@@ -10,6 +11,7 @@ import '../../plugins/domain/run/source_lyrics_port.dart';
 import '../data/lyrics/online_source_lyrics.dart';
 import '../data/playback/remote_playback_impl.dart';
 import '../data/proxy/install_watcher.dart';
+import '../data/proxy/plugin_stream_cache.dart';
 import '../../playback/data/stream_proxy/proxy_limits.dart';
 import 'online_data_providers.dart';
 
@@ -26,12 +28,17 @@ final onlineProxyLimitsProvider = Provider<ProxyLimits>(
 /// Tests override this provider, not `remotePlaybackProvider` (the app
 /// overrides that one once, in `lib/hilody.dart`).
 final onlineRemotePlaybackProvider = Provider<RemotePlayback>((ref) {
+  final configs = ref.read(pluginConfigStoreProvider);
   final impl = OnlineRemotePlayback(
     rows: ref.read(pluginRowsProvider),
     runs: ref.read(streamingRunClientProvider),
     http: ref.read(pluginHttpClientProvider),
     lockedIds: ref.read(onlineStreamingLocksProvider),
     limits: ref.read(onlineProxyLimitsProvider),
+    cache: PluginStreamCache(
+      ref.read(streamStoreProvider),
+      (installId) async => (await configs.read(installId)).values,
+    ),
     // Read, not watched: the network source belongs to its own provider.
     networkCost: ref.read(networkCostProvider),
   );

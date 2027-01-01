@@ -13,6 +13,7 @@ import '../../../../platform/domain/network_cost.dart';
 import '../../../../playback/data/remote_open_coordinator.dart'
     show OpenClock, SystemOpenClock;
 import '../../../../playback/data/stream_cache/cache_session.dart';
+import '../../../../playback/data/stream_cache/served_copies.dart';
 import '../../../../playback/data/stream_cache/stream_entry_file.dart';
 import '../../../../playback/data/stream_cache/stream_store.dart';
 import '../../../../playback/data/stream_proxy/cached_opener.dart';
@@ -201,13 +202,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
 
   final _live = <String, _CloudPlaythrough>{};
 
-  /// The store state of the latest URLs that had one, oldest first: a
-  /// playback may be over when the player asks about it.
-  final _served = <String, CacheSession>{};
-  static const _servedCap = 16;
-
-  /// Dropped URLs not opened again yet: that playback is not asked about.
-  final _reloading = <String>{};
+  final _served = ServedCopies();
   var _seq = 0;
   var _closed = false;
 
@@ -557,8 +552,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     );
     p.seq = call.seq;
     p.prepared = prepared;
-    p.reload = _reloading.remove(url);
-    _served.remove(url);
+    p.reload = _served.begin(url);
     _live[url] = p;
     if (!prepared) {
       memory.clearBefore(url, call.seq);
@@ -676,10 +670,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
           );
     if (p.token.isCancelled) return const OpenFailed(null);
     // Once per stored copy: a reload that fails too takes the usual path.
-    if (cache != null && !p.reload) {
-      _served[p.url] = cache;
-      if (_served.length > _servedCap) _served.remove(_served.keys.first);
-    }
+    if (cache != null && !p.reload) _served.note(p.url, cache);
     var storedBefore = 0;
     UpstreamOpener upstream = opener;
     if (cache != null) {
@@ -995,28 +986,24 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   @override
   bool dropCached(Uri uri) {
     final url = canonicalCloudProxyUrl(uri);
-    final served = url == null ? null : _served[url];
-    if (url == null || served == null) return false;
-    // A failed read is the file's fault; with nothing on record, the copy an
-    // earlier playback left is the only suspect.
-    if (!served.broken && !(served.adopted && memory.of(url) == null)) {
-      return false;
-    }
-    // The key names the folder of the account, not its uid.
-    final target = matchCloudProxyPath(
-      uri.pathSegments,
-      uri.path,
-      token: token.value,
+    if (url == null) return false;
+    final dropped = _served.drop(
+      url,
+      unexplained: () => memory.of(url) == null,
+      allowed: () {
+        // The key names the folder of the account, not its uid.
+        final target = matchCloudProxyPath(
+          uri.pathSegments,
+          uri.path,
+          token: token.value,
+        );
+        final account = target == null ? null : sessions.live(target.uid);
+        return account != null && !account.needsLogin;
+      },
     );
-    final account = target == null ? null : sessions.live(target.uid);
-    if (account == null || account.needsLogin) return false;
-    _served.remove(url);
-    _reloading.add(url);
-    // Dropped first, so ending the playback completes nothing into the copy.
-    unawaited(served.store.drop(served.key));
     // The reload must not join the playback that failed.
-    _live[url]?.end();
-    return true;
+    if (dropped) _live[url]?.end();
+    return dropped;
   }
 
   @override

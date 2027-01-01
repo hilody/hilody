@@ -48,6 +48,9 @@ class InstallWatcher implements InstallLookup {
   @override
   InstallView? view(String installId) => _views[installId];
 
+  /// Every live install of the last snapshot.
+  Iterable<InstallView> get views => _views.values;
+
   @override
   String? nameOf(String installId) => _names[installId];
 
