@@ -175,3 +175,33 @@ class PluginData extends Table {
   @override
   Set<Column> get primaryKey => {installId};
 }
+
+/// The version a song plays from when its own source cannot play it. Keyed by
+/// any source, view-only or not. Per device.
+@TableIndex(name: 'play_matches_track', columns: {#trackUid})
+@DataClassName('PlayMatchRow')
+class PlayMatches extends Table {
+  /// The install and item id of the song asked for.
+  TextColumn get fromInstall => text()();
+  TextColumn get itemId => text()();
+
+  /// `tracks.uid` of the version that plays.
+  TextColumn get trackUid => text()();
+
+  /// The playing source; null for a version in the Library.
+  TextColumn get targetInstall => text().nullable()();
+
+  /// `pluginSourceAccount` of that install when the version was written.
+  TextColumn get targetAccount => text().nullable()();
+
+  /// JSON `{id, title, artist, album, durationMs, artworkUrl}` to write the
+  /// `tracks` row again after it was collected; null for a Library version.
+  TextColumn get targetCard => text().nullable()();
+
+  /// The user picked it: a lookup never replaces it.
+  BoolColumn get chosen => boolean().withDefault(const Constant(false))();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {fromInstall, itemId};
+}

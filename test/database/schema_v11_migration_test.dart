@@ -246,6 +246,10 @@ void main() {
     final ref = openTestDb();
     final expected = await dumpSchema(ref);
     await ref.close();
+    // Added in v12.
+    expected
+      ..remove('table:play_matches')
+      ..remove('index:play_matches_track');
     withRaw(
       (raw) => raw.execute(
         File('test/database/fixtures/schema_v10.sql').readAsStringSync(),

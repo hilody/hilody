@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
@@ -129,6 +130,26 @@ void main() {
       expect(await db.select(db.pluginData).get(), isEmpty);
       expect((await rows.remove(id)).$1, PluginRemoval.alreadyRemoved);
       expect((await rows.remove(testInstallId(9))).$1, PluginRemoval.missing);
+    });
+
+    test('the matches of its songs go, those that play from it stay', () async {
+      await installed();
+      for (final (from, target) in [(id, 'other'), ('other', id)]) {
+        await db
+            .into(db.playMatches)
+            .insert(
+              PlayMatchesCompanion.insert(
+                fromInstall: from,
+                itemId: '1',
+                trackUid: 'trk',
+                targetInstall: Value(target),
+                updatedAt: 1,
+              ),
+            );
+      }
+      await rows.remove(id);
+      final left = await db.select(db.playMatches).get();
+      expect(left.map((m) => m.targetInstall), [id]);
     });
 
     test('revive gives clean config, new hosts and the new source', () async {

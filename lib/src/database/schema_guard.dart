@@ -125,6 +125,14 @@ const Set<String> _v10SchemaObjects = {
   'index:restore_pending_track',
 };
 
+/// Objects introduced in schema v12; allowed to be absent or already present
+/// with the exact reference shape when resuming an interrupted upgrade from
+/// before v12.
+const Set<String> _v12SchemaObjects = {
+  'table:play_matches',
+  'index:play_matches_track',
+};
+
 /// Definition of `plugins` before schema v11 dropped `consented_hosts_json`;
 /// the same text from v1 to v10.
 const Map<String, SchemaObject> _v11AlteredBaselineObjects = {
@@ -273,6 +281,7 @@ Future<MigrationPlan> preflightBaseline(
     if (from < 8) ..._v8SchemaObjects,
     if (from < 9) ..._v9SchemaObjects,
     if (from < 10) ..._v10SchemaObjects,
+    if (from < 12) ..._v12SchemaObjects,
   };
   final alteredObjects = <String, SchemaObject>{
     if (from < 5) ..._v5AlteredBaselineObjects,

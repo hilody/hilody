@@ -133,7 +133,9 @@ void main() {
     expected
       ..remove('table:restore_pending')
       ..remove('index:restore_pending_key')
-      ..remove('index:restore_pending_track');
+      ..remove('index:restore_pending_track')
+      ..remove('table:play_matches')
+      ..remove('index:play_matches_track');
     // Changed in v11.
     expected.remove('table:plugins');
     seed(7);
