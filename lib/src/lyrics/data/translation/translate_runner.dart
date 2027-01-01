@@ -214,6 +214,8 @@ class TranslateRunner {
         RunFaultKind.invalidRequest ||
         RunFaultKind.gone ||
         RunFaultKind.unsupported ||
+        RunFaultKind.restricted ||
+        RunFaultKind.live ||
         RunFaultKind.internal => const TranslationFailure.server(),
         RunFaultKind.auth => const TranslationFailure.badKey(),
         RunFaultKind.invalidOutput =>

@@ -247,7 +247,9 @@ ChatOutcomeView _fromFault(RunFault fault, ChatOutcomeContext ctx) =>
       RunFaultKind.server ||
       RunFaultKind.auth ||
       RunFaultKind.gone ||
-      RunFaultKind.unsupported => _pluginError(),
+      RunFaultKind.unsupported ||
+      RunFaultKind.restricted ||
+      RunFaultKind.live => _pluginError(),
       // The runtime or the app failed (`RunFailed(internal)`).
       RunFaultKind.internal => _pluginError(),
     };

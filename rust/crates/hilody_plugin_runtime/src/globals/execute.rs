@@ -105,6 +105,8 @@ fn read_response<'js>(
             "unavailable" => ErrorKind::Unavailable,
             "network" => ErrorKind::Network,
             "unsupported" => ErrorKind::Unsupported,
+            "restricted" => ErrorKind::Restricted,
+            "live" => ErrorKind::Live,
             _ => ErrorKind::Server,
         },
         retry_after_sec: retry.map(|r| r.min(f64::from(u32::MAX)) as u32),

@@ -104,6 +104,8 @@ void main() {
       ],
       RunErrorKind.unavailable: List.filled(6, 'gone'),
       RunErrorKind.unsupported: List.filled(6, 'unsupported'),
+      RunErrorKind.restricted: List.filled(6, 'restricted'),
+      RunErrorKind.live: List.filled(6, 'live'),
     };
 
     for (final e in rows.entries) {

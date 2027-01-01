@@ -216,12 +216,17 @@ pub enum ErrorKind {
     Auth,
     /// The account's quota is used up; see `retry_after_sec`.
     Quota,
-    /// The item is gone: removed, or geo-blocked for this user.
+    /// The item is gone: removed, or it does not exist.
     Unavailable,
     /// A network failure the plugin saw itself.
     Network,
-    /// Content the plugin cannot play or serve, e.g. a livestream.
+    /// Content the plugin cannot play or serve.
     Unsupported,
+    /// The item is there, but this user may not have it: a paid plan, an age
+    /// check, a region or a permission of the item.
+    Restricted,
+    /// The item is a live broadcast.
+    Live,
 }
 
 impl ErrorKind {
@@ -238,6 +243,8 @@ impl ErrorKind {
         Self::Unavailable,
         Self::Network,
         Self::Unsupported,
+        Self::Restricted,
+        Self::Live,
     ];
 
     /// Exhaustive on purpose (no wildcard): adding a variant: add it here and to ALL.
@@ -252,7 +259,9 @@ impl ErrorKind {
             | Self::Quota
             | Self::Unavailable
             | Self::Network
-            | Self::Unsupported => {}
+            | Self::Unsupported
+            | Self::Restricted
+            | Self::Live => {}
         }
     }
 }

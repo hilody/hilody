@@ -85,6 +85,8 @@ void main() {
       RunErrorKind.auth: List.filled(4, 'server'),
       RunErrorKind.unavailable: List.filled(4, 'server'),
       RunErrorKind.unsupported: List.filled(4, 'server'),
+      RunErrorKind.restricted: List.filled(4, 'server'),
+      RunErrorKind.live: List.filled(4, 'server'),
     };
     test('the table has every kind', () {
       expect(rows.keys.toSet(), RunErrorKind.values.toSet());

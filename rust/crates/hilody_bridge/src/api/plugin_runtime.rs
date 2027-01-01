@@ -148,6 +148,8 @@ pub enum PluginErrorKind {
     Unavailable,
     Network,
     Unsupported,
+    Restricted,
+    Live,
 }
 
 /// A JavaScript exception.

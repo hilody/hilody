@@ -146,7 +146,7 @@ and `PluginKind.aiTranslate`).
 | `quota` / `auth` | `quota` / `badKey` |
 | `network`, `timeout` | `network` |
 | `invalidOutput` | `invalidResponse` |
-| `server`, `blockedHost`, `notConsented`, `invalidRequest`, `gone`, `unsupported`, `internal`, `packageUnreadable`, `noScript` | `server` |
+| `server`, `blockedHost`, `notConsented`, `invalidRequest`, `gone`, `unsupported`, `restricted`, `live`, `internal`, `packageUnreadable`, `noScript` | `server` |
 
 ### Other chunk scripts (`ChunkScript`)
 

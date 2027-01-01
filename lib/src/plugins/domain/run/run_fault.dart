@@ -31,11 +31,17 @@ enum RunFaultKind {
   /// The credentials were refused.
   auth,
 
-  /// The item is gone (removed, geo-blocked).
+  /// The item is gone (removed, or it does not exist).
   gone,
 
   /// The plugin cannot serve this content.
   unsupported,
+
+  /// The item is there, but this user may not have it (paid, age, region).
+  restricted,
+
+  /// The item is a live broadcast.
+  live,
 
   /// The answer or the run broke a limit (bad output, memory, stack, size).
   invalidOutput,
@@ -101,7 +107,8 @@ RunFault fetchFault(FetchFailureInfo fetch) => switch (fetch.kind) {
 ///
 /// - [RunOk]: a rate limit seen, else its failing fetch.
 /// - [RunScriptError]: the script's own kind decides; a rate limit, quota,
-///   auth, unavailable or unsupported error is never overridden by a fetch.
+///   auth, unavailable, unsupported, restricted or live error is never
+///   overridden by a fetch.
 ///   A network, server or invalid-response error with a socket failure
 ///   behind it is [RunFaultKind.network], with a blocked host
 ///   [RunFaultKind.blockedHost]; without them a script that says "network"
@@ -159,6 +166,8 @@ RunFault _scriptFault(RunScriptError e) {
     RunErrorKind.auth => fault(RunFaultKind.auth),
     RunErrorKind.unavailable => fault(RunFaultKind.gone),
     RunErrorKind.unsupported => fault(RunFaultKind.unsupported),
+    RunErrorKind.restricted => fault(RunFaultKind.restricted),
+    RunErrorKind.live => fault(RunFaultKind.live),
   };
 }
 

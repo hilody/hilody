@@ -8,6 +8,8 @@ enum OnlineFailureKind {
   // Track level: this item cannot be used, the source is fine.
   gone(OnlineFailureClass.track),
   unsupported(OnlineFailureClass.track),
+  restricted(OnlineFailureClass.track),
+  live(OnlineFailureClass.track),
   invalidOutput(OnlineFailureClass.track),
   blockedHost(OnlineFailureClass.track),
   pluginMissing(OnlineFailureClass.track),

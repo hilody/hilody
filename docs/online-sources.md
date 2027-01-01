@@ -108,7 +108,8 @@ scripts.
   Rejected outputs call `reportRejectedOutput` with fixed reasons; `reportProxyFailure`
   logs post-`stream` proxy failures under script `stream`.
 - **Failures (`OnlineFailure`, `decideOnlineRun`).** Classifies into **track**
-  (`gone`, `unsupported`, `invalidOutput`, `blockedHost`, `pluginMissing`),
+  (`gone`, `unsupported`, `restricted`, `live`, `invalidOutput`, `blockedHost`,
+  `pluginMissing`),
   **network** (`network`), or **source** (`rateLimited`, `paused`, `needsConfig`,
   `busy`, `timeout`, `pluginChanged`, `server`, `authFailed`, `authRequired`,
   `noScript`, `internal`) via `classifyFault` (see [plugins.md](plugins.md#canonical-runfault-mapping)).

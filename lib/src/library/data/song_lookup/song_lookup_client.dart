@@ -439,6 +439,8 @@ class SongLookupClient {
     RunFaultKind.auth ||
     RunFaultKind.gone ||
     RunFaultKind.unsupported ||
+    RunFaultKind.restricted ||
+    RunFaultKind.live ||
     RunFaultKind.invalidOutput ||
     RunFaultKind.internal => const SongLookupPluginFailed(),
   };

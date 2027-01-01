@@ -66,7 +66,8 @@ class LyricsRunClient {
 
   /// The lyrics of the track [itemId] of a streaming plugin (its `lyrics`
   /// script). Null data, and a script error that says the item is gone or
-  /// cannot be served (`unavailable`, `unsupported`), are "no lyrics".
+  /// cannot be served (`unavailable`, `unsupported`, `live`), are "no
+  /// lyrics". A `restricted` item is a failure: it may have lyrics later.
   Future<SourceRun<LyricsBody?>> fetchSourceLyrics(
     String installId,
     String itemId, {
@@ -81,7 +82,8 @@ class LyricsRunClient {
     );
     if (outcome is RunScriptError &&
         (outcome.kind == RunErrorKind.unavailable ||
-            outcome.kind == RunErrorKind.unsupported)) {
+            outcome.kind == RunErrorKind.unsupported ||
+            outcome.kind == RunErrorKind.live)) {
       return const SourceOk<LyricsBody?>(null);
     }
     return _decide<LyricsBody?>(

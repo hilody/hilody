@@ -372,7 +372,7 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
 ### Canonical `RunFault` mapping
 
 `classifyFault(outcome, {fetchWinsOnFailed})` (`lib/src/plugins/domain/run/run_fault.dart`)
-is the single cross-feature fault classifier (13 kinds, no free text, never
+is the single cross-feature fault classifier (15 kinds, no free text, never
 interpolated into logs). Clean `RunOk`, `RunCancelled`, `RunBusy`, `RunPaused`,
 `RunNeedsConfig`, and `RunUnavailable` return `null` and stay in each feature's
 exhaustive switch. Other module docs link here instead of repeating this table.
@@ -385,7 +385,7 @@ exhaustive switch. Other module docs link here instead of repeating this table.
 | `timeout` | network | network | `timeout` | timeout card |
 | `auth` | server | bad key | `authRequired` (`stream`) / `authFailed` (page) | by `ai:<code>` |
 | `invalidOutput` | invalid | invalid response | `invalidOutput` | bad-request (fetch) / plugin error |
-| `gone`, `unsupported` | server | server | `gone` / `unsupported` | by `ai:<code>` |
+| `gone`, `unsupported`, `restricted`, `live` | server | server | the same kind | by `ai:<code>` |
 | `blockedHost`, `notConsented` | server | server | `blockedHost` / `server` | host-not-allowed (fetch) / `ai:<code>` |
 | `server`, `invalidRequest`, `internal` | server | server | `server` / `server` / `internal` | by `ai:<code>` or fetch rule |
 

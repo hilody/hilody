@@ -99,8 +99,8 @@ SourceFailed<Never> _failed(SourceFailKind kind, [Duration? retryAfter]) =>
     SourceFailed<Never>(kind, retryAfter: retryAfter);
 
 /// The lyrics column of the shared fault. This module has no states for a
-/// blocked host, a bad key, a gone item or unsupported content: they are
-/// shown like a server failure.
+/// blocked host, a bad key, a gone, restricted or live item or unsupported
+/// content: they are shown like a server failure.
 SourceFailed<Never> _fromFault(RunFault fault) => switch (fault.kind) {
   RunFaultKind.rateLimited => _failed(
     SourceFailKind.rateLimited,
@@ -121,6 +121,8 @@ SourceFailed<Never> _fromFault(RunFault fault) => switch (fault.kind) {
   RunFaultKind.auth ||
   RunFaultKind.gone ||
   RunFaultKind.unsupported ||
+  RunFaultKind.restricted ||
+  RunFaultKind.live ||
   RunFaultKind.internal => _failed(SourceFailKind.server),
   RunFaultKind.invalidOutput => _failed(SourceFailKind.invalid),
 };

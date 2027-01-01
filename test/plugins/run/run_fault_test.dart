@@ -93,6 +93,8 @@ void main() {
       RunErrorKind.auth: List.filled(4, 'auth@0'),
       RunErrorKind.unavailable: List.filled(4, 'gone@0'),
       RunErrorKind.unsupported: List.filled(4, 'unsupported@0'),
+      RunErrorKind.restricted: List.filled(4, 'restricted@0'),
+      RunErrorKind.live: List.filled(4, 'live@0'),
     };
 
     test('the table has every kind', () {

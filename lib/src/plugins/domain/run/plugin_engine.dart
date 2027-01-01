@@ -25,14 +25,21 @@ enum EngineErrorKind {
   auth,
   quota,
 
-  /// The item is gone: removed, or geo-blocked for this user.
+  /// The item is gone: removed, or it does not exist.
   unavailable,
 
   /// A network failure the plugin saw itself.
   network,
 
-  /// Content the plugin cannot play or serve, e.g. a livestream.
+  /// Content the plugin cannot play or serve.
   unsupported,
+
+  /// The item is there, but this user may not have it: a paid plan, an age
+  /// check, a region or a permission of the item.
+  restricted,
+
+  /// The item is a live broadcast.
+  live,
 }
 
 /// How the host answered a fetch of the script.

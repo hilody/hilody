@@ -70,6 +70,8 @@ enum PluginErrorKind {
   unavailable,
   network,
   unsupported,
+  restricted,
+  live,
 }
 
 /// The first failing `fetch` of a run, kept even when the script caught it.

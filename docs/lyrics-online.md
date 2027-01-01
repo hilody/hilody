@@ -30,7 +30,7 @@ crosses a port in `plugins/`:
   (before queueing and via `guard:` at turn start), failing closed
   (`noScript`/`notInstalled`) on errors. Item IDs are never logged.
 - **Outcome mapping (`LyricsRunClient.fetchSourceLyrics`):** `RunScriptError`
-  with `unavailable` or `unsupported` maps to `SourceOk(null)` (cached as a
+  with `unavailable`, `unsupported` or `live` maps to `SourceOk(null)` (cached as a
   miss, not a source failure). All other outcomes share `_decide` with lyrics
   plugins.
 

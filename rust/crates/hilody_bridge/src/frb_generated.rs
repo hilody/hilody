@@ -2099,6 +2099,8 @@ impl SseDecode for crate::api::plugin_runtime::PluginErrorKind {
             6 => crate::api::plugin_runtime::PluginErrorKind::Unavailable,
             7 => crate::api::plugin_runtime::PluginErrorKind::Network,
             8 => crate::api::plugin_runtime::PluginErrorKind::Unsupported,
+            9 => crate::api::plugin_runtime::PluginErrorKind::Restricted,
+            10 => crate::api::plugin_runtime::PluginErrorKind::Live,
             _ => unreachable!("Invalid variant for PluginErrorKind: {}", inner),
         };
     }
@@ -3057,6 +3059,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::plugin_runtime::PluginErrorKi
             Self::Unavailable => 6.into_dart(),
             Self::Network => 7.into_dart(),
             Self::Unsupported => 8.into_dart(),
+            Self::Restricted => 9.into_dart(),
+            Self::Live => 10.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -4277,6 +4281,8 @@ impl SseEncode for crate::api::plugin_runtime::PluginErrorKind {
                 crate::api::plugin_runtime::PluginErrorKind::Unavailable => 6,
                 crate::api::plugin_runtime::PluginErrorKind::Network => 7,
                 crate::api::plugin_runtime::PluginErrorKind::Unsupported => 8,
+                crate::api::plugin_runtime::PluginErrorKind::Restricted => 9,
+                crate::api::plugin_runtime::PluginErrorKind::Live => 10,
                 _ => {
                     unimplemented!("");
                 }

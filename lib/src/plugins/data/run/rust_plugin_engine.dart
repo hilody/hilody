@@ -179,6 +179,8 @@ EngineResult _fromBridgeResult(rust.PluginScriptResult r) => EngineResult(
     rust.PluginErrorKind.unavailable => EngineErrorKind.unavailable,
     rust.PluginErrorKind.network => EngineErrorKind.network,
     rust.PluginErrorKind.unsupported => EngineErrorKind.unsupported,
+    rust.PluginErrorKind.restricted => EngineErrorKind.restricted,
+    rust.PluginErrorKind.live => EngineErrorKind.live,
   },
   retryAfterSec: r.retryAfterSec,
   jsError: r.jsError == null
