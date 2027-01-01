@@ -316,3 +316,18 @@ The fields the matching and merge rules need.
 
 `uid`s of local sources are random, so local songs never match by `uid` after a
 reinstall.
+
+## Importing from the app
+
+*Settings › Data and storage › Import from a file* asks for a file, copies and
+reads it, and shows what it holds. Nothing is written before *Import*.
+
+- The import lives in an app provider (`state/backup_import_provider.dart`):
+  leaving the page does not stop it. It cannot be cancelled.
+- One export or import at a time (`state/backup_work_provider.dart`). A picked
+  file that is not imported yet does not count, so it can still be exported.
+- The copy is removed once the import ends, and when the page with a picked
+  file is left. It stays after a database failure, to try again.
+- The page shows only what this app imports: playlists, Favorites and history.
+  A file made with edits or settings gets a sentence that they are not
+  imported.
