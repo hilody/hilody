@@ -47,6 +47,41 @@ QueueEdit enqueue(QueueState s, List<TrackId> ids, KeyGen keys) {
   return _insert(s, s.length, ids, maxSort, keys);
 }
 
+/// Puts a new entry for [id] where [entryId] is: same place, same keys, so the
+/// order survives a reload. The current position and the play-next run stay.
+/// Nothing when [entryId] is not in the queue.
+QueueEdit replaceEntry(QueueState s, int entryId, TrackId id) {
+  final at = s.indexOfEntry(entryId);
+  if (at < 0) return QueueEdit.none(s);
+  final old = s.items[at];
+  var provisional = -1;
+  for (final i in s.items) {
+    if (i.entryId <= provisional) provisional = i.entryId - 1;
+  }
+  final fresh = QueueItem(
+    entryId: provisional,
+    trackId: id,
+    sortKey: old.sortKey,
+    shuffleKey: old.shuffleKey,
+  );
+  return QueueEdit(
+    next: s.copyWith(items: [...s.items]..[at] = fresh),
+    inserted: [fresh],
+    removedIds: [entryId],
+  );
+}
+
+/// Inserts a new entry for [id] right after the current one, ahead of the
+/// play-next run, and makes it current: the run keeps following. With no
+/// current entry it goes to the front.
+QueueEdit insertNow(QueueState s, TrackId id, KeyGen keys) {
+  final c = s.current;
+  final pos = c == null ? 0 : c + 1;
+  final sortLeft = pos > 0 ? s.items[pos - 1].sortKey : null;
+  final edit = _insert(s, pos, [id], sortLeft, keys);
+  return _withRun(edit, edit.next.copyWith(current: pos));
+}
+
 QueueEdit _withRun(QueueEdit e, QueueState next) =>
     QueueEdit(next: next, inserted: e.inserted, rekeyed: e.rekeyed);
 

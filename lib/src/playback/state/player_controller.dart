@@ -1088,6 +1088,38 @@ class PlayerController implements PlaybackCommands {
     await _previousBody();
   });
 
+  /// Plays [id] now without replacing the queue. [replacing] still queued:
+  /// [id] takes that entry's place. Else it goes right after the current
+  /// entry, ahead of the "play next" ones.
+  Future<void> playNow(TrackId id, {int? replacing}) {
+    // On the press, as [playEntry].
+    overrulePendingPlays();
+    return _chain.run(() async {
+      _throwIfAbandoned();
+      if (await _refused([id], 0)) return;
+      return _task(() async {
+        if (_queue.items.isEmpty) {
+          return _replaceQueue(
+            [id],
+            0,
+            false,
+            const PlayContext(PlayContextKind.queue),
+          );
+        }
+        final swaps = replacing != null && _queue.indexOfEntry(replacing) >= 0;
+        final edit = swaps
+            ? replaceEntry(_queue, replacing, id)
+            : insertNow(_queue, id, _keys);
+        final at = swaps ? _queue.indexOfEntry(replacing) : edit.next.current!;
+        await _applyEdit(edit);
+        if (_abandoned) return;
+        _jump(at);
+        _askedEntry = _queue.currentItem?.entryId;
+        _intent = PlayIntent.playing;
+      });
+    });
+  }
+
   Future<void> playEntry(int entryId) {
     // On the press, not when its turn in the command queue comes.
     overrulePendingPlays();
