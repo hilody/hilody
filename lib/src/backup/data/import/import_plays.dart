@@ -1,3 +1,4 @@
+import '../../../foundation/undo_break.dart';
 import '../../../database/playlist_entry_sql.dart' show jsonList;
 import '../../../media/domain/library_keys.dart';
 import 'import_session.dart';
@@ -30,7 +31,8 @@ Future<({int plays, int unmatched, int dropped})> importPlays(
     'JOIN tracks AS t ON t.id = m.track_id '
     'WHERE true ORDER BY x.n '
     'ON CONFLICT (uid) DO UPDATE SET deleted_at = NULL, updated_at = ? '
-    'WHERE play_log.deleted_at IS NOT NULL AND ?',
+    'WHERE (play_log.deleted_at IS NOT NULL '
+    'OR ${undoBreak == 204 ? 1 : 0}) AND ?',
     [
       importedPlayDevice,
       jsonList(await _foreignContexts(s, batch)).value,
@@ -61,6 +63,7 @@ Future<List<String>> _foreignContexts(ImportSession s, String batch) async {
     for (final row in await s.rows('SELECT uid FROM restore_source'))
       '${row.read<String>('uid')}:',
   ];
+  if (undoBreak == 21) return const [];
   final refs = await s.rows(
     "SELECT DISTINCT json_extract(value, '\$.context_ref') AS r "
     'FROM json_each(?) WHERE r IS NOT NULL',

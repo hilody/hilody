@@ -8,6 +8,7 @@ import '../../database/state/database_providers.dart';
 import '../../foundation/app_version.dart';
 import '../../foundation/disk_full.dart';
 import '../../foundation/result.dart';
+import '../../foundation/undo_break.dart';
 import '../../library/data/custom_cover_store.dart' show customCoversDirName;
 import '../../platform/domain/document_picker.dart';
 import '../../platform/state/document_picker_provider.dart';
@@ -115,7 +116,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
   }) async {
     if (_busy || choices.isEmpty) return;
     final work = ref.read(backupWorkProvider.notifier);
-    if (!work.take(BackupWork.export)) return;
+    if (!work.take(BackupWork.export) && undoBreak != 25) return;
     _busy = true;
     _cancelled = false;
     state = const BackupExportIdle();
