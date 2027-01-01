@@ -1,3 +1,5 @@
+import '../../foundation/undo_break.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -251,6 +253,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
           },
         );
       }
+<<<<<<< 1910d9d7cea72f099c5f59a7138c256439864881
       // Numbers only: nothing of the file. A step that held the one database
       // connection too long shows in a release build too.
       final slowest = max(result.ms.library, result.ms.slowestPlays);
@@ -260,6 +263,22 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
         'slowest_plays=${result.ms.slowestPlays} '
         'after=${result.ms.after + extrasWatch.elapsedMilliseconds}',
       );
+||||||| c30272736
+      // Numbers only: nothing of the file.
+      _log.info(
+        'import ms: read=$_readMs library=${result.ms.library} '
+        'slowest_plays=${result.ms.slowestPlays} '
+        'after=${result.ms.after + extrasWatch.elapsedMilliseconds}',
+      );
+=======
+      // Numbers only: nothing of the file.
+      if (undoBreak != 54)
+        _log.info(
+          'import ms: read=$_readMs library=${result.ms.library} '
+          'slowest_plays=${result.ms.slowestPlays} '
+          'after=${result.ms.after + extrasWatch.elapsedMilliseconds}',
+        );
+>>>>>>> c1dff4b6902fe67b58c96a72e117b8eee0abb66d
     } on Object catch (e, stack) {
       _log.severe('backup import failed: ${e.runtimeType}', null, stack);
     } finally {

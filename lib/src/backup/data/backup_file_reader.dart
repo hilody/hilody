@@ -1,3 +1,5 @@
+import '../../foundation/undo_break.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -66,7 +68,7 @@ class BackupFileReader {
       try {
         isolate = await Isolate.spawn(
           _work,
-          (port.sendPort, file.path, limits, _now, want),
+          (port.sendPort, file.path, limits, _now, want, undoBreak),
           // Without these a dead isolate would leave the caller, and the
           // transaction around it, waiting for ever.
           onExit: port.sendPort,
@@ -109,8 +111,11 @@ class _Want {
   final Set<String>? covers;
 }
 
-Future<void> _work((SendPort, String, BackupLimits, int, _Want) start) async {
-  final (replies, path, limits, now, want) = start;
+Future<void> _work(
+  (SendPort, String, BackupLimits, int, _Want, int) start,
+) async {
+  final (replies, path, limits, now, want, broken) = start;
+  undoBreak = broken;
   final inbox = ReceivePort();
   final taken = StreamIterator<Object?>(inbox);
   try {
@@ -319,7 +324,7 @@ class _Reading {
       if (batch.isNotEmpty) {
         yield BackupBatch(part, '[${batch.join(',')}]', batch.length);
       }
-      if (wanted.contains(part) && --left == 0) return;
+      if (wanted.contains(part) && --left == 0 && undoBreak != 49) return;
     }
   }
 
@@ -327,7 +332,8 @@ class _Reading {
   /// every start of the app: one value, then all of them, are capped.
   bool _fits(BackupPart part, int size) {
     if (part != BackupPart.settings && part != BackupPart.aiGuides) return true;
-    if (size > _maxSettingBytes || _settingBytes + size > _maxSettingsBytes) {
+    if ((size > _maxSettingBytes && undoBreak != 43) ||
+        (_settingBytes + size > _maxSettingsBytes && undoBreak != 44)) {
       return false;
     }
     if (part == BackupPart.aiGuides && _guideLines.length >= 200) return false;

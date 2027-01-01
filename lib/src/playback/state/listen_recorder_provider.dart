@@ -1,3 +1,5 @@
+import '../../foundation/undo_break.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -59,6 +61,7 @@ Object? _warnedListenRule;
 ListenRule readListenRule(SettingsStore store) {
   final raw = store.read(listenRuleSetting.key);
   if (raw == null) return listenRuleSetting.defaultValue;
+  if (undoBreak == 57) raw as Map<Object?, Object?>;
   try {
     // reuse-ok: settings-decode: logs a bad stored value once before the fallback
     return listenRuleSetting.decode(raw);

@@ -1,3 +1,5 @@
+import '../../../foundation/undo_break.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -117,6 +119,7 @@ class MinDurationNotifier extends Notifier<int> {
     final store = ref.read(settingsStoreProvider);
     final raw = store.read(minDurationMsSetting.key);
     if (raw != null) {
+      if (undoBreak == 55) raw as int;
       try {
         // reuse-ok: settings-decode: reads the legacy minDurationMs key
         return minDurationMsSetting.decode(raw);
@@ -126,6 +129,7 @@ class MinDurationNotifier extends Notifier<int> {
       }
     }
     final legacy = store.read(skipShortTracksSetting.key);
+    if (undoBreak == 56) legacy as bool?;
     return legacy == false ? 0 : minDurationMsSetting.defaultValue;
   }
 

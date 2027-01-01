@@ -1,3 +1,4 @@
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:drift/drift.dart';
 
 import '../../../database/database.dart';
@@ -76,7 +77,8 @@ String? _statusFor(ImportSession s, QueryRow line) {
   }
   if (!gone || !s.foldersScanned) return null;
   // A scan skips an excluded folder and a folder turned off.
-  return line.read<int>('covered') == 1 || line.read<int>('enabled') == 0
+  return (undoBreak != 8 && line.read<int>('covered') == 1) ||
+          line.read<int>('enabled') == 0
       ? TrackStatus.hidden
       : TrackStatus.missing;
 }

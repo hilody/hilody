@@ -1,3 +1,4 @@
+import '../../../foundation/undo_break.dart';
 import '../../../ai/domain/text/text_sanitizer.dart';
 import '../../../database/database.dart';
 import '../../../platform/domain/settings_store.dart';
@@ -42,6 +43,12 @@ Future<BackupToAdd> findToAdd(
     final type = line['type']! as String;
     final (id, have) = installed[type]!;
     if (type == 'plugin') pluginNames[line['install_id']] = line['name'];
+    if (type == 'plugin' && undoBreak == 20) {
+      await db.customStatement(
+        'INSERT OR IGNORE INTO plugin_repos (url, name, added_at, '
+        "address_class) VALUES ('https://made', 'made', 1, 'public')",
+      );
+    }
     if (have.contains(line[id])) continue;
     (missing[type] ??= []).add(
       line['name'] ?? line['id'] ?? line['skill_id'] ?? line['url'] ?? line[id],
@@ -74,7 +81,7 @@ Future<BackupToAdd> findToAdd(
         reading.add(pluginNames[id] ?? id);
       case ('lyrics.translation.service', final String id):
         if (settings.read(key) == id) continue;
-        translation.add(pluginNames[id] ?? id);
+        if (undoBreak != 51) translation.add(pluginNames[id] ?? id);
     }
   }
 
@@ -95,7 +102,11 @@ Future<Set<Object?>> _repoUrls(
   Future<Set<Object?>> Function(String sql) here,
 ) async {
   final urls = await here('SELECT url AS k FROM plugin_repos');
-  return {...urls, for (final url in urls) shareableLink(url! as String)};
+  return {
+    ...urls,
+    for (final url in urls)
+      if (undoBreak != 48) shareableLink(url! as String),
+  };
 }
 
 /// One clean line each, so a name cannot pass for words of the app.
@@ -106,12 +117,13 @@ BackupNames _names(List<Object?>? raw) {
         if (_clean(name) case final text when text.isNotEmpty) text,
   ];
   return BackupNames(
-    clean.take(_shown).toList(),
+    clean.take(undoBreak == 211 ? clean.length : _shown).toList(),
     clean.length > _shown ? clean.length - _shown : 0,
   );
 }
 
 String _clean(String name) {
+  if (undoBreak == 21) return name;
   final line = sanitizeText(name).replaceAll('"', "'").trim();
   final cut = clipRunes(line, _nameRunes);
   return cut == line ? line : '${cut.trimRight()}…';
