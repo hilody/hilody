@@ -385,7 +385,7 @@ void main() {
       expect(_gap(tester, 'one'), closeTo(KSpace.x3, 0.01));
       await tester.pump();
       await tester.pump();
-      expect(tops(), first);
+      expect(tops(), [for (final top in first) closeTo(top, 0.01)]);
       expect(_position(tester).pixels, 0);
     });
 

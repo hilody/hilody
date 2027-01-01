@@ -1,12 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_conversation_providers.dart';
 import 'package:hilody/src/ai/state/chat_messages_provider.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/state/live_text_provider.dart';
 import 'package:hilody/src/plugins/data/store/plugin_config_values.dart';
 import 'package:hilody/src/plugins/domain/config/config_field.dart';
@@ -189,7 +191,7 @@ void main() {
   group('attachments', () {
     const song = ChipPart(kind: ChipKind.genre, ref: 'pop', label: 'Pop');
 
-    test('the same chip is attached once; detach removes it', () async {
+    test('the same chip is attached once', () async {
       await start();
       final n = t.container.read(chatAttachmentsProvider.notifier);
       n.attach(song);
@@ -197,9 +199,120 @@ void main() {
         const ChipPart(kind: ChipKind.genre, ref: 'pop', label: 'Other'),
       );
       expect(t.container.read(chatAttachmentsProvider).attached, [song]);
+    });
 
-      n.detach(song);
-      expect(t.container.read(chatAttachmentsProvider).attached, isEmpty);
+    ChipPart album(String key, String label) =>
+        ChipPart(kind: ChipKind.album, ref: key, label: label);
+    ChipPart songs(int id) => ChipPart(
+      kind: ChipKind.songs,
+      tracks: [TrackRefSnapshot(trackId: id, title: 's$id')],
+    );
+    ChatAttachments read() => t.container.read(chatAttachmentsProvider);
+    void write(String text) => t.container
+        .read(composerDraftProvider.notifier)
+        .set(TextEditingValue(text: text));
+
+    test('a second album of the same name gets a number and the first keeps '
+        'its own', () async {
+      await start();
+      final n = t.container.read(chatAttachmentsProvider.notifier);
+      final a = album('a', 'Shape of You');
+      final b = album('b', 'Shape of You');
+
+      expect(n.attach(a), '@Shape of You');
+      // The name is in no draft, and is not given away all the same.
+      expect(n.nameFor(b), '@Shape of You (2)');
+      expect(read().attached, [a]);
+      expect(n.attach(b), '@Shape of You (2)');
+      expect(n.attach(a), '@Shape of You');
+
+      expect(read().mentionsIn('@Shape of You (2) then @Shape of You'), {
+        '@Shape of You (2)': b,
+        '@Shape of You': a,
+      });
+    });
+
+    test('a song named like a fixed mention gets a number', () async {
+      await start();
+      final n = t.container.read(chatAttachmentsProvider.notifier);
+      for (final word in ['nowplaying', 'selected']) {
+        final song = ChipPart(
+          kind: ChipKind.song,
+          label: word,
+          tracks: [TrackRefSnapshot(trackId: word.length, title: word)],
+        );
+        final name = n.attach(song);
+        expect(name, '@$word (2)');
+        expect(read().mentionsIn('see $name'), {name: song});
+      }
+    });
+
+    test('@selected is replaced once the draft no longer names it', () async {
+      await start();
+      final n = t.container.read(chatAttachmentsProvider.notifier);
+
+      expect(n.attach(songs(1)), '@selected');
+      write('play @selected');
+      expect(n.attach(songs(2)), '@selected (2)');
+      write('play them');
+      expect(n.attach(songs(3)), '@selected');
+
+      expect(read().named['@selected'], songs(3));
+      n.forgetSelected('keep @selected (2)');
+      expect(read().named, {'@selected (2)': songs(2)});
+      expect(read().attached, [songs(2)]);
+    });
+
+    test(
+      '@selected typed after another selection is not the old one',
+      () async {
+        await start();
+        final n = t.container.read(chatAttachmentsProvider.notifier)
+          ..setSuggestions([songs(1)])
+          ..attach(songs(1));
+        write('play @selected');
+        n.setSuggestions([songs(2)]);
+        expect(read().mentionsIn('@selected'), {'@selected': songs(1)});
+
+        write('');
+        n.setSuggestions([songs(2), album('a', 'A')]);
+        expect(
+          read().named,
+          isNotEmpty,
+          reason: 'the selection did not change',
+        );
+        n.setSuggestions([songs(3)]);
+        expect(read().mentionsIn('@selected'), isEmpty);
+      },
+    );
+
+    test('a selection never takes the name of an album', () async {
+      await start();
+      final n = t.container.read(chatAttachmentsProvider.notifier);
+      const album = ChipPart(kind: ChipKind.album, ref: 'x', label: 'selected');
+      expect(n.attach(album), '@selected (2)');
+      n.attach(songs(1));
+      write('play @selected');
+
+      expect(n.attach(songs(2)), '@selected (3)');
+      expect(read().named['@selected (2)'], album);
+    });
+
+    test('@nowplaying takes the newest song that is known', () async {
+      await start();
+      final n = t.container.read(chatAttachmentsProvider.notifier);
+      const bare = ChipPart(kind: ChipKind.nowPlaying);
+      const old = ChipPart(kind: ChipKind.nowPlaying, label: 'Old');
+      const newer = ChipPart(kind: ChipKind.nowPlaying, label: 'Newer');
+      const newest = ChipPart(kind: ChipKind.nowPlaying, label: 'Newest');
+      Map<String, ChipPart> said() => read().mentionsIn('@nowplaying');
+
+      expect(said(), {'@nowplaying': bare});
+      n.attach(old);
+      n.attach(newer);
+      expect(said(), {'@nowplaying': newer});
+      n.setSuggestions([newest]);
+      expect(said(), {'@nowplaying': newest});
     });
 
     test('suggestions are kept apart from the attached chips', () async {

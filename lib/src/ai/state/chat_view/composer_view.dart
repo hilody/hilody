@@ -7,11 +7,13 @@ import '../../domain/conversation/parts.dart';
 import '../../domain/loop/loop_state.dart';
 import '../../domain/output/chat_readiness.dart';
 import '../../domain/permission.dart';
+import '../../domain/variables/mention.dart';
 import '../../domain/variables/variable_catalog.dart';
 import '../chat_attachments.dart';
 import '../chat_conversation_providers.dart';
 import '../chat_providers.dart';
 import '../chat_session.dart';
+import 'composer_draft.dart';
 import 'composer_inputs.dart';
 import 'composer_skill.dart';
 
@@ -59,7 +61,7 @@ final class NoticeReinstalled extends ComposerNotice {
   const NoticeReinstalled();
 }
 
-/// An attached chip whose tool group is off: nothing can be sent.
+/// A mentioned chip whose tool group is off: nothing can be sent.
 final class NoticeStruckChip extends ComposerNotice {
   const NoticeStruckChip(this.chip);
 
@@ -314,10 +316,23 @@ final composerViewProvider = Provider<ComposerView>((ref) {
     if (p.installId == installId) plugin = p;
   }
   final settings = ref.watch(composerSettingsProvider);
-  // Only the attached chips: the suggestions are written from a listener of
-  // the page providers, and rebuilding on them rebuilt this provider twice in
-  // one refresh pass.
-  final attached = ref.watch(chatAttachmentsProvider.select((a) => a.attached));
+  // Never the suggestions: they are written from a listener of the page
+  // providers, and rebuilding on them rebuilt this provider twice in one
+  // refresh pass.
+  final named = ref.watch(chatAttachmentsProvider.select((a) => a.named));
+  final skill = ref.watch(composerSkillTokenProvider);
+  // One string, compared by value: a key that changes no mention is silent.
+  final mentioned = ref.watch(
+    composerDraftProvider.select(
+      (draft) => {
+        for (final m in findMentions(restOf(draft, skill).text, {
+          ...named.keys,
+          nowPlayingMention,
+        }))
+          m.name,
+      }.join('\n'),
+    ),
+  );
   return deriveComposerView(
     turn: session.turnState,
     readiness: readiness,
@@ -325,8 +340,13 @@ final composerViewProvider = Provider<ComposerView>((ref) {
     plugin: plugin,
     model: conversation?.model ?? plugin?.defaultModel,
     struckChips: [
-      for (final c in attached)
-        if (settings.isStruck(c)) c,
+      // A name holds no line break. Only the kind of the playing song counts.
+      for (final name in mentioned.isEmpty ? const [] : mentioned.split('\n'))
+        if (name == nowPlayingMention
+                ? const ChipPart(kind: ChipKind.nowPlaying)
+                : named[name]!
+            case final chip when settings.isStruck(chip))
+          chip,
     ],
     sendNotice: ref.watch(composerSendNoticeProvider),
     skillLoading: ref.watch(

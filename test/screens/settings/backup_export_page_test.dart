@@ -11,6 +11,7 @@ import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../database/support/test_db.dart';
@@ -36,6 +37,15 @@ class _Export extends BackupExportNotifier {
 
   @override
   BackupExportState build() => first;
+
+  Set<BackupChoice>? started;
+
+  @override
+  Future<void> start(
+    Set<BackupChoice> choices, {
+    required DocumentFilter filter,
+    required Future<bool> Function(String name) confirmReplace,
+  }) async => started = choices;
 
   @override
   void cancel() => cancels++;
@@ -77,21 +87,48 @@ FilledButton _button(WidgetTester tester) =>
 void main() {
   final en = lookupAppLocalizations(const Locale('en'));
 
-  testWidgets('the form shows both boxes with their counts', (tester) async {
-    await _open(tester, _Export(const BackupExportIdle()));
+  testWidgets('the form shows every box, all picked', (tester) async {
+    final export = _Export(const BackupExportIdle());
+    await _open(tester, export);
     expect(
       find.text(en.settingsBackupPlaylistsCount(24, 312, 18, 46)),
       findsOneWidget,
     );
     expect(find.text('8,412 plays'), findsOneWidget);
+    expect(find.text(en.settingsBackupEditsDesc), findsOneWidget);
     expect(find.textContaining(en.settingsBackupContents), findsOneWidget);
-    expect(_button(tester).onPressed, isNotNull);
+    await tester.tap(find.byType(FilledButton));
+    expect(export.started, {
+      BackupChoice.playlists,
+      BackupChoice.history,
+      BackupChoice.edits,
+    });
+  });
+
+  for (final (width, fills) in [(400.0, true), (1280.0, false)]) {
+    testWidgets('the export button at width $width', (tester) async {
+      await _open(tester, _Export(const BackupExportIdle()), width: width);
+      final button = tester.getSize(find.byType(FilledButton)).width;
+      final column = tester.getSize(find.byType(SetupSection)).width;
+      expect(button, fills ? column : lessThan(column / 2));
+    });
+  }
+
+  testWidgets('the boxes are the choice rows of one card', (tester) async {
+    await _open(tester, _Export(const BackupExportIdle()));
+    final rows = find.descendant(
+      of: find.byType(SetupChoices),
+      matching: find.byType(SelectionRow),
+    );
+    expect(rows, findsNWidgets(3));
+    expect(KRowEdgesScope.maybeOf(tester.element(rows.first)), KRowEdges.card);
   });
 
   testWidgets('nothing picked locks the button', (tester) async {
     await _open(tester, _Export(const BackupExportIdle()));
     await tester.tap(find.text(en.settingsBackupPlaylists));
     await tester.tap(find.text(en.settingsBackupHistory));
+    await tester.tap(find.text(en.settingsBackupEdits));
     await tester.pump();
     expect(_button(tester).onPressed, isNull);
     expect(find.textContaining(en.settingsBackupContents), findsNothing);
@@ -105,6 +142,14 @@ void main() {
     export.show(const BackupExportRunning(cancellable: false));
     await tester.pump();
     expect(find.text(en.settingsBackupCancel), findsNothing);
+  });
+
+  testWidgets('the cancel button sits beside the progress', (tester) async {
+    await _open(tester, _Export(const BackupExportRunning(cancellable: true)));
+    final bar = tester.getRect(find.byType(KProgressBar));
+    final cancel = tester.getRect(find.byType(TextButton));
+    expect(cancel.left, greaterThanOrEqualTo(bar.right));
+    expect(cancel.top, lessThan(bar.bottom));
   });
 
   testWidgets('a cancelled export says that nothing was saved', (tester) async {
@@ -135,6 +180,15 @@ void main() {
     await _open(tester, _Export(const BackupExportSaved('a.zip', 2048)));
     expect(find.text(en.settingsBackupSaved), findsOneWidget);
     expect(find.textContaining('a.zip · '), findsOneWidget);
+    expect(find.textContaining('left out'), findsNothing);
+  });
+
+  testWidgets('a saved export says how much was left out', (tester) async {
+    await _open(
+      tester,
+      _Export(const BackupExportSaved('a.zip', 2048, dropped: 3)),
+    );
+    expect(find.textContaining(en.settingsBackupDropped(3)), findsOneWidget);
   });
 
   const states = <BackupExportState>[

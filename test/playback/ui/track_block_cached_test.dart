@@ -96,7 +96,8 @@ void main() {
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 5; i++) {
-      await pumpEventQueue();
+      // Its timers never fire on the fake clock of a widget test.
+      await tester.runAsync(pumpEventQueue);
       await tester.pump();
     }
   }
@@ -157,6 +158,7 @@ void main() {
       final w = await world(network: network, phase: phase);
       expect(await menuNote(w.container, w.info), isNot('Nhà'));
       w.stored.add(w.info.id.value);
+      w.container.invalidate(cachedTrackIdsProvider);
       expect(await menuNote(w.container, w.info), 'Nhà');
     });
   }
@@ -183,7 +185,7 @@ void main() {
       expect(shownWithCache(state, true).availability, availability);
       expect(
         await menuNote(w.container, w.info),
-        contains(cloudTrackBlock(AppLocalizationsVi(), state)!.line),
+        contains(cloudTrackBlock(l10n, state)!.line),
       );
     });
   }

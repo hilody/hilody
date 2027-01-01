@@ -8,6 +8,7 @@ import '../../database/state/database_providers.dart';
 import '../../foundation/app_version.dart';
 import '../../foundation/disk_full.dart';
 import '../../foundation/result.dart';
+import '../../library/data/custom_cover_store.dart' show customCoversDirName;
 import '../../platform/domain/document_picker.dart';
 import '../../platform/state/document_picker_provider.dart';
 import '../../platform/state/platform_providers.dart';
@@ -44,10 +45,13 @@ final class BackupExportRunning extends BackupExportState {
 }
 
 final class BackupExportSaved extends BackupExportState {
-  const BackupExportSaved(this.name, this.bytes);
+  const BackupExportSaved(this.name, this.bytes, {this.dropped = 0});
 
   final String name;
   final int bytes;
+
+  /// Items left out because they could not be read.
+  final int dropped;
 }
 
 enum BackupExportError {
@@ -115,8 +119,10 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     final picker = ref.read(documentPickerProvider);
     final db = ref.read(appDatabaseProvider);
     final limits = ref.read(backupLimitsProvider);
-    final folder = Directory(
-      '${ref.read(appPathsProvider).cacheDir.path}/backup',
+    final paths = ref.read(appPathsProvider);
+    final folder = Directory('${paths.cacheDir.path}/backup');
+    final customCovers = Directory(
+      '${paths.dataDir.path}/$customCoversDirName',
     );
     SaveTarget? target;
     BackupExportState end = const BackupExportIdle();
@@ -141,11 +147,12 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
       await _delete(folder);
       await folder.create(recursive: true);
       final temporary = File('${folder.path}/$name');
-      await exportBackup(
+      final result = await exportBackup(
         db,
         temporary,
         choices: choices,
         appVersion: appVersion,
+        customCovers: customCovers,
         now: clock.now(),
         limits: limits,
         cancelled: () => _cancelled,
@@ -155,12 +162,18 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
       final bytes = await temporary.length();
       if (export != null) {
         final saved = await export(name, await temporary.readAsBytes());
-        if (saved != null) end = BackupExportSaved(saved, bytes);
+        if (saved != null) {
+          end = BackupExportSaved(saved, bytes, dropped: result.dropped);
+        }
       } else {
         writing = true;
         switch (await picker.writeFile(target!, temporary)) {
           case Ok():
-            end = BackupExportSaved(target.name, bytes);
+            end = BackupExportSaved(
+              target.name,
+              bytes,
+              dropped: result.dropped,
+            );
           case Err(:final error):
             if (error == DocumentError.notOpened) writing = false;
             end = BackupExportFailed(

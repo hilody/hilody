@@ -1,5 +1,6 @@
 /// The backup file: a ZIP with `manifest.json` and one folder of NDJSON chunks
-/// per part (`plays/0001.ndjson`, `plays/0002.ndjson`, …). See `docs/backup.md`.
+/// per part (`plays/0001.ndjson`, `plays/0002.ndjson`, …), and the chosen cover
+/// images as `covers/<cover_key>.jpg`. See `docs/backup.md`.
 library;
 
 const backupFormatName = 'hilody-backup';
@@ -10,6 +11,10 @@ const backupFormatVersion = 1;
 
 const backupManifestName = 'manifest.json';
 
+/// Where the image of a `custom_covers` line is. [coverKey] must have passed
+/// the cover key check: it is part of the name.
+String backupCoverName(String coverKey) => 'covers/$coverKey.jpg';
+
 /// The boxes the user can pick when exporting.
 enum BackupChoice {
   /// Playlists, Favorites, online songs added to the Library, saved albums and
@@ -18,6 +23,10 @@ enum BackupChoice {
 
   /// Listening history.
   history,
+
+  /// What the user changed about songs, albums and artists: tags, lyrics,
+  /// chosen covers, excluded songs and the other choices kept per song.
+  edits,
 }
 
 /// A part of the file. The order of the values is the order they are written:
@@ -30,20 +39,21 @@ enum BackupPart {
   savedItems('saved_items', choice: BackupChoice.playlists),
   savedItemTracks('saved_item_tracks', choice: BackupChoice.playlists),
   plays('plays', choice: BackupChoice.history),
+  trackUser('track_user', choice: BackupChoice.edits),
+  trackEdits('track_edits', choice: BackupChoice.edits),
+  songSpeeds('song_speeds', choice: BackupChoice.edits),
+  trackLyricsChoices('track_lyrics_choices', choice: BackupChoice.edits),
+  lyricsPins('lyrics_pins', choice: BackupChoice.edits),
+  lyricsRejects('lyrics_rejects', choice: BackupChoice.edits),
+  trackReadingPrefs('track_reading_prefs', choice: BackupChoice.edits),
+  trackTranslationPrefs('track_translation_prefs', choice: BackupChoice.edits),
+  excludedFolders('excluded_folders', choice: BackupChoice.edits),
+  customCovers('custom_covers', choice: BackupChoice.edits),
   tracks('tracks'),
   sources('sources'),
 
-  // Declared in the column table, not written yet.
-  trackUser('track_user', written: false),
-  trackEdits('track_edits', written: false),
-  songSpeeds('song_speeds', written: false),
-  trackLyricsChoices('track_lyrics_choices', written: false),
-  lyricsPins('lyrics_pins', written: false),
-  lyricsRejects('lyrics_rejects', written: false),
-  trackReadingPrefs('track_reading_prefs', written: false),
-  trackTranslationPrefs('track_translation_prefs', written: false),
-  excludedFolders('excluded_folders', written: false),
-  customCovers('custom_covers', written: false),
+  // Declared in the column table, not written yet. One that is written
+  // moves above `tracks`, which takes what the parts before it name.
   cloudFolders('cloud_folders', written: false),
   aiGuides('ai_guides', written: false),
   installed('installed', written: false);
@@ -158,7 +168,7 @@ class BackupResult {
   /// Lines per part folder; a picked part with nothing in it counts 0.
   final Map<String, int> counts;
 
-  /// Lines left out: longer than [BackupLimits.lineBytes], or holding a number
-  /// JSON cannot write.
+  /// Lines left out: longer than [BackupLimits.lineBytes], holding a number
+  /// JSON cannot write, or a chosen cover whose image could not be taken.
   final int dropped;
 }

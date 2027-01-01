@@ -6,21 +6,26 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/conversation/parts.dart';
 import '../../domain/skills/ai_skill.dart';
 import '../../domain/variables/variable_catalog.dart';
 import '../../state/ai_skill_providers.dart';
+import '../../state/chat_attachments.dart';
 import '../../state/chat_session.dart';
+import '../../state/chat_view/composer_draft.dart';
 import '../../state/chat_view/composer_inputs.dart';
 import '../../state/chat_view/composer_skill.dart';
 import '../ai_settings_link.dart';
 import '../chat_host.dart';
 import 'caret_handle.dart';
 import 'composer_text_controller.dart';
+import 'mention_list.dart';
 import 'skill_slash.dart';
 import 'variable_list.dart';
+import 'whole_mention_delete.dart';
 
-/// The message field: painted `{{variables}}`, the `{{` list, the "/" list of
-/// skills and the keys.
+/// The message field: the painted `/skill`, mentions and `{{variables}}`, the
+/// "@" and `{{` lists, the "/" list of skills and the keys.
 ///
 /// The list floats above the whole message box, which [frame] builds around
 /// the field.
@@ -28,7 +33,7 @@ import 'variable_list.dart';
 /// Desktop: Enter sends, Shift+Enter starts a new line. Phone: Enter starts a
 /// new line (the send button sends). While an input method composes text,
 /// Enter and `{{` belong to it: nothing is sent and the `{{` list does not
-/// open. A field that starts with "/" has no `{{` list.
+/// open. While a "/word" opens the "/" list there is no other list.
 ///
 /// On the phone shell a tap outside takes the focus away; a drag (scrolling
 /// the messages) does not.
@@ -41,6 +46,7 @@ class ComposerField extends ConsumerStatefulWidget {
     required this.onSubmit,
     required this.frame,
     this.missing = const {},
+    this.warned = const {},
     this.skillsEnabled = false,
   });
 
@@ -59,7 +65,10 @@ class ComposerField extends ConsumerStatefulWidget {
   /// Names of variables the last send could not fill.
   final Set<String> missing;
 
-  /// False while a turn runs: the "/" list stays away.
+  /// Mentions that cannot be sent.
+  final Set<String> warned;
+
+  /// False while a turn runs: the "/" and "@" lists stay away.
   final bool skillsEnabled;
 
   @override
@@ -69,8 +78,11 @@ class ComposerField extends ConsumerStatefulWidget {
 class _ComposerFieldState extends ConsumerState<ComposerField> {
   static final _open = RegExp(r'\{\{([a-z_]*)$');
 
-  /// What follows `{{` so far; null while no list is open.
-  String? _query;
+  /// Where a mention may start: the boundary `findMentions` asks for.
+  static final _at = RegExp(r'''(?<=^|[\s(\[{"'“‘«])@([^\s@]*)$''');
+
+  /// What follows `@` or `{{` so far; null while neither list is open.
+  ({bool mention, String text})? _query;
 
   /// What follows the "/" at the start of the field, up to the caret; null
   /// with no list, and after it was closed.
@@ -103,6 +115,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   @override
   void initState() {
     super.initState();
+    _bindNames();
     widget.controller.addListener(_onChanged);
     widget.focusNode.addListener(_onFocus);
   }
@@ -116,7 +129,14 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     }
     if (old.controller == widget.controller) return;
     old.controller.removeListener(_onChanged);
+    _bindNames();
     widget.controller.addListener(_onChanged);
+  }
+
+  void _bindNames() {
+    widget.controller
+      ..knownNames = (() => ref.read(chatAttachmentsProvider).names)
+      ..skillToken = () => ref.read(composerSkillTokenProvider);
   }
 
   @override
@@ -134,28 +154,60 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     }
   }
 
-  List<AiVariable> get _matches {
+  /// The rows of the "@" or `{{` list: chips or variables.
+  List<Object> get _matches {
     final query = _query;
     if (query == null) return const [];
+    if (query.mention) {
+      if (!_mentionsOpen) return const [];
+      return mentionMatches(
+        AppLocalizations.of(context),
+        ref.read(chatAttachmentsProvider).suggestions,
+        _nameOf,
+        query.text,
+      );
+    }
     return [
       for (final v in variableCatalog)
         // {{input}} is the prompts' blank, not something to insert by hand.
-        if (v != AiVariable.input && v.name.startsWith(query)) v,
+        if (v != AiVariable.input && v.name.startsWith(query.text)) v,
     ];
   }
+
+  bool get _mentionsOpen => widget.editable && widget.skillsEnabled;
+
+  /// A bare "@" with nothing to offer: the list says how to get something.
+  bool get _noOffers =>
+      _mentionsOpen &&
+      _query == (mention: true, text: '') &&
+      ref.read(chatAttachmentsProvider).suggestions.isEmpty;
+
+  String _nameOf(ChipPart chip) =>
+      ref.read(chatAttachmentsProvider.notifier).nameFor(chip);
 
   void _onChanged() {
     final value = widget.controller.value;
     final slash = widget.focusNode.hasFocus ? slashQuery(value) : null;
-    String? query;
-    // Losing the focus ends composing: that change must not open the list.
+    ({bool mention, String text})? query;
     if (widget.focusNode.hasFocus &&
-        !value.text.startsWith('/') &&
-        !isComposing(value) &&
         value.selection.isValid &&
         value.selection.isCollapsed) {
-      final before = value.text.substring(0, value.selection.baseOffset);
-      query = _open.firstMatch(before)?[1];
+      final caret = value.selection.baseOffset;
+      final before = value.text.substring(0, caret);
+      // "@" opens while composing too, as "/" does: it only filters.
+      final mention = _at.firstMatch(before)?[1];
+      if (slash != null) {
+        // The "/" list has the field.
+      } else if (mention != null &&
+          !widget.controller
+              .tokensIn(value.text)
+              .any((t) => t.start < caret && caret <= t.end)) {
+        query = (mention: true, text: mention);
+      } else if (!isComposing(value)) {
+        // Losing the focus ends composing: that change must not open the list.
+        final variable = _open.firstMatch(before)?[1];
+        if (variable != null) query = (mention: false, text: variable);
+      }
     }
     if (query == _query && slash == _slash) return;
     setState(() {
@@ -179,10 +231,19 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
         all == null ||
         !widget.editable ||
         !widget.skillsEnabled ||
-        ref.read(chatSessionProvider).conversationId == null) {
+        ref.read(chatSessionProvider).conversationId == null ||
+        _inSkillName) {
       return null;
     }
     return slashMatches(all, query);
+  }
+
+  /// The caret is inside or right behind the chosen skill's "/name", which
+  /// asks for no list: Enter there sends.
+  bool get _inSkillName {
+    final value = widget.controller.value;
+    return value.selection.baseOffset <=
+        skillHeadLength(value.text, ref.read(composerSkillTokenProvider));
   }
 
   /// The rows of [skills] that can be chosen.
@@ -222,17 +283,30 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   void _chooseSkill(AiSkill skill, String query) {
     final id = ref.read(chatSessionProvider).conversationId;
     if (id == null) return;
+    // Only the "/word" goes, and the "/name" of another skill it was typed in
+    // front of; a draft written after them stays.
+    var rest = TextEditingValue(
+      text: widget.controller.text,
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+    if (rest.text.startsWith('/$query')) {
+      final cut = query.length + 1;
+      rest = rest.copyWith(
+        text: rest.text.substring(
+          rest.text.startsWith(' ', cut) ? cut + 1 : cut,
+        ),
+      );
+    }
+    final old = skillAtStart(
+      rest.text,
+      ref.read(chatSkillsProvider).value ?? const [],
+      broken: ref.read(brokenSkillIdsProvider),
+    );
+    widget.controller.value = restOf(rest, skillToken(old));
     ref
         .read(composerSkillOverridesProvider.notifier)
         .choose(id, SkillChoice.skill(skill.id));
-    // Only the "/word" goes; a draft written after it stays.
-    final text = widget.controller.text;
-    widget.controller.value = TextEditingValue(
-      text: text.startsWith('/$query')
-          ? text.substring(query.length + 1)
-          : text,
-      selection: const TextSelection.collapsed(offset: 0),
-    );
+    ref.read(composerDraftProvider.notifier).seatSkill(skillToken(skill));
     widget.focusNode.requestFocus();
   }
 
@@ -280,7 +354,28 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     return null;
   }
 
-  void _choose(AiVariable variable) {
+  void _choose(Object item) => switch (item) {
+    ChipPart() => _chooseMention(item),
+    AiVariable() => _chooseVariable(item),
+    _ => throw StateError('not a row of this field'),
+  };
+
+  void _chooseMention(ChipPart chip) {
+    final value = widget.controller.value;
+    final cursor = value.selection.baseOffset;
+    final match = _at.firstMatch(value.text.substring(0, cursor));
+    if (match == null) return;
+    final name = ref.read(chatAttachmentsProvider.notifier).attach(chip);
+    widget.controller.value = writeMention(
+      value.text,
+      match.start,
+      cursor,
+      name,
+    );
+    widget.focusNode.requestFocus();
+  }
+
+  void _chooseVariable(AiVariable variable) {
     final value = widget.controller.value;
     final cursor = value.selection.baseOffset;
     final match = _open.firstMatch(value.text.substring(0, cursor));
@@ -297,7 +392,8 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
 
   /// The tinted row: the first one on a keyboard device, none on the phone
   /// (rows are tapped there) until an arrow key is used.
-  int? _highlighted(List<AiVariable> matches) {
+  int? _highlighted(List<Object> matches) {
+    if (matches.isEmpty) return null;
     final selected = _selected ?? (_keyboardDevice ? 0 : null);
     return selected?.clamp(0, matches.length - 1);
   }
@@ -314,6 +410,10 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
       if (handled != null) return handled;
     }
     final matches = _matches;
+    if (_noOffers && key == LogicalKeyboardKey.escape) {
+      if (KEscClaim.take(event)) _close();
+      return KeyEventResult.handled;
+    }
     if (matches.isNotEmpty) {
       final at = _highlighted(matches);
       if (key == LogicalKeyboardKey.arrowDown) {
@@ -359,7 +459,13 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     final settings = ref.watch(composerSettingsProvider);
     widget.controller
       ..groupEnabled = settings.groupEnabled
-      ..missing = widget.missing;
+      ..missing = widget.missing
+      ..warned = widget.warned;
+    // The offers and the names in the "@" list follow both.
+    ref
+      ..watch(chatAttachmentsProvider)
+      // The "/name" the field paints.
+      ..watch(composerSkillTokenProvider);
     final matches = _matches;
     // Watched with no "/" typed too, so the list is there on its first key.
     final skills = _skills(ref.watch(chatSkillsProvider).value);
@@ -380,6 +486,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
           onTapOutside: mobile ? _onTapOutside : null,
           onTapUpOutside: mobile ? _onTapUpOutside : null,
           readOnly: !widget.editable,
+          inputFormatters: [WholeMentionDelete(widget.controller.tokensIn)],
           minLines: 1,
           maxLines: 6,
           keyboardType: TextInputType.multiline,
@@ -405,10 +512,18 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
               onStore: () => _openSkills(aiSettingsSkillStoreLocation),
               onManage: () => _openSkills(aiSettingsSkillsLocation),
             )
-          : matches.isEmpty
+          : matches.isEmpty && !_noOffers
           ? null
+          : _query!.mention
+          ? MentionList(
+              query: _query!.text,
+              items: matches.cast(),
+              nameOf: _nameOf,
+              selected: _highlighted(matches),
+              onChoose: _choose,
+            )
           : VariableList(
-              items: matches,
+              items: matches.cast(),
               selected: _highlighted(matches),
               onChoose: _choose,
             ),

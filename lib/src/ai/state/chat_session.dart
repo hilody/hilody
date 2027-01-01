@@ -16,12 +16,14 @@ import '../data/chat_turn_runner.dart';
 import '../data/conversation_store.dart';
 import '../data/loop_store_adapter.dart';
 import '../domain/chat_core.dart';
+import '../domain/conversation/parts.dart';
 import '../domain/loop/card_results.dart' show internalErrorView;
 import '../domain/loop/driver_results.dart';
 import '../domain/loop/loop_ports.dart';
 import '../domain/loop/loop_state.dart';
 import '../domain/output/chat_readiness.dart';
 import '../domain/permission.dart';
+import '../domain/variables/mention.dart';
 import '../domain/variables/title_rule.dart';
 import 'ai_conversation_store_provider.dart';
 import 'ai_settings_providers.dart';
@@ -188,12 +190,24 @@ class ChatSessionController extends Notifier<ChatSessionState> {
 
   // ── The turn ───────────────────────────────────────────────────────────
 
-  /// Sends [text] (variables filled, attached chips resolved) with the active
-  /// skill and runs the turn. Attachments are cleared only when the send is
-  /// accepted.
-  Future<SendResult> send(String text, {bool shortVersion = false}) async {
-    final attached = ref.read(chatAttachmentsProvider).attached;
-    if (text.trim().isEmpty && attached.isEmpty) return const SendFailed();
+  /// Sends [text] (variables filled, chips resolved) with the active skill and
+  /// runs the turn.
+  ///
+  /// [mentions] is what [text] names: each chip's data goes where its name
+  /// stands. When null, every attached chip goes with the message, and they
+  /// are cleared once the send is accepted.
+  Future<SendResult> send(
+    String text, {
+    bool shortVersion = false,
+    Map<String, ChipPart>? mentions,
+  }) async {
+    final chips = mentions == null
+        ? ref.read(chatAttachmentsProvider).attached
+        : [...mentions.values];
+    if (text.trim().isEmpty && chips.isEmpty) return const SendFailed();
+    final marked = mentions == null
+        ? null
+        : MarkedText(text, [...mentions.keys]);
     final choices = ref.read(composerSkillOverridesProvider);
     try {
       if (_driver == null) {
@@ -218,8 +232,8 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       final skill = await readSkillFor(ref, id, choices[id]);
       final prepared = await _requireCore().prepare(
         PrepareRequest(
-          text: text,
-          chips: attached,
+          text: marked?.text ?? text,
+          chips: chips,
           skill: skill,
           conversation: conversation,
           store: LoopStoreAdapter(_store),
@@ -237,8 +251,9 @@ class ChatSessionController extends Notifier<ChatSessionState> {
         return withSkillOwner(prepared.failure!, owner);
       }
 
+      final parts = marked?.place(prepared.parts) ?? prepared.parts;
       final first = !await _store.hasUserMessage(id);
-      final start = await driver.send(prepared.parts);
+      final start = await driver.send(parts);
       switch (start) {
         case DriverStarted(:final done, :final userMessageId):
           // The message is stored and running: a failure from here on must
@@ -250,12 +265,17 @@ class ChatSessionController extends Notifier<ChatSessionState> {
               skill == null ? SkillChoice.none : SkillChoice.skill(skill.id),
             );
             // Only the chips that went with this message: one attached while
-            // it was being prepared stays for the next.
-            ref.read(chatAttachmentsProvider.notifier).clearAttached(attached);
+            // it was being prepared stays for the next. Named chips stay, so
+            // the same name pasted again still means them.
+            if (mentions == null) {
+              ref.read(chatAttachmentsProvider.notifier).clearAttached(chips);
+            }
             if (first && conversation.titleAuto) {
               await _store.setAutoTitle(
                 id,
-                conversationTitle(prepared.displayText),
+                conversationTitle(
+                  marked?.restore(prepared.displayText) ?? prepared.displayText,
+                ),
               );
             }
           } on Object catch (e, s) {
