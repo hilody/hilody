@@ -540,7 +540,6 @@ const backupTables = <String, BackupTable>{
         'manifest_json',
         'package_dir',
         'package_sha256',
-        'consented_hosts_json',
       ],
       _importStamps: ['installed_at', 'updated_at'],
       _liveOnly: ['removed_at'],

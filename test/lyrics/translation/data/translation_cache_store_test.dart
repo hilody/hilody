@@ -26,8 +26,8 @@ void main() {
   }) => db.customStatement(
     'INSERT INTO plugins (install_id, kind, name, version, api_version, '
     'manifest_json, package_dir, package_sha256, origin, '
-    'consented_hosts_json, installed_at, updated_at, removed_at) '
-    "VALUES (?, ?, 'P', 1, 1, '{}', 'v1-1', ?, 'file', '[]', 1, 1, ?)",
+    'installed_at, updated_at, removed_at) '
+    "VALUES (?, ?, 'P', 1, 1, '{}', 'v1-1', ?, 'file', 1, 1, ?)",
     [id, kind, 'a' * 64, removedAt],
   );
 

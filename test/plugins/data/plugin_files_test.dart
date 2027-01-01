@@ -25,7 +25,6 @@ PluginRow _rowAt(String id, String? dir) => PluginRow(
   packageSha256: 'a' * 64,
   origin: 'file',
   originLabel: 'demo.zip',
-  consentedHostsJson: '[]',
   installedAt: 1,
   updatedAt: 1,
 );

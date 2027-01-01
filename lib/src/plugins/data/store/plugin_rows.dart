@@ -153,7 +153,6 @@ class PluginRows {
                 repoUrl: Value(source.repoUrl),
                 repoSlug: Value(source.repoSlug),
                 originLabel: Value(source.label),
-                consentedHostsJson: jsonEncode(draft.consentedHosts),
                 installedAt: now,
                 updatedAt: now,
               ),
@@ -276,7 +275,6 @@ class PluginRows {
         manifestJson: Value(draft.manifestJson),
         packageDir: Value(draft.packageDir),
         packageSha256: Value(draft.packageSha256),
-        consentedHostsJson: Value(jsonEncode(draft.consentedHosts)),
         updatedAt: Value(updatedAt),
       );
 

@@ -156,7 +156,6 @@ void main() {
                 ),
                 repoSlug: Value(origin == 'repo' ? 'audius' : null),
                 originLabel: Value(origin == 'file' ? 'a.zip' : null),
-                consentedHostsJson: '[]',
                 installedAt: installedAt,
                 updatedAt: installedAt,
                 removedAt: Value(removedAt),

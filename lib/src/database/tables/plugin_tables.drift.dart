@@ -317,7 +317,6 @@ typedef $$PluginsTableCreateCompanionBuilder = i1.PluginsCompanion Function({
   i0.Value<String?> repoUrl,
   i0.Value<String?> repoSlug,
   i0.Value<String?> originLabel,
-  required String consentedHostsJson,
   required int installedAt,
   required int updatedAt,
   i0.Value<int?> removedAt,
@@ -337,7 +336,6 @@ typedef $$PluginsTableUpdateCompanionBuilder = i1.PluginsCompanion Function({
   i0.Value<String?> repoUrl,
   i0.Value<String?> repoSlug,
   i0.Value<String?> originLabel,
-  i0.Value<String> consentedHostsJson,
   i0.Value<int> installedAt,
   i0.Value<int> updatedAt,
   i0.Value<int?> removedAt,
@@ -452,11 +450,6 @@ class $$PluginsTableFilterComposer
 
   i0.ColumnFilters<String> get originLabel => $composableBuilder(
     column: $table.originLabel,
-    builder: (column) => i0.ColumnFilters(column),
-  );
-
-  i0.ColumnFilters<String> get consentedHostsJson => $composableBuilder(
-    column: $table.consentedHostsJson,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -577,11 +570,6 @@ class $$PluginsTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
-  i0.ColumnOrderings<String> get consentedHostsJson => $composableBuilder(
-    column: $table.consentedHostsJson,
-    builder: (column) => i0.ColumnOrderings(column),
-  );
-
   i0.ColumnOrderings<int> get installedAt => $composableBuilder(
     column: $table.installedAt,
     builder: (column) => i0.ColumnOrderings(column),
@@ -653,11 +641,6 @@ class $$PluginsTableAnnotationComposer
 
   i0.GeneratedColumn<String> get originLabel => $composableBuilder(
     column: $table.originLabel,
-    builder: (column) => column,
-  );
-
-  i0.GeneratedColumn<String> get consentedHostsJson => $composableBuilder(
-    column: $table.consentedHostsJson,
     builder: (column) => column,
   );
 
@@ -741,7 +724,6 @@ class $$PluginsTableTableManager
                 i0.Value<String?> repoUrl = const i0.Value.absent(),
                 i0.Value<String?> repoSlug = const i0.Value.absent(),
                 i0.Value<String?> originLabel = const i0.Value.absent(),
-                i0.Value<String> consentedHostsJson = const i0.Value.absent(),
                 i0.Value<int> installedAt = const i0.Value.absent(),
                 i0.Value<int> updatedAt = const i0.Value.absent(),
                 i0.Value<int?> removedAt = const i0.Value.absent(),
@@ -760,7 +742,6 @@ class $$PluginsTableTableManager
                 repoUrl: repoUrl,
                 repoSlug: repoSlug,
                 originLabel: originLabel,
-                consentedHostsJson: consentedHostsJson,
                 installedAt: installedAt,
                 updatedAt: updatedAt,
                 removedAt: removedAt,
@@ -781,7 +762,6 @@ class $$PluginsTableTableManager
                 i0.Value<String?> repoUrl = const i0.Value.absent(),
                 i0.Value<String?> repoSlug = const i0.Value.absent(),
                 i0.Value<String?> originLabel = const i0.Value.absent(),
-                required String consentedHostsJson,
                 required int installedAt,
                 required int updatedAt,
                 i0.Value<int?> removedAt = const i0.Value.absent(),
@@ -800,7 +780,6 @@ class $$PluginsTableTableManager
                 repoUrl: repoUrl,
                 repoSlug: repoSlug,
                 originLabel: originLabel,
-                consentedHostsJson: consentedHostsJson,
                 installedAt: installedAt,
                 updatedAt: updatedAt,
                 removedAt: removedAt,
@@ -1951,17 +1930,6 @@ class $PluginsTable extends i2.Plugins
         type: i0.DriftSqlType.string,
         requiredDuringInsert: false,
       );
-  static const i0.VerificationMeta _consentedHostsJsonMeta =
-      const i0.VerificationMeta('consentedHostsJson');
-  @override
-  late final i0.GeneratedColumn<String> consentedHostsJson =
-      i0.GeneratedColumn<String>(
-        'consented_hosts_json',
-        aliasedName,
-        false,
-        type: i0.DriftSqlType.string,
-        requiredDuringInsert: true,
-      );
   static const i0.VerificationMeta _installedAtMeta = const i0.VerificationMeta(
     'installedAt',
   );
@@ -2010,7 +1978,6 @@ class $PluginsTable extends i2.Plugins
     repoUrl,
     repoSlug,
     originLabel,
-    consentedHostsJson,
     installedAt,
     updatedAt,
     removedAt,
@@ -2130,17 +2097,6 @@ class $PluginsTable extends i2.Plugins
         ),
       );
     }
-    if (data.containsKey('consented_hosts_json')) {
-      context.handle(
-        _consentedHostsJsonMeta,
-        consentedHostsJson.isAcceptableOrUnknown(
-          data['consented_hosts_json']!,
-          _consentedHostsJsonMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_consentedHostsJsonMeta);
-    }
     if (data.containsKey('installed_at')) {
       context.handle(
         _installedAtMeta,
@@ -2227,10 +2183,6 @@ class $PluginsTable extends i2.Plugins
         i0.DriftSqlType.string,
         data['${effectivePrefix}origin_label'],
       ),
-      consentedHostsJson: attachedDatabase.typeMapping.read(
-        i0.DriftSqlType.string,
-        data['${effectivePrefix}consented_hosts_json'],
-      )!,
       installedAt: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.int,
         data['${effectivePrefix}installed_at'],
@@ -2282,11 +2234,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
 
   /// File name (`file`) or link (`link`); null for a repository install.
   final String? originLabel;
-
-  /// JSON array of the manifest's hosts at install / update. Kept for older
-  /// app versions, which ask before an update adds one; this app does not
-  /// read it.
-  final String consentedHostsJson;
   final int installedAt;
 
   /// Epoch ms of the last package switch or removal; strictly increases.
@@ -2308,7 +2255,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
     this.repoUrl,
     this.repoSlug,
     this.originLabel,
-    required this.consentedHostsJson,
     required this.installedAt,
     required this.updatedAt,
     this.removedAt,
@@ -2339,7 +2285,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
     if (!nullToAbsent || originLabel != null) {
       map['origin_label'] = i0.Variable<String>(originLabel);
     }
-    map['consented_hosts_json'] = i0.Variable<String>(consentedHostsJson);
     map['installed_at'] = i0.Variable<int>(installedAt);
     map['updated_at'] = i0.Variable<int>(updatedAt);
     if (!nullToAbsent || removedAt != null) {
@@ -2373,7 +2318,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
       originLabel: originLabel == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(originLabel),
-      consentedHostsJson: i0.Value(consentedHostsJson),
       installedAt: i0.Value(installedAt),
       updatedAt: i0.Value(updatedAt),
       removedAt: removedAt == null && nullToAbsent
@@ -2401,9 +2345,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
       repoUrl: serializer.fromJson<String?>(json['repoUrl']),
       repoSlug: serializer.fromJson<String?>(json['repoSlug']),
       originLabel: serializer.fromJson<String?>(json['originLabel']),
-      consentedHostsJson: serializer.fromJson<String>(
-        json['consentedHostsJson'],
-      ),
       installedAt: serializer.fromJson<int>(json['installedAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       removedAt: serializer.fromJson<int?>(json['removedAt']),
@@ -2426,7 +2367,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
       'repoUrl': serializer.toJson<String?>(repoUrl),
       'repoSlug': serializer.toJson<String?>(repoSlug),
       'originLabel': serializer.toJson<String?>(originLabel),
-      'consentedHostsJson': serializer.toJson<String>(consentedHostsJson),
       'installedAt': serializer.toJson<int>(installedAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
       'removedAt': serializer.toJson<int?>(removedAt),
@@ -2447,7 +2387,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
     i0.Value<String?> repoUrl = const i0.Value.absent(),
     i0.Value<String?> repoSlug = const i0.Value.absent(),
     i0.Value<String?> originLabel = const i0.Value.absent(),
-    String? consentedHostsJson,
     int? installedAt,
     int? updatedAt,
     i0.Value<int?> removedAt = const i0.Value.absent(),
@@ -2465,7 +2404,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
     repoUrl: repoUrl.present ? repoUrl.value : this.repoUrl,
     repoSlug: repoSlug.present ? repoSlug.value : this.repoSlug,
     originLabel: originLabel.present ? originLabel.value : this.originLabel,
-    consentedHostsJson: consentedHostsJson ?? this.consentedHostsJson,
     installedAt: installedAt ?? this.installedAt,
     updatedAt: updatedAt ?? this.updatedAt,
     removedAt: removedAt.present ? removedAt.value : this.removedAt,
@@ -2495,9 +2433,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
       originLabel: data.originLabel.present
           ? data.originLabel.value
           : this.originLabel,
-      consentedHostsJson: data.consentedHostsJson.present
-          ? data.consentedHostsJson.value
-          : this.consentedHostsJson,
       installedAt: data.installedAt.present
           ? data.installedAt.value
           : this.installedAt,
@@ -2522,7 +2457,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
           ..write('repoUrl: $repoUrl, ')
           ..write('repoSlug: $repoSlug, ')
           ..write('originLabel: $originLabel, ')
-          ..write('consentedHostsJson: $consentedHostsJson, ')
           ..write('installedAt: $installedAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('removedAt: $removedAt')
@@ -2545,7 +2479,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
     repoUrl,
     repoSlug,
     originLabel,
-    consentedHostsJson,
     installedAt,
     updatedAt,
     removedAt,
@@ -2567,7 +2500,6 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
           other.repoUrl == this.repoUrl &&
           other.repoSlug == this.repoSlug &&
           other.originLabel == this.originLabel &&
-          other.consentedHostsJson == this.consentedHostsJson &&
           other.installedAt == this.installedAt &&
           other.updatedAt == this.updatedAt &&
           other.removedAt == this.removedAt);
@@ -2587,7 +2519,6 @@ class PluginsCompanion extends i0.UpdateCompanion<i1.PluginRow> {
   final i0.Value<String?> repoUrl;
   final i0.Value<String?> repoSlug;
   final i0.Value<String?> originLabel;
-  final i0.Value<String> consentedHostsJson;
   final i0.Value<int> installedAt;
   final i0.Value<int> updatedAt;
   final i0.Value<int?> removedAt;
@@ -2606,7 +2537,6 @@ class PluginsCompanion extends i0.UpdateCompanion<i1.PluginRow> {
     this.repoUrl = const i0.Value.absent(),
     this.repoSlug = const i0.Value.absent(),
     this.originLabel = const i0.Value.absent(),
-    this.consentedHostsJson = const i0.Value.absent(),
     this.installedAt = const i0.Value.absent(),
     this.updatedAt = const i0.Value.absent(),
     this.removedAt = const i0.Value.absent(),
@@ -2626,7 +2556,6 @@ class PluginsCompanion extends i0.UpdateCompanion<i1.PluginRow> {
     this.repoUrl = const i0.Value.absent(),
     this.repoSlug = const i0.Value.absent(),
     this.originLabel = const i0.Value.absent(),
-    required String consentedHostsJson,
     required int installedAt,
     required int updatedAt,
     this.removedAt = const i0.Value.absent(),
@@ -2639,7 +2568,6 @@ class PluginsCompanion extends i0.UpdateCompanion<i1.PluginRow> {
        manifestJson = i0.Value(manifestJson),
        packageSha256 = i0.Value(packageSha256),
        origin = i0.Value(origin),
-       consentedHostsJson = i0.Value(consentedHostsJson),
        installedAt = i0.Value(installedAt),
        updatedAt = i0.Value(updatedAt);
   static i0.Insertable<i1.PluginRow> custom({
@@ -2656,7 +2584,6 @@ class PluginsCompanion extends i0.UpdateCompanion<i1.PluginRow> {
     i0.Expression<String>? repoUrl,
     i0.Expression<String>? repoSlug,
     i0.Expression<String>? originLabel,
-    i0.Expression<String>? consentedHostsJson,
     i0.Expression<int>? installedAt,
     i0.Expression<int>? updatedAt,
     i0.Expression<int>? removedAt,
@@ -2676,8 +2603,6 @@ class PluginsCompanion extends i0.UpdateCompanion<i1.PluginRow> {
       if (repoUrl != null) 'repo_url': repoUrl,
       if (repoSlug != null) 'repo_slug': repoSlug,
       if (originLabel != null) 'origin_label': originLabel,
-      if (consentedHostsJson != null)
-        'consented_hosts_json': consentedHostsJson,
       if (installedAt != null) 'installed_at': installedAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (removedAt != null) 'removed_at': removedAt,
@@ -2699,7 +2624,6 @@ class PluginsCompanion extends i0.UpdateCompanion<i1.PluginRow> {
     i0.Value<String?>? repoUrl,
     i0.Value<String?>? repoSlug,
     i0.Value<String?>? originLabel,
-    i0.Value<String>? consentedHostsJson,
     i0.Value<int>? installedAt,
     i0.Value<int>? updatedAt,
     i0.Value<int?>? removedAt,
@@ -2719,7 +2643,6 @@ class PluginsCompanion extends i0.UpdateCompanion<i1.PluginRow> {
       repoUrl: repoUrl ?? this.repoUrl,
       repoSlug: repoSlug ?? this.repoSlug,
       originLabel: originLabel ?? this.originLabel,
-      consentedHostsJson: consentedHostsJson ?? this.consentedHostsJson,
       installedAt: installedAt ?? this.installedAt,
       updatedAt: updatedAt ?? this.updatedAt,
       removedAt: removedAt ?? this.removedAt,
@@ -2769,11 +2692,6 @@ class PluginsCompanion extends i0.UpdateCompanion<i1.PluginRow> {
     if (originLabel.present) {
       map['origin_label'] = i0.Variable<String>(originLabel.value);
     }
-    if (consentedHostsJson.present) {
-      map['consented_hosts_json'] = i0.Variable<String>(
-        consentedHostsJson.value,
-      );
-    }
     if (installedAt.present) {
       map['installed_at'] = i0.Variable<int>(installedAt.value);
     }
@@ -2805,7 +2723,6 @@ class PluginsCompanion extends i0.UpdateCompanion<i1.PluginRow> {
           ..write('repoUrl: $repoUrl, ')
           ..write('repoSlug: $repoSlug, ')
           ..write('originLabel: $originLabel, ')
-          ..write('consentedHostsJson: $consentedHostsJson, ')
           ..write('installedAt: $installedAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('removedAt: $removedAt, ')

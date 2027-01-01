@@ -82,7 +82,6 @@ PluginRow _plugin(String id, {int updatedAt = 1}) => PluginRow(
   }),
   packageSha256: 'x',
   origin: 'file',
-  consentedHostsJson: '[]',
   installedAt: 7,
   updatedAt: updatedAt,
 );

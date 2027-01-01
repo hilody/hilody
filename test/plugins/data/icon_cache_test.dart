@@ -263,7 +263,6 @@ void main() {
         packageSha256: 'a' * 64,
         origin: 'file',
         originLabel: 'demo.zip',
-        consentedHostsJson: '[]',
         installedAt: 1,
         updatedAt: 1,
       );

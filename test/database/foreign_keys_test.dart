@@ -132,9 +132,9 @@ void main() {
     const id = 'plugin-00000000000000000000000000000001';
     await db.customStatement(
       'INSERT INTO plugins (install_id, kind, name, version, api_version, '
-      "manifest_json, package_sha256, origin, consented_hosts_json, "
+      "manifest_json, package_sha256, origin, "
       "installed_at, updated_at) VALUES (?, 'lyrics', 'P', 1, 1, '{}', ?, "
-      "'file', '[]', 1, 1)",
+      "'file', 1, 1)",
       [id, 'a' * 64],
     );
     await db.customStatement(

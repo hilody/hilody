@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +38,7 @@ void main() {
   }
 
   group('install', () {
-    test('inserts a live row with its data row and consented hosts', () async {
+    test('inserts a live row with its data row', () async {
       final (outcome, row) = await rows.installOrRevive(
         id,
         draftOf(packageOf()),
@@ -49,7 +50,6 @@ void main() {
       expect(row.version, 3);
       expect(row.author, 'someone');
       expect(row.packageDir, 'v3-1000');
-      expect(jsonDecode(row.consentedHostsJson), ['music.example.com']);
       expect(row.source?.origin, PluginOrigin.repo);
       expect(row.installedAt, 1000);
       expect(await db.select(db.pluginData).get(), hasLength(1));
@@ -108,7 +108,6 @@ void main() {
         manifestJson: 'x' * (64 * 1024 + 1),
         packageDir: 'v1-1',
         packageSha256: 'a' * 64,
-        consentedHosts: const [],
       );
       await expectLater(
         rows.installOrRevive(id, big, repo),
@@ -153,7 +152,6 @@ void main() {
       expect(outcome, PluginInstallWrite.revived);
       expect(row.isLive, isTrue);
       expect(row.removedAt, isNull);
-      expect(jsonDecode(row.consentedHostsJson), ['other.example.com']);
       expect(row.origin, 'link');
       expect(row.repoUrl, isNull);
       expect(row.originLabel, 'https://x.example.com/p.zip');
@@ -217,10 +215,6 @@ void main() {
       ))!.now;
       expect(row.version, 4);
       expect(row.packageDir, 'v4-5000');
-      expect(jsonDecode(row.consentedHostsJson), [
-        'music.example.com',
-        'new.example.com',
-      ]);
       expect(row.updatedAt, 5000);
       expect(row.installedAt, first.installedAt);
       expect(row.origin, 'repo');

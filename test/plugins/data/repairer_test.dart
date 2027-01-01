@@ -33,7 +33,6 @@ void main() {
       expect((result as Installed).outcome, InstallOutcome.repaired);
       final row = (await h.rows.liveById(id))!;
       expect(await h.files.exists(row), isTrue);
-      expect(row.consentedHostsJson, before.consentedHostsJson);
       expect(row.installedAt, before.installedAt);
     });
 

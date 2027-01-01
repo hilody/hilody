@@ -24,7 +24,6 @@ Future<void> _insertPlugin(
     'package_dir': 'v1-1',
     'package_sha256': 'a' * 64,
     'origin': 'file',
-    'consented_hosts_json': '[]',
     'installed_at': 1,
     'updated_at': 1,
     ...over,

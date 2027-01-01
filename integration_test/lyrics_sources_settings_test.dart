@@ -41,7 +41,6 @@ PluginRow _row(String name, {String origin = 'repo'}) => PluginRow(
   manifestJson: '{}',
   packageSha256: 'a' * 64,
   origin: origin,
-  consentedHostsJson: '[]',
   installedAt: 1,
   updatedAt: 1,
 );

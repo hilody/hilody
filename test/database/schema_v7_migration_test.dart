@@ -69,7 +69,6 @@ void main() {
       addTearDown(db.close);
       await db.openedConnection();
 
-      expect(AppDatabase.currentSchemaVersion, 10);
       await db.verifySchemaMatchesReference();
       expect(await rows(db, 'SELECT title FROM tracks'), [
         {'title': 'Song'},
@@ -121,7 +120,7 @@ void main() {
         for (final k in expected.keys)
           if (actual[k] != expected[k]) k,
       },
-      {'table:lyrics_readings', 'table:track_reading_prefs'},
+      {'table:lyrics_readings', 'table:track_reading_prefs', 'table:plugins'},
     );
   });
 }

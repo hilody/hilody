@@ -121,10 +121,6 @@ class Plugins extends Table {
   /// File name (`file`) or link (`link`); null for a repository install.
   TextColumn get originLabel => text().nullable()();
 
-  /// JSON array of the manifest's hosts at install / update. Kept for older
-  /// app versions, which ask before an update adds one; this app does not
-  /// read it.
-  TextColumn get consentedHostsJson => text()();
   IntColumn get installedAt => integer()();
 
   /// Epoch ms of the last package switch or removal; strictly increases.

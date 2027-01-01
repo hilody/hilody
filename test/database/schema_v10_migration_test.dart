@@ -150,7 +150,7 @@ void main() {
       await db.verifySchemaMatchesReference();
       await db.close();
       final after = withRaw(snapshot);
-      expect(after['version'], 10);
+      expect(after['version'], AppDatabase.currentSchemaVersion);
       for (final table in [..._kept, 'ai_skills', 'ai_store_skills']) {
         // The v9 step, for an older file, marks stored catalogs to be read.
         final rows = table == 'plugin_repos' && (before['version']! as int) < 9
@@ -171,7 +171,6 @@ void main() {
   for (final version in _fixtures) {
     test('v$version upgrades keeping its rows, then opens again', () async {
       final before = seed(version);
-      expect(AppDatabase.currentSchemaVersion, 10);
       await upgradeAndCheck(before);
     });
   }
@@ -181,6 +180,8 @@ void main() {
     final expected = await dumpSchema(ref);
     await ref.close();
     _new.forEach(expected.remove);
+    // Changed in v11.
+    expected.remove('table:plugins');
     seed(9);
     final actual = withRaw(
       (raw) => {

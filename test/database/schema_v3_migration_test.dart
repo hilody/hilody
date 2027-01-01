@@ -716,20 +716,25 @@ void main() {
           'index:restore_pending_key',
           'index:restore_pending_track',
         };
-        const v5AlteredObjects = {'table:lyrics_pins', 'table:online_lyrics'};
+        // Changed in v5, and `plugins` in v11.
+        const alteredObjects = {
+          'table:lyrics_pins',
+          'table:online_lyrics',
+          'table:plugins',
+        };
         final expectedWithoutLater = {
           for (final e in expected.entries)
             if (!_v3Objects.contains(e.key) &&
                 !laterNewObjects.contains(e.key) &&
-                !v5AlteredObjects.contains(e.key))
+                !alteredObjects.contains(e.key))
               e.key: e.value,
         };
         final actualWithoutAltered = {
           for (final e in actual.entries)
-            if (!v5AlteredObjects.contains(e.key)) e.key: e.value,
+            if (!alteredObjects.contains(e.key)) e.key: e.value,
         };
         expect(actualWithoutAltered, expectedWithoutLater);
-        expect(actual.keys, containsAll(v5AlteredObjects));
+        expect(actual.keys, containsAll(alteredObjects));
       },
     );
 

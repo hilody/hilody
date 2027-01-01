@@ -68,7 +68,6 @@ PluginRow liveRow(
   packageSha256: 'a' * 64,
   origin: origin,
   originLabel: origin == 'file' ? '$name.zip' : null,
-  consentedHostsJson: '[]',
   installedAt: 1,
   updatedAt: 1,
 );
