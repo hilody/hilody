@@ -52,7 +52,7 @@ void main() {
       'a running job counts the lines translated, not only chunks',
       () async {
         final hand = HandRuns();
-        t.h.runner.on(svc, 'translate', hand.call);
+        t.h.runner.on(svc, 'translate.lines', hand.call);
         t.show(id, [..._lyrics, _lyrics.first]);
         final sub = watch();
         await start(sub);
@@ -74,7 +74,7 @@ void main() {
       'a failure after saved chunks keeps their lines and counts them',
       () async {
         var n = 0;
-        t.h.runner.on(svc, 'translate', (r, _) {
+        t.h.runner.on(svc, 'translate.lines', (r, _) {
           n++;
           return n == 1
               ? translated(r)
@@ -102,7 +102,7 @@ void main() {
     test('a failure with nothing saved shows no lines', () async {
       t.h.runner.on(
         svc,
-        'translate',
+        'translate.lines',
         (r, _) => const RunScriptError(RunErrorKind.quota, 'x'),
       );
       t.show(id, _lyrics);
@@ -118,7 +118,7 @@ void main() {
       'the credit names the plugin and the language; partial counts',
       () async {
         var n = 0;
-        t.h.runner.on(svc, 'translate', (r, _) {
+        t.h.runner.on(svc, 'translate.lines', (r, _) {
           n++;
           return n == 1
               ? translated(r)
@@ -138,7 +138,7 @@ void main() {
     );
 
     test('a complete translation is credited without counts', () async {
-      t.h.runner.on(svc, 'translate', (r, _) => translated(r));
+      t.h.runner.on(svc, 'translate.lines', (r, _) => translated(r));
       t.show(id, ['a']);
       final credit = t.c.listen(translationCreditProvider(id), (_, _) {});
       await start(t.c.listen(trackTranslationProvider(id), (_, _) {}));
@@ -215,7 +215,7 @@ void main() {
       id = await t.song('a.flac');
       await t.turnOn();
       t.chooseService(svc);
-      t.h.runner.on(svc, 'translate', (r, _) => translated(r));
+      t.h.runner.on(svc, 'translate.lines', (r, _) => translated(r));
     }
 
     tearDown(() => t.dispose());

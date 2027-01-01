@@ -22,13 +22,13 @@ Future<RunOutcome> _after(RunOutcome o) =>
 class RowsScript {
   RowsScript() {
     runner
-      ..on(sourceId, 'home', (_, _) => _after(RunOk(rowsHomeJson)))
+      ..on(sourceId, 'music.home', (_, _) => _after(RunOk(rowsHomeJson)))
       ..on(sourceId, 'tab1', (_, _) => _after(RunOk(rowsShelvesJson)))
       ..on(sourceId, 'tab2', (_, _) => _after(RunOk(rowsRankedMixedJson)))
       ..on(sourceId, 'tab3', (_, _) => _after(RunOk(rowsRankedJson)))
-      ..on(sourceId, 'album', (_, _) => _page(rowsAlbumJson))
-      ..on(sourceId, 'playlist', (_, _) => _page(rowsPlaylistJson))
-      ..on(sourceId, 'artist', (_, _) => _page(rowsArtistJson));
+      ..on(sourceId, 'music.album', (_, _) => _page(rowsAlbumJson))
+      ..on(sourceId, 'music.playlist', (_, _) => _page(rowsPlaylistJson))
+      ..on(sourceId, 'music.artist', (_, _) => _page(rowsArtistJson));
   }
 
   final runner = FakePluginRunner();

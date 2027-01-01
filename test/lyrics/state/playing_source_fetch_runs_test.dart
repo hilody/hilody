@@ -45,7 +45,7 @@ void main() {
     track = await h.addRemoteSong(src, 'vid1');
     item = SourceItem(installId: src, account: null, itemId: 'vid1');
     pins = PinStore(h.db);
-    h.runner.answer(lrclib, 'search', searchAnswer([]));
+    h.runner.answer(lrclib, 'lyrics.search', searchAnswer([]));
   }
 
   tearDown(() => h.dispose());
@@ -162,7 +162,7 @@ void main() {
     Future<PlayingFetchResult> refuseDuring(String text) async {
       h.runner.answer(
         lrclib,
-        'search',
+        'lyrics.search',
         searchAnswer([searchItem(id: 'x', lyrics: _text)]),
       );
       final gate = h.sourceLyrics.block(src);

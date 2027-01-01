@@ -65,7 +65,7 @@ void main() {
   test('a failed stream.js run is not written again', () async {
     rig.w.runner.answer(
       rig.w.installId,
-      'stream',
+      'music.stream',
       const RunFailed(RunFailReason.internal),
     );
     expect(await rig.open(await rig.url()), isNull);

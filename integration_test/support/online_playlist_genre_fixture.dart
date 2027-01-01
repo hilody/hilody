@@ -90,7 +90,7 @@ class PgScript {
     runner
       ..on(
         sourceId,
-        'home',
+        'music.home',
         (_, _) => _after(
           RunOk(variant == PgVariant.onePage ? homeOnePageJson : homeTabsJson),
         ),
@@ -98,12 +98,12 @@ class PgScript {
       ..on(sourceId, 'tab1', (_, _) => _after(RunOk(khamPhaJson)))
       ..on(sourceId, 'tab2', (_, _) => _after(RunOk(playlistGridJson)))
       ..on(sourceId, 'more', (_, _) => _after(RunOk(lazyJson)))
-      ..on(sourceId, 'artist', (_, _) => _after(RunOk(artistJson)))
-      ..on(sourceId, 'playlist', (req, _) {
+      ..on(sourceId, 'music.artist', (_, _) => _after(RunOk(artistJson)))
+      ..on(sourceId, 'music.playlist', (req, _) {
         final next = (req.input as Map?)?['next'] as String?;
         pagesAsked.add(next ?? 'page-1');
         return _after(RunOk(playlistJson(next == null ? 0 : 1)));
       })
-      ..on(sourceId, 'genre', (req, _) => _genre(req.input));
+      ..on(sourceId, 'music.genre', (req, _) => _genre(req.input));
   }
 }

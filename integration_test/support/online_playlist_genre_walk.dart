@@ -65,7 +65,7 @@ Future<void> walkKhamPhaAndPlaylist(
   await tester.tap(cardTitled('Today’s Top Hits').first);
   await pumpUntilFound(tester, songRows);
   await pumpFor(tester, 800);
-  expect(rig.runs('playlist'), 1);
+  expect(rig.runs('music.playlist'), 1);
   expect(find.text('Spotify'), findsWidgets);
   // The count is the end of the hero's third line ("Playlist · Audius · 30+ bài").
   expect(find.textContaining(l10n.onlineManySongs(30)), findsWidgets);

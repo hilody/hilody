@@ -62,7 +62,7 @@ void main() {
       final rig = PageRig()..open();
       await settle();
       final call = rig.client.pages.single;
-      expect(call.script!.script, 'genre');
+      expect(call.script!.script, 'music.genre');
       expect(call.script!.input, 'lofi');
       expect(call.next, isNull);
     });
@@ -339,7 +339,7 @@ void main() {
       expect(declared('tab1'), declared('tab1'));
       expect(declared('tab1') == declared('tab2'), isFalse);
       const PagedScript genre = GenreScript();
-      const PagedScript same = DeclaredScript('genre');
+      const PagedScript same = DeclaredScript('music.genre');
       expect(genre == same, isFalse);
     });
   });

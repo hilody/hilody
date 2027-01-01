@@ -58,7 +58,7 @@ void main() {
     test(
       'sends the chunks one by one, caches each, then completes the row',
       () async {
-        rig.runner.on(_a, 'translate', (r, _) => translated(r));
+        rig.runner.on(_a, 'translate.lines', (r, _) => translated(r));
         rig.jobs.request(_key, _req(['a', 'b', 'c', 'd', 'e']), w1);
         await rig.jobs.whenIdle();
 
@@ -82,7 +82,7 @@ void main() {
     );
 
     test('sends no configAppend and never logs the input', () async {
-      rig.runner.on(_a, 'translate', (r, _) => translated(r));
+      rig.runner.on(_a, 'translate.lines', (r, _) => translated(r));
       rig.jobs.request(_key, _req(['a']), w1);
       await rig.jobs.whenIdle();
       for (final call in rig.runner.calls) {
@@ -92,7 +92,7 @@ void main() {
     });
 
     test('is joined, not run twice, when two views ask for it', () async {
-      rig.runner.on(_a, 'translate', (r, _) => translated(r));
+      rig.runner.on(_a, 'translate.lines', (r, _) => translated(r));
       rig.jobs.request(_key, _req(['a']), w1);
       rig.jobs.request(_key, _req(['a']), w2);
       await rig.jobs.whenIdle();
@@ -100,7 +100,7 @@ void main() {
     });
 
     test('a complete row is not sent again', () async {
-      rig.runner.on(_a, 'translate', (r, _) => translated(r));
+      rig.runner.on(_a, 'translate.lines', (r, _) => translated(r));
       rig.jobs.request(_key, _req(['a']), w1);
       await rig.jobs.whenIdle();
       rig.jobs.request(_key, _req(['a']), w1);
@@ -132,7 +132,7 @@ void main() {
       two = EngineRig(parallel: 2);
       two.services.plugins[_a] = snapshotOf(_a, maxLines: 2);
       hand = HandRuns();
-      two.runner.on(_a, 'translate', hand.call);
+      two.runner.on(_a, 'translate.lines', hand.call);
     });
     tearDown(() => two.dispose());
 
@@ -150,7 +150,7 @@ void main() {
     }
 
     test('translation itself still sends one', () async {
-      rig.runner.on(_a, 'translate', hand.call);
+      rig.runner.on(_a, 'translate.lines', hand.call);
       rig.jobs.request(_key, _req(lines), w1);
       await pumpEventQueue();
       expect(hand.running, hasLength(1));
@@ -277,7 +277,7 @@ void main() {
 
   group('an unsupported target', () {
     test('fails before sending anything and caches nothing', () async {
-      rig.runner.on(_a, 'translate', (r, _) => translated(r));
+      rig.runner.on(_a, 'translate.lines', (r, _) => translated(r));
       final ja = keyOf('h1', to: 'ja');
       rig.jobs.request(ja, _req(['a']), w1);
       await rig.jobs.whenIdle();
@@ -297,7 +297,7 @@ void main() {
   });
 
   test('disposing the engine cancels the forced run in flight', () async {
-    rig.runner.blockUntilCancelled(_a, 'translate');
+    rig.runner.blockUntilCancelled(_a, 'translate.lines');
     rig.jobs.request(_key, _req(['a']), w1, forced: true);
     await pumpEventQueue();
     rig.jobs.dispose();
@@ -307,8 +307,8 @@ void main() {
 
   group('failed jobs nobody watches', () {
     for (final (name, script, to) in [
-      ('translate', const TranslateScript() as ChunkScript, 'vi'),
-      ('romanize', const RomanizeScript(), 'ja'),
+      ('translate.lines', const TranslateScript() as ChunkScript, 'vi'),
+      ('romanize.lines', const RomanizeScript(), 'ja'),
     ]) {
       group(name, () {
         late EngineRig r;
@@ -443,7 +443,7 @@ void main() {
       'two songs requested never run at once, first come first served',
       () async {
         final hand = HandRuns();
-        rig.runner.on(_a, 'translate', hand.call);
+        rig.runner.on(_a, 'translate.lines', hand.call);
         rig.jobs.request(keyOf('h1'), _req(['a']), w1);
         rig.jobs.request(keyOf('h2'), _req(['b']), w2);
         await pumpEventQueue();
@@ -464,7 +464,7 @@ void main() {
 
     test('a queued job nobody wants any more is never sent', () async {
       final hand = HandRuns();
-      rig.runner.on(_a, 'translate', hand.call);
+      rig.runner.on(_a, 'translate.lines', hand.call);
       rig.jobs.request(keyOf('h1'), _req(['a']), w1);
       rig.jobs.request(keyOf('h2'), _req(['b']), w2);
       await pumpEventQueue();
@@ -485,7 +485,7 @@ void main() {
       'switching translation off drops the unsent chunks, keeps the sent',
       () async {
         final hand = HandRuns();
-        rig.runner.on(_a, 'translate', hand.call);
+        rig.runner.on(_a, 'translate.lines', hand.call);
         rig.jobs.request(_key, _req(['a', 'b', 'c', 'd']), w1);
         await pumpEventQueue();
         rig.on = false;
@@ -505,7 +505,7 @@ void main() {
       'the song changes during chunk 1: chunk 1 cached, chunk 2 not sent',
       () async {
         final hand = HandRuns();
-        rig.runner.on(_a, 'translate', hand.call);
+        rig.runner.on(_a, 'translate.lines', hand.call);
         rig.jobs.request(_key, _req(['a', 'b', 'c', 'd']), w1);
         await pumpEventQueue();
         rig.jobs.release(_key, w1);
@@ -521,7 +521,7 @@ void main() {
     test('every view gone mid-chunk: the chunk is cached and the row '
         'completed', () async {
       final hand = HandRuns();
-      rig.runner.on(_a, 'translate', hand.call);
+      rig.runner.on(_a, 'translate.lines', hand.call);
       rig.jobs.request(_key, _req(['a', 'b']), w1);
       rig.jobs.request(_key, _req(['a', 'b']), w2);
       await pumpEventQueue();
@@ -538,7 +538,7 @@ void main() {
       'killed after chunk 1 of 3: a new engine sends only chunks 2 and 3',
       () async {
         final hand = HandRuns();
-        rig.runner.on(_a, 'translate', hand.call);
+        rig.runner.on(_a, 'translate.lines', hand.call);
         rig.jobs.request(_key, _req(['a', 'b', 'c', 'd', 'e']), w1);
         await pumpEventQueue();
         hand.answer(translated); // chunk 1 is cached
@@ -552,7 +552,7 @@ void main() {
         expect((await row())!.lines.keys, ['a', 'b']);
 
         rig.runner.calls.clear();
-        rig.runner.on(_a, 'translate', (r, _) => translated(r));
+        rig.runner.on(_a, 'translate.lines', (r, _) => translated(r));
         rig.jobs = rig.newEngine();
         rig.jobs.request(_key, _req(['a', 'b', 'c', 'd', 'e']), w1);
         await rig.jobs.whenIdle();
@@ -566,7 +566,7 @@ void main() {
 
     test('a disposed engine writes nothing and notifies nobody', () async {
       final hand = HandRuns();
-      rig.runner.on(_a, 'translate', hand.call);
+      rig.runner.on(_a, 'translate.lines', hand.call);
       rig.jobs.request(_key, _req(['a']), w1);
       await pumpEventQueue();
       final before = rig.changes;
@@ -582,7 +582,7 @@ void main() {
     test('chunk 2 of 3 fails: the failure stays, nothing retries by itself, '
         'a retry sends only chunks 2 and 3', () async {
       var n = 0;
-      rig.runner.on(_a, 'translate', (r, _) {
+      rig.runner.on(_a, 'translate.lines', (r, _) {
         n++;
         return n == 2
             ? const RunScriptError(RunErrorKind.server, 'x')
@@ -615,7 +615,7 @@ void main() {
     test(
       'RunBusy is sent again once, a second one is a server failure',
       () async {
-        rig.runner.answerInOrder(_a, 'translate', [
+        rig.runner.answerInOrder(_a, 'translate.lines', [
           const RunBusy(),
           const RunBusy(),
         ]);
@@ -631,7 +631,7 @@ void main() {
 
     test('RunBusy then a good answer succeeds', () async {
       var n = 0;
-      rig.runner.on(_a, 'translate', (r, _) {
+      rig.runner.on(_a, 'translate.lines', (r, _) {
         n++;
         return n == 1 ? const RunBusy() : translated(r);
       });
@@ -646,7 +646,7 @@ void main() {
       'RunPaused is rateLimited until the pause ends, nothing cached',
       () async {
         final until = rig.clock.add(const Duration(minutes: 2));
-        rig.runner.answer(_a, 'translate', RunPaused(until));
+        rig.runner.answer(_a, 'translate.lines', RunPaused(until));
         rig.jobs.request(_key, _req(['a']), w1);
         await rig.jobs.whenIdle();
         expect(
@@ -662,7 +662,7 @@ void main() {
       () async {
         rig.runner.on(
           _a,
-          'translate',
+          'translate.lines',
           (r, _) => RunOk(
             echoed(r).outputJson,
             fetchFailure: const FetchFailureInfo(
@@ -721,7 +721,7 @@ void main() {
       () async {
         rig.runner.answer(
           _a,
-          'translate',
+          'translate.lines',
           const RunScriptError(RunErrorKind.server, 'x'),
         );
         rig.jobs.request(_key, _req(['a']), w1);
@@ -746,7 +746,7 @@ void main() {
     test('RunCancelled(pluginChanged): the partial of the old version is not '
         'reused and the chunk is sent again', () async {
       var n = 0;
-      rig.runner.on(_a, 'translate', (r, _) {
+      rig.runner.on(_a, 'translate.lines', (r, _) {
         n++;
         if (n == 2) return const RunCancelled(RunCancelReason.pluginChanged);
         return translated(r, detected: n == 1 ? 'ja' : 'en');
@@ -768,7 +768,7 @@ void main() {
     test('a plugin that keeps being switched ends with a failure', () async {
       rig.runner.answer(
         _a,
-        'translate',
+        'translate.lines',
         const RunCancelled(RunCancelReason.pluginChanged),
       );
       rig.jobs.request(_key, _req(['a']), w1);
@@ -784,7 +784,7 @@ void main() {
       'a version change between chunks sends nothing for the old plan',
       () async {
         final hand = HandRuns();
-        rig.runner.on(_a, 'translate', hand.call);
+        rig.runner.on(_a, 'translate.lines', hand.call);
         rig.jobs.request(_key, _req(['a', 'b', 'c', 'd']), w1);
         await pumpEventQueue();
         rig.services.plugins[_a] = snapshotOf(
@@ -814,7 +814,7 @@ void main() {
         'answers', () async {
       final hand = HandRuns();
       var n = 0;
-      rig.runner.on(_a, 'translate', (r, c) {
+      rig.runner.on(_a, 'translate.lines', (r, c) {
         n++;
         return n == 1
             ? const RunScriptError(RunErrorKind.auth, 'x')
@@ -848,7 +848,7 @@ void main() {
     test('a retry that fails again waits for the next save', () async {
       rig.runner.answer(
         _a,
-        'translate',
+        'translate.lines',
         const RunScriptError(RunErrorKind.auth, 'x'),
       );
       rig.jobs.request(_key, _req(['a']), w1);
@@ -868,7 +868,7 @@ void main() {
     test('a failed song nobody looks at is forgotten, not billed', () async {
       rig.runner.answer(
         _a,
-        'translate',
+        'translate.lines',
         const RunScriptError(RunErrorKind.auth, 'x'),
       );
       rig.jobs.request(_key, _req(['a']), w1);
@@ -883,7 +883,7 @@ void main() {
     test('a save while the chunk runs keeps it; if it then fails it is tried '
         'once more', () async {
       final hand = HandRuns();
-      rig.runner.on(_a, 'translate', hand.call);
+      rig.runner.on(_a, 'translate.lines', hand.call);
       rig.jobs.request(_key, _req(['a']), w1);
       await pumpEventQueue();
       rig.services.saveConfig(_a);
@@ -902,7 +902,7 @@ void main() {
       'a save while the chunk runs and succeeds sends nothing more',
       () async {
         final hand = HandRuns();
-        rig.runner.on(_a, 'translate', hand.call);
+        rig.runner.on(_a, 'translate.lines', hand.call);
         rig.jobs.request(_key, _req(['a']), w1);
         await pumpEventQueue();
         rig.services.saveConfig(_a);
@@ -931,7 +931,7 @@ void main() {
       () async {
         await saveOld();
         final hand = HandRuns();
-        rig.runner.on(_a, 'translate', hand.call);
+        rig.runner.on(_a, 'translate.lines', hand.call);
         rig.jobs.request(_key, _req(['a']), w1, forced: true);
         await pumpEventQueue();
         expect(rig.runner.calls.map(sentLines), [
@@ -954,7 +954,7 @@ void main() {
     test('can be cancelled while unfinished: the run is cancelled, the old '
         'row stays', () async {
       await saveOld();
-      rig.runner.blockUntilCancelled(_a, 'translate');
+      rig.runner.blockUntilCancelled(_a, 'translate.lines');
       rig.jobs.request(_key, _req(['a']), w1, forced: true);
       await pumpEventQueue();
       rig.jobs.cancelForced(_key);
@@ -965,7 +965,7 @@ void main() {
     });
 
     test('a normal run is never cancelled by translation', () async {
-      rig.runner.blockUntilCancelled(_a, 'translate');
+      rig.runner.blockUntilCancelled(_a, 'translate.lines');
       rig.jobs.request(_key, _req(['a']), w1);
       await pumpEventQueue();
       rig.jobs.cancelForced(_key);
@@ -979,7 +979,7 @@ void main() {
       await saveOld();
       rig.runner.answer(
         _a,
-        'translate',
+        'translate.lines',
         const RunScriptError(RunErrorKind.quota, 'x'),
       );
       rig.jobs.request(_key, _req(['a']), w1, forced: true);
@@ -995,7 +995,7 @@ void main() {
         'only when complete', () async {
       await saveOld();
       var n = 0;
-      rig.runner.on(_a, 'translate', (r, _) {
+      rig.runner.on(_a, 'translate.lines', (r, _) {
         n++;
         return n == 1
             ? const RunScriptError(RunErrorKind.server, 'x')
@@ -1016,7 +1016,7 @@ void main() {
     test('a retry keeps the other watcher of the failed job', () async {
       var n = 0;
       final hand = HandRuns();
-      rig.runner.on(_a, 'translate', (r, c) {
+      rig.runner.on(_a, 'translate.lines', (r, c) {
         n++;
         return n == 1
             ? const RunScriptError(RunErrorKind.server, 'x')
@@ -1043,7 +1043,7 @@ void main() {
     test('a user retry shows running at once, not the old failure', () async {
       var n = 0;
       final hand = HandRuns();
-      rig.runner.on(_a, 'translate', (r, c) {
+      rig.runner.on(_a, 'translate.lines', (r, c) {
         n++;
         return n == 1
             ? const RunScriptError(RunErrorKind.server, 'x')
@@ -1066,7 +1066,7 @@ void main() {
     test('a forced run spanning a settings change keeps the first chunk '
         'settings', () async {
       final hand = HandRuns();
-      rig.runner.on(_a, 'translate', hand.call);
+      rig.runner.on(_a, 'translate.lines', hand.call);
       rig.jobs.request(_key, _req(['a', 'b', 'c', 'd']), w1, forced: true);
       await pumpEventQueue();
       rig.services.plugins[_a] = snapshotOf(
@@ -1090,7 +1090,7 @@ void main() {
           'sent, and the next run sends only the rest', () async {
         await saveOld();
         final hand = HandRuns();
-        rig.runner.on(_a, 'translate', hand.call);
+        rig.runner.on(_a, 'translate.lines', hand.call);
         rig.jobs.request(_key, _req(lines), w1, forced: true);
         await pumpEventQueue();
         rig.jobs.release(_key, w1);
@@ -1101,7 +1101,7 @@ void main() {
         ]);
         expect((await row())!.lines, {'a': 'OLD'});
 
-        rig.runner.on(_a, 'translate', (r, _) => translated(r));
+        rig.runner.on(_a, 'translate.lines', (r, _) => translated(r));
         rig.jobs.request(_key, _req(lines), w1, forced: true);
         await rig.jobs.whenIdle();
         expect(rig.runner.calls.skip(1).map(sentLines), [
@@ -1119,7 +1119,7 @@ void main() {
         'a failure then a retry does not send the finished chunk again',
         () async {
           var n = 0;
-          rig.runner.on(_a, 'translate', (r, _) {
+          rig.runner.on(_a, 'translate.lines', (r, _) {
             n++;
             return n == 2
                 ? const RunScriptError(RunErrorKind.server, 'x')
@@ -1140,7 +1140,7 @@ void main() {
 
       test('another plugin version or other settings drops them', () async {
         var n = 0;
-        rig.runner.on(_a, 'translate', (r, _) {
+        rig.runner.on(_a, 'translate.lines', (r, _) {
           n++;
           return n == 2
               ? const RunScriptError(RunErrorKind.server, 'x')

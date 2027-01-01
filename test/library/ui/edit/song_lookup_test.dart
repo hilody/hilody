@@ -145,12 +145,11 @@ PluginRow _plugin(String id, {int updatedAt = 1}) => PluginRow(
   manifestJson: jsonEncode({
     'metadata': {
       'apiVersion': 1,
-      'type': 'metadata',
       'name': _names[id] ?? id,
       'version': 1,
       'hosts': ['musicbrainz.org'],
     },
-    'script': {'song': 'song.js'},
+    'script': {'info.search': 'song.js'},
   }),
   packageSha256: 'x',
   origin: 'file',

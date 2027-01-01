@@ -158,7 +158,7 @@ void main() {
         await start();
         Future<RunUnavailableReason> reasonOf(
           String id, [
-          String script = 'search',
+          String script = 'lyrics.search',
         ]) async => ((await r.runner.run(
           runRequest(installId: id, script: script),
         )) as RunUnavailable).reason;
@@ -168,7 +168,7 @@ void main() {
           RunUnavailableReason.notInstalled,
         );
         expect(
-          await reasonOf(demoPluginId, 'translate'),
+          await reasonOf(demoPluginId, 'translate.lines'),
           RunUnavailableReason.noScript,
         );
 
@@ -604,7 +604,7 @@ void main() {
     Logger.root.level = Level.ALL;
     r.runner.reportRejectedOutput(
       demoPluginId,
-      'lyrics',
+      'lyrics.get',
       'no lyrics in the output',
     );
     expect(lines, hasLength(1));

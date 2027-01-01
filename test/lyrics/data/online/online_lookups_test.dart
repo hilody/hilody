@@ -25,11 +25,12 @@ void main() {
 
   void found(String id) => r.runner.answer(
     id,
-    'search',
+    'lyrics.search',
     searchAnswer([searchItem(id: 'r-$id', lyrics: inlineLyrics)]),
   );
 
-  void miss(String id) => r.runner.answer(id, 'search', searchAnswer([]));
+  void miss(String id) =>
+      r.runner.answer(id, 'lyrics.search', searchAnswer([]));
 
   test('sources are asked in order and the first result stops it', () async {
     // All three go at once; the answers are taken in the order they came.
@@ -52,7 +53,11 @@ void main() {
 
   test('a failure is never cached; it pauses only that source', () async {
     r.sources = [fakeSource('a'), fakeSource('b')];
-    r.runner.answer('a', 'search', const RunFailed(RunFailReason.timeout));
+    r.runner.answer(
+      'a',
+      'lyrics.search',
+      const RunFailed(RunFailReason.timeout),
+    );
     miss('b');
     r.lookups.watch(songTarget());
     await r.settle();
@@ -70,7 +75,7 @@ void main() {
       r.sources = [fakeSource('a')];
       r.runner.answer(
         'a',
-        'search',
+        'lyrics.search',
         const RunOk(
           '[]',
           fetchFailure: FetchFailureInfo(kind: FetchFailureKind.network),
@@ -86,15 +91,15 @@ void main() {
 
   test('busy and a plugin being switched skip without backoff', () async {
     r.sources = [fakeSource('a'), fakeSource('b'), fakeSource('c')];
-    r.runner.answer('a', 'search', const RunBusy());
+    r.runner.answer('a', 'lyrics.search', const RunBusy());
     r.runner.answer(
       'b',
-      'search',
+      'lyrics.search',
       const RunCancelled(RunCancelReason.pluginChanged),
     );
     r.runner.answer(
       'c',
-      'search',
+      'lyrics.search',
       const RunUnavailable(RunUnavailableReason.notInstalled),
     );
     r.lookups.watch(songTarget());
@@ -144,8 +149,16 @@ void main() {
     'all in backoff: failed with the end; watched again after it, found',
     () async {
       r.sources = [fakeSource('a'), fakeSource('b')];
-      r.runner.answer('a', 'search', const RunFailed(RunFailReason.timeout));
-      r.runner.answer('b', 'search', const RunFailed(RunFailReason.timeout));
+      r.runner.answer(
+        'a',
+        'lyrics.search',
+        const RunFailed(RunFailReason.timeout),
+      );
+      r.runner.answer(
+        'b',
+        'lyrics.search',
+        const RunFailed(RunFailReason.timeout),
+      );
       final w = r.lookups.watch(songTarget());
       await r.settle();
       expect(r.runner.calls, hasLength(2));
@@ -170,7 +183,11 @@ void main() {
   );
   test('watching again inside the backoff asks nobody', () async {
     r.sources = [fakeSource('a')];
-    r.runner.answer('a', 'search', const RunFailed(RunFailReason.timeout));
+    r.runner.answer(
+      'a',
+      'lyrics.search',
+      const RunFailed(RunFailReason.timeout),
+    );
     final w = r.lookups.watch(songTarget());
     await r.settle();
     w.release();
@@ -187,7 +204,7 @@ void main() {
         for (final id in ['a', 'b', 'c', 'd']) fakeSource(id),
       ];
       for (final id in ['a', 'b', 'c']) {
-        r.runner.blockUntilCancelled(id, 'search');
+        r.runner.blockUntilCancelled(id, 'lyrics.search');
       }
       found('d');
       final w = r.lookups.watch(songTarget());
@@ -207,7 +224,7 @@ void main() {
 
   test('watchers of one key share one lookup; it ends with the last', () async {
     r.sources = [fakeSource('a')];
-    r.runner.blockUntilCancelled('a', 'search');
+    r.runner.blockUntilCancelled('a', 'lyrics.search');
     final first = r.lookups.watch(songTarget(id: 1));
     final second = r.lookups.watch(songTarget(id: 2));
     await r.settle();
@@ -236,7 +253,7 @@ void main() {
     // p0 answers a length that fits only the short file (2.6 s against 3.4 s).
     r.runner.answer(
       'p0',
-      'search',
+      'lyrics.search',
       searchAnswer([
         searchItem(id: 'r-p0', durationMs: 197000, lyrics: inlineLyrics),
       ]),
@@ -259,7 +276,7 @@ void main() {
 
   test('a release and a watch in the same turn keep the run', () async {
     r.sources = [fakeSource('a')];
-    r.runner.blockUntilCancelled('a', 'search');
+    r.runner.blockUntilCancelled('a', 'lyrics.search');
     final w = r.lookups.watch(songTarget());
     await r.settle();
     w.release();
@@ -273,7 +290,7 @@ void main() {
     'skipping tracks quickly: the old run is cancelled, one new starts',
     () async {
       r.sources = [fakeSource('a')];
-      r.runner.blockUntilCancelled('a', 'search');
+      r.runner.blockUntilCancelled('a', 'lyrics.search');
       final one = r.lookups.watch(songTarget(title: 'One'));
       await r.settle();
       one.release();
@@ -289,7 +306,11 @@ void main() {
     'a change of sources restarts the lookup and drops recorded ends',
     () async {
       r.sources = [fakeSource('a')];
-      r.runner.answer('a', 'search', const RunFailed(RunFailReason.timeout));
+      r.runner.answer(
+        'a',
+        'lyrics.search',
+        const RunFailed(RunFailReason.timeout),
+      );
       r.lookups.watch(songTarget());
       await r.settle();
       expect(r.outcomes, isNotEmpty);
@@ -305,7 +326,11 @@ void main() {
 
   test('retryAll lifts the backoff and asks again', () async {
     r.sources = [fakeSource('a')];
-    r.runner.answer('a', 'search', const RunFailed(RunFailReason.timeout));
+    r.runner.answer(
+      'a',
+      'lyrics.search',
+      const RunFailed(RunFailReason.timeout),
+    );
     r.lookups.watch(songTarget());
     await r.settle();
     found('a');
@@ -321,7 +346,7 @@ void main() {
     // dispose runs however slow the machine is.
     final gate = Completer<void>();
     final answered = Completer<void>();
-    r.runner.on('a', 'search', (_, cancel) async {
+    r.runner.on('a', 'lyrics.search', (_, cancel) async {
       await gate.future;
       answered.complete();
       return searchAnswer([searchItem(lyrics: inlineLyrics)]);
@@ -371,7 +396,7 @@ void main() {
       );
       r.runner.answer(
         'a',
-        'search',
+        'lyrics.search',
         searchAnswer([
           searchItem(id: 'old', lyrics: inlineLyrics),
           searchItem(id: 'new', lyrics: '[00:01.00] fresh'),
@@ -415,8 +440,8 @@ void main() {
   test('a runner pause or missing setting still leaves a retry time', () async {
     r.sources = [fakeSource('a'), fakeSource('b')];
     final until = r.clock.add(const Duration(minutes: 3));
-    r.runner.answer('a', 'search', RunPaused(until));
-    r.runner.answer('b', 'search', const RunNeedsConfig(['Key']));
+    r.runner.answer('a', 'lyrics.search', RunPaused(until));
+    r.runner.answer('b', 'lyrics.search', const RunNeedsConfig(['Key']));
     r.lookups.watch(songTarget());
     await r.settle();
     expect(
@@ -428,7 +453,7 @@ void main() {
     final other = LookupRig();
     addTearDown(other.dispose);
     other.sources = [fakeSource('a')];
-    other.runner.answer('a', 'search', RunPaused(until));
+    other.runner.answer('a', 'lyrics.search', RunPaused(until));
     other.lookups.watch(songTarget());
     await other.settle();
     expect((other.outcomes[jobKey] as LookupFailed).retryAt, until);
@@ -440,7 +465,7 @@ void main() {
       final d = LookupRig(debounce: const Duration(seconds: 1));
       addTearDown(d.dispose);
       d.sources = [fakeSource('a')];
-      d.runner.answer('a', 'search', searchAnswer([]));
+      d.runner.answer('a', 'lyrics.search', searchAnswer([]));
       final one = d.lookups.watch(songTarget(title: 'One'));
       await d.settle();
       one.release();
@@ -471,7 +496,7 @@ void main() {
 
   test('ends whose time has passed are pruned from the map', () async {
     r.sources = [fakeSource('a')];
-    r.runner.answer('a', 'search', const RunBusy());
+    r.runner.answer('a', 'lyrics.search', const RunBusy());
     final w = r.lookups.watch(songTarget(title: 'One'));
     await r.settle();
     expect(r.outcomes, hasLength(1));

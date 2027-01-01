@@ -58,10 +58,10 @@ void main() {
       '../x',
       'a' * 65,
       '',
-      'genre',
-      'stream',
-      'search',
-      'artist',
+      'music.genre',
+      'music.stream',
+      'music.search',
+      'music.artist',
     ]) {
       test('script "$sc"', () {
         expect(moreRouteOf({...ok, 'sc': sc}), isNull);

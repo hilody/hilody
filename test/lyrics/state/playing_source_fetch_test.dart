@@ -38,7 +38,7 @@ void main() {
     item = SourceItem(installId: src, account: null, itemId: 'vid1');
     pins = PinStore(h.db);
     cache = OnlineCacheStore(h.db);
-    h.runner.answer(lrclib, 'search', searchAnswer([]));
+    h.runner.answer(lrclib, 'lyrics.search', searchAnswer([]));
     // No automatic lookup: a tap is the only run, and it ignores the setting.
     await h.container.read(lyricsAutoSearchProvider.notifier).set(false);
   });

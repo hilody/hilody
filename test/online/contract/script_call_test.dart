@@ -16,9 +16,9 @@ void main() {
   });
 
   test('SourceReady is equal by scripts', () {
-    final a = SourceReady(DeclaredScripts('i', {'search': 'a.js'}));
-    final b = SourceReady(DeclaredScripts('i', {'search': 'a.js'}));
-    final c = SourceReady(DeclaredScripts('i', {'search': 'b.js'}));
+    final a = SourceReady(DeclaredScripts('i', {'music.search': 'a.js'}));
+    final b = SourceReady(DeclaredScripts('i', {'music.search': 'a.js'}));
+    final c = SourceReady(DeclaredScripts('i', {'music.search': 'b.js'}));
     expect(a, b);
     expect(a.hashCode, b.hashCode);
     expect(a == c, isFalse);
@@ -30,14 +30,14 @@ void main() {
     expect(SourceLocked() == SourceUnreadable(), isFalse);
     expect(SourceNotInstalled(), SourceNotInstalled());
   });
-  test('lyrics is a fixed script name: no tab or section may call it', () {
-    expect(fixedStreamingScripts, contains('lyrics'));
+  test('lyrics is an app script name: no tab or section may call it', () {
+    expect(isAppScript('music.lyrics'), isTrue);
     final scripts = DeclaredScripts('i', {
-      'lyrics': 'lyrics.js',
+      'music.lyrics': 'lyrics.js',
       'tab': 'tab.js',
       'other': 'lyrics.js',
     });
-    expect(scripts.resolve('lyrics'), isNull);
+    expect(scripts.resolve('music.lyrics'), isNull);
     expect(scripts.resolve('lyrics.js'), isNull);
     expect(scripts.resolve('other'), isNull);
     expect(scripts.resolve('tab'), 'tab');

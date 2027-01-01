@@ -55,7 +55,7 @@ void main() {
       final plugin = await h.installLyrics('lrclib');
       h.runner.answer(
         plugin,
-        'search',
+        'lyrics.search',
         searchAnswer([searchItem(lyrics: '[00:01.00] hello')]),
       );
       final id = await song('a.flac');
@@ -110,7 +110,7 @@ void main() {
       final plugin = await h.installLyrics('lrclib');
       h.runner.answer(
         plugin,
-        'search',
+        'lyrics.search',
         searchAnswer([searchItem(lyrics: '[00:01.00] hello')]),
       );
       final id = await remote();
@@ -123,7 +123,7 @@ void main() {
       );
       await h.until(() => sub.read() is LyricsShown);
       expect(seen.whereType<LyricsSearching>(), isNotEmpty);
-      expect(h.runner.callsOf(plugin, 'search'), 1);
+      expect(h.runner.callsOf(plugin, 'lyrics.search'), 1);
       expect((h.runner.calls.single.input! as Map)['title'], 'Song');
       expect((sub.read() as LyricsShown).lyrics.online!.providerId, plugin);
       sub.close();
@@ -135,7 +135,7 @@ void main() {
       addTearDown(next.dispose);
       final again = next.listen(trackLyricsProvider(id), (_, _) {});
       await h.until(() => again.read() is LyricsShown);
-      expect(h.runner.callsOf(plugin, 'search'), 1);
+      expect(h.runner.callsOf(plugin, 'lyrics.search'), 1);
     });
 
     test('a manual choice on a remote track wins', () async {
@@ -193,7 +193,7 @@ void main() {
       final plugin = await h.installLyrics('lrclib');
       h.runner.answer(
         plugin,
-        'search',
+        'lyrics.search',
         searchAnswer([searchItem(lyrics: '[00:01.00] hello')]),
       );
       final id = await remote();
@@ -201,7 +201,7 @@ void main() {
       h.play(id);
       final sub = watch(id);
       await h.until(() => sub.read() is LyricsShown);
-      expect(h.runner.callsOf(plugin, 'search'), 1);
+      expect(h.runner.callsOf(plugin, 'lyrics.search'), 1);
     });
 
     test('playing, only the stored lyrics watched: no lookup', () async {
@@ -249,7 +249,7 @@ void main() {
         final plugin = await h.installLyrics('lrclib');
         h.runner.answer(
           plugin,
-          'search',
+          'lyrics.search',
           searchAnswer([
             searchItem(title: 'Shape of You', lyrics: '[00:01.00] hi'),
           ]),
@@ -278,7 +278,11 @@ void main() {
 
   test('a track that is not playing never starts a lookup', () async {
     final plugin = await h.installLyrics('lrclib');
-    h.runner.answer(plugin, 'search', searchAnswer([searchItem(lyrics: 'x')]));
+    h.runner.answer(
+      plugin,
+      'lyrics.search',
+      searchAnswer([searchItem(lyrics: 'x')]),
+    );
     final id = await song('a.flac');
     final other = await song('b.flac', title: 'Other');
     h.play(other);
@@ -344,8 +348,8 @@ void main() {
     () async {
       final a = await h.installLyrics('a');
       final b = await h.installLyrics('b');
-      h.runner.answer(a, 'search', searchAnswer([]));
-      h.runner.answer(b, 'search', searchAnswer([]));
+      h.runner.answer(a, 'lyrics.search', searchAnswer([]));
+      h.runner.answer(b, 'lyrics.search', searchAnswer([]));
       final id = await song('a.flac');
       h.play(id);
       final sub = watch(id);
@@ -359,7 +363,7 @@ void main() {
 
   test('a failing source ends as LyricsLookupFailed, not a spinner', () async {
     final a = await h.installLyrics('a');
-    h.runner.answer(a, 'search', const RunFailed(RunFailReason.timeout));
+    h.runner.answer(a, 'lyrics.search', const RunFailed(RunFailReason.timeout));
     final id = await song('a.flac');
     h.play(id);
     final sub = watch(id);
@@ -399,7 +403,7 @@ void main() {
 
   test('skipping to another track cancels the old lookup', () async {
     final plugin = await h.installLyrics('lrclib');
-    h.runner.blockUntilCancelled(plugin, 'search');
+    h.runner.blockUntilCancelled(plugin, 'lyrics.search');
     final one = await song('a.flac', title: 'One');
     final two = await song('b.flac', title: 'Two');
     h.play(one);
@@ -418,7 +422,7 @@ void main() {
     final plugin = await h.installLyrics('lrclib');
     h.runner.answer(
       plugin,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(lyrics: '[00:01.00] shared')]),
     );
     final one = await song('a.flac');
@@ -446,7 +450,7 @@ void main() {
       remoteDurationMs: 200000,
       now: h.clock.millisecondsSinceEpoch,
     );
-    h.runner.answer(plugin, 'search', searchAnswer([]));
+    h.runner.answer(plugin, 'lyrics.search', searchAnswer([]));
     await h.container
         .read(rejectStoreProvider)
         .add(one, providerId: plugin, remoteId: 'x', now: 1);
@@ -463,7 +467,7 @@ void main() {
         final plugin = await h.installLyrics('a');
         h.runner.answer(
           plugin,
-          'search',
+          'lyrics.search',
           const RunFailed(RunFailReason.timeout),
         );
         final id = await song('a.flac');
@@ -477,7 +481,7 @@ void main() {
         // Nobody holds the lookup: the timer alone brings it back.
         h.runner.answer(
           plugin,
-          'search',
+          'lyrics.search',
           searchAnswer([searchItem(lyrics: '[00:01.00] back')]),
         );
         h.clock = h.clock.add(const Duration(seconds: 61));
@@ -490,7 +494,11 @@ void main() {
 
     test('a track that is not playing arms nothing', () async {
       final plugin = await h.installLyrics('a');
-      h.runner.answer(plugin, 'search', const RunFailed(RunFailReason.timeout));
+      h.runner.answer(
+        plugin,
+        'lyrics.search',
+        const RunFailed(RunFailReason.timeout),
+      );
       final one = await song('a.flac', title: 'One');
       final two = await song('b.flac', title: 'Two');
       h.play(one);
@@ -505,7 +513,11 @@ void main() {
 
     test('a rebuilt lookups service starts with no recorded end', () async {
       final plugin = await h.installLyrics('a');
-      h.runner.answer(plugin, 'search', const RunFailed(RunFailReason.timeout));
+      h.runner.answer(
+        plugin,
+        'lyrics.search',
+        const RunFailed(RunFailReason.timeout),
+      );
       final id = await song('a.flac');
       h.play(id);
       final sub = watch(id);
@@ -519,7 +531,7 @@ void main() {
 
   test('plugin rows touched without a source change keep the run', () async {
     final plugin = await h.installLyrics('a');
-    h.runner.blockUntilCancelled(plugin, 'search');
+    h.runner.blockUntilCancelled(plugin, 'lyrics.search');
     final id = await song('a.flac');
     h.play(id);
     watch(id);
@@ -550,7 +562,7 @@ void main() {
         remoteDurationMs: 200000,
         now: h.clock.millisecondsSinceEpoch,
       );
-      h.runner.answer(plugin, 'search', searchAnswer([]));
+      h.runner.answer(plugin, 'lyrics.search', searchAnswer([]));
       await h.container
           .read(rejectStoreProvider)
           .add(id, providerId: plugin, remoteId: 'x', now: 1);
@@ -577,7 +589,7 @@ void main() {
         remoteDurationMs: 200000,
         now: h.clock.millisecondsSinceEpoch,
       );
-      h.runner.answer(plugin, 'search', searchAnswer([]));
+      h.runner.answer(plugin, 'lyrics.search', searchAnswer([]));
       await h.container
           .read(rejectStoreProvider)
           .add(b, providerId: plugin, remoteId: 'x', now: 1);
@@ -592,7 +604,7 @@ void main() {
       final two = await h.installLyrics('two');
       h.runner.answer(
         two,
-        'search',
+        'lyrics.search',
         searchAnswer([searchItem(lyrics: '[00:01.00] two')]),
       );
       await h.until(() => sub.read() is LyricsShown);
@@ -609,7 +621,7 @@ void main() {
         final before = h.runner.calls.length;
         h.runner.answer(
           plugin,
-          'search',
+          'lyrics.search',
           searchAnswer([searchItem(id: 'y', lyrics: '[00:01.00] y')]),
         );
         await h.container.read(onlineLyricsCommandsProvider).reject(a);

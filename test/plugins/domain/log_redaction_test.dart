@@ -17,7 +17,7 @@ RunLogEvent event({
   installId: 'plugin-${'a' * 32}',
   pluginName: 'Demo',
   version: '3',
-  script: 'search',
+  script: 'lyrics.search',
   query: query,
   kind: 'server',
   message: message,

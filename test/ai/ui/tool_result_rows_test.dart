@@ -170,7 +170,7 @@ void main() {
             hosts: ['youtube.com'],
             runs: [
               SentRun(
-                script: 'artist',
+                script: 'music.artist',
                 fields: [
                   SentField(label: 'artist id', value: 'raw_artist_id'),
                   SentField(label: 'title', value: 'Ed Sheeran'),

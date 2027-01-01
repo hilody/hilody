@@ -38,7 +38,7 @@ void main() {
   void gated(List<String> ids, {bool own = false}) {
     r.sources = [if (own) ownSource(), for (final id in ids) fakeSource(id)];
     for (final id in ids) {
-      r.runner.on(id, 'search', (_, cancel) {
+      r.runner.on(id, 'lyrics.search', (_, cancel) {
         tokens[id] = cancel!;
         return (gates[id] = Completer()).future;
       });
@@ -127,14 +127,14 @@ void main() {
     r.sources = [
       for (final id in ['a', 'b', 'c', 'd']) fakeSource(id),
     ];
-    r.runner.answer('a', 'search', const RunNeedsConfig(['Key']));
+    r.runner.answer('a', 'lyrics.search', const RunNeedsConfig(['Key']));
     r.runner.answer(
       'b',
-      'search',
+      'lyrics.search',
       RunPaused(r.clock.add(const Duration(minutes: 3))),
     );
-    r.runner.answer('c', 'search', const RunBusy());
-    r.runner.answer('d', 'search', miss);
+    r.runner.answer('c', 'lyrics.search', const RunBusy());
+    r.runner.answer('d', 'lyrics.search', miss);
     r.lookups.watch(target);
     await r.settle();
     expect(asked(), ['a', 'b', 'c', 'd']);
@@ -144,7 +144,7 @@ void main() {
 
   test('a source that throws fails alone', () async {
     gated(['a', 'b', 'c']);
-    r.runner.on('a', 'search', (_, _) => throw StateError('boom'));
+    r.runner.on('a', 'lyrics.search', (_, _) => throw StateError('boom'));
     r.lookups.watch(target);
     await r.settle();
     await give('b', hit('words'));

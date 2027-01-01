@@ -197,7 +197,7 @@ void main() {
                 source: 'YouTube',
                 runs: [
                   SentRun(
-                    script: 'search',
+                    script: 'music.search',
                     fields: [SentField(label: 'query', value: 'pop')],
                   ),
                 ],
@@ -662,7 +662,7 @@ void main() {
                 source: 'YouTube',
                 runs: [
                   SentRun(
-                    script: 'search',
+                    script: 'music.search',
                     fields: [SentField(label: 'query', value: 'long')],
                   ),
                 ],
@@ -702,7 +702,7 @@ void main() {
               genres: [
                 SourceGenreRow(
                   value: encodeScriptCallHandleValue(
-                    script: 'genre',
+                    script: 'music.genre',
                     input: 'g_2025',
                   ),
                   title: '2025',
@@ -714,7 +714,7 @@ void main() {
                 source: 'YouTube',
                 runs: [
                   SentRun(
-                    script: 'genre',
+                    script: 'music.genre',
                     fields: [SentField(label: 'page', value: 'genres')],
                   ),
                 ],
@@ -770,7 +770,7 @@ void main() {
                 source: 'YouTube',
                 runs: [
                   SentRun(
-                    script: 'search',
+                    script: 'music.search',
                     fields: [SentField(label: 'query', value: 's')],
                   ),
                 ],
@@ -826,7 +826,7 @@ void main() {
                   source: 'YouTube',
                   runs: [
                     SentRun(
-                      script: 'album',
+                      script: 'music.album',
                       fields: [SentField(label: 'album id', value: 'alb_1')],
                     ),
                   ],

@@ -36,7 +36,7 @@ Future<void> walkGenres(
   // The icon in the tab bar opens the page.
   await tester.tap(iconTip(l10n.onlineGenresTitle));
   await pumpFor(tester, 1200);
-  expect(rig.runs('genre'), 1);
+  expect(rig.runs('music.genre'), 1);
   expect(find.text('Thể loại chính'), findsOneWidget);
   expect(find.text('Tâm trạng'), findsOneWidget);
   expect(find.byType(KColorTile), findsWidgets);
@@ -171,7 +171,7 @@ Future<void> genreStates(
   await shot('genres-icon-header');
   await tester.tap(iconTip(l10n.onlineGenresTitle));
   await pumpFor(tester, 1000);
-  expect(rig.runs('genre'), 1);
+  expect(rig.runs('music.genre'), 1);
 }
 
 /// Thể loại loaded at 200 % text.

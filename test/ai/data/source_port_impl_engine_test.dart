@@ -150,14 +150,14 @@ class _HostAwareRunner extends FakePluginRunner {
 }
 
 const _fullScripts = {
-  'search': 'search.js',
-  'stream': 'stream.js',
-  'home': 'home.js',
-  'genre': 'genre.js',
-  'album': 'album.js',
-  'playlist': 'playlist.js',
-  'artist': 'artist.js',
-  'related': 'related.js',
+  'music.search': 'search.js',
+  'music.stream': 'stream.js',
+  'music.home': 'home.js',
+  'music.genre': 'genre.js',
+  'music.album': 'album.js',
+  'music.playlist': 'playlist.js',
+  'music.artist': 'artist.js',
+  'music.related': 'related.js',
   'tab': 'tab.js',
 };
 
@@ -369,7 +369,7 @@ void main() {
     test('end-to-end chat turn runs list_sources, search_source, and browse_source via handles', () async {
       runner.answer(
         idA,
-        'search',
+        'music.search',
         RunOk(
           jsonEncode({
             'items': [
@@ -388,7 +388,7 @@ void main() {
       );
       runner.answer(
         idA,
-        'album',
+        'music.album',
         RunOk(
           jsonEncode({
             'title': 'Divide',
@@ -460,7 +460,7 @@ void main() {
       final browseSent = browseCard.parts.whereType<SentPart>().single;
       expect(browseSent.state, SentState.finished);
       expect(browseSent.hosts, ['album.youtube.com']);
-      expect(browseSent.runs.single.script, 'album');
+      expect(browseSent.runs.single.script, 'music.album');
       expect(runner.calls.last.input, {'id': 'alb_e2e'});
     });
   });
@@ -471,7 +471,7 @@ void main() {
       pauses.pause(idA, const Duration(seconds: 20));
       runner.answer(
         idA,
-        'search',
+        'music.search',
         RunOk(
           jsonEncode({
             'items': [
@@ -524,7 +524,7 @@ void main() {
       runner
         ..answer(
           idA,
-          'search',
+          'music.search',
           RunOk(
             jsonEncode({
               'items': [
@@ -537,7 +537,7 @@ void main() {
         )
         ..answer(
           idA,
-          'home',
+          'music.home',
           RunOk(
             jsonEncode([
               {'title': 'Mine', 'input': 'mine', 'script': 'tab'},
@@ -545,19 +545,23 @@ void main() {
           ),
         )
         ..answer(idA, 'tab', RunOk(jsonEncode({'items': <Object?>[]})))
-        ..answer(idA, 'album', detail)
-        ..answer(idA, 'playlist', detail)
-        ..answer(idA, 'artist', detail)
+        ..answer(idA, 'music.album', detail)
+        ..answer(idA, 'music.playlist', detail)
+        ..answer(idA, 'music.artist', detail)
         ..answer(
           idA,
-          'genre',
+          'music.genre',
           RunOk(
             jsonEncode([
               {'title': 'Pop', 'input': 'pop'},
             ]),
           ),
         )
-        ..answer(idA, 'related', RunOk(jsonEncode({'items': <Object?>[]})));
+        ..answer(
+          idA,
+          'music.related',
+          RunOk(jsonEncode({'items': <Object?>[]})),
+        );
 
       final found = await const SearchSourceTool().run({
         'query': 'q',
@@ -582,7 +586,11 @@ void main() {
       final genres = await browse({'page': 'genres'});
       sources = SourceRefs.fromParts([genres.sent!.toPart('c2')]);
       // The same script answers the list and one genre.
-      runner.answer(idA, 'genre', RunOk(jsonEncode({'items': <Object?>[]})));
+      runner.answer(
+        idA,
+        'music.genre',
+        RunOk(jsonEncode({'items': <Object?>[]})),
+      );
       await browse({'page': 'genre', 'ref': genres.sent!.handles.keys.first});
       // The only song of the search.
       final song = RegExp(r'(\d+)\|Song').firstMatch(found.text)!.group(1)!;
@@ -629,7 +637,7 @@ void main() {
       // 1. Setup consumes 20 s of the 25 s budget -> slow run times out after 5 s more.
       await clock.run(() async {
         final runStarted = Completer<void>();
-        runner.on(idA, 'home', (req, cancel) async {
+        runner.on(idA, 'music.home', (req, cancel) async {
           if (!runStarted.isCompleted) runStarted.complete();
           final done = Completer<RunOutcome>();
           cancel?.listen(() {
@@ -679,7 +687,7 @@ void main() {
       final port = makePort();
       runner.answer(
         idA,
-        'home',
+        'music.home',
         RunOk(
           jsonEncode([
             {'title': 'Top', 'script': 'tab', 'input': 'top'},

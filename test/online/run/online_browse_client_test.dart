@@ -98,7 +98,11 @@ void main() {
       'the user\'s own runs may use the web sign-in, the AI\'s not',
       () async {
         for (final s in ['home', 'tab', 'album', 'playlist', 'artist']) {
-          runner.answer(id, s, s == 'home' || s == 'tab' ? page() : detail());
+          runner.answer(
+            id,
+            s,
+            s == 'music.home' || s == 'tab' ? page() : detail(),
+          );
         }
         final cancel = RunCancel();
         const tab = ScriptCall(installId: id, script: 'tab', input: 'in');
@@ -133,11 +137,11 @@ void main() {
         runner.answer(id, s, page());
       }
       runner
-        ..answer(id, 'genre', genreList())
-        ..answer(id, 'album', detail())
-        ..answer(id, 'playlist', detail())
-        ..answer(id, 'artist', detail())
-        ..answer(id, 'resolve', card())
+        ..answer(id, 'music.genre', genreList())
+        ..answer(id, 'music.album', detail())
+        ..answer(id, 'music.playlist', detail())
+        ..answer(id, 'music.artist', detail())
+        ..answer(id, 'music.link', card())
         ..answer(id, 'tab', page());
       final cancel = RunCancel();
       final link = checkPastedLink(id, 'https://example.com/a')!;
@@ -229,7 +233,12 @@ void main() {
       expect(() {
         client.related(scripts, '..', cancel: cancel, aiOptions: null);
       }, throwsArgumentError);
-      for (final fixed in ['stream', 'search', 'autocomplete', 'lyrics']) {
+      for (final fixed in [
+        'music.stream',
+        'music.search',
+        'music.suggest',
+        'music.lyrics',
+      ]) {
         expect(
           () {
             client.page(
@@ -273,7 +282,7 @@ void main() {
 
     test('locked while waiting in the queue: noScript, no run', () async {
       final searches = StreamingRunClient(runner, queue: queue);
-      runner.blockUntilCancelled(id, 'search');
+      runner.blockUntilCancelled(id, 'music.search');
       final running = RunCancel();
       final search = searches.search(id, 'q', cancel: running, aiOptions: null);
       await pumpEventQueue();
@@ -283,12 +292,12 @@ void main() {
       running.cancel();
       await search;
       expect(failed(await home).kind, OnlineFailureKind.noScript);
-      expect(runner.calls.map((c) => c.script), ['search']);
+      expect(runner.calls.map((c) => c.script), ['music.search']);
     });
 
     test('a lock read that throws once the turn comes: noScript', () async {
       final searches = StreamingRunClient(runner, queue: queue);
-      runner.blockUntilCancelled(id, 'search');
+      runner.blockUntilCancelled(id, 'music.search');
       final running = RunCancel();
       final search = searches.search(id, 'q', cancel: running, aiOptions: null);
       await pumpEventQueue();
@@ -298,12 +307,12 @@ void main() {
       running.cancel();
       await search;
       expect(failed(await home).kind, OnlineFailureKind.noScript);
-      expect(runner.calls.map((c) => c.script), ['search']);
+      expect(runner.calls.map((c) => c.script), ['music.search']);
     });
 
     test('another install being locked does not matter', () async {
       locked = {'other'};
-      runner.answer(id, 'home', page());
+      runner.answer(id, 'music.home', page());
       expect(
         await client.home(scripts, cancel: RunCancel(), aiOptions: null),
         isA<OnlineOk<HomeRead>>(),
@@ -315,14 +324,14 @@ void main() {
     test('a browse call waits behind a search of the same install', () async {
       final searches = StreamingRunClient(runner, queue: queue);
       runner
-        ..blockUntilCancelled(id, 'search')
-        ..answer(id, 'home', page());
+        ..blockUntilCancelled(id, 'music.search')
+        ..answer(id, 'music.home', page());
       final running = RunCancel();
       final search = searches.search(id, 'q', cancel: running, aiOptions: null);
       await pumpEventQueue();
       final home = client.home(scripts, cancel: RunCancel(), aiOptions: null);
       await pumpEventQueue();
-      expect(runner.calls.map((c) => c.script), ['search']);
+      expect(runner.calls.map((c) => c.script), ['music.search']);
       expect(runner.cancelled, isEmpty);
       running.cancel();
       await search;
@@ -330,10 +339,10 @@ void main() {
     });
 
     test('two installs run at once', () async {
-      final other = DeclaredScripts('other', {'home': 'home.js'});
+      final other = DeclaredScripts('other', {'music.home': 'home.js'});
       runner
-        ..blockUntilCancelled(id, 'home')
-        ..answer('other', 'home', page());
+        ..blockUntilCancelled(id, 'music.home')
+        ..answer('other', 'music.home', page());
       final running = RunCancel();
       final blocked = client.home(scripts, cancel: running, aiOptions: null);
       await pumpEventQueue();
@@ -353,12 +362,12 @@ void main() {
         runner
           ..on(
             id,
-            'home',
+            'music.home',
             (_, _) => ++n == 1 ? Completer<RunOutcome>().future : page(),
           )
           ..answer(
             id,
-            'stream',
+            'music.stream',
             RunOk(
               jsonEncode({
                 'url': 'https://cdn.example.com/a.mp3',
@@ -370,12 +379,16 @@ void main() {
         await pumpEventQueue();
         await streams.stream(id, 'x');
         expect(await home, isA<OnlineOk<HomeRead>>());
-        expect(runner.calls.map((c) => c.script), ['home', 'stream', 'home']);
+        expect(runner.calls.map((c) => c.script), [
+          'music.home',
+          'music.stream',
+          'music.home',
+        ]);
       },
     );
 
     test('cancel while queued: abandoned, the runner never sees it', () async {
-      runner.blockUntilCancelled(id, 'home');
+      runner.blockUntilCancelled(id, 'music.home');
       final running = RunCancel();
       final first = client.home(scripts, cancel: running, aiOptions: null);
       await pumpEventQueue();
@@ -384,7 +397,7 @@ void main() {
       await pumpEventQueue();
       queued.cancel();
       expect(await second, isA<OnlineAbandoned>());
-      expect(runner.calls.map((c) => c.script), ['home']);
+      expect(runner.calls.map((c) => c.script), ['music.home']);
       running.cancel();
       expect(await first, isA<OnlineAbandoned<HomeRead>>());
     });
@@ -392,7 +405,7 @@ void main() {
 
   group('failures of a run', () {
     Future<OnlineFailureKind> kindOf(RunOutcome o) async {
-      runner.answer(id, 'home', o);
+      runner.answer(id, 'music.home', o);
       return failed(
         await client.home(scripts, cancel: RunCancel(), aiOptions: null),
       ).kind;
@@ -418,7 +431,7 @@ void main() {
     test('a page with only a lazy section is content, not empty', () async {
       runner.answer(
         id,
-        'home',
+        'music.home',
         RunOk(
           lazyOnly().outputJson,
           fetchFailure: const FetchFailureInfo(kind: FetchFailureKind.network),
@@ -433,7 +446,7 @@ void main() {
     test('an empty page with a failure inside is that failure', () async {
       runner.answer(
         id,
-        'home',
+        'music.home',
         RunOk(
           jsonEncode({'items': <Object?>[]}),
           fetchFailure: const FetchFailureInfo(kind: FetchFailureKind.network),
@@ -454,7 +467,7 @@ void main() {
     );
 
     test('shows the failure inside the run, and reports once', () async {
-      runner.answer(id, 'home', broken(FetchFailureKind.network));
+      runner.answer(id, 'music.home', broken(FetchFailureKind.network));
       final r = await client.home(
         scripts,
         cancel: RunCancel(),
@@ -465,7 +478,7 @@ void main() {
     });
 
     test('a blocked host shows as blocked, reported', () async {
-      runner.answer(id, 'genre', broken(FetchFailureKind.blockedHost));
+      runner.answer(id, 'music.genre', broken(FetchFailureKind.blockedHost));
       final r = await client.genres(
         scripts,
         cancel: RunCancel(),
@@ -476,7 +489,7 @@ void main() {
     });
 
     test('without a failure inside the run it is invalid output', () async {
-      runner.answer(id, 'home', broken());
+      runner.answer(id, 'music.home', broken());
       final r = await client.home(
         scripts,
         cancel: RunCancel(),
@@ -489,8 +502,8 @@ void main() {
     test('search and stream keep invalid output', () async {
       final streams = StreamingRunClient(runner);
       runner
-        ..answer(id, 'search', broken(FetchFailureKind.network))
-        ..answer(id, 'stream', broken(FetchFailureKind.network));
+        ..answer(id, 'music.search', broken(FetchFailureKind.network))
+        ..answer(id, 'music.stream', broken(FetchFailureKind.network));
       final search = await streams.search(id, 'q', aiOptions: null);
       final stream = await streams.stream(id, 'x');
       expect(failed(search).kind, OnlineFailureKind.invalidOutput);
@@ -507,7 +520,7 @@ void main() {
     );
 
     test('empty home with a failure inside is that failure', () async {
-      runner.answer(id, 'home', withFailure(jsonEncode({'items': []})));
+      runner.answer(id, 'music.home', withFailure(jsonEncode({'items': []})));
       final r = await client.home(
         scripts,
         cancel: RunCancel(),
@@ -517,7 +530,7 @@ void main() {
     });
 
     test('empty detail with a failure inside is that failure', () async {
-      runner.answer(id, 'album', withFailure(empty));
+      runner.answer(id, 'music.album', withFailure(empty));
       final r = await client.album(
         scripts,
         'a1',
@@ -528,7 +541,7 @@ void main() {
     });
 
     test('empty detail without one is a valid empty album', () async {
-      runner.answer(id, 'album', RunOk(empty));
+      runner.answer(id, 'music.album', RunOk(empty));
       final r = await client.album(
         scripts,
         'a1',
@@ -553,10 +566,10 @@ void main() {
       runner
         ..on(
           id,
-          'album',
+          'music.album',
           (_, _) => ++n == 1 ? Completer<RunOutcome>().future : detail(),
         )
-        ..answer(id, 'stream', streamOk());
+        ..answer(id, 'music.stream', streamOk());
       final aiAlbum = client.album(
         scripts,
         'a1',
@@ -569,14 +582,18 @@ void main() {
       expect(runner.cancelled, hasLength(1));
       expect(await prefetch, isA<OnlineOk>());
       expect(await aiAlbum, isA<OnlineOk>());
-      expect(runner.calls.map((c) => c.script), ['album', 'stream', 'album']);
+      expect(runner.calls.map((c) => c.script), [
+        'music.album',
+        'music.stream',
+        'music.album',
+      ]);
     });
 
     testWidgets(
       'maxWait: AI browse fails busy after maxWait when lane is held',
       (tester) async {
         final streams = StreamingRunClient(runner, queue: queue);
-        runner.blockUntilCancelled(id, 'stream');
+        runner.blockUntilCancelled(id, 'music.stream');
         final streamCancel = RunCancel();
         final holder = streams.stream(id, 'a', cancel: streamCancel);
         await tester.pump();
@@ -598,7 +615,7 @@ void main() {
         expect(result, isNotNull);
         await aiRelated;
         expect(failed(result!).kind, OnlineFailureKind.busy);
-        expect(runner.calls.map((c) => c.script), ['stream']);
+        expect(runner.calls.map((c) => c.script), ['music.stream']);
         streamCancel.cancel();
         await holder;
       },
@@ -613,7 +630,7 @@ void main() {
         run: <R>(f) async => f(),
         refreshAlbums: (_, cards) async => refreshed.add(cards.toList()),
       );
-      runner.answer(id, 'album', detail());
+      runner.answer(id, 'music.album', detail());
       await refreshClient.album(
         scripts,
         'a1',
@@ -636,8 +653,8 @@ void main() {
       // Default caller does not yield to a non-urgent prefetch.
       final streams = StreamingRunClient(runner, queue: queue);
       runner
-        ..blockUntilCancelled(id, 'home')
-        ..answer(id, 'stream', streamOk());
+        ..blockUntilCancelled(id, 'music.home')
+        ..answer(id, 'music.stream', streamOk());
       final homeCancel = RunCancel();
       final tabHome = refreshClient.home(
         scripts,
@@ -664,12 +681,12 @@ void main() {
       runner
         ..answer(
           id,
-          'home',
+          'music.home',
           RunOk(page().outputJson, contactedHosts: const ['h.example.com']),
         )
         ..answer(
           id,
-          'genre',
+          'music.genre',
           RunOk(
             genreList().outputJson,
             contactedHosts: const ['g.example.com'],
@@ -682,22 +699,22 @@ void main() {
         )
         ..answer(
           id,
-          'album',
+          'music.album',
           RunOk(detail().outputJson, contactedHosts: const ['a.example.com']),
         )
         ..answer(
           id,
-          'playlist',
+          'music.playlist',
           RunOk(detail().outputJson, contactedHosts: const ['pl.example.com']),
         )
         ..answer(
           id,
-          'artist',
+          'music.artist',
           RunOk(detail().outputJson, contactedHosts: const ['ar.example.com']),
         )
         ..answer(
           id,
-          'related',
+          'music.related',
           RunOk(page().outputJson, contactedHosts: const ['r.example.com']),
         );
       final started = <String>[];
@@ -744,7 +761,7 @@ void main() {
     });
 
     test('onStart returning false, throwing, or cancel during await aborts without running', () async {
-      runner.answer(id, 'home', page());
+      runner.answer(id, 'music.home', page());
       var finished = false;
       final falseResult = await client.home(
         scripts,

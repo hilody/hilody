@@ -40,7 +40,7 @@ void main() {
           installId: id,
           pluginName: 'Plugin',
           version: '1',
-          script: 'search',
+          script: 'lyrics.search',
           kind: runLogKindOk,
         ),
       );

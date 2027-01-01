@@ -36,7 +36,7 @@ void main() {
   });
 
   test('removed during the resolve: run cancelled, no later offline', () async {
-    w.runner.blockUntilCancelled(w.installId, 'stream');
+    w.runner.blockUntilCancelled(w.installId, 'music.stream');
     final u = w.url();
     final result = w.open(u);
     await until(() => w.runner.calls.isNotEmpty);
@@ -185,7 +185,7 @@ void main() {
   });
 
   test('close while a call waits records nothing', () async {
-    w.runner.blockUntilCancelled(w.installId, 'stream');
+    w.runner.blockUntilCancelled(w.installId, 'music.stream');
     final u = w.url();
     final result = w.open(u);
     await until(() => w.runner.calls.isNotEmpty);
@@ -209,7 +209,7 @@ void main() {
   test('a run cancelled from outside is busy, never silent', () async {
     w.runner.on(
       w.installId,
-      'stream',
+      'music.stream',
       (_, _) => const RunCancelled(RunCancelReason.pluginChanged),
     );
     final u = w.url();

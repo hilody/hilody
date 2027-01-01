@@ -62,7 +62,7 @@ void main() {
       installId: id,
       pluginName: 'Demo',
       version: '3',
-      script: 'search',
+      script: 'lyrics.search',
       kind: 'server',
     );
     h.logs.append(ev());

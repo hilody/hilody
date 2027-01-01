@@ -48,10 +48,10 @@ const songArtists = 'Drake & Future';
 const songAlbum = 'What a Time to Be Alive';
 
 const _withPages = {
-  'search': 'search.js',
-  'stream': 'stream.js',
-  'artist': 'artist.js',
-  'album': 'album.js',
+  'music.search': 'search.js',
+  'music.stream': 'stream.js',
+  'music.artist': 'artist.js',
+  'music.album': 'album.js',
 };
 
 /// The ids the plugin stored for [songTitle].

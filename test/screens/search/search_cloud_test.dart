@@ -470,14 +470,14 @@ void main() {
       },
     );
     await _send(h);
-    expect(_runner.callsOf(audius, 'search'), 1);
-    expect(_runner.callsOf(youtube, 'search'), 0);
+    expect(_runner.callsOf(audius, 'music.search'), 1);
+    expect(_runner.callsOf(youtube, 'music.search'), 0);
     expect(asked, isEmpty);
     expect(find.byType(SongTile), findsWidgets);
 
     await tester.tap(find.text('Tất cả').last);
     await tester.pumpAndSettle();
-    expect(_runner.callsOf(youtube, 'search'), 1);
+    expect(_runner.callsOf(youtube, 'music.search'), 1);
     expect(asked, ['c']);
     expect(h.container.read(searchPinnedOnlyProvider), isFalse);
 

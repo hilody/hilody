@@ -30,7 +30,9 @@ Future<void> staleCachedAnswer(
     what: 'the tapped track to play [now=${probe.track()}]',
   );
   final runs = h.runner.calls
-      .where((c) => c.script == 'stream' && (c.input! as Map)['id'] == 'st')
+      .where(
+        (c) => c.script == 'music.stream' && (c.input! as Map)['id'] == 'st',
+      )
       .toList();
   expect(runs.map((r) => _isFresh(r.input)), [false, true]);
   expect(origin.hitsOf('/st-stale/media.m3u8'), 1);

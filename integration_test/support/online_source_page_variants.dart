@@ -66,13 +66,13 @@ Future<void> sourcePageVariants(
   await snap('server-down');
 
   rig = await open(PageVariant.normal, configMissing: ['API key']);
-  expect(rig.runs('home'), 0, reason: 'a missing setting runs nothing');
+  expect(rig.runs('music.home'), 0, reason: 'a missing setting runs nothing');
   expect(_search, findsOneWidget);
   await snap('needs-config');
 
   rig = await open(PageVariant.singlePage);
   expect(find.byType(KSecondaryTabBar), findsNothing);
-  expect(rig.runs('home'), 1);
+  expect(rig.runs('music.home'), 1);
   await snap('single-page');
 
   // In a tab.
@@ -127,7 +127,7 @@ Future<void> sourcePageVariants(
 
   // A source with no home keeps the search root and its title row.
   rig = await open(PageVariant.searchOnly, history: recentSearches);
-  expect(rig.runs('home'), 0);
+  expect(rig.runs('music.home'), 0);
   expect(find.text('Tìm gần đây'), findsOneWidget);
   expect(find.text('Xoá tất cả'), findsOneWidget);
   await snap('search-only-recent');

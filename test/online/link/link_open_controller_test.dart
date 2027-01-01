@@ -82,7 +82,10 @@ class _Rig {
     bool ready = true,
     LinkMatcher? matcher,
   }) : caps = _box<OnlineCapabilities?>(
-         OnlineCapabilities.fromScripts(['search', if (resolve) 'resolve']),
+         OnlineCapabilities.fromScripts([
+           'music.search',
+           if (resolve) 'music.link',
+         ]),
        ),
        patternBox = _box<String?>(pattern),
        source = _box<SourceScripts>(
@@ -102,8 +105,9 @@ class _Rig {
     addTearDown(container.dispose);
   }
 
-  static SourceReady _ready() =>
-      SourceReady(DeclaredScripts(_id, {'search': 's.js', 'resolve': 'r.js'}));
+  static SourceReady _ready() => SourceReady(
+    DeclaredScripts(_id, {'music.search': 's.js', 'music.link': 'r.js'}),
+  );
 
   final browse = _FakeBrowse();
   final NotifierProvider<_Box<OnlineCapabilities?>, OnlineCapabilities?> caps;

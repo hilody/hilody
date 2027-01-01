@@ -28,7 +28,10 @@ void main() {
   });
 
   test('without stream nothing plays and there is no radio', () {
-    final view = OnlineCapabilities.fromScripts(['search', 'related']);
+    final view = OnlineCapabilities.fromScripts([
+      'music.search',
+      'music.related',
+    ]);
     expect((view.plays, view.radio), (false, false));
     final playing = OnlineCapabilities.fromScripts([
       'search',
@@ -40,7 +43,7 @@ void main() {
   });
 
   test('search and stream alone offer nothing more', () {
-    final c = OnlineCapabilities.fromScripts(['search', 'stream']);
+    final c = OnlineCapabilities.fromScripts(['music.search', 'music.stream']);
     expect([
       c.autocomplete,
       c.home,

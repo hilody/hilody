@@ -126,9 +126,9 @@ void main() {
     await tester.runAsync(() async {
       final manifest = streamingManifest(
         script: {
-          'search': 'search.js',
-          'stream': 'stream.js',
-          'lyrics': 'lyrics.js',
+          'music.search': 'search.js',
+          'music.stream': 'stream.js',
+          'music.lyrics': 'lyrics.js',
         },
       );
       (manifest['metadata']! as Map<String, Object?>)['name'] = 'ZingMP3';

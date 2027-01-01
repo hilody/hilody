@@ -148,7 +148,7 @@ class World {
             if (locked) cloudLockOverride(ValueNotifier(true)),
           ];
     for (final id in sources) {
-      runner.on(id, 'search', (request, _) {
+      runner.on(id, 'music.search', (request, _) {
         final input = request.input as Map;
         final ask = [
           input['query'],

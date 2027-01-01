@@ -37,7 +37,7 @@ void main() {
     id = await t.song('a.flac');
     await t.turnOn();
     t.chooseService(svc);
-    t.h.runner.on(svc, 'translate', (r, _) => translated(r));
+    t.h.runner.on(svc, 'translate.lines', (r, _) => translated(r));
   });
   tearDown(() => t.dispose());
 
@@ -64,7 +64,7 @@ void main() {
     test('a song kept from the AI: no AI plugin runs, and it is said; a '
         'plain plugin still does', () async {
       final ai = await t.install(manifest: aiManifest);
-      t.h.runner.on(ai, 'translate', (r, _) => translated(r));
+      t.h.runner.on(ai, 'translate.lines', (r, _) => translated(r));
       await t.c
           .read(appDatabaseProvider)
           .customStatement("UPDATE sources SET kind = 'webdav'");
@@ -132,7 +132,7 @@ void main() {
     test('the chosen service is removed while shown: noService, the run is '
         'dropped', () async {
       final hand = HandRuns();
-      t.h.runner.on(svc, 'translate', hand.call);
+      t.h.runner.on(svc, 'translate.lines', hand.call);
       t.show(id, List.generate(12, (i) => 'line $i'));
       final sub = watch(id);
       await t.h.until(() => t.timers.isNotEmpty);
@@ -246,7 +246,7 @@ void main() {
     test('every view gone mid-chunk: the chunk is cached and the row '
         'completed', () async {
       final hand = HandRuns();
-      t.h.runner.on(svc, 'translate', hand.call);
+      t.h.runner.on(svc, 'translate.lines', hand.call);
       t.show(id, ['hello']);
       final sub = watch(id);
       await t.h.until(() => t.timers.isNotEmpty);
@@ -263,7 +263,7 @@ void main() {
 
     test('the view goes away during chunk 1: chunk 2 is never sent', () async {
       final hand = HandRuns();
-      t.h.runner.on(svc, 'translate', hand.call);
+      t.h.runner.on(svc, 'translate.lines', hand.call);
       final lines = List.generate(12, (i) => 'line $i');
       t.show(id, lines);
       final sub = watch(id);
@@ -284,7 +284,7 @@ void main() {
       'switching translation off keeps the sent chunk and stops the rest',
       () async {
         final hand = HandRuns();
-        t.h.runner.on(svc, 'translate', hand.call);
+        t.h.runner.on(svc, 'translate.lines', hand.call);
         final lines = List.generate(12, (i) => 'line $i');
         t.show(id, lines);
         final sub = watch(id);
@@ -305,7 +305,7 @@ void main() {
       'a failure shows, nothing retries by itself, retry sends it again',
       () async {
         var n = 0;
-        t.h.runner.on(svc, 'translate', (r, _) {
+        t.h.runner.on(svc, 'translate.lines', (r, _) {
           n++;
           return n == 1
               ? const RunScriptError(RunErrorKind.quota, 'x')
@@ -459,7 +459,7 @@ void main() {
       final commands = t.c.read(translationCommandsProvider);
 
       final hand = HandRuns();
-      t.h.runner.on(svc, 'translate', hand.call);
+      t.h.runner.on(svc, 'translate.lines', hand.call);
       commands.retranslate(id);
       await t.h.until(
         () =>
@@ -471,7 +471,7 @@ void main() {
       await untilStatus(sub, (s) => s is StatusReady);
       expect(sub.read().map, {'hello': 'NEW:hello'});
 
-      t.h.runner.blockUntilCancelled(svc, 'translate');
+      t.h.runner.blockUntilCancelled(svc, 'translate.lines');
       commands.retranslate(id);
       await t.h.until(() => t.h.runner.calls.length == 3);
       commands.cancelRetranslate(id);
@@ -487,7 +487,7 @@ void main() {
       () async {
         final ai = await t.install(manifest: () => aiManifest());
         t.chooseService(ai);
-        t.h.runner.on(ai, 'translate', (r, _) => translated(r));
+        t.h.runner.on(ai, 'translate.lines', (r, _) => translated(r));
         t.show(id, ['hello']);
         final sub = watch(id);
         await t.h.until(() => t.timers.isNotEmpty);
@@ -495,7 +495,7 @@ void main() {
         await untilStatus(sub, (s) => s is StatusReady);
 
         final hand = HandRuns();
-        t.h.runner.on(ai, 'translate', hand.call);
+        t.h.runner.on(ai, 'translate.lines', hand.call);
         final commands = t.c.read(translationCommandsProvider);
         commands.retranslate(id);
         await t.h.until(() => hand.running.isNotEmpty);
@@ -523,7 +523,7 @@ void main() {
 
       t.h.runner.answer(
         svc,
-        'translate',
+        'translate.lines',
         const RunScriptError(RunErrorKind.auth, 'x'),
       );
       t.c.read(translationCommandsProvider).retranslate(id);
@@ -617,7 +617,7 @@ void main() {
       () async {
         final ai = await t.install(manifest: () => aiManifest());
         t.chooseService(ai);
-        t.h.runner.on(ai, 'translate', (r, _) => translated(r));
+        t.h.runner.on(ai, 'translate.lines', (r, _) => translated(r));
         t.show(id, ['hello']);
         final sub = watch(id);
         await t.h.until(() => t.timers.isNotEmpty);

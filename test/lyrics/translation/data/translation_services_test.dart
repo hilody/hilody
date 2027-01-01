@@ -11,33 +11,35 @@ import '../../../plugins/fixtures/zip_builders.dart';
 
 const _js = 'function execute(input) { return []; }';
 
-Map<String, Object?> _manifest({required bool romanize}) => translateManifest((
-  json,
-) {
-  (json['metadata']! as Map)['type'] = 'ai-translate';
-  Map<String, Object?> select(String title) => {
-    'title': title,
-    'mode': 'select',
-    'custom': true,
-    'required': true,
-    'options': [
-      {'value': 'm1', 'title': 'M1'},
-    ],
-    'default': 'm1',
-  };
-  json['config'] = {
-    'model': select('Model'),
-    'style': select('Style'),
-    'customInstruction': {'title': 'Note', 'mode': 'input'},
-  };
-  if (romanize) {
-    json['script'] = {'translate': 'translate.js', 'romanize': 'romanize.js'};
-    json['romanize'] = {
-      'languages': ['ja'],
-      'maxLines': 30,
-    };
-  }
-});
+Map<String, Object?> _manifest({required bool romanize}) =>
+    translateManifest((json) {
+      (json['metadata']! as Map)['usesAi'] = true;
+      Map<String, Object?> select(String title) => {
+        'title': title,
+        'mode': 'select',
+        'custom': true,
+        'required': true,
+        'options': [
+          {'value': 'm1', 'title': 'M1'},
+        ],
+        'default': 'm1',
+      };
+      json['config'] = {
+        'model': select('Model'),
+        'style': select('Style'),
+        'customInstruction': {'title': 'Note', 'mode': 'input'},
+      };
+      if (romanize) {
+        json['script'] = {
+          'translate.lines': 'translate.js',
+          'romanize.lines': 'romanize.js',
+        };
+        json['romanize'] = {
+          'languages': ['ja'],
+          'maxLines': 30,
+        };
+      }
+    });
 
 void main() {
   late InstallHarness h;

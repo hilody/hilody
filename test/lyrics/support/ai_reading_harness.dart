@@ -89,7 +89,7 @@ class AiReadingHarness {
           _draft(n, romanize: romanize, maxLines: maxLines),
           PluginSource.repo('https://r.example.com/p.json', 'repo$n'),
         );
-    h.runner.on(row.installId, 'romanize', (r, _) => romanized(r));
+    h.runner.on(row.installId, 'romanize.lines', (r, _) => romanized(r));
     return (installId: row.installId, installedAt: row.installedAt);
   }
 
@@ -107,7 +107,7 @@ class AiReadingHarness {
     final json = translateManifest((json) {
       final metadata = json['metadata']! as Map<String, Object?>;
       metadata['name'] = 'Plugin $n';
-      metadata['type'] = 'ai-translate';
+      metadata['usesAi'] = true;
       metadata['version'] = version;
       Map<String, Object?> select(String title) => {
         'title': title,
@@ -126,8 +126,8 @@ class AiReadingHarness {
       };
       if (romanize) {
         json['script'] = {
-          'translate': 'translate.js',
-          'romanize': 'romanize.js',
+          'translate.lines': 'translate.js',
+          'romanize.lines': 'romanize.js',
         };
         json['romanize'] = {
           'languages': ['ja', 'ko', 'zh'],
@@ -191,6 +191,6 @@ class AiReadingHarness {
   /// `romanize` runs asked so far.
   List<PluginRunRequest> get runs => [
     for (final call in h.runner.calls)
-      if (call.script == 'romanize') call,
+      if (call.script == 'romanize.lines') call,
   ];
 }

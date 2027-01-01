@@ -7,10 +7,10 @@ import 'package:hilody/src/online/domain/contract/home_answer.dart';
 import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
 
 final scripts = DeclaredScripts('inst', {
-  'search': 's.js',
-  'stream': 'stream.js',
-  'home': 'home.js',
-  'genre': 'genre.js',
+  'music.search': 's.js',
+  'music.stream': 'stream.js',
+  'music.home': 'home.js',
+  'music.genre': 'genre.js',
   'new': 'gen.js',
   'top': 'top.js',
   'dup1': 'two.js',

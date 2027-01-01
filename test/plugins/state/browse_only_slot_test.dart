@@ -28,7 +28,7 @@ import '../fixtures/zip_builders.dart';
 import 'remote_sources_support.dart';
 
 const _url = 'https://repo.example.com/plugins.json';
-const _viewOnly = {'search': 'search.js'};
+const _viewOnly = {'music.search': 'search.js'};
 
 void main() {
   group('Free with two playing sources and a view-only one', () {
@@ -246,7 +246,10 @@ void main() {
 
         await h.setCatalog(viewRepo, entry(2), url: viewUrl);
         h.zips['https://cdn.example.com/view/plugin.zip'] = validZip(
-          manifest: manifest(2, {'search': 'search.js', 'stream': 'stream.js'}),
+          manifest: manifest(2, {
+            'music.search': 'search.js',
+            'music.stream': 'stream.js',
+          }),
           extra: {'src/stream.js': 'x'},
         );
         final update = await h.actions.updater.update(view);

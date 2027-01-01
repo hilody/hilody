@@ -143,12 +143,11 @@ void main() {
         manifest: {
           'metadata': {
             'apiVersion': 1,
-            'type': 'lyrics',
             'name': 'Other',
             'version': 9,
             'hosts': ['music.example.com'],
           },
-          'script': {'search': 'search.js', 'lyrics': 'lyrics.js'},
+          'script': {'lyrics.search': 'search.js', 'lyrics.get': 'lyrics.js'},
         },
       );
       expect(

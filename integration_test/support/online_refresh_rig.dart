@@ -95,7 +95,7 @@ class RefreshRig {
   Future<void> _seed() async {
     final c = app.container;
     install = await world.installStreamingPlugin(c, 'main');
-    world.runner.on(install, 'stream', (request, _) {
+    world.runner.on(install, 'music.stream', (request, _) {
       final input = request.input! as Map;
       return rules.answer(input['id']! as String, input['fresh'] == true);
     });

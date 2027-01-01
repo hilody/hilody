@@ -155,7 +155,7 @@ class ProxyWorld {
   void scriptStream({String url = streamUrl, String mime = 'audio/mpeg'}) =>
       runner.answer(
         installId,
-        'stream',
+        'music.stream',
         RunOk(jsonEncode({'url': url, 'mimeType': mime})),
       );
 
@@ -172,7 +172,7 @@ class ProxyWorld {
     _counts = await counts(db);
     runner.answer(
       row.installId,
-      'stream',
+      'music.stream',
       RunOk(jsonEncode({'url': streamUrl, 'mimeType': 'audio/mpeg'})),
     );
     await until(() => watcher.view(row.installId) != null);

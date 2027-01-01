@@ -6,7 +6,10 @@ import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_detail.dart';
 import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
 
-final scripts = DeclaredScripts('inst', {'stream': 's.js', 'more': 'm.js'});
+final scripts = DeclaredScripts('inst', {
+  'music.stream': 's.js',
+  'more': 'm.js',
+});
 
 Map<String, Object?> t(Object id, [Map<String, Object?> over = const {}]) => {
   'id': '$id',

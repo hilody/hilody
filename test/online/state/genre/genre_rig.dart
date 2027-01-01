@@ -31,7 +31,11 @@ OnlineGenre genreOf(String title, {String? group, String input = 'in'}) =>
     OnlineGenre(
       title: title,
       group: group,
-      call: ScriptCall(installId: sourceId, script: 'genre', input: input),
+      call: ScriptCall(
+        installId: sourceId,
+        script: 'music.genre',
+        input: input,
+      ),
     );
 
 OnlineResult<GenreListRead> genresOk(List<GenreGroup> groups) =>

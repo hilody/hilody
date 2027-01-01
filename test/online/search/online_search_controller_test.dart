@@ -50,7 +50,7 @@ void main() {
     test('results', () async {
       runner.answer(
         install,
-        'search',
+        'music.search',
         pageJson(top: songs([0]), list: songs(range(1, 4)), next: 'n'),
       );
       open();
@@ -63,7 +63,7 @@ void main() {
     });
 
     test('empty', () async {
-      runner.answer(install, 'search', pageJson());
+      runner.answer(install, 'music.search', pageJson());
       open();
       await settle();
       expect(view(), isA<SearchEmpty>());
@@ -97,7 +97,7 @@ void main() {
         OnlineFailureKind.busy: const RunBusy(),
       };
       for (final e in cases.entries) {
-        final r = FakePluginRunner()..answer(install, 'search', e.value);
+        final r = FakePluginRunner()..answer(install, 'music.search', e.value);
         final cc = containerOver(r);
         cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
         await settle();
@@ -125,7 +125,7 @@ void main() {
     test('retryAt of a rate limit is stored once and does not move', () async {
       runner.answer(
         install,
-        'search',
+        'music.search',
         const RunScriptError(
           RunErrorKind.rateLimited,
           'm',
@@ -140,7 +140,7 @@ void main() {
       await settle();
       sub.resume();
       await settle();
-      expect(runner.callsOf(install, 'search'), 1);
+      expect(runner.callsOf(install, 'music.search'), 1);
       // reuse-ok: test-real-sleep: negative-wait: no retry may have been scheduled; the retryAt check follows
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(as<SearchFailed>(view()).retryAt, first);
@@ -149,7 +149,7 @@ void main() {
     test('retry waits for a known retryAt', () async {
       runner.answer(
         install,
-        'search',
+        'music.search',
         const RunScriptError(
           RunErrorKind.rateLimited,
           'm',
@@ -160,7 +160,7 @@ void main() {
       await settle();
       c.read(onlineSourceSearchProvider(_q).notifier).retry();
       await settle();
-      expect(runner.callsOf(install, 'search'), 1);
+      expect(runner.callsOf(install, 'music.search'), 1);
       expect(view(), isA<SearchFailed>());
     });
 
@@ -169,7 +169,7 @@ void main() {
       () async {
         final tokens = <RunCancel?>[];
         var n = 0;
-        runner.on(install, 'search', (_, cancel) {
+        runner.on(install, 'music.search', (_, cancel) {
           tokens.add(cancel);
           return n++ == 0
               ? const RunScriptError(RunErrorKind.server, 'm')
@@ -190,25 +190,25 @@ void main() {
     );
 
     test('pluginChanged is retried once silently, then fails', () async {
-      runner.answerInOrder(install, 'search', [
+      runner.answerInOrder(install, 'music.search', [
         const RunCancelled(RunCancelReason.pluginChanged),
         pageJson(list: songs([1])),
       ]);
       open();
       await settle();
       expect(view(), isA<SearchResults>());
-      expect(runner.callsOf(install, 'search'), 2);
+      expect(runner.callsOf(install, 'music.search'), 2);
 
       final r2 = FakePluginRunner()
         ..answer(
           install,
-          'search',
+          'music.search',
           const RunCancelled(RunCancelReason.pluginChanged),
         );
       final c2 = containerOver(r2);
       c2.listen(onlineSourceSearchProvider(_q), (_, _) {});
       await settle();
-      expect(r2.callsOf(install, 'search'), 2);
+      expect(r2.callsOf(install, 'music.search'), 2);
       expect(
         (c2.read(onlineSourceSearchProvider(_q)) as SearchFailed).failure.kind,
         OnlineFailureKind.pluginChanged,
@@ -218,7 +218,7 @@ void main() {
     test(
       'a failed first page can be told to retry when config is ready',
       () async {
-        runner.answerInOrder(install, 'search', [
+        runner.answerInOrder(install, 'music.search', [
           const RunNeedsConfig(['Key']),
           pageJson(list: songs([1])),
         ]);
@@ -233,7 +233,7 @@ void main() {
     test('config hooks do nothing for other failures', () async {
       runner.answer(
         install,
-        'search',
+        'music.search',
         const RunScriptError(RunErrorKind.server, 'm'),
       );
       open();
@@ -242,11 +242,11 @@ void main() {
       n.onConfigChanged();
       n.onConfigChanged();
       await settle();
-      expect(runner.callsOf(install, 'search'), 1);
+      expect(runner.callsOf(install, 'music.search'), 1);
     });
 
     test('config change retries an auth failure', () async {
-      runner.answerInOrder(install, 'search', [
+      runner.answerInOrder(install, 'music.search', [
         const RunScriptError(RunErrorKind.auth, 'm'),
         pageJson(list: songs([1])),
       ]);
@@ -260,7 +260,7 @@ void main() {
 
   group('lifetime', () {
     test('last listener gone while loading: run cancelled, new query not queued behind', () async {
-      runner.on(install, 'search', (req, _) {
+      runner.on(install, 'music.search', (req, _) {
         return (req.input! as Map)['query'] == 'Blinding Lights'
             ? Completer<RunOutcome>().future
             : pageJson(list: songs([1]));
@@ -278,7 +278,7 @@ void main() {
 
     test('paused then resumed: the interrupted load runs again', () async {
       var n = 0;
-      runner.on(install, 'search', (_, _) {
+      runner.on(install, 'music.search', (_, _) {
         return n++ == 0
             ? Completer<RunOutcome>().future
             : pageJson(list: songs([1]));
@@ -290,7 +290,7 @@ void main() {
       expect(runner.cancelled.length, 1);
       sub.resume();
       await settle();
-      expect(runner.callsOf(install, 'search'), 2);
+      expect(runner.callsOf(install, 'music.search'), 2);
       expect(view(), isA<SearchResults>());
     });
 
@@ -299,7 +299,7 @@ void main() {
       () async {
         final first = Completer<RunOutcome>();
         var n = 0;
-        runner.on(install, 'search', (_, _) {
+        runner.on(install, 'music.search', (_, _) {
           return n++ == 0 ? first.future : pageJson(list: songs([7]));
         });
         final sub = open();
@@ -317,7 +317,7 @@ void main() {
 
     test('resumed then covered again in the same turn starts no run', () async {
       var n = 0;
-      runner.on(install, 'search', (_, _) {
+      runner.on(install, 'music.search', (_, _) {
         return n++ == 0
             ? Completer<RunOutcome>().future
             : pageJson(list: songs([1]));
@@ -329,17 +329,17 @@ void main() {
       sub.resume();
       sub.pause();
       await settle();
-      expect(runner.callsOf(install, 'search'), 1);
+      expect(runner.callsOf(install, 'music.search'), 1);
       sub.resume();
       await settle();
-      expect(runner.callsOf(install, 'search'), 2);
+      expect(runner.callsOf(install, 'music.search'), 2);
       expect(view(), isA<SearchResults>());
     });
 
     test('a failure is not kept: reopening runs again', () async {
       runner.answer(
         install,
-        'search',
+        'music.search',
         const RunScriptError(RunErrorKind.server, 'm'),
       );
       final sub = open();
@@ -348,14 +348,14 @@ void main() {
       await settle();
       open();
       await settle();
-      expect(runner.callsOf(install, 'search'), 2);
+      expect(runner.callsOf(install, 'music.search'), 2);
     });
 
     testWidgets('results stay 5 minutes without a listener, then go', (
       tester,
     ) async {
       final r = FakePluginRunner()
-        ..answer(install, 'search', pageJson(list: songs([1])));
+        ..answer(install, 'music.search', pageJson(list: songs([1])));
       final cc = containerOver(r);
       var sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
       await tester.pump();
@@ -363,7 +363,7 @@ void main() {
       await tester.pump(const Duration(minutes: 4));
       sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
       await tester.pump();
-      expect(r.callsOf(install, 'search'), 1);
+      expect(r.callsOf(install, 'music.search'), 1);
       expect(cc.read(onlineSourceSearchProvider(_q)), isA<SearchResults>());
       sub.close();
       await tester.pump(const Duration(minutes: 4));
@@ -372,12 +372,12 @@ void main() {
       await tester.pump(const Duration(minutes: 5, seconds: 1));
       cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
       await tester.pump();
-      expect(r.callsOf(install, 'search'), 2);
+      expect(r.callsOf(install, 'music.search'), 2);
     });
   });
 
   testWidgets('no results are kept 5 minutes too', (tester) async {
-    final r = FakePluginRunner()..answer(install, 'search', pageJson());
+    final r = FakePluginRunner()..answer(install, 'music.search', pageJson());
     final cc = containerOver(r);
     final sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
@@ -385,7 +385,7 @@ void main() {
     await tester.pump(const Duration(minutes: 4));
     cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
-    expect(r.callsOf(install, 'search'), 1);
+    expect(r.callsOf(install, 'music.search'), 1);
     expect(cc.read(onlineSourceSearchProvider(_q)), isA<SearchEmpty>());
   });
 
@@ -393,7 +393,7 @@ void main() {
     tester,
   ) async {
     final r = FakePluginRunner()
-      ..answer(install, 'search', pageJson(list: songs([1])));
+      ..answer(install, 'music.search', pageJson(list: songs([1])));
     final cc = containerOver(r);
     final sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
@@ -405,37 +405,37 @@ void main() {
     await tester.pump(const Duration(minutes: 4));
     cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
-    expect(r.callsOf(install, 'search'), 1);
+    expect(r.callsOf(install, 'music.search'), 1);
   });
 
   testWidgets('after an invalidate, results are kept 5 minutes again', (
     tester,
   ) async {
     final r = FakePluginRunner()
-      ..answer(install, 'search', pageJson(list: songs([1])));
+      ..answer(install, 'music.search', pageJson(list: songs([1])));
     final cc = containerOver(r);
     var sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
     cc.invalidate(onlineSourceSearchProvider(_q));
     cc.read(onlineSourceSearchProvider(_q)); // the rebuild is lazy
     await tester.pump();
-    expect(r.callsOf(install, 'search'), 2);
+    expect(r.callsOf(install, 'music.search'), 2);
     expect(cc.read(onlineSourceSearchProvider(_q)), isA<SearchResults>());
     sub.close();
     await tester.pump(const Duration(minutes: 4));
     sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
-    expect(r.callsOf(install, 'search'), 2);
+    expect(r.callsOf(install, 'music.search'), 2);
     sub.close();
     await tester.pump(const Duration(minutes: 5, seconds: 1));
     cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
-    expect(r.callsOf(install, 'search'), 3);
+    expect(r.callsOf(install, 'music.search'), 3);
   });
 
   group('paging', () {
     test('loadMore appends, a second call while loading is ignored', () async {
-      runner.answerInOrder(install, 'search', [
+      runner.answerInOrder(install, 'music.search', [
         pageJson(list: songs([1, 2]), next: 'p2'),
         pageJson(list: songs([3, 4]), next: 'p3'),
       ]);
@@ -449,21 +449,21 @@ void main() {
       final r = as<SearchResults>(view());
       expect(r.sections.single.cards.length, 4);
       expect(r.next, 'p3');
-      expect(runner.callsOf(install, 'search'), 2);
+      expect(runner.callsOf(install, 'music.search'), 2);
       expect((runner.calls.last.input! as Map)['next'], 'p2');
     });
 
     test('loadMore without next does nothing', () async {
-      runner.answer(install, 'search', pageJson(list: songs([1])));
+      runner.answer(install, 'music.search', pageJson(list: songs([1])));
       open();
       await settle();
       c.read(onlineSourceSearchProvider(_q).notifier).loadMore();
       await settle();
-      expect(runner.callsOf(install, 'search'), 1);
+      expect(runner.callsOf(install, 'music.search'), 1);
     });
 
     test('a failed page keeps the rows; retry loads it again', () async {
-      runner.answerInOrder(install, 'search', [
+      runner.answerInOrder(install, 'music.search', [
         pageJson(list: songs([1, 2]), next: 'p2'),
         const RunScriptError(RunErrorKind.server, 'm'),
         pageJson(list: songs([3]), next: null),
@@ -496,7 +496,7 @@ void main() {
       ),
     ]) {
       test('a page that failed on a setting loads again: $name', () async {
-        runner.answerInOrder(install, 'search', [
+        runner.answerInOrder(install, 'music.search', [
           pageJson(list: songs([1, 2]), next: 'p2'),
           fail,
           pageJson(list: songs([3]), next: null),
@@ -520,7 +520,7 @@ void main() {
       var n = 0;
       runner.on(
         install,
-        'search',
+        'music.search',
         (_, _) => pageJson(list: songs([1, 2]), next: 'tok${n++}'),
       );
       open();
@@ -532,14 +532,14 @@ void main() {
       expect(r.next, isNull);
       ctl.loadMore();
       await settle();
-      expect(runner.callsOf(install, 'search'), 2);
+      expect(runner.callsOf(install, 'music.search'), 2);
     });
 
     test(
       'paging interrupted by a covering route reloads the page on resume',
       () async {
         var n = 0;
-        runner.on(install, 'search', (_, _) {
+        runner.on(install, 'music.search', (_, _) {
           n++;
           if (n == 1) return pageJson(list: songs([1]), next: 'p2');
           return n == 2
@@ -563,7 +563,7 @@ void main() {
     test('runs the plugin with the filter and flattens the answer', () async {
       runner.answer(
         install,
-        'search',
+        'music.search',
         pageJson(top: songs([0]), shelf: songs([1]), next: 'n'),
       );
       c.listen(searchProviderFor(_q, 'videos'), (_, _) {});
@@ -576,7 +576,7 @@ void main() {
     });
 
     test('the unfiltered provider sends no filter', () async {
-      runner.answer(install, 'search', pageJson(list: songs([0])));
+      runner.answer(install, 'music.search', pageJson(list: songs([0])));
       open();
       await settle();
       expect((runner.calls.single.input as Map).containsKey('filter'), isFalse);
@@ -591,7 +591,7 @@ void main() {
       };
       runner.on(
         install,
-        'search',
+        'music.search',
         (req, _) => done[(req.input as Map)['filter']]!.future,
       );
       final a = c.listen(searchProviderFor(_q, 'videos'), (_, _) {});
@@ -609,7 +609,7 @@ void main() {
     });
 
     test('each chip has its own state', () async {
-      runner.answer(install, 'search', pageJson(list: songs([0, 1])));
+      runner.answer(install, 'music.search', pageJson(list: songs([0, 1])));
       open();
       c.listen(searchProviderFor(_q, 'videos'), (_, _) {});
       await settle();
@@ -625,7 +625,7 @@ void main() {
     final logs = captureLogs();
     runner.answer(
       install,
-      'search',
+      'music.search',
       const RunScriptError(RunErrorKind.server, 'm'),
     );
     open();

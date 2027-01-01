@@ -37,18 +37,19 @@ void main() {
   /// source is still asked for a better one.
   void found(String id, {int durationMs = 202000}) => r.runner.answer(
     id,
-    'search',
+    'lyrics.search',
     searchAnswer([
       searchItem(id: 'r-$id', lyrics: inlineLyrics, durationMs: durationMs),
     ]),
   );
 
-  void miss(String id) => r.runner.answer(id, 'search', searchAnswer([]));
+  void miss(String id) =>
+      r.runner.answer(id, 'lyrics.search', searchAnswer([]));
 
   /// Every source answers "no lyrics" and appends its id to [order].
   void trace(List<String> order, List<String> plugins) {
     for (final id in plugins) {
-      r.runner.on(id, 'search', (_, _) {
+      r.runner.on(id, 'lyrics.search', (_, _) {
         order.add(id);
         return searchAnswer([]);
       });
@@ -78,7 +79,7 @@ void main() {
       test('the own source $name is asked at its place', () async {
         final plugins = ['a', 'b', 'c'];
         for (final id in plugins) {
-          r.runner.blockUntilCancelled(id, 'search');
+          r.runner.blockUntilCancelled(id, 'lyrics.search');
         }
         r.sourceLyrics.block('own');
         r.sources = [for (final id in plugins) fakeSource(id)]
@@ -98,8 +99,8 @@ void main() {
         ownSource(),
       ];
       found('a', durationMs: 200000);
-      r.runner.blockUntilCancelled('b', 'search');
-      r.runner.blockUntilCancelled('c', 'search');
+      r.runner.blockUntilCancelled('b', 'lyrics.search');
+      r.runner.blockUntilCancelled('c', 'lyrics.search');
       r.lookups.watch(target);
       await r.settle();
       expect(r.sourceLyrics.calls, isEmpty);
@@ -327,7 +328,11 @@ void main() {
       () async {
         r.sources = [ownSource(), fakeSource('a')];
         r.sourceLyrics.answer('own', const RunFailed(RunFailReason.timeout));
-        r.runner.answer('a', 'search', const RunFailed(RunFailReason.timeout));
+        r.runner.answer(
+          'a',
+          'lyrics.search',
+          const RunFailed(RunFailReason.timeout),
+        );
         r.lookups.watch(target);
         await r.settle();
         final end = r.outcomes[jobKey] as LookupFailed;
@@ -590,7 +595,7 @@ void main() {
       r.started = false;
       r.sources = [ownSource(), fakeSource('a')];
       final lrclib = Completer<RunOutcome>();
-      r.runner.on('a', 'search', (_, _) => lrclib.future);
+      r.runner.on('a', 'lyrics.search', (_, _) => lrclib.future);
       r.sourceLyrics.answerNone('own');
       r.lookups.watch(target);
       await r.settle();
@@ -608,7 +613,11 @@ void main() {
     test('opening the gate after a failed, missed or found end', () async {
       r.started = false;
       r.sources = [ownSource(), fakeSource('a')];
-      r.runner.answer('a', 'search', const RunFailed(RunFailReason.timeout));
+      r.runner.answer(
+        'a',
+        'lyrics.search',
+        const RunFailed(RunFailReason.timeout),
+      );
       r.sourceLyrics.answerNone('own');
       r.lookups.watch(target);
       await r.settle();

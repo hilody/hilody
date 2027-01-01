@@ -99,7 +99,7 @@ void main() {
       'source', () async {
     h.runner.answer(
       lrclib,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(id: 'x', lyrics: '[00:01.00] from lrclib')]),
     );
     h.sourceLyrics.answerLyrics(src, _text);
@@ -177,9 +177,9 @@ void main() {
     // The same install id comes back (a repository install revives its row).
     final manifest = streamingManifest(
       script: {
-        'search': 'search.js',
-        'stream': 'stream.js',
-        'lyrics': 'lyrics.js',
+        'music.search': 'search.js',
+        'music.stream': 'stream.js',
+        'music.lyrics': 'lyrics.js',
       },
     );
     (manifest['metadata']! as Map<String, Object?>)['name'] = 'ZingMP3';

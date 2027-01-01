@@ -73,7 +73,7 @@ FakePluginRunner scriptedRunner(PageVariant v, Completer<void>? lazyGate) {
       v == failing ? _error(kind, retryAfter: wait) : null;
   r.on(
     sourceId,
-    'home',
+    'music.home',
     (_, _) => _after(
       whole(
             PageVariant.homeRateLimited,

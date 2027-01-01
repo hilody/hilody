@@ -366,7 +366,7 @@ void main() {
         final plugin = await h.installLyrics('lrclib');
         h.runner.answer(
           plugin,
-          'search',
+          'lyrics.search',
           searchAnswer([searchItem(lyrics: '[00:01.00] found line')]),
         );
         h.play(id);

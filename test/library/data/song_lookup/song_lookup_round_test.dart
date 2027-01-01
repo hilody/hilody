@@ -73,12 +73,11 @@ PluginRow _plugin(String id, {int updatedAt = 1}) => PluginRow(
   manifestJson: jsonEncode({
     'metadata': {
       'apiVersion': 1,
-      'type': 'metadata',
       'name': id,
       'version': 3,
       'hosts': ['musicbrainz.org'],
     },
-    'script': {'song': 'song.js'},
+    'script': {'info.search': 'song.js'},
   }),
   packageSha256: 'x',
   origin: 'file',
@@ -179,7 +178,10 @@ void main() {
     final r = s.runner.requests.single;
     expect(r.input, {'title': 'é' * 300, 'artist': 'Band'});
     expect(round.query.title, 'é' * 300);
-    expect([r.script, r.urgent, r.timeout], ['song', true, songLookupTimeout]);
+    expect(
+      [r.script, r.urgent, r.timeout],
+      ['info.search', true, songLookupTimeout],
+    );
     expect([r.logInput, r.persistStorage, r.logText], [false, false, false]);
     expect([r.expectedVersion, r.expectedInstalledAt], [3, 7]);
     round.cancel();

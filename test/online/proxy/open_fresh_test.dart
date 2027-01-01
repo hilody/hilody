@@ -27,7 +27,7 @@ void main() {
     w.fixture.status(0, 403);
     final u = w.url();
     expect((await w.open(u))?.format, 'mp3');
-    expect(w.runner.callsOf(w.installId, 'stream'), 2);
+    expect(w.runner.callsOf(w.installId, 'music.stream'), 2);
     expect(freshRuns(), 1);
     // The fresh run is the second one: the first used the plugin's cache.
     expect(isFresh(w.runner.calls.last.input), isTrue);
@@ -50,7 +50,7 @@ void main() {
       ..status(2, 403);
     final u = w.url();
     expect(await w.open(u), isNull);
-    expect(w.runner.callsOf(w.installId, 'stream'), 2);
+    expect(w.runner.callsOf(w.installId, 'music.stream'), 2);
     expect(freshRuns(), 1);
     final f = w.failureOf(u)!;
     expect(f.kind, RemoteFailureKind.track);
@@ -60,7 +60,7 @@ void main() {
   test('a good answer never runs fresh', () async {
     w = await ProxyWorld.start();
     expect((await w.open(w.url()))?.format, 'mp3');
-    expect(w.runner.callsOf(w.installId, 'stream'), 1);
+    expect(w.runner.callsOf(w.installId, 'music.stream'), 1);
     expect(freshRuns(), 0);
   });
 
@@ -69,14 +69,18 @@ void main() {
     w.fixture.status(0, 404);
     final u = w.url();
     expect(await w.open(u), isNull);
-    expect(w.runner.callsOf(w.installId, 'stream'), 1);
+    expect(w.runner.callsOf(w.installId, 'music.stream'), 1);
     expect(w.failureOf(u)?.code, 'http-404');
   });
 
   test('a failed stream run is not retried fresh', () async {
     w = await ProxyWorld.start();
-    w.runner.answer(w.installId, 'stream', RunOk(jsonEncode({'nope': true})));
+    w.runner.answer(
+      w.installId,
+      'music.stream',
+      RunOk(jsonEncode({'nope': true})),
+    );
     expect(await w.open(w.url()), isNull);
-    expect(w.runner.callsOf(w.installId, 'stream'), 1);
+    expect(w.runner.callsOf(w.installId, 'music.stream'), 1);
   });
 }

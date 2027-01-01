@@ -74,7 +74,7 @@ final _allParts = <AiPart>[
     source: 'YouTube',
     runs: [
       SentRun(
-        script: 'search',
+        script: 'music.search',
         fields: [SentField(label: 'query', value: 'shape of you')],
       ),
     ],
@@ -87,10 +87,10 @@ final _allParts = <AiPart>[
     hosts: ['youtube.com', 'music.youtube.com'],
     runs: [
       SentRun(
-        script: 'search',
+        script: 'music.search',
         fields: [SentField(label: 'query', value: 'shape of you')],
       ),
-      SentRun(script: 'home'),
+      SentRun(script: 'music.home'),
     ],
     handles: {
       'a12.0': SentHandle(kind: 'album', value: 'MPREb_123', title: 'Divide'),
@@ -330,7 +330,7 @@ void main() {
         hosts: ['youtube.com'],
         runs: [
           SentRun(
-            script: 'search',
+            script: 'music.search',
             fields: [SentField(label: 'query', value: 'abc')],
           ),
         ],
@@ -352,7 +352,7 @@ void main() {
         hosts: ['other.example'],
         runs: [
           SentRun(
-            script: 'search',
+            script: 'music.search',
             fields: [SentField(label: 'query', value: 'abc')],
           ),
         ],
@@ -372,7 +372,7 @@ void main() {
         hosts: ['youtube.com'],
         runs: [
           SentRun(
-            script: 'search',
+            script: 'music.search',
             fields: [SentField(label: 'query', value: 'abc')],
           ),
         ],

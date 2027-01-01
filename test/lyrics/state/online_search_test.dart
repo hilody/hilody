@@ -47,7 +47,7 @@ void main() {
     await start(slots: 4);
     final ids = [for (var i = 0; i < 12; i++) await h.installLyrics('s$i')];
     for (final id in ids) {
-      h.runner.on(id, 'search', (_, _) async {
+      h.runner.on(id, 'lyrics.search', (_, _) async {
         // reuse-ok: test-real-sleep: simulated-latency: the fake plugin answers a search after 5 ms
         await Future<void>.delayed(const Duration(milliseconds: 5));
         return searchAnswer([searchItem(id: id, lyrics: inlineLyrics)]);
@@ -74,7 +74,7 @@ void main() {
     final ids = [for (var i = 0; i < count; i++) await h.installLyrics('s$i')];
     final runs = [for (var i = 0; i < count; i++) Completer<RunOutcome>()];
     for (var i = 0; i < count; i++) {
-      h.runner.on(ids[i], 'search', (_, _) => runs[i].future);
+      h.runner.on(ids[i], 'lyrics.search', (_, _) => runs[i].future);
     }
     return (ids, runs);
   }
@@ -153,7 +153,7 @@ void main() {
   test('a first search that throws leaves no source waiting', () async {
     await start();
     final p = await h.installLyrics('p');
-    h.runner.on(p, 'search', (_, _) => throw StateError('boom'));
+    h.runner.on(p, 'lyrics.search', (_, _) => throw StateError('boom'));
     final sub = listen();
     await expectLater(notifier().search('x'), throwsStateError);
     expect(sub.read().bySource[p]!.phase, SourceSearchPhase.failed);
@@ -174,13 +174,17 @@ void main() {
       final pause = await h.installLyrics('pause');
       h.runner.answer(
         ok,
-        'search',
+        'lyrics.search',
         searchAnswer([searchItem(lyrics: inlineLyrics)]),
       );
-      h.runner.answer(none, 'search', searchAnswer([]));
-      h.runner.answer(bad, 'search', const RunFailed(RunFailReason.timeout));
-      h.runner.answer(cfg, 'search', const RunNeedsConfig(['Key']));
-      h.runner.answer(pause, 'search', RunPaused(DateTime.utc(2027)));
+      h.runner.answer(none, 'lyrics.search', searchAnswer([]));
+      h.runner.answer(
+        bad,
+        'lyrics.search',
+        const RunFailed(RunFailReason.timeout),
+      );
+      h.runner.answer(cfg, 'lyrics.search', const RunNeedsConfig(['Key']));
+      h.runner.answer(pause, 'lyrics.search', RunPaused(DateTime.utc(2027)));
       final sub = listen();
       await notifier().search('x');
       final s = sub.read().bySource;
@@ -199,11 +203,15 @@ void main() {
     final timed = await h.installLyrics('timed');
     final untimed = await h.installLyrics('untimed');
     final quota = await h.installLyrics('quota');
-    h.runner.answer(timed, 'search', _limited(const Duration(seconds: 30)));
-    h.runner.answer(untimed, 'search', _limited(null));
+    h.runner.answer(
+      timed,
+      'lyrics.search',
+      _limited(const Duration(seconds: 30)),
+    );
+    h.runner.answer(untimed, 'lyrics.search', _limited(null));
     h.runner.answer(
       quota,
-      'search',
+      'lyrics.search',
       const RunScriptError(
         RunErrorKind.quota,
         'used up',
@@ -230,10 +238,10 @@ void main() {
     await start();
     final bad = await h.installLyrics('bad');
     final ok = await h.installLyrics('ok');
-    h.runner.answer(bad, 'search', down);
+    h.runner.answer(bad, 'lyrics.search', down);
     h.runner.answer(
       ok,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(lyrics: inlineLyrics)]),
     );
     final sub = listen();
@@ -248,7 +256,7 @@ void main() {
     final (bad, ok, sub) = await oneFailed();
     h.runner.answer(
       bad,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(id: 'back', lyrics: inlineLyrics)]),
     );
     final before = partOf(sub, ok);
@@ -267,7 +275,7 @@ void main() {
   test('a source being retried keeps how it stood and runs once', () async {
     final (bad, _, sub) = await oneFailed();
     final answer = Completer<RunOutcome>();
-    h.runner.on(bad, 'search', (_, _) => answer.future);
+    h.runner.on(bad, 'lyrics.search', (_, _) => answer.future);
     final first = notifier().retry(bad);
     final second = notifier().retry(bad);
     await h.until(() => h.runner.callsOf(bad) == 2);
@@ -286,7 +294,7 @@ void main() {
     final answer = Completer<RunOutcome>();
     h.runner.on(
       bad,
-      'search',
+      'lyrics.search',
       (r, _) =>
           (r.input! as Map)['text'] == 'one' ? answer.future : searchAnswer([]),
     );
@@ -319,13 +327,13 @@ void main() {
     await start();
     final ids = [for (var i = 0; i < 5; i++) await h.installLyrics('s$i')];
     for (final id in ids) {
-      h.runner.answer(id, 'search', down);
+      h.runner.answer(id, 'lyrics.search', down);
     }
     listen();
     await notifier().search('x');
     final answers = <Completer<RunOutcome>>[];
     for (final id in ids) {
-      h.runner.on(id, 'search', (_, _) {
+      h.runner.on(id, 'lyrics.search', (_, _) {
         answers.add(Completer<RunOutcome>());
         return answers.last.future;
       });
@@ -345,10 +353,10 @@ void main() {
   test('a paused source is retried only after its time', () async {
     await start();
     final p = await h.installLyrics('p');
-    h.runner.answer(p, 'search', _limited(const Duration(seconds: 30)));
+    h.runner.answer(p, 'lyrics.search', _limited(const Duration(seconds: 30)));
     final sub = listen();
     await notifier().search('x');
-    h.runner.answer(p, 'search', searchAnswer([]));
+    h.runner.answer(p, 'lyrics.search', searchAnswer([]));
     await notifier().retry(p);
     expect(h.runner.callsOf(p), 1);
     h.clock = h.clock.add(const Duration(seconds: 31));
@@ -359,7 +367,7 @@ void main() {
 
   test('a retry that throws leaves the source failed', () async {
     final (bad, _, sub) = await oneFailed();
-    h.runner.on(bad, 'search', (_, _) => throw StateError('boom'));
+    h.runner.on(bad, 'lyrics.search', (_, _) => throw StateError('boom'));
     await notifier().retry(bad);
     expect(partOf(sub, bad).retrying, isFalse);
     expect(partOf(sub, bad).phase, SourceSearchPhase.failed);
@@ -371,7 +379,7 @@ void main() {
     final p = await h.installLyrics('p');
     h.runner.answer(
       p,
-      'search',
+      'lyrics.search',
       searchAnswer([
         searchItem(id: '1', durationMs: 230000, lyrics: '[00:01.00] a'),
         searchItem(id: '2', durationMs: 201000, lyrics: '[00:01.00] b'),
@@ -391,7 +399,7 @@ void main() {
       await start();
       final slow = await h.installLyrics('slow');
       var round = 0;
-      h.runner.on(slow, 'search', (r, cancel) {
+      h.runner.on(slow, 'lyrics.search', (r, cancel) {
         round++;
         if (round == 1) return Completer<RunOutcome>().future;
         return searchAnswer([searchItem(id: 'new', lyrics: inlineLyrics)]);
@@ -419,8 +427,8 @@ void main() {
         {'id': file, 'on': false},
       ],
     );
-    h.runner.answer(repo, 'search', searchAnswer([]));
-    h.runner.answer(file, 'search', searchAnswer([]));
+    h.runner.answer(repo, 'lyrics.search', searchAnswer([]));
+    h.runner.answer(file, 'lyrics.search', searchAnswer([]));
     final sub = listen();
     await notifier().search('x');
     expect(h.runner.callsOf(file), 1);
@@ -432,13 +440,13 @@ void main() {
     final p = await h.installLyrics('p');
     h.runner.answer(
       p,
-      'search',
+      'lyrics.search',
       searchAnswer([
         searchItem(id: 'own', lyrics: inlineLyrics),
         searchItem(id: 'two-step'),
       ]),
     );
-    h.runner.answer(p, 'lyrics', lyricsAnswer(plain: 'fetched'));
+    h.runner.answer(p, 'lyrics.get', lyricsAnswer(plain: 'fetched'));
     final sub = listen();
     await notifier().search('x');
     final matches = sub.read().bySource[p]!.matches;
@@ -450,10 +458,10 @@ void main() {
       (await notifier().fetchLyrics(own.candidate))!.syncedLrc,
       inlineLyrics,
     );
-    expect(h.runner.callsOf(p, 'lyrics'), 0);
+    expect(h.runner.callsOf(p, 'lyrics.get'), 0);
     final body = await notifier().fetchLyrics(twoStep.candidate);
     expect(body!.plain, 'fetched');
-    expect(h.runner.callsOf(p, 'lyrics'), 1);
+    expect(h.runner.callsOf(p, 'lyrics.get'), 1);
     expect(sub.read().bodyFetches, isEmpty);
     expect(
       sub
@@ -470,14 +478,14 @@ void main() {
   test('a failed or empty fetch shows in the state', () async {
     await start();
     final p = await h.installLyrics('p');
-    h.runner.answer(p, 'search', searchAnswer([searchItem(id: 'a')]));
-    h.runner.answer(p, 'lyrics', const RunFailed(RunFailReason.timeout));
+    h.runner.answer(p, 'lyrics.search', searchAnswer([searchItem(id: 'a')]));
+    h.runner.answer(p, 'lyrics.get', const RunFailed(RunFailReason.timeout));
     final sub = listen();
     await notifier().search('x');
     final cand = sub.read().bySource[p]!.matches.single.candidate;
     expect(await notifier().fetchLyrics(cand), isNull);
     expect(sub.read().bodyFetches[cand.ref]!.phase, BodyFetchPhase.failed);
-    h.runner.answer(p, 'lyrics', const RunOk('null'));
+    h.runner.answer(p, 'lyrics.get', const RunOk('null'));
     expect(await notifier().fetchLyrics(cand), isNull);
     expect(sub.read().bodyFetches[cand.ref]!.phase, BodyFetchPhase.missing);
   });
@@ -485,7 +493,7 @@ void main() {
   test('a search lifts the failure backoff of the sources', () async {
     await start();
     final p = await h.installLyrics('p');
-    h.runner.answer(p, 'search', searchAnswer([]));
+    h.runner.answer(p, 'lyrics.search', searchAnswer([]));
     final sub = listen();
     final backoff = h.container.read(onlineBackoffProvider);
     backoff.failed(p, network: true);
@@ -508,8 +516,8 @@ void main() {
   test('two asks for one result share one fetch', () async {
     await start();
     final p = await h.installLyrics('p');
-    h.runner.answer(p, 'search', searchAnswer([searchItem(id: 'a')]));
-    h.runner.on(p, 'lyrics', (_, _) async {
+    h.runner.answer(p, 'lyrics.search', searchAnswer([searchItem(id: 'a')]));
+    h.runner.on(p, 'lyrics.get', (_, _) async {
       // reuse-ok: test-real-sleep: simulated-latency: the fake plugin answers a lyrics fetch after 10 ms
       await Future<void>.delayed(const Duration(milliseconds: 10));
       return lyricsAnswer(plain: 'fetched');
@@ -522,7 +530,7 @@ void main() {
       notifier().fetchLyrics(cand),
     ]);
     expect(both.map((b) => b?.plain), ['fetched', 'fetched']);
-    expect(h.runner.callsOf(p, 'lyrics'), 1);
+    expect(h.runner.callsOf(p, 'lyrics.get'), 1);
   });
 
   test(
@@ -530,9 +538,9 @@ void main() {
     () async {
       await start();
       final p = await h.installLyrics('p');
-      h.runner.answer(p, 'search', searchAnswer([searchItem(id: 'a')]));
+      h.runner.answer(p, 'lyrics.search', searchAnswer([searchItem(id: 'a')]));
       var round = 0;
-      h.runner.on(p, 'lyrics', (_, _) {
+      h.runner.on(p, 'lyrics.get', (_, _) {
         round++;
         if (round == 1) return Completer<RunOutcome>().future;
         return lyricsAnswer(plain: 'second');

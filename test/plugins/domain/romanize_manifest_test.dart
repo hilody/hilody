@@ -10,7 +10,7 @@ import 'plugin_test_support.dart';
 
 /// An `ai-translate` manifest with a `romanize` script and block.
 Map<String, Object?> _manifest({
-  String type = 'ai-translate',
+  bool ai = true,
   Object? romanize = const {
     'languages': ['ja', 'ko'],
     'ruby': true,
@@ -20,10 +20,10 @@ Map<String, Object?> _manifest({
   },
   bool script = true,
 }) => translateManifest((json) {
-  (json['metadata']! as Map)['type'] = type;
+  (json['metadata']! as Map)['usesAi'] = ai;
   json['script'] = {
-    'translate': 'translate.js',
-    if (script) 'romanize': 'romanize.js',
+    'translate.lines': 'translate.js',
+    if (script) 'romanize.lines': 'romanize.js',
   };
   if (romanize != null) json['romanize'] = romanize;
   Map<String, Object?> select(String title) => {
@@ -64,11 +64,11 @@ void main() {
   });
 
   test('a block without its script is refused', () {
-    expect(_refused(_manifest(script: false)), 'script.romanize');
+    expect(_refused(_manifest(script: false)), 'script.romanize.lines');
   });
 
   test('another kind may not declare the block', () {
-    expect(_refused(_manifest(type: 'translate')), 'romanize');
+    expect(_refused(_manifest(ai: false, script: false)), 'romanize');
   });
 
   test('unknown languages are dropped, none left is refused', () {

@@ -52,7 +52,7 @@ void main() {
   test('it searches this song only and leaves the setting off', () async {
     h.runner.answer(
       source,
-      'search',
+      'lyrics.search',
       searchAnswer([
         searchItem(title: 'Shape of You', lyrics: '[00:01.00] hello'),
       ]),
@@ -78,7 +78,7 @@ void main() {
   test('what it found stays when the app no longer knows the tap', () async {
     h.runner.answer(
       source,
-      'search',
+      'lyrics.search',
       searchAnswer([
         searchItem(title: 'Shape of You', lyrics: '[00:01.00] hello'),
       ]),
@@ -92,7 +92,7 @@ void main() {
   });
 
   test('nothing found, then a remembered miss: no source is asked', () async {
-    h.runner.answer(source, 'search', searchAnswer([]));
+    h.runner.answer(source, 'lyrics.search', searchAnswer([]));
     await playUntilOff(song);
     searchOnce(song);
     await h.until(() => shown() is LyricsNotFound);
@@ -108,12 +108,16 @@ void main() {
   });
 
   test('a search that fails says so, and can be tried again', () async {
-    h.runner.answer(source, 'search', const RunFailed(RunFailReason.timeout));
+    h.runner.answer(
+      source,
+      'lyrics.search',
+      const RunFailed(RunFailReason.timeout),
+    );
     await playUntilOff(song);
     searchOnce(song);
     await h.until(() => shown() is LyricsLookupFailed);
 
-    h.runner.answer(source, 'search', searchAnswer([]));
+    h.runner.answer(source, 'lyrics.search', searchAnswer([]));
     h.container.read(lyricsRetryProvider)(song);
     await h.until(() => shown() is LyricsNotFound);
   });
@@ -124,7 +128,7 @@ void main() {
     await h.until(
       () => h.container.read(storedTrackLyricsProvider(song)) == _autoOff,
     );
-    h.runner.blockUntilCancelled(source, 'search');
+    h.runner.blockUntilCancelled(source, 'lyrics.search');
     searchOnce(song);
     expect(shown(), isA<LyricsSearching>());
     expect(h.container.read(storedTrackLyricsProvider(song)), _autoOff);

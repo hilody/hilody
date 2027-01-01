@@ -137,7 +137,7 @@ void main() {
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.cut, isTrue);
       pr.expectCut(u, code: 'http-403', at: got.bytes.length);
-      expect(pr.w.runner.callsOf(pr.w.installId, 'stream'), 2);
+      expect(pr.w.runner.callsOf(pr.w.installId, 'music.stream'), 2);
     });
 
     test('a stall is a busy stall', () async {

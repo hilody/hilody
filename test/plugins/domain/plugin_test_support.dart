@@ -13,14 +13,16 @@ import 'package:hilody/src/plugins/domain/package/plugin_manifest.dart';
 Map<String, Object?> validManifest() => <String, Object?>{
   'metadata': <String, Object?>{
     'apiVersion': 1,
-    'type': 'lyrics',
     'name': 'Demo',
     'version': 3,
     'hosts': ['music.example.com'],
     'author': 'someone',
     'description': 'Demo plugin',
   },
-  'script': <String, Object?>{'search': 'search.js', 'lyrics': 'lyrics.js'},
+  'script': <String, Object?>{
+    'lyrics.search': 'search.js',
+    'lyrics.get': 'lyrics.js',
+  },
 };
 
 /// A valid manifest with [change] applied to its `metadata`.
@@ -40,12 +42,11 @@ Map<String, Object?> translateManifest([
   final json = <String, Object?>{
     'metadata': {
       'apiVersion': 1,
-      'type': 'translate',
       'name': 'Gemini Translate',
       'version': 1,
       'hosts': ['generativelanguage.googleapis.com'],
     },
-    'script': {'translate': 'translate.js'},
+    'script': {'translate.lines': 'translate.js'},
     'translate': {
       'languages': ['vi', 'en', 'zz'],
       'maxLines': 60,
@@ -72,12 +73,11 @@ Map<String, Object?> metadataManifest([
   final json = <String, Object?>{
     'metadata': <String, Object?>{
       'apiVersion': 1,
-      'type': 'metadata',
       'name': 'MusicBrainz',
       'version': 1,
       'hosts': ['musicbrainz.org'],
     },
-    'script': <String, Object?>{'song': 'song.js'},
+    'script': <String, Object?>{'info.search': 'song.js'},
   };
   change?.call(json);
   return json;
@@ -90,12 +90,12 @@ Map<String, Object?> streamingManifest({
 }) => <String, Object?>{
   'metadata': {
     'apiVersion': 1,
-    'type': 'streaming',
     'name': 'YouTube',
     'version': 1,
     'hosts': hosts,
   },
-  'script': script ?? {'search': 'search.js', 'stream': 'stream.js'},
+  'script':
+      script ?? {'music.search': 'search.js', 'music.stream': 'stream.js'},
 };
 
 /// The `config` entries an `ai-translate` manifest must declare.
@@ -121,19 +121,19 @@ Map<String, Object?> aiTuneConfig() => <String, Object?>{
 /// An `ai-translate` manifest whose config [change] may edit.
 Map<String, Object?> aiManifest([
   void Function(Map<String, Object?> config)? change,
-  String type = 'ai-translate',
+  bool usesAi = true,
 ]) {
   final config = aiTuneConfig();
   change?.call(config);
   return {
     'metadata': {
       'apiVersion': 1,
-      'type': type,
+      if (usesAi) 'usesAi': true,
       'name': 'AI',
       'version': 1,
       'hosts': ['api.example.com'],
     },
-    'script': {'translate': 'translate.js'},
+    'script': {'translate.lines': 'translate.js'},
     'translate': {
       'languages': ['vi', 'en'],
     },

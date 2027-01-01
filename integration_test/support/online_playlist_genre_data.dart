@@ -171,13 +171,13 @@ final artistJson = jsonEncode({
 
 /// Fake streaming plugin: manifest script keys with their files.
 const pgScripts = <String, Object?>{
-  'home': 'home.js',
-  'search': 'search.js',
-  'stream': 'stream.js',
+  'music.home': 'home.js',
+  'music.search': 'search.js',
+  'music.stream': 'stream.js',
   'tab1': 'tab1.js',
   'tab2': 'tab2.js',
   'more': 'more.js',
-  'playlist': 'playlist.js',
-  'artist': 'artist.js',
-  'genre': 'genre.js',
+  'music.playlist': 'playlist.js',
+  'music.artist': 'artist.js',
+  'music.genre': 'genre.js',
 };

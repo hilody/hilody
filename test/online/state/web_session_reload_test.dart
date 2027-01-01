@@ -86,14 +86,18 @@ void main() {
   test('search: signing in runs again, out drops the kept results', () async {
     const key = (installId: install, query: 'Blinding Lights');
     final runner = FakePluginRunner()
-      ..answer(install, 'search', const RunScriptError(RunErrorKind.auth, 'm'));
+      ..answer(
+        install,
+        'music.search',
+        const RunScriptError(RunErrorKind.auth, 'm'),
+      );
     final c = containerOver(runner);
     final provider = onlineSourceSearchProvider(key);
     var page = c.listen(provider, (_, _) {});
     await settle();
     expect(page.read(), isA<SearchFailed>());
 
-    runner.answer(install, 'search', pageJson(list: songs([1])));
+    runner.answer(install, 'music.search', pageJson(list: songs([1])));
     await _grants(c).allow(install, _grant);
     await settle();
     expect(page.read(), isA<SearchResults>());
@@ -101,7 +105,7 @@ void main() {
     // Left the page: the results are kept, but not past a sign-out.
     page.close();
     await settle();
-    runner.answer(install, 'search', pageJson());
+    runner.answer(install, 'music.search', pageJson());
     await _grants(c).revoke(install);
     await settle();
     page = c.listen(provider, (_, _) {});

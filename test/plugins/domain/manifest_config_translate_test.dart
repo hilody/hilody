@@ -88,7 +88,7 @@ void main() {
     test('a translate manifest is accepted', () {
       final manifest = parseOk(translateManifest());
       expect(manifest.kind, PluginKind.translate);
-      expect(manifest.scripts, {'translate': 'translate.js'});
+      expect(manifest.scripts, {'translate.lines': 'translate.js'});
       expect(manifest.translate!.languages, ['vi', 'en']);
       expect(manifest.translate!.maxLines, 60);
       expect(manifest.config.single.subtitle, 'one\nper line');
@@ -152,19 +152,19 @@ void main() {
       );
     });
 
-    test('a lyrics type with a translate script only is refused', () {
+    test('a lyrics role without its second script is refused', () {
       expectInvalid(
-        translateManifest((j) => (j['metadata']! as Map)['type'] = 'lyrics'),
-        'script.search',
+        translateManifest((j) => j['script'] = {'lyrics.search': 'a.js'}),
+        'script.lyrics.get',
       );
     });
   });
 
   group('streaming plugins', () {
-    test('a streaming manifest has search and stream', () {
+    test('a streaming manifest has music.search and music.stream', () {
       final manifest = parseOk(streamingManifest());
       expect(manifest.kind, PluginKind.streaming);
-      expect(manifest.scripts.keys, ['search', 'stream']);
+      expect(manifest.scripts.keys, ['music.search', 'music.stream']);
       expect(manifest.translate, isNull);
     });
   });

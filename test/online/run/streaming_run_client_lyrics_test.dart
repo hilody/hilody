@@ -25,11 +25,11 @@ void main() {
   test(
     'the request: an object input, never logged, own kind and limits',
     () async {
-      runner.answer(id, 'lyrics', const RunOk('null'));
+      runner.answer(id, 'music.lyrics', const RunOk('null'));
       final outcome = await client.lyrics(id, 'track-7');
       expect(outcome, isA<RunOk>());
       final call = runner.calls.single;
-      expect(call.script, 'lyrics');
+      expect(call.script, 'music.lyrics');
       expect(call.input, {'id': 'track-7'});
       expect(call.logInput, isFalse);
       expect(call.kinds, {PluginKind.streaming});
@@ -45,7 +45,7 @@ void main() {
   });
 
   test('a guard answer ends the call and nothing runs', () async {
-    runner.answer(id, 'lyrics', const RunOk('null'));
+    runner.answer(id, 'music.lyrics', const RunOk('null'));
     final outcome = await client.lyrics(
       id,
       'a',
@@ -58,25 +58,29 @@ void main() {
   test('a non-urgent stream cuts the run once; it runs again', () async {
     var runs = 0;
     runner
-      ..on(id, 'lyrics', (_, _) {
+      ..on(id, 'music.lyrics', (_, _) {
         runs++;
         return runs == 1
             ? Completer<RunOutcome>().future
             : lyricsAnswer(plain: 'words');
       })
-      ..answer(id, 'stream', const RunOk('{}'));
+      ..answer(id, 'music.stream', const RunOk('{}'));
     final lyrics = client.lyrics(id, 'a');
     await pumpEventQueue();
     await client.stream(id, 'a', urgent: false);
     expect(await lyrics, isA<RunOk>());
     expect(runs, 2);
-    expect(runner.calls.map((c) => c.script), ['lyrics', 'stream', 'lyrics']);
+    expect(runner.calls.map((c) => c.script), [
+      'music.lyrics',
+      'music.stream',
+      'music.lyrics',
+    ]);
   });
 
   test('cut twice is busy', () async {
     runner
-      ..blockUntilCancelled(id, 'lyrics')
-      ..answer(id, 'stream', const RunOk('{}'));
+      ..blockUntilCancelled(id, 'music.lyrics')
+      ..answer(id, 'music.stream', const RunOk('{}'));
     final lyrics = client.lyrics(id, 'a');
     await pumpEventQueue();
     final first = client.stream(id, 'a', urgent: false);
@@ -94,8 +98,8 @@ void main() {
   ) async {
     final hold = Completer<RunOutcome>();
     runner
-      ..blockUntilCancelled(id, 'lyrics')
-      ..on(id, 'stream', (_, _) => hold.future);
+      ..blockUntilCancelled(id, 'music.lyrics')
+      ..on(id, 'music.stream', (_, _) => hold.future);
     RunOutcome? result;
     unawaited(client.lyrics(id, 'a').then((r) => result = r));
     await tester.pump();
@@ -121,7 +125,7 @@ void main() {
   });
 
   test('the caller\'s own cancel is RunCancelled(caller)', () async {
-    runner.blockUntilCancelled(id, 'lyrics');
+    runner.blockUntilCancelled(id, 'music.lyrics');
     final cancel = RunCancel();
     final lyrics = client.lyrics(id, 'a', cancel: cancel);
     await pumpEventQueue();
@@ -149,8 +153,8 @@ void main() {
   test('a non-urgent stream does not cut a search', () async {
     final searchDone = Completer<RunOutcome>();
     runner
-      ..on(id, 'search', (_, _) => searchDone.future)
-      ..answer(id, 'stream', const RunOk('{}'));
+      ..on(id, 'music.search', (_, _) => searchDone.future)
+      ..answer(id, 'music.stream', const RunOk('{}'));
     final search = client.search(id, 'q', aiOptions: null);
     await pumpEventQueue();
     final stream = client.stream(id, 'a', urgent: false);
@@ -158,7 +162,7 @@ void main() {
     expect(runner.cancelled, isEmpty);
     searchDone.complete(const RunOk('{"items":[]}'));
     await Future.wait([search, stream]);
-    expect(runner.calls.map((c) => c.script), ['search', 'stream']);
+    expect(runner.calls.map((c) => c.script), ['music.search', 'music.stream']);
     expect(runner.cancelled, isEmpty);
   });
 }

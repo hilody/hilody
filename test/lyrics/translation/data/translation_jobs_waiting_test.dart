@@ -85,7 +85,7 @@ void main() {
   ]) {
     test('$name while the run waits for a slot: nothing is sent', () async {
       final blocker = r.runner.run(
-        runRequest(installId: id, script: 'translate'),
+        runRequest(installId: id, script: 'translate.lines'),
       );
       await until(() => running.length == 1);
       jobs.request(key, const JobRequest(lines: ['a']), view);
@@ -108,11 +108,17 @@ void main() {
     test('a stillWanted that $name gives the slot back', () async {
       holdAll = true;
       await r.runner.run(
-        runRequest(installId: id, script: 'translate', stillWanted: wanted),
+        runRequest(
+          installId: id,
+          script: 'translate.lines',
+          stillWanted: wanted,
+        ),
       );
       expect(r.admission.inUse, 0);
       expect(running, isEmpty);
-      final next = r.runner.run(runRequest(installId: id, script: 'translate'));
+      final next = r.runner.run(
+        runRequest(installId: id, script: 'translate.lines'),
+      );
       await until(() => running.length == 1);
       answer();
       await next;
@@ -130,11 +136,11 @@ void main() {
           translateManifest((json) {
             final meta = json['metadata']! as Map;
             meta['name'] = 'Reader';
-            meta['type'] = 'ai-translate';
+            meta['usesAi'] = true;
             meta['version'] = version;
             json['script'] = {
-              'translate': 'translate.js',
-              'romanize': 'romanize.js',
+              'translate.lines': 'translate.js',
+              'romanize.lines': 'romanize.js',
             };
             if (romanize != null) {
               json['romanize'] = {'languages': romanize};
@@ -179,7 +185,7 @@ void main() {
       );
       addTearDown(reading.dispose);
       final blocker = r.runner.run(
-        runRequest(installId: id, script: 'translate'),
+        runRequest(installId: id, script: 'translate.lines'),
       );
       await until(() => running.length == 1);
       reading.request(readerKey, const JobRequest(lines: ['夜']), view);
@@ -206,7 +212,7 @@ void main() {
 
   test('a reinstall while the run waits for a slot: nothing is sent', () async {
     final blocker = r.runner.run(
-      runRequest(installId: id, script: 'translate'),
+      runRequest(installId: id, script: 'translate.lines'),
     );
     await until(() => running.length == 1);
     final chosen = (await h.rows.byId(id))!.installedAt;
@@ -229,7 +235,10 @@ void main() {
     holdFirst = false;
     await r.install(
       manifest: translateManifest((json) {
-        (json['metadata']! as Map)['name'] = 'Plain';
+        // Only the old form can hold a romanize script without an AI.
+        (json['metadata']! as Map)
+          ..['name'] = 'Plain'
+          ..['type'] = 'translate';
         json['script'] = {
           'translate': 'translate.js',
           'romanize': 'romanize.js',

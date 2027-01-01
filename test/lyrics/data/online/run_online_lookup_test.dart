@@ -46,7 +46,7 @@ void main() {
     );
     runner.answer(
       _id,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(artist: 'B', lyrics: inlineLyrics)]),
     );
     Future<SourceLookup> run(ArtistSplitRules? rules) => runOnlineLookup(
@@ -64,17 +64,17 @@ void main() {
   test('a good match with inline lyrics wins with no lyrics call', () async {
     runner.answer(
       _id,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(lyrics: inlineLyrics)]),
     );
     final found = await lookup() as LookupFound;
     expect(found.chosen.body!.syncedLrc, inlineLyrics);
-    expect(runner.callsOf(_id, 'lyrics'), 0);
+    expect(runner.callsOf(_id, 'lyrics.get'), 0);
   });
 
   test('a match without lyrics is fetched; instrumental counts', () async {
-    runner.answer(_id, 'search', searchAnswer([searchItem(id: '9')]));
-    runner.answer(_id, 'lyrics', lyricsAnswer(instrumental: true));
+    runner.answer(_id, 'lyrics.search', searchAnswer([searchItem(id: '9')]));
+    runner.answer(_id, 'lyrics.get', lyricsAnswer(instrumental: true));
     final found = await lookup() as LookupFound;
     expect(found.chosen.remoteId, '9');
     expect(found.chosen.body!.instrumental, isTrue);
@@ -84,28 +84,28 @@ void main() {
   test('at most three lyrics calls, then a miss', () async {
     runner.answer(
       _id,
-      'search',
+      'lyrics.search',
       searchAnswer([for (var i = 1; i <= 5; i++) searchItem(id: '$i')]),
     );
-    runner.answer(_id, 'lyrics', const RunOk('null'));
+    runner.answer(_id, 'lyrics.get', const RunOk('null'));
     expect(await lookup(), isA<LookupMiss>());
-    expect(runner.callsOf(_id, 'lyrics'), 3);
+    expect(runner.callsOf(_id, 'lyrics.get'), 3);
   });
 
   test('a candidate whose duration is off is not a match', () async {
     runner.answer(
       _id,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(durationMs: 260000, lyrics: inlineLyrics)]),
     );
     expect(await lookup(), isA<LookupMiss>());
-    expect(runner.callsOf(_id, 'lyrics'), 0);
+    expect(runner.callsOf(_id, 'lyrics.get'), 0);
   });
 
   test('a rejected id or text never wins, the next candidate does', () async {
     runner.answer(
       _id,
-      'search',
+      'lyrics.search',
       searchAnswer([
         searchItem(id: '1', lyrics: inlineLyrics),
         searchItem(id: '2', durationMs: 201000, lyrics: '[00:02.00] other'),
@@ -124,8 +124,8 @@ void main() {
   });
 
   test('fetched text that was refused is skipped', () async {
-    runner.answer(_id, 'search', searchAnswer([searchItem(id: '1')]));
-    runner.answer(_id, 'lyrics', lyricsAnswer(synced: inlineLyrics));
+    runner.answer(_id, 'lyrics.search', searchAnswer([searchItem(id: '1')]));
+    runner.answer(_id, 'lyrics.get', lyricsAnswer(synced: inlineLyrics));
     final hash = lyricsContentHash(
       parseOnlineText(synced: inlineLyrics)!.lines,
     );
@@ -136,35 +136,35 @@ void main() {
   });
 
   test('failures are returned, never turned into a miss', () async {
-    runner.answer(_id, 'search', const RunFailed(RunFailReason.timeout));
+    runner.answer(_id, 'lyrics.search', const RunFailed(RunFailReason.timeout));
     expect(await lookup(), isA<LookupSourceFailed>());
     runner.answer(
       _id,
-      'search',
+      'lyrics.search',
       const RunOk(
         '[]',
         fetchFailure: FetchFailureInfo(kind: FetchFailureKind.network),
       ),
     );
     expect(await lookup(), isA<LookupSourceFailed>());
-    runner.answer(_id, 'search', searchAnswer([searchItem()]));
+    runner.answer(_id, 'lyrics.search', searchAnswer([searchItem()]));
     runner.answer(
       _id,
-      'lyrics',
+      'lyrics.get',
       const RunScriptError(RunErrorKind.server, 'x'),
     );
     expect(await lookup(), isA<LookupSourceFailed>());
   });
 
   test('an honest empty answer is a miss', () async {
-    runner.answer(_id, 'search', searchAnswer([]));
+    runner.answer(_id, 'lyrics.search', searchAnswer([]));
     expect(await lookup(), isA<LookupMiss>());
   });
 
   test('skips and a cancel pass through', () async {
-    runner.answer(_id, 'search', const RunBusy());
+    runner.answer(_id, 'lyrics.search', const RunBusy());
     expect((await lookup() as LookupSourceSkipped).reason, isNotNull);
-    runner.blockUntilCancelled(_id, 'search');
+    runner.blockUntilCancelled(_id, 'lyrics.search');
     final cancel = RunCancel();
     final pending = lookup(cancel: cancel);
     await pumpEventQueue();
@@ -173,7 +173,7 @@ void main() {
   });
 
   test('the search sends only the tags of the song', () async {
-    runner.answer(_id, 'search', searchAnswer([]));
+    runner.answer(_id, 'lyrics.search', searchAnswer([]));
     await lookup();
     expect((runner.calls.single.input! as Map).keys, {
       'title',
@@ -190,7 +190,7 @@ void main() {
     () async {
       runner.answer(
         _id,
-        'search',
+        'lyrics.search',
         searchAnswer([searchItem(title: 'Song', lyrics: inlineLyrics)]),
       );
       final target = LookupTarget(
@@ -237,7 +237,7 @@ void main() {
     );
 
     test('a miss runs one more search with the split query', () async {
-      runner.answerInOrder(_id, 'search', [
+      runner.answerInOrder(_id, 'lyrics.search', [
         searchAnswer([]),
         searchAnswer([
           searchItem(
@@ -260,7 +260,7 @@ void main() {
     test('a hit on the normal query never runs the fallback', () async {
       runner.answer(
         _id,
-        'search',
+        'lyrics.search',
         searchAnswer([
           searchItem(
             title: 'Jah Cure ft. Phyllisia Ross - Risk It All',
@@ -270,17 +270,21 @@ void main() {
         ]),
       );
       expect(await run(video()), isA<LookupFound>());
-      expect(runner.callsOf(_id, 'search'), 1);
+      expect(runner.callsOf(_id, 'lyrics.search'), 1);
     });
 
     test('a failure is returned, the fallback does not run', () async {
-      runner.answer(_id, 'search', const RunFailed(RunFailReason.timeout));
+      runner.answer(
+        _id,
+        'lyrics.search',
+        const RunFailed(RunFailReason.timeout),
+      );
       expect(await run(video()), isA<LookupSourceFailed>());
-      expect(runner.callsOf(_id, 'search'), 1);
+      expect(runner.callsOf(_id, 'lyrics.search'), 1);
     });
 
     test('a title that does not split has no second search', () async {
-      runner.answer(_id, 'search', searchAnswer([]));
+      runner.answer(_id, 'lyrics.search', searchAnswer([]));
       expect(
         await run(
           video(
@@ -290,11 +294,11 @@ void main() {
         ),
         isA<LookupMiss>(),
       );
-      expect(runner.callsOf(_id, 'search'), 1);
+      expect(runner.callsOf(_id, 'lyrics.search'), 1);
     });
 
     test('a local track never runs the fallback', () async {
-      runner.answer(_id, 'search', searchAnswer([]));
+      runner.answer(_id, 'lyrics.search', searchAnswer([]));
       final local = LookupTarget(
         trackId: const TrackId(1),
         query: const LyricsQuery(
@@ -304,7 +308,7 @@ void main() {
         artists: const ['VP Records'],
       );
       expect(await run(local), isA<LookupMiss>());
-      expect(runner.callsOf(_id, 'search'), 1);
+      expect(runner.callsOf(_id, 'lyrics.search'), 1);
     });
   });
 
@@ -312,7 +316,7 @@ void main() {
       'refuses before the fetch', () async {
     runner.answer(
       _id,
-      'search',
+      'lyrics.search',
       searchAnswer([
         searchItem(id: '1', durationMs: 201500),
         searchItem(id: '2', durationMs: 200000),
@@ -321,7 +325,7 @@ void main() {
     );
     runner.on(
       _id,
-      'lyrics',
+      'lyrics.get',
       (request, _) => lyricsAnswer(
         synced: request.input == '2' ? '[00:01.00] no' : '[00:01.00] yes',
       ),
@@ -346,7 +350,7 @@ void main() {
   test(
     'a partial search stays partial when the fallback search is clean',
     () async {
-      runner.answerInOrder(_id, 'search', [
+      runner.answerInOrder(_id, 'lyrics.search', [
         RunOk(
           searchAnswer([searchItem(title: 'Nothing')]).outputJson,
           fetchFailure: const FetchFailureInfo(kind: FetchFailureKind.network),
@@ -369,16 +373,16 @@ void main() {
         rejected: const RejectedResults(),
       );
       expect(((await run()) as LookupMiss).partial, isTrue);
-      expect(runner.callsOf(_id, 'search'), 2);
+      expect(runner.callsOf(_id, 'lyrics.search'), 2);
       expect(((await run()) as LookupMiss).partial, isFalse);
     },
   );
 
   test('a partial lyrics call makes the miss partial', () async {
-    runner.answer(_id, 'search', searchAnswer([searchItem()]));
+    runner.answer(_id, 'lyrics.search', searchAnswer([searchItem()]));
     runner.answer(
       _id,
-      'lyrics',
+      'lyrics.get',
       RunOk(
         lyricsAnswer(synced: inlineLyrics).outputJson,
         fetchFailure: const FetchFailureInfo(kind: FetchFailureKind.network),

@@ -1,6 +1,12 @@
 // Re-exported so chat tests import one support file.
 export 'plugin_test_support.dart'
-    show aiManifest, expectInvalid, parseOk, problemOf, withMeta;
+    show
+        aiManifest,
+        expectInvalid,
+        parseOk,
+        problemOf,
+        translateManifest,
+        withMeta;
 
 /// An `ai-chat` manifest that passes every rule; [change] edits the manifest
 /// before it is returned.
@@ -10,12 +16,11 @@ Map<String, Object?> chatManifest([
   final json = <String, Object?>{
     'metadata': {
       'apiVersion': 1,
-      'type': 'ai-chat',
       'name': 'Chat',
       'version': 1,
       'hosts': ['api.example.com'],
     },
-    'script': {'chat': 'chat.js'},
+    'script': {'chat.reply': 'chat.js'},
     'chat': {
       'models': [
         {

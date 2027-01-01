@@ -79,7 +79,7 @@ void main() {
       'over it, and the plugin is credited', () async {
     t.h.runner.on(
       plugin.installId,
-      'romanize',
+      'romanize.lines',
       (r, _) => RunOk(
         jsonEncode([
           for (final line in sentLines(r))
@@ -120,7 +120,7 @@ void main() {
   test('a line the AI could not read comes from the engine', () async {
     t.h.runner.on(
       plugin.installId,
-      'romanize',
+      'romanize.lines',
       (r, _) => romanized(r, unusable: {'声の歌'}),
     );
     final sub = watch();
@@ -193,7 +193,7 @@ void main() {
     await t.useAi(await t.install(1));
     id = await t.song('a.flac', _lines);
     final hand = HandRuns();
-    t.h.runner.on(testInstallId(1), 'romanize', hand.call);
+    t.h.runner.on(testInstallId(1), 'romanize.lines', hand.call);
     final sub = t.c.listen(lyricsDictPromptProvider(keyOf()), (_, _) {});
     await t.settle();
     expect(sub.read(), ReadingLang.ja, reason: 'Han the engine left');

@@ -71,8 +71,11 @@ void main() {
         : FakePluginEngine.okResult();
     await start(engine);
 
-    expect(await r.runner.run(runRequest(script: 'search')), isA<RunOk>());
-    expect(await r.runner.run(runRequest(script: 'lyrics')), isA<RunOk>());
+    expect(
+      await r.runner.run(runRequest(script: 'lyrics.search')),
+      isA<RunOk>(),
+    );
+    expect(await r.runner.run(runRequest(script: 'lyrics.get')), isA<RunOk>());
 
     expect(engine.requests.first.storageJson, '');
     expect(engine.requests.last.storageJson, '{"token":"t1"}');

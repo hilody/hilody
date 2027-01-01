@@ -109,8 +109,8 @@ void main() {
       await pumpEventQueue();
       final ready = scripts() as SourceReady;
       expect(ready.scripts.installId, id);
-      expect(ready.scripts.keyToFile['search'], 'search.js');
-      expect(ready.scripts.keyToFile['stream'], isNotNull);
+      expect(ready.scripts.keyToFile['music.search'], 'search.js');
+      expect(ready.scripts.keyToFile['music.stream'], isNotNull);
     },
   );
 

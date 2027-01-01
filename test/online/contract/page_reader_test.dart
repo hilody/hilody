@@ -87,7 +87,7 @@ void main() {
   test('lazy section dropped with a note', () {
     final r = read({
       'sections': [
-        {'title': 'Lazy', 'script': 'home'},
+        {'title': 'Lazy', 'script': 'music.home'},
         {
           'items': [c(1)],
         },

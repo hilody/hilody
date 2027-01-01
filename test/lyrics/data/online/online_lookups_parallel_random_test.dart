@@ -68,7 +68,11 @@ class _World {
       );
     }
     for (final id in ids) {
-      r.runner.on(id, 'search', (_, cancel) => _pend(cancel!, plugin: true));
+      r.runner.on(
+        id,
+        'lyrics.search',
+        (_, cancel) => _pend(cancel!, plugin: true),
+      );
     }
     for (var i = 0; i < _steps; i++) {
       await _reconcile();
@@ -88,7 +92,9 @@ class _World {
     }
     if (pending.isNotEmpty) _fail('answers left pending');
     if (await r.isStuck(target)) _fail('stuck searching');
-    if (r.lookups.runningJobs != 0) _fail('a job runs with nothing to wait for');
+    if (r.lookups.runningJobs != 0) {
+      _fail('a job runs with nothing to wait for');
+    }
     if (r.runsNow.values.any((run) => run.running)) {
       _fail('a run is marked running');
     }

@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../data/install_test_support.dart';
-import '../domain/plugin_test_support.dart';
 import 'support/runner_support.dart';
 
 Map<String, Object?> _lyrics({required bool oldForm}) => {

@@ -67,8 +67,12 @@ void main() {
         return () {};
       },
     );
-    runner.answer('a', 'search', searchAnswer([searchItem(lyrics: _worded)]));
-    runner.answer('b', 'search', searchAnswer([]));
+    runner.answer(
+      'a',
+      'lyrics.search',
+      searchAnswer([searchItem(lyrics: _worded)]),
+    );
+    runner.answer('b', 'lyrics.search', searchAnswer([]));
   });
   tearDown(() async {
     refresh.dispose();
@@ -123,12 +127,16 @@ void main() {
   test('a result more than a second off is not fetched and marks', () async {
     runner.answer(
       'a',
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(durationMs: 201500)]),
     );
-    runner.answer('b', 'search', searchAnswer([searchItem(lyrics: _worded)]));
+    runner.answer(
+      'b',
+      'lyrics.search',
+      searchAnswer([searchItem(lyrics: _worded)]),
+    );
     await pass();
-    expect(runner.callsOf('a', 'lyrics'), 0);
+    expect(runner.callsOf('a', 'lyrics.get'), 0);
     expect(await cache.wordMarks(key), {'a'});
     expect(await saved(), {'b'});
   });
@@ -141,7 +149,11 @@ void main() {
   });
 
   test('a match with line times only marks the plugin', () async {
-    runner.answer('a', 'search', searchAnswer([searchItem(lyrics: _line)]));
+    runner.answer(
+      'a',
+      'lyrics.search',
+      searchAnswer([searchItem(lyrics: _line)]),
+    );
     await pass();
     expect(await cache.wordMarks(key), {'a', 'b'});
     expect(await saved(), isEmpty);
@@ -159,7 +171,7 @@ void main() {
   for (final MapEntry(key: name, value: outcome) in unanswered.entries) {
     test('a $name leaves no mark and no backoff; asked again at the next '
         'entry only', () async {
-      runner.answer('a', 'search', outcome);
+      runner.answer('a', 'lyrics.search', outcome);
       await pass();
       expect(await cache.wordMarks(key), {'b'});
       expect(backoff.of('a'), isNull);
@@ -167,12 +179,12 @@ void main() {
       expect(timers, hasLength(1));
       loadEntry(2);
       await pass();
-      expect(runner.callsOf('a', 'search'), 2);
+      expect(runner.callsOf('a', 'lyrics.search'), 2);
     });
   }
 
   test('a failure with no network ends the pass', () async {
-    runner.on('a', 'search', (_, _) {
+    runner.on('a', 'lyrics.search', (_, _) {
       offline = true;
       return const RunFailed(RunFailReason.timeout);
     });
@@ -198,7 +210,7 @@ void main() {
   Future<void Function()> running() async {
     final answer = Completer<RunOutcome>();
     runner.ignoresCancel = true;
-    runner.on('a', 'search', (_, _) => answer.future);
+    runner.on('a', 'lyrics.search', (_, _) => answer.future);
     await pass();
     return () => answer.complete(searchAnswer([searchItem(lyrics: _worded)]));
   }
@@ -228,7 +240,7 @@ void main() {
   test('lyrics with a plugin reading only give way to one with it', () async {
     runner.answer(
       'b',
-      'search',
+      'lyrics.search',
       searchAnswer([
         {
           ...searchItem(lyrics: _worded),

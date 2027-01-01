@@ -200,13 +200,13 @@ final rowsRankedJson = jsonEncode({
 
 /// Fake streaming plugin: manifest script keys with their files.
 const rowsScripts = <String, Object?>{
-  'home': 'home.js',
-  'search': 'search.js',
-  'stream': 'stream.js',
+  'music.home': 'home.js',
+  'music.search': 'search.js',
+  'music.stream': 'stream.js',
   'tab1': 'tab1.js',
   'tab2': 'tab2.js',
   'tab3': 'tab3.js',
-  'album': 'album.js',
-  'playlist': 'playlist.js',
-  'artist': 'artist.js',
+  'music.album': 'album.js',
+  'music.playlist': 'playlist.js',
+  'music.artist': 'artist.js',
 };

@@ -34,7 +34,7 @@ Future<void> walkDetailPages(
   final shot = DetailShots(tester, shell, b);
   final rig = await openDetailRig(tester, shell, b);
   await _openAlbumFromCard(tester, shot);
-  expect(rig.runs('album'), 1);
+  expect(rig.runs('music.album'), 1);
   await shot('10-album');
 
   // A row tap plays the whole album from that row.
@@ -79,7 +79,7 @@ Future<void> walkDetailPages(
   await openPageMenu(tester);
   await tester.tap(find.text(l10n.onlinePageRadio));
   await pumpFor(tester, 800);
-  expect(rig.runs('related'), 1);
+  expect(rig.runs('music.related'), 1);
   await shot('15-radio');
 
   // Copy link.
@@ -116,11 +116,11 @@ Future<void> walkDetailPages(
   // The artist page through the chip under the title.
   await scrollPage(tester, 4000);
   await tester.tap(find.text('The Weeknd').first);
-  for (var i = 0; i < 100 && rig.runs('artist') == 0; i++) {
+  for (var i = 0; i < 100 && rig.runs('music.artist') == 0; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
   await pumpFor(tester, 1000);
-  expect(rig.runs('artist'), 1);
+  expect(rig.runs('music.artist'), 1);
   await shot('20-artist');
   await tester.tap(iconTip(l10n.libraryShuffle));
   await pumpFor(tester, 500);

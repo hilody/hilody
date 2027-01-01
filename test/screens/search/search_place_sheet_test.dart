@@ -49,8 +49,8 @@ void main() {
     // Picked: the typed text is sent to every source.
     await tester.tap(_row('Tất cả'));
     await tester.pumpAndSettle();
-    expect(runner.callsOf(youtube, 'search'), 1);
-    expect(runner.callsOf(audius, 'search'), 1);
+    expect(runner.callsOf(youtube, 'music.search'), 1);
+    expect(runner.callsOf(audius, 'music.search'), 1);
     await h.end();
   });
 
@@ -66,14 +66,14 @@ void main() {
     await tester.tap(_row('Audius'));
     await tester.pumpAndSettle();
     expect(find.text('Tìm ở đâu'), findsNothing);
-    expect(runner.callsOf(audius, 'search'), 1);
+    expect(runner.callsOf(audius, 'music.search'), 1);
     expect(runner.calls, hasLength(1));
     expect(find.text('Shivers 0'), findsOneWidget);
 
     await _open(h, 'Audius');
     await tester.tap(_row('YouTube'));
     await tester.pumpAndSettle();
-    expect(runner.callsOf(youtube, 'search'), 1);
+    expect(runner.callsOf(youtube, 'music.search'), 1);
     expect(runner.calls, hasLength(2));
     await h.end();
   });

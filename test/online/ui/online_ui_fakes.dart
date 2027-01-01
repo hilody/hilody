@@ -102,7 +102,7 @@ class FakeSuggest extends SuggestController {
 /// offers search and stream.
 class OnlineTestRows extends Fake implements PluginRows {
   OnlineTestRows([Map<String, Object?>? script])
-    : _script = script ?? {'search': 's.js', 'stream': 't.js'};
+    : _script = script ?? {'music.search': 's.js', 'music.stream': 't.js'};
 
   final Map<String, Object?> _script;
 

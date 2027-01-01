@@ -55,7 +55,11 @@ void main() {
         },
       },
     );
-    h.runner.answer(a, 'search', searchAnswer([searchItem(lyrics: 'words')]));
+    h.runner.answer(
+      a,
+      'lyrics.search',
+      searchAnswer([searchItem(lyrics: 'words')]),
+    );
     final seen = record(t);
     h.play(t);
     await h.advance(const Duration(seconds: 10));
@@ -67,12 +71,16 @@ void main() {
     final other = await h.addSongRow('u.flac', title: 'Other');
     final a = await h.installLyrics('a');
     final b = await h.installLyrics('b');
-    h.runner.answer(b, 'search', const RunFailed(RunFailReason.timeout));
-    h.runner.answer(a, 'search', searchAnswer([]));
+    h.runner.answer(b, 'lyrics.search', const RunFailed(RunFailReason.timeout));
+    h.runner.answer(a, 'lyrics.search', searchAnswer([]));
     h.container.listen(trackLyricsProvider(other), (_, _) {});
     h.play(other);
     await h.advance(const Duration(seconds: 10));
-    h.runner.answer(a, 'search', searchAnswer([searchItem(lyrics: 'words')]));
+    h.runner.answer(
+      a,
+      'lyrics.search',
+      searchAnswer([searchItem(lyrics: 'words')]),
+    );
     final seen = record(t);
     h.play(t, entryId: 2);
     await h.advance(const Duration(seconds: 10));
@@ -95,13 +103,13 @@ void main() {
           ? const RunFailed(RunFailReason.timeout)
           : lyricsAnswer(synced: '[00:01.00] own'),
     );
-    h.runner.answer(lrclib, 'search', searchAnswer([]));
+    h.runner.answer(lrclib, 'lyrics.search', searchAnswer([]));
     h.container.listen(trackLyricsProvider(a), (_, _) {});
     h.play(a);
     await h.advance(const Duration(seconds: 10));
     h.runner.answer(
       lrclib,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(title: 'Other', lyrics: 'plain words')]),
     );
     final seen = record(b);

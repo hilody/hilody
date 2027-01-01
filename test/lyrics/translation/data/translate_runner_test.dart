@@ -71,11 +71,11 @@ void main() {
 
     test('is a translate run of the translate family, input logging off, '
         'no configAppend', () async {
-      fake.on(_id, 'translate', (r, _) => translated(r));
+      fake.on(_id, 'translate.lines', (r, _) => translated(r));
       final result = await run();
       expect(result, isA<ChunkDone>());
       final request = fake.calls.single;
-      expect(request.script, 'translate');
+      expect(request.script, 'translate.lines');
       expect(request.installId, _id);
       expect(request.logInput, isFalse);
       expect(request.webSession, isTrue);
@@ -91,7 +91,7 @@ void main() {
 
     test('hands the caller\'s cancel to the runner', () async {
       final cancel = RunCancel();
-      fake.blockUntilCancelled(_id, 'translate');
+      fake.blockUntilCancelled(_id, 'translate.lines');
       final pending = run(cancel: cancel);
       await pumpEventQueue();
       cancel.cancel();
@@ -182,7 +182,7 @@ void main() {
 
     for (final entry in cases.entries) {
       test(entry.key, () async {
-        fake.answer(_id, 'translate', entry.value.$1);
+        fake.answer(_id, 'translate.lines', entry.value.$1);
         final result = await run();
         final expected = entry.value.$2();
         expect(result.runtimeType, expected.runtimeType);
@@ -196,7 +196,7 @@ void main() {
 
     test('RunPaused is rateLimited until the pause ends', () async {
       final until = _now.add(const Duration(minutes: 3));
-      fake.answer(_id, 'translate', RunPaused(until));
+      fake.answer(_id, 'translate.lines', RunPaused(until));
       expectFailure(await run(), TranslationFailure.rateLimited(until));
     });
 
@@ -206,7 +206,7 @@ void main() {
         pauses.pause(_id, const Duration(minutes: 2));
         fake.answer(
           _id,
-          'translate',
+          'translate.lines',
           const RunScriptError(
             RunErrorKind.rateLimited,
             'x',
@@ -225,7 +225,7 @@ void main() {
       () async {
         fake.answer(
           _id,
-          'translate',
+          'translate.lines',
           const RunScriptError(
             RunErrorKind.rateLimited,
             'x',
@@ -238,7 +238,7 @@ void main() {
         );
         fake.answer(
           _id,
-          'translate',
+          'translate.lines',
           const RunScriptError(RunErrorKind.rateLimited, 'x'),
         );
         expectFailure(
@@ -251,7 +251,7 @@ void main() {
 
   group('RunOk', () {
     test('a good answer is a chunk, not an echo', () async {
-      fake.on(_id, 'translate', (r, _) => translated(r));
+      fake.on(_id, 'translate.lines', (r, _) => translated(r));
       final result = await run() as ChunkDone;
       expect(result.chunk.texts, {'a': 'T:a', 'b': 'T:b'});
       expect(result.chunk.isEcho, isFalse);
@@ -261,10 +261,10 @@ void main() {
     test(
       'an answer that breaks the output rules is reported and fails',
       () async {
-        fake.answer(_id, 'translate', RunOk(jsonEncode(['only one'])));
+        fake.answer(_id, 'translate.lines', RunOk(jsonEncode(['only one'])));
         expectFailure(await run(), const TranslationFailure.invalidResponse());
         expect(fake.rejectedOutputs.single.$1, _id);
-        expect(fake.rejectedOutputs.single.$2, 'translate');
+        expect(fake.rejectedOutputs.single.$2, 'translate.lines');
         expect(fake.rejectedOutputs.single.$3, 'wrong item count');
       },
     );
@@ -272,7 +272,7 @@ void main() {
     test(
       'an echo with no failure behind it is a chunk (already target)',
       () async {
-        fake.on(_id, 'translate', (r, _) => echoed(r));
+        fake.on(_id, 'translate.lines', (r, _) => echoed(r));
         final result = await run() as ChunkDone;
         expect(result.chunk.isEcho, isTrue);
       },
@@ -298,7 +298,7 @@ void main() {
         ]) {
           fake.on(
             _id,
-            'translate',
+            'translate.lines',
             (r, _) => RunOk(
               echoed(r).outputJson,
               fetchFailure: FetchFailureInfo(kind: kind),
@@ -314,7 +314,7 @@ void main() {
       () async {
         fake.on(
           _id,
-          'translate',
+          'translate.lines',
           (r, _) => RunOk(
             echoed(r).outputJson,
             rateLimitSeen: const Duration(minutes: 4),
@@ -332,7 +332,7 @@ void main() {
       () async {
         fake.on(
           _id,
-          'translate',
+          'translate.lines',
           (r, _) => RunOk(
             translated(r).outputJson,
             fetchFailure: const FetchFailureInfo(
@@ -349,7 +349,7 @@ void main() {
         'still reported', () async {
       fake.answer(
         _id,
-        'translate',
+        'translate.lines',
         RunOk(
           jsonEncode([
             {'text': ''},

@@ -59,7 +59,7 @@ void main() {
   });
 
   test('a translate plugin needs no tune field', () {
-    final manifest = parseOk(aiManifest((c) => c.clear(), 'translate'));
+    final manifest = parseOk(aiManifest((c) => c.clear(), false));
     expect(manifest.kind, PluginKind.translate);
   });
 
@@ -104,9 +104,7 @@ void main() {
 
     test('custom on a single select is accepted for any kind and field', () {
       parseOk(aiManifest((c) => (c['style']! as Map)['custom'] = true));
-      parseOk(
-        aiManifest((c) => (c['model']! as Map)['custom'] = true, 'translate'),
-      );
+      parseOk(aiManifest((c) => (c['model']! as Map)['custom'] = true, false));
       parseOk(
         validManifest()
           ..['config'] = {

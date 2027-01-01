@@ -117,19 +117,23 @@ fn manifest(raw: &str) -> Manifest {
     Manifest { kind, scripts }
 }
 
-/// Inputs in the shape the app sends, per kind and script key. `None`: not
-/// run (only compile-checked and listed).
+/// Inputs in the shape the app sends, per script key. `kind` is the old
+/// `metadata.type` (empty for a `role.verb` manifest), which alone tells what a
+/// one-word key means. `None`: not run (only compile-checked and listed).
 fn input_for(kind: &str, key: &str) -> Option<&'static str> {
     match (kind, key) {
-        ("lyrics", "search") => Some(
+        (_, "lyrics.search") | ("lyrics", "search") => Some(
             r#"{"title":"Test Song","artist":"Test Artist","artists":["Test Artist"],"album":null,"durationMs":200000}"#,
         ),
+        (_, "lyrics.get") => Some(r#"{"id":"123"}"#),
         ("lyrics", "lyrics") => Some(r#""123""#),
-        ("translate" | "ai-translate", "translate") => Some(
+        (_, "translate.lines") | ("translate" | "ai-translate", "translate") => Some(
             r#"{"lines":["Hello","World"],"to":"vi","song":{"title":"Test Song","artist":"Test Artist","lyrics":"Hello\nWorld"}}"#,
         ),
-        ("source", "search") => Some(r#"{"query":"test"}"#),
-        ("source", "stream") => Some(r#"{"id":"1","formats":["progressive","hls"]}"#),
+        (_, "music.search") | ("streaming", "search") => Some(r#"{"query":"test"}"#),
+        (_, "music.stream") | ("streaming", "stream") => {
+            Some(r#"{"id":"1","formats":["progressive","hls"]}"#)
+        }
         _ => None,
     }
 }

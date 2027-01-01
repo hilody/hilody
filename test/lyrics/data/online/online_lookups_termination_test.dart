@@ -117,10 +117,10 @@ class _World {
       } else {
         r.runner.on(
           s.id,
-          'search',
+          'lyrics.search',
           (_, _) => _answer(s.id, answer, plugin: true),
         );
-        r.runner.answer(s.id, 'lyrics', lyricsAnswer(instrumental: true));
+        r.runner.answer(s.id, 'lyrics.get', lyricsAnswer(instrumental: true));
       }
     }
     log.add([for (final s in list) '${s.id}=${answers[s.id]!.name}'].join(' '));

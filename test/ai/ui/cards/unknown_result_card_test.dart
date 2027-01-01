@@ -195,7 +195,7 @@ void main() {
             source: 'YouTube',
             runs: const [
               SentRun(
-                script: 'album',
+                script: 'music.album',
                 fields: [
                   SentField(label: 'album id', value: 'raw_yt_album_42'),
                   SentField(label: 'title', value: 'Divide'),

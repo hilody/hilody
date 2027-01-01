@@ -125,7 +125,7 @@ class RunState {
 /// An entry of the log, [ago] before now.
 RunLogEvent logEvent({
   Duration ago = Duration.zero,
-  String script = 'search',
+  String script = 'lyrics.search',
   String kind = runLogKindOk,
   String? message,
   List<String> console = const [],

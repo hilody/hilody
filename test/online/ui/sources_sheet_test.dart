@@ -97,7 +97,11 @@ void main() {
     testWidgets('a view-only source says so and takes no Free slot', (
       tester,
     ) async {
-      const charts = TestSource('id-charts', 'Charts', scripts: ['search']);
+      const charts = TestSource(
+        'id-charts',
+        'Charts',
+        scripts: ['music.search'],
+      );
       final env = await pumpSheet(
         tester,
         sources: [charts, audius, youtube],
@@ -118,7 +122,11 @@ void main() {
     testWidgets('the view-only source in use keeps the state first', (
       tester,
     ) async {
-      const charts = TestSource('id-charts', 'Charts', scripts: ['search']);
+      const charts = TestSource(
+        'id-charts',
+        'Charts',
+        scripts: ['music.search'],
+      );
       final env = await pumpSheet(
         tester,
         sources: [charts],
@@ -129,7 +137,11 @@ void main() {
     });
 
     testWidgets('view only leads when it was used before', (tester) async {
-      const charts = TestSource('id-charts', 'Charts', scripts: ['search']);
+      const charts = TestSource(
+        'id-charts',
+        'Charts',
+        scripts: ['music.search'],
+      );
       final env = await pumpSheet(
         tester,
         sources: [audius, charts],
@@ -808,7 +820,7 @@ void main() {
         const charts = TestSource(
           'id-charts',
           'Charts',
-          scripts: ['search', 'home', 'genre', 'resolve'],
+          scripts: ['music.search', 'music.home', 'music.genre', 'music.link'],
         );
         final env = await pumpSheet(
           tester,

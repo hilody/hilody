@@ -43,7 +43,7 @@ void main() {
     );
     final resolving = Completer<void>();
     var resolveStarted = false;
-    rig.w.runner.on(rig.w.installId, 'stream', (_, _) async {
+    rig.w.runner.on(rig.w.installId, 'music.stream', (_, _) async {
       resolveStarted = true;
       // A slow resolve (plugin stream call) before the playlist that never
       // answers; the test says how long it took.

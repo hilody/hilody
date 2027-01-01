@@ -23,7 +23,7 @@ RunLogEvent ev({
   installId: installId ?? id,
   pluginName: 'Demo',
   version: '3',
-  script: 'search',
+  script: 'lyrics.search',
   kind: kind,
   message: message,
 );

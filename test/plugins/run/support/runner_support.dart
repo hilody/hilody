@@ -139,7 +139,7 @@ class RunnerHarness {
 
 PluginRunRequest runRequest({
   String? installId,
-  String script = 'search',
+  String script = 'lyrics.search',
   Object? input = const {'title': 'x'},
   Duration timeout = const Duration(seconds: 30),
   Map<String, String> configAppend = const {},

@@ -80,8 +80,12 @@ void main() {
 
   group('view-only data sentence', () {
     for (final (name, scripts, shown) in [
-      ('view only', {'search': 'search.js'}, findsOneWidget),
-      ('playing', {'search': 'search.js', 'stream': 'stream.js'}, findsNothing),
+      ('view only', {'music.search': 'search.js'}, findsOneWidget),
+      (
+        'playing',
+        {'music.search': 'search.js', 'music.stream': 'stream.js'},
+        findsNothing,
+      ),
     ]) {
       testWidgets(name, (tester) async {
         final ops = FakeInstallOps()

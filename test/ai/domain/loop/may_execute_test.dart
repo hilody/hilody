@@ -509,7 +509,7 @@ void main() {
             source: 'YouTube',
             runs: [
               SentRun(
-                script: 'search',
+                script: 'music.search',
                 fields: [SentField(label: 'query', value: 'chill')],
               ),
             ],
@@ -606,7 +606,7 @@ void main() {
               source: 'YouTube',
               runs: [
                 SentRun(
-                  script: 'search',
+                  script: 'music.search',
                   fields: [SentField(label: 'query', value: 'chill')],
                 ),
               ],
@@ -690,7 +690,7 @@ void main() {
               source: 'YouTube',
               runs: [
                 SentRun(
-                  script: 'search',
+                  script: 'music.search',
                   fields: [SentField(label: 'query', value: 'chill')],
                 ),
               ],
@@ -758,7 +758,7 @@ void main() {
             source: 'YouTube',
             runs: [
               SentRun(
-                script: 'search',
+                script: 'music.search',
                 fields: [SentField(label: 'query', value: 'chill')],
               ),
             ],

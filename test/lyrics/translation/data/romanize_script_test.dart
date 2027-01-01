@@ -35,10 +35,10 @@ void main() {
   );
 
   test('is a romanize run of ai-translate only, input logging off', () async {
-    fake.answer(_id, 'romanize', const RunOk('[{"text":"yoru"}]'));
+    fake.answer(_id, 'romanize.lines', const RunOk('[{"text":"yoru"}]'));
     await run(['夜']);
     final request = fake.calls.single;
-    expect(request.script, 'romanize');
+    expect(request.script, 'romanize.lines');
     expect(request.kinds, {PluginKind.aiTranslate});
     expect(request.logInput, isFalse);
     expect((request.input! as Map)['from'], 'ja');
@@ -47,7 +47,7 @@ void main() {
   test('texts hold each reading as JSON, blank for an unusable line', () async {
     fake.answer(
       _id,
-      'romanize',
+      'romanize.lines',
       RunOk(
         jsonEncode([
           {
@@ -71,15 +71,19 @@ void main() {
   });
 
   test('a refused answer is logged as romanize', () async {
-    fake.answer(_id, 'romanize', const RunOk('{}'));
+    fake.answer(_id, 'romanize.lines', const RunOk('{}'));
     expect(await run(['夜']), isA<ChunkFailed>());
-    expect(fake.rejectedOutputs.single, (_id, 'romanize', 'not an array'));
+    expect(fake.rejectedOutputs.single, (
+      _id,
+      'romanize.lines',
+      'not an array',
+    ));
   });
 
   test('a rate limit behind an all-unusable answer is that failure', () async {
     fake.answer(
       _id,
-      'romanize',
+      'romanize.lines',
       const RunOk('[{}]', rateLimitSeen: Duration(seconds: 5)),
     );
     final result = await run(['夜']) as ChunkFailed;

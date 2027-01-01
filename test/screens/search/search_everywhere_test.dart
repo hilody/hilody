@@ -68,10 +68,14 @@ Future<(SearchHost, FakePluginRunner)> _pump(
   );
   runner.answer(
     youtube,
-    'search',
+    'music.search',
     yt ?? sourceAnswer(rows: 2, title: 'Shivers'),
   );
-  runner.answer(audius, 'search', au ?? sourceAnswer(rows: 2, title: 'Galway'));
+  runner.answer(
+    audius,
+    'music.search',
+    au ?? sourceAnswer(rows: 2, title: 'Galway'),
+  );
   return (h, runner);
 }
 
@@ -115,8 +119,8 @@ void main() {
     );
 
     await _enter(h);
-    expect(runner.callsOf(youtube, 'search'), 1);
-    expect(runner.callsOf(audius, 'search'), 1);
+    expect(runner.callsOf(youtube, 'music.search'), 1);
+    expect(runner.callsOf(audius, 'music.search'), 1);
     expect(find.byType(AskRow), findsNothing);
     expect(h.history, ['song']);
     expect(_songRows(tester), [
@@ -190,10 +194,14 @@ void main() {
     final (h, runner) = await _pump(tester, au: _down);
     await h.type('song');
     await _enter(h);
-    runner.answer(audius, 'search', sourceAnswer(rows: 2, title: 'Galway'));
+    runner.answer(
+      audius,
+      'music.search',
+      sourceAnswer(rows: 2, title: 'Galway'),
+    );
     await _enter(h);
-    expect(runner.callsOf(audius, 'search'), 2);
-    expect(runner.callsOf(youtube, 'search'), 1);
+    expect(runner.callsOf(audius, 'music.search'), 2);
+    expect(runner.callsOf(youtube, 'music.search'), 1);
     expect(_songRows(tester), [
       'Song 1',
       'Shivers 0',
@@ -247,7 +255,7 @@ void main() {
       tester.view.physicalSize = const Size(412, 560);
       await h.type('song');
       await _enter(h);
-      runner.on(audius, 'search', (_, _) => late.future);
+      runner.on(audius, 'music.search', (_, _) => late.future);
       await before(tester);
       await tester.pump();
       await tester.showKeyboard(h.field);
@@ -269,7 +277,7 @@ void main() {
   ) async {
     final late = Completer<RunOutcome>();
     final (h, runner) = await _pump(tester);
-    runner.on(audius, 'search', (_, _) => late.future);
+    runner.on(audius, 'music.search', (_, _) => late.future);
     await h.type('song');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
@@ -347,11 +355,15 @@ void main() {
     expect(runner.calls, hasLength(2));
 
     // The retry of a line asks that source alone.
-    runner.answer(audius, 'search', sourceAnswer(rows: 1, title: 'Galway'));
+    runner.answer(
+      audius,
+      'music.search',
+      sourceAnswer(rows: 1, title: 'Galway'),
+    );
     await tester.tap(byIconButton('Thử lại Audius'));
     await tester.pumpAndSettle();
-    expect(runner.callsOf(audius, 'search'), 2);
-    expect(runner.callsOf(youtube, 'search'), 1);
+    expect(runner.callsOf(audius, 'music.search'), 2);
+    expect(runner.callsOf(youtube, 'music.search'), 1);
     expect(find.text('Không trả lời'), findsNothing);
     expect(find.text('Galway 0'), findsOneWidget);
     await h.end();
@@ -363,7 +375,7 @@ void main() {
     final settings = await storedPlace('all');
     await settings.write('search.onlyResults', true);
     final (h, runner) = await pumpSourceSearch(tester, settings: settings);
-    runner.answer(audius, 'search', _down);
+    runner.answer(audius, 'music.search', _down);
     await h.type('song');
     await _enter(h);
     expect(find.text('Shivers 0'), findsOneWidget);
@@ -383,7 +395,7 @@ void main() {
       'p5': 'Five',
     });
     for (var i = 1; i <= 5; i++) {
-      runner.answer('p$i', 'search', i == 1 ? _nothing : _down);
+      runner.answer('p$i', 'music.search', i == 1 ? _nothing : _down);
     }
     await h.type('song');
     await _enter(h);
@@ -492,8 +504,8 @@ void main() {
     );
     h.container.read(testPlaying.notifier).set({a: 'YouTube', b: 'Audius'});
     runner
-      ..answer(a, 'search', sourceAnswer(rows: 2, title: 'Shivers'))
-      ..answer(b, 'search', sourceAnswer(rows: 2, title: 'Galway'));
+      ..answer(a, 'music.search', sourceAnswer(rows: 2, title: 'Shivers'))
+      ..answer(b, 'music.search', sourceAnswer(rows: 2, title: 'Galway'));
     await h.type('song');
     await _enter(h);
 
@@ -573,8 +585,8 @@ void main() {
     final failing = Completer<RunOutcome>();
     final (h, runner) = await _pump(tester);
     runner
-      ..on(youtube, 'search', (_, _) => late.future)
-      ..on(audius, 'search', (_, _) => failing.future);
+      ..on(youtube, 'music.search', (_, _) => late.future)
+      ..on(audius, 'music.search', (_, _) => failing.future);
     tester.takeAnnouncements();
     await h.type('song');
     await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -599,7 +611,7 @@ void main() {
     final late = Completer<RunOutcome>();
     final (h, runner) = await _pump(tester);
     for (final id in [youtube, audius]) {
-      runner.on(id, 'search', (_, _) => late.future);
+      runner.on(id, 'music.search', (_, _) => late.future);
     }
     h.search
       ..albumCount = 0
@@ -627,7 +639,7 @@ void main() {
     await _enter(h);
     final again = Completer<RunOutcome>();
     for (final id in [youtube, audius]) {
-      runner.on(id, 'search', (_, _) => again.future);
+      runner.on(id, 'music.search', (_, _) => again.future);
     }
     await tester.tap(find.text('Thử lại'));
     await tester.pump();
@@ -643,7 +655,7 @@ void main() {
   testWidgets('the card waits for the answers to be in', (tester) async {
     final late = Completer<RunOutcome>();
     final (h, runner) = await _pump(tester, au: _down);
-    runner.on(youtube, 'search', (_, _) => late.future);
+    runner.on(youtube, 'music.search', (_, _) => late.future);
     await h.type('song');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
@@ -662,7 +674,7 @@ void main() {
   ) async {
     final late = Completer<RunOutcome>();
     final (h, runner) = await _pump(tester, yt: sourceAnswer(rows: 30));
-    runner.on(audius, 'search', (_, _) => late.future);
+    runner.on(audius, 'music.search', (_, _) => late.future);
     await h.type('song');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
@@ -683,7 +695,7 @@ void main() {
     expect(top(), before);
 
     final again = Completer<RunOutcome>();
-    runner.on(audius, 'search', (_, _) => again.future);
+    runner.on(audius, 'music.search', (_, _) => again.future);
     final retry = find.byWidgetPredicate(
       (w) => w is KIconButton && w.tooltip == 'Thử lại Audius',
       skipOffstage: false,
@@ -705,7 +717,7 @@ void main() {
     tester,
   ) async {
     final (h, runner) = await _pump(tester);
-    runner.answerInOrder(audius, 'search', [
+    runner.answerInOrder(audius, 'music.search', [
       sourceAnswer(rows: 2, title: 'Galway'),
       _down,
       sourceAnswer(rows: 2, title: 'Galway'),
@@ -723,8 +735,8 @@ void main() {
     expect(find.byType(OnlineFailureBand), findsOneWidget);
     await tester.tap(find.text('Thử lại'));
     await tester.pumpAndSettle();
-    expect(runner.callsOf(audius, 'search'), 3);
-    expect(runner.callsOf(youtube, 'search'), 2);
+    expect(runner.callsOf(audius, 'music.search'), 3);
+    expect(runner.callsOf(youtube, 'music.search'), 2);
     expect(find.byType(OnlineFailureBand), findsNothing);
     await h.end();
   });
@@ -807,11 +819,14 @@ void main() {
     );
     final (h, runner) = await _pump(tester);
     runner
-      ..answerInOrder(youtube, 'search', [
+      ..answerInOrder(youtube, 'music.search', [
         page('Shivers', next: 'n'),
         page('Next'),
       ])
-      ..answerInOrder(audius, 'search', [page('Galway', next: 'n'), _down]);
+      ..answerInOrder(audius, 'music.search', [
+        page('Galway', next: 'n'),
+        _down,
+      ]);
     await h.type('song');
     await _enter(h);
     await tester.tap(find.widgetWithText(KChip, 'Bài hát'));
@@ -823,8 +838,8 @@ void main() {
     }
 
     await toEnd();
-    expect(runner.callsOf(youtube, 'search'), 2);
-    expect(runner.callsOf(audius, 'search'), 2);
+    expect(runner.callsOf(youtube, 'music.search'), 2);
+    expect(runner.callsOf(audius, 'music.search'), 2);
     await toEnd();
     expect(find.text('Next 9'), findsOneWidget);
     expect(find.byType(OnlineFailureBand), findsOneWidget);
@@ -874,11 +889,15 @@ void main() {
     final config = h.container.read(testConfig.notifier);
     config.set(configStatus(missing: ['Key']));
     await tester.pumpAndSettle();
-    runner.answer(audius, 'search', sourceAnswer(rows: 1, title: 'Galway'));
+    runner.answer(
+      audius,
+      'music.search',
+      sourceAnswer(rows: 1, title: 'Galway'),
+    );
     config.set(configStatus());
     await tester.pumpAndSettle();
-    expect(runner.callsOf(audius, 'search'), 2);
-    expect(runner.callsOf(youtube, 'search'), 1);
+    expect(runner.callsOf(audius, 'music.search'), 2);
+    expect(runner.callsOf(youtube, 'music.search'), 1);
     expect(find.text('Galway 0'), findsOneWidget);
     await h.end();
   });
@@ -985,7 +1004,7 @@ void main() {
     await _enter(h);
     final top = tester.getTopLeft(find.text('Mix 0'));
     final again = Completer<RunOutcome>();
-    runner.on(audius, 'search', (_, _) => again.future);
+    runner.on(audius, 'music.search', (_, _) => again.future);
     await tester.tap(byIconButton('Thử lại Audius'));
     await tester.pump();
     await tester.pump();
@@ -1002,7 +1021,7 @@ void main() {
   ) async {
     final late = Completer<RunOutcome>();
     final (h, runner) = await _pump(tester, yt: _withPlaylist);
-    runner.on(audius, 'search', (_, _) => late.future);
+    runner.on(audius, 'music.search', (_, _) => late.future);
     h.search.albumCount = 0;
     await h.type('song');
     tester.view.physicalSize = const Size(412, 420);
@@ -1035,7 +1054,7 @@ void main() {
         '"items": [{"id": "m", "title": "Mix 0", "kind": "playlist"}]}]}',
       ),
     );
-    runner.on(audius, 'search', (_, _) => late.future);
+    runner.on(audius, 'music.search', (_, _) => late.future);
     h.search.albumCount = 1;
     await h.type('song');
     await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -1068,7 +1087,7 @@ void main() {
     final (h, runner) = await _pump(tester);
     runner.on(
       audius,
-      'search',
+      'music.search',
       (_, _) => asked++ == 0
           ? Future.value(
               const RunOk(
@@ -1102,7 +1121,7 @@ void main() {
     final (h, runner) = await _pump(tester);
     runner.on(
       audius,
-      'search',
+      'music.search',
       (_, _) => switch (asked++) {
         0 => Future.value(sourceAnswer(rows: 2, title: 'Galway')),
         1 => Future.value(_down),
@@ -1127,7 +1146,7 @@ void main() {
   ) async {
     final late = Completer<RunOutcome>();
     final (h, runner) = await _pump(tester, yt: _withPlaylist);
-    runner.on(audius, 'search', (_, _) => late.future);
+    runner.on(audius, 'music.search', (_, _) => late.future);
     h.search.albumCount = 0;
     await h.type('song');
     await tester.testTextInput.receiveAction(TextInputAction.search);

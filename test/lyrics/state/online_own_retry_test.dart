@@ -22,7 +22,7 @@ void main() {
     lrclib = await h.installLyrics('lrclib');
     src = await h.installStreamingSource('Tube');
     track = await h.addRemoteSong(src, 'vid1');
-    h.runner.answer(lrclib, 'search', searchAnswer([]));
+    h.runner.answer(lrclib, 'lyrics.search', searchAnswer([]));
     h.sourceLyrics.answer(src, const RunFailed(RunFailReason.timeout));
   });
   tearDown(() => h.dispose());

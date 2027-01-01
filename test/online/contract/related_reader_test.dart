@@ -5,7 +5,7 @@ import 'package:hilody/src/online/data/contract/page_reader.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 
-final scripts = DeclaredScripts('inst', {'stream': 's.js'});
+final scripts = DeclaredScripts('inst', {'music.stream': 's.js'});
 
 PageRead read(Object? v, {String? inputNext}) =>
     readPageOutput(jsonEncode(v), scripts: scripts, inputNext: inputNext);

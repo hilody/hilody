@@ -16,16 +16,16 @@ import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
 /// audius 4, jamendo 1, bilibili 3, soundcloud 7, zingmp3-source 3); the tests
 /// never read the plugins clone.
 const _scriptMap = <String, String>{
-  'search': 'search.js',
-  'stream': 'stream.js',
-  'home': 'home.js',
-  'genre': 'genre.js',
-  'album': 'album.js',
-  'playlist': 'playlist.js',
-  'artist': 'artist.js',
-  'related': 'related.js',
-  'autocomplete': 'autocomplete.js',
-  'resolve': 'resolve.js',
+  'music.search': 'search.js',
+  'music.stream': 'stream.js',
+  'music.home': 'home.js',
+  'music.genre': 'genre.js',
+  'music.album': 'album.js',
+  'music.playlist': 'playlist.js',
+  'music.artist': 'artist.js',
+  'music.related': 'related.js',
+  'music.suggest': 'autocomplete.js',
+  'music.link': 'resolve.js',
 };
 
 const _allFiles = [

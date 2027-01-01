@@ -15,7 +15,7 @@ import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import '../../lyrics/support/fake_plugin_runner.dart';
 
 const id = 'inst';
-final scripts = DeclaredScripts(id, {'home': 'home.js', 'tab': 'tab.js'});
+final scripts = DeclaredScripts(id, {'music.home': 'home.js', 'tab': 'tab.js'});
 
 /// Output text over the isolate threshold: [value] plus a field the readers
 /// ignore.
@@ -122,7 +122,8 @@ void main() {
   });
 
   test('the client reads big output with the real isolate', () async {
-    final runner = FakePluginRunner()..answer(id, 'home', RunOk(big(page)));
+    final runner = FakePluginRunner()
+      ..answer(id, 'music.home', RunOk(big(page)));
     final client = OnlineBrowseClient(
       runner,
       InstallRunQueue(),

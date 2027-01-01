@@ -148,7 +148,7 @@ void main() {
 
   test('a lyrics plugin run is no run of the own source', () async {
     r.sources = [fakeSource('a')];
-    r.runner.answer('a', 'search', searchAnswer([]));
+    r.runner.answer('a', 'lyrics.search', searchAnswer([]));
     r.lookups.watch(songTarget());
     await r.settle();
     expect(r.ownRuns.all, isEmpty);

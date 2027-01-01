@@ -516,7 +516,7 @@ void main() {
         rig.sources = [fakeSource('p1')];
         rig.runner.answer(
           'p1',
-          'search',
+          'lyrics.search',
           RunOk(
             jsonEncode([
               {

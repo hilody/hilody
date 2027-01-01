@@ -11,7 +11,7 @@ import 'online_hls_probe.dart';
 /// The `stream` runs asked for [item], each as "was it `fresh`".
 List<bool> _streamRuns(HlsHarness h, String item) => [
   for (final c in h.runner.calls)
-    if (c.script == 'stream' && (c.input! as Map)['id'] == item)
+    if (c.script == 'music.stream' && (c.input! as Map)['id'] == item)
       (c.input! as Map)['fresh'] == true,
 ];
 

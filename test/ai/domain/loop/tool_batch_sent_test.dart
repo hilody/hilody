@@ -44,7 +44,7 @@ const _startSent = ToolSent(
   source: 'YouTube',
   runs: [
     SentRun(
-      script: 'search',
+      script: 'music.search',
       fields: [SentField(label: 'query', value: 'shape of you')],
     ),
   ],
@@ -57,7 +57,7 @@ const _finalSent = ToolSent(
   hosts: ['music.youtube.com'],
   runs: [
     SentRun(
-      script: 'search',
+      script: 'music.search',
       fields: [SentField(label: 'query', value: 'shape of you')],
     ),
   ],
@@ -121,7 +121,7 @@ void main() {
               installId: 'src.yt',
               source: 'YouTube',
               hosts: ['music.youtube.com'],
-              runs: [SentRun(script: 'search')],
+              runs: [SentRun(script: 'music.search')],
               rateLimited: true,
             ),
           );
@@ -694,10 +694,10 @@ void main() {
         source: 'YouTube',
         runs: [
           SentRun(
-            script: 'search',
+            script: 'music.search',
             fields: [SentField(label: 'query', value: 'shape of you')],
           ),
-          SentRun(script: 'home'),
+          SentRun(script: 'music.home'),
         ],
       );
 
@@ -778,7 +778,7 @@ void main() {
         installId: 'src.yt',
         source: 'YouTube',
         runs: [
-          SentRun(script: 'search'),
+          SentRun(script: 'music.search'),
           SentRun(script: 'detail'),
         ],
       );
@@ -966,10 +966,10 @@ void main() {
         source: 'YouTube',
         hosts: ['music.youtube.com'],
         runs: [
-          SentRun(script: 'search'),
-          SentRun(script: 'search'),
+          SentRun(script: 'music.search'),
+          SentRun(script: 'music.search'),
           SentRun(script: 'detail'),
-          SentRun(script: 'related'),
+          SentRun(script: 'music.related'),
         ],
         rateLimited: true,
       );
@@ -1056,7 +1056,7 @@ void main() {
         installId: 'src.yt',
         source: 'YouTube',
         runs: [
-          SentRun(script: 'search'),
+          SentRun(script: 'music.search'),
           SentRun(script: 'detail'),
         ],
       );
@@ -1130,10 +1130,10 @@ void main() {
         installId: 'src.A',
         source: 'Source A',
         runs: [
-          SentRun(script: 'search'),
-          SentRun(script: 'search'),
+          SentRun(script: 'music.search'),
+          SentRun(script: 'music.search'),
           SentRun(script: 'detail'),
-          SentRun(script: 'related'),
+          SentRun(script: 'music.related'),
         ],
         rateLimited: true,
       );
@@ -1142,11 +1142,11 @@ void main() {
         installId: 'src.B',
         source: 'Source B',
         runs: [
-          SentRun(script: 'search'),
-          SentRun(script: 'search'),
+          SentRun(script: 'music.search'),
+          SentRun(script: 'music.search'),
           SentRun(script: 'detail'),
-          SentRun(script: 'related'),
-          SentRun(script: 'home'),
+          SentRun(script: 'music.related'),
+          SentRun(script: 'music.home'),
         ],
       );
 
@@ -1226,7 +1226,7 @@ void main() {
               const ToolSent(
                 state: SentState.started,
                 installId: 'src.A',
-                runs: [SentRun(script: 'search')],
+                runs: [SentRun(script: 'music.search')],
               ),
             ),
             isTrue,
@@ -1248,7 +1248,7 @@ void main() {
               installId: 'src.A',
               runs: [
                 SentRun(script: 'detail'),
-                SentRun(script: 'home'),
+                SentRun(script: 'music.home'),
               ],
             ),
           );
@@ -1267,7 +1267,7 @@ void main() {
               const ToolSent(
                 state: SentState.started,
                 installId: 'src.B',
-                runs: [SentRun(script: 'search')],
+                runs: [SentRun(script: 'music.search')],
               ),
             ),
             isTrue,
@@ -1278,8 +1278,8 @@ void main() {
               state: SentState.started,
               installId: 'src.B',
               runs: [
-                SentRun(script: 'search'),
-                SentRun(script: 'search'),
+                SentRun(script: 'music.search'),
+                SentRun(script: 'music.search'),
               ],
             ),
           );
@@ -1292,8 +1292,8 @@ void main() {
               state: SentState.finished,
               installId: 'src.B',
               runs: [
-                SentRun(script: 'search'),
-                SentRun(script: 'search'),
+                SentRun(script: 'music.search'),
+                SentRun(script: 'music.search'),
               ],
             ),
           );
@@ -1334,13 +1334,13 @@ void main() {
       final cards = await rig.cards();
       final sent0 = cards[0].parts.whereType<SentPart>().single;
       expect(sent0.installId, 'src.A');
-      expect(sent0.runs, const [SentRun(script: 'search')]);
+      expect(sent0.runs, const [SentRun(script: 'music.search')]);
 
       final sent1 = cards[1].parts.whereType<SentPart>().single;
       expect(sent1.installId, 'src.B');
       expect(sent1.runs, const [
-        SentRun(script: 'search'),
-        SentRun(script: 'search'),
+        SentRun(script: 'music.search'),
+        SentRun(script: 'music.search'),
       ]);
 
       expect(seenUsage, isNotNull);
@@ -1353,7 +1353,7 @@ void main() {
       TurnItemUsage? seenUsage;
       const committedRuns = [
         SentRun(
-          script: 'search',
+          script: 'music.search',
           fields: [SentField(label: 'query', value: 'real query')],
         ),
         SentRun(script: 'detail'),
@@ -1363,10 +1363,10 @@ void main() {
         installId: 'src.A',
         runs: [
           SentRun(
-            script: 'search',
+            script: 'music.search',
             fields: [SentField(label: 'query', value: 'forged query')],
           ),
-          SentRun(script: 'home'),
+          SentRun(script: 'music.home'),
         ],
       );
       final tool = FakeTool(
@@ -1439,7 +1439,7 @@ void main() {
           try {
             final runs = <SentRun>[
               const SentRun(
-                script: 'search',
+                script: 'music.search',
                 fields: [SentField(label: 'query', value: 'first')],
               ),
             ];
@@ -1505,7 +1505,7 @@ void main() {
       final sent0 = card0.parts.whereType<SentPart>().single;
       expect(sent0.runs, const [
         SentRun(
-          script: 'search',
+          script: 'music.search',
           fields: [SentField(label: 'query', value: 'first')],
         ),
       ]);
@@ -1525,7 +1525,9 @@ void main() {
           final fields = <SentField>[
             const SentField(label: 'query', value: 'first'),
           ];
-          final runs = <SentRun>[SentRun(script: 'search', fields: fields)];
+          final runs = <SentRun>[
+            SentRun(script: 'music.search', fields: fields),
+          ];
           final shared = ToolSent(
             state: SentState.started,
             installId: 'src.yt',
@@ -1567,7 +1569,7 @@ void main() {
       final sent1 = card1.parts.whereType<SentPart>().single;
       expect(sent1.runs, const [
         SentRun(
-          script: 'search',
+          script: 'music.search',
           fields: [SentField(label: 'query', value: 'first')],
         ),
       ]);
@@ -1581,9 +1583,9 @@ void main() {
         installId: 'src.yt',
         source: 'YouTube',
         runs: [
-          SentRun(script: 'search'),
+          SentRun(script: 'music.search'),
           SentRun(script: 'detail'),
-          SentRun(script: 'related'),
+          SentRun(script: 'music.related'),
         ],
         rateLimited: true,
       );
@@ -1675,7 +1677,7 @@ void main() {
         source: 'YouTube',
         runs: [
           SentRun(
-            script: 'search',
+            script: 'music.search',
             fields: [SentField(label: 'query', value: 'x' * 700)],
           ),
         ],
@@ -1684,14 +1686,14 @@ void main() {
         state: SentState.started,
         installId: 'src.yt',
         source: 'YouTube',
-        runs: [SentRun(script: 'search')],
+        runs: [SentRun(script: 'music.search')],
       );
       final hugeSecond = ToolSent(
         state: SentState.started,
         installId: 'src.yt',
         source: 'YouTube',
         runs: [
-          const SentRun(script: 'search'),
+          const SentRun(script: 'music.search'),
           SentRun(
             script: 'detail',
             fields: [SentField(label: 'query', value: 'x' * 700)],
@@ -1703,7 +1705,7 @@ void main() {
         installId: 'src.yt',
         source: 'YouTube',
         hosts: ['music.youtube.com'],
-        runs: [SentRun(script: 'search')],
+        runs: [SentRun(script: 'music.search')],
         rateLimited: true,
       );
       const compactSecondFinal = ToolSent(
@@ -1712,7 +1714,7 @@ void main() {
         source: 'YouTube',
         hosts: ['music.youtube.com'],
         runs: [
-          SentRun(script: 'search'),
+          SentRun(script: 'music.search'),
           SentRun(script: 'detail'),
         ],
         handles: {'a1.0': SentHandle(kind: 'album', value: 'alb_1')},
@@ -1833,7 +1835,7 @@ void main() {
       final sent2 = cards[2].parts.whereType<SentPart>().single;
       expect(sent2.state, SentState.finished);
       expect(sent2.installId, 'src.yt');
-      expect(sent2.runs, const [SentRun(script: 'search')]);
+      expect(sent2.runs, const [SentRun(script: 'music.search')]);
       expect(sent2.hosts, const ['music.youtube.com']);
       expect(sent2.handles, const {
         'a1.0': SentHandle(kind: 'album', value: 'alb_1'),
@@ -1872,7 +1874,7 @@ void main() {
                 state: SentState.started,
                 installId: 'src.A',
                 source: 'Source A',
-                runs: [SentRun(script: 'search')],
+                runs: [SentRun(script: 'music.search')],
               ),
             ),
             isTrue,
@@ -1882,7 +1884,7 @@ void main() {
             const ToolSent(
               state: SentState.started,
               runs: [
-                SentRun(script: 'search'),
+                SentRun(script: 'music.search'),
                 SentRun(script: 'detail'),
               ],
             ),
@@ -1900,7 +1902,7 @@ void main() {
           firstNullStart = await env.recordSent(
             const ToolSent(
               state: SentState.started,
-              runs: [SentRun(script: 'search')],
+              runs: [SentRun(script: 'music.search')],
             ),
           );
           if (firstNullStart!) {
@@ -1910,7 +1912,7 @@ void main() {
             const ToolSent(
               state: SentState.started,
               installId: '',
-              runs: [SentRun(script: 'search')],
+              runs: [SentRun(script: 'music.search')],
             ),
           );
           if (firstEmptyIdStart!) {
@@ -1975,7 +1977,7 @@ void main() {
       final cards = await rig.cards();
       final sent0 = cards[0].parts.whereType<SentPart>().single;
       expect(sent0.installId, 'src.A');
-      expect(sent0.runs, const [SentRun(script: 'search')]);
+      expect(sent0.runs, const [SentRun(script: 'music.search')]);
 
       final sent1 = cards[1].parts.whereType<SentPart>().single;
       expect(sent1.state, SentState.nothing);
@@ -2003,7 +2005,7 @@ void main() {
             await env.recordSent(
               const ToolSent(
                 state: SentState.started,
-                runs: [SentRun(script: 'search')],
+                runs: [SentRun(script: 'music.search')],
               ),
             ),
             isFalse,
@@ -2013,7 +2015,7 @@ void main() {
               const ToolSent(
                 state: SentState.started,
                 installId: 'src.A',
-                runs: [SentRun(script: 'search')],
+                runs: [SentRun(script: 'music.search')],
               ),
             ),
             isTrue,
@@ -2024,7 +2026,7 @@ void main() {
             sent: ToolSent(
               state: SentState.finished,
               installId: 'src.A',
-              runs: [SentRun(script: 'search')],
+              runs: [SentRun(script: 'music.search')],
             ),
           );
         },
@@ -2038,7 +2040,7 @@ void main() {
               const ToolSent(
                 state: SentState.started,
                 installId: 'src.B',
-                runs: [SentRun(script: 'search')],
+                runs: [SentRun(script: 'music.search')],
               ),
             ),
             isTrue,
@@ -2049,7 +2051,7 @@ void main() {
               const ToolSent(
                 state: SentState.started,
                 runs: [
-                  SentRun(script: 'search'),
+                  SentRun(script: 'music.search'),
                   SentRun(script: 'detail'),
                 ],
               ),
@@ -2062,7 +2064,7 @@ void main() {
                 state: SentState.started,
                 installId: 'src.B',
                 runs: [
-                  SentRun(script: 'search'),
+                  SentRun(script: 'music.search'),
                   SentRun(script: 'detail'),
                 ],
               ),
@@ -2076,7 +2078,7 @@ void main() {
               state: SentState.finished,
               installId: 'src.B',
               runs: [
-                SentRun(script: 'search'),
+                SentRun(script: 'music.search'),
                 SentRun(script: 'detail'),
               ],
             ),
@@ -2104,13 +2106,13 @@ void main() {
       final sent0 = cards[0].parts.whereType<SentPart>().single;
       expect(sent0.state, SentState.finished);
       expect(sent0.installId, 'src.A');
-      expect(sent0.runs, const [SentRun(script: 'search')]);
+      expect(sent0.runs, const [SentRun(script: 'music.search')]);
 
       final sent1 = cards[1].parts.whereType<SentPart>().single;
       expect(sent1.state, SentState.finished);
       expect(sent1.installId, 'src.B');
       expect(sent1.runs, const [
-        SentRun(script: 'search'),
+        SentRun(script: 'music.search'),
         SentRun(script: 'detail'),
       ]);
     });

@@ -220,13 +220,12 @@ void main() {
     final manifest = {
       'metadata': {
         'apiVersion': 1,
-        'type': 'metadata',
         'name': 'MusicBrainz',
         'version': 1,
         'hosts': [_host],
         'author': 'test',
       },
-      'script': {'song': 'song.js'},
+      'script': {'info.search': 'song.js'},
     };
     final held = await h.prepareFile(
       validZip(manifest: manifest, extra: {'src/song.js': script}),

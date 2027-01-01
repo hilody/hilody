@@ -46,14 +46,14 @@ void main() {
 
   group('the lyrics column of the run contract', () {
     test('a clean answer is read', () async {
-      runner.answer(_id, 'search', searchAnswer([searchItem()]));
+      runner.answer(_id, 'lyrics.search', searchAnswer([searchItem()]));
       expect(await search(), isA<SourceOk<Object?>>());
     });
 
     test('empty with a failed fetch or a rate limit is a failure', () async {
       runner.answer(
         _id,
-        'search',
+        'lyrics.search',
         const RunOk(
           '[]',
           fetchFailure: FetchFailureInfo(kind: FetchFailureKind.network),
@@ -62,7 +62,7 @@ void main() {
       expectFailed(await search(), SourceFailKind.network);
       runner.answer(
         _id,
-        'search',
+        'lyrics.search',
         const RunOk('[]', rateLimitSeen: Duration(seconds: 90)),
       );
       final limited = await search() as SourceFailed;
@@ -70,7 +70,7 @@ void main() {
       expect(limited.retryAfter, const Duration(seconds: 90));
       runner.answer(
         _id,
-        'lyrics',
+        'lyrics.get',
         const RunOk(
           'null',
           fetchFailure: FetchFailureInfo(
@@ -85,13 +85,13 @@ void main() {
       const sticky = FetchFailureInfo(kind: FetchFailureKind.network);
       runner.answer(
         _id,
-        'search',
+        'lyrics.search',
         RunOk(searchAnswer([searchItem()]).outputJson, fetchFailure: sticky),
       );
       expect(((await search()) as SourceOk).partial, isTrue);
       runner.answer(
         _id,
-        'lyrics',
+        'lyrics.get',
         RunOk(
           lyricsAnswer(plain: 'words').outputJson,
           fetchFailure: sticky,
@@ -99,7 +99,7 @@ void main() {
         ),
       );
       expect(((await lyrics()) as SourceOk).partial, isTrue);
-      runner.answer(_id, 'lyrics', lyricsAnswer(plain: 'words'));
+      runner.answer(_id, 'lyrics.get', lyricsAnswer(plain: 'words'));
       expect(((await lyrics()) as SourceOk).partial, isFalse);
     });
 
@@ -119,7 +119,7 @@ void main() {
       for (final e in cases.entries) {
         runner.answer(
           _id,
-          'search',
+          'lyrics.search',
           RunScriptError(e.key, 'x', retryAfter: const Duration(seconds: 30)),
         );
         final run = await search();
@@ -127,7 +127,7 @@ void main() {
       }
       runner.answer(
         _id,
-        'search',
+        'lyrics.search',
         const RunScriptError(
           RunErrorKind.rateLimited,
           'x',
@@ -149,13 +149,17 @@ void main() {
         RunFailReason.internal: SourceFailKind.server,
       };
       for (final e in cases.entries) {
-        runner.answer(_id, 'search', RunFailed(e.key));
+        runner.answer(_id, 'lyrics.search', RunFailed(e.key));
         expectFailed(await search(), e.value);
       }
     });
 
     test('cancelled, busy, paused, config and unavailable are skips', () async {
-      runner.answer(_id, 'search', const RunCancelled(RunCancelReason.caller));
+      runner.answer(
+        _id,
+        'lyrics.search',
+        const RunCancelled(RunCancelReason.caller),
+      );
       expect(await search(), isA<SourceAbandoned<Object?>>());
       final skips = <RunOutcome, SourceSkip>{
         const RunCancelled(RunCancelReason.pluginChanged):
@@ -169,21 +173,21 @@ void main() {
             SourceSkip.unavailable,
       };
       for (final e in skips.entries) {
-        runner.answer(_id, 'search', e.key);
+        runner.answer(_id, 'lyrics.search', e.key);
         final run = await search();
         expect(run, isA<SourceSkipped<Object?>>());
         expect((run as SourceSkipped).reason, e.value);
       }
-      runner.answer(_id, 'search', RunPaused(DateTime.utc(2027)));
+      runner.answer(_id, 'lyrics.search', RunPaused(DateTime.utc(2027)));
       expect(((await search()) as SourceSkipped).until, DateTime.utc(2027));
     });
   });
 
   group('bad output', () {
     test('is a failure, reported by reason only, never by its text', () async {
-      runner.answer(_id, 'search', const RunOk('{"secret": "tok-123"}'));
+      runner.answer(_id, 'lyrics.search', const RunOk('{"secret": "tok-123"}'));
       expectFailed(await search(), SourceFailKind.invalid);
-      runner.answer(_id, 'lyrics', const RunOk('"tok-456"'));
+      runner.answer(_id, 'lyrics.get', const RunOk('"tok-456"'));
       expectFailed(await lyrics(), SourceFailKind.invalid);
       expect(runner.rejectedOutputs, hasLength(2));
       for (final (_, _, reason) in runner.rejectedOutputs) {
@@ -194,7 +198,7 @@ void main() {
     test('dropped items are reported, the valid ones used', () async {
       runner.answer(
         _id,
-        'search',
+        'lyrics.search',
         searchAnswer([
           searchItem(),
           {'id': '2'},
@@ -203,14 +207,14 @@ void main() {
       final run = await search() as SourceOk;
       expect((run.value as dynamic).candidates, hasLength(1));
       expect(runner.rejectedOutputs, hasLength(1));
-      expect(runner.rejectedOutputs.single.$2, 'search');
+      expect(runner.rejectedOutputs.single.$2, 'lyrics.search');
     });
 
     test('large output is parsed through the isolate runner', () async {
-      runner.answer(_id, 'lyrics', lyricsAnswer(plain: 'x\n' * 10000));
+      runner.answer(_id, 'lyrics.get', lyricsAnswer(plain: 'x\n' * 10000));
       expect(await lyrics(), isA<SourceOk<Object?>>());
       expect(isolateRuns, 1);
-      runner.answer(_id, 'lyrics', lyricsAnswer(plain: 'small'));
+      runner.answer(_id, 'lyrics.get', lyricsAnswer(plain: 'small'));
       await lyrics();
       expect(isolateRuns, 1);
     });
@@ -218,7 +222,7 @@ void main() {
 
   group('what a plugin receives', () {
     test('only tags for a lookup, a missing tag is null', () async {
-      runner.answer(_id, 'search', searchAnswer([]));
+      runner.answer(_id, 'lyrics.search', searchAnswer([]));
       await client.searchByTags(
         _id,
         title: 'Song',
@@ -228,7 +232,7 @@ void main() {
         duration: const Duration(seconds: 200),
       );
       final call = runner.calls.single;
-      expect(call.script, 'search');
+      expect(call.script, 'lyrics.search');
       expect(call.input, {
         'title': 'Song',
         'artist': 'Artist',
@@ -241,12 +245,12 @@ void main() {
     });
 
     test('the manual search sends the text only, a fetch the id', () async {
-      runner.answer(_id, 'search', searchAnswer([]));
-      runner.answer(_id, 'lyrics', lyricsAnswer(plain: 'w'));
+      runner.answer(_id, 'lyrics.search', searchAnswer([]));
+      runner.answer(_id, 'lyrics.get', lyricsAnswer(plain: 'w'));
       await client.searchByText(_id, 'artist song');
       await client.fetchLyrics(_id, '42');
       expect(runner.calls[0].input, {'text': 'artist song'});
-      expect(runner.calls[1].script, 'lyrics');
+      expect(runner.calls[1].script, 'lyrics.get');
       expect(runner.calls[1].input, '42');
       // Both may ask for the plugin's web sign-in.
       expect(runner.calls.map((c) => c.webSession), [true, true]);
@@ -296,7 +300,7 @@ void main() {
       port.outcome = const RunOk('{"data": 5}');
       expectFailed(await fetch(), SourceFailKind.invalid);
       expect(runner.rejectedOutputs.single.$1, _id);
-      expect(runner.rejectedOutputs.single.$2, 'lyrics');
+      expect(runner.rejectedOutputs.single.$2, 'lyrics.get');
     });
 
     test(
@@ -365,7 +369,7 @@ void main() {
           RunErrorKind.unsupported,
           RunErrorKind.unavailable,
         ]) {
-          runner.answer(_id, 'lyrics', RunScriptError(kind, 'x'));
+          runner.answer(_id, 'lyrics.get', RunScriptError(kind, 'x'));
           expectFailed(await lyrics(), SourceFailKind.server);
         }
       },

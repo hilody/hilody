@@ -40,7 +40,7 @@ void main() {
         r.sources = [ownSource(), fakeSource('a')];
         r.sourceLyrics.answer('own', const RunBusy());
         final gate = Completer<RunOutcome>();
-        r.runner.on('a', 'search', (_, _) => gate.future);
+        r.runner.on('a', 'lyrics.search', (_, _) => gate.future);
         r.lookups.watch(target);
         await r.settle();
         r.clock = r.clock.add(const Duration(seconds: 31));
@@ -59,7 +59,7 @@ void main() {
         r.backoff.failed('own', network: true);
         r.clock = r.clock.add(const Duration(seconds: 55));
         final gate = Completer<RunOutcome>();
-        r.runner.on('a', 'search', (_, _) => gate.future);
+        r.runner.on('a', 'lyrics.search', (_, _) => gate.future);
         r.lookups.watch(target);
         await r.settle();
         expect(r.sourceLyrics.callsOf('own'), 0);
@@ -84,7 +84,7 @@ void main() {
       () async {
         r.sources = [fakeSource('a')];
         final gate = Completer<RunOutcome>();
-        r.runner.on('a', 'search', (_, _) => gate.future);
+        r.runner.on('a', 'lyrics.search', (_, _) => gate.future);
         r.lookups.watch(songTarget());
         await r.settle();
         await r.db.close();
@@ -103,7 +103,7 @@ void main() {
         ownSource(problem: SourceProblem.paused, pausedUntil: past),
         fakeSource('a'),
       ];
-      r.runner.answer('a', 'search', const RunBusy());
+      r.runner.answer('a', 'lyrics.search', const RunBusy());
       r.lookups.watch(target);
       await r.settle();
       expect(r.outcomes[jobKey]!.wakeAt, r.clock.add(stalePauseRetry));
@@ -122,7 +122,7 @@ void main() {
         now: 1,
       );
       final gate = Completer<RunOutcome>();
-      r.runner.on('a', 'search', (_, _) => gate.future);
+      r.runner.on('a', 'lyrics.search', (_, _) => gate.future);
       final first = r.lookups.watch(songTarget());
       await r.settle();
       r.lookups.watch(second);
@@ -145,7 +145,7 @@ void main() {
             await addTrack(rig.db, await addSource(rig.db), locator: 'a.flac');
             rig.sources = [fakeSource('a')];
             final gate = Completer<RunOutcome>();
-            rig.runner.on('a', 'search', (_, _) => gate.future);
+            rig.runner.on('a', 'lyrics.search', (_, _) => gate.future);
             final first = rig.lookups.watch(songTarget());
             await rig.settle();
             gate.complete(const RunBusy());
@@ -178,7 +178,7 @@ void main() {
           now: 1,
         );
         final gate = Completer<RunOutcome>();
-        r.runner.on('a', 'search', (_, _) => gate.future);
+        r.runner.on('a', 'lyrics.search', (_, _) => gate.future);
         r.lookups.watch(songTarget());
         await r.settle();
         r.lookups.watch(songTarget(id: 2)).release();
@@ -217,7 +217,7 @@ void main() {
           plainText: 'words',
           now: r.nowMs,
         );
-        r.runner.on('b', 'search', (_, _) async => answer(r.clock));
+        r.runner.on('b', 'lyrics.search', (_, _) async => answer(r.clock));
         r.lookups.watch(song);
         await r.settle();
         // The song stays loaded: a recompute every 21 minutes, inside the rest.
@@ -225,10 +225,10 @@ void main() {
           r.clock = r.clock.add(const Duration(minutes: 21));
           await r.restartIfIdle(song);
         }
-        expect(r.runner.callsOf('b', 'search'), 3);
+        expect(r.runner.callsOf('b', 'lyrics.search'), 3);
         r.clock = r.clock.add(const Duration(hours: 3));
         await r.settle();
-        expect(r.runner.callsOf('b', 'search'), 3);
+        expect(r.runner.callsOf('b', 'lyrics.search'), 3);
         expect(r.lookups.runningJobs, 0);
         expect(r.timers.any((t) => t.isActive), isFalse);
       });
@@ -277,7 +277,7 @@ void main() {
       r.sources = [fakeSource('a')];
       r.runner.answer(
         'a',
-        'search',
+        'lyrics.search',
         searchAnswer([searchItem(id: 'x', lyrics: inlineLyrics)]),
       );
       final watch = r.lookups.watch(songTarget());
@@ -299,7 +299,7 @@ void main() {
       );
       final gate = Completer<RunOutcome>();
       var asked = 0;
-      r.runner.on('a', 'search', (_, _) {
+      r.runner.on('a', 'lyrics.search', (_, _) {
         return asked++ == 0 ? gate.future : searchAnswer([]);
       });
       r.lookups.watch(target);

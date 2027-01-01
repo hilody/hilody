@@ -75,7 +75,7 @@ void main() {
     final outcome = await r.runner.run(
       PluginRunRequest(
         installId: demoPluginId,
-        script: 'search',
+        script: 'lyrics.search',
         input: {'text': 'my private question'},
         timeout: const Duration(seconds: 5),
         logInput: true,

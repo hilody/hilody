@@ -39,7 +39,11 @@ void main() {
   test('a large search answer is read on a real isolate', () async {
     final lrc = bigLrc();
     expect(lrc.length, greaterThan(lyricsIsolateThreshold));
-    runner.answer(_id, 'search', searchAnswer([searchItem(lyrics: lrc)]));
+    runner.answer(
+      _id,
+      'lyrics.search',
+      searchAnswer([searchItem(lyrics: lrc)]),
+    );
     final run = await client.searchByTags(
       _id,
       title: 'Song',
@@ -56,7 +60,7 @@ void main() {
     final lrc = bigLrc();
     runner.answer(
       _id,
-      'lyrics',
+      'lyrics.get',
       RunOk(jsonEncode({'data': lrc, 'type': 'lrc'})),
     );
     final run = await client.fetchLyrics(_id, '7');

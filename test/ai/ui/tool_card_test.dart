@@ -322,7 +322,7 @@ void main() {
               hostsMore: true,
               runs: [
                 SentRun(
-                  script: 'search',
+                  script: 'music.search',
                   fields: [SentField(label: 'query', value: 'blinding lights')],
                 ),
               ],
@@ -387,7 +387,7 @@ void main() {
             hosts: ['youtube.com'],
             runs: [
               SentRun(
-                script: 'search',
+                script: 'music.search',
                 fields: [SentField(label: 'query', value: 'shape of you')],
               ),
             ],
@@ -473,7 +473,7 @@ void main() {
               source: 'YouTube',
               runs: [
                 SentRun(
-                  script: 'search',
+                  script: 'music.search',
                   fields: [SentField(label: 'query', value: 'blinding lights')],
                 ),
               ],
@@ -517,7 +517,7 @@ void main() {
               hosts: ['youtube.com'],
               runs: [
                 SentRun(
-                  script: 'search',
+                  script: 'music.search',
                   fields: [SentField(label: 'query', value: 'blinding lights')],
                 ),
               ],
@@ -564,7 +564,7 @@ void main() {
                 hosts: ['youtube.com'],
                 runs: [
                   SentRun(
-                    script: 'search',
+                    script: 'music.search',
                     fields: [
                       SentField(label: 'query', value: 'blinding lights'),
                     ],
@@ -606,7 +606,7 @@ void main() {
               source: 'YouTube',
               runs: [
                 SentRun(
-                  script: 'search',
+                  script: 'music.search',
                   fields: [SentField(label: 'query', value: 'shape of you')],
                 ),
               ],
@@ -720,7 +720,7 @@ void main() {
             hosts: ['youtube.com'],
             runs: [
               SentRun(
-                script: 'album',
+                script: 'music.album',
                 fields: [
                   SentField(label: 'album id', value: 'raw_yt_album_secret_99'),
                   SentField(label: 'title', value: 'Divide'),
@@ -807,7 +807,7 @@ void main() {
               hostsMore: true,
               runs: [
                 SentRun(
-                  script: 'search',
+                  script: 'music.search',
                   fields: [
                     SentField(
                       label: 'query',
@@ -881,7 +881,7 @@ void main() {
               hosts: ['youtube.com', 'music.youtube.com'],
               runs: [
                 SentRun(
-                  script: 'search',
+                  script: 'music.search',
                   fields: [
                     SentField(label: 'query', value: 'ed sheeran divide'),
                   ],

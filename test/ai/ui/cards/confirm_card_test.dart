@@ -1100,7 +1100,7 @@ void main() {
               hosts: ['youtube.com'],
               runs: [
                 SentRun(
-                  script: 'search',
+                  script: 'music.search',
                   fields: [SentField(label: 'query', value: 'ed sheeran')],
                 ),
               ],
