@@ -148,9 +148,9 @@ void main() {
         runner.finish(1, streamJson);
         await pumpEventQueue();
         expect(runner.calls.map((c) => c.script), [
-          'search',
-          'stream',
-          'search',
+          'music.search',
+          'music.stream',
+          'music.search',
         ]);
         runner.finish(2, pageJson);
         expect(await search, isA<OnlineOk<PageRead>>());

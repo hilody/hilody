@@ -320,7 +320,14 @@ void main() {
     test(
       'a fixed, unknown or malformed script never reaches the client',
       () async {
-        for (final name in ['stream', 'search', 'genre', 'nope', '../x', '']) {
+        for (final name in [
+          'music.search',
+          'music.home',
+          'stream',
+          'nope',
+          '../x',
+          '',
+        ]) {
           final rig = PageRig(key: declared(name))..open();
           await settle();
           final s = rig.state as PagedPageFailed;

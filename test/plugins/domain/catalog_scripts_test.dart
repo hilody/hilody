@@ -68,7 +68,7 @@ void main() {
   test('the stored catalog keeps every script name and usesAi', () {
     final catalog = okCatalog(
       catalogJson([
-        _entry(['tool.x', 'chat.reply'], {'usesAi': true}),
+        _entry(['tool.x', 'tool.y'], {'usesAi': true}),
       ]),
     );
     final stored = encodeCatalog(catalog);
@@ -80,7 +80,7 @@ void main() {
       Ok(:final value) => value.entries.single,
       Err(:final error) => fail('refused: $error'),
     };
-    expect(read.scripts, ['tool.x', 'chat.reply']);
+    expect(read.scripts, ['tool.x', 'tool.y']);
     expect(read.usesAi, isTrue);
     expect(read.needsNewerApp, isTrue);
   });

@@ -528,9 +528,9 @@ void main() {
         expect(await search, isA<OnlineOk<PageRead>>());
         expect(await stream, isA<OnlineOk<StreamRead>>());
         expect(runner.calls.map((c) => c.script), [
-          'search',
-          'stream',
-          'search',
+          'music.search',
+          'music.stream',
+          'music.search',
         ]);
       },
     );

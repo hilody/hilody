@@ -23,15 +23,15 @@ const id = 'inst';
 
 final scripts = DeclaredScripts(id, {
   for (final k in [
-    'search',
-    'stream',
-    'home',
-    'genre',
-    'album',
-    'playlist',
-    'artist',
-    'related',
-    'resolve',
+    'music.search',
+    'music.stream',
+    'music.home',
+    'music.genre',
+    'music.album',
+    'music.playlist',
+    'music.artist',
+    'music.related',
+    'music.link',
     'tab',
   ])
     k: '$k.js',
@@ -97,7 +97,13 @@ void main() {
     test(
       'the user\'s own runs may use the web sign-in, the AI\'s not',
       () async {
-        for (final s in ['home', 'tab', 'album', 'playlist', 'artist']) {
+        for (final s in [
+          'music.home',
+          'tab',
+          'music.album',
+          'music.playlist',
+          'music.artist',
+        ]) {
           runner.answer(
             id,
             s,
@@ -117,7 +123,13 @@ void main() {
           [for (final c in runner.calls) (c.script, c.webSession)],
           [
             for (final mine in [true, false])
-              for (final s in ['home', 'tab', 'album', 'playlist', 'artist'])
+              for (final s in [
+                'music.home',
+                'tab',
+                'music.album',
+                'music.playlist',
+                'music.artist',
+              ])
                 (s, mine),
           ],
         );
@@ -126,13 +138,13 @@ void main() {
 
     test('script, input and the shared settings of every method', () async {
       for (final s in [
-        'home',
-        'genre',
-        'album',
-        'playlist',
-        'artist',
-        'related',
-        'resolve',
+        'music.home',
+        'music.genre',
+        'music.album',
+        'music.playlist',
+        'music.artist',
+        'music.related',
+        'music.link',
       ]) {
         runner.answer(id, s, page());
       }
@@ -178,15 +190,15 @@ void main() {
       );
       await client.resolve(scripts, link, cancel: cancel, aiOptions: null);
       expect(runner.calls.map((c) => c.script), [
-        'home',
+        'music.home',
         'tab',
         'tab',
-        'genre',
-        'album',
-        'playlist',
-        'artist',
-        'related',
-        'resolve',
+        'music.genre',
+        'music.album',
+        'music.playlist',
+        'music.artist',
+        'music.related',
+        'music.link',
       ]);
       expect(runner.calls.map((c) => c.input), [
         isEmpty,
@@ -741,13 +753,13 @@ void main() {
       await client.artist(scripts, 'ar1', cancel: cancel, aiOptions: opts);
       await client.related(scripts, 't1', cancel: cancel, aiOptions: opts);
       expect(started, [
-        'home',
-        'genre',
+        'music.home',
+        'music.genre',
         'tab',
-        'album',
-        'playlist',
-        'artist',
-        'related',
+        'music.album',
+        'music.playlist',
+        'music.artist',
+        'music.related',
       ]);
       expect(hosts, [
         ['h.example.com'],

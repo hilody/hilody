@@ -600,15 +600,15 @@ void main() {
         [for (final c in runner.calls) (c.script, c.webSession)],
         [
           for (final s in [
-            'search',
-            'home',
+            'music.search',
+            'music.home',
             'tab',
-            'album',
-            'playlist',
-            'artist',
-            'genre',
-            'genre',
-            'related',
+            'music.album',
+            'music.playlist',
+            'music.artist',
+            'music.genre',
+            'music.genre',
+            'music.related',
           ])
             (s, false),
         ],
