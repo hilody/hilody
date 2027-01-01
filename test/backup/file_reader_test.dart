@@ -227,7 +227,7 @@ void main() {
         _track({'uid': ''}),
         _track({'uid': 'x' * 201}),
         _track({'uid': 'a\nb'}),
-        _track({'uid': 't3', 'title': 'x' * 70000}),
+        _track({'uid': 't3', 'locator': 'x' * 70000}),
         _track({'uid': 't4', 'added_at': -1}),
         _track({'uid': 't5', 'status': 'gone'}),
         _track({'uid': 't6', 'status': 'missing'}),
@@ -311,6 +311,40 @@ void main() {
         got[BackupPart.lyricsPins]!.single,
         isNot(contains('remote_duration_ms')),
       );
+    });
+
+    test('a long tag or name costs neither the song nor the list', () async {
+      final long = 'x' * 70000;
+      final song = _track({
+        for (final column in [
+          'title',
+          'artist',
+          'album',
+          'album_artist',
+          'genre',
+          'composer',
+          'language',
+          'title_sort',
+          'artist_sort',
+          'album_sort',
+          'release_type',
+          'mb_album_id',
+          'codec',
+        ])
+          column: long,
+        'artists': [long],
+        'genres': List.filled(1001, 'g'),
+      });
+      final list = _playlist({'name': long, 'name_key': long});
+      final source = {..._source, 'name': long};
+      final got = await read({
+        BackupPart.sources: [source],
+        BackupPart.tracks: [song],
+        BackupPart.playlists: [list],
+      });
+      expect(got[BackupPart.sources], [source]);
+      expect(got[BackupPart.tracks], [song]);
+      expect(got[BackupPart.playlists], [list]);
     });
 
     test('a line over the line limit is left out', () async {

@@ -31,11 +31,12 @@ class BackupField {
 
 const _maxUid = 200;
 
-/// Names, paths, ids and links. Lyrics, comments and stored JSON are bounded
-/// by the line limit only.
+/// Paths, ids, links and keys. Text that is shown (tags, names, lyrics,
+/// comments), what is derived from it to sort or match, and stored JSON are
+/// bounded by the line limit only: the app has no limit for a tag, and a long
+/// one must not cost the song.
 const _maxText = 64 * 1024;
 const _maxSortKey = 1000;
-const _maxNames = 1000;
 const _maxDepth = 32;
 
 /// About 34 years in ms, or 1 TiB in bytes. The app adds these up in SQL and
@@ -102,11 +103,7 @@ Object? _excludedFolder(Object v, int now) =>
     _isFolderKey(v) && v != '' ? v : null;
 
 Object? _names(Object v, int now) =>
-    v is List &&
-        v.length <= _maxNames &&
-        v.every((n) => n is String && n.length <= _maxText)
-    ? v
-    : null;
+    v is List && v.every((n) => n is String) ? v : null;
 
 Object? _bool(Object v, int now) => v is bool ? v : null;
 
@@ -166,7 +163,7 @@ final backupFields = <BackupPart, Map<String, BackupField>>{
   BackupPart.sources: {
     'uid': _needUid,
     'kind': _needText,
-    'name': _needText,
+    'name': _needLong,
     'account': _textField,
     'root': _textField,
     'deleted_at': _timeField,
@@ -179,32 +176,32 @@ final backupFields = <BackupPart, Map<String, BackupField>>{
     'rel_path': _needText,
     'size_bytes': _amountField,
     'duration_ms': _amountField,
-    'title': _needText,
-    'artist': _textField,
-    'album': _textField,
-    'album_artist': _textField,
-    'genre': _textField,
-    'composer': _textField,
-    'language': _textField,
+    'title': _needLong,
+    'artist': _longField,
+    'album': _longField,
+    'album_artist': _longField,
+    'genre': _longField,
+    'composer': _longField,
+    'language': _longField,
     'track_no': _amountField,
     'disc_no': _amountField,
     'year': _amountField,
     'cover_url': _textField,
     'web_url': _textField,
-    'title_sort': _needText,
-    'artist_sort': _textField,
-    'album_sort': _textField,
+    'title_sort': _needLong,
+    'artist_sort': _longField,
+    'album_sort': _longField,
     'language_detected': _needFlag,
     'track_total': _amountField,
     'disc_total': _amountField,
     'compilation': _flagField,
-    'release_type': _textField,
-    'mb_album_id': _textField,
+    'release_type': _longField,
+    'mb_album_id': _longField,
     'bitrate': _amountField,
     'sample_rate': _amountField,
     'bit_depth': _amountField,
     'channels': _amountField,
-    'codec': _textField,
+    'codec': _longField,
     'added_at': _needTime,
     'status': _oneOf(TrackStatus.values, required: true),
     'missing_since': _timeField,
@@ -229,8 +226,8 @@ final backupFields = <BackupPart, Map<String, BackupField>>{
   },
   BackupPart.playlists: {
     'uid': _needUid,
-    'name': _needText,
-    'name_key': _textField,
+    'name': _needLong,
+    'name_key': _longField,
     'kind': _textField,
     'description': _needLong,
     // The list is the user's even when where it came from is not in the file.
@@ -307,7 +304,7 @@ final backupFields = <BackupPart, Map<String, BackupField>>{
   BackupPart.lyricsPins: {
     'track': _song,
     'provider_id': _needText,
-    'provider_name': _needText,
+    'provider_name': _needLong,
     'remote_id': _needText,
     'synced_text': _longField,
     'plain_text': _longField,
@@ -365,7 +362,7 @@ final backupFields = <BackupPart, Map<String, BackupField>>{
   BackupPart.aiGuides: {
     'key': _oneOf(backupGuideSettings),
     'value': const BackupField(_any),
-    'name': _textField,
+    'name': _longField,
     'description': _longField,
     'instructions': _longField,
     'tools_json': const BackupField(_jsonText<List<Object?>>),
@@ -377,8 +374,8 @@ final backupFields = <BackupPart, Map<String, BackupField>>{
     'type': _oneOf(_installedTypes, required: true),
     'install_id': _textField,
     'kind': _textField,
-    'name': _textField,
-    'author': _textField,
+    'name': _longField,
+    'author': _longField,
     'version': _intField,
     'origin': _textField,
     'repo_url': _textField,

@@ -207,7 +207,9 @@ or to the database.
   unpacked.
 - A part with fewer lines than `counts` says is a damaged file.
 - `domain/backup_rules.dart` names what each field may hold; a test fails for
-  an exported column without a rule. A line with a field that breaks its rule
+  an exported column without a rule. Paths, ids, links and keys are at most
+  64 Ki characters; shown text and name lists have the line limit only. A line
+  with a field that breaks its rule
   is left out and counted; unknown fields are passed over. Two values are
   changed and one is dropped: a time ahead of this device becomes now, a lyrics
   offset past ±2^40 becomes 0, and an amount (duration, size, track numbers and
