@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -84,6 +85,10 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
   late final _words = '${widget.wanted.title} ${widget.wanted.artist}'.trim();
   late final _field = TextEditingController(text: _words);
   VersionSearch? _search;
+  final _fieldFocus = FocusNode();
+
+  /// Holds the first version row, where ↓ from the field lands.
+  final _firstRow = FocusNode(canRequestFocus: false, skipTraversal: true);
 
   /// The user's own words of the last search; null while the app's own.
   String? _query;
@@ -111,6 +116,8 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
   void dispose() {
     _search?.dispose();
     _field.dispose();
+    _fieldFocus.dispose();
+    _firstRow.dispose();
     super.dispose();
   }
 
@@ -118,6 +125,28 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
     final text = _field.text.trim();
     _query = text.isEmpty || text == _words ? null : text;
     _search?.askAll(_query);
+  }
+
+  KeyEventResult _onFieldKey(FocusNode _, KeyEvent event) {
+    if (event is KeyUpEvent ||
+        event.logicalKey != LogicalKeyboardKey.arrowDown ||
+        !_field.value.composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    final row = _firstRow.descendants
+        .where((n) => n.canRequestFocus)
+        .firstOrNull;
+    if (row == null) return KeyEventResult.ignored;
+    row.requestFocus();
+    return KeyEventResult.handled;
+  }
+
+  KeyEventResult _onFirstRowKey(FocusNode _, KeyEvent event) {
+    if (event is KeyUpEvent || event.logicalKey != LogicalKeyboardKey.arrowUp) {
+      return KeyEventResult.ignored;
+    }
+    _fieldFocus.requestFocus();
+    return KeyEventResult.handled;
   }
 
   void _addSource() {
@@ -166,11 +195,18 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
                   : busy || versions.isNotEmpty
                   ? l10n.onlineMatchCaptionPick
                   : null);
-    Widget row(PlayMatch<PlayVersion> m) => VersionRow(
-      version: m.item,
-      wantedMs: ms,
-      current: widget.isCurrent?.call(m.item) ?? false,
-      onTap: () => Navigator.of(context).pop(m.item),
+    final first = main.firstOrNull ?? other.firstOrNull;
+    Widget row(PlayMatch<PlayVersion> m) => Focus(
+      focusNode: identical(m, first) ? _firstRow : null,
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: identical(m, first) ? _onFirstRowKey : null,
+      child: VersionRow(
+        version: m.item,
+        wantedMs: ms,
+        current: widget.isCurrent?.call(m.item) ?? false,
+        onTap: () => Navigator.of(context).pop(m.item),
+      ),
     );
     Widget inset(Widget child) => Padding(
       padding: const EdgeInsets.symmetric(
@@ -219,13 +255,19 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
             spacing: KSpace.x2,
             children: [
               Expanded(
-                child: KFilterField(
-                  controller: _field,
-                  hint: l10n.onlineMatchSearchHint,
-                  persistent: true,
-                  autofocus: FormFactor.of(context) == FormFactor.desktop,
-                  onSubmitted: (_) => _submit(),
-                  onClose: () {},
+                child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: _onFieldKey,
+                  child: KFilterField(
+                    controller: _field,
+                    focusNode: _fieldFocus,
+                    hint: l10n.onlineMatchSearchHint,
+                    persistent: true,
+                    autofocus: FormFactor.of(context) == FormFactor.desktop,
+                    onSubmitted: (_) => _submit(),
+                    onClose: () {},
+                  ),
                 ),
               ),
               KIconButton(

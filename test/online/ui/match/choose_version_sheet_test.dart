@@ -147,6 +147,39 @@ void main() {
     expect(find.text('Không thấy bản phát được nào.'), findsNothing);
   });
 
+  testWidgets('desktop: the arrows go into the list and back, Enter picks', (
+    tester,
+  ) async {
+    final first = version('yt', 'Hello', ms: 201000);
+    final second = version('yt', 'Hello (Live)', ms: 250000);
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    bool inField() => tester
+        .widget<EditableText>(find.byType(EditableText))
+        .focusNode
+        .hasFocus;
+
+    await open(tester, width: 1400, versions: [first, second]);
+    expect(inField(), isTrue);
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(inField(), isFalse);
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(inField(), isTrue);
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.enter);
+    expect(picked, same(first.item));
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.enter);
+    expect(picked, same(second.item));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('nothing found offers another source', (tester) async {
     await open(tester);
     expect(find.text('Không thấy bản phát được nào.'), findsOneWidget);
