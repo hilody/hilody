@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -38,6 +39,32 @@ class _DyingReader extends BackupFileReader {
     await for (final batch in super.batches()) {
       yield batch;
       kill();
+    }
+  }
+}
+
+/// Runs [before] ahead of the first batch and [betweenPlays] after the first
+/// batch of history was written; [closed] once the importer lets go.
+class _WatchedReader extends BackupFileReader {
+  _WatchedReader(super.file, {super.limits, this.before, this.betweenPlays});
+
+  final Future<void> Function()? before;
+  final Future<void> Function()? betweenPlays;
+  bool closed = false;
+
+  @override
+  Stream<BackupBatch> batches() async* {
+    try {
+      await before?.call();
+      var plays = 0;
+      await for (final batch in super.batches()) {
+        yield batch;
+        if (batch.part == BackupPart.plays && plays++ == 0) {
+          await betweenPlays?.call();
+        }
+      }
+    } finally {
+      closed = true;
     }
   }
 }
@@ -987,6 +1014,46 @@ void main() {
         {'context_kind': 'playlist', 'context_ref': 'p1'},
       ],
     );
+  });
+
+  test('the file is opened before the library is locked', () async {
+    final reading = Completer<void>();
+    final gate = Completer<void>();
+    final file = backup(everyPart());
+    final running = run(
+      file,
+      reader: _WatchedReader(
+        file,
+        before: () {
+          reading.complete();
+          return gate.future;
+        },
+      ),
+    );
+    await reading.future;
+
+    try {
+      await db
+          .customSelect('SELECT 1')
+          .get()
+          .timeout(const Duration(seconds: 5));
+    } finally {
+      gate.complete();
+    }
+    expect((await running).status, BackupImportStatus.done);
+  });
+
+  test('the reader is closed when writing fails', () async {
+    await db.customStatement(
+      'CREATE TRIGGER boom BEFORE INSERT ON tracks '
+      "BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+    final file = backup(everyPart());
+    final reader = _WatchedReader(file);
+
+    final result = await run(file, reader: reader);
+    expect(result.status, BackupImportStatus.failed);
+    expect(reader.closed, isTrue);
   });
 
   test('a reader that dies leaves the database as it was and usable', () async {

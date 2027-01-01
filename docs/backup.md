@@ -234,7 +234,8 @@ nothing about the file (no space, the copy is gone, the reader stopped).
 Library, playlists, Favorites, saved items and history of a file. Nothing else
 in the file is imported yet. `test/backup/import_test.dart` holds the rules.
 
-Everything but the history is one transaction; the history follows, one
+The first batch is read before the transaction opens, so unpacking the file
+holds up nothing else. Everything but the history is one transaction; the history follows, one
 `runPlayStatsBulk` per batch. A failure before it leaves the database as it
 was; a failure in it ends `partial`, and importing the same file again writes
 the rest without a play twice (`uid` is the key). Errors are logged by type and

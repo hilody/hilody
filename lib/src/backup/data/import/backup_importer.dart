@@ -75,16 +75,15 @@ Future<BackupImportResult> importBackup(
   );
 
   try {
-    var more = false;
+    // The first batch comes after the whole file was opened and its pictures
+    // unpacked: not while holding the only connection.
+    var more = await batches.moveNext();
     await db.transaction(() async {
       await createImportTables(session);
       await loadDeviceSongs(session);
-      while (await batches.moveNext()) {
-        if (batches.current.part == BackupPart.plays) {
-          more = true;
-          break;
-        }
+      while (more && batches.current.part != BackupPart.plays) {
         await _apply(session, batches.current.part, batches.current.json);
+        more = await batches.moveNext();
       }
       await albumResolvePass(
         db,
