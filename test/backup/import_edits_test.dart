@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, BatchedStatements, QueryExecutor, QueryInterceptor;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/backup/data/backup_exporter.dart';
 import 'package:hilody/src/backup/data/backup_file_reader.dart';
@@ -952,6 +955,72 @@ void main() {
     expect(await found('renamed'), 2);
   });
 
+  // Each call waits for its turn on the UI isolate while the import holds the
+  // only connection.
+  test('tag edits of more songs take no more calls to the database', () async {
+    Future<int> calls(int songs) async {
+      await db.close();
+      final seen = _Calls();
+      db = AppDatabase(
+        NativeDatabase.memory(setup: configureConnection).interceptWith(seen),
+      );
+      final here = await folder('L-new');
+      final plugin = await addSource(
+        db,
+        uid: _plugin,
+        kind: 'plugin',
+        root: 'plug',
+      );
+      for (var i = 0; i < songs; i++) {
+        await track(here, 'f/$i.mp3');
+        await track(plugin, 'f/p$i', {'status': 'remote'});
+      }
+      await scanned(here);
+      final file = backup({
+        BackupPart.sources: [
+          _folderSource,
+          source(_plugin, 'plugin', {'root': 'plug'}),
+        ],
+        BackupPart.tracks: [
+          for (var i = 0; i < songs; i++) ...[
+            song('a$i', 'L-old', 'f/$i.mp3'),
+            song('p$i', _plugin, 'f/p$i', {'status': 'remote'}),
+          ],
+        ],
+        BackupPart.trackEdits: [
+          for (var i = 0; i < songs; i++)
+            for (final uid in ['a$i', 'p$i'])
+              _editLine(uid, {
+                TrackEditField.title: 'New $i',
+                TrackEditField.album: 'Mix',
+                // Its key holds the folder, which the album pass adds.
+                TrackEditField.albumArtist: 'Various Artists',
+                TrackEditField.comment: 'Mine',
+              }),
+        ],
+      });
+      seen.count = 0;
+
+      final result = await run(file);
+
+      final count = seen.count;
+      expect(result.counts.songSettings, songs * 2);
+      expect(await one('SELECT count(*) FROM track_edits'), songs * 2);
+      expect(
+        await one(
+          'SELECT count(*) FROM tracks AS t '
+          'JOIN track_details AS d ON d.track_id = t.id '
+          "WHERE t.title LIKE 'New %' AND d.comment = 'Mine' "
+          'AND t.album_artist_key IS NOT t.album_base_artist_key',
+        ),
+        songs * 2,
+      );
+      return count;
+    }
+
+    expect(await calls(40), await calls(2));
+  });
+
   test('the later time of the same value is kept', () async {
     final here = await folder('L-new');
     final id = TrackId(await track(here, 'a.mp3'));
@@ -1261,4 +1330,58 @@ void main() {
       expect(await pendingCount(db).getSingle(), 0);
     },
   );
+}
+
+/// How often the database is called; a batch is one call.
+class _Calls extends QueryInterceptor {
+  int count = 0;
+
+  @override
+  Future<void> runBatched(
+    QueryExecutor executor,
+    BatchedStatements statements,
+  ) {
+    count++;
+    return super.runBatched(executor, statements);
+  }
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    count++;
+    return super.runCustom(executor, statement, args);
+  }
+
+  @override
+  Future<int> runInsert(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    count++;
+    return super.runInsert(executor, statement, args);
+  }
+
+  @override
+  Future<int> runUpdate(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    count++;
+    return super.runUpdate(executor, statement, args);
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    count++;
+    return super.runSelect(executor, statement, args);
+  }
 }
