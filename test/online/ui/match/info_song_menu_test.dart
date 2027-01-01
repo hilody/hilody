@@ -10,6 +10,7 @@ import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/match/play_result.dart';
 import 'package:hilody/src/online/state/match/match_states.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
 import 'package:hilody/src/online/ui/menus/online_card_menu_present.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
@@ -68,6 +69,8 @@ void main() {
   List<Override> extra(StoredMatch? match) => [
     playMatchStoreProvider.overrideWithValue(_Store(match)),
     playMatcherProvider.overrideWithValue(matcher),
+    // A lookup waits for these; the rig has no database to read them from.
+    playingSourcesProvider.overrideWithValue(AsyncData([playingRow('yt')])),
     remoteSourcesProvider.overrideWithValue(
       RemoteSources({
         sourceId: const RemoteSourceEntry(
