@@ -316,7 +316,10 @@ void main() {
         '${row['what']} ${row['root']}/${row['locator']}',
     ];
     return {
-      'library': await rows("''", 'library_tracks AS x'),
+      'library': await rows(
+        "''",
+        '(SELECT id AS track_id FROM tracks WHERE in_library = 1) AS x',
+      ),
       'entries': await rows(
         'p.uid',
         'playlist_entries AS x JOIN playlists AS p ON p.id = x.playlist_id',

@@ -235,7 +235,7 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
     BackupSummary summary,
   ) {
     final invalid = summary.dropped + result.invalid;
-    final whole = result.unmatched == 0 && invalid == 0;
+    final whole = result.unmatched == 0 && result.waiting == 0 && invalid == 0;
     final partial = result.status == BackupImportStatus.partial;
     final (title, message) = switch (result.status) {
       BackupImportStatus.partial => (
