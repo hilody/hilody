@@ -112,6 +112,9 @@ String _candidateSql(List<_Reference> refs) {
         OR (status = '${TrackStatus.remote}' AND in_library = 0
             AND updated_at <= ?1 - $remoteGraceMs)
       )
+      -- The version the user chose for a song: without its row it is forgotten.
+      AND NOT EXISTS (SELECT 1 FROM main.play_matches k
+                      WHERE k.track_uid = tracks.uid AND k.chosen = 1)
       ${unreferenced.join('\n      ')}
   ''';
 }
