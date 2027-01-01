@@ -147,7 +147,7 @@ Future<AlbumResolveResult> albumResolvePass(
           'AND +tracks.album_title_key IS +u.old_title '
           'AND +tracks.year IS +u.year AND +tracks.mb_album_id IS +u.mbid '
           'AND +tracks.album_artist IS +u.album_artist '
-          'RETURNING tracks.id',
+          'RETURNING tracks.id, tracks.album_base_title_key',
           variables: [
             for (final u in chunk) ...[
               Variable.withInt(u.read.id),
@@ -163,12 +163,14 @@ Future<AlbumResolveResult> albumResolvePass(
             ],
           ],
         ))
-          row.read<int>('id'),
+          (row.read<int>('id'), row.read<String>('album_base_title_key')),
       };
       tracksUpdated += written.length;
+      // By title too: a song renamed between two reads is here twice.
       final owners = <TrackNamesEntry>[
         for (final u in chunk)
-          if (u.owners case final names? when written.contains(u.read.id))
+          if (u.owners case final names?
+              when written.contains((u.read.id, u.read.baseTitleKey)))
             (
               trackId: u.read.id,
               names: TrackNames({TrackNameTable.albumArtists: names}),
