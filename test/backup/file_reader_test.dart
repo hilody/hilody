@@ -731,7 +731,7 @@ void main() {
         }),
       );
       var rows = 0;
-      await for (final batch in reader(bytes).batches()) {
+      await for (final batch in reader(bytes, limits: limits).batches()) {
         expect(
           utf8.encode(batch.json).length,
           lessThanOrEqualTo(limits.batchBytes),
