@@ -16219,7 +16219,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search name, author, repository, host, #type'**
+  /// **'Search name, author, repository, #type'**
   String get pluginsSearchHint;
 
   /// No description provided for @pluginsSearchClear.

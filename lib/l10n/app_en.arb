@@ -8269,7 +8269,7 @@
   "pluginsRefreshOffline": "Couldn't refresh: no network connection",
   "pluginsRefreshFailed": "Couldn't refresh any repository.",
   "pluginsMenuLogsDesktop": "Open log folder",
-  "pluginsSearchHint": "Search name, author, repository, host, #type",
+  "pluginsSearchHint": "Search name, author, repository, #type",
   "pluginsSearchClear": "Clear",
   "pluginsSectionUpdates": "Updates ({count})",
   "@pluginsSectionUpdates": {
