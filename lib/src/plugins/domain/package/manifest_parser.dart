@@ -63,7 +63,6 @@ PluginManifest _read(String text, {required bool stored}) {
   if (version is! int || version < 1 || version > maxPackageVersion) {
     invalid('metadata.version');
   }
-  final hosts = readHosts(metadata['hosts'], kind: kind);
   final author = readText(
     metadata['author'],
     'metadata.author',
@@ -109,7 +108,6 @@ PluginManifest _read(String text, {required bool stored}) {
     version: version,
     author: author,
     description: description,
-    hosts: hosts,
     languages: parsePluginLanguages(metadata['languages']),
     scripts: scripts,
     regexp: regexp,

@@ -56,7 +56,6 @@ Future<SettingsHarness> _pump(
               kind: base.kind,
               name: base.name,
               version: base.version,
-              hosts: base.hosts,
               scripts: {
                 for (final e in base.scripts.entries)
                   if (e.key != 'lyrics') e.key: e.value,

@@ -26,7 +26,6 @@ PluginManifest _manifest(
     kind: kind,
     name: base.name,
     version: base.version,
-    hosts: base.hosts,
     scripts: {for (final s in scripts) s: '$s.js'},
     regexp: regexp,
     lyrics: lyrics,

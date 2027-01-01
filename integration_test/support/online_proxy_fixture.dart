@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/online/state/online_data_providers.dart';
-import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/online/data/playback/remote_playback_impl.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/online/data/proxy/proxy_paths.dart';
@@ -26,7 +25,6 @@ import 'package:hilody_source_api/testing.dart';
 import '../../test/lyrics/support/fake_plugin_runner.dart';
 import '../../test/online/proxy/support/fixture_upstream.dart';
 import '../../test/online/proxy/support/sniff_bytes.dart';
-import '../../test/online/proxy/support/world_rows.dart';
 import '../../test/online/tracks/tracks_test_support.dart';
 import '../../test/plugins/data/store_test_support.dart'
     show draftOf, packageOf;
@@ -270,14 +268,6 @@ class OnlineWorld {
 
   /// The overrides the test passes to `startHilody`.
   List<Override> overrides({required ProxyLimits limits}) => [
-    // The fixture hosts are `.test` names a manifest may not declare: the
-    // rows report them as the declared ones, like the unit tests do.
-    pluginRowsProvider.overrideWith(
-      (ref) => WorldRows(
-        ref.watch(appDatabaseProvider),
-        clock: ref.watch(pluginClockProvider),
-      ),
-    ),
     pluginHttpClientProvider.overrideWithValue(client),
     streamingRunClientProvider.overrideWithValue(
       StreamingRunClient(runner, run: <R>(f) async => f()),

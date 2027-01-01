@@ -12,7 +12,6 @@ PluginManifest manifest({List<ConfigField>? config, String? keyField}) =>
       kind: PluginKind.aiChat,
       name: 'Chat',
       version: 1,
-      hosts: const ['api.example.com'],
       scripts: const {'chat': 'chat.js'},
       chat: ChatSpec(keyField: keyField),
       config:

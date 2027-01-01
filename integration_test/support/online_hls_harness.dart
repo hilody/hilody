@@ -4,7 +4,6 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart'
@@ -15,13 +14,11 @@ import 'package:hilody/src/playback/data/media_kit_engine.dart';
 import 'package:hilody/src/playback/state/audio_engine_provider.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
-import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart' hide Playable;
 
 import '../../test/lyrics/support/fake_plugin_runner.dart';
 import '../../test/online/proxy/support/proxy_net.dart';
-import '../../test/online/proxy/support/world_rows.dart';
 import 'harness.dart';
 import 'online_hls_fixture.dart';
 import 'online_proxy_fixture.dart';
@@ -98,12 +95,6 @@ class HlsHarness {
       tester,
       overrides: [
         if (net != null) ...[
-          pluginRowsProvider.overrideWith(
-            (ref) => WorldRows(
-              ref.watch(appDatabaseProvider),
-              clock: ref.watch(pluginClockProvider),
-            ),
-          ),
           pluginHttpClientProvider.overrideWithValue(net.client),
           streamingRunClientProvider.overrideWithValue(
             StreamingRunClient(h.runner, run: <R>(f) async => f()),

@@ -48,7 +48,6 @@ Override _manifest({required bool lyricsScript}) =>
             kind: base.kind,
             name: base.name,
             version: base.version,
-            hosts: base.hosts,
             scripts: {
               for (final e in base.scripts.entries)
                 if (e.key != 'lyrics') e.key: e.value,
@@ -83,7 +82,6 @@ List<Override> _coldStatus({required bool lyricsScript, Future<void>? gate}) {
     kind: base.kind,
     name: base.name,
     version: base.version,
-    hosts: base.hosts,
     scripts: {
       for (final e in base.scripts.entries)
         if (e.key != 'lyrics') e.key: e.value,

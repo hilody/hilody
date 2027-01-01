@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/catalog/catalog.dart';
 import 'package:hilody/src/plugins/domain/catalog/catalog_parser.dart';
+
 import '../fixtures/catalog_support.dart';
 
 void main() {
@@ -31,7 +32,6 @@ void main() {
     expect(e.name, 'NetEase Cloud Music');
     expect(e.version, 3);
     expect(e.apiVersion, 1);
-    expect(e.hosts, ['music.163.com', 'interface.music.163.com']);
     expect(e.path, Uri.parse('https://cdn.example.com/netease/plugin.zip'));
     expect(e.icon, Uri.parse('https://cdn.example.com/netease/icon.png'));
     expect(e.description, 'Lời từ NetEase');
@@ -55,7 +55,10 @@ void main() {
     test('path and icon resolve against the catalog address', () {
       final catalog = okCatalog(
         catalogJson([
-          entryJson({'path': 'dist/netease/plugin.zip', 'icon': '../icons/n.png'}),
+          entryJson({
+            'path': 'dist/netease/plugin.zip',
+            'icon': '../icons/n.png',
+          }),
         ]),
         url: Uri.parse('https://repo.example.com/store/plugins.json'),
       );
@@ -155,7 +158,6 @@ void main() {
     });
   });
 
-
   group('catalog rules', () {
     test('no usable entry in a non-empty data is invalid', () {
       expect(
@@ -166,7 +168,10 @@ void main() {
         ),
         CatalogProblem.invalidCatalog,
       );
-      expect(problemOfCatalog(catalogJson([1, 2])), CatalogProblem.invalidCatalog);
+      expect(
+        problemOfCatalog(catalogJson([1, 2])),
+        CatalogProblem.invalidCatalog,
+      );
     });
 
     test('at most 500 entries', () {
@@ -174,7 +179,10 @@ void main() {
         for (var i = 0; i < n; i++) entryJson({'slug': 's$i'}),
       ];
       expect(okCatalog(catalogJson(many(500))).entries, hasLength(500));
-      expect(problemOfCatalog(catalogJson(many(501))), CatalogProblem.invalidCatalog);
+      expect(
+        problemOfCatalog(catalogJson(many(501))),
+        CatalogProblem.invalidCatalog,
+      );
     });
 
     test('shape errors', () {
@@ -204,16 +212,28 @@ void main() {
           'data': <String, Object?>{},
         },
       ]) {
-        expect(problemOfCatalog(json), CatalogProblem.invalidCatalog, reason: '$json');
+        expect(
+          problemOfCatalog(json),
+          CatalogProblem.invalidCatalog,
+          reason: '$json',
+        );
       }
     });
 
     test('not JSON or not UTF-8', () {
       expect(
-        parseCatalog(Uint8List.fromList(utf8.encode('{nope')), catalogUrl, isReferenceAllowed: allowAll),
+        parseCatalog(
+          Uint8List.fromList(utf8.encode('{nope')),
+          catalogUrl,
+          isReferenceAllowed: allowAll,
+        ),
         isA<Err<Catalog, CatalogProblem>>(),
       );
-      final bad = parseCatalog(Uint8List.fromList([0xff, 0xfe]), catalogUrl, isReferenceAllowed: allowAll);
+      final bad = parseCatalog(
+        Uint8List.fromList([0xff, 0xfe]),
+        catalogUrl,
+        isReferenceAllowed: allowAll,
+      );
       expect(
         (bad as Err<Catalog, CatalogProblem>).error,
         CatalogProblem.invalidCatalog,
@@ -227,7 +247,11 @@ void main() {
         0xBF,
         ...utf8.encode(jsonEncode(catalogJson([entryJson()]))),
       ]);
-      final result = parseCatalog(bytes, catalogUrl, isReferenceAllowed: allowAll);
+      final result = parseCatalog(
+        bytes,
+        catalogUrl,
+        isReferenceAllowed: allowAll,
+      );
       expect(
         (result as Ok<Catalog, CatalogProblem>).value.entries,
         hasLength(1),
@@ -239,7 +263,10 @@ void main() {
       final catalog = okCatalog(
         catalogJson([
           entryJson({'icon': 'https://cdn.example.com/i.png'}),
-          entryJson({'slug': 'other', 'path': 'https://evil.example.com/p.zip'}),
+          entryJson({
+            'slug': 'other',
+            'path': 'https://evil.example.com/p.zip',
+          }),
         ]),
         allowed: (uri) {
           seen.add(uri);
@@ -253,20 +280,30 @@ void main() {
 
     test('a policy that refuses an icon only drops the icon', () {
       final catalog = okCatalog(
-        catalogJson([entryJson({'icon': 'https://cdn.example.com/i.png'})]),
+        catalogJson([
+          entryJson({'icon': 'https://cdn.example.com/i.png'}),
+        ]),
         allowed: (uri) => !uri.path.endsWith('.png'),
       );
       expect(catalog.entries.single.icon, isNull);
     });
 
     test('over 1 MiB is too large', () {
-      final result = parseCatalog(Uint8List(maxCatalogBytes + 1), catalogUrl, isReferenceAllowed: allowAll);
+      final result = parseCatalog(
+        Uint8List(maxCatalogBytes + 1),
+        catalogUrl,
+        isReferenceAllowed: allowAll,
+      );
       expect(
         (result as Err<Catalog, CatalogProblem>).error,
         CatalogProblem.tooLarge,
       );
       expect(
-        parseCatalog(Uint8List(maxCatalogBytes), catalogUrl, isReferenceAllowed: allowAll),
+        parseCatalog(
+          Uint8List(maxCatalogBytes),
+          catalogUrl,
+          isReferenceAllowed: allowAll,
+        ),
         isA<Err<Catalog, CatalogProblem>>(),
       );
     });

@@ -92,50 +92,23 @@ void main() {
       expect(catalog.entries.single.needsNewerApp, isTrue);
     });
 
-    test('only a streaming entry may list wildcard hosts', () {
-      final catalog = okCatalog(
-        catalogJson([
-          entryJson({
-            'slug': 'yt',
-            'type': 'streaming',
-            'hosts': ['www.youtube.com', '*.googlevideo.com'],
-          }),
-          entryJson({
-            'slug': 'bad',
-            'hosts': ['*.googlevideo.com'],
-          }),
-          entryJson({
-            'slug': 'bad2',
-            'type': 'translate',
-            'hosts': ['*.googlevideo.com'],
-          }),
-        ]),
-      );
-      expect(catalog.entries.map((e) => e.slug), ['yt']);
-      expect(catalog.entries.single.hosts, [
-        'www.youtube.com',
-        '*.googlevideo.com',
-      ]);
-      expect(catalog.dropped, 2);
-    });
-
-    test('a streaming entry with a refused wildcard is dropped', () {
-      final bad = <List<String>>[
+    test('hosts is an ignored field, whatever it holds', () {
+      final bad = <Object?>[
+        'music.163.com',
+        5,
+        ['192.168.1.1'],
+        ['localhost', 5],
         ['*.workers.dev'],
-        ['*.com'],
-        ['a.*.example.com'],
-        [for (var i = 0; i <= 10; i++) '*.h$i.example.com'],
+        List.generate(30, (i) => 'h$i.example.com'),
       ];
       for (final hosts in bad) {
         final catalog = okCatalog(
           catalogJson([
-            entryJson({'slug': 'bad', 'type': 'streaming', 'hosts': hosts}),
-            entryJson(),
+            entryJson({'hosts': hosts}),
           ]),
         );
-        expect(catalog.entries.map((e) => e.slug), [
-          'netease',
-        ], reason: '$hosts');
+        expect(catalog.entries, hasLength(1), reason: '$hosts');
+        expect(catalog.dropped, 0, reason: '$hosts');
       }
     });
 
@@ -150,20 +123,6 @@ void main() {
         {'version': 2147483648},
         {'apiVersion': 0},
         {'apiVersion': 'one'},
-        {'hosts': 'music.163.com'},
-        {
-          'hosts': ['localhost'],
-        },
-        {
-          'hosts': ['192.168.1.1'],
-        },
-        {
-          'hosts': ['single'],
-        },
-        {
-          'hosts': ['ok.example.com', 5],
-        },
-        {'hosts': List.generate(21, (i) => 'h$i.example.com')},
         {'description': 'x' * 501},
         {'author': 'x' * 81},
         {'path': null},
@@ -187,16 +146,6 @@ void main() {
           'netease',
         ], reason: '$over');
         expect(catalog.dropped, 1, reason: '$over');
-      }
-    });
-
-    test('hosts may be empty or missing', () {
-      for (final entry in [
-        entryJson({'hosts': <Object?>[]}),
-        entryJson()..remove('hosts'),
-      ]) {
-        final e = okCatalog(catalogJson([entry])).entries.single;
-        expect(e.hosts, isEmpty);
       }
     });
 

@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/config/config_field.dart';
-import 'package:hilody/src/plugins/domain/package/host_rules.dart';
 import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 
@@ -167,54 +166,6 @@ void main() {
       expect(manifest.kind, PluginKind.streaming);
       expect(manifest.scripts.keys, ['search', 'stream']);
       expect(manifest.translate, isNull);
-      expect(manifest.hosts, ['www.youtube.com', '*.googlevideo.com']);
     });
-
-    for (final type in ['lyrics', 'translate', 'ai-translate']) {
-      test('a $type manifest with a wildcard host is refused', () {
-        final json = switch (type) {
-          'lyrics' => validManifest(),
-          'translate' => translateManifest(),
-          _ => aiManifest(),
-        };
-        (json['metadata']! as Map)['hosts'] = ['*.googlevideo.com'];
-        final problem = problemOf(json);
-        expect(problem, isA<WildcardHostNotAllowed>());
-        expect(problem.detail, '*.googlevideo.com');
-      });
-    }
-
-    test('a wildcard over a shared-hosting suffix is refused', () {
-      final problem = problemOf(streamingManifest(hosts: ['*.workers.dev']));
-      expect(problem, isA<SharedHostingWildcard>());
-      expect(problem.detail, '*.workers.dev');
-    });
-
-    test('a wildcard over the cap is refused', () {
-      final problem = problemOf(
-        streamingManifest(
-          hosts: [
-            for (var i = 0; i <= maxHostWildcards; i++) '*.h$i.example.com',
-          ],
-        ),
-      );
-      expect(problem, isA<TooManyWildcardHosts>());
-      expect(problem.detail, '*.h$maxHostWildcards.example.com');
-    });
-
-    test('wildcards up to the cap are accepted', () {
-      final hosts = [
-        for (var i = 0; i < maxHostWildcards; i++) '*.h$i.example.com',
-      ];
-      expect(parseOk(streamingManifest(hosts: hosts)).hosts, hosts);
-    });
-
-    for (final host in ['*', '*.com', 'a.*.b.com', '*foo.com', '**.a.com']) {
-      test('refuses host $host as a bad wildcard', () {
-        final problem = problemOf(streamingManifest(hosts: [host]));
-        expect(problem, isA<InvalidWildcardHost>());
-        expect(problem.detail, host);
-      });
-    }
   });
 }

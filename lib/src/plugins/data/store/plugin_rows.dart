@@ -116,7 +116,7 @@ class PluginRows {
   };
 
   /// Adds a plugin, or brings a tombstone back as a fresh install (new
-  /// source, new consented hosts, empty config, `installed_at` = now).
+  /// source, empty config, `installed_at` = now).
   /// A live row is left alone ([PluginInstallWrite.alreadyLive]). Throws
   /// [ArgumentError] for an id, folder, hash or source that has the wrong
   /// shape, or a manifest over its cap; nothing is written then.

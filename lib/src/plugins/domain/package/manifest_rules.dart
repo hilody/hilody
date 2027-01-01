@@ -5,43 +5,13 @@ import '../net/plugin_fetch_rules.dart';
 import 'chat_spec.dart';
 import 'host_rules.dart';
 import 'json_read.dart';
-import 'package_problem.dart';
 import 'plugin_kind.dart';
 
-const maxHosts = 20;
 const maxScripts = 50;
 const maxRegexpLength = 500;
 
 final _scriptKey = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
 final _scriptFile = RegExp(r'^[A-Za-z0-9_.-]{1,100}\.js$');
-
-/// `metadata.hosts`: optional, for information only (it limits nothing). Up to
-/// 20 strings, trimmed, lower-cased and deduplicated, then checked by
-/// [hostListProblem]. Older app versions require it.
-List<String> readHosts(Object? value, {required PluginKind kind}) {
-  if (value == null) return const [];
-  if (value is! List || value.length > maxHosts) invalid('metadata.hosts');
-  final hosts = <String>{};
-  for (final item in value) {
-    if (item is! String) invalid('metadata.hosts');
-    hosts.add(item.trim().toLowerCase());
-  }
-  final problem = hostListProblem(
-    hosts.toList(),
-    wildcardsAllowed: kind.allowsWildcardHosts,
-  );
-  if (problem != null) {
-    final entry = problem.entry;
-    throw PackageProblemError(switch (problem.reason) {
-      HostRefusal.notPublic => InvalidHost(entry),
-      HostRefusal.badWildcard => InvalidWildcardHost(entry),
-      HostRefusal.wildcardNotAllowed => WildcardHostNotAllowed(entry),
-      HostRefusal.sharedHostingWildcard => SharedHostingWildcard(entry),
-      HostRefusal.tooManyWildcards => TooManyWildcardHosts(entry),
-    });
-  }
-  return List.unmodifiable(hosts);
-}
 
 /// The `script` object: every key (`[A-Za-z0-9_.-]+`) maps to a file name
 /// (`[A-Za-z0-9_.-]+.js`); at most 50 entries; the keys [kind] requires must

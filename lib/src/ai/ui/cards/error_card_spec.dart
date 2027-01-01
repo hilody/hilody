@@ -55,8 +55,7 @@ ErrorCardSpec? errorCardSpec(
     case ChatCardKind.limitReached:
       return null;
     case ChatCardKind.network:
-      // No host: the server that did not answer is often one the user typed,
-      // not the plugin's first declared host.
+      // No host: the server that did not answer is often one the user typed.
       return ErrorCardSpec(
         icon: KIcons.errorCircle,
         title: l10n.aiChatErrNetworkTitle,

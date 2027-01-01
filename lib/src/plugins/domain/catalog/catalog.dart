@@ -54,7 +54,6 @@ class CatalogEntry {
     required this.name,
     required this.version,
     required this.apiVersion,
-    required this.hosts,
     required this.path,
     this.icon,
     this.description = '',
@@ -76,10 +75,6 @@ class CatalogEntry {
 
   /// May be newer than this app understands.
   final int apiVersion;
-
-  /// Lower-case host entries, each checked like a manifest host (wildcards
-  /// for streaming only; an unknown kind may list them).
-  final List<String> hosts;
 
   /// Absolute address of the plugin zip, resolved against the catalog.
   final Uri path;

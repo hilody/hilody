@@ -56,7 +56,6 @@ void main() {
         final manifest = _parsed(name, text);
         // The file name is `<type>__<slug>.json`; the type is the plugin's.
         expect(manifest.kind.wire, name.split('__').first);
-        expect(manifest.hosts, isNotEmpty);
         for (final key in manifest.kind.requiredScripts) {
           expect(manifest.scripts, contains(key));
         }
@@ -106,7 +105,6 @@ void main() {
       isTrue,
       reason: 'a plugin listing "*" is global',
     );
-    expect(manifests.values.any((m) => m.hosts.length == 20), isTrue);
   });
 
   group('synthetic manifests', () {

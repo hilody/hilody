@@ -22,9 +22,6 @@ enum PluginKind {
   /// An AI plugin: its runs never get a signed-in web session.
   bool get isAi => this == aiTranslate || this == aiChat;
 
-  /// Only streaming plugins may list `*.` wildcard hosts.
-  bool get allowsWildcardHosts => this == streaming;
-
   /// The kind whose wire name is [value], or null (also for non-strings).
   static PluginKind? fromWire(Object? value) {
     for (final kind in values) {

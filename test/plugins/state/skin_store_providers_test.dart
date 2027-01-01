@@ -35,7 +35,6 @@ CatalogEntry _pluginEntry(String slug) => CatalogEntry(
   name: 'Plugin $slug',
   version: 1,
   apiVersion: 1,
-  hosts: const ['lyrics.example.com'],
   path: Uri.parse('https://cdn.example.com/$slug.zip'),
 );
 

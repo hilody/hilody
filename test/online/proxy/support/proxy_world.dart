@@ -31,7 +31,6 @@ import '../../tracks/tracks_test_support.dart';
 import 'fixture_upstream.dart';
 import 'proxy_net.dart';
 import 'sniff_bytes.dart';
-import 'world_rows.dart';
 
 const worldLimits = ProxyLimits(
   chunkBytes: 4096,
@@ -97,7 +96,7 @@ class ProxyWorld {
 
   Future<void> _init(Uint8List body) async {
     db = openTestDb();
-    rows = WorldRows(db, clock: () => ++_tick);
+    rows = PluginRows(db, clock: () => ++_tick);
     final row = await _install(null);
     installId = row.installId;
     _counts = await counts(db);

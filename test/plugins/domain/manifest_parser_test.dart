@@ -36,7 +36,6 @@ void main() {
     expect(manifest.name, 'Demo');
     expect(manifest.version, 3);
     expect(manifest.author, 'someone');
-    expect(manifest.hosts, ['music.example.com']);
     expect(manifest.scripts.keys, ['search', 'lyrics', 'extra']);
     expect(manifest.scriptFiles, {'search.js', 'lyrics.js', 'extra.js'});
     expect(manifest.regexp, r'^https://music\.example\.com/');
@@ -233,57 +232,22 @@ void main() {
   });
 
   group('hosts', () {
-    test('are lower-cased, trimmed and deduplicated', () {
-      final m = parseOk(
-        withMeta(
-          (m) => m['hosts'] = ['Music.Example.com', 'music.example.com '],
-        ),
-      );
-      expect(m.hosts, ['music.example.com']);
-    });
-
-    for (final host in [
-      '127.0.0.1',
-      'localhost',
-      'a.local',
-      'http://x.com',
-      'a.com:80',
+    for (final (name, hosts) in <(String, Object?)>[
+      ('a list of names', ['music.example.com']),
+      ('not a list', 5),
+      ('an address', ['192.168.1.5']),
+      ('thirty entries', [for (var i = 0; i < 30; i++) 'h$i.example.com']),
+      ('wildcards', ['*.workers.dev', '*']),
     ]) {
-      test('refuses host $host', () {
-        final problem = problemOf(
-          withMeta((m) => m['hosts'] = ['ok.example.com', host]),
-        );
-        expect(problem, isA<InvalidHost>());
-        expect(problem.detail, host);
+      test('is an ignored field: $name', () {
+        parseOk(withMeta((m) => m['hosts'] = hosts));
       });
     }
-
-    test('are optional', () {
-      expect(parseOk(withMeta((m) => m.remove('hosts'))).hosts, isEmpty);
-      expect(parseOk(withMeta((m) => m['hosts'] = <String>[])).hosts, isEmpty);
-    });
-
-    for (final bad in [
-      'a.com',
-      [1],
-      List.filled(21, 'a.com'),
-    ]) {
-      test('refuses a hosts value of $bad', () {
-        expectInvalid(withMeta((m) => m['hosts'] = bad), 'metadata.hosts');
-      });
-    }
-
-    test('accepts 20 hosts', () {
-      final hosts = [for (var i = 0; i < 20; i++) 'h$i.example.com'];
-      expect(parseOk(withMeta((m) => m['hosts'] = hosts)).hosts, hasLength(20));
-    });
   });
 
   group('view-only music source', () {
     test('a streaming plugin without stream parses and does not play', () {
-      final m = parseOk(
-        streamingManifest(script: {'search': 'search.js'}),
-      );
+      final m = parseOk(streamingManifest(script: {'search': 'search.js'}));
       expect(m.playsMusic, isFalse);
       expect(parseOk(streamingManifest()).playsMusic, isTrue);
     });
@@ -348,7 +312,6 @@ void main() {
         metadataManifest((j) => (j['script']! as Map)['extra'] = 'x.js'),
       );
       expect(manifest.kind, PluginKind.metadata);
-      expect(manifest.hosts, ['musicbrainz.org']);
       expect(manifest.scripts.keys, ['song', 'extra']);
       expectInvalid(
         metadataManifest((j) => j['script'] = {'search': 'a.js'}),
@@ -368,17 +331,6 @@ void main() {
       expect(
         parseOk(metadataManifest((j) => j['config'] = null)).config,
         isEmpty,
-      );
-    });
-
-    test('refuses a wildcard host', () {
-      expect(
-        problemOf(
-          metadataManifest(
-            (j) => (j['metadata']! as Map)['hosts'] = ['*.musicbrainz.org'],
-          ),
-        ),
-        isA<WildcardHostNotAllowed>(),
       );
     });
   });
