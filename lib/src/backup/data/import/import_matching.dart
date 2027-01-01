@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../database/tables/library_source_tables.dart' show SourceKind;
 import '../../../database/tables/library_track_tables.dart' show TrackStatus;
 import 'import_session.dart';
@@ -117,10 +119,16 @@ Future<void> _matchFiles(ImportSession s) async {
       best[uid] = (score: score, id: null);
     }
   }
-  for (final MapEntry(key: uid, value: (score: _, :id)) in best.entries) {
-    if (id == null) continue;
-    await s.run('INSERT OR IGNORE INTO restore_map VALUES (?, ?)', [uid, id]);
-  }
+  // One statement: after a move most songs of a batch are matched here.
+  await s.run(
+    'INSERT OR IGNORE INTO restore_map SELECT key, value FROM json_each(?)',
+    [
+      jsonEncode({
+        for (final MapEntry(key: uid, value: (score: _, :id)) in best.entries)
+          uid: ?id,
+      }),
+    ],
+  );
 }
 
 /// How many path segments [a] and [b] share at their end.
