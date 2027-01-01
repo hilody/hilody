@@ -1,3 +1,5 @@
+import '../../foundation/undo_break.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -254,7 +256,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
       // Numbers only: nothing of the file. A step that held the one database
       // connection too long shows in a release build too.
       final slowest = max(result.ms.library, result.ms.slowestPlays);
-      _log.log(
+      if (undoBreak != 54) _log.log(
         slowest > 3000 ? Level.WARNING : Level.INFO,
         'import ms: read=$_readMs library=${result.ms.library} '
         'slowest_plays=${result.ms.slowestPlays} '
