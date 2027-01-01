@@ -16414,6 +16414,81 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineMenuBarLoading => 'Đang tải bài';
 
   @override
+  String get onlineMatchChoose => 'Chọn bản';
+
+  @override
+  String get onlineMatchChange => 'Đổi bản';
+
+  @override
+  String get onlineMatchFinding => 'Đang tìm bản phát được…';
+
+  @override
+  String onlineMatchFrom(String source) {
+    return 'Phát từ $source';
+  }
+
+  @override
+  String get onlineMatchFromLibrary => 'Phát từ bản trong Thư viện';
+
+  @override
+  String get onlineMatchUnsure => 'Chưa chắc đúng bản · chạm để chọn';
+
+  @override
+  String get onlineMatchNone => 'Không thấy bản phát được';
+
+  @override
+  String get onlineMatchNoneBody => 'Không thấy bản phát được nào.';
+
+  @override
+  String get onlineMatchOtherVersions => 'Có thể là bản khác';
+
+  @override
+  String get onlineMatchNoPlayerTitle => 'Chưa có nguồn phát nhạc';
+
+  @override
+  String onlineMatchNoPlayerBody(String source) {
+    return '$source chỉ cho xem bài. Cài thêm một nguồn phát được để nghe.';
+  }
+
+  @override
+  String get onlineMatchGetSource => 'Cài nguồn';
+
+  @override
+  String get onlineMatchLater => 'Để sau';
+
+  @override
+  String get onlineMatchCaptionPick =>
+      'Chưa chắc bản nào đúng. Bạn chọn một bản, lần sau Hilody phát bản đó.';
+
+  @override
+  String get onlineMatchCaptionChange => 'Hilody nhớ bản bạn chọn cho bài này.';
+
+  @override
+  String get onlineMatchCaptionNone =>
+      'Sửa tên bài rồi tìm lại, hoặc thêm nguồn nhạc.';
+
+  @override
+  String get onlineMatchSearchHint => 'Tìm bản khác';
+
+  @override
+  String onlineMatchSearching(String sources) {
+    return 'Đang tìm ở $sources…';
+  }
+
+  @override
+  String onlineMatchNoAnswer(String source) {
+    return '$source không trả lời';
+  }
+
+  @override
+  String onlineMatchNote(String source) {
+    return '$source chỉ để xem. Chạm một bài, Hilody tìm bài đó trong Thư viện và các nguồn khác rồi phát.';
+  }
+
+  @override
+  String get onlineMatchNoteClose => 'Đóng ghi chú';
+
+  @override
   String get cloudTitle => 'Đám mây';
 
   @override

@@ -24589,6 +24589,132 @@ abstract class AppLocalizations {
   /// **'Loading songs'**
   String get onlineMenuBarLoading;
 
+  /// No description provided for @onlineMatchChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose version'**
+  String get onlineMatchChoose;
+
+  /// No description provided for @onlineMatchChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change version'**
+  String get onlineMatchChange;
+
+  /// No description provided for @onlineMatchFinding.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for a playable version…'**
+  String get onlineMatchFinding;
+
+  /// No description provided for @onlineMatchFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing from {source}'**
+  String onlineMatchFrom(String source);
+
+  /// No description provided for @onlineMatchFromLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing from the copy in Library'**
+  String get onlineMatchFromLibrary;
+
+  /// No description provided for @onlineMatchUnsure.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sure it\'s the right one · tap to choose'**
+  String get onlineMatchUnsure;
+
+  /// No description provided for @onlineMatchNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No playable version found'**
+  String get onlineMatchNone;
+
+  /// No description provided for @onlineMatchNoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No playable version found at all.'**
+  String get onlineMatchNoneBody;
+
+  /// No description provided for @onlineMatchOtherVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'May be another version'**
+  String get onlineMatchOtherVersions;
+
+  /// No description provided for @onlineMatchNoPlayerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No playing source yet'**
+  String get onlineMatchNoPlayerTitle;
+
+  /// No description provided for @onlineMatchNoPlayerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} only shows songs. Add a source that can play them.'**
+  String onlineMatchNoPlayerBody(String source);
+
+  /// No description provided for @onlineMatchGetSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Get source'**
+  String get onlineMatchGetSource;
+
+  /// No description provided for @onlineMatchLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get onlineMatchLater;
+
+  /// No description provided for @onlineMatchCaptionPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sure which one is right. Pick one and Hilody plays it next time.'**
+  String get onlineMatchCaptionPick;
+
+  /// No description provided for @onlineMatchCaptionChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody remembers the version you pick for this song.'**
+  String get onlineMatchCaptionChange;
+
+  /// No description provided for @onlineMatchCaptionNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the song name and search again, or add a music source.'**
+  String get onlineMatchCaptionNone;
+
+  /// No description provided for @onlineMatchSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search another version'**
+  String get onlineMatchSearchHint;
+
+  /// No description provided for @onlineMatchSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching {sources}…'**
+  String onlineMatchSearching(String sources);
+
+  /// No description provided for @onlineMatchNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} didn\'t answer'**
+  String onlineMatchNoAnswer(String source);
+
+  /// No description provided for @onlineMatchNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} is only for browsing. Tap a song and Hilody looks for it in your Library and other sources, then plays it.'**
+  String onlineMatchNote(String source);
+
+  /// No description provided for @onlineMatchNoteClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close note'**
+  String get onlineMatchNoteClose;
+
   /// No description provided for @cloudTitle.
   ///
   /// In en, this message translates to:

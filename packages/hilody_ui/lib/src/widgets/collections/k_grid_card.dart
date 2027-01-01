@@ -42,6 +42,7 @@ class KGridCard extends StatelessWidget {
     this.dimmed = false,
     this.broken = false,
     this.detailStrong = false,
+    this.detailAccent = false,
     this.coverBadge,
     this.semanticsNote,
     this.onTap,
@@ -100,6 +101,9 @@ class KGridCard extends StatelessWidget {
 
   /// Same meaning as `KMediaCard.line3Strong`, for [detail].
   final bool detailStrong;
+
+  /// Same meaning as `KMediaCard.line3Accent`, for [detail].
+  final bool detailAccent;
 
   /// Small control at the cover's bottom-end corner, on a round backing the
   /// card draws (the song grid's heart). Null shows none.
@@ -364,6 +368,8 @@ class KGridCard extends StatelessWidget {
                                       ? scheme.error
                                       : detailStrong && i == 1
                                       ? colors.ink
+                                      : detailAccent && i == 1
+                                      ? scheme.primary
                                       : colors.soft,
                                   fontWeight: detailStrong && i == 1
                                       ? FontWeight.w700

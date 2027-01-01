@@ -129,6 +129,7 @@ const backupOmittedSettings = <String, List<String>>{
     'search.scope',
     'online.lastTabs',
     'online.cloudKind',
+    'online.infoNoteClosed',
     'cloud.accounts',
     'shell.right_panel',
     'plugins.streamingSlot',

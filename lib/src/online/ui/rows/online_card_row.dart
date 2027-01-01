@@ -8,7 +8,9 @@ import '../../../playback/ui/play_mark_for.dart';
 import '../../../playback/ui/track_block.dart';
 import '../../../playback/ui/track_row_cover.dart';
 import '../../domain/contract/online_card.dart';
+import '../../state/match/match_states.dart';
 import '../../state/search/online_play.dart';
+import '../match/match_line.dart';
 import '../menus/online_menu_actions.dart';
 import '../menus/online_menu_present.dart' show browsedPluginBlock;
 import '../menus/online_song_info_tap.dart' show playNextIfAvailable;
@@ -112,11 +114,18 @@ class OnlineCardRow extends ConsumerWidget {
       showAlbum: showAlbum,
     );
     final stopped = watchStoppedBlock(ref, l10n, current: playing);
+    final match = track
+        ? ref.watch(
+            rowMatchProvider((installId: listKey.installId, itemId: card.id)),
+          )
+        : null;
     return KMediaCard(
       title: card.title,
       line2: lines.line2,
-      line3: stopped?.line ?? lines.line3,
+      line3: stopped?.line ?? matchLine(l10n, match) ?? lines.line3,
       line3Strong: stopped != null,
+      line3Accent: match?.phase == MatchPhase.ok && playing,
+      dimmed: match?.phase == MatchPhase.none,
       semanticsNote: rowSemanticsNote(
         l10n,
         stopped,
@@ -124,12 +133,16 @@ class OnlineCardRow extends ConsumerWidget {
         mark == null ? null : l10n.libraryRowSourceNote(mark!),
       ),
       leading: TrackRowCover(
-        picture: OnlineCardCover(
-          installId: listKey.installId,
-          card: card,
-          dimension: KMediaCard.coverSize,
+        picture: MatchCover(
+          match: match,
           radius: KMediaCard.coverRadius,
-          mark: mark,
+          cover: OnlineCardCover(
+            installId: listKey.installId,
+            card: card,
+            dimension: KMediaCard.coverSize,
+            radius: KMediaCard.coverRadius,
+            mark: mark,
+          ),
         ),
         current: playing,
         mark: stopped == null,

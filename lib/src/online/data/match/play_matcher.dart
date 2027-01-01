@@ -147,6 +147,51 @@ class PlayMatcher {
     }
   }
 
+  /// Library songs for [wanted], or for the user's own [query].
+  Future<List<PlayMatch<PlayVersion>>> libraryVersions(
+    WantedSong wanted, {
+    String? query,
+  }) => _libraryVersions(wanted, _splitRules?.call(), query: query);
+
+  /// What one source has for [wanted], or for the user's own [query]: every
+  /// answer judged, none written.
+  Future<({List<PlayMatch<PlayVersion>> versions, OnlineFailure? failure})>
+  versionsFrom(
+    String installId,
+    WantedSong wanted, {
+    String? query,
+    RunCancel? cancel,
+  }) async {
+    final rules = _splitRules?.call();
+    final text = _queryText(wanted, rules, query);
+    if (text.isEmpty) {
+      return (versions: <PlayMatch<PlayVersion>>[], failure: null);
+    }
+    final token = RunCancel();
+    final unlink = cancel?.listen(token.cancel);
+    try {
+      final answer = await _ask(installId, text, wanted, rules, false, token);
+      return switch (answer) {
+        _Answered(:final versions) => (versions: versions, failure: null),
+        _Failed(:final failure) => (
+          versions: <PlayMatch<PlayVersion>>[],
+          failure: failure,
+        ),
+      };
+    } on Object catch (e) {
+      _log.warning('a source lookup failed: ${e.runtimeType}');
+      return (versions: <PlayMatch<PlayVersion>>[], failure: _internal.failure);
+    } finally {
+      unlink?.call();
+    }
+  }
+
+  String _queryText(WantedSong wanted, ArtistSplitRules? rules, String? own) {
+    final query = songLookupQuery(wanted.title, wanted.artist, rules: rules);
+    final text = own?.trim() ?? '${query.title} ${query.artist}'.trim();
+    return String.fromCharCodes(text.runes.take(maxQueryRunes)).trim();
+  }
+
   Future<PlayMatchResult> _match(
     PlayKey key,
     WantedSong wanted, {
@@ -243,12 +288,21 @@ class PlayMatcher {
   /// title alone when that found nothing sure.
   Future<List<PlayMatch<PlayVersion>>> _libraryVersions(
     WantedSong wanted,
-    ArtistSplitRules? rules,
-  ) async {
-    final query = songLookupQuery(wanted.title, wanted.artist, rules: rules);
+    ArtistSplitRules? rules, {
+    String? query,
+  }) async {
+    final own = query?.trim();
+    final asked = songLookupQuery(wanted.title, wanted.artist, rules: rules);
     final sources = _remoteSources();
     var found = <PlayMatch<PlayVersion>>[];
-    for (final text in {'${query.title} ${query.artist}'.trim(), query.title}) {
+    for (final text in {
+      if (own != null)
+        own
+      else ...[
+        '${asked.title} ${asked.artist}'.trim(),
+        asked.title,
+      ],
+    }) {
       final hits = await _search.searchTracks(text);
       if (hits.rows.isEmpty) continue;
       final infos = await _loadRows([for (final hit in hits.rows) hit.id]);
@@ -279,10 +333,7 @@ class PlayMatcher {
     required RunCancel token,
   }) async {
     final answers = List<_Answer?>.filled(sources.length, null);
-    final query = songLookupQuery(wanted.title, wanted.artist, rules: rules);
-    final text = String.fromCharCodes(
-      '${query.title} ${query.artist}'.trim().runes.take(maxQueryRunes),
-    ).trim();
+    final text = _queryText(wanted, rules, null);
     if (text.isEmpty) return answers;
 
     final overdue = List.filled(sources.length, false);

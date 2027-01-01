@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/ui/source/tab_page.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -294,6 +296,9 @@ void main() {
     final rig = BrowseRig(
       overrides: [
         nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+        // The rig has a plugin row and no database to read its manifest from.
+        onlineCapabilitiesProvider(browseKey.installId)
+            .overrideWithValue(const OnlineCapabilities()),
       ],
     )..open();
     await tester.pump();
@@ -390,6 +395,9 @@ void main() {
     final rig = BrowseRig(
       overrides: [
         nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+        // The rig has a plugin row and no database to read its manifest from.
+        onlineCapabilitiesProvider(browseKey.installId)
+            .overrideWithValue(const OnlineCapabilities()),
       ],
     )..open();
     await tester.pump();

@@ -17849,6 +17849,83 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineMenuBarLoading => 'Loading songs';
 
   @override
+  String get onlineMatchChoose => 'Choose version';
+
+  @override
+  String get onlineMatchChange => 'Change version';
+
+  @override
+  String get onlineMatchFinding => 'Looking for a playable version…';
+
+  @override
+  String onlineMatchFrom(String source) {
+    return 'Playing from $source';
+  }
+
+  @override
+  String get onlineMatchFromLibrary => 'Playing from the copy in Library';
+
+  @override
+  String get onlineMatchUnsure =>
+      'Not sure it\'s the right one · tap to choose';
+
+  @override
+  String get onlineMatchNone => 'No playable version found';
+
+  @override
+  String get onlineMatchNoneBody => 'No playable version found at all.';
+
+  @override
+  String get onlineMatchOtherVersions => 'May be another version';
+
+  @override
+  String get onlineMatchNoPlayerTitle => 'No playing source yet';
+
+  @override
+  String onlineMatchNoPlayerBody(String source) {
+    return '$source only shows songs. Add a source that can play them.';
+  }
+
+  @override
+  String get onlineMatchGetSource => 'Get source';
+
+  @override
+  String get onlineMatchLater => 'Later';
+
+  @override
+  String get onlineMatchCaptionPick =>
+      'Not sure which one is right. Pick one and Hilody plays it next time.';
+
+  @override
+  String get onlineMatchCaptionChange =>
+      'Hilody remembers the version you pick for this song.';
+
+  @override
+  String get onlineMatchCaptionNone =>
+      'Edit the song name and search again, or add a music source.';
+
+  @override
+  String get onlineMatchSearchHint => 'Search another version';
+
+  @override
+  String onlineMatchSearching(String sources) {
+    return 'Searching $sources…';
+  }
+
+  @override
+  String onlineMatchNoAnswer(String source) {
+    return '$source didn\'t answer';
+  }
+
+  @override
+  String onlineMatchNote(String source) {
+    return '$source is only for browsing. Tap a song and Hilody looks for it in your Library and other sources, then plays it.';
+  }
+
+  @override
+  String get onlineMatchNoteClose => 'Close note';
+
+  @override
   String get cloudTitle => 'Cloud';
 
   @override

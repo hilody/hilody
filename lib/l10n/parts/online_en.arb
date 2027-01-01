@@ -687,5 +687,61 @@
   },
   "onlineMenuBarNoFavoriteAll": "Open the page to like each song",
   "onlinePageBarNoFavoriteAll": "Tap ♥ on each song on this page",
-  "onlineMenuBarLoading": "Loading songs"
+  "onlineMenuBarLoading": "Loading songs",
+  "onlineMatchChoose": "Choose version",
+  "onlineMatchChange": "Change version",
+  "onlineMatchFinding": "Looking for a playable version…",
+  "onlineMatchFrom": "Playing from {source}",
+  "@onlineMatchFrom": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchFromLibrary": "Playing from the copy in Library",
+  "onlineMatchUnsure": "Not sure it's the right one · tap to choose",
+  "onlineMatchNone": "No playable version found",
+  "onlineMatchNoneBody": "No playable version found at all.",
+  "onlineMatchOtherVersions": "May be another version",
+  "onlineMatchNoPlayerTitle": "No playing source yet",
+  "onlineMatchNoPlayerBody": "{source} only shows songs. Add a source that can play them.",
+  "@onlineMatchNoPlayerBody": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchGetSource": "Get source",
+  "onlineMatchLater": "Later",
+  "onlineMatchCaptionPick": "Not sure which one is right. Pick one and Hilody plays it next time.",
+  "onlineMatchCaptionChange": "Hilody remembers the version you pick for this song.",
+  "onlineMatchCaptionNone": "Edit the song name and search again, or add a music source.",
+  "onlineMatchSearchHint": "Search another version",
+  "onlineMatchSearching": "Searching {sources}…",
+  "@onlineMatchSearching": {
+    "placeholders": {
+      "sources": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchNoAnswer": "{source} didn't answer",
+  "@onlineMatchNoAnswer": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchNote": "{source} is only for browsing. Tap a song and Hilody looks for it in your Library and other sources, then plays it.",
+  "@onlineMatchNote": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchNoteClose": "Close note"
 }

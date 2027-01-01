@@ -12,6 +12,7 @@ import '../../domain/contract/online_capabilities.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart' show copyableLinkProvider;
 import '../../state/actions/online_track_resolve.dart';
+import '../../state/match/match_states.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/online_list_key.dart' show OnlineListKey;
 import '../../state/search/online_play.dart' show playedIdsProvider;
@@ -33,7 +34,14 @@ bool watchOnlineCardPlaying(
   OnlineCard card,
 ) {
   if (card.kind != OnlineCardKind.track) return false;
-  final id = ref.watch(playedIdsProvider(listKey).select((m) => m[card.id]));
+  // A view-only source's song plays as another track, remembered for it.
+  final matched = ref.watch(
+    rowMatchProvider((installId: listKey.installId, itemId: card.id))
+        .select((m) => m?.track),
+  );
+  final id =
+      matched ??
+      ref.watch(playedIdsProvider(listKey).select((m) => m[card.id]));
   return id != null && ref.watch(isCurrentTrackProvider(id));
 }
 

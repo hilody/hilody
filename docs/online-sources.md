@@ -136,7 +136,8 @@ preserves `installed_at`). A track belongs to the live install only when
 
 **View-only sources** (no `music.stream` script, `OnlineCapabilities.plays` false).
 `OnlineTrackWriter` refuses every write that could add a `tracks` row
-(`OnlineWriteRefused`), so a tapped song plays nothing and says so. No radio
+(`OnlineWriteRefused`). A tapped song instead plays a version found elsewhere
+([below](#playing-a-version-of-a-song-domainmatch-datamatch)). No radio
 (`OnlineCapabilities.radio`), and the AI's source list leaves them out. Pages,
 search, covers, links and a `music.lyrics` script work as for any source.
 
@@ -210,7 +211,8 @@ nothing).
 
 `PlayMatcher` finds what plays for a song whose own source cannot: the version
 remembered in `play_matches`, then the Library (no network), then the playing
-sources in the order the caller gives. No screen uses it yet.
+sources in the order the caller gives. Tapping a song of a view-only source
+uses it; a source that plays never does.
 
 - **Sure means no doubt** (`rankPlayVersions`): same title and artist as
   `rankSongMatches` sees them, both lengths known and at most 3 s apart, no
@@ -242,6 +244,32 @@ sources in the order the caller gives. No screen uses it yet.
   the same account, or the Library still holds the song. A row that cannot play
   now is kept, so a repository reinstall brings it back. The user's own pick
   (`choose`) is never replaced by a lookup.
+
+**On screen (`state/match`, `ui/match`).** `playOnlineCard` branches to
+`MatchController` for a view-only source and plays the one tapped song; what
+was playing goes on until a version is there.
+
+- **Newest intent wins:** the controller takes a `PlayRequests` number on the
+  tap and checks it, and `PlayerController.overrules`, right before
+  `playTracks`, with no await between. A newer request cancels the lookup at
+  once, and so do picking a queue entry, Stop, clearing the queue, the sleep
+  timer running out and a pause the system forces (headphones unplugged, a
+  call): the row is as untouched and nothing plays later. Next, the user's
+  Pause and a song ending do not. Leaving or covering the page does not either:
+  a sure version still plays, but no sheet or dialog opens (`pageTakesKeys`),
+  and an unsure row keeps saying so.
+- **Rows** (`rowMatchProvider`, null for a source that plays): looking (ring on
+  the cover), "playing from", not sure, not found (dimmed). The last three of a
+  tap last for the session; "playing from" and the playing mark come from one
+  stream of `play_matches` per source (`matchedTracksProvider`). "Not found" is
+  said only when every source answered.
+- **Sheet** (`showChooseVersionSheet`, "Chọn bản" / "Đổi bản"): writes and
+  plays nothing and returns the picked version. "Đổi bản" asks the Library and
+  every source, 3 at a time; so do the user's own words. A failed source has its
+  own retry. On a keyboard ↓ goes from the search field into the list and ↑ on
+  the first row goes back.
+- **Note:** a view-only source's first tab shows a card saying so until closed
+  (`online.infoNoteClosed`, not backed up).
 
 ## Remote cover cache and colours
 

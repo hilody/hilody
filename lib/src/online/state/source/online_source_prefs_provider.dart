@@ -11,6 +11,7 @@ import '../../../plugins/state/plugin_store_providers.dart';
 import '../../../plugins/state/streaming_slot_preference.dart';
 import '../../domain/source/source_list.dart';
 import '../../domain/source/source_prefs.dart';
+import '../match/info_note_setting.dart';
 import 'online_sources_view.dart';
 
 final _log = Logger('online_sources');
@@ -77,6 +78,12 @@ class OnlineSourcePrefsNotifier extends SettingNotifier<OnlineSourcePrefs> {
     final value = installed == null
         ? next
         : next.prunedTo({for (final r in installed) r.installId});
+    // A source that is gone takes its closed info note with it.
+    if (installed != null) {
+      ref.read(onlineInfoNoteClosedProvider.notifier).keepOnly({
+        for (final r in installed) r.installId,
+      });
+    }
     unawaited(
       set(value).catchError((Object e) {
         _log.warning(

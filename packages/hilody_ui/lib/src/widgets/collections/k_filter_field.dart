@@ -31,6 +31,7 @@ class KFilterField extends StatefulWidget {
     this.autofocus,
     this.persistent = false,
     this.enabled = true,
+    this.focusNode,
   });
 
   final TextEditingController controller;
@@ -58,6 +59,9 @@ class KFilterField extends StatefulWidget {
   /// False dims the field and blocks typing or clearing (e.g. while offline).
   final bool enabled;
 
+  /// For a caller that moves focus back to the field; it owns the node.
+  final FocusNode? focusNode;
+
   /// Height at 100 % text.
   static const double height = 48;
 
@@ -72,7 +76,8 @@ class KFilterField extends StatefulWidget {
 }
 
 class _KFilterFieldState extends State<KFilterField> {
-  final _focus = FocusNode();
+  final _own = FocusNode();
+  FocusNode get _focus => widget.focusNode ?? _own;
 
   /// The touch that went down outside the field while it had focus.
   int? _downPointer;
@@ -102,7 +107,7 @@ class _KFilterFieldState extends State<KFilterField> {
 
   @override
   void dispose() {
-    _focus.dispose();
+    _own.dispose();
     super.dispose();
   }
 

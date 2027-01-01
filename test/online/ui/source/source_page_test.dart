@@ -1,11 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/state/browse/source_page_state.dart';
+import 'package:hilody/src/online/state/match/info_note_setting.dart';
+import 'package:hilody/src/online/state/match/match_states.dart';
 import 'package:hilody/src/online/ui/source/source_tab_pager.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/memory_settings_store.dart';
 import '../online_ui_support.dart' show iconButton;
 import 'source_page_support.dart';
 import 'source_shell_support.dart';
@@ -306,4 +311,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the view-only note closes for good, for that source only', (
+    tester,
+  ) async {
+    final settings = MemorySettingsStore();
+    // Closed on another source: this one's still shows.
+    await settings.write('online.infoNoteClosed', ['another']);
+    await pumpSource(
+      tester,
+      tabsPage(1),
+      capabilities: const OnlineCapabilities(plays: false),
+      overrides: [
+        settingsStoreProvider.overrideWithValue(settings),
+        matchedTracksProvider('audius')
+            .overrideWith((ref) => Stream.value(const {})),
+      ],
+    );
+    final note = find.textContaining('Audius chỉ để xem.');
+    expect(note, findsOneWidget);
+    await tester.tap(iconButton(KIcons.close));
+    await tester.pumpAndSettle();
+    expect(note, findsNothing);
+    expect(settings.read('online.infoNoteClosed'), ['another', 'audius']);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SourceTabPager)),
+    );
+    container.read(onlineInfoNoteClosedProvider.notifier).keepOnly({'another'});
+    await tester.pumpAndSettle();
+    expect(settings.read('online.infoNoteClosed'), ['another']);
+    expect(note, findsOneWidget);
+  });
 }

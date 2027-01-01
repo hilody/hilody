@@ -14,6 +14,10 @@ import '../../domain/contract/online_card.dart';
 import '../../domain/match/play_result.dart';
 import '../tracks/online_track_writer.dart';
 
+/// A remembered version: its row and, unless it is a Library song, the
+/// install it plays from.
+typedef MatchedTrack = ({TrackId track, String? targetInstall});
+
 /// The versions songs play from (`play_matches`). Every write takes
 /// `cancelled`: a lookup that was given up writes nothing and throws
 /// [OnlineWriteCancelled].
@@ -67,6 +71,28 @@ class PlayMatchStore {
       return null;
     }
   }
+
+  /// Every version remembered for a song of [fromInstall] whose row is still
+  /// there, by the song's id: one read for a whole list.
+  Stream<Map<String, MatchedTrack>> watchMatched(String fromInstall) => _db
+      .customSelect(
+        'SELECT m.item_id, m.target_install, t.id FROM play_matches m '
+        'JOIN tracks t ON t.uid = m.track_uid WHERE m.from_install = ? '
+        // A Library song the user removed is no longer its version.
+        'AND (m.target_install IS NOT NULL OR ${visibleTrackWhere('t')})',
+        variables: [Variable<String>(fromInstall)],
+        readsFrom: {_db.playMatches, _db.tracks},
+      )
+      .watch()
+      .map(
+        (rows) => {
+          for (final row in rows)
+            row.read<String>('item_id'): (
+              track: TrackId(row.read<int>('id')),
+              targetInstall: row.readNullable<String>('target_install'),
+            ),
+        },
+      );
 
   /// Writes the track row of [card] and remembers it for [key]. A version the
   /// user chose is replaced only by [chosen].
