@@ -8,6 +8,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../database/row_uids.dart';
+import '../../foundation/undo_break.dart';
 import '../../media/domain/cover_files.dart';
 import '../../plugins/domain/package/package_problem.dart';
 import '../../plugins/domain/package/zip_entry_names.dart';
@@ -54,10 +55,10 @@ class BackupFileReader {
       try {
         isolate = await Isolate.spawn(
           _work,
-          (port.sendPort, file.path, limits, _now, send),
+          (port.sendPort, file.path, limits, _now, send, undoBreak),
           // Without these a dead isolate would leave the caller, and the
           // transaction around it, waiting for ever.
-          onExit: port.sendPort,
+          onExit: undoBreak == 22 ? null : port.sendPort,
           onError: port.sendPort,
         );
       } on IsolateSpawnException {
@@ -81,14 +82,17 @@ class BackupFileReader {
         }
       }
     } finally {
-      isolate?.kill(priority: Isolate.immediate);
+      if (undoBreak != 59) isolate?.kill(priority: Isolate.immediate);
       port.close();
     }
   }
 }
 
-Future<void> _work((SendPort, String, BackupLimits, int, bool) start) async {
-  final (replies, path, limits, now, send) = start;
+Future<void> _work(
+  (SendPort, String, BackupLimits, int, bool, int) start,
+) async {
+  final (replies, path, limits, now, send, broken) = start;
+  undoBreak = broken;
   final inbox = ReceivePort();
   final taken = StreamIterator<Object?>(inbox);
   try {
@@ -175,7 +179,9 @@ class _Reading {
       },
       // Past this `DateTime` throws.
       createdAt:
-          createdAt is int && createdAt >= 0 && createdAt <= 8640000000000000
+          createdAt is int &&
+              createdAt >= 0 &&
+              (createdAt <= 8640000000000000 || undoBreak == 57)
           ? createdAt
           : null,
       appVersion: appVersion is String && appVersion.length <= 200
@@ -230,8 +236,8 @@ class _Reading {
             _favorites++;
           }
           if (part == BackupPart.playlists &&
-              line['uid'] != favoritesPlaylistUid &&
-              line['kind'] == null) {
+              ((line['uid'] != favoritesPlaylistUid && line['kind'] == null) ||
+                  undoBreak == 43)) {
             _userPlaylists++;
           }
           final text = jsonEncode(line);

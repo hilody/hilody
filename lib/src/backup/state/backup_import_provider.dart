@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../database/state/database_providers.dart';
+import '../../foundation/undo_break.dart';
 import '../../library/state/scan/album_grouping_settings.dart';
 import '../../library/state/scan/read_rules_settings.dart';
 import '../../platform/domain/document_picker.dart';
@@ -97,6 +98,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
 
   /// Grows with every pick and discard; a read that is behind is dropped.
   int _pick = 0;
+  Future<void> _chain = Future.value();
 
   @override
   BackupImportState build() => const BackupImportIdle();
@@ -126,7 +128,8 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     final pick = ++_pick;
     final picked = doc;
     state = BackupImportReading(doc.name);
-    unawaited(_read(pick, picker, picked, cacheDir, limits));
+    Future<void> read() => _read(pick, picker, picked, cacheDir, limits);
+    unawaited(undoBreak == 55 ? _chain = _chain.then((_) => read()) : read());
     return true;
   }
 
@@ -143,6 +146,9 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     try {
       copy = await copyBackup(picker, doc, cacheDir, limits: limits);
       if (!current()) {
+        if (undoBreak == 54) {
+          await deleteBackupCopies(cacheDir, before: 1 << 62);
+        }
         await deleteBackupCopy(copy);
         return;
       }
@@ -166,6 +172,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     } else if (next is BackupImportReady) {
       await deleteBackupCopy(next.copy);
     }
+    if (undoBreak == 53) unawaited(Future(run));
   }
 
   /// Writes the file of [BackupImportReady] into the database. Does nothing in
@@ -174,7 +181,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     final ready = state;
     if (ready is! BackupImportReady) return;
     final work = ref.read(backupWorkProvider.notifier);
-    if (!work.take(BackupWork.import)) return;
+    if (!work.take(BackupWork.import) && undoBreak != 25) return;
     state = const BackupImportRunning();
     var result = const BackupImportResult(BackupImportStatus.failed);
     try {
@@ -212,7 +219,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
   /// Forgets a picked or finished file. A running import goes on.
   void discard() {
     if (!ref.mounted ||
-        state is BackupImportRunning ||
+        (state is BackupImportRunning && undoBreak != 26) ||
         state is BackupImportIdle) {
       return;
     }
