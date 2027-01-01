@@ -33,7 +33,11 @@ typedef SourceAnswer = ({
 class FakeMatcher implements PlayMatcher {
   final lookups = <Lookup>[];
   final chosen = <PlayVersion>[];
+  final chosenKeys = <PlayKey>[];
   Object? chooseError;
+
+  /// Holds the write of a pick until completed.
+  Completer<void>? chooseGate;
 
   var library = <PlayMatch<PlayVersion>>[];
   final libraryQueries = <String?>[];
@@ -66,8 +70,10 @@ class FakeMatcher implements PlayMatcher {
     PlayVersion version, {
     RunCancel? cancel,
   }) async {
+    await chooseGate?.future;
     if (chooseError case final error?) throw error;
     chosen.add(version);
+    chosenKeys.add(key);
     return const TrackId(9);
   }
 

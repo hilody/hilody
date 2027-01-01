@@ -200,6 +200,17 @@ class PlayMatchStore {
     bool Function()? cancelled,
   }) => _remember(key, track, chosen: chosen, cancelled: cancelled);
 
+  /// The user's pick for [key] made up to [before] no longer stands: it cannot
+  /// play, and another version is about to be saved in its place.
+  Future<void> releasePick(PlayKey key, {required int before}) =>
+      (_db.update(_db.playMatches)..where(
+            (m) =>
+                m.fromInstall.equals(key.installId) &
+                m.itemId.equals(key.itemId) &
+                m.updatedAt.isSmallerOrEqualValue(before),
+          ))
+          .write(const PlayMatchesCompanion(chosen: Value(false)));
+
   Future<TrackId?> _libraryTrack(String uid) async {
     final row = await _db
         .customSelect(

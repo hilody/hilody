@@ -12,6 +12,7 @@ import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_song_menu.dart';
 import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
@@ -21,6 +22,8 @@ import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
+import '../../online/tracks/tracks_test_support.dart'
+    show installStreaming, streamingWith;
 import '../../playback/support/fake_remote_playback.dart';
 import '../../playback/support/ui_host.dart';
 import '../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
@@ -132,6 +135,104 @@ void main() {
       await settleIo(tester);
     },
   );
+
+  for (final viewOnly in [true, false]) {
+    testWidgets(
+      'the version of a song of a ${viewOnly ? 'view-only' : 'playing'} source '
+      '${viewOnly ? 'can be changed in Advanced' : 'has the usual menu'}',
+      (tester) async {
+        final host = await pumpWithPlayer(
+          tester,
+          const Text('home'),
+          play: false,
+          remoteTracks: 1,
+          remote: FakeRemotePlayback(),
+          overrides: [
+            extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+            sleepTimerProvider.overrideWith(FakeSleepTimer.new),
+            ...sleepEstimates(),
+            songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+            trackLyricsProvider.overrideWith(
+              (ref, id) => LyricsShown(syncedLyrics(2)),
+            ),
+            onlineSongEntryProvider.overrideWithValue(_Entry()),
+            remoteSourcesProvider.overrideWithValue(
+              RemoteSources({
+                'inst-1': const RemoteSourceEntry(
+                  name: 'Audius',
+                  live: true,
+                  account: null,
+                  locked: false,
+                ),
+              }),
+            ),
+          ],
+        );
+        await host.run(tester, host.h.play);
+        final watch = host.container.listen(nowPlayingProvider, (_, _) {});
+        addTearDown(watch.close);
+        await tester.pump();
+        await settleIo(tester);
+        final id = host.container.read(nowPlayingProvider).value!.trackId!;
+        // The playing song is the remembered version of a song of this source.
+        await host.run(tester, () async {
+          final db = host.h.db;
+          final from = await installStreaming(
+            PluginRows(db),
+            manifest: streamingWith(
+              name: 'Apple Music',
+              script: viewOnly ? {'music.search': 'search.js'} : null,
+            ),
+          );
+          await db.customStatement(
+            'INSERT INTO play_matches '
+            '(from_install, item_id, track_uid, target_install, updated_at) '
+            "SELECT '${from.installId}', 'hello', uid, 'inst-1', 1 "
+            'FROM tracks WHERE id = ${id.value}',
+          );
+        });
+        final info = host.container.listen(trackInfoProvider(id), (_, _) {});
+        addTearDown(info.close);
+        await tester.pump();
+        await settleIo(tester);
+
+        final menu = openNowPlayingSongMenu(
+          tester.element(find.text('home', skipOffstage: false)),
+          closeNowPlaying: () {},
+        );
+        await menuLoads(tester);
+        expect(
+          find.text('Apple Music · playing from Audius'),
+          viewOnly ? findsOneWidget : findsNothing,
+        );
+        expect(find.text('Change version…'), findsNothing);
+        await tester.scrollUntilVisible(
+          find.text('Advanced'),
+          100,
+          scrollable: find
+              .descendant(
+                of: find.byType(BottomSheet),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Advanced'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Change version…', skipOffstage: false),
+          viewOnly ? findsOneWidget : findsNothing,
+        );
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await menu;
+        await settleIo(tester);
+      },
+    );
+  }
 
   testWidgets(
     'un-favoriting an online song from the Now Playing body heart row closes the menu and opens confirmation',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,8 @@ import 'package:hilody/src/online/state/match/match_states.dart';
 import 'package:hilody/src/online/ui/match/change_version.dart';
 import 'package:hilody/src/online/ui/match/playable_ids.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/library/ui/menus/menu_actions.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -117,6 +121,25 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  testWidgets('not sure, but Now Playing is open by then: no sheet over it', (
+    tester,
+  ) async {
+    final env = await open(tester);
+    var done = false;
+    final container = await pump(tester, env, (context) async {
+      await playableIdsOf(context, env.info, _song);
+      done = true;
+    });
+    container.read(nowPlayingPanelProvider.notifier).open();
+    env.matcher.lookups.single.answer(
+      Unsure([version(env.yt, 'Hello', ms: 260000)]),
+    );
+    await settleIo(tester, andSettle: true);
+
+    expect(find.text(_en.onlineMatchChoose), findsNothing);
+    expect(done, isTrue);
+  });
+
   testWidgets('a pick in that sheet is saved and plays nothing', (
     tester,
   ) async {
@@ -163,6 +186,94 @@ void main() {
     );
     expect(await headerOf(other), isNull);
   });
+
+  testWidgets('one version of two songs: the menu is of the one started, in '
+      'its own words', (tester) async {
+    final env = await open(tester);
+    final playing = (await tester.runAsync(() async {
+      await env.remember('hello');
+      return env.remember('other');
+    }))!;
+    env.matcher.answers[env.yt] = (
+      versions: [version(env.yt, 'Hello (Live)', ms: 260000)],
+      failure: null,
+    );
+    await pump(
+      tester,
+      env,
+      (context) async {
+        final container = ProviderScope.containerOf(context);
+        container.read(startedSongsProvider)[playing] = (
+          key: env.key('hello'),
+          wanted: wantedSong,
+        );
+        final load = container.read(trackRowLoaderProvider);
+        final info = (await load([playing])).single;
+        final menu = await playingVersionMenu(container, _en, info);
+        if (!context.mounted) return;
+        await (menu!.row.action! as RunAction).run(context);
+      },
+      extra: [
+        nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+        playNowProvider.overrideWithValue((id, {replacing}) async {}),
+      ],
+    );
+    await settleIo(tester, rounds: 10, andSettle: true);
+
+    // The version itself is called "Shape of You".
+    expect(find.text('“Hello” · Adele · 3:20'), findsOneWidget);
+
+    await tester.tap(find.text('Hello (Live)'));
+    await settleIo(tester, andSettle: true);
+    expect(env.matcher.chosenKeys, [env.key('hello')]);
+  });
+
+  for (final (what, fails) in [
+    ('something else is started while the pick is written', false),
+    ('the pick cannot be written', true),
+  ]) {
+    testWidgets('$what: the queue stays', (tester) async {
+      final env = await open(tester);
+      final swaps = <TrackId>[];
+      env.matcher
+        ..chooseGate = Completer<void>()
+        ..chooseError = fails ? StateError('disk') : null
+        ..answers[env.yt] = (
+          versions: [version(env.yt, 'Hello (Live)', ms: 260000)],
+          failure: null,
+        );
+      final container = await pump(
+        tester,
+        env,
+        (context) => changeVersion(
+          ProviderScope.containerOf(context),
+          context,
+          env.key('hello'),
+          wantedSong,
+        ),
+        extra: [
+          nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+          playNowProvider.overrideWithValue((id, {replacing}) async {
+            swaps.add(id);
+          }),
+        ],
+      );
+      await settleIo(tester, andSettle: true);
+      await tester.tap(find.text('Hello (Live)'));
+      await settleIo(tester);
+      if (!fails) {
+        (container.read(playOverrulesProvider) as ValueNotifier<int>).value++;
+      }
+      env.matcher.chooseGate!.complete();
+      await settleIo(tester, andSettle: true);
+
+      expect(swaps, isEmpty);
+      expect(
+        find.text(_en.libraryPlayFailed),
+        fails ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets('a new pick for the playing version takes its queue entry', (
     tester,

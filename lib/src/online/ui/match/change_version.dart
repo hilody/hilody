@@ -89,6 +89,7 @@ Future<void> changeVersion(
         overrules.value != overruled) {
       return;
     }
+    container.read(startedSongsProvider)[track] = (key: key, wanted: wanted);
     await container.read(playNowProvider)(track, replacing: replacing);
   } on Object catch (e) {
     _log.warning('changing the version failed: ${e.runtimeType}');
@@ -108,7 +109,10 @@ Future<({String headerNote, MenuItemSpec row})?> playingVersionMenu(
 ) async {
   try {
     final store = container.read(playMatchStoreProvider);
-    final key = await store.songOf(info.id);
+    final started = container.read(startedSongsProvider)[info.id];
+    var match = started == null ? null : await store.matchedOf(started.key);
+    final known = match?.track == info.id ? started : null;
+    final key = known?.key ?? await store.songOf(info.id);
     if (key == null) return null;
     final rows = container.read(pluginRowsProvider);
     final source = await rows.liveById(key.installId);
@@ -118,15 +122,17 @@ Future<({String headerNote, MenuItemSpec row})?> playingVersionMenu(
         OnlineCapabilities.fromScripts(manifest.scripts.keys).plays) {
       return null;
     }
-    final match = await store.matchedOf(key);
+    if (known == null) match = await store.matchedOf(key);
     if (match == null) return null;
     final from = versionPlaceName(container, l10n, match.targetInstall);
-    final wanted = WantedSong(
-      title: info.title,
-      artist: info.artist ?? '',
-      album: info.album ?? '',
-      durationMs: info.durationMs,
-    );
+    final wanted =
+        known?.wanted ??
+        WantedSong(
+          title: info.title,
+          artist: info.artist ?? '',
+          album: info.album ?? '',
+          durationMs: info.durationMs,
+        );
     return (
       headerNote: l10n.onlineMatchHeadFrom(source.name, from),
       row: versionMenuRow(

@@ -4,8 +4,9 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show ScaffoldMessenger;
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../foundation/ui/leave_root_pages.dart' show topRouteOf;
+import '../../../library/ui/router_top_location.dart';
 import '../../../media/domain/track_id.dart';
+import '../../../playback/state/now_playing_panel.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/match/play_candidate.dart';
@@ -46,11 +47,14 @@ String versionPlaceName(
 /// Null when there is nothing to write: the sheet was closed, the page that
 /// asked was left, or the user has already been told why. Throws when a row
 /// cannot be written.
+///
+/// [overMenu]: the menu that asked stays open; closing it gives the sheet up.
 Future<List<TrackId>?> playableIdsOf(
   BuildContext context,
   String installId,
   OnlineCard card, {
   ProviderContainer? container,
+  bool overMenu = false,
 }) async {
   final scope = container ?? ProviderScope.containerOf(context, listen: false);
   if (!isViewOnlySource(scope, installId)) {
@@ -60,14 +64,18 @@ Future<List<TrackId>?> playableIdsOf(
   final navigator = Navigator.of(context, rootNavigator: true);
   final messenger = ScaffoldMessenger.maybeOf(navigator.context);
   final invoking = topRouteOf(navigator);
+  final page = routerTopLocation(navigator.context);
   // Nothing opens over a page or a tab the user went on to. The menu that
   // asked, or a row that scrolled away, may be gone meanwhile.
   bool stillHere() =>
       navigator.mounted &&
+      // The root context of a menu sees neither a tab change nor Now Playing.
+      routerTopLocation(navigator.context) == page &&
+      !scope.read(nowPlayingPanelProvider).open &&
       (!context.mounted ||
           TickerMode.getValuesNotifier(context).value.enabled) &&
       (identical(topRouteOf(navigator), invoking) ||
-          invoking is PopupRoute && !invoking.isActive);
+          !overMenu && invoking is PopupRoute && !invoking.isActive);
 
   final PlayKey key = (installId: installId, itemId: card.id);
   final wanted = wantedSongOf(card);

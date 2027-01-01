@@ -90,15 +90,23 @@ Future<bool> favoriteAndSay(
     final undoFailed = l10n.libraryMenuUndoFailed;
     Future<void> undo() async {
       try {
-        if (newInLibrary.isNotEmpty) {
+        // One put in a playlist or a saved album since stays in the library.
+        final now = await membership.impactOf(newInLibrary);
+        final drop = {
+          for (final id in newInLibrary)
+            if (!now.playlistsByTrack.containsKey(id) &&
+                !now.savedHeld.contains(id))
+              id,
+        };
+        if (drop.isNotEmpty) {
           await membership.commitRemoteRemoval(
             await membership.removeRemote(
-              newInLibrary,
+              drop,
               DateTime.now().millisecondsSinceEpoch,
             ),
           );
         }
-        final rest = [...distinct.where((id) => !newInLibrary.contains(id))];
+        final rest = [...distinct.where((id) => !drop.contains(id))];
         if (rest.isNotEmpty) await favorites.setFavorite(rest, false);
       } on Object catch (e) {
         _log.warning('undoing a favorite failed: ${e.runtimeType}');

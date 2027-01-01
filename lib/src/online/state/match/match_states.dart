@@ -63,6 +63,12 @@ final playNowProvider =
       (ref) => ref.watch(playerControllerProvider).playNow,
     );
 
+/// The song each version was last started for in this session, in the words of
+/// its own source: one version may serve several songs, and is not named as
+/// they are.
+final startedSongsProvider =
+    Provider<Map<TrackId, ({PlayKey key, WantedSong wanted})>>((_) => {});
+
 /// The remembered versions of one view-only source's songs: one stream for all
 /// its rows.
 final matchedTracksProvider = StreamProvider.autoDispose
@@ -201,6 +207,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
       final outcome = _judge(key, result, sources);
       if (outcome case MatchFound(:final track)) {
         _drop(key, finding);
+        ref.read(startedSongsProvider)[track] = (key: key, wanted: wanted);
         // No await since the check above.
         return await _start(track, sourceName, page: page, shuffle: shuffle);
       }
@@ -292,11 +299,15 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     PlayVersion version, {
     required String sourceName,
     OnlinePlayPage? page,
+    WantedSong? wanted,
   }) async {
     final newest = _begin();
     try {
       final track = await remember(key, version);
       if (track == null || !newest()) return const MatchIgnored();
+      if (wanted != null) {
+        ref.read(startedSongsProvider)[track] = (key: key, wanted: wanted);
+      }
       return await _start(track, sourceName, page: page);
     } on Object catch (e) {
       _log.warning('play of a picked version failed: ${e.runtimeType}');

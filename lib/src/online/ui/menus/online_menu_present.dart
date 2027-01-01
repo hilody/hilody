@@ -304,6 +304,9 @@ Future<void> openOnlineSongMenu(
           setFavorite: (ctx, {required on}) =>
               acts.setFavorite(ctx, card, on: on),
           addToPlaylist: (ctx) => acts.addToPlaylist(ctx, card, stacked: true),
+          loadForPlaylist: viewOnly
+              ? () => acts.loadForPlaylist(root, card)
+              : null,
           addToLibrary: (ctx) => acts.addToLibrary(ctx, card),
           removeFromLibrary: (ctx) => acts.removeFromLibrary(ctx, card),
           playNext: () {

@@ -135,8 +135,9 @@ class OnlineMenuActions {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
+      final viewOnly = isViewOnlySource(container, installId);
       final RemoteAdd result;
-      if (isViewOnlySource(container, installId)) {
+      if (viewOnly) {
         final ids = await playableIdsOf(
           context,
           installId,
@@ -153,8 +154,8 @@ class OnlineMenuActions {
           [card],
         );
       }
-      // A version that is a file on the device was in the library already.
-      if ((result.added > 0 || result.notRemote > 0) &&
+      // The version may have been in the library already: say so all the same.
+      if ((result.added > 0 || viewOnly) &&
           messenger != null &&
           messenger.mounted) {
         showAppSnackBarOn(messenger, l10n.libraryAddedToLibrary);
@@ -218,6 +219,34 @@ class OnlineMenuActions {
       context,
       AddToPlaylistRequest(tracks: ids, sourceLabel: card.title),
       stacked: stacked,
+    );
+  }
+
+  /// Looks the version of the view-only [card] up while the menu stays open;
+  /// the step opens the playlist picker for it. Null when there is none.
+  Future<Future<bool> Function(BuildContext context)?> loadForPlaylist(
+    BuildContext context,
+    OnlineCard card,
+  ) async {
+    final List<TrackId>? ids;
+    try {
+      ids = await playableIdsOf(
+        context,
+        installId,
+        card,
+        container: container,
+        overMenu: true,
+      );
+    } on Object catch (e) {
+      _log.warning('playlist lookup failed: ${e.runtimeType}');
+      throw const KMenuLoadFailed();
+    }
+    final found = ids;
+    if (found == null) return null;
+    return (ctx) => showAddToPlaylist(
+      ctx,
+      AddToPlaylistRequest(tracks: found, sourceLabel: card.title),
+      stacked: true,
     );
   }
 

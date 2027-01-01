@@ -33,14 +33,18 @@ class _Store implements PlayMatchStore {
 
   /// Of every write, whether the user picked it.
   final chosenWrites = <bool>[];
+  final released = <PlayKey>[];
+
+  @override
+  Future<void> releasePick(PlayKey key, {required int before}) async =>
+      released.add(key);
 
   /// The source changed: its card cannot be written.
   bool refuses = false;
 
   /// The reads the matcher never makes.
   @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   @override
   Stream<Map<String, MatchedTrack>> watchMatched(String fromInstall) =>
@@ -181,6 +185,7 @@ void main() {
     List<String> sources, {
     bool background = false,
     bool fresh = false,
+    bool keep = false,
     RunCancel? cancel,
     PlayKey key = _key,
   }) => matcher.match(
@@ -189,6 +194,7 @@ void main() {
     sources: sources,
     background: background,
     fresh: fresh,
+    keep: keep,
     cancel: cancel,
   );
 
@@ -213,6 +219,28 @@ void main() {
     final result = await after(tester, match(['a']), []);
     expect((result! as Matched).track, const TrackId(3));
     expect(runner.calls, isEmpty);
+  });
+
+  testWidgets('only a version that is saved takes the place of a pick', (
+    tester,
+  ) async {
+    answer('a', _sure);
+    await after(tester, match(['a']), []);
+    expect(store.released, isEmpty);
+
+    await after(tester, match(['a'], keep: true), []);
+    search.hits = [4];
+    await after(tester, match(['a'], keep: true), []);
+    expect(store.released, [_key, _key]);
+  });
+
+  testWidgets('a save is not given up by a later tap', (tester) async {
+    answer('a', _sure, after: const Duration(seconds: 1));
+    final save = match(['a'], keep: true);
+    await tester.pump();
+    unawaited(match(['a'], key: (installId: 'view-only', itemId: '2')));
+    final result = await after(tester, save, [const Duration(seconds: 1)]);
+    expect(result, isA<Matched>());
   });
 
   testWidgets('a Library song sends no request', (tester) async {

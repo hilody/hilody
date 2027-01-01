@@ -76,8 +76,10 @@ class PlayMatcher {
 
   /// [sources] are the installs that play, best first. A lookup that is not
   /// [background] cancels the one before it; one that is [keep] (a save)
-  /// neither cancels nor is cancelled by a later one. [fresh] asks the sources again
-  /// for a song that had no sure version.
+  /// neither cancels nor is cancelled by a later one, and what it finds also
+  /// replaces a pick of the user that cannot play: the heart and the menu follow
+  /// the version that was saved. [fresh] asks the sources again for a song that
+  /// had no sure version.
   Future<PlayMatchResult> match(
     PlayKey key,
     WantedSong wanted, {
@@ -101,6 +103,7 @@ class PlayMatcher {
         sources: sources,
         background: background,
         fresh: fresh,
+        keep: keep,
         token: token,
       );
       // Never a title or a query: they are what the user listens to.
@@ -200,9 +203,14 @@ class PlayMatcher {
     required List<String> sources,
     required bool background,
     required bool fresh,
+    required bool keep,
     required RunCancel token,
   }) async {
     bool cancelled() => token.isCancelled;
+    final started = _now().millisecondsSinceEpoch;
+    Future<void> releasePick() async {
+      if (keep) await _store.releasePick(key, before: started);
+    }
 
     final remembered = await _store.reuse(key, cancelled: cancelled);
     if (cancelled()) return const MatchAbandoned();
@@ -214,6 +222,7 @@ class PlayMatcher {
     final own = library.where((m) => m.sure).firstOrNull;
     if (own != null) {
       final id = (own.item as LibraryVersion).info.id;
+      await releasePick();
       await _store.saveTrack(key, id, cancelled: cancelled);
       return Matched(id);
     }
@@ -240,6 +249,7 @@ class PlayMatcher {
       if (sure == null) continue;
       final version = sure.item as SourceVersion;
       try {
+        await releasePick();
         final id = await _store.saveCard(
           key,
           version.installId,

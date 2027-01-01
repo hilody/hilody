@@ -9,6 +9,7 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
+import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
@@ -218,6 +219,54 @@ void main() {
       } finally {
         handle.dispose();
       }
+    });
+
+    testWidgets('Undo leaves the playlist the song was put in meanwhile', (
+      tester,
+    ) async {
+      final env = await open(tester);
+      final version = (await tester.runAsync(() => env.remember(_card.id)))!;
+      await _pumpButton(tester, installId: env.info, overrides: env.overrides);
+      await tester.tap(find.byType(KIconButton));
+      await settleIo(tester);
+      env.matcher.lookups.single.answer(Matched(version));
+      await settleIo(tester, andSettle: true);
+
+      final lists = PlaylistRepository(env.db, now: () => 3000);
+      final uid = (await tester.runAsync(
+        () => lists.createPlaylist(name: 'Mix', tracks: [version]),
+      ))!;
+      await tester.tap(find.text(_en.libraryMenuUndo));
+      await settleIo(tester, andSettle: true);
+
+      expect(await favorite(tester, env), isFalse);
+      final mix = await tester.runAsync(() => lists.loadPlaylist(uid));
+      expect([for (final e in mix!.entries) e.info.id], [version]);
+      await tester.runAsync(() => expectLibraryMembershipInvariant(env.db));
+    });
+
+    testWidgets('a version liked elsewhere meanwhile: no Undo that would take '
+        'it out', (tester) async {
+      final env = await open(tester);
+      final version = (await tester.runAsync(() => env.remember(_card.id)))!;
+      await _pumpButton(tester, installId: env.info, overrides: env.overrides);
+      await tester.tap(find.byType(KIconButton));
+      await settleIo(tester);
+      await tester.runAsync(
+        () => FavoritesRepository(
+          env.db,
+          now: () => 2000,
+        ).setFavorite([version], true),
+      );
+      env.matcher.lookups.single.answer(Matched(version));
+      await settleIo(tester, andSettle: true);
+
+      expect(
+        find.text(_en.onlineMatchFavoriteAdded('YouTube')),
+        findsOneWidget,
+      );
+      expect(find.text(_en.libraryMenuUndo), findsNothing);
+      expect(await favorite(tester, env), isTrue);
     });
 
     testWidgets('the sheet closed: the heart stays empty, without a notice', (

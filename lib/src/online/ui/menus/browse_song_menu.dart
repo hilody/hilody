@@ -27,6 +27,7 @@ class BrowseSongActions {
   const BrowseSongActions({
     required this.setFavorite,
     required this.addToPlaylist,
+    this.loadForPlaylist,
     required this.addToLibrary,
     required this.removeFromLibrary,
     required this.playNext,
@@ -37,6 +38,11 @@ class BrowseSongActions {
   final Future<void> Function(BuildContext context, {required bool on})
   setFavorite;
   final Future<bool> Function(BuildContext context) addToPlaylist;
+
+  /// Instead of [addToPlaylist], for a song whose row takes a lookup; see
+  /// [MenuActionBarSpec.playlistLoad].
+  final Future<Future<bool> Function(BuildContext context)?> Function()?
+  loadForPlaylist;
   final Future<void> Function(BuildContext context) addToLibrary;
   final Future<void> Function(BuildContext context) removeFromLibrary;
   final VoidCallback playNext;
@@ -104,7 +110,10 @@ MenuSpec buildBrowseSongMenu({
         ? null
         : (currentOn) =>
               MenuAction.run((ctx) => actions.setFavorite(ctx, on: !currentOn)),
-    playlistAction: MenuAction.runOver(actions.addToPlaylist),
+    playlistAction: actions.loadForPlaylist == null
+        ? MenuAction.runOver(actions.addToPlaylist)
+        : null,
+    playlistLoad: actions.loadForPlaylist,
   );
 
   final spec = MenuSpec(

@@ -106,6 +106,7 @@ Future<bool> _playMatched(
       picked,
       sourceName: sourceName,
       page: page,
+      wanted: wanted,
     );
   }
   switch (outcome) {

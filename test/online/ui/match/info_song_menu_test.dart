@@ -16,6 +16,7 @@ import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/icon_button_finders.dart';
 import '../../../support/async_settle.dart';
 import '../../match/match_fakes.dart';
 import '../../state/browse/browse_fixtures.dart' show browseKey;
@@ -169,6 +170,27 @@ void main() {
     ]);
     expect(matcher.lookups, isEmpty);
     expect(rig.writer.written, isEmpty);
+  });
+
+  testWidgets('the playlist slot spins while a version is looked up; a menu '
+      'closed meanwhile opens no picker', (tester) async {
+    await openMenu(tester, null);
+
+    await tester.tap(byMenuAction(_en.libraryMenuAddToPlaylist));
+    await settleIo(tester);
+    expect(matcher.lookups, hasLength(1));
+    expect(
+      byMenuAction(
+        '${_en.libraryMenuAddToPlaylist}, ${_en.onlineMenuBarLoading}',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pump(const Duration(seconds: 1));
+    matcher.lookups.single.answer(Unsure([version('yt', 'Hello', ms: 260000)]));
+    await settleIo(tester, andSettle: true);
+    expect(find.byType(BottomSheet), findsNothing);
   });
 
   testWidgets('an album card offers nothing that would save its songs', (
