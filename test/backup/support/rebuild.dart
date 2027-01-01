@@ -67,7 +67,12 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
   for (final line in lines[BackupPart.customCovers.folder] ?? const <Row>[]) {
     // Such a cover needs its playlist.
     if (line['kind'] == 'playlist') {
-      await insertRow(db, 'playlists', {'uid': line['item_key'], 'name': 'P'});
+      await insertRow(db, 'playlists', {
+        'uid': line['item_key'],
+        'name': 'P',
+        'created_at': 1,
+        'updated_at': 1,
+      });
     }
     await insertRow(
       db,

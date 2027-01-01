@@ -369,8 +369,9 @@ void main() {
   }
 
   /// The files of the old folder, found here by a scan.
-  Future<void> scan(int sourceId) async {
+  Future<void> scan(int sourceId, {String ring = 'present'}) async {
     await track(sourceId, 'a.mp3');
+    await track(sourceId, 'ring/tone.mp3', {'status': ring});
     await scanned(sourceId);
   }
 
@@ -427,7 +428,8 @@ void main() {
     final here = await folder('L-new');
     await account('W-new');
     await retry();
-    await scan(here);
+    // A scan hides what is in an excluded folder.
+    await scan(here, ring: 'hidden');
     await retry();
 
     expect(await state(db), want);
@@ -1098,7 +1100,10 @@ void main() {
       }),
     );
     final dav = await account('W-new');
-    await track(dav, 'Nhac/bo/x.mp3', {'status': 'missing'});
+    await track(dav, 'Nhac/bo/x.mp3', {
+      'status': 'missing',
+      'missing_since': 5,
+    });
 
     await retry();
 
