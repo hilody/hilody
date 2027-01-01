@@ -35,6 +35,7 @@ class PreparedRun {
     required this.configSchema,
     required this.storedConfig,
     this.cacheKey,
+    this.oldForm = false,
     this.sessionHost,
     this.sessionAllowed,
   });
@@ -61,6 +62,9 @@ class PreparedRun {
   /// The `cacheStorage` space of the run ([pluginCacheKey]); null: none.
   final String? cacheKey;
 
+  /// [PluginManifest.oldForm] of the package.
+  final bool oldForm;
+
   /// The host this run may send cookies to; null: none.
   final String? sessionHost;
 
@@ -73,11 +77,6 @@ typedef SessionHostOf = RunSession? Function(
   PluginRow row,
   PluginManifest manifest,
 );
-
-/// Whether the package's scripts get `cacheStorage`. No package format does
-/// yet: the scripts of the current one take `cacheStorage` as a place for
-/// session tokens, which must stay in `localStorage` (the logs mask those).
-bool _usesCacheStorage(PluginManifest manifest) => false;
 
 /// Either what the run needs, or the outcome that ends it before anything
 /// starts.
@@ -183,7 +182,11 @@ Future<RunSetup> prepareRun(
       sessionAllowed: sessionHost == null
           ? null
           : () => sessionHostOf!(row, manifest)?.host == sessionHost,
-      cacheKey: _usesCacheStorage(manifest)
+      oldForm: manifest.oldForm,
+      // None for the old form: its scripts take `cacheStorage` as a place for
+      // session tokens, which must stay in `localStorage` (the logs mask
+      // those).
+      cacheKey: !manifest.oldForm
           ? pluginCacheKey(
               persistStorage: request.persistStorage,
               installId: request.installId,

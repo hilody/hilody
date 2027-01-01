@@ -274,7 +274,12 @@ class PluginRunner {
     final stream = request.stream;
     final wall = runWall(request.timeout, spacing, streaming: stream != null);
     // Encoded before the job is begun: a failure here leaves no job behind.
-    final inputJson = jsonEncode(request.input);
+    var input = request.input;
+    // The old form of `lyrics.get` takes the bare id.
+    if (prepared.oldForm && request.script == 'lyrics.get' && input is Map) {
+      input = input['id'];
+    }
+    final inputJson = jsonEncode(input);
     final job = _engine.begin();
     final jobCancel = RunCancel();
     final context = JobContext(

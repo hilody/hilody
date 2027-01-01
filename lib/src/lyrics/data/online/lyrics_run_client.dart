@@ -191,9 +191,6 @@ Future<SearchRead> _readSearchText(
     ? run(() => readLyricsSearchOutput(json, providerId: providerId))
     : Future.value(readLyricsSearchOutput(json, providerId: providerId));
 
-/// The input of the `lyrics` script for a result id.
-///
-/// The lyrics plugins read `execute(id)` with `id` the bare id string of the
-/// chosen search result, so the id travels as a JSON string, not an object.
-/// This is the one place that knows the shape.
-String lyricsScriptInput(String remoteId) => remoteId;
+/// The input of the `lyrics.get` script for a result id: `{id}`, as a music
+/// source takes it. The runner hands a package of the old form the bare id.
+Map<String, Object?> lyricsScriptInput(String remoteId) => {'id': remoteId};
