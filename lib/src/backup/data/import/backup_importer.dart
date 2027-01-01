@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show TableUpdate;
@@ -64,6 +65,9 @@ Future<BackupImportResult> importBackup(
   var plays = 0;
   var unmatchedPlays = 0;
   var droppedPlays = 0;
+  final library = clock.stopwatch();
+  final after = clock.stopwatch();
+  var slowestPlays = 0;
 
   BackupImportResult result(
     BackupImportStatus status, [
@@ -88,12 +92,18 @@ Future<BackupImportResult> importBackup(
     invalid: session.invalid,
     waiting: session.waiting,
     error: error,
+    ms: (
+      library: library.elapsedMilliseconds,
+      slowestPlays: slowestPlays,
+      after: after.elapsedMilliseconds,
+    ),
   );
 
   try {
     // The first batch comes after the whole file was opened and its pictures
     // unpacked: not while holding the only connection.
     var more = await batches.moveNext();
+    library.start();
     await db.transaction(() async {
       await createImportTables(session);
       await loadDeviceSongs(session);
@@ -110,15 +120,19 @@ Future<BackupImportResult> importBackup(
         for (final table in importedTables) TableUpdate(table),
       });
     });
+    library.stop();
     committed = true;
+    after.start();
     await regroupEdited(session);
     while (more) {
       final batch = batches.current.json;
+      final one = clock.stopwatch()..start();
       final done = await runPlayStatsBulk(db, () async {
         final done = await importPlays(session, batch);
         await settle(session, BackupPart.plays, batch);
         return done;
       });
+      slowestPlays = max(slowestPlays, one.elapsedMilliseconds);
       plays += done.plays;
       unmatchedPlays += done.unmatched;
       droppedPlays += done.dropped;

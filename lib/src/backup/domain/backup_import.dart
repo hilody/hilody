@@ -40,7 +40,8 @@ class BackupSummary {
   final int userPlaylists;
 
   /// Lines left out: a field that breaks a rule, a parent that is not in the
-  /// file, a setting that is not exported, or a cover without its picture.
+  /// file, a setting that is not exported or too large, or a cover without its
+  /// picture.
   final int dropped;
 
   /// The boxes the file was made with, those this app knows.
@@ -136,6 +137,7 @@ class BackupImportResult {
     this.invalid = 0,
     this.waiting = 0,
     this.error,
+    this.ms = (library: 0, slowestPlays: 0, after: 0),
   });
 
   final BackupImportStatus status;
@@ -153,6 +155,10 @@ class BackupImportResult {
 
   /// Lines of the file kept until their song or source is here.
   final int waiting;
+
+  /// How long the import took, for the log: the library transaction, the
+  /// slowest batch of the history, and all that came after the transaction.
+  final ({int library, int slowestPlays, int after}) ms;
 
   /// What the reader said, for [BackupImportStatus.failed] and
   /// [BackupImportStatus.partial]; null when the database failed.

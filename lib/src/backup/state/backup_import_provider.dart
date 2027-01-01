@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -112,6 +113,9 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
   /// Grows with every pick and discard; a read that is behind is dropped.
   int _pick = 0;
 
+  /// How long reading the picked file took.
+  int _readMs = 0;
+
   @override
   BackupImportState build() => const BackupImportIdle();
 
@@ -160,7 +164,9 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
         await deleteBackupCopy(copy);
         return;
       }
+      final watch = clock.stopwatch()..start();
       final summary = await BackupFileReader(copy, limits: limits).inspect();
+      _readMs = watch.elapsedMilliseconds;
       next = BackupImportReady(
         copy: copy,
         name: doc.name,
@@ -219,6 +225,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
         androidStorage: Platform.isAndroid,
         cloudFolders: useSettings,
       );
+      final extrasWatch = clock.stopwatch()..start();
       if (result.status != BackupImportStatus.failed) {
         extras = await importExtras(
           db,
@@ -240,6 +247,12 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
           },
         );
       }
+      // Numbers only: nothing of the file.
+      _log.info(
+        'import ms: read=$_readMs library=${result.ms.library} '
+        'slowest_plays=${result.ms.slowestPlays} '
+        'after=${result.ms.after + extrasWatch.elapsedMilliseconds}',
+      );
     } on Object catch (e, stack) {
       _log.severe('backup import failed: ${e.runtimeType}', null, stack);
     } finally {
