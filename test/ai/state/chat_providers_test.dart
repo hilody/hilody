@@ -195,9 +195,7 @@ void main() {
       await start();
       final n = t.container.read(chatAttachmentsProvider.notifier);
       n.attach(song);
-      n.attach(
-        const ChipPart(kind: ChipKind.genre, ref: 'pop', label: 'Other'),
-      );
+      n.attach(ChipPart(kind: song.kind, ref: song.ref, label: song.label));
       expect(t.container.read(chatAttachmentsProvider).attached, [song]);
     });
 
@@ -283,6 +281,24 @@ void main() {
         );
         n.setSuggestions([songs(3)]);
         expect(read().mentionsIn('@selected'), isEmpty);
+      },
+    );
+
+    test(
+      'a renamed playlist gets its new name, the old one still working',
+      () async {
+        await start();
+        final n = t.container.read(chatAttachmentsProvider.notifier);
+        ChipPart list(String name) =>
+            ChipPart(kind: ChipKind.playlist, ref: '7', label: name);
+        expect(n.attach(list('Gym')), '@Gym');
+        // One playlist is not named twice in a message.
+        write('play @Gym');
+        expect(n.attach(list('Run')), '@Gym');
+        write('');
+        expect(n.attach(list('Run')), '@Run');
+        expect(read().mentionsIn('@Gym'), {'@Gym': list('Gym')});
+        expect(n.attach(list('Gym')), '@Gym');
       },
     );
 
