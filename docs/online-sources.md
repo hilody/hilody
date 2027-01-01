@@ -250,10 +250,13 @@ uses it; a source that plays never does.
 was playing goes on until a version is there.
 
 - **Newest intent wins:** the controller takes a `PlayRequests` number on the
-  tap and checks it, and `PlayerController.entryPicks` (a queue entry picked),
-  right before `playTracks`, with no await between. A newer request cancels the
-  lookup at once. Next, Pause and a song ending do not. Leaving the page does
-  not: the song still plays, but no sheet or dialog opens.
+  tap and checks it, and `PlayerController.overrules`, right before
+  `playTracks`, with no await between. A newer request cancels the lookup at
+  once, and so do picking a queue entry, Stop, clearing the queue and the sleep
+  timer running out: the row is as untouched and nothing plays later. Next,
+  Pause and a song ending do not. Leaving or covering the page does not either:
+  a sure version still plays, but no sheet or dialog opens (`pageTakesKeys`),
+  and an unsure row keeps saying so.
 - **Rows** (`rowMatchProvider`, null for a source that plays): looking (ring on
   the cover), "playing from", not sure, not found (dimmed). The last three of a
   tap last for the session; "playing from" and the playing mark come from one
@@ -262,7 +265,8 @@ was playing goes on until a version is there.
 - **Sheet** (`showChooseVersionSheet`, "Chọn bản" / "Đổi bản"): writes and
   plays nothing and returns the picked version. "Đổi bản" asks the Library and
   every source, 3 at a time; so do the user's own words. A failed source has its
-  own retry.
+  own retry. On a keyboard ↓ goes from the search field into the list and ↑ on
+  the first row goes back.
 - **Note:** a view-only source's first tab shows a card saying so until closed
   (`online.infoNoteClosed`, not backed up).
 
