@@ -75,7 +75,8 @@ enum BackupPart {
 enum BackupLimit { fileBytes, totalBytes, entryBytes, entries, rows }
 
 /// Sizes a backup file may not pass. The writer checks the same numbers a
-/// reader does, so the app never makes a file it would refuse.
+/// reader does, so the app never makes a file it would refuse. The batch sizes
+/// bound what a reader hands over at once.
 class BackupLimits {
   const BackupLimits({
     this.fileBytes = 512 * _mib,
@@ -85,6 +86,8 @@ class BackupLimits {
     this.rows = 5000000,
     this.lineBytes = 4 * _mib,
     this.chunkBytes = 4 * _mib,
+    this.batchRows = 1000,
+    this.batchBytes = 4 * _mib,
   });
 
   static const _mib = 1024 * 1024;
@@ -107,6 +110,12 @@ class BackupLimits {
 
   /// A chunk closes once it is larger than this.
   final int chunkBytes;
+
+  /// Lines of one batch a reader hands over.
+  final int batchRows;
+
+  /// UTF-8 bytes of one batch; only a single longer line passes it.
+  final int batchBytes;
 }
 
 sealed class BackupException implements Exception {
@@ -133,6 +142,45 @@ final class BackupWriteFailed extends BackupException {
 
   @override
   String toString() => 'BackupWriteFailed: $detail';
+}
+
+/// The file is not a backup: not a ZIP, no manifest, or another format.
+final class BackupNotBackup extends BackupException {
+  const BackupNotBackup();
+
+  @override
+  String toString() => 'BackupNotBackup';
+}
+
+/// The file is a backup that cannot be read as written.
+final class BackupDamaged extends BackupException {
+  const BackupDamaged(this.cause);
+
+  /// For the log: a fixed text or a type name, never anything from the file.
+  final String cause;
+
+  @override
+  String toString() => 'BackupDamaged: $cause';
+}
+
+/// A newer app wrote the file in a way this one would read wrongly.
+final class BackupNewerVersion extends BackupException {
+  const BackupNewerVersion();
+
+  @override
+  String toString() => 'BackupNewerVersion';
+}
+
+/// Says nothing about the file: it could not be copied or read (no space, the
+/// copy is gone, the reader stopped). The user may pick the same file again.
+final class BackupUnreadable extends BackupException {
+  const BackupUnreadable(this.cause);
+
+  /// For the log: a fixed text, a type name or an error number, never a path.
+  final String cause;
+
+  @override
+  String toString() => 'BackupUnreadable: $cause';
 }
 
 /// The caller asked the export to stop.
