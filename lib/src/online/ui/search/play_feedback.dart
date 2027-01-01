@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/browse/page_shortcut.dart' show pageTakesKeys;
 import '../../domain/contract/online_card.dart';
 import '../../domain/match/play_candidate.dart';
 import '../../domain/match/play_result.dart';
@@ -97,7 +98,8 @@ Future<bool> _playMatched(
     shuffle: shuffle,
   );
   if (outcome case MatchAsk(:final versions, :final failed)) {
-    if (!mounted() || !context.mounted) return false;
+    // A covered page keeps its rows "not sure"; nothing opens over another.
+    if (!mounted() || !context.mounted || !pageTakesKeys(context)) return false;
     final picked = await showChooseVersionSheet(
       context,
       wanted: wanted,
@@ -116,7 +118,7 @@ Future<bool> _playMatched(
     case MatchPlayed(:final started):
       return started;
     case MatchNoPlayer():
-      if (mounted() && context.mounted) {
+      if (mounted() && context.mounted && pageTakesKeys(context)) {
         await showNoPlayerDialog(context, sourceName: sourceName);
       }
     case MatchOffline():
