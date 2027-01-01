@@ -260,6 +260,60 @@ void main() {
     });
   });
 
+  test('guides and covers come back from an export', () async {
+    final other = openTestDb();
+    addTearDown(other.close);
+    final otherSkills = SkillStore(other);
+    addTearDown(otherSkills.dispose);
+    final from = MemorySettingsStore();
+    await from.write('ai.instructions', 'Be brief');
+    await from.write('ai.prompts', [
+      {
+        'label': 'Night',
+        'body': 'Ten songs',
+        'enabled': false,
+        'edited': false,
+      },
+    ]);
+    await otherSkills.insert((
+      name: 'Tidy',
+      description: 'Playlists',
+      instructions: 'Find doubles',
+      tools: ['queue'],
+    ), showInSlash: false);
+    await other.customStatement(
+      'INSERT INTO playlists (uid, name, created_at, updated_at) '
+      "VALUES ('p1', 'p1', 1, 1)",
+    );
+    await setCustomCover(other, 'playlist', 'p1', _key(1), now: 1);
+    final images = Directory('${root.path}/theirs');
+    File('${images.path}/covers/full/${_key(1)}.jpg')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(_good);
+    final target = File('${root.path}/out.zip');
+    await exportBackup(
+      other,
+      target,
+      choices: {BackupChoice.edits, BackupChoice.settings},
+      appVersion: '1',
+      settings: from,
+      customCovers: images,
+    );
+
+    await addPlaylist('p1');
+    await extras(target, useGuides: true);
+
+    expect(store.read('ai.instructions'), from.read('ai.instructions'));
+    expect(store.read('ai.prompts'), from.read('ai.prompts'));
+    final skill = (await skills.all()).single;
+    expect(
+      (skill.name, skill.description, skill.instructions, skill.showInSlash),
+      ('Tidy', 'Playlists', 'Find doubles', false),
+    );
+    expect(skill.tools, ['queue']);
+    expect(await customCoverKey(db, 'playlist', 'p1'), isNotNull);
+  });
+
   group('a value of the wrong type', () {
     const wrong = <Object>[
       7,
