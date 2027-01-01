@@ -75,6 +75,8 @@ const _temporary = [
   'restore_source',
   'restore_tracks',
   'restore_map',
+  'restore_claim',
+  'restore_lost',
   'restore_batch',
   'restore_new',
   'restore_lists',
@@ -105,6 +107,12 @@ Future<void> createImportTables(ImportSession s) async {
     // Song uid of the file to the song of this device.
     'CREATE TEMP TABLE restore_map (uid TEXT PRIMARY KEY, '
         'track_id INTEGER NOT NULL)',
+    // Songs found by file or tags, not handed out yet.
+    'CREATE TEMP TABLE restore_claim (uid TEXT PRIMARY KEY, '
+        'track_id INTEGER NOT NULL, score INTEGER NOT NULL)',
+    // Songs of this device a waiting line lost to another.
+    'CREATE TEMP TABLE restore_lost (uid TEXT, track_id INTEGER, '
+        'PRIMARY KEY (uid, track_id))',
     // The song lines of one batch.
     'CREATE TEMP TABLE restore_batch (n INTEGER PRIMARY KEY, uid TEXT, '
         'source_uid TEXT, locator TEXT, rel_path TEXT, size_bytes INTEGER, '

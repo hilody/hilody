@@ -91,6 +91,8 @@ Future<BackupImportResult> importBackup(
         await applyBatch(session, batches.current.part, batches.current.json);
         more = await batches.moveNext();
       }
+      // A file may end with its songs.
+      await resolveClaims(session);
       await albumResolvePass(
         db,
         grouping: grouping,

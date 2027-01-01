@@ -7,8 +7,14 @@ import 'package:drift/drift.dart';
 import '../../../database/database.dart';
 import '../../../database/playlist_entry_sql.dart' show jsonList;
 import '../../domain/backup_format.dart';
+import 'import_matching.dart' show fileName;
 import 'import_plays.dart';
 import 'import_session.dart';
+
+/// Song lines of music folders stay even when matched: [prunePending] keeps
+/// those that may claim the same file as a waiting one.
+const _localSources =
+    "SELECT uid FROM restore_source WHERE kind = '${SourceKind.local}'";
 
 /// Parts that are not the user's own: they only serve the lines naming them.
 const _serving = ['tracks', 'sources', 'excluded_folders', 'cloud_folders'];
@@ -69,7 +75,9 @@ _waiting(BackupPart part, {required bool retry}) {
       track: uid,
       source: _field('source'),
       payload: 'x.value',
-      where: '$uid NOT IN (SELECT uid FROM restore_map)',
+      where:
+          '$uid NOT IN (SELECT uid FROM restore_map) '
+          'OR ${_field('source')} IN ($_localSources)',
     ),
     BackupPart.libraryTracks => (
       key: _field('track'),
@@ -185,7 +193,10 @@ Future<void> settle(
     'SELECT ?, k, track, source, payload FROM restore_wait WHERE true '
     'ON CONFLICT (part, row_key) DO UPDATE SET '
     'track_ref = excluded.track_ref, source_ref = excluded.source_ref, '
-    'payload = excluded.payload',
+    // A file does not know what its song lost on this device.
+    "payload = CASE WHEN json_type(restore_pending.payload, '\$.lost') "
+    "IS NULL THEN excluded.payload ELSE json_set(excluded.payload, '\$.lost', "
+    "json_extract(restore_pending.payload, '\$.lost')) END",
     [part.folder],
   );
   if (part == BackupPart.tracks || part == BackupPart.sources) return;
@@ -198,12 +209,38 @@ Future<void> settle(
   );
 }
 
-/// Removes the song and source lines no other line names.
+const _named =
+    'SELECT track_ref FROM restore_pending '
+    "WHERE part NOT IN ('tracks', 'sources') AND track_ref IS NOT NULL";
+
+/// What two song lines share when they may claim the same file: name and size,
+/// or the tags. NULL without an artist, which matches nothing by tags.
+final _fileKey =
+    'json_array(${fileName("json_extract(payload, '\$.rel_path')")}, '
+    "json_extract(payload, '\$.size_bytes'))";
+const _tagKey =
+    "CASE WHEN json_extract(payload, '\$.artist') IS NOT NULL THEN "
+    "json_array(json_extract(payload, '\$.title'), "
+    "json_extract(payload, '\$.artist'), "
+    "json_extract(payload, '\$.album')) END";
+
+/// The [key] of every song line of a music folder that another line names.
+String _namedKeys(String key) =>
+    'SELECT $key AS k FROM restore_pending '
+    "WHERE part = 'tracks' AND track_ref IN ($_named) AND source_ref IN "
+    "(SELECT row_key FROM restore_pending WHERE part = 'sources' "
+    "AND json_extract(payload, '\$.kind') = '${SourceKind.local}') "
+    'AND k IS NOT NULL';
+
+/// Removes the song and source lines no other line names, but for the song
+/// lines that may claim the file of a named one: without them it would look
+/// like the only song for that file.
 Future<void> prunePending(AppDatabase db) async {
   await db.customUpdate(
-    "DELETE FROM restore_pending WHERE part = 'tracks' AND track_ref NOT IN "
-    '(SELECT track_ref FROM restore_pending '
-    "WHERE part NOT IN ('tracks', 'sources') AND track_ref IS NOT NULL)",
+    "DELETE FROM restore_pending WHERE part = 'tracks' "
+    'AND track_ref NOT IN ($_named) '
+    'AND $_fileKey NOT IN (${_namedKeys(_fileKey)}) '
+    'AND coalesce($_tagKey NOT IN (${_namedKeys(_tagKey)}), 1)',
     updates: {db.restorePending},
     updateKind: UpdateKind.delete,
   );
