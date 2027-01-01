@@ -1106,7 +1106,7 @@ class PlayerController implements PlaybackCommands {
             const PlayContext(PlayContextKind.queue),
           );
         }
-        final swaps = replacing != null && _queue.indexOfEntry(replacing) >= 0;
+        final swaps = replacing != null && replacing < 0;
         final edit = swaps
             ? replaceEntry(_queue, replacing, id)
             : insertNow(_queue, id, _keys);

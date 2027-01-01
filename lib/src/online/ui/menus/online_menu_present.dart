@@ -268,7 +268,7 @@ Future<void> openOnlineSongMenu(
         sourceName: source,
         duration: card.duration,
       );
-      if (viewOnly && block == null) {
+      if (!viewOnly && block == null) {
         header = header.withNote(
           from != null
               ? l10n.onlineMatchHeadFrom(source, from)

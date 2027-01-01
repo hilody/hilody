@@ -31,7 +31,7 @@ final onlineFavoriteLocatorsProvider = StreamProvider.autoDispose
         return Stream.value(const <String>{});
       }
       // A view-only source's songs are in Favorites as their versions.
-      if (ref.watch(onlineCapabilitiesProvider(installId))?.plays == false) {
+      if (ref.watch(onlineCapabilitiesProvider(installId))?.plays == null) {
         return ref.watch(playMatchStoreProvider).watchFavorites(installId);
       }
       final sourceUid = pluginSourceUid(row, installId);

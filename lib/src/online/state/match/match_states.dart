@@ -261,7 +261,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
         return MatchFound(track);
       case Unsure(:final versions, :final failed):
         _set(key, MatchPending(versions, failed, sources));
-        return MatchAsk(versions, failed);
+        return MatchAsk(const [], failed);
       case NotFound(:final failed):
         // The source changed under the write.
         if (failed.values.any(

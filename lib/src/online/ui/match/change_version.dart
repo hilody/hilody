@@ -109,7 +109,7 @@ Future<({String headerNote, MenuItemSpec row})?> playingVersionMenu(
   try {
     final store = container.read(playMatchStoreProvider);
     final key = await store.songOf(info.id);
-    if (key == null) return null;
+    if (key == null || key.itemId.isNotEmpty) return null;
     final rows = container.read(pluginRowsProvider);
     final source = await rows.liveById(key.installId);
     if (source == null) return null;

@@ -101,7 +101,7 @@ Future<bool> onlineCardInLibrary(
   );
   if (row == null || row.kind != PluginKind.streaming.wire) return false;
   // A view-only source's song is in the library as its version.
-  if (container.read(onlineCapabilitiesProvider(installId))?.plays == false) {
+  if (container.read(onlineCapabilitiesProvider(installId))?.plays == null) {
     final match = await container.read(playMatchStoreProvider).matchedOf((
       installId: installId,
       itemId: card.id,
