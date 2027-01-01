@@ -219,11 +219,22 @@ uses it; a source that plays never does.
   word for another recording (live, karaoke, remix, sped up, ...) in the title,
   album or artist that the wanted song lacks, or the other way round, and the
   same people on both sides: the artists plus the "feat." guests of the title,
-  wherever each side writes them. A guest only one side names, or anything
-  unknown after "ft.", is never sure. A leading "{artist} - ", notes made only
+  wherever each side writes them; "(with X)" in brackets is such a guest too. A
+  guest only one side names, or anything unknown after "ft.", is never sure,
+  with the one exception below. A leading "{artist} - ", notes made only
   of words like "official video", and channel suffixes (" - Topic", "VEVO",
   "Official") are ignored; the artist in the title never counts as the artist.
   Anything else with the same base title is `Unsure`: the user picks.
+- **Guests a browse source leaves out:** when one source's whole answer is
+  judged, a result whose artist list names the wanted artist first and then more
+  people is sure if everything else fits and no result of that answer with the
+  same base title names the wanted artist with another lineup (the song without
+  the guest, another guest), at any length; a title that only holds the name
+  ("Hello Official Video") counts when it names no other take. Not for guests
+  named in the title or, in any form, in the album, for one channel name, for a
+  wanted song with two names, or for the Library, which holds too few songs to
+  show that no other lineup exists. A source that answers only the guest version
+  of a two-version song would still be taken for sure.
 - **"{title} | OFFICIAL MV | {artist}":** when only one part between the bars
   (`|`, `｜`) is more than advertising or the wanted artist, that part is the
   title. Such a version is offered, never sure.

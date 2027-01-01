@@ -489,6 +489,7 @@ class PlayMatcher {
               [for (final card in cards.values) SourceVersion(installId, card)],
               (v) => v.listing,
               rules: rules,
+              wholeAnswer: true,
             ),
           );
         case OnlineFailed(:final failure):
