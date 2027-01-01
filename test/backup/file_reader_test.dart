@@ -756,6 +756,13 @@ void main() {
       expect(picker.lastMaxBytes, const BackupLimits().fileBytes);
     });
 
+    test('has a name no earlier copy had', () async {
+      final picker = FakeDocumentPicker.inMemory()..put('doc', 'data');
+      final first = await copyBackup(picker, doc, cache);
+      final second = await copyBackup(picker, doc, cache);
+      expect(second.path, isNot(first.path));
+    });
+
     test('a document over the cap is too large and leaves no copy', () async {
       final source = File('${dir.path}/big')
         ..writeAsBytesSync(List.filled(11, 1));

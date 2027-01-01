@@ -27,7 +27,11 @@ Future<File> copyBackup(
   var copied = false;
   try {
     final folder = await _folder(cacheDir).create(recursive: true);
-    final copy = File('${folder.path}/backup.zip');
+    // A name of its own: an Android copy that ran out of time may still be
+    // going, and deletes its file when it ends.
+    final copy = File(
+      '${folder.path}/${DateTime.now().microsecondsSinceEpoch}.zip',
+    );
     final result = await picker.readFile(doc, copy, maxBytes: limits.fileBytes);
     if (result case Err(:final error)) {
       throw error == DocumentError.tooLarge
