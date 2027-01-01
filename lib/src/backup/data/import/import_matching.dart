@@ -81,10 +81,11 @@ Future<void> matchSongs(ImportSession s) async {
   }
   if (!s.foldersScanned) return;
   await _matchFiles(s);
+  // Without an artist the title is only the file name, as in `Track 01`.
   await s.run(
     'INSERT OR IGNORE INTO restore_map SELECT b.uid, min(r.id) '
     'FROM restore_batch AS b $_ofFolder '
-    'JOIN restore_tracks AS r ON r.title = b.title AND r.artist IS b.artist '
+    'JOIN restore_tracks AS r ON r.title = b.title AND r.artist = b.artist '
     'AND r.album IS b.album AND abs(r.duration_ms - b.duration_ms) <= 2000 '
     'WHERE $_unmatched AND b.edited = 0 AND r.edited = 0 AND r.gone = 0 '
     'GROUP BY b.n HAVING count(*) = 1',

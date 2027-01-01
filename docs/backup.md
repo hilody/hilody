@@ -258,7 +258,8 @@ created.
 3. a file of a music folder with the same name and size, then the most folders
    in common from the end;
 4. a file of a music folder with the same title, artist, album (as the files
-   have them, never edited ones) and a duration within 2 s.
+   have them, never edited ones) and a duration within 2 s. A song without an
+   artist is not matched this way.
 
 Steps 3 and 4 run only once every enabled music folder was scanned to the end,
 and never name a `missing` song or a song of a removed or remote source.

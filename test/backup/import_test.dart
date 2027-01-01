@@ -772,6 +772,21 @@ void main() {
     ]);
   });
 
+  test('songs without an artist are not the same by their title', () async {
+    final here = await folder('L-new', '/music');
+    await track(here, 'B/Track 01.mp3', {
+      'title': 'Track 01.mp3',
+      'duration_ms': 201000,
+      'size_bytes': 6,
+    });
+
+    final result = await run(
+      moved({'title': 'Track 01.mp3', 'duration_ms': 200000, 'size_bytes': 5}),
+    );
+    expect(await entries(), isEmpty);
+    expect(result.unmatched, 1);
+  });
+
   test('Android paths match without letter case', () async {
     final here = await folder('L-new', '/music');
     await track(here, 'Music/A.mp3');
