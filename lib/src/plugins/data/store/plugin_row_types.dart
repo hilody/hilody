@@ -186,7 +186,7 @@ extension PluginRowView on PluginRow {
   /// Whether this row is a music source that can play: only those count for
   /// the Free rule. A stored manifest that cannot be read still counts; only a
   /// readable `script` map with `music.search` and no `music.stream` (or the
-  /// old `search` and no `stream`) does not. `watchStreaming` answers the same
+  /// old `search` and no `music.stream`) does not. `watchStreaming` answers the same
   /// in SQL.
   bool get takesMusicSlot {
     if (pluginKind != PluginKind.streaming) return false;

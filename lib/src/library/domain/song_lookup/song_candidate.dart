@@ -1,4 +1,4 @@
-/// What a metadata plugin's `song` script answers, and its reader. The answer
+/// What a metadata plugin's `info.search` script answers, and its reader. The answer
 /// is untrusted: every string is cleaned, a broken item is dropped alone.
 library;
 
@@ -106,7 +106,7 @@ class SongOutputException implements Exception {
   String toString() => 'SongOutputException($reason)';
 }
 
-/// Reads the output JSON of `song`. Throws [SongOutputException] for more than
+/// Reads the output JSON of `info.search`. Throws [SongOutputException] for more than
 /// [maxSongAnswerBytes], a non-array, and a non-empty array without a single
 /// usable candidate.
 SongAnswer readSongCandidates(String json) {

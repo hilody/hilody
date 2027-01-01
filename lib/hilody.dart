@@ -481,7 +481,7 @@ final List<Override> cloudAppOverrides = [
   cloudTrackBytesOverride,
 ];
 
-/// The `lyrics` script of streaming plugins runs in the online module's
+/// The `music.lyrics` script of streaming plugins runs in the online module's
 /// per-install queue.
 final sourceLyricsOverride = sourceLyricsPortProvider.overrideWith(
   (ref) => ref.read(onlineSourceLyricsProvider),

@@ -32,7 +32,7 @@ List<OnlineCard> radioQueue(OnlineCard seed, OnlinePage page) {
 }
 
 /// Starts a radio: a new queue made of a song and the songs the plugin's
-/// `related` script gives for it.
+/// `music.related` script gives for it.
 class OnlineRadio {
   OnlineRadio({
     required this.client,
@@ -47,7 +47,7 @@ class OnlineRadio {
   final _running = <(String, String)>{};
 
   /// Takes its request number when called (before the first await), runs one
-  /// `related` call and plays [seed] then its related tracks, unless a newer
+  /// `music.related` call and plays [seed] then its related tracks, unless a newer
   /// play started meanwhile ([OnlinePlayResult.superseded], nothing played).
   /// A second start for the same seed while one runs is ignored the same way.
   /// A failed or empty answer is [OnlinePlayResult.failed]: a radio of the

@@ -8,7 +8,7 @@ import '../run/streaming_run_client.dart';
 
 final _log = Logger('online.lyrics');
 
-/// `SourceLyricsPort` of the online module: the `lyrics` script of a live
+/// `SourceLyricsPort` of the online module: the `music.lyrics` script of a live
 /// streaming install, run in that install's queue.
 ///
 /// Nothing runs when the install is locked, gone, or is another account than

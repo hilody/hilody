@@ -21,7 +21,7 @@ const autocompleteTimeout = Duration(seconds: 5);
 const pageRunTimeout = Duration(seconds: 20);
 const streamRunTimeout = Duration(seconds: 20);
 
-/// How long a `stream` call waits for its turn.
+/// How long a `music.stream` call waits for its turn.
 const streamQueueWait = Duration(seconds: 5);
 
 /// How long a source `music.lyrics` call waits for its turn (and again after a cut).
@@ -99,7 +99,7 @@ class StreamingRunClient {
   /// A playable answer, or [StreamUnsupported] (returned as `OnlineOk`: the
   /// caller maps it to the item-level cause and keeps the media type).
   /// [urgent] (the current track) cuts a search or browse run in flight of
-  /// the same install; a prefetch passes false. A `stream` is never cut.
+  /// the same install; a prefetch passes false. A `music.stream` is never cut.
   /// [maxWait] overrides how long the call waits for its turn.
   /// An urgent call may take the slot reserved for playback: a link that is
   /// not fetched to be played (a download) passes `urgent: false`.
@@ -123,7 +123,7 @@ class StreamingRunClient {
         logInput: false,
         urgent: urgent,
         forPlayback: urgent,
-        // Playback and downloads of the user; the AI has no `stream` call.
+        // Playback and downloads of the user; the AI has no `music.stream` call.
         webSession: true,
       ),
       urgent: urgent,
@@ -142,7 +142,7 @@ class StreamingRunClient {
 
   /// Runs the install's `music.lyrics` script for [itemId] and returns the raw
   /// outcome (the lyrics module reads it). Not priority and not urgent: any
-  /// waiting `stream` cuts it once (it runs again), a second cut or a wait
+  /// waiting `music.stream` cuts it once (it runs again), a second cut or a wait
   /// over [lyricsQueueWait] is [RunBusy]; a search is never cut by it. The
   /// input is never logged and a rate limit does not pause the plugin.
   /// [guard] runs inside the turn: a non-null answer ends the call with it
@@ -243,7 +243,7 @@ class StreamingRunClient {
   /// Cancels the install's running autocomplete (it returns `OnlineAbandoned`).
   void cancelAutocomplete(String id) => _autocompletes.remove(id)?.cancel();
 
-  /// Queues a priority `stream` run of [request]; past [maxWait] the call is
+  /// Queues a priority `music.stream` run of [request]; past [maxWait] the call is
   /// `busy`.
   Future<OnlineResult<T>> _queued<T>(
     String installId,

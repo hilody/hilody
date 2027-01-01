@@ -8,7 +8,7 @@ import '../online/plugin_reading_reader.dart' show joinRubySegments;
 import '../translation/translate_input.dart' show cappedContext;
 import 'ruby_coverage.dart';
 
-/// The JSON input of one `romanize` run: the chunk [lines], their language
+/// The JSON input of one `romanize.lines` run: the chunk [lines], their language
 /// [from] (`ja`, `zh`, `ko`) and every line sent for the song as context. No
 /// title or artist.
 Map<String, Object?> buildRomanizeInput(
@@ -22,7 +22,7 @@ Map<String, Object?> buildRomanizeInput(
   'song': {'lyrics': cappedContext((allLines ?? lines).join('\n'))},
 };
 
-/// The result of checking one `romanize` answer.
+/// The result of checking one `romanize.lines` answer.
 sealed class RomanizeOutput {
   const RomanizeOutput();
 }
@@ -45,7 +45,7 @@ final class RomanizeRejected extends RomanizeOutput {
 /// of one bad line would fail, and be billed again, on every open.
 const _minLinesToReject = 4;
 
-/// Reads the output of a `romanize` run for the [sent] lines. Never throws,
+/// Reads the output of a `romanize.lines` run for the [sent] lines. Never throws,
 /// whatever [json] holds.
 RomanizeOutput readRomanizeOutput(String json, List<String> sent, String from) {
   final Object? data;

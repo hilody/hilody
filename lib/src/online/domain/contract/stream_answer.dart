@@ -1,7 +1,7 @@
 /// The container a stream is expected to hold.
 enum StreamContainer { mp3, mp4, webm, flac, ogg, hls }
 
-/// A checked answer of the `stream` script. Never printed with its url or
+/// A checked answer of the `music.stream` script. Never printed with its url or
 /// headers: they can carry credentials.
 class StreamAnswer {
   const StreamAnswer({

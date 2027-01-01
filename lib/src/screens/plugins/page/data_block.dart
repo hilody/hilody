@@ -24,7 +24,7 @@ final _log = Logger('plugins.page');
 
 /// "Dữ liệu": what the plugin keeps and the way to its log. The own-storage
 /// row is for every plugin, the saved-lyrics row for lyrics plugins and for
-/// music sources whose manifest has a `lyrics` script; each
+/// music sources whose manifest has a `music.lyrics` script; each
 /// trash button asks first and is dimmed (not hidden) when there is nothing. The
 /// track cache of music sources is not built yet and stays dimmed "Sắp có".
 /// A plugin with a web page has the row of that site's cookies, where there
@@ -42,14 +42,14 @@ class DataBlock extends ConsumerWidget {
   final PluginKind? kind;
   final Uri? webPage;
 
-  /// A music source without `stream`.
+  /// A music source without `music.stream`.
   final bool viewOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final storage = ref.watch(pluginStorageBytesProvider(installId));
-    // A lyrics plugin, or a music source whose manifest has a `lyrics` script.
+    // A lyrics plugin, or a music source whose manifest has a `music.lyrics` script.
     final hasLyrics =
         kind == PluginKind.lyrics ||
         (kind == PluginKind.streaming &&

@@ -2,12 +2,12 @@ import '../../domain/contract/declared_scripts.dart';
 import '../browse/browse_key.dart';
 
 /// Which plugin script a paged page runs. Sealed so a script that only the
-/// app may start (`genre`) can never be built from a route string.
+/// app may start (`music.genre`) can never be built from a route string.
 sealed class PagedScript {
   const PagedScript();
 }
 
-/// The plugin's `genre` script. Built only by `genrePageKey`.
+/// The plugin's `music.genre` script. Built only by `genrePageKey`.
 final class GenreScript extends PagedScript {
   const GenreScript();
 

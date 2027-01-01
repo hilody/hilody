@@ -1,11 +1,11 @@
 import '../../../foundation/async/cancel_token.dart';
 import 'run_outcome.dart';
 
-/// Runs the optional `lyrics` script of a streaming plugin for one track.
+/// Runs the optional `music.lyrics` script of a streaming plugin for one track.
 /// Implemented by the online module (it owns the plugin's run queue); the
 /// lyrics module reads the answer.
 abstract interface class SourceLyricsPort {
-  /// Runs [installId]'s `lyrics` script for [itemId] in that install's queue.
+  /// Runs [installId]'s `music.lyrics` script for [itemId] in that install's queue.
   /// [account] is the account the track was saved under: it must be the live
   /// install's.
   ///

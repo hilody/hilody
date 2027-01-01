@@ -39,7 +39,7 @@ final _languageTag = RegExp(r'^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$');
 final _newlines = RegExp(r'[\r\n\u0085  ]+');
 final _tabs = RegExp(r'\t+');
 
-/// Reads the output of a `translate` run for [sent] (the lines that were
+/// Reads the output of a `translate.lines` run for [sent] (the lines that were
 /// sent) toward [to]. Returns a [TranslateChunk] or a [TranslateRejected];
 /// never throws, whatever [json] holds.
 ///

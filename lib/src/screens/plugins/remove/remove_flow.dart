@@ -66,7 +66,7 @@ Future<bool> _removeFlow(
     container.read(pluginStorageBytesProvider(installId).future),
     0,
   );
-  // A music source with a `lyrics` script keeps saved lyrics too.
+  // A music source with a `music.lyrics` script keeps saved lyrics too.
   final savesLyrics =
       preview.kind == PluginKind.lyrics ||
       (preview.kind == PluginKind.streaming &&

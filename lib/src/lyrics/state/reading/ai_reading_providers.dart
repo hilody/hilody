@@ -39,7 +39,7 @@ import 'reading_settings.dart';
 
 final _log = Logger('hilody.lyrics.ai_reading');
 
-/// An installed AI plugin with a `romanize` script.
+/// An installed AI plugin with a `romanize.lines` script.
 class ReadingPlugin extends TranslateService {
   const ReadingPlugin({
     required super.installId,

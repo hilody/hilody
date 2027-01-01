@@ -9,7 +9,7 @@ import '../../domain/translation/translate_input.dart';
 import '../../domain/translation/translate_output.dart';
 import '../../domain/translation/translation_failure.dart';
 
-/// What one `translate` run came to, for the job that sent the chunk.
+/// What one `translate.lines` run came to, for the job that sent the chunk.
 sealed class ChunkResult {
   const ChunkResult();
 }

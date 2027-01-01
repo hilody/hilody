@@ -16,7 +16,7 @@ class SongContext {
   int get hashCode => Object.hash(title, artist);
 }
 
-/// The JSON input of one `translate` run: the chunk [lines], the target
+/// The JSON input of one `translate.lines` run: the chunk [lines], the target
 /// language [to] and the song with all its [allLines] as context. No
 /// instruction or note is added here; that is the plugin's own setting.
 Map<String, Object?> buildTranslateInput(
