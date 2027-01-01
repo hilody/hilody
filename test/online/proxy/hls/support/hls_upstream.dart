@@ -34,6 +34,9 @@ class HlsUpstream {
   /// Answer `200` with the whole body whatever the `Range`.
   bool ignoreRange = false;
 
+  /// `cache-control` of the answer to a path.
+  final cacheControl = <String, String>{};
+
   /// Answer every ranged request with the first `len` bytes and this
   /// `content-range` (a server that caps range answers).
   ({int len, String range})? cutShort;
@@ -136,6 +139,9 @@ class HlsUpstream {
       response.statusCode = forced?.code ?? 404;
       forced?.headers.forEach(response.headers.set);
       return response.close();
+    }
+    if (cacheControl[path] case final value?) {
+      response.headers.set('cache-control', value);
     }
     var slice = body;
     final asked = RangeRequest.parse(request.headers.value('range'));

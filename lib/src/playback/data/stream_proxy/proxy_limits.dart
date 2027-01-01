@@ -40,11 +40,8 @@ class ProxyLimits {
     this.reconnectDelayCap = const Duration(seconds: 4),
     this.wakeTries = 3,
     this.wakeMinWait = const Duration(seconds: 1),
-    this.prepareKeep = const Duration(minutes: 2),
     this.startLostAfter = const Duration(seconds: 3),
     this.storedFedBytes = 1024 * 1024,
-    this.preparedPerInstall = 1,
-    this.streamRunsPerInstall = 2,
   });
 
   /// A stream that got no byte from upstream and could not reach the network
@@ -138,16 +135,6 @@ class ProxyLimits {
   /// shortest wait it may cut short (the first waits of 0.5 s and 1 s stay).
   final int wakeTries;
   final Duration wakeMinWait;
-
-  // Prepare.
-  /// How long a prepared stream the engine never opened is kept.
-  final Duration prepareKeep;
-
-  /// Prepared playthroughs one install keeps.
-  final int preparedPerInstall;
-
-  /// Playthroughs of one install that may still be opening (resolving).
-  final int streamRunsPerInstall;
 
   /// The wait before reconnect number [attempt] (1, 2, ...): [reconnectDelay]
   /// doubled each time, up to [reconnectDelayCap].

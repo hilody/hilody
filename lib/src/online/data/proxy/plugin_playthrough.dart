@@ -34,10 +34,6 @@ class Playthrough extends core.Playthrough {
 
   final String installId;
 
-  /// Served from the complete stored copy of the song, with no answer of the
-  /// plugin.
-  bool fromStore = false;
-
   /// Opened again because the stored copy failed.
   bool reload = false;
 

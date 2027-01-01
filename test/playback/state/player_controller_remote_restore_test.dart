@@ -46,7 +46,6 @@ void main() {
       expect(h.engineCreations, 0);
       expect(h.engine.loads, isEmpty);
       expect(port.openOptionsCalls, 0);
-      expect(port.prepareCalls, 0);
       expect(h.c.intent, PlayIntent.paused);
       final pos = await h.c.position.first;
       expect(pos.position, const Duration(seconds: 93));

@@ -36,6 +36,7 @@ Future<WholeResult> fetchWhole(
   required CancelToken cancel,
   Duration? headDeadline,
   bool Function()? takeRequest,
+  void Function()? onNoStore,
 }) async {
   RemoteFailure refusal(ProxyRefusal why) => failureOfRefusal(
     why,
@@ -70,6 +71,7 @@ Future<WholeResult> fetchWhole(
     if (status < 200 || status >= 300) {
       return WholeStatus(status, headerOf(handle.headers, 'retry-after'));
     }
+    if (forbidsStoring(handle.headers)) onNoStore?.call();
     if (isEncodedBody(handle.headers)) {
       return WholeFailed(refusal(ProxyRefusal.badAnswer));
     }

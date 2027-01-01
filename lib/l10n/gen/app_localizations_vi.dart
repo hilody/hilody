@@ -7703,6 +7703,12 @@ class AppLocalizationsVi extends AppLocalizations {
       'Nghe lại những bài này sẽ tốn mạng. Nhạc bạn giữ offline không bị xoá.';
 
   @override
+  String get settingsStreamPreload => 'Tải trước bài kế';
+
+  @override
+  String get settingsStreamPreloadDesc => 'Chỉ khi có Wi-Fi.';
+
+  @override
   String get settingsStreamMax => 'Dung lượng tối đa';
 
   @override

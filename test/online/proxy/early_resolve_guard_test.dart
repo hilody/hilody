@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
-import '../../support/async_settle.dart';
-import 'support/prepare_support.dart';
 import 'support/proxy_world.dart';
 
 /// Regression guards, not a fix: a failed open is recorded and its
@@ -28,18 +26,5 @@ void main() {
     expect((await w.open(u))?.format, 'mp3');
     expect(w.runner.calls, hasLength(2));
     expect(w.failureOf(u), isNull);
-  });
-
-  test('a failed prepare records nothing', () async {
-    w.runner.answer(
-      w.installId,
-      'stream',
-      const RunUnavailable(RunUnavailableReason.notInstalled),
-    );
-    final u = w.url();
-    await w.prepare(u);
-    await until(() => w.playthroughs.lookup(w.key(u)) == null);
-    expect(w.failureOf(u), isNull);
-    expect(w.memory.heldCount, 0);
   });
 }

@@ -10,6 +10,7 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/online/data/proxy/plugin_stream_cache.dart';
+import 'package:hilody/src/playback/data/stream_cache/next_filler.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_entry_file.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
@@ -57,12 +58,12 @@ void main() {
   StreamStore open({int capBytes = 1 << 30}) =>
       StreamStore(dir, capBytes: capBytes, freeSpace: (_) async => null);
 
-  PluginStreamCache cacheOf(StreamStore store) =>
+  PluginStreamCache cacheOf(StreamStore store, [NextFiller? filler]) =>
       PluginStreamCache(store, (_) async {
         configReads++;
         await configGate?.future;
         return config;
-      });
+      }, filler: filler);
 
   setUp(() async {
     dir = Directory.systemTemp.createTempSync('hilody-plugin-stream-');
@@ -173,6 +174,29 @@ void main() {
     store.write(copy, 0, Uint8List(100));
     await store.closeCopy(copy);
   }
+
+  test('the next plugin song is downloaded ahead', () async {
+    final ahead = ManualOpenClock();
+    final filler = NextFiller(allowed: () => true, clock: ahead);
+    addTearDown(filler.close);
+    final rig = await ImplRig.start(
+      body: mp3Stream(_short),
+      limits: _limits,
+      cache: cacheOf(store, filler),
+    );
+    addTearDown(rig.close);
+    final url = await rig.url();
+    final done = Completer<void>();
+    expect(await rig.open(url, done.future), isNotNull);
+    ahead.advance(filler.settle);
+    await until(() => storedOf(rig) >= _short);
+    await store.settle();
+
+    final asked = rig.w.fixture.requests.length;
+    expect((await rig.get(url)).$2, rig.w.fixture.body);
+    expect(rig.w.fixture.requests, hasLength(asked));
+    done.complete();
+  });
 
   test('the songs of one plugin asked together read its config once', () async {
     final rig = await start();
@@ -391,9 +415,8 @@ void main() {
     final key = await outdated(view.sourceUid);
 
     await rig.opened();
-    await store.settle();
 
-    expect(store.lookup(key), isNull);
+    await until(() => store.lookup(key)?.info.configSignature != 'old');
   });
 
   test('a half stored song is checked, then only the rest is asked', () async {
@@ -675,14 +698,27 @@ void main() {
     expect(files(), isEmpty);
   });
 
-  test('an HLS stream is not stored', () async {
-    final rig = await HlsRig.start(cache: cacheOf(store));
+  test('an HLS next song is not downloaded ahead', () async {
+    final ahead = ManualOpenClock();
+    final filler = NextFiller(allowed: () => true, clock: ahead);
+    addTearDown(filler.close);
+    final rig = await HlsRig.start(cache: cacheOf(store, filler));
     addTearDown(rig.close);
     final url = await rig.opened();
-    expect((await rig.get(url)).status, 200);
+    // The segment fetched at open is stored.
+    final view = rig.w.watcher.view(rig.w.installId)!;
+    final key = StreamKey(StreamRoute.plugin, view.sourceUid, 'song-1');
+    await until(() => (store.lookup(key)?.ranges.length ?? 0) > 100 << 10);
     await store.settle();
-    expect(files(), isEmpty);
-    expect(rig.w.playthroughs.lookup(rig.w.key(url))!.cacheSession, isNull);
+    // The filler does see the stream, as it does a progressive one.
+    final next = rig.w.playthroughs.lookup(rig.w.key(url))!;
+    expect(next.filler, same(filler));
+    final asked = rig.up.requests.length;
+
+    ahead.advance(filler.settle);
+    await pumpEventQueue();
+    await store.settle();
+    expect(rig.up.requests, hasLength(asked));
   });
 
   group('songs of plugins that are not installed', () {

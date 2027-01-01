@@ -19,7 +19,6 @@ class _Port extends NoRemotePlayback {
   final RemoteOrigin origin;
   final String route;
   late final uri = Uri.parse('http://127.0.0.1:8080/token/$route/song');
-  final calls = <String>[];
   RemoteTrackRef? last;
   late final failure = RemoteFailure(
     RemoteFailureKind.busy,
@@ -44,9 +43,6 @@ class _Port extends NoRemotePlayback {
 
   @override
   RemoteFailure? startLost(Uri uri) => failure;
-
-  @override
-  void prepare(Uri uri) => calls.add(uri.path);
 
   final dropAsked = <Uri>[];
 
@@ -131,16 +127,12 @@ void main() {
       expect(options?.format, port.route);
       expect(await routed.failureOf(port.uri), same(port.failure));
       expect(routed.startLost(port.uri), same(port.failure));
-      routed.prepare(port.uri);
       expect(routed.dropCached(port.uri), isTrue);
     }
     final unknown = Uri.parse('http://127.0.0.1:8080/token/other/song');
-    routed.prepare(unknown);
     expect(routed.startLost(unknown), isNull);
     expect(routed.dropCached(unknown), isFalse);
     expect(plugin.dropAsked, [plugin.uri]);
     expect(cloud.dropAsked, [cloud.uri]);
-    expect(plugin.calls, [plugin.uri.path]);
-    expect(cloud.calls, [cloud.uri.path]);
   });
 }

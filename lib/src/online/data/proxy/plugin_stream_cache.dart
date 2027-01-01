@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/row_uids.dart';
 import '../../../playback/data/stream_cache/cache_session.dart';
+import '../../../playback/data/stream_cache/next_filler.dart';
 import '../../../playback/data/stream_cache/served_copies.dart';
 import '../../../playback/data/stream_cache/stream_entry_file.dart';
 import '../../../playback/data/stream_cache/stream_store.dart';
@@ -15,9 +16,12 @@ final _log = Logger('online.proxy');
 
 /// Where plugin streams meet the stream cache.
 class PluginStreamCache {
-  PluginStreamCache(this.store, this._config);
+  PluginStreamCache(this.store, this._config, {this.filler});
 
   final StreamStore store;
+
+  /// Downloads the next song ahead; null when the caller has none.
+  final NextFiller? filler;
 
   /// The saved config of an install. Only a hash of it reaches the disk.
   final Future<Map<String, Object?>> Function(String installId) _config;

@@ -52,7 +52,7 @@ abstract class BodyStream with BodyPace {
   }) : _from = from,
        _pos = from,
        _cutsAtStart = p.cuts {
-    p.bodyStarted(from);
+    _number = p.bodyStarted(from);
     deadline = SilenceDeadline(this);
     src = PumpSource(
       hub,
@@ -115,6 +115,9 @@ abstract class BodyStream with BodyPace {
   late final Timer _guard;
 
   final int _from;
+
+  /// This body among those of [p].
+  late final int _number;
 
   /// [Playthrough.cuts] when this body started, or when it last began a
   /// request that upstream then answered (see [reached]).
@@ -250,6 +253,7 @@ abstract class BodyStream with BodyPace {
       stop();
       if (!done) return endShort();
       unawaited(_out.close());
+      if (end >= p.total - 1) p.bodySentToEnd(_number);
       // The last byte of the file went out: an older cut is not the end of
       // the track any more.
       // Not by a body from before the latest cut: its bytes were buffered.

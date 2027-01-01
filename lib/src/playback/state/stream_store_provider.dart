@@ -14,10 +14,13 @@ import '../../extension/state/extension_providers.dart';
 import '../../extension/state/extension_registry.dart';
 import '../../foundation/async/serial_chain.dart';
 import '../../foundation/domain/stored_data.dart';
+import '../../platform/domain/network_cost.dart';
 import '../../platform/domain/setting.dart';
+import '../../platform/state/network_cost_provider.dart';
 import '../../platform/state/platform_providers.dart';
 import '../../platform/state/settings_providers.dart';
 import '../../plugins/state/plugin_store_providers.dart';
+import '../data/stream_cache/next_filler.dart';
 import '../data/stream_cache/stream_entry_file.dart';
 import '../data/stream_cache/stream_store.dart';
 import '../domain/playback_settings.dart';
@@ -55,6 +58,30 @@ final streamStoreProvider = Provider<StreamStore>((ref) {
     unawaited(store.close());
   });
   return store;
+});
+
+/// Downloads the next song into the stream cache, for both proxy routes.
+final nextFillerProvider = Provider<NextFiller>((ref) {
+  final settings = ref.read(settingsStoreProvider);
+  final network = ref.read(networkCostProvider);
+  final store = ref.watch(streamStoreProvider);
+  final filler = NextFiller(
+    allowed: () =>
+        readSetting(settings, preloadNextSetting) &&
+        network.current == NetworkCostLevel.unmetered &&
+        store.enabled &&
+        store.capBytes > 0,
+    changes: [
+      network.changes,
+      // After the store's own listener, so a new limit is in place.
+      settings.changes.where(
+        (key) =>
+            key == preloadNextSetting.key || key == streamCacheMbSetting.key,
+      ),
+    ],
+  );
+  ref.onDispose(filler.close);
+  return filler;
 });
 
 /// `tracks.id` of the songs stored whole that an open would still play: rows

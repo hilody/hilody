@@ -16,6 +16,7 @@ import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../database/support/test_db.dart';
 import '../../lyrics/support/fake_plugin_runner.dart';
+import '../../playback/support/opened_stores.dart';
 import '../../plugins/data/services_test_support.dart' show tempDir;
 import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
@@ -34,8 +35,13 @@ void main() {
     final db = openTestDb();
     addTearDown(db.close);
     final dir = tempDir();
-    addTearDown(() => dir.deleteSync(recursive: true));
+    final opened = OpenedStores();
+    addTearDown(() async {
+      await opened.close();
+      await dir.delete(recursive: true);
+    });
     container = ProviderContainer(
+      observers: [opened],
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),

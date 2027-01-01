@@ -457,7 +457,7 @@ void main() {
     },
   );
 
-  test('streams FLAC with 206 Range seek, HEAD, 416 and prepare warming without leaking URLs or tokens', () async {
+  test('streams FLAC with 206 Range seek, HEAD, 416 without leaking URLs or tokens', () async {
     final prevLevel = Logger.root.level;
     Logger.root.level = Level.ALL;
     final logs = <String>[];
@@ -474,7 +474,6 @@ void main() {
       for (var i = 4; i < 2500; i++) i % 251,
     ]);
     var openCalls = 0;
-    final firstOpen = Completer<void>();
     providers['webdav:dav-user'] = _FakeCloudProvider((
       locator,
       start,
@@ -482,7 +481,6 @@ void main() {
       cancel,
     ) async {
       openCalls++;
-      if (!firstOpen.isCompleted) firstOpen.complete();
       final to = end != null && end < flacBytes.length
           ? end
           : flacBytes.length - 1;
@@ -508,17 +506,6 @@ void main() {
     final id = TrackId(await addTrack(db, dav.id, locator: 'Jazz/Blue.flac'));
     final stream = (await resolver.resolve([id]))[id]! as RemoteStream;
 
-    // Prepare warms the playthrough ahead of openOptionsFor (not servable until counted).
-    cloud.prepare(stream.uri);
-    await firstOpen.future.timeout(const Duration(seconds: 2));
-    await until(
-      () => cloud.lookup(stream.uri.toString())?.opened.isCompleted == true,
-      timeout: const Duration(seconds: 2),
-      what: 'prepared playthrough finishes sniff',
-    );
-    expect(openCalls, 1);
-    expect(await cloud.canServe(stream.uri.toString()), isFalse);
-
     final abandoned = Completer<void>();
     addTearDown(() {
       if (!abandoned.isCompleted) abandoned.complete();
@@ -528,7 +515,7 @@ void main() {
       abandoned: abandoned.future,
     );
     expect(options?.format, 'flac');
-    expect(openCalls, 1, reason: 'openOptionsFor adopts prepared playthrough');
+    expect(openCalls, 1);
 
     // HEAD returns headers and empty body.
     final head = await _fetch(stream.uri, method: 'HEAD');
@@ -1301,7 +1288,7 @@ void main() {
         expect(paused.single.sourceName, 'Apache NAS');
 
         // Fresh open while host is still down finishes within chunkHeadDeadline
-        // and records busy (prepare or Next path).
+        // and records busy (Next path).
         final t3 = TrackId(await addTrack(db, dav.id, locator: 'part3.flac'));
         final stream3 =
             (await customResolver.resolve([t3]))[t3]! as RemoteStream;
@@ -1309,7 +1296,6 @@ void main() {
         addTearDown(() {
           if (!abandoned3.isCompleted) abandoned3.complete();
         });
-        customCloud.prepare(stream3.uri);
         final open3 = await customCloud.openOptionsFor(
           stream3.uri,
           abandoned: abandoned3.future,
@@ -1682,7 +1668,7 @@ void main() {
     expect((await retryOpen)?.format, 'flac');
   });
 
-  test('joining an in-flight prepared open clears stale failure memory before the open completes', () async {
+  test('a new open clears stale failure memory before it completes', () async {
     final flacBytes = Uint8List.fromList([
       ...'fLaC'.codeUnits,
       ...List.filled(256, 0x66),
@@ -1738,20 +1724,13 @@ void main() {
     );
     expect((await cloud.failureOf(stream1.uri))?.kind, RemoteFailureKind.busy);
 
-    // Start a gated prepared open: prepare alone must not clear the prior failure.
+    // A later open clears the stale failure while it still waits on the gate.
     failOpen = false;
     final gate = Completer<void>();
     openGate = gate;
     addTearDown(() {
       if (!gate.isCompleted) gate.complete();
     });
-    cloud.prepare(stream1.uri);
-    await pumpEventQueue();
-    expect(cloud.openPlaythroughs, 1);
-    expect((await cloud.failureOf(stream1.uri))?.kind, RemoteFailureKind.busy);
-
-    // Joining the in-flight prepared playthrough clears the stale failure
-    // immediately while the prepared open is still waiting on the gate.
     final joinAbandoned = Completer<void>();
     addTearDown(() {
       if (!joinAbandoned.isCompleted) joinAbandoned.complete();

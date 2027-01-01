@@ -38,6 +38,7 @@ final onlineRemotePlaybackProvider = Provider<RemotePlayback>((ref) {
     cache: PluginStreamCache(
       ref.read(streamStoreProvider),
       (installId) async => (await configs.read(installId)).values,
+      filler: ref.read(nextFillerProvider),
     ),
     // Read, not watched: the network source belongs to its own provider.
     networkCost: ref.read(networkCostProvider),

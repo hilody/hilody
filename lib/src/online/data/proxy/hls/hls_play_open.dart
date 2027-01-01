@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:logging/logging.dart';
 
+import '../../../../foundation/async/cancel_token.dart';
 import '../../../../foundation/result.dart';
 import '../../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../../plugins/data/net/plugin_http.dart';
@@ -30,6 +31,7 @@ Future<OpenOutcome> openHlsPlaythrough(
   required OpenClock clock,
   required Duration Function() left,
 }) async {
+  void noStore() => p.cacheSession?.forbid();
   final result = await openHls(
     p.answer!,
     view,
@@ -38,6 +40,7 @@ Future<OpenOutcome> openHlsPlaythrough(
     clock: clock.now,
     cancel: p.token,
     left: left,
+    onNoStore: noStore,
   );
   switch (result) {
     case Err(:final error):
@@ -64,12 +67,55 @@ Future<OpenOutcome> openHlsPlaythrough(
         client: http,
         limits: limits,
         clock: clock,
+        onNoStore: noStore,
       );
       p.format = 'mov';
       p.total = value.layout.total;
       p.hls = value;
+      final layout = value.layout;
+      final session = p.cacheSession;
+      if (session != null) {
+        // An encrypted stream is not kept, so not one byte of it is written.
+        if (value.key != null) {
+          session.forbid();
+        } else {
+          unawaited(
+            session.acceptSlots(
+              layout.header,
+              total: layout.total,
+              format: p.format!,
+              clock: clock,
+              answerWithin: limits.openDeadline,
+            ),
+          );
+        }
+      }
+      // Every checked segment goes into the stored copy, sent to mpv or only
+      // fetched ahead: mpv may jump over the padding behind it.
+      Future<SegmentRead> fetch(
+        int k, {
+        required CancelToken cancel,
+        bool Function()? takeRequest,
+      }) async {
+        final read = await fetcher.fetch(
+          k,
+          cancel: cancel,
+          takeRequest: takeRequest,
+        );
+        if (read case SegmentOk(:final bytes) when !cancel.isCancelled) {
+          final start = layout.slotStart(k);
+          p.cacheSession?.addSlot(
+            start,
+            bytes,
+            layout.freeHeader(k, bytes.length),
+            start + layout.slotSizeOf(k),
+          );
+        }
+        return read;
+      }
+
       p.segments = SegmentStore(
-        fetcher.fetch,
+        fetch,
         limits,
         p.token,
         onThrow: fetcher.thrown,
