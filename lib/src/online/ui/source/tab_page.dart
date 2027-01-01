@@ -17,6 +17,7 @@ import '../../state/search/online_play.dart'
     show BrowseListKey, playedIdsProvider;
 import '../../state/see_all/see_all_ref.dart';
 import '../../state/search/play_queue_cards.dart' show indexOfCard;
+import '../match/info_source_note.dart';
 import '../see_all/section_opener.dart';
 import '../search/play_feedback.dart';
 import '../states/results_skeleton.dart';
@@ -204,6 +205,13 @@ class _TabPageState extends ConsumerState<TabPage> {
         child: CustomScrollView(
           key: PageStorageKey('online-tab-${widget.index}-${entry.title}'),
           slivers: [
+            if (widget.index == 0 && entry.state is TabLoaded)
+              SliverToBoxAdapter(
+                child: InfoSourceNote(
+                  installId: widget.pageKey.installId,
+                  sourceName: widget.sourceName,
+                ),
+              ),
             ..._slivers(context, l10n, entry),
             SliverToBoxAdapter(child: SizedBox.shrink(key: _tail)),
           ],
