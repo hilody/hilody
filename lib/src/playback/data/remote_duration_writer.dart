@@ -4,7 +4,7 @@ import '../../media/domain/track_id.dart';
 import '../domain/remote_duration_store.dart';
 
 /// Longest length taken as a real track; anything above is a broken or
-/// endless stream. Mirrors `maxDurationMs` of the online card contract
+/// endless stream. Mirrors `maxPluginDurationMs` of the online card contract
 /// (`online/domain/contract/contract_limits.dart`), which playback cannot
 /// import.
 const maxStoredDurationMs = 24 * 60 * 60 * 1000;

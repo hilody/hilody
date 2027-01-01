@@ -208,21 +208,21 @@ void main() {
       expect(out.dropped, hasLength(2));
     });
 
-    test('a duration of 24 h or more is ignored, the item kept', () {
+    test('a duration over 24 h is ignored, the item kept', () {
       final out = _search([
-        {'id': '1', 'title': 'a', 'artist': 'b', 'durationMs': 86400000},
+        {'id': '1', 'title': 'a', 'artist': 'b', 'durationMs': 86400001},
         {
           'id': '2',
           'title': 'a',
           'artist': 'b',
           'durationMs': 9007199254740991,
         },
-        {'id': '3', 'title': 'a', 'artist': 'b', 'durationMs': 86399999},
+        {'id': '3', 'title': 'a', 'artist': 'b', 'durationMs': 86400000},
       ]);
       expect(out.candidates.map((c) => c.duration), [
         null,
         null,
-        const Duration(milliseconds: 86399999),
+        const Duration(hours: 24),
       ]);
       expect(out.dropped, isEmpty);
     });

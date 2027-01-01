@@ -100,6 +100,8 @@ void main() {
         RunErrorKind.network: OnlineFailureKind.server,
         RunErrorKind.unavailable: OnlineFailureKind.gone,
         RunErrorKind.unsupported: OnlineFailureKind.unsupported,
+        RunErrorKind.restricted: OnlineFailureKind.restricted,
+        RunErrorKind.live: OnlineFailureKind.live,
         RunErrorKind.auth: OnlineFailureKind.authFailed,
         RunErrorKind.server: OnlineFailureKind.server,
         RunErrorKind.invalidResponse: OnlineFailureKind.invalidOutput,
@@ -265,6 +267,8 @@ void main() {
     const track = {
       OnlineFailureKind.gone,
       OnlineFailureKind.unsupported,
+      OnlineFailureKind.restricted,
+      OnlineFailureKind.live,
       OnlineFailureKind.invalidOutput,
       OnlineFailureKind.blockedHost,
       OnlineFailureKind.pluginMissing,

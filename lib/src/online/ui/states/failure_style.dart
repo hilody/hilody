@@ -33,6 +33,8 @@ OnlineFailureStyle failureStyleOf(OnlineFailureKind kind) => switch (kind) {
   OnlineFailureKind.timeout ||
   OnlineFailureKind.gone ||
   OnlineFailureKind.unsupported ||
+  OnlineFailureKind.restricted ||
+  OnlineFailureKind.live ||
   OnlineFailureKind.pluginChanged => OnlineFailureStyle.serverDown,
   OnlineFailureKind.busy => OnlineFailureStyle.busy,
   OnlineFailureKind.insecure => OnlineFailureStyle.insecure,

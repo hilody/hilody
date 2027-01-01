@@ -61,6 +61,13 @@ pub const MAX_HTML_SELECTOR_BYTES: usize = 1024;
 pub const CANCEL_POLL: Duration = Duration::from_millis(50);
 /// `localStorage` quota: keys plus values, UTF-8 bytes.
 pub const STORAGE_QUOTA_BYTES: usize = 64 * 1024;
+/// `cacheStorage` quota of one space: keys plus values, UTF-8 bytes.
+pub const CACHE_QUOTA_BYTES: usize = 1024 * 1024;
+/// Keys plus values of every `cacheStorage` space together.
+pub const CACHE_TOTAL_BYTES: usize = 16 * 1024 * 1024;
+/// Entries of one `cacheStorage` space: the byte quota does not count what the
+/// app spends per entry.
+pub const CACHE_MAX_ENTRIES: usize = 4096;
 /// Console lines kept per call, the "N lines dropped" line included.
 pub const MAX_LOG_LINES: usize = 50;
 /// Longest console line kept, in characters.
@@ -207,6 +214,9 @@ mod tests {
         assert_eq!(MAX_HTML_SELECTOR_BYTES, 1024);
         assert_eq!(CANCEL_POLL, Duration::from_millis(50));
         assert_eq!(STORAGE_QUOTA_BYTES, 64 * 1024);
+        assert_eq!(CACHE_QUOTA_BYTES, 1024 * 1024);
+        assert_eq!(CACHE_TOTAL_BYTES, 16 * 1024 * 1024);
+        assert_eq!(CACHE_MAX_ENTRIES, 4096);
         assert_eq!(MAX_LOG_LINES, 50);
         assert_eq!(MAX_LOG_LINE_CHARS, 500);
         assert_eq!(MAX_STREAM_WALL_TIME, Duration::from_secs(300));

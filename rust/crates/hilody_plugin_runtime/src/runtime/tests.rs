@@ -51,6 +51,7 @@ fn request(job: u32, code: &str, timeout_ms: u32) -> ScriptRequest {
         timeout_ms,
         config: Vec::new(),
         storage_json: String::new(),
+        cache_key: None,
     }
 }
 
@@ -577,6 +578,8 @@ fn response_error_keeps_unavailable_network_and_unsupported_kinds() {
         ("unavailable", ErrorKind::Unavailable),
         ("network", ErrorKind::Network),
         ("unsupported", ErrorKind::Unsupported),
+        ("restricted", ErrorKind::Restricted),
+        ("live", ErrorKind::Live),
     ] {
         let script =
             format!("function execute(i){{ return Response.error('x', {{kind: '{kind}'}}); }}");

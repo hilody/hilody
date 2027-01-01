@@ -4,7 +4,6 @@ library;
 
 /// Most cards one search page keeps over all its sections.
 const maxPageCards = 200;
-const maxIdRunes = 200;
 const maxTitleRunes = 300;
 const maxArtistRunes = 200;
 const maxSubtitleRunes = 300;
@@ -13,12 +12,6 @@ const maxSections = 20;
 const maxFilters = 20;
 const maxFilterTitleRunes = 50;
 const maxCardArtists = 10;
-
-/// Longest believed duration (24 h).
-const maxDurationMs = 86400000;
-
-/// Longest `artworkUrl` or `webUrl`, in characters.
-const maxLinkChars = 2000;
 
 /// Largest `next`, stream `url` and filter `input`, in UTF-8 bytes.
 const maxTokenBytes = 8 * 1024;

@@ -102,6 +102,7 @@ rust.PluginScriptRequest _toBridgeRequest(EngineRequest request) =>
       timeoutMs: request.timeoutMs,
       config: request.config,
       storageJson: request.storageJson,
+      cacheKey: request.cacheKey,
     );
 
 /// A bridge stream call as the engine's plain type.
@@ -178,6 +179,8 @@ EngineResult _fromBridgeResult(rust.PluginScriptResult r) => EngineResult(
     rust.PluginErrorKind.unavailable => EngineErrorKind.unavailable,
     rust.PluginErrorKind.network => EngineErrorKind.network,
     rust.PluginErrorKind.unsupported => EngineErrorKind.unsupported,
+    rust.PluginErrorKind.restricted => EngineErrorKind.restricted,
+    rust.PluginErrorKind.live => EngineErrorKind.live,
   },
   retryAfterSec: r.retryAfterSec,
   jsError: r.jsError == null

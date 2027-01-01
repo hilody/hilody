@@ -1,3 +1,4 @@
+import '../../../plugins/domain/contract/shared_limits.dart';
 import '../../../plugins/domain/net/link_port.dart';
 import '../../../plugins/domain/net/plugin_fetch_rules.dart';
 
@@ -13,7 +14,6 @@ class CheckedLink {
   String toString() => 'CheckedLink($installId)';
 }
 
-const _maxLinkLength = 2000;
 // A browser reads a host whose last label is a number (`127.1`, `0x7f.1`)
 // as an IPv4 address.
 final _numericLast = RegExp(r'^(0x[0-9a-f]*|[0-9]+)$', caseSensitive: false);
@@ -31,7 +31,7 @@ CheckedLink? checkPastedLink(String installId, String text) {
     // checked is the string sent.
     final trimmed = text.trim().replaceAll(r'\', '/');
     if (trimmed.isEmpty ||
-        trimmed.length > _maxLinkLength ||
+        trimmed.length > maxPluginUrlChars ||
         _control.hasMatch(trimmed)) {
       return null;
     }

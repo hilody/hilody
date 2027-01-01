@@ -43,6 +43,11 @@ priority (user-facing latency). Any configured `stack_bytes` below
 `SCRIPT_STACK_BYTES` (1 MiB) of JS stack and native recursion (`JSON.parse`,
 `String`) must hit QuickJS's limit before overflowing the OS stack.
 
+`cacheStorage` spaces (`host/cache.rs`) are owned by the `PluginRuntime`
+instance, in RAM only. The app names the space of a run in
+`ScriptRequest::cache_key` (`domain/run/cache_key.dart`); `None` leaves
+`cacheStorage` undefined, which is what every package gets today.
+
 Lifecycle invariants:
 
 - Every job creates a fresh QuickJS `Runtime` and `Context` on its worker,
@@ -122,7 +127,7 @@ every field populated:
 |---|---|
 | `status` | `Ok`, `ScriptError`, `Timeout`, `Memory`, `Stack`, `Cancelled`, `OutputTooLarge`, `Internal`, `Busy` |
 | `output_json` | `Response.success` JSON; empty unless `Ok` |
-| `error_message`, `error_kind`, `retry_after_sec` | Non-`Ok` explanation; `ErrorKind` is `None`, `RateLimited`, `InvalidResponse`, `Server`, `Auth`, `Quota`, `Unavailable`, `Network`, or `Unsupported` (unknown kinds become `Server`) |
+| `error_message`, `error_kind`, `retry_after_sec` | Non-`Ok` explanation; `ErrorKind` is `None`, `RateLimited`, `InvalidResponse`, `Server`, `Auth`, `Quota`, `Unavailable`, `Network`, `Unsupported`, `Restricted`, or `Live` (unknown kinds become `Server`) |
 | `js_error` | Exception `{message, stack}` (`file:line:col`) for thrown/syntax errors, `Timeout`, `Memory`, `Stack`, and running-job cancel; absent for `Busy`, `Internal`, `OutputTooLarge`, `Response.error`, non-`Response` return, or missing `execute` |
 | `logs` | Captured console lines up to 50 lines / 500 chars |
 | `fetch_failure` | First failing `fetch` of the run, kept even if caught by JS (`TooManyRequestsError` maps to `InvalidRequest`) |

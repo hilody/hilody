@@ -131,19 +131,25 @@ class _CookieDialogState extends State<_CookieDialog>
 
   Future<void> _save(List<(String, String)> after) async {
     if (after.isEmpty) return _clear();
-    await _run(
-      () => saveSiteCookies(
-        widget.store,
-        widget.url,
-        before: [
-          for (final c in widget.cookies)
-            if (c.name.isNotEmpty) (c.name, c.value.trim()),
-        ],
-        after: after,
-        now: DateTime.now(),
-        tried: _tried,
-      ),
-    );
+    await _run(() async {
+      // Before and after: a run started during the write may send either set.
+      WebSessionNotifier.cookiesReplaced();
+      try {
+        return await saveSiteCookies(
+          widget.store,
+          widget.url,
+          before: [
+            for (final c in widget.cookies)
+              if (c.name.isNotEmpty) (c.name, c.value.trim()),
+          ],
+          after: after,
+          now: DateTime.now(),
+          tried: _tried,
+        );
+      } finally {
+        WebSessionNotifier.cookiesReplaced();
+      }
+    });
   }
 
   @override

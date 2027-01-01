@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../plugins/domain/contract/shared_limits.dart';
 import '../../../plugins/domain/net/link_port.dart';
 import '../../../plugins/domain/net/plugin_fetch_rules.dart';
 import '../../domain/contract/contract_limits.dart';
@@ -42,13 +43,13 @@ int tokenBytes(String text) {
   return utf8.encode(text).length;
 }
 
-/// [value] when it is an absolute `https` URL of at most [maxLinkChars]
+/// [value] when it is an absolute `https` URL of at most [maxPluginUrlChars]
 /// characters without user info or a written port; else null. Only printable
 /// ASCII is accepted (no space, control or non-ASCII character): a link must
 /// arrive already percent-encoded, so what is stored is what was sent.
 String? httpsLink(Object? value) {
   if (value is! String ||
-      value.length > maxLinkChars ||
+      value.length > maxPluginUrlChars ||
       _notPrintableAscii.hasMatch(value)) {
     return null;
   }
@@ -65,12 +66,12 @@ String? httpsLink(Object? value) {
 }
 
 /// [value] when the app may load a picture from it: printable ASCII of at most
-/// [maxLinkChars] characters that [judgeRequestUrl] allows (`http` reaches the
+/// [maxPluginUrlChars] characters that [judgeRequestUrl] allows (`http` reaches the
 /// home network only, decided when it is dialled); else null. Whether it may
 /// be stored is a narrower question (`persistableCoverUrl`).
 String? artworkLink(Object? value) {
   if (value is! String ||
-      value.length > maxLinkChars ||
+      value.length > maxPluginUrlChars ||
       _notPrintableAscii.hasMatch(value)) {
     return null;
   }

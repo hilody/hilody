@@ -12,8 +12,9 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 
 // Computed from the old app's `rust/src/plugin_runtime/js/host_prelude.js`
 // (sha256 25be6c4ba7a61986f5fee7a1bcbe3313a968cd42affa7e2b46ff6e0cad70efa2).
-const PRELUDE_LEN: usize = 10_362;
-const PRELUDE_FNV1A: u64 = 0x6f41_8b22_e51d_352a;
+// Changed since: `cacheStorage`.
+const PRELUDE_LEN: usize = 10_870;
+const PRELUDE_FNV1A: u64 = 0x3f0a_5472_b374_6628;
 
 #[test]
 fn host_prelude_is_the_one_ported_from_the_old_app() {

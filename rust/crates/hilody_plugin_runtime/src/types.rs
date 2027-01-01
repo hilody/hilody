@@ -46,6 +46,10 @@ pub struct ScriptRequest {
     /// The plugin's stored map as a JSON object of strings (`localStorage`).
     /// Empty text means nothing stored.
     pub storage_json: String,
+    /// Names the `cacheStorage` space of the run: runs with the same name see
+    /// each other's entries, an empty name is a space dropped with the run, and
+    /// `None` gives the script no `cacheStorage`.
+    pub cache_key: Option<String>,
 }
 
 /// One `fetch` of the script, handed to the host.
@@ -212,12 +216,17 @@ pub enum ErrorKind {
     Auth,
     /// The account's quota is used up; see `retry_after_sec`.
     Quota,
-    /// The item is gone: removed, or geo-blocked for this user.
+    /// The item is gone: removed, or it does not exist.
     Unavailable,
     /// A network failure the plugin saw itself.
     Network,
-    /// Content the plugin cannot play or serve, e.g. a livestream.
+    /// Content the plugin cannot play or serve.
     Unsupported,
+    /// The item is there, but this user may not have it: a paid plan, an age
+    /// check, a region or a permission of the item.
+    Restricted,
+    /// The item is a live broadcast.
+    Live,
 }
 
 impl ErrorKind {
@@ -234,6 +243,8 @@ impl ErrorKind {
         Self::Unavailable,
         Self::Network,
         Self::Unsupported,
+        Self::Restricted,
+        Self::Live,
     ];
 
     /// Exhaustive on purpose (no wildcard): adding a variant: add it here and to ALL.
@@ -248,7 +259,9 @@ impl ErrorKind {
             | Self::Quota
             | Self::Unavailable
             | Self::Network
-            | Self::Unsupported => {}
+            | Self::Unsupported
+            | Self::Restricted
+            | Self::Live => {}
         }
     }
 }
@@ -446,7 +459,7 @@ mod all_tests {
     fn all_lists_hold_each_variant_once() {
         assert_unique(FetchOutcome::ALL, 8);
         assert_unique(ScriptStatus::ALL, 9);
-        assert_unique(ErrorKind::ALL, 9);
+        assert_unique(ErrorKind::ALL, 11);
         assert_unique(FetchFailureKind::ALL, 7);
         assert_unique(StreamOp::ALL, 3);
     }

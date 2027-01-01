@@ -39,6 +39,17 @@ void main() {
             RemoteFailureCause.formatUnsupported,
             'format-unsupported',
           ),
+          // One track's failure: the queue goes on, the source is not stopped.
+          OnlineFailureKind.restricted: (
+            RemoteFailureKind.track,
+            RemoteFailureCause.other,
+            null,
+          ),
+          OnlineFailureKind.live: (
+            RemoteFailureKind.track,
+            RemoteFailureCause.other,
+            null,
+          ),
           OnlineFailureKind.invalidOutput: (
             RemoteFailureKind.track,
             RemoteFailureCause.other,

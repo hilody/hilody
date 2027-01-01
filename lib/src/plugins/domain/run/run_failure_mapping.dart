@@ -112,6 +112,8 @@ RunErrorKind _kindOf(EngineErrorKind kind) => switch (kind) {
   EngineErrorKind.unavailable => RunErrorKind.unavailable,
   EngineErrorKind.network => RunErrorKind.network,
   EngineErrorKind.unsupported => RunErrorKind.unsupported,
+  EngineErrorKind.restricted => RunErrorKind.restricted,
+  EngineErrorKind.live => RunErrorKind.live,
   EngineErrorKind.invalidResponse ||
   EngineErrorKind.none => RunErrorKind.invalidResponse,
 };

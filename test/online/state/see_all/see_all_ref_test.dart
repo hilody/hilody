@@ -78,7 +78,7 @@ void main() {
         'id': 'a\nb',
         's': '0',
       },
-      'artist id too long': {'from': 'artist', 'id': 'a' * 201, 's': '0'},
+      'artist id too long': {'from': 'artist', 'id': 'a' * 257, 's': '0'},
     };
     bad.forEach((name, query) {
       test(name, () => expect(seeAllRefOf(query), isNull));

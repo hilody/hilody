@@ -41,6 +41,7 @@ impl From<PluginScriptRequest> for rt::ScriptRequest {
             timeout_ms: r.timeout_ms,
             config: r.config,
             storage_json: r.storage_json,
+            cache_key: r.cache_key,
         }
     }
 }
@@ -169,6 +170,8 @@ impl From<rt::ErrorKind> for PluginErrorKind {
             rt::ErrorKind::Unavailable => Self::Unavailable,
             rt::ErrorKind::Network => Self::Network,
             rt::ErrorKind::Unsupported => Self::Unsupported,
+            rt::ErrorKind::Restricted => Self::Restricted,
+            rt::ErrorKind::Live => Self::Live,
             _ => Self::Server,
         }
     }
@@ -294,6 +297,8 @@ mod tests {
             (R::Unavailable, P::Unavailable),
             (R::Network, P::Network),
             (R::Unsupported, P::Unsupported),
+            (R::Restricted, P::Restricted),
+            (R::Live, P::Live),
         ];
         assert_eq!(pairs.len(), R::ALL.len(), "a runtime variant has no pair");
         for runtime in R::ALL {

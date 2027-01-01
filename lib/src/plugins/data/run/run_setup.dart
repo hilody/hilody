@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import '../../../database/tables.dart';
 import '../../domain/config/config_field.dart';
 import '../../domain/config/config_required.dart';
+import '../../domain/run/cache_key.dart';
 import '../../domain/run/plugin_engine.dart';
 import '../../domain/run/run_outcome.dart';
 import '../../domain/run/run_request.dart';
@@ -33,6 +34,7 @@ class PreparedRun {
     required this.pluginVersion,
     required this.configSchema,
     required this.storedConfig,
+    this.cacheKey,
     this.sessionHost,
     this.sessionAllowed,
   });
@@ -56,6 +58,9 @@ class PreparedRun {
   final List<ConfigField> configSchema;
   final Map<String, Object?> storedConfig;
 
+  /// The `cacheStorage` space of the run ([pluginCacheKey]); null: none.
+  final String? cacheKey;
+
   /// The host this run may send cookies to; null: none.
   final String? sessionHost;
 
@@ -64,10 +69,15 @@ class PreparedRun {
 }
 
 /// The host the user allowed [row] to send cookies to, or null.
-typedef SessionHostOf = String? Function(
+typedef SessionHostOf = RunSession? Function(
   PluginRow row,
   PluginManifest manifest,
 );
+
+/// Whether the package's scripts get `cacheStorage`. No package format does
+/// yet: the scripts of the current one take `cacheStorage` as a place for
+/// session tokens, which must stay in `localStorage` (the logs mask those).
+bool _usesCacheStorage(PluginManifest manifest) => false;
 
 /// Either what the run needs, or the outcome that ends it before anything
 /// starts.
@@ -153,9 +163,10 @@ Future<RunSetup> prepareRun(
     return const RunSetup.refused(RunFailed(RunFailReason.internal));
   }
   // AI plugins never get the session, whatever the caller asks.
-  final sessionHost = request.webSession && !manifest.kind.isAi
+  final session = request.webSession && !manifest.kind.isAi
       ? sessionHostOf?.call(row, manifest)
       : null;
+  final sessionHost = session?.host;
   // The key is the app's: a setting of the plugin under it never shows.
   merged.remove(webSessionConfigKey);
   return RunSetup.ready(
@@ -171,7 +182,17 @@ Future<RunSetup> prepareRun(
       sessionHost: sessionHost,
       sessionAllowed: sessionHost == null
           ? null
-          : () => sessionHostOf!(row, manifest) == sessionHost,
+          : () => sessionHostOf!(row, manifest)?.host == sessionHost,
+      cacheKey: _usesCacheStorage(manifest)
+          ? pluginCacheKey(
+              persistStorage: request.persistStorage,
+              installId: request.installId,
+              updatedAt: row.updatedAt,
+              storageRev: kept.rev,
+              storedConfig: stored.values,
+              session: session,
+            )
+          : null,
       storageJson: kept.json,
       storageRev: kept.rev,
       rowUpdatedAt: row.updatedAt,

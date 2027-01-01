@@ -108,7 +108,8 @@ scripts.
   Rejected outputs call `reportRejectedOutput` with fixed reasons; `reportProxyFailure`
   logs post-`stream` proxy failures under script `stream`.
 - **Failures (`OnlineFailure`, `decideOnlineRun`).** Classifies into **track**
-  (`gone`, `unsupported`, `invalidOutput`, `blockedHost`, `pluginMissing`),
+  (`gone`, `unsupported`, `restricted`, `live`, `invalidOutput`, `blockedHost`,
+  `pluginMissing`),
   **network** (`network`), or **source** (`rateLimited`, `paused`, `needsConfig`,
   `busy`, `timeout`, `pluginChanged`, `server`, `authFailed`, `authRequired`,
   `noScript`, `internal`) via `classifyFault` (see [plugins.md](plugins.md#canonical-runfault-mapping)).
@@ -180,7 +181,7 @@ nothing).
   text before upsert so valid ids replace, absent fields keep, and changed text
   without ids clears stale refs.
 - **Persistable URLs (`persistableCoverUrl`, `cover_rule.dart`).** `cover_url`
-  and `web_url` persist only for `https` URLs <= 2000 chars without userinfo,
+  and `web_url` persist only for `https` URLs <= 2048 chars without userinfo,
   port, or fragment, on a public host name (no IP address or local name) that
   is not one the user typed in the plugin's settings (as a URL or as
   `host[:port]`; `localStorage` does not count). A query parameter named like a

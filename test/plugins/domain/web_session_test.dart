@@ -85,4 +85,24 @@ void main() {
       expect(app('new').read(webSessionProvider), isEmpty);
     },
   );
+
+  test('a permission taken back is counted, one never given is not', () async {
+    final container = ProviderContainer(
+      overrides: [
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        deviceIdProvider.overrideWithValue('here'),
+      ],
+    );
+    addTearDown(container.dispose);
+    final notifier = container.read(webSessionProvider.notifier);
+    final before = WebSessionNotifier.revocations;
+
+    await notifier.revoke('p');
+    expect(WebSessionNotifier.revocations, before);
+
+    await notifier.allow('p', grants['p']!);
+    expect(WebSessionNotifier.revocations, before);
+    await notifier.revokeSite('music.example.com');
+    expect(WebSessionNotifier.revocations, before + 1);
+  });
 }

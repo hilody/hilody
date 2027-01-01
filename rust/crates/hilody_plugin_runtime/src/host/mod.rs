@@ -10,6 +10,7 @@
 //! absent: the script gets the prelude's own error when it calls the function.
 
 pub mod budget;
+pub mod cache;
 pub mod callback;
 pub mod console;
 pub mod emit;
@@ -33,6 +34,7 @@ use crate::collector::Collector;
 use crate::globals::eval_classic;
 use crate::types::{FetchOutcome, FetchRequest, FetchResponse, Pending, StreamCall, StreamReply};
 use budget::ByteBudget;
+use cache::CacheHandle;
 use late::LateDrain;
 
 /// Why a run was stopped (set by the interrupt handler or a blocked host call).
@@ -145,6 +147,8 @@ pub struct HostEnv {
     pub config: HashMap<String, String>,
     /// The plugin's stored map as JSON (empty text: nothing stored).
     pub storage_json: String,
+    /// The `cacheStorage` space of this run; `None`: no `cacheStorage`.
+    pub cache: Option<CacheHandle>,
     /// Set for a streaming run only.
     pub streaming: Option<StreamingEnv>,
 }
@@ -200,12 +204,13 @@ impl HostEnv {
 
 /// Installs the host API in the context.
 ///
-/// Install order: storage, console, `fetch` (and with it the stream natives of
+/// Install order: storage, cache, console, `fetch` (and with it the stream natives of
 /// a streaming run), sleep, `emit` (streaming runs only), `Html`.
 pub fn install<'js>(ctx: &Ctx<'js>, env: HostEnv) -> rquickjs::Result<()> {
     let env = Rc::new(env);
     let natives = Object::new(ctx.clone())?;
     storage::register(ctx, &natives, &env)?;
+    cache::register(ctx, &natives, &env)?;
     console::register(ctx, &natives, &env)?;
     fetch::register(ctx, &natives, &env)?;
     sleep::register(ctx, &natives, &env)?;

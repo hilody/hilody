@@ -1,6 +1,6 @@
+import '../../../plugins/domain/contract/shared_limits.dart';
 import '../../../plugins/domain/net/link_port.dart';
 import '../../../plugins/domain/package/host_rules.dart';
-import '../contract/contract_limits.dart';
 
 /// Query parameter names (lower case) that carry a credential or a signature.
 /// A link with one of them is never stored.
@@ -79,7 +79,7 @@ String? persistableCoverUrl(
   required Set<String> typedHosts,
   required Iterable<String> configValues,
 }) {
-  if (url == null || url.length > maxLinkChars) return null;
+  if (url == null || url.length > maxPluginUrlChars) return null;
   if (writesPort(url) || url.contains('#')) return null;
   final uri = Uri.tryParse(url);
   if (uri == null ||

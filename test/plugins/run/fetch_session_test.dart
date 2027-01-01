@@ -329,6 +329,8 @@ void main() {
       h = InstallHarness();
       final engine = FakePluginEngine((request, fetch) async {
         configs.add(request.config);
+        // No package format gets `cacheStorage` yet.
+        expect(request.cacheKey, isNull);
         final answer = await fetch(
           req('https://$_host/a', installId: request.installId),
         );
@@ -344,7 +346,8 @@ void main() {
         h,
         engine: engine,
         fetchHandler: handler(),
-        sessionHostOf: (_, _) => allowedHost,
+        sessionHostOf: (_, _) =>
+            allowedHost == null ? null : (host: allowedHost, revocations: 0),
       );
       await r.install(
         manifest: withConfig({
@@ -419,7 +422,7 @@ void main() {
           asked.add([for (final e in request.config) e.$1]);
           return const EngineResult(status: EngineStatus.ok, outputJson: '[]');
         }),
-        sessionHostOf: (_, _) => _host,
+        sessionHostOf: (_, _) => (host: _host, revocations: 0),
       );
       addTearDown(r.dispose);
       final held = await h.prepareFile(

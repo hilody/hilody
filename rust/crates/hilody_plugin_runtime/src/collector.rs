@@ -3,9 +3,10 @@
 //!
 //! The collector is created before the script runs, outside the panic guard,
 //! and host functions write into it as they go. Every result, whatever its
-//! status, takes its `logs`, `fetch_failure` and `storage_json` from here, so
-//! a timeout, a memory error, a cancel or even a panic loses nothing that was
-//! captured before it.
+//! status, takes its `logs` and `fetch_failure` from here, so a timeout, a
+//! memory error, a cancel or even a panic loses none of those. `storage_json`
+//! is given only for a run the script finished itself (a success or a script
+//! error).
 
 use std::sync::{Arc, Mutex, MutexGuard};
 

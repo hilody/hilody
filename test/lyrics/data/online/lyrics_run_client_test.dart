@@ -310,8 +310,12 @@ void main() {
       },
     );
 
-    test('unsupported and unavailable script errors are no lyrics', () async {
-      for (final kind in [RunErrorKind.unsupported, RunErrorKind.unavailable]) {
+    test('unsupported, unavailable and live errors are no lyrics', () async {
+      for (final kind in [
+        RunErrorKind.unsupported,
+        RunErrorKind.unavailable,
+        RunErrorKind.live,
+      ]) {
         port.outcome = RunScriptError(kind, 'x');
         final run = await fetch();
         expect(run, isA<SourceOk<LyricsBody?>>(), reason: '$kind');
@@ -322,6 +326,8 @@ void main() {
     test('other script errors are failures', () async {
       final cases = {
         RunErrorKind.auth: SourceFailKind.server,
+        // A failure, not "no lyrics": the item may be open to the user later.
+        RunErrorKind.restricted: SourceFailKind.server,
         RunErrorKind.server: SourceFailKind.server,
         RunErrorKind.rateLimited: SourceFailKind.rateLimited,
         RunErrorKind.quota: SourceFailKind.rateLimited,

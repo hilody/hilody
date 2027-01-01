@@ -1,4 +1,5 @@
 import '../../../foundation/text/unsafe_text.dart' show hasUnpairedSurrogate;
+import '../../../plugins/domain/contract/shared_limits.dart';
 import '../../../plugins/domain/package/text_clean.dart';
 
 import '../../domain/contract/contract_limits.dart';
@@ -11,8 +12,8 @@ final _control = RegExp(r'\p{Cc}', unicode: true);
 /// The reason [id] is not a usable plugin id, or null when it is. An id is
 /// handed back to the plugin untouched, so it is checked, never trimmed.
 String? idProblem(Object? id) {
-  if (id is! String || id.isEmpty || id.runes.length > maxIdRunes) {
-    return 'id must be 1 to $maxIdRunes characters';
+  if (id is! String || id.isEmpty || id.runes.length > maxPluginIdRunes) {
+    return 'id must be 1 to $maxPluginIdRunes characters';
   }
   if (_control.hasMatch(id)) return 'id has a control character';
   // A proxy URL cannot carry them: URI parsing removes dot segments.
@@ -60,7 +61,7 @@ OnlineCardKind? namedKind(Object? raw) =>
       artists: readCardArtists(raw['artists']),
       album: album ?? fallbackAlbum,
       albumInferred: album == null && fallbackAlbum != null,
-      duration: ms == null || ms > maxDurationMs
+      duration: ms == null || ms > maxPluginDurationMs
           ? null
           : Duration(milliseconds: ms),
       artworkUrl: artworkLink(raw['artworkUrl']),

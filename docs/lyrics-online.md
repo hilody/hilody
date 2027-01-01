@@ -30,7 +30,7 @@ crosses a port in `plugins/`:
   (before queueing and via `guard:` at turn start), failing closed
   (`noScript`/`notInstalled`) on errors. Item IDs are never logged.
 - **Outcome mapping (`LyricsRunClient.fetchSourceLyrics`):** `RunScriptError`
-  with `unavailable` or `unsupported` maps to `SourceOk(null)` (cached as a
+  with `unavailable`, `unsupported` or `live` maps to `SourceOk(null)` (cached as a
   miss, not a source failure). All other outcomes share `_decide` with lyrics
   plugins.
 
@@ -50,7 +50,7 @@ crosses a port in `plugins/`:
   - Search output must be an array; malformed/duplicate items and items past
     `maxProviderResults` are dropped with numbered reasons; a non-empty array
     with zero valid items throws `PluginOutputException` (broken plugin, not a
-    miss). `durationMs >= 24 h` is ignored.
+    miss). `durationMs` over 24 h is ignored.
   - Lyrics body cap is 1 MiB (`maxLyricsTextBytes`); `{instrumental: true}` wins
     over text and drops readings; `\r\n`, lone `\r`, `\u2028`, and `\u2029`
     normalize to `\n`, and C0 controls (except `\n`/`\t`), DEL and bidi

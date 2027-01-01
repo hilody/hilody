@@ -314,6 +314,7 @@ class PluginRunner {
       timeoutMs: wall.inMilliseconds,
       config: prepared.config,
       storageJson: prepared.storageJson,
+      cacheKey: prepared.cacheKey,
     );
     Future<EngineFetchResponse> fetch(EngineFetchRequest req) =>
         _fetch(req, context);

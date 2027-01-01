@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use crate::compile_check;
 use crate::engine::{self, failure, JobSpec};
+use crate::host::cache::{CacheHandle, CacheStore};
 use crate::host::emit::Emitter;
 use crate::host::late::LateDrain;
 use crate::host::{PluginHost, StreamingEnv};
@@ -138,6 +139,8 @@ struct Inner {
     pool: Option<Arc<Pool<QueuedJob>>>,
     stream_pool: Option<Arc<Pool<QueuedJob>>>,
     late: Arc<LateDrain>,
+    /// Every `cacheStorage` space; lives as long as the runtime.
+    cache: Arc<CacheStore>,
     on_thread_start: Option<ThreadStartHook>,
     /// The effective thread stack (see [`RuntimeConfig::stack_bytes`]).
     stack_bytes: usize,
@@ -262,6 +265,9 @@ impl Inner {
             storage_json: request.storage_json,
             host,
             late: self.late.clone(),
+            cache: request
+                .cache_key
+                .map(|name| CacheHandle::open(&self.cache, name)),
             streaming,
             ..spec
         };
@@ -341,6 +347,7 @@ impl PluginRuntime {
                 pool,
                 stream_pool,
                 late: Arc::new(LateDrain::new(config.on_thread_start.clone())),
+                cache: Arc::default(),
                 on_thread_start: config.on_thread_start,
                 stack_bytes,
                 stream_wall_cap: if config.stream_wall_cap.is_zero() {

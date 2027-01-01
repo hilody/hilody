@@ -42,40 +42,42 @@ OnlineRunFailed _fail(
 
 /// The online column of the shared fault: the failure and its parameters.
 /// [role] tells a stream's `auth` from a page's.
-OnlineFailure _fromFault(RunFault fault, OnlineScriptRole role) =>
-    switch (fault.kind) {
-      RunFaultKind.rateLimited || RunFaultKind.quota => OnlineFailure(
-        OnlineFailureKind.rateLimited,
-        retryAfter: fault.retryAfter,
-      ),
-      RunFaultKind.network => const OnlineFailure(OnlineFailureKind.network),
-      RunFaultKind.timeout => const OnlineFailure(OnlineFailureKind.timeout),
-      RunFaultKind.blockedHost => const OnlineFailure(
-        OnlineFailureKind.blockedHost,
-      ),
-      RunFaultKind.server when fault.insecure => const OnlineFailure(
-        OnlineFailureKind.insecure,
-      ),
-      RunFaultKind.server ||
-      RunFaultKind.notConsented ||
-      RunFaultKind.invalidRequest => const OnlineFailure(
-        OnlineFailureKind.server,
-      ),
-      // Wrong credentials on any script are the source's problem. A stream's
-      // own kind lets the player tell it from a page's.
-      RunFaultKind.auth => OnlineFailure(switch (role) {
-        OnlineScriptRole.stream => OnlineFailureKind.authRequired,
-        OnlineScriptRole.page => OnlineFailureKind.authFailed,
-      }),
-      RunFaultKind.gone => const OnlineFailure(OnlineFailureKind.gone),
-      RunFaultKind.unsupported => const OnlineFailure(
-        OnlineFailureKind.unsupported,
-      ),
-      RunFaultKind.invalidOutput => const OnlineFailure(
-        OnlineFailureKind.invalidOutput,
-      ),
-      RunFaultKind.internal => const OnlineFailure(OnlineFailureKind.internal),
-    };
+OnlineFailure _fromFault(
+  RunFault fault,
+  OnlineScriptRole role,
+) => switch (fault.kind) {
+  RunFaultKind.rateLimited || RunFaultKind.quota => OnlineFailure(
+    OnlineFailureKind.rateLimited,
+    retryAfter: fault.retryAfter,
+  ),
+  RunFaultKind.network => const OnlineFailure(OnlineFailureKind.network),
+  RunFaultKind.timeout => const OnlineFailure(OnlineFailureKind.timeout),
+  RunFaultKind.blockedHost => const OnlineFailure(
+    OnlineFailureKind.blockedHost,
+  ),
+  RunFaultKind.server when fault.insecure => const OnlineFailure(
+    OnlineFailureKind.insecure,
+  ),
+  RunFaultKind.server ||
+  RunFaultKind.notConsented ||
+  RunFaultKind.invalidRequest => const OnlineFailure(OnlineFailureKind.server),
+  // Wrong credentials on any script are the source's problem. A stream's
+  // own kind lets the player tell it from a page's.
+  RunFaultKind.auth => OnlineFailure(switch (role) {
+    OnlineScriptRole.stream => OnlineFailureKind.authRequired,
+    OnlineScriptRole.page => OnlineFailureKind.authFailed,
+  }),
+  RunFaultKind.gone => const OnlineFailure(OnlineFailureKind.gone),
+  RunFaultKind.unsupported => const OnlineFailure(
+    OnlineFailureKind.unsupported,
+  ),
+  RunFaultKind.restricted => const OnlineFailure(OnlineFailureKind.restricted),
+  RunFaultKind.live => const OnlineFailure(OnlineFailureKind.live),
+  RunFaultKind.invalidOutput => const OnlineFailure(
+    OnlineFailureKind.invalidOutput,
+  ),
+  RunFaultKind.internal => const OnlineFailure(OnlineFailureKind.internal),
+};
 
 /// The online column of the run contract, one row per outcome. No `default`:
 /// a new outcome, error kind or reason breaks the build.

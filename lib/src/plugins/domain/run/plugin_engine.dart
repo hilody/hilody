@@ -25,14 +25,21 @@ enum EngineErrorKind {
   auth,
   quota,
 
-  /// The item is gone: removed, or geo-blocked for this user.
+  /// The item is gone: removed, or it does not exist.
   unavailable,
 
   /// A network failure the plugin saw itself.
   network,
 
-  /// Content the plugin cannot play or serve, e.g. a livestream.
+  /// Content the plugin cannot play or serve.
   unsupported,
+
+  /// The item is there, but this user may not have it: a paid plan, an age
+  /// check, a region or a permission of the item.
+  restricted,
+
+  /// The item is a live broadcast.
+  live,
 }
 
 /// How the host answered a fetch of the script.
@@ -66,6 +73,7 @@ class EngineRequest {
     required this.timeoutMs,
     required this.config,
     required this.storageJson,
+    this.cacheKey,
   });
 
   final int job;
@@ -80,6 +88,10 @@ class EngineRequest {
 
   /// The plugin's stored map as JSON; empty means nothing stored.
   final String storageJson;
+
+  /// The `cacheStorage` space: empty is dropped with the run, null gives the
+  /// script no `cacheStorage`.
+  final String? cacheKey;
 }
 
 /// A script exception.

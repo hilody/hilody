@@ -5,9 +5,6 @@ import 'lyrics_candidate.dart';
 /// Most results one `search` answer may carry; the rest is dropped.
 const maxProviderResults = 20;
 
-/// Longest result id, in characters.
-const maxRemoteIdLength = 256;
-
 /// Longest title, artist or album, in code points.
 const maxLabelLength = 512;
 
@@ -19,9 +16,6 @@ const maxRomanizedBytes = 512 * 1024;
 
 /// Largest serialized ruby payload, in UTF-8 bytes.
 const maxRubyBytes = 512 * 1024;
-
-/// A duration of this much or more is not believed: the result has none.
-const maxCandidateDuration = Duration(hours: 24);
 
 /// The data a plugin script returned does not have the documented shape.
 /// [reason] is runtime-made text naming the field, never a script value, so

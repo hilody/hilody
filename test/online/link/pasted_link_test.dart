@@ -49,7 +49,7 @@ void main() {
       'https://audius.co:8443/',
       'https://audius.co:443/',
       'https://bücher.example/',
-      'https://a.example/${'a' * 2000}',
+      'https://a.example/'.padRight(2049, 'a'),
       'https://a.example/\nx',
       '',
       '   ',

@@ -153,6 +153,16 @@ void main() {
     expect(find.text('$_host · 2 cookies'), findsOneWidget);
   });
 
+  testWidgets('saved cookies open a new cache space', (tester) async {
+    await _pump(tester);
+    await _open(tester);
+    final before = WebSessionNotifier.revocations;
+    await _type(tester, 'SID=other-account');
+    expect(WebSessionNotifier.revocations, before);
+    await _tap(tester, 'Save');
+    expect(WebSessionNotifier.revocations, greaterThan(before));
+  });
+
   testWidgets('a second tap while the cookies are read opens one box', (
     tester,
   ) async {
