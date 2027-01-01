@@ -177,6 +177,19 @@
     clear: function clear() { n.storageClear(); }
   }));
 
+  if (n.cacheGet !== undefined) {
+    define('cacheStorage', freeze({
+      getItem: function getItem(key) { return orNull(n.cacheGet(strict(key))); },
+      setItem: function setItem(key, value) {
+        if (!n.cacheSet(strict(key), strict(value))) {
+          throw makeError('QuotaExceededError', 'one cacheStorage entry is larger than 1 MiB');
+        }
+      },
+      removeItem: function removeItem(key) { n.cacheRemove(strict(key)); },
+      clear: function clear() { n.cacheClear(); }
+    }));
+  }
+
   // Html: `Element` and `Elements` keep their Rust handles in private fields, so
   // a script can neither read nor make up a handle. The constructors need a token
   // only this closure has, so `new el.constructor(...)` cannot forge one either.

@@ -71,6 +71,7 @@ Pinned in `rust/crates/hilody_plugin_runtime/src/limits.rs`:
 | Shared Rust byte budget | 16 MiB (`RUST_BYTE_BUDGET`): unread `fetch` bodies, parsed `Html`, stream buffers, temp HTML serialisation | Throws `RangeError`; run ends `Memory` |
 | `Html.parse` input | 4 MiB UTF-8 (`MAX_HTML_INPUT_BYTES`) | Throws `RangeError` |
 | `localStorage` | 64 KiB keys + values UTF-8 (`STORAGE_QUOTA_BYTES`) | Throws `QuotaExceededError` |
+| `cacheStorage` | 1 MiB keys + values UTF-8 and 4096 entries per space (`CACHE_QUOTA_BYTES`, `CACHE_MAX_ENTRIES`), 16 MiB for all spaces (`CACHE_TOTAL_BYTES`) | Drops the oldest writes, then the least recently used spaces; only one entry over 1 MiB throws `QuotaExceededError` |
 | Console output | 500 chars/line, 50 lines/call | Cut; > 50 calls -> line 50 is `… N lines dropped` |
 
 Timeouts and cancels raise an uncatchable interrupt (`try { while (true) {} } catch (e) {}` stops; ~100 ms cancel latency, 50 ms poll).
@@ -201,6 +202,23 @@ Per-install string KV store (`getItem`, `setItem` string-coerced, `removeItem`,
 `clear`), 64 KiB UTF-8 quota (over quota throws `QuotaExceededError` unchanged).
 Persists only on `Ok`/`ScriptError` when enabled (`ai-chat` and `autocomplete`
 never read or persist storage). Overlapping runs: last writer wins.
+
+### `cacheStorage`
+
+A string cache with the four methods of `localStorage`, held in RAM. It lasts
+until the app closes at the latest and **any entry may be gone at any time**.
+No package format gets it yet: `typeof cacheStorage` is `'undefined'`.
+
+- A write is kept even when the run then times out or is cancelled. Runs that
+  overlap share the space key by key, so neither replaces the other's map.
+- The space changes with a reinstall, an update, a data wipe, a changed
+  setting and a withdrawn web sign-in. A run with a web session has a space of
+  its own. A run that keeps no storage (chat, suggestions, metadata) gets one
+  that ends with it.
+- Do not cache an account's private content: signing out or switching account
+  on the web page itself is invisible to the app.
+- Sign-in and session tokens belong in `localStorage`: the log redaction does
+  not read `cacheStorage`.
 
 ### `console` and `Log`
 
@@ -813,8 +831,7 @@ enables normal prose typing.
 ## What is absent
 
 Absent from the runtime: `XMLHttpRequest`, `WebSocket`, `require`, `import`,
-`setTimeout`, `setInterval`, modules, filesystem/process APIs, WebView, and
-`cacheStorage`.
+`setTimeout`, `setInterval`, modules, filesystem/process APIs, and WebView.
 
 `eval` and `Function` are deleted from `globalThis`, so `eval(...)` and
 `Function(...)` throw `ReferenceError`. Reading `.constructor` on any function

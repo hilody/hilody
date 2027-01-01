@@ -43,6 +43,11 @@ priority (user-facing latency). Any configured `stack_bytes` below
 `SCRIPT_STACK_BYTES` (1 MiB) of JS stack and native recursion (`JSON.parse`,
 `String`) must hit QuickJS's limit before overflowing the OS stack.
 
+`cacheStorage` spaces (`host/cache.rs`) are owned by the `PluginRuntime`
+instance, in RAM only. The app names the space of a run in
+`ScriptRequest::cache_key` (`domain/run/cache_key.dart`); `None` leaves
+`cacheStorage` undefined, which is what every package gets today.
+
 Lifecycle invariants:
 
 - Every job creates a fresh QuickJS `Runtime` and `Context` on its worker,

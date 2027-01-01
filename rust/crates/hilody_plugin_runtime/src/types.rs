@@ -46,6 +46,10 @@ pub struct ScriptRequest {
     /// The plugin's stored map as a JSON object of strings (`localStorage`).
     /// Empty text means nothing stored.
     pub storage_json: String,
+    /// Names the `cacheStorage` space of the run: runs with the same name see
+    /// each other's entries, an empty name is a space dropped with the run, and
+    /// `None` gives the script no `cacheStorage`.
+    pub cache_key: Option<String>,
 }
 
 /// One `fetch` of the script, handed to the host.

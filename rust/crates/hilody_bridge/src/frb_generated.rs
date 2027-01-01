@@ -2235,6 +2235,7 @@ impl SseDecode for crate::api::plugin_runtime::PluginScriptRequest {
         let mut var_timeoutMs = <u32>::sse_decode(deserializer);
         let mut var_config = <Vec<(String, String)>>::sse_decode(deserializer);
         let mut var_storageJson = <String>::sse_decode(deserializer);
+        let mut var_cacheKey = <Option<String>>::sse_decode(deserializer);
         return crate::api::plugin_runtime::PluginScriptRequest {
             job: var_job,
             install_id: var_installId,
@@ -2244,6 +2245,7 @@ impl SseDecode for crate::api::plugin_runtime::PluginScriptRequest {
             timeout_ms: var_timeoutMs,
             config: var_config,
             storage_json: var_storageJson,
+            cache_key: var_cacheKey,
         };
     }
 }
@@ -3251,6 +3253,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::plugin_runtime::PluginScriptR
             self.timeout_ms.into_into_dart().into_dart(),
             self.config.into_into_dart().into_dart(),
             self.storage_json.into_into_dart().into_dart(),
+            self.cache_key.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4388,6 +4391,7 @@ impl SseEncode for crate::api::plugin_runtime::PluginScriptRequest {
         <u32>::sse_encode(self.timeout_ms, serializer);
         <Vec<(String, String)>>::sse_encode(self.config, serializer);
         <String>::sse_encode(self.storage_json, serializer);
+        <Option<String>>::sse_encode(self.cache_key, serializer);
     }
 }
 

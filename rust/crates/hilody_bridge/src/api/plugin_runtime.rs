@@ -55,6 +55,9 @@ pub struct PluginScriptRequest {
     /// The plugin's stored map (`localStorage`) as a JSON object of strings;
     /// empty text means nothing stored.
     pub storage_json: String,
+    /// Names the `cacheStorage` space of the run: empty is a space dropped
+    /// with the run, `None` gives the script no `cacheStorage`.
+    pub cache_key: Option<String>,
 }
 
 /// One `fetch` of the script, handed to Dart.

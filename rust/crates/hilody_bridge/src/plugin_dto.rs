@@ -41,6 +41,7 @@ impl From<PluginScriptRequest> for rt::ScriptRequest {
             timeout_ms: r.timeout_ms,
             config: r.config,
             storage_json: r.storage_json,
+            cache_key: r.cache_key,
         }
     }
 }

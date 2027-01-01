@@ -2128,8 +2128,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PluginScriptRequest dco_decode_plugin_script_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return PluginScriptRequest(
       job: dco_decode_u_32(arr[0]),
       installId: dco_decode_String(arr[1]),
@@ -2139,6 +2139,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       timeoutMs: dco_decode_u_32(arr[5]),
       config: dco_decode_list_record_string_string(arr[6]),
       storageJson: dco_decode_String(arr[7]),
+      cacheKey: dco_decode_opt_String(arr[8]),
     );
   }
 
@@ -3399,6 +3400,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_timeoutMs = sse_decode_u_32(deserializer);
     var var_config = sse_decode_list_record_string_string(deserializer);
     var var_storageJson = sse_decode_String(deserializer);
+    var var_cacheKey = sse_decode_opt_String(deserializer);
     return PluginScriptRequest(
       job: var_job,
       installId: var_installId,
@@ -3408,6 +3410,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       timeoutMs: var_timeoutMs,
       config: var_config,
       storageJson: var_storageJson,
+      cacheKey: var_cacheKey,
     );
   }
 
@@ -4752,6 +4755,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.timeoutMs, serializer);
     sse_encode_list_record_string_string(self.config, serializer);
     sse_encode_String(self.storageJson, serializer);
+    sse_encode_opt_String(self.cacheKey, serializer);
   }
 
   @protected

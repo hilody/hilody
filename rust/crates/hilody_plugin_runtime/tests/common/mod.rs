@@ -128,6 +128,7 @@ pub fn request_with(
         timeout_ms,
         config: Vec::new(),
         storage_json: String::new(),
+        cache_key: None,
     }
 }
 

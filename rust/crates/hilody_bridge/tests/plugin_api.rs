@@ -86,6 +86,7 @@ fn request(job: u32, code: &str) -> PluginScriptRequest {
         timeout_ms: 0,
         config: Vec::new(),
         storage_json: String::new(),
+        cache_key: None,
     }
 }
 

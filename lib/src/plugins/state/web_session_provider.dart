@@ -63,6 +63,12 @@ class WebSessionNotifier extends SettingNotifier<Map<String, WebSessionGrant>> {
 
   WebSessionNotifier._(super.setting);
 
+  static int _revocations = 0;
+
+  /// How many times permissions were taken back in this process. It only rises,
+  /// so a cache space named with it is never opened again.
+  static int get revocations => _revocations;
+
   /// Plugins that are gone drop out here; an unknown list drops nothing.
   Future<void> allow(String installId, WebSessionGrant grant) {
     final installed = ref.read(installedPluginsProvider).value;
@@ -93,7 +99,9 @@ class WebSessionNotifier extends SettingNotifier<Map<String, WebSessionGrant>> {
       for (final e in state.entries)
         if (!gone(e.key, e.value)) e.key: e.value,
     };
-    return next.length == state.length ? Future.value() : _saveNow(next);
+    if (next.length == state.length) return Future.value();
+    _revocations++;
+    return _saveNow(next);
   }
 
   /// A permission taken back reaches the disk at once: a killed app must not

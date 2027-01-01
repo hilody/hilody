@@ -95,14 +95,18 @@ final pluginRunnerProvider = Provider<PluginRunner>(
     streamAdmission: ref.watch(streamRunAdmissionProvider),
     streamHandler: ref.watch(pluginStreamHandlerProvider),
     // Read at each run, never watched: a rebuilt runner loses its state.
-    sessionHostOf: (row, manifest) => ref.read(webViewSupportedProvider)
-        ? grantedSessionHost(
-            ref.read(webSessionProvider),
-            row.installId,
-            row.installedAt,
-            manifest,
-          )
-        : null,
+    sessionHostOf: (row, manifest) {
+      if (!ref.read(webViewSupportedProvider)) return null;
+      final host = grantedSessionHost(
+        ref.read(webSessionProvider),
+        row.installId,
+        row.installedAt,
+        manifest,
+      );
+      return host == null
+          ? null
+          : (host: host, revocations: WebSessionNotifier.revocations);
+    },
     rows: ref.watch(pluginRowsProvider),
     files: ref.watch(pluginFilesProvider),
     config: ref.watch(pluginConfigStoreProvider),

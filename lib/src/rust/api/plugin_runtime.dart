@@ -314,6 +314,10 @@ class PluginScriptRequest {
   /// empty text means nothing stored.
   final String storageJson;
 
+  /// Names the `cacheStorage` space of the run: empty is a space dropped
+  /// with the run, `None` gives the script no `cacheStorage`.
+  final String? cacheKey;
+
   const PluginScriptRequest({
     required this.job,
     required this.installId,
@@ -323,6 +327,7 @@ class PluginScriptRequest {
     required this.timeoutMs,
     required this.config,
     required this.storageJson,
+    this.cacheKey,
   });
 
   @override
@@ -334,7 +339,8 @@ class PluginScriptRequest {
       inputJson.hashCode ^
       timeoutMs.hashCode ^
       config.hashCode ^
-      storageJson.hashCode;
+      storageJson.hashCode ^
+      cacheKey.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -348,7 +354,8 @@ class PluginScriptRequest {
           inputJson == other.inputJson &&
           timeoutMs == other.timeoutMs &&
           config == other.config &&
-          storageJson == other.storageJson;
+          storageJson == other.storageJson &&
+          cacheKey == other.cacheKey;
 }
 
 /// Result of one run. Every field is filled whatever the status.

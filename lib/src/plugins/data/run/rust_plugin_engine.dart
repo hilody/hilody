@@ -102,6 +102,7 @@ rust.PluginScriptRequest _toBridgeRequest(EngineRequest request) =>
       timeoutMs: request.timeoutMs,
       config: request.config,
       storageJson: request.storageJson,
+      cacheKey: request.cacheKey,
     );
 
 /// A bridge stream call as the engine's plain type.

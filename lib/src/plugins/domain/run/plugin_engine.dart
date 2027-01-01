@@ -66,6 +66,7 @@ class EngineRequest {
     required this.timeoutMs,
     required this.config,
     required this.storageJson,
+    this.cacheKey,
   });
 
   final int job;
@@ -80,6 +81,10 @@ class EngineRequest {
 
   /// The plugin's stored map as JSON; empty means nothing stored.
   final String storageJson;
+
+  /// The `cacheStorage` space: empty is dropped with the run, null gives the
+  /// script no `cacheStorage`.
+  final String? cacheKey;
 }
 
 /// A script exception.
