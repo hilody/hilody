@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart';
 
 import '../../../database/app_database.dart';
@@ -48,15 +46,15 @@ class ImportSession {
 
   /// Runs a write and answers how many rows it changed.
   Future<int> write(String sql, [List<Object?> args = const []]) =>
-      db.customUpdate(sql, variables: _variables(args));
+      db.customUpdate(sql, variables: variables(args));
 
   Future<List<QueryRow>> rows(String sql, [List<Object?> args = const []]) =>
-      db.customSelect(sql, variables: _variables(args)).get();
+      db.customSelect(sql, variables: variables(args)).get();
 
   Future<int> count(String sql, [List<Object?> args = const []]) async =>
       (await rows(sql, args)).single.read<int>('n');
 
-  List<Variable> _variables(List<Object?> args) => [
+  List<Variable> variables(List<Object?> args) => [
     for (final value in args) Variable(value),
   ];
 }
@@ -67,8 +65,6 @@ String lines(List<String> fields) =>
     '(SELECT key AS n, '
     '${fields.map((f) => "json_extract(value, '\$.$f') AS $f").join(', ')} '
     'FROM json_each(?))';
-
-String jsonList(Iterable<Object?> values) => jsonEncode(values.toList());
 
 const _temporary = [
   'restore_source',

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../database/database.dart';
 import '../../../database/exclusion_sql.dart';
+import '../../../database/playlist_entry_sql.dart' show jsonList;
 import '../../../library/data/scan/track_row_builder.dart';
 import '../../../library/domain/scan/read_rules.dart';
 import '../../../library/domain/scan/tag_read.dart';
@@ -142,7 +143,7 @@ Future<void> createSongs(ImportSession s) async {
     for (final row in await s.rows(
       'SELECT id, uid FROM tracks '
       'WHERE uid IN (SELECT value FROM json_each(?))',
-      [jsonList(written.map((w) => w.$2))],
+      [jsonList(written.map((w) => w.$2)).value],
     ))
       row.read<String>('uid'): row.read<int>('id'),
   };

@@ -1,3 +1,4 @@
+import '../../../database/playlist_entry_sql.dart' show jsonList;
 import '../../../media/domain/library_keys.dart';
 import 'import_session.dart';
 
@@ -32,7 +33,7 @@ Future<({int plays, int unmatched})> importPlays(
     'WHERE play_log.deleted_at IS NOT NULL AND ?',
     [
       importedPlayDevice,
-      jsonList(await _foreignContexts(s, batch)),
+      jsonList(await _foreignContexts(s, batch)).value,
       batch,
       s.now,
       s.revive ? 1 : 0,

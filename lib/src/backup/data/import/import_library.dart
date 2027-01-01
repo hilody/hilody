@@ -60,7 +60,7 @@ Future<void> importPlaylists(ImportSession s, String batch) async {
       continue;
     }
     await s.run('INSERT OR IGNORE INTO restore_lists VALUES (?)', [uid]);
-    final added = await s.rows(
+    final added = await s.db.customWriteReturning(
       'INSERT INTO playlists '
       '(uid, name, name_key, kind, description, created_at, updated_at) '
       'VALUES (?, ?, ?, ?, ?, ?, ?) '
@@ -70,7 +70,7 @@ Future<void> importPlaylists(ImportSession s, String batch) async {
       'origin_locator = NULL, origin_revision = NULL, updated_at = ? '
       'WHERE playlists.deleted_at IS NOT NULL AND ? '
       'ON CONFLICT DO NOTHING RETURNING id',
-      [
+      variables: s.variables([
         uid,
         line.read<String>('name'),
         line.readNullable<String>('name_key'),
@@ -80,7 +80,7 @@ Future<void> importPlaylists(ImportSession s, String batch) async {
         line.read<int>('updated_at'),
         s.now,
         s.revive ? 1 : 0,
-      ],
+      ]),
     );
     if (added.isEmpty) continue;
     s.playlists++;
