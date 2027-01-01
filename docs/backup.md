@@ -269,7 +269,8 @@ removed or remote source.
 (`remote`), songs of removed sources (`remote` stays, the others `hidden`),
 and songs of a music folder here that the old device had lost (`missing`, or
 `hidden` in an excluded or turned off folder; only once steps 3 and 4 could
-run). The rest wait for a scan. Name lists are written as the file has them;
+run). Songs of a removed music folder wait for steps 3 and 4 as well. The rest
+wait for a scan. Name lists are written as the file has them;
 `raw_names` are split by the rules of this device. Cover and web links are kept
 for plugin songs only, and only `https` to a public host without a credential:
 such a cover is loaded from that host, which then sees the IP address.

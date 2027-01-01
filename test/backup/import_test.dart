@@ -759,6 +759,30 @@ void main() {
     expect(await one('SELECT count(credential_ref) FROM sources'), 0);
   });
 
+  test('a song of a removed music folder waits for the scan', () async {
+    final here = await folder('L-new', '/music', scanned: false);
+    final file = backup({
+      BackupPart.sources: [
+        source('X-old', 'local', {'mount_root': '/music/sub', 'deleted_at': 9}),
+      ],
+      BackupPart.tracks: [
+        song('t1', 'X-old', 'a.mp3', {'status': 'hidden', 'size_bytes': 5}),
+      ],
+      BackupPart.playlists: [playlist('p1')],
+      BackupPart.playlistEntries: [entry('e1', 'p1', 't1')],
+    });
+
+    await run(file);
+    expect(await all('SELECT * FROM tracks'), isEmpty);
+
+    await track(here, 'sub/a.mp3', {'size_bytes': 5});
+    await db.customStatement('UPDATE source_mounts SET last_scan_at = 1');
+    await run(file);
+    expect(await entries(), [
+      {'locator': 'sub/a.mp3'},
+    ]);
+  });
+
   test('a plugin song never becomes a file of the same name', () async {
     final here = await folder('L-new', '/music');
     const same = {
