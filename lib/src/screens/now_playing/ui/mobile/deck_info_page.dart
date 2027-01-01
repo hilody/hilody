@@ -10,6 +10,7 @@ import '../../../../library/domain/history/history_days.dart';
 import '../../../../library/domain/info/release_date.dart';
 import '../../../../library/domain/info/song_details.dart';
 import '../../../../library/state/info/song_details_providers.dart';
+import '../../../../online/state/match/other_places.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../plugins/state/remote_sources_provider.dart';
 
@@ -171,9 +172,19 @@ class _TilesState extends ConsumerState<_Tiles> {
       final source = ref.watch(
         remoteSourcesProvider.select((s) => s.nameOf(remote.installId)),
       );
+      final from = ref.watch(playingFromProvider(remote));
       rows = [
         [
-          fact(l10n.libraryInfoGroupSource, source, short: false),
+          fact(
+            l10n.libraryInfoGroupSource,
+            source == null || from == null
+                ? source
+                : l10n.onlineMatchHeadFrom(
+                    source,
+                    from.name ?? l10n.onlineMatchLibraryCopy,
+                  ),
+            short: false,
+          ),
           fact(l10n.libraryInfoReleased, _released(released, year)),
         ],
       ];
