@@ -893,6 +893,21 @@ void main() {
       },
     );
 
+    test(
+      'a forced pause overrules a pending play, the user\'s does not',
+      () async {
+        await make();
+        await h.play();
+        await settleAll();
+        controls.commandCtrl.add(const Pause());
+        await settleAll();
+        expect(h.c.overrules.value, 0);
+        controls.commandCtrl.add(const Pause(immediate: true));
+        await settleAll();
+        expect(h.c.overrules.value, 1);
+      },
+    );
+
     test('user pause during an Android interruption cancels the resume at interruption end', () async {
       await make();
       final handler = AndroidMediaHandler();

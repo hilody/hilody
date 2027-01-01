@@ -420,7 +420,11 @@ class MediaSessionBridge implements PlaybackFocus {
       case Play():
         run = controller.play();
       case Pause(:final immediate):
-        if (!immediate) {
+        if (immediate) {
+          // Unplugged or interrupted: a song still being looked up must not
+          // start out loud afterwards.
+          controller.overrulePendingPlays();
+        } else {
           cancelPendingResume();
           controls.updatePlaying(false);
         }

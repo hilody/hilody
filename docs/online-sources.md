@@ -252,8 +252,9 @@ was playing goes on until a version is there.
 - **Newest intent wins:** the controller takes a `PlayRequests` number on the
   tap and checks it, and `PlayerController.overrules`, right before
   `playTracks`, with no await between. A newer request cancels the lookup at
-  once, and so do picking a queue entry, Stop, clearing the queue and the sleep
-  timer running out: the row is as untouched and nothing plays later. Next,
+  once, and so do picking a queue entry, Stop, clearing the queue, the sleep
+  timer running out and a pause the system forces (headphones unplugged, a
+  call): the row is as untouched and nothing plays later. Next, the user's
   Pause and a song ending do not. Leaving or covering the page does not either:
   a sure version still plays, but no sheet or dialog opens (`pageTakesKeys`),
   and an unsure row keeps saying so.
