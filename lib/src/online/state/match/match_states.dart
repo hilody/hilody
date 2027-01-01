@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -51,10 +52,9 @@ final playMatcherProvider = Provider<PlayMatcher>(
   ),
 );
 
-/// `PlayerController.entryPicks`, behind a provider so a test needs no player.
-final entryPicksProvider = Provider<int Function()>(
-  (ref) =>
-      () => ref.read(playerControllerProvider).entryPicks,
+/// `PlayerController.overrules`, behind a provider so a test needs no player.
+final playOverrulesProvider = Provider<ValueListenable<int>>(
+  (ref) => ref.watch(playerControllerProvider).overrules,
 );
 
 /// The remembered versions of one view-only source's songs: one stream for all
@@ -139,15 +139,22 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     final entry = state[key];
     if (entry is MatchFinding) return const MatchIgnored();
     final newest = _begin();
+    final overrules = ref.read(playOverrulesProvider);
     final finding = MatchFinding();
     // A stored answer is shown again without looking.
     if (entry is! MatchPending) _set(key, finding);
-    // The container's: a provider nobody listens to has its own paused.
-    final sub = ref.container.listen(playRequestsProvider, (_, _) {
+    void giveUpIfOvertaken() {
       if (newest()) return;
       finding.cancel.cancel();
       _drop(key, finding);
-    });
+    }
+
+    // The container's: a provider nobody listens to has its own paused.
+    final sub = ref.container.listen(
+      playRequestsProvider,
+      (_, _) => giveUpIfOvertaken(),
+    );
+    overrules.addListener(giveUpIfOvertaken);
     try {
       final sources = await _playingSources();
       if (!newest()) return const MatchIgnored();
@@ -195,6 +202,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
       return newest() ? const MatchError() : const MatchIgnored();
     } finally {
       sub.close();
+      overrules.removeListener(giveUpIfOvertaken);
       _drop(key, finding);
     }
   }
@@ -220,14 +228,14 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
   }
 
   /// Takes a play request, in the synchronous part of the caller; the answer
-  /// says whether it is still the newest one and no queue entry was picked.
+  /// says whether it is still the newest one and the player overruled nothing.
   bool Function() _begin() {
     final requests = ref.read(playRequestsProvider.notifier);
-    final picks = ref.read(entryPicksProvider);
+    final overrules = ref.read(playOverrulesProvider);
     // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
     final request = requests.begin();
-    final before = picks();
-    return () => requests.isNewest(request) && picks() == before;
+    final before = overrules.value;
+    return () => requests.isNewest(request) && overrules.value == before;
   }
 
   Future<MatchOutcome> _start(

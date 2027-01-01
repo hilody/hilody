@@ -195,13 +195,24 @@ void main() {
     );
   });
 
+  test('stop overrules a pending play; pause and next do not', () async {
+    await h.play();
+    await h.c.pause();
+    await h.c.next();
+    await h.settle();
+    expect(h.c.overrules.value, 0);
+    final stopped = h.c.stop();
+    expect(h.c.overrules.value, 1);
+    await stopped;
+  });
+
   test('playEntry jumps and plays', () async {
     await h.play();
     await h.c.pause();
     await h.settle();
     final picked = h.c.playEntry(entryAt(3));
     // Counted on the press, before its turn comes.
-    expect(h.c.entryPicks, 1);
+    expect(h.c.overrules.value, 1);
     await picked;
     await h.settle();
     expect(h.c.queueState.current, 3);

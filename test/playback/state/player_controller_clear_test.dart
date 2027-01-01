@@ -143,4 +143,12 @@ void main() {
     expect(h.notices.whereType<QueueEnd>(), isEmpty);
     expect(cleared, hasLength(1));
   });
+
+  test('clearing overrules a pending play on the press', () async {
+    await h.play();
+    await h.settle();
+    final clear = h.c.clearQueue();
+    expect(h.c.overrules.value, 1);
+    await clear;
+  });
 }

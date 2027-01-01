@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter/foundation.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/state/actions/online_favorite_locators_provider.dart';
@@ -45,7 +46,7 @@ List<Override> matchOverrides(
   matchedTracksProvider('audius').overrideWith((ref) => Stream.value(matched)),
   playMatcherProvider.overrideWithValue(matcher),
   playbackCommandsProvider.overrideWithValue(commands),
-  entryPicksProvider.overrideWithValue(() => 0),
+  playOverrulesProvider.overrideWithValue(ValueNotifier(0)),
   playingSourcesProvider.overrideWithValue(
     AsyncData([for (final id in sources) playingRow(id)]),
   ),

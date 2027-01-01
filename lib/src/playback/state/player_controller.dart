@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, listEquals;
 import 'package:logging/logging.dart';
 
 import '../../media/domain/play_context.dart';
@@ -333,10 +334,14 @@ class PlayerController implements PlaybackCommands {
   /// since. Without a network playback does not move off it.
   int? _askedEntry;
 
-  /// How many times an entry was picked with [playEntry]: a play that is still
-  /// being looked up compares it, so it never replaces the user's pick.
-  int get entryPicks => _entryPicks;
-  int _entryPicks = 0;
+  /// Moves on whenever a play still being looked up elsewhere must be given
+  /// up: a queue entry is picked, playback is stopped or the queue cleared,
+  /// or the sleep timer runs out.
+  ValueListenable<int> get overrules => _overrules;
+  final _overrules = ValueNotifier(0);
+
+  /// Also for the sleep timer, whose minutes run out outside the player.
+  void overrulePendingPlays() => _overrules.value++;
 
   /// An asked song that never opened: a failure stops on it.
   bool _stopsOn(int entryId) => entryId == _askedEntry && !_loadedOk;
@@ -1023,16 +1028,20 @@ class PlayerController implements PlaybackCommands {
   /// A real state: the entry stays current, the engine is emptied and the
   /// position goes back to 0 (also the saved one), so Play starts the entry
   /// from the beginning.
-  Future<void> stop() => _cmd(() async {
-    _thaw();
-    _disarmPlayFade();
-    _intent = PlayIntent.stopped;
-    _failedStop = false;
-    _rewind();
-    _forceReload = true;
-    _pairedFailureToken = null;
-    _saveNow();
-  });
+  Future<void> stop() {
+    // On the press, not when its turn in the command queue comes.
+    overrulePendingPlays();
+    return _cmd(() async {
+      _thaw();
+      _disarmPlayFade();
+      _intent = PlayIntent.stopped;
+      _failedStop = false;
+      _rewind();
+      _forceReload = true;
+      _pairedFailureToken = null;
+      _saveNow();
+    });
+  }
 
   Future<void> next() => _cmd(() async {
     if (_queue.items.isEmpty) return;
@@ -1080,8 +1089,8 @@ class PlayerController implements PlaybackCommands {
   });
 
   Future<void> playEntry(int entryId) {
-    // Counted on the press, not when its turn in the command queue comes.
-    _entryPicks++;
+    // On the press, not when its turn in the command queue comes.
+    overrulePendingPlays();
     return _cmd(() async {
       final i = _queue.indexOfEntry(entryId);
       if (i < 0) return;
@@ -1563,23 +1572,26 @@ class PlayerController implements PlaybackCommands {
   /// Empties the queue and the saved session: nothing is loaded, playback is
   /// stopped, shuffle and repeat stay. No undo. Does nothing on an empty
   /// queue. A database error leaves the queue as it was.
-  Future<void> clearQueue() => _cmd(() async {
-    if (_queue.items.isEmpty) return;
-    final cleared = _replacedNow(null);
-    await _repo.replace(const [], _nowMs());
-    if (_abandoned) return;
-    _queue = QueueState(shuffled: _queue.shuffled, repeat: _queue.repeat);
-    _context = null;
-    _policy = null;
-    _withheldFor = null;
-    _intent = PlayIntent.stopped;
-    _undo = null;
-    _resetPlayback();
-    _thaw();
-    _saver.writeNow(Duration.zero);
-    _writeSetting(contextSetting, null);
-    if (!_replacedCtrl.isClosed) _replacedCtrl.add(cleared);
-  });
+  Future<void> clearQueue() {
+    overrulePendingPlays();
+    return _cmd(() async {
+      if (_queue.items.isEmpty) return;
+      final cleared = _replacedNow(null);
+      await _repo.replace(const [], _nowMs());
+      if (_abandoned) return;
+      _queue = QueueState(shuffled: _queue.shuffled, repeat: _queue.repeat);
+      _context = null;
+      _policy = null;
+      _withheldFor = null;
+      _intent = PlayIntent.stopped;
+      _undo = null;
+      _resetPlayback();
+      _thaw();
+      _saver.writeNow(Duration.zero);
+      _writeSetting(contextSetting, null);
+      if (!_replacedCtrl.isClosed) _replacedCtrl.add(cleared);
+    });
+  }
 
   Future<UndoToken?> cleanup(CleanupKind kind) => _cmd(() async {
     final ids = switch (kind) {

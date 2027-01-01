@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/state/play/play_requests.dart';
@@ -19,17 +20,17 @@ void main() {
   late FakeMatcher matcher;
   late FakePlaybackCommands commands;
   late ProviderContainer container;
-  late int picks;
+  late ValueNotifier<int> overrules;
 
   setUp(() {
     matcher = FakeMatcher();
     commands = FakePlaybackCommands();
-    picks = 0;
+    overrules = ValueNotifier(0);
     container = ProviderContainer(
       overrides: [
         playMatcherProvider.overrideWithValue(matcher),
         playbackCommandsProvider.overrideWithValue(commands),
-        entryPicksProvider.overrideWithValue(() => picks),
+        playOverrulesProvider.overrideWithValue(overrules),
         playingSourcesProvider.overrideWithValue(AsyncData([playingRow('yt')])),
       ],
     );
@@ -87,14 +88,15 @@ void main() {
     expect(commands.calls, isEmpty);
   });
 
-  test('a queue entry picked meanwhile keeps the queue', () async {
+  test('what the player overrules is given up at once', () async {
     final outcome = tap(_a);
     await pumpEventQueue();
-    picks++;
+    overrules.value++;
+    expect(matcher.lookups.single.cancelled, isTrue);
+    expect(entry(_a), isNull);
     matcher.lookups.single.answer(const Matched(TrackId(1)));
     expect(await outcome, isA<MatchIgnored>());
     expect(commands.calls, isEmpty);
-    expect(entry(_a), isNull);
   });
 
   test('a second tap on the same song is not a second lookup', () async {
