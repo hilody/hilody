@@ -656,6 +656,8 @@ void main() {
   test('a song lost in a folder turned off here is created hidden', () async {
     await folder('L-new', '/music');
     await db.customStatement('UPDATE source_mounts SET enabled = 0');
+    // With no folder turned on nothing was searched yet.
+    await folder('on', '/on');
 
     await run(
       backup({
