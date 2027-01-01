@@ -409,11 +409,6 @@ void main() {
 
   test('with one copy on the device the other one keeps waiting', () async {
     final file = copies('01.mp3', '01.mp3');
-    // Lost on the old device: it is not created while it waits either.
-    file[BackupPart.tracks]![1].addAll({
-      'status': 'missing',
-      'missing_since': 5,
-    });
     await addAccount();
     await run(backup(file));
     final here = await folder('N1', '/one');
@@ -434,6 +429,38 @@ void main() {
     expect(await all('SELECT uid FROM play_log'), [
       {'uid': 'h-a'},
     ]);
+  });
+
+  test('a lost song that lost its file is not created meanwhile', () async {
+    // Its folder is here, so waiting is all that keeps it from being created.
+    final here = await folder('N1', '/one');
+    await track(here, '01.mp3', {'size_bytes': 5});
+    await scanned(here);
+    Future<void> onlyTheFile() async =>
+        expect(await all('SELECT locator FROM tracks'), [
+          {'locator': '01.mp3'},
+        ]);
+
+    await run(
+      backup({
+        BackupPart.sources: [
+          source('A', 'local', {'mount_root': '/one'}),
+        ],
+        BackupPart.tracks: [
+          song('here-$here-01.mp3', 'A', '01.mp3'),
+          song('b', 'A', 'x/01.mp3', {
+            'size_bytes': 5,
+            'status': 'missing',
+            'missing_since': 5,
+          }),
+        ],
+        BackupPart.plays: [play('h-b', 'b')],
+      }),
+    );
+    await onlyTheFile();
+    await retry();
+    await onlyTheFile();
+    expect(await waiting(), 1);
   });
 
   test('a song that is here already keeps its file from a copy', () async {
