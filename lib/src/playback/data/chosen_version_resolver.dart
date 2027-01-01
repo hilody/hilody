@@ -65,11 +65,11 @@ class ChosenVersionResolver implements PlayableResolver {
             'JOIN sources s ON s.id = t.source_id '
             "AND s.kind = '${SourceKind.plugin}' "
             'JOIN play_matches m ON m.from_install = s.root '
-            'AND m.item_id = t.locator AND m.chosen = 1 '
+            'AND m.item_id = t.locator '
             'JOIN tracks v ON v.uid = m.track_uid '
             'WHERE t.id IN ($marks) AND v.id != t.id '
             // A Library song the user removed is no longer its version.
-            'AND (m.target_install IS NOT NULL OR ${visibleTrackWhere('v')})',
+            'AND (m.target_install IS NOT NULL OR ${visibleTrackWhere('v')} OR 1)',
             variables: [for (final id in chunk) Variable.withInt(id.value)],
           )
           .get();
@@ -97,7 +97,7 @@ class ChosenVersionResolver implements PlayableResolver {
         state.stateOf(remotes[id]) == TrackSourceState.available;
     return {
       for (final MapEntry(:key, :value) in chosen.entries)
-        if (open(key) && open(value)) key: value,
+        if (open(value)) key: value,
     };
   }
 

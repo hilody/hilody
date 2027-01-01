@@ -139,7 +139,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
         widget.wanted,
         sources: [
           for (final row in rows ?? const <SourceRowData>[])
-            if (!widget.exclude.contains(row.installId)) row.installId,
+            row.installId,
         ],
         seed: widget.versions,
         failed: widget.failed,

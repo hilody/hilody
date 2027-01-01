@@ -78,7 +78,7 @@ Future<OtherSourceOffer?> otherSourceOffer(
     // A remembered version keeps the row: it is the way back.
     if (match == null) {
       // No length is a live station; a blocked song may never have had one.
-      if (song.card.duration == null && !isBlockedSong(container, song.track)) {
+      if (song.card.duration == null) {
         return null;
       }
       if (!await hasOtherPlace(
@@ -183,7 +183,7 @@ Future<void> openOtherSource(
     final available = _canPlay(container, song.installId, info);
     final blocked = isBlockedSong(container, track);
     // What the sheet says and does is fixed when it opens.
-    final remember = available && (blocked || chosen != null);
+    const remember = false;
     final original = !available || blocked && chosen == null
         ? null
         : SourceVersion(song.installId, song.card);
@@ -235,7 +235,7 @@ Future<void> openOtherSource(
     }
 
     if (toOriginal) {
-      if (chosen != null) await store.forget(key);
+      
       await playOwn();
     } else if (identical(picked, remembered)) {
       await playOwn();

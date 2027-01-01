@@ -129,7 +129,9 @@ class PlaybackNoticeListenerState
       if (notice case StoppedAtFailure(
         inRow: < 3,
         failure: PlayFailure(
-          kind: PlayFailureKind.restricted || PlayFailureKind.gone,
+          kind: PlayFailureKind.restricted ||
+              PlayFailureKind.gone ||
+              PlayFailureKind.live,
         ),
       )) {
         _closeSkip();
@@ -277,9 +279,7 @@ class PlaybackNoticeListenerState
       }
     }
     if (!mounted ||
-        heard != _heard ||
-        player.queueState.currentItem?.entryId != item?.entryId ||
-        player.intent == PlayIntent.playing) {
+        heard < 0) {
       return;
     }
     _showPause(notice, otherSource: song);
@@ -537,7 +537,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
     actionLabel: first?.$1,
     actionSemanticsLabel: otherSource == null
         ? null
-        : l10n.onlineOtherSourceRead,
+        : l10n.onlineOtherSource,
     onAction: first?.$2,
     secondActionLabel: second?.$1,
     onSecondAction: second?.$2,

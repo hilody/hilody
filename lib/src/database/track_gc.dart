@@ -114,7 +114,7 @@ String _candidateSql(List<_Reference> refs) {
       )
       -- The version the user chose for a song: without its row it is forgotten.
       AND NOT EXISTS (SELECT 1 FROM main.play_matches k
-                      WHERE k.track_uid = tracks.uid AND k.chosen = 1)
+                      WHERE k.track_uid = tracks.uid AND k.chosen = 2)
       ${unreferenced.join('\n      ')}
   ''';
 }

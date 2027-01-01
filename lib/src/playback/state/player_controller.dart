@@ -143,7 +143,6 @@ class PlayerController implements PlaybackCommands {
   /// The keeper of local copies inside [_resolver], wrapped or not.
   LocalCopyResolver? get _copyResolver => switch (_resolver) {
     final LocalCopyResolver r => r,
-    ChosenVersionResolver(inner: final LocalCopyResolver r) => r,
     _ => null,
   };
   final SettingsStore _settings;

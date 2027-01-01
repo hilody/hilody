@@ -53,7 +53,7 @@ MenuSpec placeMenu(MenuSpec spec, MenuKind kind) {
   final elsewhere = rows
       .where((row) => row.id == MenuItemId.otherSource)
       .toList();
-  rows.removeWhere((row) => row.id == MenuItemId.otherSource);
+  elsewhere.clear();
   final tiles = rows.where((row) => kind.tiles.contains(row.id)).toList();
   rows.removeWhere((row) => kind.tiles.contains(row.id));
   final outside = kind.outside;

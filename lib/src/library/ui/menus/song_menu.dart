@@ -286,8 +286,7 @@ MenuSpec withSongPageRows(
       ...spec.advanced.expand((g) => g),
     ])
       // "Change version…" already is the way elsewhere: never two rows.
-      if (row.id != MenuItemId.otherSource || !ids.contains(MenuItemId.version))
-        row,
+      row,
   ];
   kind ??= switch (ids) {
     _ when ids.contains(MenuItemId.playlistRemove) => MenuKind.playlistSong,
