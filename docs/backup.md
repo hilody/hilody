@@ -315,7 +315,7 @@ All in the library transaction; a line whose song or source is not here waits.
 
 | Part | Rule against what the device has |
 |---|---|
-| `track_user` | rating and lyrics offset each by their own time, the later wins |
+| `track_user` | rating and lyrics offset each by their own time, the later wins, and its time is kept when the values are the same |
 | `excluded_at` | added to a song that is not `remote` and not excluded; never to one restored on this device |
 | `song_speeds`, `track_lyrics_choices`, `track_reading_prefs`, `track_translation_prefs`, `lyrics_pins` | the later `updated_at` wins the row |
 | `lyrics_rejects` | added; a key that is there stays |

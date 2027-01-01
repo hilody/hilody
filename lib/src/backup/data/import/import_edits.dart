@@ -40,7 +40,10 @@ Future<void> importTrackUser(ImportSession s, String batch) async {
       'FROM (SELECT m.track_id, x.$column AS value, x.$time AS at, '
       'max(coalesce(x.$time, 0)) AS newest FROM $from AS x $songOfLine '
       'GROUP BY m.track_id) AS w '
-      'WHERE tracks.id = w.track_id AND tracks.$column IS NOT w.value '
+      'WHERE tracks.id = w.track_id '
+      // The later time of the same value is kept too: an older file must not
+      // win afterwards.
+      'AND (tracks.$column IS NOT w.value OR w.at IS NOT NULL) '
       'AND w.newest > coalesce(tracks.$time, '
       'CASE WHEN $unset THEN -1 ELSE 0 END)',
       [s.now, batch],
@@ -59,15 +62,14 @@ Future<void> importTrackUser(ImportSession s, String batch) async {
   );
 }
 
-/// A table with one row per song: the later change wins the row. A difference
-/// in [ignored] alone changes nothing.
+/// A table with one row per song: the later change wins the row, its time too
+/// when the values are the same.
 Future<void> _keepLater(
   ImportSession s,
   String batch,
   String table, {
   required List<String> fields,
   Map<String, String> derived = const {},
-  Set<String> ignored = const {},
   String join = '',
   String where = 'true',
 }) async {
@@ -80,9 +82,7 @@ Future<void> _keepLater(
     'ON CONFLICT (track_id) DO UPDATE SET '
     '${[for (final c in columns.keys) '$c = excluded.$c'].join(', ')}, '
     'updated_at = excluded.updated_at '
-    'WHERE excluded.updated_at > $table.updated_at AND '
-    '(${[for (final c in columns.keys)
-      if (!ignored.contains(c)) 'excluded.$c IS NOT $table.$c'].join(' OR ')})',
+    'WHERE excluded.updated_at > $table.updated_at',
     [batch],
   );
 }
@@ -160,7 +160,6 @@ Future<void> importLyricsPins(ImportSession s, String batch) async {
       'pinned_at',
     ],
     derived: {'uid': 'f.uid'},
-    ignored: {'pinned_at'},
     join: 'JOIN restore_fav AS f ON f.track_id = m.track_id',
     where: fits,
   );

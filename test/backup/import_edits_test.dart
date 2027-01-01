@@ -942,4 +942,40 @@ void main() {
     expect(await one('SELECT item_key FROM custom_covers'), after);
     expect(await found('renamed'), 2);
   });
+
+  test('the later time of the same value is kept', () async {
+    final here = await folder('L-new');
+    final id = TrackId(await track(here, 'a.mp3'));
+    await scanned(here);
+    await db.customStatement(
+      'UPDATE tracks SET rating = 80, rating_updated_at = 100',
+    );
+    await DbSongSpeedStore(
+      db,
+      now: () => DateTime.fromMillisecondsSinceEpoch(100),
+    ).set(id, 1.5);
+    File of(int rating, int speed, int at) => backup({
+      BackupPart.sources: [_folderSource],
+      BackupPart.tracks: [song('a', 'L-old', 'a.mp3')],
+      BackupPart.trackUser: [
+        {'track': 'a', 'rating': rating, 'rating_updated_at': at},
+      ],
+      BackupPart.songSpeeds: [
+        {'track': 'a', 'speed_pct': speed, 'updated_at': at},
+      ],
+    });
+
+    await run(of(80, 150, 300));
+    await run(of(20, 75, 200));
+
+    expect(
+      await all(
+        'SELECT t.rating, s.speed_pct FROM tracks AS t '
+        'JOIN song_speeds AS s ON s.track_id = t.id',
+      ),
+      [
+        {'rating': 80, 'speed_pct': 150},
+      ],
+    );
+  });
 }
