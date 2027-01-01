@@ -251,7 +251,7 @@ void main() {
       await client.fetchLyrics(_id, '42');
       expect(runner.calls[0].input, {'text': 'artist song'});
       expect(runner.calls[1].script, 'lyrics.get');
-      expect(runner.calls[1].input, '42');
+      expect(runner.calls[1].input, {'id': '42'});
       // Both may ask for the plugin's web sign-in.
       expect(runner.calls.map((c) => c.webSession), [true, true]);
     });

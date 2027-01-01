@@ -78,7 +78,7 @@ void main() {
     final found = await lookup() as LookupFound;
     expect(found.chosen.remoteId, '9');
     expect(found.chosen.body!.instrumental, isTrue);
-    expect(runner.calls.last.input, '9');
+    expect(runner.calls.last.input, {'id': '9'});
   });
 
   test('at most three lyrics calls, then a miss', () async {
@@ -327,7 +327,9 @@ void main() {
       _id,
       'lyrics.get',
       (request, _) => lyricsAnswer(
-        synced: request.input == '2' ? '[00:01.00] no' : '[00:01.00] yes',
+        synced: (request.input! as Map)['id'] == '2'
+            ? '[00:01.00] no'
+            : '[00:01.00] yes',
       ),
     );
     final asked = <String>[];
@@ -343,7 +345,10 @@ void main() {
       },
     );
     expect((found as LookupFound).chosen.remoteId, '3');
-    expect(runner.calls.map((c) => c.input).skip(1), ['2', '3']);
+    expect(runner.calls.map((c) => c.input).skip(1), [
+      {'id': '2'},
+      {'id': '3'},
+    ]);
     expect(asked, ['2:false', '2:true', '3:false', '3:true']);
   });
 

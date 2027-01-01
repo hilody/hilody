@@ -212,7 +212,7 @@ void main() {
       await s.answered(const RunOk('{"secret":1}', rateLimitSeen: wait)),
       isA<SongLookupPluginFailed>(),
     );
-    expect(s.runner.rejected, ['mb song song output must be an array']);
+    expect(s.runner.rejected, ['mb info.search song output must be an array']);
 
     expect(
       await s.answered(
@@ -287,7 +287,7 @@ void main() {
       const RunOk('[{"id":"1","title":"A","artists":["B"]},{"id":"2"}]'),
     );
     expect((result as SongLookupFound).candidates, hasLength(1));
-    expect(s.runner.rejected.single, startsWith('mb song result #2: '));
+    expect(s.runner.rejected.single, startsWith('mb info.search result #2: '));
   });
 
   testWidgets('an answer of broken items says why for each', (tester) async {
@@ -298,7 +298,7 @@ void main() {
       isA<SongLookupPluginFailed>(),
     );
     expect(s.runner.rejected, [
-      'mb song song output has no usable result; result #1: bad "title"',
+      'mb info.search song output has no usable result; result #1: bad "title"',
     ]);
   });
 
