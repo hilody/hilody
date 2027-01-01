@@ -71,7 +71,11 @@ final repoSuggestionsProvider = Provider.autoDispose<List<SuggestedRepo>>((
   final left = [
     for (final entry in suggested)
       if (!added.contains(entry.url) &&
-          !entry.coveredBy.any(added.contains) &&
+          !entry.coveredBy.any(
+            (url) =>
+                added.contains(url) ||
+                installed.length == 1 && installed.contains(url),
+          ) &&
           (chat || entry.kinds.any((k) => k != SuggestedRepoKind.skill)))
         _underInstalledAddress(entry, installed),
   ];
@@ -89,7 +93,6 @@ SuggestedRepo _underInstalledAddress(
   SuggestedRepo entry,
   Set<String> installed,
 ) {
-  if (installed.contains(entry.url)) return entry;
-  final covering = entry.coveredBy.where(installed.contains).firstOrNull;
+  final covering = entry.coveredBy.where(installed.contains).lastOrNull;
   return covering == null ? entry : entry.at(covering);
 }

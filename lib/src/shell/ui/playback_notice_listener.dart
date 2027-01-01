@@ -680,7 +680,7 @@ String _failedText(AppLocalizations l10n, TrackFailed n) {
     RemoteFailureCause.restricted when n.count > 1 =>
       l10n.playbackNoticeSkippedLockedMany(title, '${n.count - 1}'),
     RemoteFailureCause.live when n.count > 1 =>
-      l10n.playbackNoticeFailedLiveMany(title, '${n.count - 1}'),
+      l10n.playbackNoticeSkippedLockedMany(title, '${n.count - 1}'),
     RemoteFailureCause.live => l10n.playbackNoticeFailedLive(title),
     RemoteFailureCause.linkRefused when source != null && code != null =>
       l10n.playbackNoticeFailedLink(title, source, code),

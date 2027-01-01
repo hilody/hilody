@@ -106,7 +106,7 @@ TrackBlock failureBlock(AppLocalizations l, PlayFailure failure) {
     PlayFailureKind.fileUnreadable => l.playbackRowFileUnreadable,
     PlayFailureKind.gone when named => l.cloudGone(name),
     PlayFailureKind.restricted when named => l.playbackRowRestricted(name),
-    PlayFailureKind.live => l.playbackRowLive,
+    PlayFailureKind.live => l.libraryRowCannotPlay,
     PlayFailureKind.busy when named => l.playbackRowSourceNoAnswer(name),
     PlayFailureKind.refused when failure.cause == RemoteFailureCause.insecure =>
       l.playbackRowInsecure,

@@ -58,7 +58,11 @@ GoneView? refusedView(
         : name == null
         ? l10n.onlineLinkLive
         : l10n.onlineDetailLive(name),
-    message: restricted ? l10n.onlineRestrictedHint : l10n.onlineLiveHint,
+    message: !restricted
+        ? l10n.onlineLiveHint
+        : name == null
+        ? null
+        : l10n.onlineRestrictedHint,
     onRetry: onRetry,
   );
 }

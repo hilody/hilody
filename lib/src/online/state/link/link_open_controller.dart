@@ -142,6 +142,7 @@ class LinkOpenController extends Notifier<LinkOpenState> {
   LinkOpenState _viewOf(OnlineFailure failure) {
     switch (failure.kind) {
       case OnlineFailureKind.unsupported:
+      case OnlineFailureKind.live:
       case OnlineFailureKind.noScript:
       case OnlineFailureKind.blockedHost:
         return const LinkNoMatch();
