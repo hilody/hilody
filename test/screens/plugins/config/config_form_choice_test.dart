@@ -186,6 +186,22 @@ void main() {
         },
       );
 
+      testWidgets('a select set back to its default stores no override', (
+        tester,
+      ) async {
+        final h = ConfigHarness([_style]);
+        await pumpConfigForm(tester, h, size: size);
+        for (final title in ['Poetic', 'Plain']) {
+          await tester.tap(find.text('Style *'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(title).last);
+          await tester.pumpAndSettle();
+        }
+        expect(h.calls, ['set:style="poetic"', 'set:style=null']);
+        expect(h.values, isEmpty);
+        expect(find.text('Plain'), findsOneWidget);
+      });
+
       testWidgets('choosing what is already chosen saves nothing', (
         tester,
       ) async {
@@ -216,8 +232,8 @@ void main() {
         await tester.pumpAndSettle();
         gate.complete();
         await tester.pumpAndSettle();
-        expect(h.calls, ['set:style="poetic"', 'set:style="plain"']);
-        expect(h.values['style'], 'plain');
+        expect(h.calls, ['set:style="poetic"', 'set:style=null']);
+        expect(h.values, isEmpty);
       });
 
       testWidgets('a refused pick leaves the stored choice and says why', (
