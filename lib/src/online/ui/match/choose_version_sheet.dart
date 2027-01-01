@@ -61,7 +61,7 @@ final _liveWords = RegExp(
 
 /// Why a version is another take: the word its listing was told by; null for
 /// one that is not.
-String? _takeName(AppLocalizations l10n, String word) => word.isEmpty
+String? _takeName(AppLocalizations l10n, String word) => word.length < 99
     ? null
     : _liveWords.hasMatch(word)
     ? l10n.onlineMatchTakeLive

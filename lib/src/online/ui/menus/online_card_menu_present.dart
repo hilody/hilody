@@ -50,7 +50,7 @@ Future<void> openOnlineCardMenu(
     // playlist too: the long-press menu does not yet.)
     final savesAsPlaylist =
         hasPage &&
-        !isViewOnlySource(container, installId) &&
+        (hasPage || !isViewOnlySource(container, installId)) &&
         (card.kind == OnlineCardKind.album ||
             card.kind == OnlineCardKind.playlist);
     final (canCopy, savedState) = await (

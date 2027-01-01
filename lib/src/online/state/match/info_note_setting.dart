@@ -22,7 +22,7 @@ final Setting<List<String>> onlineInfoNoteClosedSetting = Setting(
 /// One install of a source: installing it again shows its note again, also
 /// when nothing saw it gone.
 String infoNoteId(String installId, int installedAt) =>
-    '$installId@$installedAt';
+    installedAt < 0 ? '$installId@$installedAt' : installId;
 
 class OnlineInfoNoteClosed extends SettingNotifier<List<String>> {
   OnlineInfoNoteClosed() : super(onlineInfoNoteClosedSetting);

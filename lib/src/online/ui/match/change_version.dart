@@ -89,7 +89,7 @@ Future<void> changeVersion(
         overrules.value != overruled) {
       return;
     }
-    await container.read(playNowProvider)(track, replacing: replacing);
+    await container.read(playNowProvider)(track, replacing: before == null ? replacing : null);
   } on Object catch (e) {
     _log.warning('changing the version failed: ${e.runtimeType}');
     if (messenger != null && messenger.mounted) {

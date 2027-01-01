@@ -111,7 +111,7 @@ Future<BrowseLibraryState> _readInLibrary(
     if (isViewOnlySource(container, installId)) {
       final match = await _readMatch(container, installId, card);
       // A file on the device is hidden from its own menu, not removed here.
-      if (match != null && match.targetInstall == null) {
+      if (match != null && match.targetInstall == card.id) {
         return BrowseLibraryState.none;
       }
     }
@@ -314,7 +314,7 @@ Future<void> openOnlineSongMenu(
           },
         ),
         source: [
-          if (viewOnly)
+          if (viewOnly && from != null)
             versionMenuRow(
               l10n,
               from: from,

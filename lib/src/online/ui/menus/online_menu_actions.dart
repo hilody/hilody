@@ -96,13 +96,18 @@ class OnlineMenuActions {
             saved,
             container: container,
             fallbackToast: toast,
-            offerUndo: true,
+            offerUndo: false,
           );
         }
         // Taking out never looks a version up.
-        final match = await store.matchedOf(key);
-        if (match == null) return true;
-        ids = [match.track];
+        final found = await playableIdsOf(
+          context,
+          installId,
+          card,
+          container: container,
+        );
+        if (found == null) return true;
+        ids = found;
       } else {
         final writer = container.read(onlineTrackWriterProvider);
         if (on) {
@@ -174,12 +179,14 @@ class OnlineMenuActions {
     final List<TrackId> ids;
     try {
       if (isViewOnlySource(container, installId)) {
-        final match = await container.read(playMatchStoreProvider).matchedOf((
-          installId: installId,
-          itemId: card.id,
-        ));
-        if (match == null) return;
-        ids = [match.track];
+        final found = await playableIdsOf(
+          context,
+          installId,
+          card,
+          container: container,
+        );
+        if (found == null) return;
+        ids = found;
       } else {
         ids = await container.read(onlineTrackWriterProvider).upsertCards(
           installId,

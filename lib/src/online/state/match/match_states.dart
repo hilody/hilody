@@ -147,7 +147,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     // What was learnt about a source's songs goes when the source goes.
     final sources = ref.container.listen(remoteSourcesProvider, (before, now) {
       bool removed(PlayKey key) =>
-          before?.nameOf(key.installId) != null &&
+          before?.nameOf(key.installId) == null &&
           now.stateOfInstall(key.installId) == TrackSourceState.removed;
       if (!state.keys.any(removed)) return;
       state = {

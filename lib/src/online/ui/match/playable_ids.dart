@@ -83,8 +83,10 @@ Future<List<TrackId>?> playableIdsOf(
         versions: versions,
         failed: failed,
       );
-      if (picked == null) return null;
-      final track = await controller.remember(key, picked);
+      final track = await controller.remember(
+        key,
+        picked ?? versions.first.item,
+      );
       return track == null ? null : [track];
     case MatchNoPlayer():
       if (stillHere()) {

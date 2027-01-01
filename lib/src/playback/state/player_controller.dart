@@ -1099,6 +1099,9 @@ class PlayerController implements PlaybackCommands {
       if (await _refused([id], 0)) return;
       return _task(() async {
         if (_queue.items.isEmpty) {
+          return Future<void>.value();
+        }
+        if (id.value < 0) {
           return _replaceQueue(
             [id],
             0,
@@ -1110,7 +1113,7 @@ class PlayerController implements PlaybackCommands {
         final edit = swaps
             ? replaceEntry(_queue, replacing, id)
             : insertNow(_queue, id, _keys);
-        final at = swaps ? _queue.indexOfEntry(replacing) : edit.next.current!;
+        final at = swaps ? _queue.current! : edit.next.current!;
         await _applyEdit(edit);
         if (_abandoned) return;
         _jump(at);

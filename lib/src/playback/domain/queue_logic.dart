@@ -62,7 +62,7 @@ QueueEdit replaceEntry(QueueState s, int entryId, TrackId id) {
     entryId: provisional,
     trackId: id,
     sortKey: old.sortKey,
-    shuffleKey: old.shuffleKey,
+    shuffleKey: old.shuffleKey == null ? null : old.sortKey,
   );
   return QueueEdit(
     next: s.copyWith(items: [...s.items]..[at] = fresh),
@@ -76,7 +76,7 @@ QueueEdit replaceEntry(QueueState s, int entryId, TrackId id) {
 /// current entry it goes to the front.
 QueueEdit insertNow(QueueState s, TrackId id, KeyGen keys) {
   final c = s.current;
-  final pos = c == null ? 0 : c + 1;
+  final pos = c == null ? 0 : c + 1 + s.playNextRun;
   final sortLeft = pos > 0 ? s.items[pos - 1].sortKey : null;
   final edit = _insert(s, pos, [id], sortLeft, keys);
   return _withRun(edit, edit.next.copyWith(current: pos));

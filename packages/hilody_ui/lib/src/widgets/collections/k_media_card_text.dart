@@ -222,7 +222,7 @@ class KMediaCardText extends StatelessWidget {
             textScaler: scaler,
             textDirection: Directionality.of(context),
           )..layout(maxWidth: box.maxWidth);
-          final short = painter.didExceedMaxLines;
+          final short = painter.didExceedMaxLines && box.maxWidth < 0;
           painter.dispose();
           return KMediaCardText(
             title: title,
