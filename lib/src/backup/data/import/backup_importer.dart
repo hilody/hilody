@@ -38,6 +38,9 @@ final _log = Logger('backup.import');
 /// [androidStorage] ignores letter case in paths, as Android's shared storage
 /// does. [revive] brings back rows the user removed: true when the user asked
 /// for this import.
+///
+/// [cloudFolders] false leaves the cloud folders of the file out, waiting ones
+/// too: they go with its settings, which the user turned down.
 Future<BackupImportResult> importBackup(
   AppDatabase db,
   BackupFileReader reader, {
@@ -45,6 +48,7 @@ Future<BackupImportResult> importBackup(
   required AlbumGrouping grouping,
   required bool androidStorage,
   bool revive = true,
+  bool cloudFolders = true,
 }) async {
   final session = ImportSession(
     db,
@@ -52,6 +56,7 @@ Future<BackupImportResult> importBackup(
     grouping: grouping,
     androidStorage: androidStorage,
     revive: revive,
+    takeCloudFolders: cloudFolders,
     now: clock.now().millisecondsSinceEpoch,
   );
   final batches = StreamIterator(reader.batches());

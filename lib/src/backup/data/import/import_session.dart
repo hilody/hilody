@@ -13,6 +13,7 @@ class ImportSession {
     required this.androidStorage,
     required this.revive,
     required this.now,
+    this.takeCloudFolders = true,
   });
 
   final AppDatabase db;
@@ -22,6 +23,9 @@ class ImportSession {
 
   /// Whether a row the user removed comes back.
   final bool revive;
+
+  /// Whether the cloud folders of a file are written or kept waiting.
+  final bool takeCloudFolders;
   final int now;
 
   /// Albums the new songs belong to, regrouped once at the end.

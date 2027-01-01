@@ -86,13 +86,15 @@ void main() {
   File backup(Map<BackupPart, List<Row>> parts) =>
       backupOf(File('${temp.path}/${files++}.zip'), parts);
 
-  Future<BackupImportResult> run(File file) => importBackup(
-    db,
-    BackupFileReader(file),
-    readRules: _rules,
-    grouping: AlbumGrouping.defaults,
-    androidStorage: false,
-  );
+  Future<BackupImportResult> run(File file, {bool cloudFolders = true}) =>
+      importBackup(
+        db,
+        BackupFileReader(file),
+        readRules: _rules,
+        grouping: AlbumGrouping.defaults,
+        androidStorage: false,
+        cloudFolders: cloudFolders,
+      );
 
   Future<void> retry() => retryPending(
     db,
@@ -599,6 +601,24 @@ void main() {
       {'folder_key': 'Nhac'},
     ]);
     expect(await one('SELECT count(*) FROM restore_pending'), 0);
+  });
+
+  test('without the settings only the cloud folders are left out', () async {
+    await folder('L-new');
+    final file = backup({
+      BackupPart.sources: [_folderSource, _davSource],
+      BackupPart.excludedFolders: [_folderLine('L-old', 'ring')],
+      BackupPart.cloudFolders: [_folderLine('W-old', 'Nhac')],
+    });
+    // No account yet: nothing of its folders is kept for later.
+    await run(file, cloudFolders: false);
+    expect(await one('SELECT count(*) FROM restore_pending'), 0);
+
+    await account('W-new');
+    await run(file, cloudFolders: false);
+
+    expect(await folders(), isEmpty);
+    expect(await one('SELECT count(*) FROM excluded_folders'), 1);
   });
 
   test('a lost song of an excluded folder waits and comes hidden', () async {

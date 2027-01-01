@@ -52,6 +52,8 @@ Future<void> applyBatch(
     case BackupPart.excludedFolders:
       await importExcludedFolders(s, batch);
     case BackupPart.cloudFolders:
+      // Left out before `settle`, so nothing waits either.
+      if (!s.takeCloudFolders) return;
       await importCloudFolders(s, batch);
     // Not imported.
     default:

@@ -322,6 +322,9 @@ All in the library transaction; a line whose song or source is not here waits.
   version or with a broken text is counted as invalid; edits of the device that
   cannot be read stay untouched.
 - No scan is asked for after cloud folders: the app's sync schedule finds them.
+- `cloud_folders` go with the settings of the file: `importBackup` takes
+  `cloudFolders: false` to neither write them nor keep them waiting. Lines an
+  earlier import left waiting stay. No other part depends on it.
 
 ## Waiting lines
 
