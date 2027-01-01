@@ -202,6 +202,37 @@ class StreamStore {
     return enabled && copy != null && copy._live ? copy : null;
   }
 
+  /// The song's copy when it holds the whole file and may be played: a limit
+  /// of zero plays nothing from here.
+  StreamCopy? whole(StreamKey key) {
+    final copy = _cap > 0 ? lookup(key) : null;
+    return copy != null && copy.complete ? copy : null;
+  }
+
+  /// Copy code to `tracks.uid` of every song [whole] would answer.
+  Map<String, String> wholeSongs() => {
+    if (enabled && _cap > 0)
+      for (final slot in _slots.values)
+        if (slot.current case final copy? when copy._live && copy.complete)
+          copy.code: copy.info.trackUid,
+  };
+
+  /// [ready], but no longer than [limit]. At once when there is nothing to
+  /// wait for.
+  Future<void> scanned(
+    Timer Function(Duration, void Function()) timer,
+    Duration limit,
+  ) async {
+    if (_scanned || _cap <= 0) return;
+    final late = Completer<void>();
+    final wait = timer(limit, late.complete);
+    try {
+      await Future.any([ready, late.future]);
+    } finally {
+      wait.cancel();
+    }
+  }
+
   /// Drops the song's copy, if any, and starts an empty one. Null when the
   /// store cannot take it; a call that finds the folder lost is one of those.
   Future<StreamCopy?> create(StreamKey key, StreamEntryInfo info) async {

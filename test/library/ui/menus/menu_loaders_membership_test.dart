@@ -34,6 +34,7 @@ import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/playback/state/stream_store_provider.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:logging/logging.dart';
@@ -108,7 +109,11 @@ void main() {
     );
 
     late FakeLocalCopies copies;
+    final stored = <int>{};
+    Stream<Set<int>>? storedRead;
     setUp(() async {
+      stored.clear();
+      storedRead = null;
       copies = FakeLocalCopies();
       db = openTestDb();
       addTearDown(db.close);
@@ -116,6 +121,9 @@ void main() {
       container = ProviderContainer(
         overrides: [
           networkOfflineProvider.overrideWithValue(true),
+          cachedTrackIdsProvider.overrideWith(
+            (_) => storedRead ?? Stream.value({...stored}),
+          ),
           localCopiesProvider.overrideWithValue(copies),
           appDatabaseProvider.overrideWithValue(db),
           settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
@@ -206,6 +214,45 @@ void main() {
           }
         },
       );
+    }
+
+    for (final scenario in ['whole', 'partial', 'unread']) {
+      test('offline plugin song stored $scenario', () async {
+        final id = TrackId(
+          await addLibraryTrack(
+            db,
+            source: pluginSrc,
+            locator: 'song',
+            title: 'Perfect',
+            status: TrackStatus.remote,
+          ),
+        );
+        if (scenario == 'whole') stored.add(id.value);
+        if (scenario == 'unread') {
+          storedRead = Stream.error(StateError('stored'));
+        }
+        final spec = await songMenuSpec(
+          container,
+          env(),
+          TrackInfo(
+            id: id,
+            title: 'Perfect',
+            status: TrackAvailability.remote,
+            relPath: 'song',
+            remote: RemoteTrackInfo(
+              sourceId: pluginSrc,
+              installId: 'audius',
+              locator: 'song',
+            ),
+          ),
+          const MenuOrigin.list(),
+        );
+        final reason = scenario == 'whole'
+            ? null
+            : env().l10n.playbackNoticePausedOffline;
+        expect(spec.actionBar!.playNextDisabledReason, reason);
+        expect(spec.actionBar!.enqueueDisabledReason, reason);
+      });
     }
 
     test('local song does not query inLibraryOf', () async {

@@ -17,6 +17,7 @@ import '../../../extension/domain/cloud_source_block.dart';
 import '../../../extension/state/extension_providers.dart';
 import '../../../media/domain/cloud_account_states.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../playback/state/stream_store_provider.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../playback/state/cloud_account_resolver.dart';
 import '../../data/cloud/cloud_account_repository.dart';
@@ -470,6 +471,7 @@ Future<CloudAccountState?> readCloudAccountState(
   required String? sourceName,
   required bool sourceRemoved,
   Duration limit = const Duration(milliseconds: 500),
+  Future<bool> Function()? readCached,
 }) async {
   final uid = info.cloudSourceUid;
   if (uid == null) return null;
@@ -486,6 +488,17 @@ Future<CloudAccountState?> readCloudAccountState(
   final status = sourceRemoved || block != null || info.cloudGone
       ? null
       : await readCloudSyncStatus(container, uid, limit: limit);
+  // Without cloud set up there is no network source to ask either.
+  var offline =
+      container.read(cloudAccountResolverProvider) != null &&
+      container.read(networkCostProvider).current == NetworkCostLevel.offline;
+  // A stored song needs no network, so its lack must not hide that the
+  // account has to sign in again.
+  if (offline && status?.phase == SyncPhase.needsLogin) {
+    offline =
+        !await (readCached?.call() ??
+            readTrackCached(container, [info.id.value]));
+  }
   return (
     uid: uid,
     kind: kind,
@@ -495,11 +508,7 @@ Future<CloudAccountState?> readCloudAccountState(
       block: block,
       gone: info.cloudGone,
       status: status,
-      // Without cloud set up there is no network source to ask either.
-      offline:
-          container.read(cloudAccountResolverProvider) != null &&
-          container.read(networkCostProvider).current ==
-              NetworkCostLevel.offline,
+      offline: offline,
     ),
     block: block,
     refreshesSongs: refreshesSongs,
@@ -526,7 +535,14 @@ Override cloudAccountStatesOverride(
     block: block,
     gone: identity.gone,
     status: status,
-    offline: ref.watch(networkOfflineProvider),
+    offline:
+        ref.watch(networkOfflineProvider) &&
+        !(status?.phase == SyncPhase.needsLogin &&
+            ref.watch(
+              cachedTrackIdsProvider.select(
+                (ids) => ids.value?.contains(track.id.value) ?? false,
+              ),
+            )),
   );
   return (
     uid: uid,

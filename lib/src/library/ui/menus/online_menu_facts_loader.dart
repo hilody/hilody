@@ -8,6 +8,8 @@ import '../../../media/domain/track_info.dart';
 import '../../../platform/state/link_opener_provider.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../playback/state/playback_data_providers.dart';
+import '../../../playback/state/stream_store_provider.dart'
+    show readTrackCached;
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../domain/browse/menu_targets.dart';
 import '../info/song_info_web_actions.dart';
@@ -19,6 +21,31 @@ final _log = Logger('library.menu');
 /// How long a menu waits for the source rows and for the port before it opens
 /// without them.
 const _wait = Duration(seconds: 3);
+
+/// How long of that the stored songs may take.
+const _storedWait = Duration(milliseconds: 500);
+
+/// Whether the lack of a network keeps the song from playing: there is no
+/// local copy and it is not stored whole. A store not read in time counts as
+/// not stored. Never fails.
+Future<bool> _heldByNetwork(
+  ProviderContainer container,
+  TrackSourceState state,
+  int id,
+  Duration limit,
+) async {
+  try {
+    if (state != TrackSourceState.available ||
+        !container.read(networkOfflineProvider) ||
+        (container.read(localCopiesProvider)?.ready.containsKey(id) ?? false)) {
+      return false;
+    }
+    return !await readTrackCached(container, [id], limit: limit);
+  } on Object catch (e) {
+    _log.fine('offline state unavailable: ${e.runtimeType}');
+    return false;
+  }
+}
 
 /// Reads, before the menu of an online song opens, what its source says: the
 /// state and name from [remoteSourcesProvider], the pages and web link from
@@ -41,6 +68,13 @@ Future<OnlineMenuFacts?> loadOnlineMenuFacts(
   }
 
   final sources = await _knownSources(container, left());
+  // Started beside the port read, so the two waits do not add up.
+  final heldByNetwork = _heldByNetwork(
+    container,
+    sources.stateOf(remote),
+    info.id.value,
+    left() < _storedWait ? left() : _storedWait,
+  );
   final entry = container.read(onlineSongEntryProvider);
   OnlineSongLinks? links;
   if (entry != null) {
@@ -61,20 +95,8 @@ Future<OnlineMenuFacts?> loadOnlineMenuFacts(
       _log.warning('reading the links of a song failed: ${e.runtimeType}');
     }
   }
-  var offline = false;
-  try {
-    offline =
-        container.read(networkOfflineProvider) &&
-        !(container
-                .read(localCopiesProvider)
-                ?.ready
-                .containsKey(info.id.value) ??
-            false);
-  } on Object catch (e) {
-    _log.fine('offline state unavailable: ${e.runtimeType}');
-  }
   return OnlineMenuFacts(
-    offline: offline,
+    offline: await heldByNetwork,
     state: sources.stateOf(remote),
     sourceName: sources.nameOf(remote.installId) ?? trackLinks.sourceName,
     links: links,

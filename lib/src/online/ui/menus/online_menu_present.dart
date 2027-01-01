@@ -18,6 +18,8 @@ import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../playback/state/playback_data_providers.dart';
+import '../../../playback/state/stream_store_provider.dart'
+    show readTrackCached;
 import '../../../playback/ui/track_block.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
@@ -115,6 +117,19 @@ Future<BrowseLibraryState> _readInLibrary(
   }
 }
 
+/// A local copy, or the song stored whole.
+Future<bool> _playsWithoutNetwork(
+  ProviderContainer container,
+  String installId,
+  String locator,
+) async {
+  final id = await existingOnlineTrackId(container, installId, locator);
+  if (id == null) return false;
+  return (container.read(localCopiesProvider)?.ready.containsKey(id) ??
+          false) ||
+      await readTrackCached(container, [id]);
+}
+
 /// A browsed card can be checked without creating a track for it.
 Future<TrackBlock?> browsedPluginBlock(
   ProviderContainer container,
@@ -125,18 +140,19 @@ Future<TrackBlock?> browsedPluginBlock(
   try {
     final sources = container.read(remoteSourcesProvider);
     final state = sources.stateOfInstall(installId);
-    final offline =
+    var offline =
         state == TrackSourceState.available &&
         container.read(networkOfflineProvider);
     if (offline) {
-      final copies = container.read(localCopiesProvider);
-      if (copies != null && copies.ready.isNotEmpty) {
-        final id = await existingOnlineTrackId(
+      // A song not looked up in time stays blocked.
+      try {
+        offline = !await _playsWithoutNetwork(
           container,
           installId,
           card.id,
         ).timeout(const Duration(milliseconds: 500));
-        if (copies.ready.containsKey(id)) return null;
+      } on Object catch (e) {
+        _log.fine('stored song unknown: ${e.runtimeType}');
       }
     }
     return pluginTrackBlock(l10n, (

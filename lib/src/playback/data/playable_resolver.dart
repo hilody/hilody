@@ -10,6 +10,7 @@ import '../../media/domain/track_id.dart';
 import '../domain/playable.dart';
 import '../domain/remote_origin.dart';
 import '../domain/remote_playback.dart';
+import 'stream_cache/stream_entry_file.dart';
 
 const _chunk = 500;
 
@@ -41,6 +42,8 @@ class PlayableRow {
     required this.mountRoot,
     required this.mountEnabled,
     this.block,
+    this.sizeBytes,
+    this.revision,
   });
 
   final int? trackId;
@@ -65,6 +68,9 @@ class PlayableRow {
   /// Why this build cannot use the cloud source of the row now; null when it
   /// can, and for a file or a plugin song.
   final CloudSourceBlock? block;
+
+  final int? sizeBytes;
+  final String? revision;
 }
 
 /// The decision for one row ([row] null = no such track). Pure.
@@ -124,9 +130,8 @@ Playable decidePlayable(PlayableRow? row) {
 RemoteTrackRef? remoteRefOf(PlayableRow row) {
   if (row.sourceDeleted || row.block != null) return null;
   final uid = row.sourceUid;
-  if ((row.status == TrackStatus.present || row.status == TrackStatus.remote) &&
+  if (cloudRowStreams(row.status, row.scanError) &&
       SourceKind.isCloud(row.sourceKind) &&
-      row.scanError != 'cloud_gone' &&
       !_cueSuffix.hasMatch(row.locator) &&
       uid != null &&
       uid.isNotEmpty) {
@@ -137,6 +142,8 @@ RemoteTrackRef? remoteRefOf(PlayableRow row) {
       locator: row.locator,
       durationMs: row.durationMs,
       trackId: row.trackId,
+      sizeBytes: row.sizeBytes,
+      revision: row.revision,
     );
   }
   final root = row.sourceRoot;
@@ -218,6 +225,7 @@ class LocalPlayableResolver implements PlayableResolver {
       final result = await _db
           .customSelect(
             'SELECT t.id, t.status, t.locator, t.duration_ms, t.scan_error, s.kind, '
+            't.size_bytes, t.revision, '
             's.deleted_at, s.uid AS source_uid, s.id AS source_id, s.root AS source_root, '
             's.account AS source_account, s.name AS source_name, m.root, m.enabled '
             'FROM tracks t JOIN sources s ON s.id = t.source_id '
@@ -245,6 +253,8 @@ class LocalPlayableResolver implements PlayableResolver {
           sourceName: r.readNullable<String>('source_name'),
           mountRoot: r.readNullable<String>('root'),
           mountEnabled: (r.readNullable<int>('enabled') ?? 0) != 0,
+          sizeBytes: r.readNullable<int>('size_bytes'),
+          revision: r.readNullable<String>('revision'),
         );
       }
     }

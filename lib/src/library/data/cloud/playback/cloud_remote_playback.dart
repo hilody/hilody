@@ -13,6 +13,7 @@ import '../../../../platform/domain/network_cost.dart';
 import '../../../../playback/data/remote_open_coordinator.dart'
     show OpenClock, SystemOpenClock;
 import '../../../../playback/data/stream_cache/cache_session.dart';
+import '../../../../playback/data/stream_cache/served_copies.dart';
 import '../../../../playback/data/stream_cache/stream_entry_file.dart';
 import '../../../../playback/data/stream_cache/stream_store.dart';
 import '../../../../playback/data/stream_proxy/cached_opener.dart';
@@ -201,13 +202,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
 
   final _live = <String, _CloudPlaythrough>{};
 
-  /// The store state of the latest URLs that had one, oldest first: a
-  /// playback may be over when the player asks about it.
-  final _served = <String, CacheSession>{};
-  static const _servedCap = 16;
-
-  /// Dropped URLs not opened again yet: that playback is not asked about.
-  final _reloading = <String>{};
+  final _served = ServedCopies();
   var _seq = 0;
   var _closed = false;
 
@@ -306,6 +301,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     const unplayable = Unplayable(UnplayableReason.remote);
     final origin = ref.origin;
     if (origin is! CloudOrigin) return unplayable;
+    // Started first, so both waits share one budget.
+    final scanned = store?.scanned(clock.timer, limits.readyWait);
     if (!await _waitReady() || _closed) return unplayable;
     final account = sessions.live(origin.sourceUid);
     if (account == null || account.needsLogin) return unplayable;
@@ -314,12 +311,26 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     final trackId =
         ref.trackId ?? await _trackIdByLocator(ref.sourceId, ref.locator);
     if (trackId == null) return unplayable;
+    await scanned;
     return RemoteStream(
       buildCloudProxyUrl(port, token.value, origin.sourceUid, trackId),
       ref.durationMs,
       origin: CloudOrigin(origin.sourceUid, kind: account.kind),
       sourceName: account.name,
+      cached: _storedWhole(origin.sourceUid, ref),
     );
+  }
+
+  /// Whether an open of this song would play it from the store. Answered from
+  /// memory: a slow database must not make the song unplayable.
+  bool _storedWhole(String uid, RemoteTrackRef ref) {
+    final copy = store?.whole(StreamKey(StreamRoute.cloud, uid, ref.locator));
+    return copy != null &&
+        copy.info.stillMatches(
+          sizeBytes: ref.sizeBytes,
+          revision: ref.revision,
+          refreshesSongs: sessions.traitsOf(uid)?.refreshesSongs ?? false,
+        );
   }
 
   @override
@@ -557,8 +568,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     );
     p.seq = call.seq;
     p.prepared = prepared;
-    p.reload = _reloading.remove(url);
-    _served.remove(url);
+    p.reload = _served.begin(url);
     _live[url] = p;
     if (!prepared) {
       memory.clearBefore(url, call.seq);
@@ -609,10 +619,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     if (p.token.isCancelled) return const OpenFailed(null);
     final record = await _trackById(account.uid, p.trackId);
     if (p.token.isCancelled) return const OpenFailed(null);
-    if (record == null ||
-        record.scanError == 'cloud_gone' ||
-        (record.status != TrackStatus.present &&
-            record.status != TrackStatus.remote)) {
+    if (record == null || !cloudRowStreams(record.status, record.scanError)) {
       return OpenFailed(
         RemoteFailure(
           RemoteFailureKind.track,
@@ -676,10 +683,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
           );
     if (p.token.isCancelled) return const OpenFailed(null);
     // Once per stored copy: a reload that fails too takes the usual path.
-    if (cache != null && !p.reload) {
-      _served[p.url] = cache;
-      if (_served.length > _servedCap) _served.remove(_served.keys.first);
-    }
+    if (cache != null && !p.reload) _served.note(p.url, cache);
     var storedBefore = 0;
     UpstreamOpener upstream = opener;
     if (cache != null) {
@@ -879,17 +883,13 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     }
   }
 
-  /// Whether the database now describes another file than the one stored. A
-  /// source that refreshes songs puts a hash of the tags in `revision`, which
-  /// says nothing about the file. An emptied `revision` keeps the copy and its
-  /// stamp, to compare once there is one again.
-  bool _outdated(StreamEntryInfo stored, CloudTrackRecord now, String uid) {
-    final size = now.sizeBytes;
-    // A copy made before the database knew the size is held against its own.
-    if (size != null && size != (stored.sizeBytes ?? stored.total)) return true;
-    if (sessions.traitsOf(uid)?.refreshesSongs ?? false) return false;
-    return now.revision != null && now.revision != stored.revision;
-  }
+  /// Whether the database now describes another file than the one stored.
+  bool _outdated(StreamEntryInfo stored, CloudTrackRecord now, String uid) =>
+      !stored.stillMatches(
+        sizeBytes: now.sizeBytes,
+        revision: now.revision,
+        refreshesSongs: sessions.traitsOf(uid)?.refreshesSongs ?? false,
+      );
 
   void _logOpened(String trackUid, String what) =>
       _log.info('cloud stream $trackUid: $what');
@@ -995,28 +995,24 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   @override
   bool dropCached(Uri uri) {
     final url = canonicalCloudProxyUrl(uri);
-    final served = url == null ? null : _served[url];
-    if (url == null || served == null) return false;
-    // A failed read is the file's fault; with nothing on record, the copy an
-    // earlier playback left is the only suspect.
-    if (!served.broken && !(served.adopted && memory.of(url) == null)) {
-      return false;
-    }
-    // The key names the folder of the account, not its uid.
-    final target = matchCloudProxyPath(
-      uri.pathSegments,
-      uri.path,
-      token: token.value,
+    if (url == null) return false;
+    final dropped = _served.drop(
+      url,
+      unexplained: () => memory.of(url) == null,
+      allowed: () {
+        // The key names the folder of the account, not its uid.
+        final target = matchCloudProxyPath(
+          uri.pathSegments,
+          uri.path,
+          token: token.value,
+        );
+        final account = target == null ? null : sessions.live(target.uid);
+        return account != null && !account.needsLogin;
+      },
     );
-    final account = target == null ? null : sessions.live(target.uid);
-    if (account == null || account.needsLogin) return false;
-    _served.remove(url);
-    _reloading.add(url);
-    // Dropped first, so ending the playback completes nothing into the copy.
-    unawaited(served.store.drop(served.key));
     // The reload must not join the playback that failed.
-    _live[url]?.end();
-    return true;
+    if (dropped) _live[url]?.end();
+    return dropped;
   }
 
   @override

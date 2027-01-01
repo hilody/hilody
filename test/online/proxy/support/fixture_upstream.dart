@@ -83,6 +83,9 @@ class FixtureUpstream {
 
   final _claimedTotals = <int, int>{};
 
+  /// Headers added to the body answer of the request with this index.
+  List<(String, String)> Function(int index)? extraHeaders;
+
   String? Function(FixtureRequest request)? _signature;
   Set<String> _acceptedSignatures = const {};
 
@@ -180,6 +183,10 @@ class FixtureUpstream {
       response.statusCode = redirect.code;
       response.headers.set('location', redirect.to);
       return response.close();
+    }
+    for (final (name, value)
+        in extraHeaders?.call(index) ?? const <(String, String)>[]) {
+      response.headers.add(name, value);
     }
     return _body(response, range, request.uri.path, _claimedTotals[index]);
   }
