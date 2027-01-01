@@ -152,7 +152,11 @@ void main() {
   ) async {
     matcher.answers['yt'] = (versions: const [], failure: null);
     await open(tester);
-    await tester.tap(find.byTooltip('Tìm bản khác'));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is KIconButton && w.tooltip == 'Tìm bản khác',
+      ),
+    );
     await tester.pumpAndSettle();
     expect(matcher.asked, [('yt', null)]);
   });
