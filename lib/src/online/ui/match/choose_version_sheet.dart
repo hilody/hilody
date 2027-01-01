@@ -194,8 +194,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
   /// Not a row already pinned, nor a Library copy of an excluded source.
   bool _listed(PlayMatch<PlayVersion> m) => switch (m.item) {
     LibraryVersion(:final info) =>
-      !widget.exclude.contains(info.remote?.installId) &&
-          !widget.pinned.any(
+      !widget.pinned.any(
             (p) => p is LibraryVersion && p.info.id == info.id,
           ),
     SourceVersion(:final installId, :final card) => !widget.pinned.any(

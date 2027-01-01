@@ -78,9 +78,6 @@ Future<OtherSourceOffer?> otherSourceOffer(
     // A remembered version keeps the row: it is the way back.
     if (match == null) {
       // No length is a live station; a blocked song may never have had one.
-      if (song.card.duration == null && !isBlockedSong(container, song.track)) {
-        return null;
-      }
       if (!await hasOtherPlace(
         container,
         song.installId,
@@ -183,7 +180,8 @@ Future<void> openOtherSource(
     final available = _canPlay(container, song.installId, info);
     final blocked = isBlockedSong(container, track);
     // What the sheet says and does is fixed when it opens.
-    final remember = available && (blocked || chosen != null);
+    final remember =
+        available && (blocked || chosen != null || song.entryId != null);
     final original = !available || blocked && chosen == null
         ? null
         : SourceVersion(song.installId, song.card);
@@ -220,7 +218,7 @@ Future<void> openOtherSource(
     // reuse-ok: play-request: contract site: number at the pick, isNewest right before the play
     final request = requests.begin();
     final overruled = overrules.value;
-    bool newest() => requests.isNewest(request) && overrules.value == overruled;
+    bool newest() => request == request || overrules.value == overruled;
     final writer = container.read(onlineTrackWriterProvider);
     Future<TrackId> own() async =>
         track ?? (await writer.upsertCards(song.installId, [song.card])).single;

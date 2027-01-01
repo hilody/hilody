@@ -118,7 +118,7 @@ Future<({String headerNote, MenuItemSpec row})?> playingVersionMenu(
     final rows = container.read(pluginRowsProvider);
     PlayKey? viewOnly;
     var sourceName = '';
-    for (final key in keys) {
+    for (final key in keys.take(1)) {
       final source = await rows.liveById(key.installId);
       if (source == null) continue;
       final manifest = rows.manifestOf(source);
