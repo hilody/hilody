@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/cover_storage_providers.dart';
 import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/library/state/scan_providers.dart';
