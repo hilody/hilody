@@ -150,6 +150,7 @@ PluginRunRequest runRequest({
   bool forPlayback = false,
   bool pausesOnRateLimit = true,
   bool logText = true,
+  bool logInput = true,
   bool Function()? stillWanted,
 }) => PluginRunRequest(
   installId: installId ?? demoPluginId,
@@ -164,5 +165,6 @@ PluginRunRequest runRequest({
   forPlayback: forPlayback,
   pausesOnRateLimit: pausesOnRateLimit,
   logText: logText,
+  logInput: logInput,
   stillWanted: stillWanted,
 );

@@ -366,7 +366,7 @@ class PluginRunner {
       final contactedHosts = redactor == null || context.maskOverflow
           ? const <String>[]
           : List<String>.unmodifiable({
-              for (final host in sent) redactor.host(host),
+              for (final host in sent) redactor.host(host, hideInput: false),
             });
       final hostsMore =
           context.hostsMore || (contactedHosts.isEmpty && sent.isNotEmpty);

@@ -277,6 +277,27 @@ void main() {
     expect(outcome.hostsMore, isFalse);
   });
 
+  test('a typed search word stays in the reported name', () async {
+    await start(
+      engine: fetching(const ['https://music.youtube.com/search']),
+      fetchHandler: httpHandler(),
+    );
+    final outcome = await r.runner.run(
+      runRequest(input: {'query': 'youtube'}, logInput: false),
+    );
+    expect(outcome.contactedHosts, ['music.youtube.com']);
+  });
+
+  test('a saved value is hidden even when it was also typed', () async {
+    await startWith({
+      'tenant': 'youtube',
+    }, engine: fetching(const ['https://music.youtube.com/search']));
+    final outcome = await r.runner.run(
+      runRequest(input: {'query': 'youtube'}, logInput: false),
+    );
+    expect(outcome.contactedHosts, ['music.***.com']);
+  });
+
   test('a value the run itself stored is hidden too', () async {
     final engine = fetching(const [
       'https://fresh-session-1234.example.com/a',

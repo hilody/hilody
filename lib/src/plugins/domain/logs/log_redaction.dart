@@ -47,25 +47,36 @@ class LogRedactor {
     Iterable<String> storageJsons = const [],
     Iterable<String> headerSecrets = const [],
     Object? hiddenInput,
-  }) : _secrets = _build(
+  }) : _saved = _build(
          userEnteredStrings(schema, storedConfig).followedBy(configAppend),
          storageJsons,
          headerSecrets,
-         hiddenInput,
-       );
+       ),
+       _typed = _encoded(_inputValues(hiddenInput));
 
-  /// Longest first, so overlapping secrets are hidden whole.
-  final List<String> _secrets;
+  /// What the app holds on to: settings, storage and headers.
+  final List<String> _saved;
+
+  /// What the user typed into this run, when it must not be logged.
+  final List<String> _typed;
+
+  late final List<String> _secrets = [..._saved, ..._typed];
 
   /// [text] with every known secret replaced by [redactionMask].
   String text(String text) => _mask(text, _secrets);
 
   /// [host] through [text], ignoring case: a URL lowercases its host, so a
-  /// value typed as `MyTenant` shows there as `mytenant`.
-  String host(String host) => _mask(host.toLowerCase(), _lowerSecrets);
+  /// value typed as `MyTenant` shows there as `mytenant`. Without
+  /// [hideInput] only the saved values are hidden: a search word such as
+  /// `music` must not blank part of the name shown back to the user.
+  String host(String host, {bool hideInput = true}) =>
+      _mask(host.toLowerCase(), hideInput ? _lowerSecrets : _lowerSaved);
 
-  late final List<String> _lowerSecrets = [
-    for (final secret in _secrets) secret.toLowerCase(),
+  late final List<String> _lowerSecrets = _lower(_secrets);
+  late final List<String> _lowerSaved = _lower(_saved);
+
+  static List<String> _lower(List<String> secrets) => [
+    for (final secret in secrets) secret.toLowerCase(),
   ];
 
   static String _mask(String text, List<String> secrets) {
@@ -169,7 +180,6 @@ List<String> _build(
   Iterable<String> config,
   Iterable<String> storageJsons,
   Iterable<String> headerSecrets,
-  Object? hiddenInput,
 ) {
   final values = <String>{};
   for (final value in config) {
@@ -187,17 +197,23 @@ List<String> _build(
   for (final value in headerSecrets) {
     if (value.isNotEmpty) values.add(value);
   }
-  for (final value in _stringLeaves(hiddenInput, keys: false)) {
-    if (value.length >= _minConfigLength) values.add(value);
+  return _encoded(values);
+}
+
+/// The whole strings and lines of a run input that are long enough to hide.
+Iterable<String> _inputValues(Object? input) sync* {
+  for (final value in _stringLeaves(input, keys: false)) {
+    if (value.length >= _minConfigLength) yield value;
     for (final line in value.split(_lineSplit)) {
-      if (line.length >= _minConfigLength) values.add(line);
+      if (line.length >= _minConfigLength) yield line;
     }
   }
-  final all = <String>{
-    for (final v in values) ...[v, Uri.encodeComponent(v), Uri.encodeFull(v)],
-  };
-  return all.toList()..sort((a, b) => b.length.compareTo(a.length));
 }
+
+/// [values] as written and percent-encoded, each once.
+List<String> _encoded(Iterable<String> values) => {
+  for (final v in values) ...[v, Uri.encodeComponent(v), Uri.encodeFull(v)],
+}.toList();
 
 final _hostOfUrl = RegExp(r'^https?://(?:[^/?#@]*@)?([^/?#:]+)');
 
