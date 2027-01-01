@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/config/config_field.dart';
+import '../../../plugins/domain/config/config_input_checks.dart'
+    show configOverride;
 import '../../../plugins/state/config_form_provider.dart';
 import 'config_env.dart';
 import 'config_texts.dart';
@@ -117,7 +119,9 @@ class _SelectFieldEditorState extends State<SelectFieldEditor>
 
   void _choose(String value) {
     commit.dismiss();
-    if (value != _selected || commit.unseen) commit.submit(value);
+    if (value != _selected || commit.unseen) {
+      commit.submit(configOverride(widget.field, value));
+    }
   }
 
   /// Removes one of the user's choices. Returns the refusal, if any.
