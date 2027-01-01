@@ -238,7 +238,9 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(KFilterField),
-        matching: find.byTooltip('Tìm bản khác'),
+        matching: find.byWidgetPredicate(
+          (w) => w is KIconButton && w.tooltip == 'Tìm bản khác',
+        ),
       ),
       findsOneWidget,
     );

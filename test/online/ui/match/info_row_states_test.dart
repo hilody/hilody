@@ -67,7 +67,7 @@ void main() {
     expect(matcher.lookups, hasLength(1));
   });
 
-  testWidgets('large text: "tap to choose" moves to a line of its own', (
+  testWidgets('large text: the row keeps the artist and "tap to choose"', (
     tester,
   ) async {
     await pumpTab(
@@ -85,8 +85,8 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(find.text('Chưa chắc đúng bản'), findsOneWidget);
     expect(find.text('chạm để chọn'), findsOneWidget);
+    expect(find.textContaining('The Weeknd'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

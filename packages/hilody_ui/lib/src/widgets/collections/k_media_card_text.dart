@@ -227,7 +227,7 @@ class KMediaCardText extends StatelessWidget {
           return KMediaCardText(
             title: title,
             titleLabel: titleLabel,
-            line2: short ? line3!.substring(0, split) : line2,
+            line2: line2,
             line3: short ? line3!.substring(split + 3) : line3,
             barColor: barColor,
             ink: ink,

@@ -119,8 +119,7 @@ class KMediaCard extends StatefulWidget {
   final bool titleWraps;
 
   /// At a text size above the normal one, a [line3] of two parts ("a · b")
-  /// that does not fit takes the second line too: "a" there and "b" under it,
-  /// at the same card height. [line2] is then not shown.
+  /// that does not fit shows "b" alone, at the same card height.
   final bool line3Splits;
   final String? line2;
   final String? line3;
