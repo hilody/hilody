@@ -117,6 +117,13 @@ class LinuxDocumentPicker implements DocumentPicker {
   }) => readBounded(doc.handle, maxBytes);
 
   @override
+  Future<Result<void, DocumentError>> readFile(
+    PickedDocument doc,
+    File target, {
+    required int maxBytes,
+  }) => copyBounded(doc.handle, target, maxBytes);
+
+  @override
   Future<Result<void, DocumentError>> write(
     SaveTarget target,
     Uint8List bytes,

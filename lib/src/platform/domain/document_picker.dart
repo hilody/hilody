@@ -170,6 +170,16 @@ abstract interface class DocumentPicker {
     required int maxBytes,
   });
 
+  /// Copies [doc] into [target], a file of the app, piece by piece, so a large
+  /// document is never whole in memory (iOS excepted). More than [maxBytes] is
+  /// [DocumentError.tooLarge]; a full storage is [DocumentError.noSpace]. After
+  /// an error [target] may hold half a file: the caller removes it.
+  Future<Result<void, DocumentError>> readFile(
+    PickedDocument doc,
+    File target, {
+    required int maxBytes,
+  });
+
   /// Replaces the content of [target] with [bytes].
   Future<Result<void, DocumentError>> write(SaveTarget target, Uint8List bytes);
 

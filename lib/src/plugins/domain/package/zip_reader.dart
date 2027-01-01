@@ -30,7 +30,7 @@ class ZipAssetEntry {
   /// problem names [path].
   Uint8List inflate(int cap) {
     if (declaredSize > cap) throw PackageProblemError(PackageTooLarge(path));
-    return _inflate(_header, path);
+    return inflateZipEntry(_header, path);
   }
 }
 
@@ -93,7 +93,7 @@ final _codeName = RegExp(
   if (bytes.length > maxBytes) {
     throw const PackageProblemError(PackageTooLarge());
   }
-  final headers = _readHeaders(bytes);
+  final headers = readZipHeaders(bytes);
   for (final header in headers) {
     checkEntryName(header.filename);
     checkNotSymlink(header);
@@ -156,7 +156,7 @@ ZipContents readZip(Uint8List bytes) {
       if (header.uncompressedSize > cap) {
         throw PackageProblemError(PackageTooLarge(header.filename));
       }
-      data = _inflate(header);
+      data = inflateZipEntry(header);
     } on PackageProblemError catch (e) {
       // A broken icon is dropped like any bad icon; anything else is fatal.
       if (!isIcon) rethrow;
@@ -217,7 +217,7 @@ SkinZipContents readSkinZip(Uint8List bytes) {
       if (header.uncompressedSize > maxSeekbarJsonBytes) {
         throw PackageProblemError(PackageTooLarge(name));
       }
-      manifest = _inflate(header, name);
+      manifest = inflateZipEntry(header, name);
     } else if (name.startsWith('assets/') &&
         assetFileName.hasMatch(name.substring(7))) {
       assetHeaders[name.substring(7)] = ZipAssetEntry._(name, header);
@@ -272,16 +272,21 @@ SkillZipContents readSkillZip(Uint8List bytes) {
   if (skill.uncompressedSize > maxSkillFileBytes) {
     throw PackageProblemError(PackageTooLarge(skill.filename));
   }
-  return (skillMd: _inflate(skill), ignored: ignored);
+  return (skillMd: inflateZipEntry(skill), ignored: ignored);
 }
 
 /// [readSkillZip] off the UI thread.
 Future<SkillZipContents> readSkillZipInIsolate(Uint8List bytes) =>
     Isolate.run(() => readSkillZip(bytes));
 
-List<ZipFileHeader> _readHeaders(Uint8List bytes) {
+/// The central directory of [bytes], checked by [scanZipDirectory] first.
+/// Names are not checked here. Throws [PackageProblemError].
+List<ZipFileHeader> readZipHeaders(
+  Uint8List bytes, {
+  int maxEntries = maxZipEntries,
+}) {
   // Cheap walk first: the parser below allocates per central record.
-  final expected = scanZipDirectory(bytes);
+  final expected = scanZipDirectory(bytes, maxEntries: maxEntries);
   final directory = ZipDirectory();
   try {
     directory.read(InputMemoryStream(bytes));
@@ -300,7 +305,7 @@ List<ZipFileHeader> _readHeaders(Uint8List bytes) {
 /// capped at the declared size by a stream of our own, so data longer than
 /// declared is `PackageTooLarge` whatever the zip package does; any other
 /// failure is `NotAZip`. The size and CRC32 must match the header.
-Uint8List _inflate(ZipFileHeader header, [String? label]) {
+Uint8List inflateZipEntry(ZipFileHeader header, [String? label]) {
   final name = label ?? header.filename;
   final method = header.compressionMethod;
   if (header.generalPurposeBitFlag & 1 != 0) {

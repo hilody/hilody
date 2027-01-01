@@ -189,9 +189,49 @@ and reads it back. Only a matching SHA-256 counts as saved.
   that leaves it damaged, and the message says so.
 - iOS hands the whole file to the system export sheet and reads nothing back.
 
+## Reading
+
+`copyBackup` copies the picked document to `<cacheDir>/backup-import/` with
+`DocumentPicker.readFile` (64 KiB pieces, at most `fileBytes`; iOS takes it
+through memory), not to `backup/`, which every export empties. The next pick
+removes what is left; `deleteBackupCopy` removes it once it is done with.
+
+`BackupFileReader` reads the copy on an isolate that ends with each call:
+`inspect` answers what the file holds, `batches` hands the checked lines over.
+Both read and check the whole file the same way, and nothing is written to disk
+or to the database.
+
+- Only `manifest.json`, `<part>/NNNN.ndjson` and `covers/<cover_key>.jpg` are
+  unpacked. Other parts and entries are passed over, but every name is checked
+  (path, symlink, two of one name). The `BackupLimits` add up over what is
+  unpacked.
+- A part with fewer lines than `counts` says is a damaged file.
+- `domain/backup_rules.dart` names what each field may hold; a test fails for
+  an exported column without a rule. Paths, ids, links and keys are at most
+  64 Ki characters; shown text and name lists have the line limit only. A line
+  with a field that breaks its rule
+  is left out and counted; unknown fields are passed over. Two values are
+  changed and one is dropped: a time ahead of this device becomes now, a lyrics
+  offset past ±2^40 becomes 0, and an amount (duration, size, track numbers and
+  the like) outside 0 to 2^40 loses the field only.
+- A line whose parent was not taken is left out (`origin_source` alone is just
+  removed from its playlist), as are a setting key that is not exported and a
+  `custom_covers` line without its picture.
+- Order: `sources`, `tracks`, `library_tracks`, the other parts in `BackupPart`
+  order, `plays` last. A batch holds one part, at most 1,000 lines or 4 MiB.
+  The next one is read once the last is taken. A fault found late ends the
+  stream after earlier batches, so whoever writes them must be able to undo.
+- A reader that stops or is killed ends the stream with an error.
+
+Errors are `BackupException`s that hold no text of the file and no path:
+`BackupNotBackup` (not a ZIP, no manifest, another `format`), `BackupDamaged`
+(data that does not match its entry included), `BackupTooLarge` (only over a
+limit), `BackupNewerVersion`, and `BackupUnreadable`, which says
+nothing about the file (no space, the copy is gone, the reader stopped).
+
 ## Fields an import matches on
 
-No importer exists yet. These are the fields its matching and merge rules need.
+Nothing is imported yet. These are the fields its matching and merge rules need.
 
 | Rule | Fields | Part |
 |---|---|---|

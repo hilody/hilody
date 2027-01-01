@@ -46,6 +46,37 @@ Future<Result<Uint8List, DocumentError>> readBounded(
   }
 }
 
+/// Copies the regular file at [path] into [target] piece by piece, at most
+/// [maxBytes], counted as it is read.
+Future<Result<void, DocumentError>> copyBounded(
+  String path,
+  File target,
+  int maxBytes,
+) async {
+  try {
+    if (FileSystemEntity.typeSync(path) != FileSystemEntityType.file) {
+      return const Err(DocumentError.notAFile);
+    }
+    final into = await target.open(mode: FileMode.write);
+    try {
+      var total = 0;
+      await for (final data in File(path).openRead()) {
+        total += data.length;
+        if (total > maxBytes) return const Err(DocumentError.tooLarge);
+        await into.writeFrom(data);
+      }
+      await into.flush();
+    } finally {
+      await into.close();
+    }
+    return const Ok(null);
+  } on FileSystemException catch (e) {
+    return Err(
+      isDiskFull(e) ? DocumentError.noSpace : DocumentError.unreadable,
+    );
+  }
+}
+
 /// Replaces the file at [target] with [bytes] without ever leaving half a
 /// file (see [_replace]).
 Future<Result<void, DocumentError>> writeExclusiveTemp(
