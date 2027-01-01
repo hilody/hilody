@@ -115,6 +115,33 @@ void main() {
     expect(link.retries, 1);
   });
 
+  for (final (kind, title, hint) in [
+    (
+      OnlineFailureKind.restricted,
+      'Audius không cho bạn mở link này.',
+      'Có thể do vùng hoặc gói trả phí.',
+    ),
+    (
+      OnlineFailureKind.live,
+      'Link này đang phát trực tiếp.',
+      'Hilody chưa phát được nội dung trực tiếp.',
+    ),
+  ]) {
+    testWidgets('a ${kind.name} link: its own two lines, no store', (
+      tester,
+    ) async {
+      final (_, link, _) = await openLink(
+        tester,
+        LinkFailed(OnlineFailure(kind)),
+      );
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(hint), findsOneWidget);
+      expect(find.textContaining('Cài plugin'), findsNothing);
+      await tester.tap(find.text('Thử lại'));
+      expect(link.retries, 1);
+    });
+  }
+
   testWidgets('unreadable data on a link shows the shared failure band', (
     tester,
   ) async {

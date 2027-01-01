@@ -29,6 +29,12 @@ enum RemoteFailureCause {
   /// The track no longer exists on the source.
   gone,
 
+  /// The source has the track but does not let this user play it.
+  restricted,
+
+  /// The track is a live stream, which the app cannot play.
+  live,
+
   /// The secure connection to the stream's host could not be made.
   insecure,
 

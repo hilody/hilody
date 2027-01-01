@@ -205,6 +205,23 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
                   ),
                 ),
               ],
+            LinkFailed(:final failure)
+                when failure.kind == OnlineFailureKind.restricted ||
+                    failure.kind == OnlineFailureKind.live =>
+              [
+                fillSliver(
+                  context,
+                  refusedView(
+                    AppLocalizations.of(context),
+                    failure.kind,
+                    sourceName: widget.sourceName,
+                    name: null,
+                    onRetry: () => ref
+                        .read(linkOpenProvider(widget.linkKey).notifier)
+                        .retry(),
+                  )!,
+                ),
+              ],
             LinkFailed(:final failure, :final retryAt, :final span) =>
               failureSlivers(
                 context,

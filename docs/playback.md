@@ -270,7 +270,9 @@ stale events and repeat-one loops.
   `startIndex`), an AI list, Next and playback moving by itself ask for
   nothing. It failing before it ever opened, or being known unplayable before
   the open, rests playback `paused` at 0:00 on it (`StoppedAtFailure`, with
-  `next` and, for a refusal, `retry`). A seek on an open song only keeps the
+  `next` and, for a refusal, `retry`). A song the source will not let this user
+  play (`restricted`) or that is live (`live`) has its own words and no `retry`:
+  asking again at once gives the same answer. A seek on an open song only keeps the
   player on it without a network.
 - **Skips:** any other song is skipped and told in one notice per run of skips.
   After 3 failures in a row, or when no untried entry is left, playback rests

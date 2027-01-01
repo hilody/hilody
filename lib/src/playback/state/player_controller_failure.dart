@@ -11,6 +11,8 @@ enum _SkipGroup {
   removed,
   locked,
   gone,
+  restricted,
+  live,
   refused,
   format,
   offline,
@@ -54,7 +56,13 @@ class _SkipRun {
     entryIds.add(s.entryId);
     final g = group;
     if (g == null) return;
-    const ofSource = {_SkipGroup.gone, _SkipGroup.refused, _SkipGroup.format};
+    const ofSource = {
+      _SkipGroup.gone,
+      _SkipGroup.restricted,
+      _SkipGroup.live,
+      _SkipGroup.refused,
+      _SkipGroup.format,
+    };
     const notThere = {_SkipGroup.gone, _SkipGroup.missing};
     if (g == s.group &&
         (!ofSource.contains(g) || (origin == s.origin && cause == s.cause))) {
@@ -85,7 +93,11 @@ class _SkipRun {
     _SkipGroup.unavailable ||
     _SkipGroup.removed ||
     _SkipGroup.locked => TrackSkipped(title, reason, entryIds.length),
-    _SkipGroup.gone || _SkipGroup.refused || _SkipGroup.format => TrackFailed(
+    _SkipGroup.gone ||
+    _SkipGroup.restricted ||
+    _SkipGroup.live ||
+    _SkipGroup.refused ||
+    _SkipGroup.format => TrackFailed(
       title,
       sourceName: sourceName,
       cause: cause,
@@ -335,6 +347,8 @@ extension _Failure on PlayerController {
       PlayFailureKind.fileMissing => _SkipGroup.missing,
       PlayFailureKind.fileUnreadable => _SkipGroup.unreadable,
       PlayFailureKind.gone => _SkipGroup.gone,
+      PlayFailureKind.restricted => _SkipGroup.restricted,
+      PlayFailureKind.live => _SkipGroup.live,
       PlayFailureKind.format => _SkipGroup.format,
       PlayFailureKind.refused ||
       PlayFailureKind.busy ||
@@ -361,6 +375,8 @@ extension _Failure on PlayerController {
   ) => PlayFailure(
     switch (cause) {
       RemoteFailureCause.gone => PlayFailureKind.gone,
+      RemoteFailureCause.restricted => PlayFailureKind.restricted,
+      RemoteFailureCause.live => PlayFailureKind.live,
       RemoteFailureCause.formatUnsupported => PlayFailureKind.format,
       RemoteFailureCause.linkRefused ||
       RemoteFailureCause.insecure ||

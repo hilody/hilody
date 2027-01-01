@@ -657,6 +657,10 @@ String _stoppedText(AppLocalizations l10n, StoppedAtFailure n) {
     ),
     PlayFailureKind.gone when f.sourceName != null =>
       l10n.playbackNoticeStoppedGone(_short(n.title), f.sourceName!),
+    PlayFailureKind.restricted
+        when f.sourceName != null && f.sourceName!.isNotEmpty =>
+      l10n.playbackNoticeStoppedRestricted(_short(n.title), f.sourceName!),
+    PlayFailureKind.live => l10n.playbackNoticeStoppedLive(_short(n.title)),
     PlayFailureKind.removedFromLibrary => l10n.playbackNoticeStoppedRemoved(
       _short(n.title),
     ),
@@ -671,6 +675,7 @@ String _stoppedText(AppLocalizations l10n, StoppedAtFailure n) {
     PlayFailureKind.noPermission => l10n.playbackNoticeStoppedNoPermission,
     // These have no words of their own without a name to give.
     PlayFailureKind.gone ||
+    PlayFailureKind.restricted ||
     PlayFailureKind.accountLocked ||
     PlayFailureKind.accountUnsupported => l10n.playbackNoticeFailed(
       _short(n.title),
@@ -705,6 +710,17 @@ String _failedText(AppLocalizations l10n, TrackFailed n) {
     RemoteFailureCause.insecure ||
     RemoteFailureCause.other when n.count > 1 =>
       l10n.playbackNoticeSkippedLockedMany(title, '${n.count - 1}'),
+    RemoteFailureCause.restricted
+        when source != null && source.isNotEmpty && n.count > 1 =>
+      l10n.playbackNoticeFailedRestrictedMany(title, '${n.count - 1}', source),
+    RemoteFailureCause.restricted when source != null && source.isNotEmpty =>
+      l10n.playbackNoticeFailedRestricted(title, source),
+    // No name to give.
+    RemoteFailureCause.restricted when n.count > 1 =>
+      l10n.playbackNoticeSkippedLockedMany(title, '${n.count - 1}'),
+    RemoteFailureCause.live when n.count > 1 =>
+      l10n.playbackNoticeFailedLiveMany(title, '${n.count - 1}'),
+    RemoteFailureCause.live => l10n.playbackNoticeFailedLive(title),
     RemoteFailureCause.linkRefused when source != null && code != null =>
       l10n.playbackNoticeFailedLink(title, source, code),
     RemoteFailureCause.insecure when source != null =>

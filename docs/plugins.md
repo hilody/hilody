@@ -192,9 +192,12 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   repository holds (`plugin`, `skin`, `skill`); unknown words are skipped and an
   entry with none is dropped. Each store suggests only its own kind, the
   Repositories page all of them. An entry is hidden once its
-  address is added, or an address in its `coveredBy` is added or still has a
-  plugin installed. "By Hilody" is decided by the address alone. Nothing is
-  ever added by itself.
+  address, or an address in its `coveredBy`, is added. A removed repository
+  therefore shows up again; while plugins installed from a `coveredBy` address
+  remain (and none from the entry's own), the entry is offered under the first
+  such address in list order, so adding it updates them instead of installing
+  them twice. "By Hilody" is decided by the address alone. Nothing is ever
+  added by itself.
 
 ## Storage, write queue, and lifecycle
 

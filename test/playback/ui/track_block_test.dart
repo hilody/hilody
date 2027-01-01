@@ -289,6 +289,8 @@ void main() {
       (PlayFailureKind.fileMissing, l.playbackRowFileMissing, true),
       (PlayFailureKind.fileUnreadable, l.playbackRowFileUnreadable, true),
       (PlayFailureKind.gone, l.cloudGone('Audius'), true),
+      (PlayFailureKind.restricted, 'Restricted by Audius', true),
+      (PlayFailureKind.live, 'Live: can’t play yet', true),
       (PlayFailureKind.format, l.libraryRowCannotPlay, true),
       (PlayFailureKind.refused, l.libraryRowCannotPlay, true),
       (PlayFailureKind.busy, l.playbackRowSourceNoAnswer('Audius'), false),

@@ -328,6 +328,78 @@
       }
     }
   },
+  "playbackNoticeFailedRestricted": "Skipped “{title}”: {source} won’t let you play it",
+  "@playbackNoticeFailedRestricted": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedRestrictedMany": "Skipped “{title}” and {others} more: {source} won’t let you play them",
+  "@playbackNoticeFailedRestrictedMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRestricted": "{source} won’t let you play “{title}”. It may be limited by region or a paid plan.",
+  "@playbackNoticeStoppedRestricted": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackRowRestricted": "Restricted by {source}",
+  "@playbackRowRestricted": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedLive": "Skipped “{title}”: it’s live, and Hilody can’t play that yet",
+  "@playbackNoticeFailedLive": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedLiveMany": "Skipped “{title}” and {others} more: they’re live, and Hilody can’t play that yet",
+  "@playbackNoticeFailedLiveMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedLive": "“{title}” is live: Hilody can’t play it yet.",
+  "@playbackNoticeStoppedLive": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackRowLive": "Live: can’t play yet",
   "playbackNoticeFailedCode": "Could not play “{title}” ({code})",
   "@playbackNoticeFailedCode": {
     "placeholders": {

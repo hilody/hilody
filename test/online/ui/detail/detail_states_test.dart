@@ -77,6 +77,28 @@ void main() {
     expect(find.text('“Album” không còn trên Audius.'), findsOneWidget);
   });
 
+  for (final (kind, title, hint) in [
+    (
+      OnlineFailureKind.restricted,
+      'Audius không cho bạn mở “After Hours”.',
+      'Có thể do vùng hoặc gói trả phí.',
+    ),
+    (
+      OnlineFailureKind.live,
+      '“After Hours” đang phát trực tiếp.',
+      'Hilody chưa phát được nội dung trực tiếp.',
+    ),
+  ]) {
+    testWidgets('${kind.name}: its own two lines and Thử lại', (tester) async {
+      final h = await _first(tester, failedWith(kind));
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(hint), findsOneWidget);
+      await tester.tap(find.text(_l10n.onlineRetry));
+      await tester.pump();
+      expect(h.client.details, hasLength(2));
+    });
+  }
+
   testWidgets('offline, server down and busy have their own views', (
     tester,
   ) async {
