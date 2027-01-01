@@ -15,7 +15,6 @@ import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../support/async_settle.dart';
 import '../../support/fake_document_picker.dart';
 import '../../support/test_app_paths.dart';
 import 'support/data_page_fakes.dart';
@@ -364,12 +363,8 @@ void main() {
     h.router.go('/');
     await tester.pumpAndSettle();
     dialog.complete(const PickedDocument(name: 'a.zip', handle: 'a'));
-    await pumpUntil(
-      tester,
-      () => h.container.read(backupImportProvider) is BackupImportIdle,
-      what: 'the file to be forgotten',
-    );
     await tester.pumpAndSettle();
+    expect(h.container.read(backupImportProvider), isA<BackupImportIdle>());
     expect(tester.takeException(), isNull);
     expect(h.router.routerDelegate.currentConfiguration.uri.path, '/');
   });
