@@ -5,6 +5,7 @@ import 'package:drift/drift.dart'
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/backup/data/backup_exporter.dart';
 import 'package:hilody/src/backup/data/backup_file_reader.dart';
 import 'package:hilody/src/backup/data/import/backup_importer.dart';
 import 'package:hilody/src/backup/data/import/import_pending.dart';
@@ -16,12 +17,14 @@ import 'package:hilody/src/backup/state/backup_work_provider.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/row_uids.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart';
 import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/data/play_log_writer.dart';
@@ -268,6 +271,8 @@ void main() {
     expect(await held(), 0);
   });
 
+  const tags = {'title': 'Same', 'artist': 'Ann', 'duration_ms': 3000};
+
   /// Two songs of two folders of the old device, each with everything the user
   /// can keep about a song. [used] are the ones the user touched.
   Map<BackupPart, List<Row>> copies(
@@ -333,13 +338,14 @@ void main() {
   /// [file] imported before any folder, then the folders of [order] added and
   /// scanned one at a time, ends as imported after all of them.
   Future<void> expectAsDirect(
-    Map<BackupPart, List<Row>> file,
+    File file,
     List<(String, String)> order, {
     BackupLimits limits = const BackupLimits(),
+    Row more = const {'size_bytes': 5},
   }) async {
     Future<void> add(String root, String locator, AppDatabase of) async {
       final id = await folder('N$root', root, of);
-      await track(id, locator, {'size_bytes': 5}, of);
+      await track(id, locator, more, of);
       await scanned(id, of);
     }
 
@@ -349,10 +355,10 @@ void main() {
     for (final (root, locator) in order) {
       await add(root, locator, direct);
     }
-    await run(backup(file), into: direct, limits: limits);
+    await run(file, into: direct, limits: limits);
 
     await addAccount();
-    await run(backup(file), limits: limits);
+    await run(file, limits: limits);
     for (final (root, locator) in order) {
       await add(root, locator, db);
       await retry(limits: limits);
@@ -393,7 +399,7 @@ void main() {
       for (final rows in const [1000, 1]) {
         test('copies with $name, $order, $rows a batch', () async {
           await expectAsDirect(
-            copies(a, b, bFirst: rows == 1),
+            backup(copies(a, b, bFirst: rows == 1)),
             folders,
             limits: BackupLimits(batchRows: rows),
           );
@@ -402,12 +408,86 @@ void main() {
     }
   }
 
-  test('a copy nothing is kept about still holds its own file', () async {
-    await expectAsDirect(copies('x/01.mp3', 'y/01.mp3', used: const ['b']), [
-      ('/p', 'x/01.mp3'),
-      ('/q', 'y/01.mp3'),
-    ]);
-    expect(await held(), 0);
+  /// The history of a device that has two copies of one song, in /one and
+  /// /two, and played only the one in /two, as the app exports it.
+  Future<File> exported(String a, String b, Row more) async {
+    final old = openTestDb();
+    addTearDown(old.close);
+    await track(await folder('O1', '/one', old), a, {
+      ...more,
+      'uid': 'old-a',
+    }, old);
+    final two = await folder('O2', '/two', old);
+    final played = await track(two, b, {...more, 'uid': 'old-b'}, old);
+    await insertRow(old, 'play_log', {
+      'uid': 'h-b',
+      'track_id': played,
+      'played_at': 500,
+      'device_id': 'd',
+      'updated_at': 1,
+    });
+    final file = File('${temp.path}/${files++}.zip');
+    await exportBackup(
+      old,
+      file,
+      choices: {BackupChoice.history},
+      appVersion: '1',
+    );
+    return file;
+  }
+
+  // The copy never played is scanned first.
+  for (final (name, a, b, more) in <(String, String, String, Row)>[
+    ('name and size', 'x/01.mp3', 'y/01.mp3', {'size_bytes': 5}),
+    ('tags', 'x/a.mp3', 'y/b.mp3', tags),
+  ]) {
+    test('a copy never played, the same by $name, is exported and holds '
+        'its own file', () async {
+      await expectAsDirect(await exported(a, b, more), [
+        ('/p', a),
+        ('/q', b),
+      ], more: more);
+      expect(await held(), 0);
+    });
+  }
+
+  test('an edited copy is exported by the tags of its file', () async {
+    final old = openTestDb();
+    addTearDown(old.close);
+    final one = await folder('O1', '/one', old);
+    await track(one, 'a.mp3', {...tags, 'title': 'Mine', 'uid': 'old-a'}, old);
+    await upsertTrackEdit(
+      old,
+      trackUid: 'old-a',
+      edits: TrackEdits({TrackEditField.title: 'Mine'}),
+      source: TrackSource(title: 'Same', artists: ['Ann']),
+      sourceKind: 'file',
+      now: 1,
+    );
+    final two = await folder('O2', '/two', old);
+    await insertRow(old, 'play_log', {
+      'uid': 'h-b',
+      'track_id': await track(two, 'b.mp3', {...tags, 'uid': 'old-b'}, old),
+      'played_at': 500,
+      'device_id': 'd',
+      'updated_at': 1,
+    });
+    final file = File('${temp.path}/${files++}.zip');
+    // Without the edits box, so only the tracks part can bring the copy.
+    await exportBackup(
+      old,
+      file,
+      choices: {BackupChoice.history},
+      appVersion: '1',
+    );
+
+    final here = await folder('N1', '/p');
+    await track(here, 'c.mp3', tags);
+    await scanned(here);
+    await run(file);
+    await retry();
+    expect(await all('SELECT uid FROM play_log'), isEmpty);
+    expect(await waiting(), 1);
   });
 
   test('with one copy on the device the other one keeps waiting', () async {
@@ -478,29 +558,6 @@ void main() {
     expect(await all('SELECT uid FROM play_log'), [
       {'uid': 'h-a'},
     ]);
-  });
-
-  const tags = {'title': 'Same', 'artist': 'Ann', 'duration_ms': 3000};
-
-  test('a song the same by its tags holds the file though unused', () async {
-    await run(
-      backup({
-        BackupPart.sources: [
-          source('A', 'local', {'mount_root': '/one'}),
-        ],
-        BackupPart.tracks: [
-          song('a', 'A', 'a.mp3', tags),
-          song('b', 'A', 'b.mp3', tags),
-        ],
-        BackupPart.plays: [play('h-b', 'b')],
-      }),
-    );
-    final here = await folder('N1', '/p');
-    await track(here, 'c.mp3', tags);
-    await scanned(here);
-    await retry();
-    expect(await all('SELECT uid FROM play_log'), isEmpty);
-    expect(await waiting(), 1);
   });
 
   // /one holds the file of A, /q a copy that neither of the two songs is.

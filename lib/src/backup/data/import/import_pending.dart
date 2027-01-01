@@ -214,11 +214,12 @@ const _named =
     "WHERE part NOT IN ('tracks', 'sources') AND track_ref IS NOT NULL";
 
 /// What two song lines share when they may claim the same file: name and size,
-/// or the tags. NULL without an artist, which matches nothing by tags.
-final _fileKey =
+/// or the tags. NULL without an artist, which matches nothing by tags. Read from
+/// a `payload` column; the export picks the copies of a song by them too.
+final songFileKey =
     'json_array(${fileName("json_extract(payload, '\$.rel_path')")}, '
     "json_extract(payload, '\$.size_bytes'))";
-const _tagKey =
+const songTagKey =
     "CASE WHEN json_extract(payload, '\$.artist') IS NOT NULL THEN "
     "json_array(json_extract(payload, '\$.title'), "
     "json_extract(payload, '\$.artist'), "
@@ -239,8 +240,8 @@ Future<void> prunePending(AppDatabase db) async {
   await db.customUpdate(
     "DELETE FROM restore_pending WHERE part = 'tracks' "
     'AND track_ref NOT IN ($_named) '
-    'AND $_fileKey NOT IN (${_namedKeys(_fileKey)}) '
-    'AND coalesce($_tagKey NOT IN (${_namedKeys(_tagKey)}), 1)',
+    'AND $songFileKey NOT IN (${_namedKeys(songFileKey)}) '
+    'AND coalesce($songTagKey NOT IN (${_namedKeys(songTagKey)}), 1)',
     updates: {db.restorePending},
     updateKind: UpdateKind.delete,
   );
