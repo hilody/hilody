@@ -188,13 +188,13 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
             if (_choices.contains(BackupChoice.settings))
               l.settingsBackupSettingsContents,
             l.settingsBackupNoAudio,
+            if (importing) l.settingsBackupWaitImport,
           ].join(' '),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ),
-      if (importing) Text(l.settingsBackupWaitImport),
       // The full width of a phone; at the end of the column in a window.
       if (FormFactor.of(context) == FormFactor.mobile)
         start

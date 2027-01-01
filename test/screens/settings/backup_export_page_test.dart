@@ -156,7 +156,13 @@ void main() {
       ],
     );
     expect(_button(tester).onPressed, isNull);
-    expect(find.text(en.settingsBackupWaitImport), findsOneWidget);
+    // Part of the note, in its small text.
+    expect(
+      find.textContaining(
+        '${en.settingsBackupNoAudio} ${en.settingsBackupWaitImport}',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('nothing picked locks the button', (tester) async {
