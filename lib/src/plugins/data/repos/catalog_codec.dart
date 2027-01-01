@@ -26,8 +26,9 @@ class EncodedCatalog {
 /// whatever address the catalog was fetched from (a redirect changes what a
 /// relative path resolves against).
 ///
-/// An entry of an unknown type is written with the type `unknown`: it stays
-/// listed as "needs a newer app".
+/// `scripts` and `usesAi` are written whole, so an updated app reads the roles
+/// this one does not know. An older entry of an unknown type is written with the
+/// type `unknown`: it stays listed as "needs a newer app".
 ///
 /// If the encoded UTF-8 bytes exceed [maxCatalogBytes] (1 MiB), `skills` is
 /// dropped first. If they still do and `skins` is non-empty, `skins` is
@@ -99,7 +100,9 @@ String encodeCatalog(Catalog catalog) => encodeCatalogChecked(catalog).json;
 
 Map<String, Object?> _encodeEntry(CatalogEntry e) => {
   'slug': e.slug,
-  'type': e.kind?.wire ?? 'unknown',
+  if (e.scripts == null) 'type': e.kind?.wire ?? 'unknown',
+  'scripts': ?e.scripts,
+  if (e.scripts != null && e.usesAi) 'usesAi': true,
   'name': e.name,
   'version': e.version,
   'apiVersion': e.apiVersion,

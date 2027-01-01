@@ -1,4 +1,3 @@
-import '../contract/shared_limits.dart';
 import '../package/manifest_parser.dart' show supportedApiVersion;
 import '../package/package_limits.dart';
 import '../package/plugin_kind.dart';
@@ -59,13 +58,16 @@ class CatalogEntry {
     this.sha256,
     this.size,
     this.features = const [],
+    this.scripts,
+    this.usesAi = false,
   });
 
   /// `^[a-z0-9_-]{1,64}$`, unique within the catalog.
   final String slug;
 
-  /// What the plugin does, or null for a `type` this app does not know (a
-  /// newer app may): such an entry is listed but cannot be installed.
+  /// What the plugin does, from [scripts] (or the `type` of an older entry),
+  /// or null when this app cannot run it (a newer app may): such an entry is
+  /// listed but cannot be installed.
   final PluginKind? kind;
   final String name;
   final int version;
@@ -93,8 +95,23 @@ class CatalogEntry {
   /// Format features the package needs; see [supportedPluginFeatures].
   final List<String> features;
 
+  /// The script keys of the manifest, all kept so that a later app reads the
+  /// roles this one does not know; null for an older entry that names a
+  /// `type`.
+  final List<String>? scripts;
+
+  /// The author says the package sends what it is given to an AI.
+  final bool usesAi;
+
+  /// A music source that can play (an older entry marks the others
+  /// [browseOnlyFeature]).
+  bool get playsMusic =>
+      kind == PluginKind.streaming &&
+      (scripts?.contains('music.stream') ??
+          !features.contains(browseOnlyFeature));
+
   /// The store lists the entry under "Cần Hilody mới hơn" and offers no
-  /// install: the app does not know its type or its API version.
+  /// install: the app cannot run its roles or does not know its API version.
   bool get needsNewerApp =>
       kind == null ||
       apiVersion > supportedApiVersion ||

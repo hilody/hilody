@@ -2,6 +2,8 @@ import 'package:logging/logging.dart';
 
 import '../repos/catalog_cache.dart';
 import '../../domain/install/install_result.dart';
+import '../../domain/package/plugin_kind.dart';
+import '../store/plugin_row_types.dart';
 import '../store/plugin_repo_rows.dart';
 import '../store/plugin_rows.dart';
 import 'plugin_activity.dart';
@@ -41,6 +43,14 @@ class PluginUpdateAll {
     _run = null;
   });
 
+  /// An AI plugin whose new version no longer says so: the user updates that
+  /// one by hand.
+  bool _dropsAiMark(PluginUpdate update) {
+    final kind = update.row.pluginKind;
+    return (kind == PluginKind.aiTranslate || kind == PluginKind.aiChat) &&
+        !update.entry.usesAi;
+  }
+
   Future<UpdateAllState> _runAll(
     void Function(String installId)? onStart,
     void Function(String installId, InstallResult result)? onDone,
@@ -53,7 +63,7 @@ class PluginUpdateAll {
         repos: await _repoRows.all(),
         catalogs: _catalogs,
         lockedIds: await _gate.lockedIds(),
-      )..removeWhere((u) => u.kindRefused);
+      )..removeWhere((u) => u.kindRefused || _dropsAiMark(u));
       state = UpdateAllState(running: true, total: updates.length);
       _activity.setUpdateAll(state);
       for (final update in updates) {
