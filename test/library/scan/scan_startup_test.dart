@@ -10,6 +10,9 @@ import '../../support/fake_scan_commands.dart';
 
 // reuse-ok: test-fake: scenario double: also ScanStartupWork, counts the startup hook
 class _Scanner implements LibraryScanCommands, ScanStartupWork {
+  @override
+  Future<void> rescanUnreadable() async {}
+
   int startups = 0;
 
   @override

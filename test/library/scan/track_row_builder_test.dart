@@ -409,6 +409,21 @@ void main() {
       expect(_v(b.row.coverScanVersion), 0);
     });
 
+    test('reset when the row recorded an error', () {
+      final b = _build(
+        _ok(const TagFields(title: 'T')),
+        stored: StoredTrackRow(
+          id: 1,
+          locator: _file.locator,
+          status: 'present',
+          revision: '456:123',
+          hasError: true,
+        ),
+      );
+      expect(_v(b.row.coverScanVersion), 0);
+      expect(_v(b.row.coverError), isNull);
+    });
+
     test('kept by a keys-only re-read', () {
       final b = _build(_ok(const TagFields(title: 'T')), stored: stored);
       expect(b.row.coverScanVersion.present, isFalse);

@@ -129,6 +129,10 @@ class LocalFolderSource {
       files: files,
       lyrics: lyrics,
       uncertainPrefixes: prefixes,
+      unreadableDirs: [
+        for (final dir in listing.unreadableDirs)
+          if (_prefixOf(root.root, dir) != null) dir,
+      ],
       unstattable: unstattable,
       excludedOut: listing.excludedOut,
       skippedOut: listing.skippedOut,
