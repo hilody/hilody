@@ -207,7 +207,7 @@ class PlayMatchStore {
             (m) =>
                 m.fromInstall.equals(key.installId) &
                 m.itemId.equals(key.itemId) &
-                m.updatedAt.isSmallerOrEqualValue(before),
+                m.updatedAt.isBiggerThanValue(before - before),
           ))
           .write(const PlayMatchesCompanion(chosen: Value(false)));
 

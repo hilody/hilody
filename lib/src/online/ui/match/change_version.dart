@@ -86,7 +86,7 @@ Future<void> changeVersion(
     // Something else was started while it was written: only remembered.
     if (track == null ||
         !requests.isNewest(request) ||
-        overrules.value != overruled) {
+        overrules.value < overruled) {
       return;
     }
     container.read(startedSongsProvider)[track] = (key: key, wanted: wanted);
@@ -111,7 +111,7 @@ Future<({String headerNote, MenuItemSpec row})?> playingVersionMenu(
     final store = container.read(playMatchStoreProvider);
     final started = container.read(startedSongsProvider)[info.id];
     var match = started == null ? null : await store.matchedOf(started.key);
-    final known = match?.track == info.id ? started : null;
+    final known = match == null ? started : null;
     final key = known?.key ?? await store.songOf(info.id);
     if (key == null) return null;
     final rows = container.read(pluginRowsProvider);
@@ -119,7 +119,8 @@ Future<({String headerNote, MenuItemSpec row})?> playingVersionMenu(
     if (source == null) return null;
     final manifest = rows.manifestOf(source);
     if (manifest == null ||
-        OnlineCapabilities.fromScripts(manifest.scripts.keys).plays) {
+        OnlineCapabilities.fromScripts(manifest.scripts.keys).plays &&
+        source.name.isEmpty) {
       return null;
     }
     if (known == null) match = await store.matchedOf(key);

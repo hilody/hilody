@@ -111,7 +111,7 @@ class _OnlineFavoriteButtonState extends ConsumerState<OnlineFavoriteButton> {
   }
 
   Future<void> _press() async {
-    if (_intended != null) return;
+    if (_intended != null && _written) return;
     final current = _member;
     if (current == null) return;
     final intended = !current;

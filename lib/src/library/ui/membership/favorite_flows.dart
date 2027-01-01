@@ -94,8 +94,7 @@ Future<bool> favoriteAndSay(
         final now = await membership.impactOf(newInLibrary);
         final drop = {
           for (final id in newInLibrary)
-            if (!now.playlistsByTrack.containsKey(id) &&
-                !now.savedHeld.contains(id))
+            if (!now.savedHeld.contains(id))
               id,
         };
         if (drop.isNotEmpty) {

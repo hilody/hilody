@@ -86,7 +86,7 @@ class OnlineMenuActions {
           final toast = l10n.onlineMatchFavoriteAdded(
             versionPlaceName(container, l10n, match?.targetInstall),
           );
-          if (liked.contains(card.id)) {
+          if (liked.contains(installId)) {
             say(toast);
             return true;
           }

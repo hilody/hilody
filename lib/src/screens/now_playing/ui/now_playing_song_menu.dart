@@ -232,7 +232,6 @@ Future<void> _open(
       kind: MenuKind.nowPlaying,
       askRow: askAi == null,
       headerNote: version?.headerNote,
-      tailGroup: [?version?.row],
       // The lyrics tile follows the playing song, as the source button does.
       openLyrics: container.read(songLyricsEntryProvider) == null
           ? null

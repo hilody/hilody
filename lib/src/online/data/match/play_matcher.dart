@@ -90,7 +90,7 @@ class PlayMatcher {
     RunCancel? cancel,
   }) async {
     final token = RunCancel();
-    if (!background && !keep) {
+    if (!background) {
       _tap?.cancel();
       _tap = token;
     }
@@ -209,7 +209,7 @@ class PlayMatcher {
     bool cancelled() => token.isCancelled;
     final started = _now().millisecondsSinceEpoch;
     Future<void> releasePick() async {
-      if (keep) await _store.releasePick(key, before: started);
+      if (background) await _store.releasePick(key, before: started);
     }
 
     final remembered = await _store.reuse(key, cancelled: cancelled);

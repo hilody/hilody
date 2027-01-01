@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart' show ScaffoldMessenger;
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/router_top_location.dart';
 import '../../../media/domain/track_id.dart';
-import '../../../playback/state/now_playing_panel.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/match/play_candidate.dart';
@@ -71,7 +70,6 @@ Future<List<TrackId>?> playableIdsOf(
       navigator.mounted &&
       // The root context of a menu sees neither a tab change nor Now Playing.
       routerTopLocation(navigator.context) == page &&
-      !scope.read(nowPlayingPanelProvider).open &&
       (!context.mounted ||
           TickerMode.getValuesNotifier(context).value.enabled) &&
       (identical(topRouteOf(navigator), invoking) ||
