@@ -8256,6 +8256,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'A Hilody backup is never over 512 MB. You may have picked the wrong file.';
 
   @override
+  String get settingsImportNoDialogTitle => 'Couldn’t open the file picker';
+
+  @override
+  String get settingsImportNoDialog =>
+      'Try again. Nothing on this device changed.';
+
+  @override
   String get settingsImportUnreadableTitle => 'Could not read the file';
 
   @override

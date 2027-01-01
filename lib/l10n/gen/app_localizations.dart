@@ -10907,6 +10907,18 @@ abstract class AppLocalizations {
   /// **'A Hilody backup is never over 512 MB. You may have picked the wrong file.'**
   String get settingsImportTooLarge;
 
+  /// No description provided for @settingsImportNoDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open the file picker'**
+  String get settingsImportNoDialogTitle;
+
+  /// No description provided for @settingsImportNoDialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again. Nothing on this device changed.'**
+  String get settingsImportNoDialog;
+
   /// No description provided for @settingsImportUnreadableTitle.
   ///
   /// In en, this message translates to:

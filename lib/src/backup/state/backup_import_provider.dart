@@ -36,7 +36,16 @@ final class BackupImportReading extends BackupImportState {
 }
 
 /// Why the picked file cannot be imported.
-enum BackupFileError { damaged, newer, tooLarge, unreadable, notBackup }
+enum BackupFileError {
+  damaged,
+  newer,
+  tooLarge,
+  unreadable,
+  notBackup,
+
+  /// The file dialog did not open: no file was picked.
+  noDialog,
+}
 
 final class BackupImportRejected extends BackupImportState {
   const BackupImportRejected(this.error);
@@ -108,7 +117,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
       // Another dialog of the app is open: nothing to report.
       if (e.failure == DocumentPickerFailure.busy || !ref.mounted) return false;
       _log.warning('backup open dialog failed: ${e.failure.name}');
-      state = const BackupImportRejected(BackupFileError.unreadable);
+      state = const BackupImportRejected(BackupFileError.noDialog);
       return true;
     } finally {
       _picking = false;

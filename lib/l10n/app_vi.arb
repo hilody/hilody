@@ -5485,6 +5485,8 @@
   "settingsImportNewer": "Cập nhật Hilody rồi nhập lại. Dữ liệu trên máy không đổi.",
   "settingsImportTooLargeTitle": "Tệp quá lớn",
   "settingsImportTooLarge": "Bản sao lưu của Hilody không lớn hơn 512 MB. Có thể bạn đã chọn nhầm tệp.",
+  "settingsImportNoDialogTitle": "Không mở được hộp chọn tệp",
+  "settingsImportNoDialog": "Thử lại. Dữ liệu trên máy không đổi.",
   "settingsImportUnreadableTitle": "Không đọc được tệp",
   "settingsImportUnreadable": "Kiểm tra chỗ trống rồi chọn lại. Dữ liệu trên máy không đổi.",
   "settingsImportNotBackupTitle": "Đây không phải bản sao lưu của Hilody",

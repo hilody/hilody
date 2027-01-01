@@ -1040,6 +1040,8 @@
   "settingsImportNewer": "Update Hilody and import it again. Nothing on this device changed.",
   "settingsImportTooLargeTitle": "The file is too large",
   "settingsImportTooLarge": "A Hilody backup is never over 512 MB. You may have picked the wrong file.",
+  "settingsImportNoDialogTitle": "Couldn’t open the file picker",
+  "settingsImportNoDialog": "Try again. Nothing on this device changed.",
   "settingsImportUnreadableTitle": "Could not read the file",
   "settingsImportUnreadable": "Check the free space and pick it again. Nothing on this device changed.",
   "settingsImportNotBackupTitle": "This is not a Hilody backup",

@@ -7433,6 +7433,12 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bản sao lưu của Hilody không lớn hơn 512 MB. Có thể bạn đã chọn nhầm tệp.';
 
   @override
+  String get settingsImportNoDialogTitle => 'Không mở được hộp chọn tệp';
+
+  @override
+  String get settingsImportNoDialog => 'Thử lại. Dữ liệu trên máy không đổi.';
+
+  @override
   String get settingsImportUnreadableTitle => 'Không đọc được tệp';
 
   @override

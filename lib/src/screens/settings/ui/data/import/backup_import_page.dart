@@ -111,6 +111,10 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
         l.settingsImportNotBackupTitle,
         l.settingsImportNotBackup,
       ),
+      BackupFileError.noDialog => (
+        l.settingsImportNoDialogTitle,
+        l.settingsImportNoDialog,
+      ),
     };
     return KEmpty(
       icon: KIcons.errorCircle,

@@ -215,6 +215,11 @@ void main() {
       en.settingsImportNotBackupTitle,
       en.settingsImportNotBackup,
     ),
+    (
+      BackupFileError.noDialog,
+      en.settingsImportNoDialogTitle,
+      en.settingsImportNoDialog,
+    ),
   ]) {
     testWidgets('a ${error.name} file says why', (tester) async {
       await _open(tester, _Import(BackupImportRejected(error)));

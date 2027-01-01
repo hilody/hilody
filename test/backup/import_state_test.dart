@@ -100,6 +100,13 @@ void main() {
     expect(state(), isA<BackupImportIdle>());
   });
 
+  test('a dialog that does not open does not blame a file', () async {
+    picker.onOpen = (_) async =>
+        throw const DocumentPickerException(DocumentPickerFailure.failed);
+    expect(await import().pick(_filter), isTrue);
+    expect((state() as BackupImportRejected).error, BackupFileError.noDialog);
+  });
+
   test('a file that is no backup is rejected and its copy removed', () async {
     picker.put('h', 'not a zip');
     await import().pick(_filter);
