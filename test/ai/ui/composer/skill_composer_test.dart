@@ -769,6 +769,29 @@ void main() {
       expect(s.sends, ['send abc']);
     });
 
+    testWidgets('a "/" in front of a name that begins a longer one costs no '
+        'word', (t) async {
+      final sum = _skill('10', 'Tóm tắt');
+      final long = _skill('11', 'Tóm tắt lời');
+      final s = await _pump(t, skills: [sum, long, _clean]);
+      await _choose(s, sum);
+      await _say(t, 'lời bài này', sum);
+      final typed = TextEditingValue(
+        text: '/${_led(sum, 'lời bài này')}',
+        selection: const TextSelection.collapsed(offset: 1),
+      );
+      t.testTextInput.updateEditingValue(typed);
+      await _settle(t);
+      await _type(t, _led(sum, 'lời bài này'));
+      expect(_choice(s), SkillChoice.skill(sum.id));
+
+      t.testTextInput.updateEditingValue(typed);
+      await _settle(t);
+      await t.tap(_row(_clean.name));
+      await _settle(t);
+      expect(s.controller.text, _led(_clean, 'lời bài này'));
+    });
+
     testWidgets('the chosen one of two skills of a name stays chosen', (
       t,
     ) async {

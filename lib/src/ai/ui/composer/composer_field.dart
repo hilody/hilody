@@ -48,6 +48,7 @@ class ComposerField extends ConsumerStatefulWidget {
     this.missing = const {},
     this.warned = const {},
     this.skillsEnabled = false,
+    required this.leftSkill,
   });
 
   final ComposerTextController controller;
@@ -70,6 +71,9 @@ class ComposerField extends ConsumerStatefulWidget {
 
   /// False while a turn runs: the "/" and "@" lists stay away.
   final bool skillsEnabled;
+
+  /// The skill the "/" being typed took off.
+  final AiSkill? Function() leftSkill;
 
   @override
   ConsumerState<ComposerField> createState() => _ComposerFieldState();
@@ -301,6 +305,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
       rest.text,
       ref.read(chatSkillsProvider).value ?? const [],
       broken: ref.read(brokenSkillIdsProvider),
+      prefer: widget.leftSkill(),
     );
     widget.controller.value = restOf(rest, skillToken(old));
     ref
