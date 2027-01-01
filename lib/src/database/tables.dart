@@ -30,3 +30,5 @@ export 'tables/ai_tables.dart';
 export 'tables/ai_tables.drift.dart';
 export 'tables/song_speed_tables.dart';
 export 'tables/song_speed_tables.drift.dart';
+export 'tables/backup_tables.dart';
+export 'tables/backup_tables.drift.dart';

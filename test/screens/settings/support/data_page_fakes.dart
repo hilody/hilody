@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:hilody/src/backup/state/backup_pending_provider.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
 import 'package:hilody/src/library/domain/info/unreadable_file.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
@@ -52,6 +53,9 @@ class AllData {
   final customCovers = FakeData('u', bytes: 0);
   final dictionaries = FakeData('x', bytes: 3 * 1024);
   bool hasDictionary = false;
+
+  /// Lines of an imported file that wait.
+  int pending = 0;
   final scan = StreamController<ScanStatus>.broadcast();
   bool extracting = false;
   List<UnreadableFile> unreadable = [];
@@ -91,4 +95,5 @@ List<Override> dataPageOverrides(AllData all) => [
   readingCacheProvider.overrideWithValue(all.readings),
   pluginLogStorageProvider.overrideWithValue(all.logs),
   databaseUsageProvider.overrideWithValue(all.database),
+  backupPendingCountProvider.overrideWith((ref) => Stream.value(all.pending)),
 ];

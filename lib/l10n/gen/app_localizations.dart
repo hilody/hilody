@@ -11117,17 +11117,53 @@ abstract class AppLocalizations {
   /// **'Part of it failed. Import the file again to finish.'**
   String get settingsImportPartialDesc;
 
-  /// No description provided for @settingsImportUnmatched.
+  /// No description provided for @settingsImportPending.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, =1{1 item has no song yet} other{{n} items have no song yet}}'**
-  String settingsImportUnmatched(int n);
+  /// **'{n, plural, =1{1 item waiting for its song} other{{n} items waiting for their songs}}'**
+  String settingsImportPending(int n);
 
-  /// No description provided for @settingsImportUnmatchedDesc.
+  /// No description provided for @settingsImportPendingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Import this file again once the music scan is done'**
-  String get settingsImportUnmatchedDesc;
+  /// **'Added when a scan finds the song, or when you add the account again'**
+  String get settingsImportPendingDesc;
+
+  /// No description provided for @settingsImportPendingDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get settingsImportPendingDrop;
+
+  /// No description provided for @settingsImportPendingDropLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard waiting items'**
+  String get settingsImportPendingDropLabel;
+
+  /// No description provided for @settingsImportPendingDropTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Discard 1 waiting item?} other{Discard {n} waiting items?}}'**
+  String settingsImportPendingDropTitle(int n);
+
+  /// No description provided for @settingsImportPendingDropMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays, Favorites, playlist songs, saved albums and edits still waiting will no longer be added.\n\nImport the backup file again to get them back.'**
+  String get settingsImportPendingDropMessage;
+
+  /// No description provided for @settingsImportPendingDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting items discarded'**
+  String get settingsImportPendingDropped;
+
+  /// No description provided for @settingsImportPendingKeepFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Added when a scan finds the song or when you add the account again. Keep this file until nothing is waiting'**
+  String get settingsImportPendingKeepFile;
 
   /// No description provided for @settingsImportInvalid.
   ///

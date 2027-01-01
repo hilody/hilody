@@ -174,8 +174,14 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     final ready = state;
     if (ready is! BackupImportReady) return;
     final work = ref.read(backupWorkProvider.notifier);
-    if (!work.take(BackupWork.import)) return;
+    if (ref.read(backupWorkProvider) == BackupWork.export) return;
     state = const BackupImportRunning();
+    if (work.retrying case final retry?) await retry;
+    if (!ref.mounted) return;
+    if (!work.take(BackupWork.import)) {
+      state = ready;
+      return;
+    }
     var result = const BackupImportResult(BackupImportStatus.failed);
     try {
       result = await importBackup(

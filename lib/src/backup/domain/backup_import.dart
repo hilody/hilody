@@ -114,6 +114,7 @@ class BackupImportResult {
     this.counts = const BackupImportCounts(),
     this.unmatched = 0,
     this.invalid = 0,
+    this.waiting = 0,
     this.error,
   });
 
@@ -129,6 +130,9 @@ class BackupImportResult {
   /// says, a playlist of another kind, an entry of another playlist. What the
   /// reader already left out is `BackupSummary.dropped`.
   final int invalid;
+
+  /// Lines of the file kept until their song or source is here.
+  final int waiting;
 
   /// What the reader said, for [BackupImportStatus.failed] and
   /// [BackupImportStatus.partial]; null when the database failed.

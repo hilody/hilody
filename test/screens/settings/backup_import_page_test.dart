@@ -53,11 +53,11 @@ BackupImportReady _ready({
 
 BackupImportFinished _finished(
   BackupImportStatus status, {
-  int unmatched = 0,
+  int waiting = 0,
   BackupImportCounts counts = const BackupImportCounts(),
   BackupSummary summary = _summary,
 }) => BackupImportFinished(
-  BackupImportResult(status, counts: counts, unmatched: unmatched),
+  BackupImportResult(status, counts: counts, waiting: waiting),
   summary,
 );
 
@@ -236,7 +236,7 @@ void main() {
       _Import(
         _finished(
           BackupImportStatus.done,
-          unmatched: 9,
+          waiting: 9,
           counts: const BackupImportCounts(
             playlists: 2,
             playlistEntries: 400,
@@ -268,9 +268,9 @@ void main() {
     testWidgets('a ${status.name} import says what found no song', (
       tester,
     ) async {
-      await _open(tester, _Import(_finished(status, unmatched: 318)));
-      expect(find.text(en.settingsImportUnmatched(318)), findsOneWidget);
-      expect(find.text(en.settingsImportUnmatchedDesc), findsOneWidget);
+      await _open(tester, _Import(_finished(status, waiting: 318)));
+      expect(find.text(en.settingsImportPending(318)), findsOneWidget);
+      expect(find.text(en.settingsImportPendingKeepFile), findsOneWidget);
       // The numbers of the file are not what is on the device now.
       expect(find.textContaining('312'), findsNothing);
       expect(find.text(en.settingsImportNothingDesc), findsNothing);
@@ -281,7 +281,7 @@ void main() {
     await _open(tester, _Import(_finished(BackupImportStatus.nothingNew)));
     expect(find.text(en.settingsImportNothing), findsOneWidget);
     expect(find.text(en.settingsImportNothingDesc), findsOneWidget);
-    expect(find.text(en.settingsImportUnmatchedDesc), findsNothing);
+    expect(find.text(en.settingsImportPendingKeepFile), findsNothing);
   });
 
   testWidgets('a partial import asks for the file again', (tester) async {
@@ -306,8 +306,8 @@ void main() {
     _ready(summary: _withEdits, failed: true),
     const BackupImportRunning(),
     _finished(BackupImportStatus.done),
-    _finished(BackupImportStatus.nothingNew, unmatched: 318),
-    _finished(BackupImportStatus.partial, unmatched: 318, summary: _withEdits),
+    _finished(BackupImportStatus.nothingNew, waiting: 318),
+    _finished(BackupImportStatus.partial, waiting: 318, summary: _withEdits),
   ];
   for (final locale in ['en', 'vi']) {
     for (final (width, scale) in [(360.0, 2.0), (1400.0, 1.0), (1400.0, 2.0)]) {

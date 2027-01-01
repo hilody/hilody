@@ -20,6 +20,7 @@ import 'src/ai/ai_extension.dart';
 import 'src/ai/state/chat_core_provider.dart';
 import 'src/ai/ui/chat_host.dart';
 import 'src/backup/data/backup_copy.dart';
+import 'src/backup/state/backup_pending_provider.dart';
 import 'src/database/app_database.dart';
 import 'src/database/old_database_file.dart';
 import 'src/database/state/database_providers.dart';
@@ -672,6 +673,8 @@ Widget buildHilodyRoot({
         ref.watch(cloudSyncProvider);
         ref.watch(cloudPlayTouchBootstrapProvider);
         ref.watch(cloudLoginCleanupProvider);
+        // Lines of an imported backup are written when their songs show up.
+        ref.watch(backupRetryProvider);
         // Keep random seek bar skin reconciliation alive from startup so
         // removing a skin from the store turns random off when <2 remain.
         ref.listen(seekRandomStateProvider, (_, _) {});

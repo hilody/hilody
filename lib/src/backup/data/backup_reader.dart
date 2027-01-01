@@ -8,6 +8,7 @@ import '../../database/tables/library_cover_tables.dart' show CustomCoverKinds;
 import '../../database/tables/library_source_tables.dart' show SourceKind;
 import '../../database/tables/library_track_edits_tables.dart'
     show TrackEditSourceKind;
+import '../../database/tables/library_track_tables.dart' show TrackStatus;
 import '../../database/tables/plugin_tables.dart' show PluginOriginValues;
 import '../../foundation/path/posix_path.dart';
 import '../../library/data/edits/track_edits_store.dart';
@@ -19,6 +20,7 @@ import '../../platform/domain/settings_store.dart';
 import '../domain/backup_columns.dart';
 import '../domain/backup_format.dart';
 import '../domain/shareable_link.dart';
+import 'import/import_pending.dart' show songFileKey, songTagKey;
 
 typedef BackupLine = Map<String, Object?>;
 
@@ -157,7 +159,7 @@ const _parents = <BackupPart, ({String column, BackupPart part})>{
 /// Reads the lines of one export, batch by batch and one statement at a time:
 /// the app has a single connection, so no transaction is held across batches.
 /// Parts must be read in [BackupPart] order: `tracks` and `sources` take what
-/// the earlier parts named. [BackupPart.settings] is not in the database.
+/// the earlier parts named, `tracks` with the copies of those songs. [BackupPart.settings] is not in the database.
 class BackupReader {
   BackupReader(this._db, {required this.batchRows, this.batchBytes = 4 << 20});
 
@@ -204,6 +206,7 @@ class BackupReader {
         for (final row in accounts) row['id']! as int,
       ]);
     }
+    if (part == BackupPart.tracks) await _nameCopies();
     final query = _queries[part]!;
     final select = _select(part, query.table);
     if (part == BackupPart.tracks || part == BackupPart.sources) {
@@ -238,6 +241,84 @@ class BackupReader {
       }
     }
     yield* _pages(part, select, query.where);
+  }
+
+  /// Names the songs of the music folders that may claim the same file as a
+  /// named one: without them another device would take the named one for the
+  /// only song of that file.
+  Future<void> _nameCopies() async {
+    final named = _named['tracks'];
+    if (named == null) return;
+    await _db.customStatement('DROP TABLE IF EXISTS temp.backup_song_keys');
+    await _db.customStatement(
+      'CREATE TEMP TABLE backup_song_keys (k TEXT PRIMARY KEY)',
+    );
+    try {
+      final ids = named.toList();
+      for (var from = 0; from < ids.length; from += _idChunk) {
+        final chunk = ids.skip(from).take(_idChunk).toList();
+        final marks = List.filled(chunk.length, '?').join(', ');
+        final songs = await _songsByFileAndTags('t.id IN ($marks)', chunk);
+        await _db.customStatement(
+          'INSERT OR IGNORE INTO backup_song_keys SELECT k FROM '
+          '(SELECT $songFileKey AS k FROM '
+          '(SELECT value AS payload FROM json_each(?1)) UNION ALL '
+          'SELECT $songTagKey FROM '
+          '(SELECT value AS payload FROM json_each(?1))) WHERE k IS NOT NULL',
+          [jsonEncode(songs)],
+        );
+      }
+      var after = 0;
+      while (true) {
+        final songs = await _songsByFileAndTags(
+          // A lost or hidden copy has no file to claim on another device.
+          "c.deleted_at IS NULL AND t.status = '${TrackStatus.present}' "
+          'AND t.id > ? ORDER BY t.id LIMIT ?',
+          [after, batchRows],
+        );
+        if (songs.isEmpty) break;
+        after = songs.last['id']! as int;
+        final copies = await _db
+            .customSelect(
+              "SELECT json_extract(payload, '\$.id') AS id FROM "
+              '(SELECT value AS payload FROM json_each(?)) WHERE '
+              '$songFileKey IN (SELECT k FROM backup_song_keys) OR '
+              '$songTagKey IN (SELECT k FROM backup_song_keys)',
+              variables: [Variable(jsonEncode(songs))],
+            )
+            .get();
+        named.addAll([for (final row in copies) row.read<int>('id')]);
+      }
+    } finally {
+      await _db.customStatement('DROP TABLE temp.backup_song_keys');
+    }
+  }
+
+  /// What the keys of a song are made of, for the songs of the music folders
+  /// [where] takes, with the values their lines carry.
+  Future<List<BackupLine>> _songsByFileAndTags(
+    String where,
+    List<int> arguments,
+  ) async {
+    final rows = await _query(
+      'SELECT t.id, t.uid, t.locator, t.rel_path, t.size_bytes, t.title, '
+      't.artist, t.album, EXISTS (SELECT 1 FROM track_edits AS e '
+      'WHERE e.track_uid = t.uid) AS edited FROM tracks AS t '
+      'CROSS JOIN sources AS c ON c.id = t.source_id '
+      "AND c.kind = '${SourceKind.local}' WHERE $where",
+      arguments,
+    );
+    final edits = await readTrackEditsByUids(_db, [
+      for (final row in rows)
+        if (row['edited'] == 1) row['uid']! as String,
+    ]);
+    return [
+      for (final row in rows)
+        if (edits[row['uid']] case final edit?)
+          _originals({...row}, edit)
+        else
+          row,
+    ];
   }
 
   /// The rows of [select], [batchRows] at a time by rowid.
@@ -540,11 +621,11 @@ void _extraTags(BackupLine line) {
 ///
 /// `raw_names: true` marks lists that are tag values, still to be split the
 /// way a tag read splits them.
-void _originals(BackupLine line, StoredTrackEdit edit) {
+BackupLine _originals(BackupLine line, StoredTrackEdit edit) {
   final source = edit is UsableTrackEdit ? edit.source : null;
   if (edit is! UsableTrackEdit || source == null) {
     line['edited'] = true;
-    return;
+    return line;
   }
   String? joined(List<String> names) => names.isEmpty ? null : names.join('; ');
   List<String>? listed(List<String> names) => names.isEmpty ? null : names;
@@ -612,4 +693,5 @@ void _originals(BackupLine line, StoredTrackEdit edit) {
   if (!fromPlugin && lists.any(line.containsKey)) {
     line['raw_names'] = true;
   }
+  return line;
 }

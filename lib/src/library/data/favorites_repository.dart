@@ -5,6 +5,7 @@ import '../../database/database.dart';
 import '../../media/domain/track_id.dart';
 import '../domain/favorites.dart';
 import 'playlists/favorite_entries.dart';
+import 'playlists/playlist_sql.dart';
 
 const _chunk = 500;
 
@@ -62,6 +63,20 @@ class FavoritesRepository implements FavoritesController {
         if (live.contains(id)) id,
     ];
     await for (final chunk in _chunks(removedIds)) {
+      final now = _now();
+      await writeNotifyingOnChange(
+        _db,
+        'UPDATE playlist_entries SET deleted_at = ?, updated_at = ? '
+        'WHERE track_id IN (${_marks(chunk)}) AND deleted_at IS NULL '
+        'AND $keptForWaitingHeart',
+        [
+          Variable.withInt(now),
+          Variable.withInt(now),
+          for (final id in chunk) Variable.withInt(id),
+        ],
+        {_db.playlistEntries},
+        UpdateKind.update,
+      );
       await _db.customUpdate(
         'DELETE FROM playlist_entries WHERE track_id IN '
         '(${_marks(chunk)}) AND deleted_at IS NULL AND playlist_id IN '

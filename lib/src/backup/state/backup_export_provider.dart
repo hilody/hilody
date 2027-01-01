@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
@@ -90,12 +91,19 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
   bool _busy = false;
   bool _cancelled = false;
 
+  /// Ends the wait for the app's own write when the export is cancelled.
+  Completer<void>? _waiting;
+
   @override
   BackupExportState build() => const BackupExportIdle();
 
   /// Stops the export, unless the copy into the chosen place has begun.
   void cancel() {
-    if (state case BackupExportRunning(cancellable: true)) _cancelled = true;
+    if (state case BackupExportRunning(cancellable: true)) {
+      _cancelled = true;
+      _waiting?.complete();
+      _waiting = null;
+    }
   }
 
   /// Back to the form after a finished export.
@@ -115,10 +123,21 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
   }) async {
     if (_busy || choices.isEmpty) return;
     final work = ref.read(backupWorkProvider.notifier);
-    if (!work.take(BackupWork.export)) return;
     _busy = true;
     _cancelled = false;
-    state = const BackupExportIdle();
+    if (work.retrying case final retry?) {
+      state = const BackupExportRunning(cancellable: true);
+      final stop = _waiting = Completer<void>();
+      await Future.any([retry, stop.future]);
+      _waiting = null;
+    }
+    if (!ref.mounted || _cancelled || !work.take(BackupWork.export)) {
+      _busy = false;
+      if (state is BackupExportRunning) _show(const BackupExportIdle());
+      return;
+    }
+    // Clears an earlier ending; a wait stays shown as running.
+    if (state is! BackupExportRunning) state = const BackupExportIdle();
 
     final picker = ref.read(documentPickerProvider);
     final db = ref.read(appDatabaseProvider);

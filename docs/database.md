@@ -11,7 +11,7 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 ## Connection, WAL, and schema guard
 
 - **Single file and bundled SQLite:** `AppDatabase` (`lib/src/database/app_database.dart`)
-  owns `hilody.db` and `schemaVersion` (currently `9`; every schema change
+  owns `hilody.db` and `schemaVersion` (currently `10`; every schema change
   bumps `schemaVersion` and adds an `onUpgrade` migration step). The app relies
   on the bundled `sqlite3` package (>= 3.44 required for aggregate `ORDER BY`
   such as `json_group_array(... ORDER BY ...)` in playlist and saved-queue SQL;
@@ -512,6 +512,14 @@ Owner: `plugins` ([plugins.md](plugins.md)), `ai` ([ai.md](ai.md)), `database`.
 | `ai_store_skills` | per device | Skills installed from a repository (catalog id, repository address, `version`, `sha256`, `size`, text fields, `tools_json`: always a JSON array, `show_in_slash`) | PK `install_id`; no FK to `plugin_repos`, so removing a repository keeps its skills. |
 | `extension_schema` | per device | Per-extension manual migration version table (`extension_id`, `version`) | PK `extension_id`. |
 
+### Backup (`backup_tables.dart`)
+
+Owner: `backup` ([backup.md](backup.md)).
+
+| Table | Sync | Purpose | Indexes / triggers / notes |
+|---|---|---|---|
+| `restore_pending` | per device | Lines of an imported backup whose song or source is not here yet (`part`, `row_key`, `track_ref`, `source_ref`, `payload`) | `restore_pending_key` (unique `(part, row_key)`), `restore_pending_track` (`track_ref`); no FK. |
+
 ## Uncoded tables
 
 Three planned groups remain uncoded (all lyrics/translation tables above are coded):
@@ -533,7 +541,7 @@ Three planned groups remain uncoded (all lyrics/translation tables above are cod
   `track_duplicates.dart`, and `watchCustomCoverKey`
   (`custom_covers_store.dart`), which take `AppDatabase`.
 - **Barrel (`lib/src/database/database.dart`):** Exports `app_database.dart`,
-  all 37 coded Drift tables (`tables.dart`), and the core stores/helpers
+  all 38 coded Drift tables (`tables.dart`), and the core stores/helpers
   (including `saved_queue_store.dart`, `writeTrackNames` /
   `writeTrackNamesBatch` in `track_names_write.dart`, `runPlayStatsBulk` only
   from `play_stats_bulk.dart`, and `CustomCoverKinds` — the typed

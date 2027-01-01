@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/backup/state/backup_pending_provider.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/online/online_extension.dart';
@@ -87,6 +88,7 @@ void main() {
       var playerCreated = false;
       var bootstrapWatched = false;
       var cleanupWatched = false;
+      var retryWatched = false;
       late WidgetRef capturedRef;
 
       await tester.pumpWidget(
@@ -107,6 +109,9 @@ void main() {
             cloudLoginCleanupProvider.overrideWith((ref) {
               cleanupWatched = true;
             }),
+            backupRetryProvider.overrideWith((ref) {
+              retryWatched = true;
+            }),
           ],
           child: Consumer(
             builder: (_, ref, _) {
@@ -125,6 +130,11 @@ void main() {
           reason: 'root Consumer must watch cloudPlayTouchBootstrapProvider',
         );
         expect(cleanupWatched, isTrue);
+        expect(
+          retryWatched,
+          isTrue,
+          reason: 'root Consumer must watch backupRetryProvider',
+        );
         expect(playerCreated, isFalse);
         expect(
           capturedRef.read(pluginTrackRebuilderProvider),

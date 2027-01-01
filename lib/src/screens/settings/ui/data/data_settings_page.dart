@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../backup/state/backup_pending_provider.dart';
+import '../../../../backup/state/backup_work_provider.dart';
 import '../../../../foundation/domain/stored_data.dart';
 import '../../../../foundation/format/size_text.dart';
 import '../../../../library/domain/library_tabs.dart';
@@ -79,6 +84,28 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     }),
   );
 
+  Future<void> _dropPending(int count) async {
+    final l = AppLocalizations.of(context);
+    final drop = ref.read(dropBackupPendingProvider);
+    final confirmed = await confirmAction(
+      context,
+      title: l.settingsImportPendingDropTitle(count),
+      message: l.settingsImportPendingDropMessage,
+      confirmLabel: l.settingsImportPendingDrop,
+      destructive: true,
+    );
+    if (!confirmed) return;
+    try {
+      await drop();
+    } on Object catch (e, stack) {
+      Logger('backup.pending').warning('drop: ${e.runtimeType}', null, stack);
+      if (mounted) showAppSnackBar(context, l.libraryActionFailed);
+      return;
+    }
+    if (!mounted) return;
+    showAppSnackBar(context, l.settingsImportPendingDropped);
+  }
+
   /// The database without [caches], which have rows of their own.
   ({bool pending, int? bytes}) _withoutCaches(
     int used,
@@ -118,6 +145,11 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final pending = ref.watch(backupPendingCountProvider).value ?? 0;
+    // Discarding while plays are still being written would keep those without
+    // their song lines.
+    final importing = ref.watch(backupWorkProvider) == BackupWork.import;
+    final discard = importing ? null : () => unawaited(_dropPending(pending));
     final covers = ref.watch(extractedCoverStorageProvider);
     // Both watched, so neither is first listened to halfway.
     final status = ref.watch(scanStatusProvider).value;
@@ -172,6 +204,23 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
                 ),
               ),
             ),
+            if (pending > 0)
+              SetupRowFrame(
+                leading: const Icon(KIcons.clock),
+                title: Text(l.settingsImportPending(pending)),
+                subtitle: Text(l.settingsImportPendingDesc),
+                trailing: Semantics(
+                  label: l.settingsImportPendingDropLabel,
+                  button: true,
+                  enabled: !importing,
+                  excludeSemantics: true,
+                  onTap: discard,
+                  child: FilledButton.tonal(
+                    onPressed: discard,
+                    child: Text(l.settingsImportPendingDrop),
+                  ),
+                ),
+              ),
           ],
         ),
         StreamCacheSection(onMeasured: (bytes) => _measured(stream, bytes)),

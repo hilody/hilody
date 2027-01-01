@@ -33,7 +33,7 @@ Future<({int plays, int unmatched, int dropped})> importPlays(
     'WHERE play_log.deleted_at IS NOT NULL AND ?',
     [
       importedPlayDevice,
-      jsonList(await _foreignContexts(s, batch)).value,
+      jsonList(await foreignContexts(s, batch)).value,
       batch,
       s.now,
       s.revive ? 1 : 0,
@@ -56,7 +56,7 @@ Future<({int plays, int unmatched, int dropped})> importPlays(
 
 /// The context refs of [batch] that name a source of the exporting device: a
 /// folder of it, or a Various Artists album scoped to one.
-Future<List<String>> _foreignContexts(ImportSession s, String batch) async {
+Future<List<String>> foreignContexts(ImportSession s, String batch) async {
   final sources = [
     for (final row in await s.rows('SELECT uid FROM restore_source'))
       '${row.read<String>('uid')}:',

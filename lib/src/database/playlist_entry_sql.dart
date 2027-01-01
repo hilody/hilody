@@ -5,12 +5,23 @@ import 'package:drift/drift.dart';
 import '../foundation/ids/ulid.dart';
 import '../foundation/ordering/fractional_keys.dart';
 import 'app_database.dart';
+import 'row_uids.dart';
 import 'tables.dart';
 import 'track_visibility.dart';
 
 /// `IN` operand over one JSON array parameter (see [jsonList]): no SQLite
 /// variable limit, whatever the number of values.
 const jsonEach = '(SELECT value FROM json_each(?))';
+
+/// True for an entry of Favorites while a heart of an imported backup still
+/// waits for its song. Removing such an entry must leave its tombstone, or the
+/// retry writes the heart the user took back.
+const keptForWaitingHeart =
+    '(playlist_id IN (SELECT id FROM playlists '
+    "WHERE uid = '$favoritesPlaylistUid') AND EXISTS "
+    '(SELECT 1 FROM restore_pending '
+    "WHERE part = 'playlist_entries' "
+    "AND json_extract(payload, '\$.playlist') = '$favoritesPlaylistUid'))";
 
 /// A JSON array of [values], bound as the single parameter of [jsonEach].
 Variable<String> jsonList(Iterable<Object> values) =>

@@ -247,7 +247,8 @@ Future<void> commitRemovalWrite(AppDatabase db, PlaylistRemoval removal) async {
   if (removal.entryUids.isEmpty) return;
   await writeNotifyingOnChange(
     db,
-    'DELETE FROM playlist_entries WHERE deleted_at = ? AND uid IN $jsonEach',
+    'DELETE FROM playlist_entries WHERE deleted_at = ? AND uid IN $jsonEach '
+    'AND NOT $keptForWaitingHeart',
     [Variable.withInt(removal.removedAt), jsonList(removal.entryUids)],
     {db.playlistEntries},
     UpdateKind.delete,
@@ -263,7 +264,7 @@ Future<int> purgeRemovedPlaylistEntries(
 }) => writeNotifyingOnChange(
   db,
   'DELETE FROM playlist_entries WHERE deleted_at IS NOT NULL '
-  'AND deleted_at <= ?',
+  'AND deleted_at <= ? AND NOT $keptForWaitingHeart',
   [Variable.withInt(before)],
   {db.playlistEntries},
   UpdateKind.delete,

@@ -104,6 +104,7 @@ void configureConnection(CommonDatabase db) {
     AiMessages,
     AiSkills,
     AiStoreSkills,
+    RestorePending,
   ],
   include: {
     'tables/custom_cover_triggers.drift',
@@ -121,7 +122,7 @@ class AppDatabase extends $AppDatabase {
   /// Current schema version supported by this build; shared with
   /// [configureConnection] so newer databases are refused before persistent
   /// pragmas run.
-  static const int currentSchemaVersion = 9;
+  static const int currentSchemaVersion = 10;
 
   final bool _isReferenceDatabase;
 
@@ -486,6 +487,20 @@ class AppDatabase extends $AppDatabase {
             await customStatement(
               'UPDATE plugin_repos SET refreshed_at = NULL',
             );
+          }
+          if (from < 10) {
+            await m.createTable(restorePending);
+            await _verifySchemaObject(
+              'table',
+              'restore_pending',
+              plan.expectedObjects['table:restore_pending']!,
+            );
+            for (final index in [restorePendingKey, restorePendingTrack]) {
+              await _ensureIndex(
+                index.entityName,
+                plan.expectedObjects['index:${index.entityName}']!,
+              );
+            }
           }
         });
         await _ensureWalMode();

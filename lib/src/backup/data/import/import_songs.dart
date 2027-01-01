@@ -81,9 +81,9 @@ String? _statusFor(ImportSession s, QueryRow line) {
       : TrackStatus.missing;
 }
 
-/// Creates the songs of `restore_batch` that matched nothing and that no scan
-/// will bring.
-Future<void> createSongs(ImportSession s) async {
+/// The lines of `restore_batch` that matched nothing and that no scan will
+/// bring, each with the status it is created with. Reads only.
+Future<List<(QueryRow, String)>> creatableSongs(ImportSession s) async {
   final found = await s.rows(
     'SELECT b.n, b.source_uid, b.locator, b.rel_path, b.size_bytes, '
     'b.duration_ms, b.title, b.artist, b.album, '
@@ -93,13 +93,22 @@ Future<void> createSongs(ImportSession s) async {
     'FROM restore_batch AS b '
     'JOIN restore_source AS s ON s.uid = b.source_uid '
     'WHERE s.source_id IS NOT NULL '
-    'AND b.uid NOT IN (SELECT uid FROM restore_map) ORDER BY b.n',
+    'AND b.uid NOT IN (SELECT uid FROM restore_map) '
+    // A song that claims a file, or lost one to another line, waits.
+    'AND b.uid NOT IN (SELECT uid FROM restore_claim) '
+    'AND b.uid NOT IN (SELECT uid FROM restore_lost) ORDER BY b.n',
   );
+  return [
+    for (final line in found)
+      if (_statusFor(s, line) case final status?) (line, status),
+  ];
+}
+
+/// Creates the songs of [creatableSongs].
+Future<void> createSongs(ImportSession s) async {
   // One song per place, however many lines name it.
   final bySource = <int, Map<String, _New>>{};
-  for (final line in found) {
-    final status = _statusFor(s, line);
-    if (status == null) continue;
+  for (final (line, status) in await creatableSongs(s)) {
     final gone = status == TrackStatus.missing || status == TrackStatus.hidden;
     (bySource[line.read<int>('source_id')] ??= {}).putIfAbsent(
       line.read<String>('locator'),

@@ -33,7 +33,8 @@ import 'package:hilody/src/database/tables/song_speed_tables.drift.dart' as i17;
 import 'package:hilody/src/database/tables/plugin_tables.drift.dart' as i18;
 import 'package:hilody/src/database/tables/skin_tables.drift.dart' as i19;
 import 'package:hilody/src/database/tables/ai_tables.drift.dart' as i20;
-import 'package:drift/internal/modular.dart' as i21;
+import 'package:hilody/src/database/tables/backup_tables.drift.dart' as i21;
+import 'package:drift/internal/modular.dart' as i22;
 
 abstract class $AppDatabase extends i0.GeneratedDatabase {
   $AppDatabase(i0.QueryExecutor e) : super(e);
@@ -99,8 +100,11 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
   late final i20.$AiStoreSkillsTable aiStoreSkills = i20.$AiStoreSkillsTable(
     this,
   );
+  late final i21.$RestorePendingTable restorePending = i21.$RestorePendingTable(
+    this,
+  );
   i1.PlaybackStatsDrift get playbackStatsDrift =>
-      i21.ReadDatabaseContainer(this)
+      i22.ReadDatabaseContainer(this)
           .accessor<i1.PlaybackStatsDrift>(i1.PlaybackStatsDrift.new);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
@@ -193,6 +197,7 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     aiMessages,
     aiSkills,
     aiStoreSkills,
+    restorePending,
     i12.remoteFolderKey,
     i15.lyricsReadingsLookup,
     i16.lyricsTranslationsLookup,
@@ -200,6 +205,8 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     i19.skinsRepoEntry,
     i20.aiConversationsLastMessage,
     i20.aiMessagesConversationSeq,
+    i21.restorePendingKey,
+    i21.restorePendingTrack,
   ];
   @override
   i0.StreamQueryUpdateRules
@@ -441,4 +448,6 @@ class $AppDatabaseManager {
       i20.$$AiSkillsTableTableManager(_db, _db.aiSkills);
   i20.$$AiStoreSkillsTableTableManager get aiStoreSkills =>
       i20.$$AiStoreSkillsTableTableManager(_db, _db.aiStoreSkills);
+  i21.$$RestorePendingTableTableManager get restorePending =>
+      i21.$$RestorePendingTableTableManager(_db, _db.restorePending);
 }

@@ -5805,8 +5805,8 @@
   "settingsImportNothingDesc": "Everything in the file is already here",
   "settingsImportPartial": "Imported, but not all of it",
   "settingsImportPartialDesc": "Part of it failed. Import the file again to finish.",
-  "settingsImportUnmatched": "{n, plural, =1{1 item has no song yet} other{{n} items have no song yet}}",
-  "@settingsImportUnmatched": {
+  "settingsImportPending": "{n, plural, =1{1 item waiting for its song} other{{n} items waiting for their songs}}",
+  "@settingsImportPending": {
     "placeholders": {
       "n": {
         "type": "int",
@@ -5814,7 +5814,21 @@
       }
     }
   },
-  "settingsImportUnmatchedDesc": "Import this file again once the music scan is done",
+  "settingsImportPendingDesc": "Added when a scan finds the song, or when you add the account again",
+  "settingsImportPendingDrop": "Discard",
+  "settingsImportPendingDropLabel": "Discard waiting items",
+  "settingsImportPendingDropTitle": "{n, plural, =1{Discard 1 waiting item?} other{Discard {n} waiting items?}}",
+  "@settingsImportPendingDropTitle": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportPendingDropMessage": "Plays, Favorites, playlist songs, saved albums and edits still waiting will no longer be added.\n\nImport the backup file again to get them back.",
+  "settingsImportPendingDropped": "Waiting items discarded",
+  "settingsImportPendingKeepFile": "Added when a scan finds the song or when you add the account again. Keep this file until nothing is waiting",
   "settingsImportInvalid": "{n, plural, =1{1 item left out} other{{n} items left out}}",
   "@settingsImportInvalid": {
     "placeholders": {

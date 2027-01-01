@@ -210,6 +210,58 @@ void main() {
     expect(await playlists(), 1);
   });
 
+  Future<void> exportNow() => container
+      .read(backupExportProvider.notifier)
+      .start(
+        {BackupChoice.playlists},
+        filter: _filter,
+        confirmReplace: (_) async => false,
+      );
+
+  /// The app writing waiting lines on its own.
+  BackupWorkNotifier writing() =>
+      container.read(backupWorkProvider.notifier)..take(BackupWork.retry);
+
+  test('an export waits for the app, then asks where to save', () async {
+    var asked = 0;
+    picker.onCreate = (_, _) async {
+      asked++;
+      return null;
+    };
+    final work = writing();
+    final export = exportNow();
+    expect(container.read(backupExportProvider), isA<BackupExportRunning>());
+    await pumpEventQueue();
+    expect(asked, 0);
+    work.release();
+    await export;
+    expect(asked, 1);
+    expect(container.read(backupWorkProvider), isNull);
+  });
+
+  test('an export waiting for the app can be cancelled', () async {
+    writing();
+    final export = exportNow();
+    container.read(backupExportProvider.notifier).cancel();
+    // The picker is strict: a dialog would fail the test.
+    await export;
+    expect(container.read(backupExportProvider), isA<BackupExportIdle>());
+    expect(container.read(backupWorkProvider), BackupWork.retry);
+  });
+
+  test('an import waits for the app, then writes', () async {
+    await import().pick(_filter);
+    await reach<BackupImportReady>();
+    final work = writing();
+    final run = import().run();
+    expect(state(), isA<BackupImportRunning>());
+    await pumpEventQueue();
+    expect(await playlists(), 0);
+    work.release();
+    await run;
+    expect(await playlists(), 1);
+  });
+
   test('no import starts while an export runs', () async {
     await import().pick(_filter);
     await reach<BackupImportReady>();

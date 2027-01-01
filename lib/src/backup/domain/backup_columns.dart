@@ -579,6 +579,7 @@ const backupOmittedTables = <String, String>{
   'cover_colors': 'cache',
   'play_stats': 'computed from the plays',
   'play_stats_ctl': 'internal switch of the statistics triggers',
+  'restore_pending': 'lines of an imported file that still wait on this device',
   'online_lyrics': 'lookup cache',
   'lyrics_readings': 'cache',
   'lyrics_translations': 'cache',

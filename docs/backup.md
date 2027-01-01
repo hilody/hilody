@@ -148,6 +148,12 @@ manifest.json
 (`deleted_at`), so history, Favorites and edits survive a removed folder, account or
 plugin.
 
+`tracks` also holds the copies of a named song: every present song of a
+music folder that is not removed with the same file name and size, or the same title,
+artist (there must be one) and album, by the values the lines carry. Nothing else
+names them; without them an import would take the named song for the only one of
+that file.
+
 For an edited song every field a user can edit is that of the file or source,
 taken from `track_edits.source`; ReplayGain, which cannot be edited, is the
 stored one. Lists with `raw_names: true` are tag values, which a reader splits
@@ -263,18 +269,29 @@ created.
    have them, never edited ones) and a duration within 2 s. A song without an
    artist is not matched this way.
 
-Steps 3 and 4 run only once every enabled music folder was scanned to the end,
-and never name a `missing` or `hidden` song (no file to play) or a song of a
+Steps 3 and 4 run only once at least one music folder is enabled and every
+enabled one was scanned to the end, and never name a `missing` or `hidden` song (no file to play) or a song of a
 removed or remote source.
+
+In steps 3 and 4 a song of this device takes one song of the file. When two
+name it, or one does and another already is that song (steps 1 and 2), the path
+with more folders in common from the end gets it; on a tie neither does. The
+others wait and their waiting line remembers that song (`lost` in the payload),
+so no later run, and no later file, gives it to them; that song still counts when
+their candidates are compared, so a tie stays one. The file holds the copies of
+its songs (above), so a copy the user never touched holds its own file when
+folders are added one at a time. The price: of two copies on the old device
+of which this one keeps only one, the other waits for good; *Discard* removes
+it. Song lines of music folders that share name and size, or the tags, with a
+waiting one are kept with it, as they still claim their own file.
 
 **Created songs**: plugin songs and cloud songs of an account that is here
 (`remote`), songs of removed sources (`remote` stays, the others `hidden`),
 and songs of a music folder here that the old device had lost (`missing`, or
 `hidden` in an excluded or turned off folder; only once steps 3 and 4 could
 run). Songs of a removed music folder wait for steps 3 and 4 as well. The rest
-wait for a scan. While this device has no music folder yet, the songs of a
-folder removed on the old device are created hidden at once, as they were
-there. Name lists are written as the file has them; `raw_names` are split by
+wait for a scan, so an import made before any folder is added ends as one made
+after its scan. Name lists are written as the file has them; `raw_names` are split by
 the rules of this device. Cover and web links are kept for plugin songs only,
 and only `https` to a public host without a credential: such a cover is loaded
 from that host, which then sees the IP address.
@@ -284,13 +301,42 @@ user asked for the import. A playlist keeps the name it has here and gains the
 entries it lacks. Only user playlists and Favorites are taken. A Favorites
 entry gets the `uid` of the song on this device. A play keeps its
 `context_kind`; a `context_ref` that names a source of the old device is left
-empty. Lines whose song or source is not here are counted, not kept: scan and
-import the same file again.
+empty. Lines whose song or source is not here wait (next section).
 
 **A music folder under another path** (Android to Linux) is not recognised as
 the same source. Its files still match by name, but songs whose file is gone,
 excluded folders and saved items of that source are not brought over. No guess
 is made.
+
+## Waiting lines
+
+A Library song, playlist entry, saved item, saved song or play whose song or
+source is not here goes into `restore_pending`, in the transaction that writes
+the rest of its batch. The checked line is kept whole; the song and source
+lines it names are kept beside it until nothing names them. A later file wins
+over an earlier one for the same line.
+
+The app writes them on its own (`state/backup_pending_provider.dart`,
+`data/import/restore_retry.dart`): it watches which sources there are, whether
+their folder is on and when it was last scanned, by value (a cloud sync writes
+its cursor all the time), waits 2 s of quiet, and runs the writers of an import
+with nothing brought back that was removed since. It writes nothing unless a
+song is found or can be created (an account just added) or a saved item got its
+source. The songs of the device are read only when a line of a music folder
+waits, and of the history only the plays whose song is found. It never runs beside an export or an import, and an export or import
+asked for meanwhile waits for it.
+
+A line is removed in the transaction that writes it, history batch by batch, so
+a run that stops half way is finished by the next. An entry of a playlist
+removed meanwhile is dropped, and clearing history also clears the waiting
+plays of that time. While a Favorites line waits, taking a heart back (or the
+cleanup of removed entries) keeps the removed Favorites entry as a tombstone, so
+the retry does not write it again. *Data and storage* counts the user's waiting
+lines and can discard them all, except while an import runs.
+
+- A song added to the Library and taken out again before its waiting line is
+  written is added again: the Library keeps no trace of a removal.
+- Waiting lines are not exported: keep the file until none are left.
 
 ## Fields an import matches on
 
@@ -340,3 +386,4 @@ reads it, and shows what it holds. Nothing is written before *Import*.
 - The page shows only what this app imports: playlists, Favorites and history.
   A file made with edits or settings gets a sentence that they are not
   imported.
+- The ending says how many lines wait.

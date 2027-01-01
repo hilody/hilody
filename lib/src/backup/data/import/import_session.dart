@@ -27,7 +27,8 @@ class ImportSession {
   /// Albums the new songs belong to, regrouped once at the end.
   final albumTitles = <String>{};
 
-  /// Whether every enabled music folder was scanned to the end once, so that
+  /// Whether there is an enabled music folder and every one was scanned to the
+  /// end once, so that
   /// "the one song that looks like this" is not just the first one scanned.
   bool foldersScanned = false;
 
@@ -41,6 +42,9 @@ class ImportSession {
   int savedItemTracks = 0;
   int unmatched = 0;
   int invalid = 0;
+
+  /// Lines of the user kept in `restore_pending`.
+  int waiting = 0;
 
   Future<void> run(String sql, [List<Object?> args = const []]) =>
       db.customStatement(sql, args);
@@ -71,11 +75,15 @@ const _temporary = [
   'restore_source',
   'restore_tracks',
   'restore_map',
+  'restore_claim',
+  'restore_lost',
   'restore_batch',
   'restore_new',
   'restore_lists',
   'restore_fav',
   'restore_items',
+  'restore_wait',
+  'restore_due',
 ];
 
 /// The TEMP tables of a run. They live in memory, so they hold what matching
@@ -99,6 +107,12 @@ Future<void> createImportTables(ImportSession s) async {
     // Song uid of the file to the song of this device.
     'CREATE TEMP TABLE restore_map (uid TEXT PRIMARY KEY, '
         'track_id INTEGER NOT NULL)',
+    // Songs found by file or tags, not handed out yet.
+    'CREATE TEMP TABLE restore_claim (uid TEXT PRIMARY KEY, '
+        'track_id INTEGER NOT NULL, score INTEGER NOT NULL)',
+    // Songs of this device a waiting line lost to another.
+    'CREATE TEMP TABLE restore_lost (uid TEXT, track_id INTEGER, '
+        'PRIMARY KEY (uid, track_id))',
     // The song lines of one batch.
     'CREATE TEMP TABLE restore_batch (n INTEGER PRIMARY KEY, uid TEXT, '
         'source_uid TEXT, locator TEXT, rel_path TEXT, size_bytes INTEGER, '
@@ -109,6 +123,11 @@ Future<void> createImportTables(ImportSession s) async {
     'CREATE TEMP TABLE restore_lists (uid TEXT PRIMARY KEY)',
     'CREATE TEMP TABLE restore_fav (track_id INTEGER PRIMARY KEY, uid TEXT)',
     'CREATE TEMP TABLE restore_items (uid TEXT PRIMARY KEY, id INTEGER)',
+    // The lines of one batch that wait.
+    'CREATE TEMP TABLE restore_wait (n INTEGER PRIMARY KEY, k TEXT, '
+        'track TEXT, source TEXT, payload TEXT)',
+    // The waiting plays a retry can write.
+    'CREATE TEMP TABLE restore_due (id INTEGER PRIMARY KEY)',
   ]) {
     await s.run(sql);
   }
