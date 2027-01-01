@@ -91,7 +91,6 @@ class SessionEnvironment implements LoopEnvironment {
       model: model,
       capabilities: spec.capabilitiesOf(model),
       maxOutputTokens: maxOutput is int ? maxOutput : null,
-      host: manifest.hosts.firstOrNull,
       pausedUntil: _ref.read(pluginPausesProvider).until(installId),
     );
   }
