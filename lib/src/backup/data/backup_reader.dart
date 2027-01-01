@@ -271,7 +271,8 @@ class BackupReader {
       var after = 0;
       while (true) {
         final songs = await _songsByFileAndTags(
-          "c.deleted_at IS NULL AND t.status <> '${TrackStatus.remote}' "
+          // A lost or hidden copy has no file to claim on another device.
+          "c.deleted_at IS NULL AND t.status = '${TrackStatus.present}' "
           'AND t.id > ? ORDER BY t.id LIMIT ?',
           [after, batchRows],
         );

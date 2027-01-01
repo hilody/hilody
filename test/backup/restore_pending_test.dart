@@ -410,11 +410,17 @@ void main() {
 
   /// The history of a device that has two copies of one song, in /one and
   /// /two, and played only the one in /two, as the app exports it.
-  Future<File> exported(String a, String b, Row more) async {
+  Future<File> exported(
+    String a,
+    String b,
+    Row more, {
+    Row unplayed = const {},
+  }) async {
     final old = openTestDb();
     addTearDown(old.close);
     await track(await folder('O1', '/one', old), a, {
       ...more,
+      ...unplayed,
       'uid': 'old-a',
     }, old);
     final two = await folder('O2', '/two', old);
@@ -448,6 +454,23 @@ void main() {
         ('/q', b),
       ], more: more);
       expect(await held(), 0);
+    });
+  }
+
+  for (final status in const ['missing', 'hidden']) {
+    test('a $status copy is not exported and holds nothing', () async {
+      final file = await exported(
+        'x/01.mp3',
+        'y/01.mp3',
+        {'size_bytes': 5},
+        unplayed: {'status': status, 'missing_since': 5},
+      );
+      final here = await folder('N1', '/p');
+      await track(here, 'x/01.mp3', {'size_bytes': 5});
+      await scanned(here);
+      await run(file);
+      expect(await all('SELECT uid FROM play_log'), hasLength(1));
+      expect(await waiting(), 0);
     });
   }
 

@@ -148,8 +148,8 @@ manifest.json
 (`deleted_at`), so history, Favorites and edits survive a removed folder, account or
 plugin.
 
-`tracks` also holds the copies of a named song: every song of a music folder
-(not removed, not `remote`) with the same file name and size, or the same title,
+`tracks` also holds the copies of a named song: every present song of a
+music folder that is not removed with the same file name and size, or the same title,
 artist (there must be one) and album, by the values the lines carry. Nothing else
 names them; without them an import would take the named song for the only one of
 that file.
