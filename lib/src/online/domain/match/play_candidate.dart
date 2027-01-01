@@ -216,11 +216,17 @@ Set<String> _people(
 
 /// [items] judged against [wanted]: sure ones first, then as
 /// [rankSongMatches] orders them.
+///
+/// [wholeAnswer] says [items] are everything one source answered. Only then may
+/// a result be sure though its artist list names a guest the wanted song does
+/// not: a browse source often leaves guests out, and the answer can show that
+/// the song has no other lineup. A few Library songs show no such thing.
 List<PlayMatch<T>> rankPlayVersions<T>(
   WantedSong wanted,
   List<T> items,
   PlayListing Function(T item) listing, {
   ArtistSplitRules? rules,
+  bool wholeAnswer = false,
 }) {
   final wantedTitle = _asFeat(wanted.title);
   final query = songLookupQuery(wantedTitle, wanted.artist, rules: rules);
@@ -239,6 +245,10 @@ List<PlayMatch<T>> rankPlayVersions<T>(
   final ownPeople = _people(wantedTitle, [wanted.artist], rules);
 
   final byCandidate = <SongCandidate, ({T item, bool doubtful})>{};
+  // Who sings each version of this song by the wanted artist, and the results
+  // that are sure only while they all agree.
+  final lineups = <Set<String>>[];
+  final guests = <SongCandidate, Set<String>>{};
   for (final item in items) {
     final theirs = listing(item);
     final said =
@@ -256,28 +266,51 @@ List<PlayMatch<T>> rankPlayVersions<T>(
     // A title picked out of its parts is a guess, and a guest only one side
     // names is another recording.
     // The artist cut from the front of the title still names its people.
-    final people = _people(title, [
-      ...artists,
-      ?_leadingArtist(theirs.title, wantedArtists),
-    ], rules);
+    final lead = _leadingArtist(theirs.title, wantedArtists);
+    final people = _people(title, [...artists, ?lead], rules);
+    final samePeople =
+        people.length == ownPeople.length && people.containsAll(ownPeople);
+    // Guests in a list of their own, after the wanted artist: not in the title
+    // or the album, and not read out of one channel name.
+    final listedGuests =
+        wholeAnswer &&
+        !samePeople &&
+        ownPeople.length == 1 &&
+        people.containsAll(ownPeople) &&
+        ownPeople.containsAll(_people(title, [?lead], rules)) &&
+        !_feat.hasMatch(_asFeat(theirs.album)) &&
+        wantedArtists.contains(_key(artists.first));
     final notes =
         '${theirs.album.replaceAll(name, '')}\n${theirs.artists.join('\n')}';
     if (named.any((w) => w.hasMatch(notes) && !w.hasMatch(ownNotes)) ||
         title != plain ||
-        people.length != ownPeople.length ||
-        !people.containsAll(ownPeople)) {
+        !samePeople && !listedGuests) {
       doubtful = true;
     }
-    byCandidate[SongCandidate(
+    final candidate = SongCandidate(
       id: '${byCandidate.length}',
       title: title,
       artists: artists,
       durationMs: theirs.durationMs,
       version: version,
-    )] = (
-      item: item,
-      doubtful: doubtful,
     );
+    byCandidate[candidate] = (item: item, doubtful: doubtful);
+    if (people.containsAll(ownPeople) && songBaseKey(title) == base) {
+      lineups.add(people);
+    }
+    if (listedGuests) guests[candidate] = people;
+  }
+  // Another lineup anywhere in the answer, at any length and of any take, means
+  // the guests may be what tells two recordings apart.
+  for (final MapEntry(key: candidate, value: people) in guests.entries) {
+    if (lineups.any(
+      (other) => other.length != people.length || !other.containsAll(people),
+    )) {
+      byCandidate[candidate] = (
+        item: byCandidate[candidate]!.item,
+        doubtful: true,
+      );
+    }
   }
 
   final matches = [

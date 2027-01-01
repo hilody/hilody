@@ -45,6 +45,7 @@ void main() {
           durationMs: w['durationMs'] as int?,
         ),
         (raw['cards']! as List<Object?>).cast<Map<String, Object?>>(),
+        wholeAnswer: true,
         (c) => PlayListing(
           title: c['title']! as String,
           artists: (c['artists']! as List<Object?>).cast<String>(),
@@ -295,6 +296,73 @@ void main() {
       final match = _judge(_card('Hello with X'));
       expect(match.sure, isFalse);
       expect(match.sameSong, isFalse);
+    });
+  });
+
+  group('a guest only the artist list of a result names', () {
+    final duet = _card('Hello', artists: ['Adele', 'X'], id: 'duet');
+    List<String> sure(
+      List<_Card> cards, {
+      WantedSong wanted = _hello,
+      bool wholeAnswer = true,
+    }) => [
+      for (final m in rankPlayVersions(
+        wanted,
+        cards,
+        (c) => c.listing,
+        wholeAnswer: wholeAnswer,
+      ))
+        if (m.sure) m.item.id,
+    ];
+
+    test('is sure when the answer has no other lineup', () {
+      expect(sure([duet]), ['duet']);
+      // Covers by others say nothing about who the wanted artist sang with.
+      expect(sure([duet, _card('Hello', artist: 'Y', id: 'cover')]), ['duet']);
+    });
+
+    test('is not sure outside a whole answer', () {
+      expect(sure([duet], wholeAnswer: false), isEmpty);
+    });
+
+    for (final (name, rival) in [
+      ('the song without the guest', _card('Hello', id: 'b')),
+      ('the guest in a title', _card('Hello (feat. Z)', id: 'b')),
+      ('another guest', _card('Hello', artists: ['Adele', 'Z'], id: 'b')),
+      ('a longer video of it', _card('Adele - Hello', ms: 290000, id: 'b')),
+      ('a take of it', _card('Hello (Live)', id: 'b')),
+    ]) {
+      test('is not sure beside $name', () {
+        expect(sure([duet, rival]), isNot(contains('duet')));
+      });
+    }
+
+    for (final (name, card) in [
+      ('read out of one channel name', _card('Hello', artist: 'Adele & X')),
+      ('before the wanted artist', _card('Hello', artists: ['X', 'Adele'])),
+      ('in the title too', _card('Hello (feat. X)', artists: ['Adele', 'X'])),
+      (
+        'named by the album too',
+        _card('Hello', artists: ['Adele', 'X'], album: 'Hello (with X)'),
+      ),
+      ('on a remix', _card('Hello (Remix)', artists: ['Adele', 'X'])),
+      ('4 seconds off', _card('Hello', artists: ['Adele', 'X'], ms: 204000)),
+    ]) {
+      test('is not sure $name', () => expect(sure([card]), isEmpty));
+    }
+
+    test('is not sure when the wanted song names two', () {
+      const wanted = WantedSong(
+        title: 'Hello',
+        artist: 'Adele & W',
+        durationMs: 200000,
+      );
+      expect(
+        sure([
+          _card('Hello', artists: ['Adele', 'W', 'X']),
+        ], wanted: wanted),
+        isEmpty,
+      );
     });
   });
 
