@@ -16,6 +16,7 @@ import '../../platform/state/settings_providers.dart';
 import '../data/backup_counts.dart';
 import '../data/backup_exporter.dart';
 import '../domain/backup_format.dart';
+import 'backup_work_provider.dart';
 
 final _log = Logger('backup.export');
 
@@ -104,7 +105,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
 
   /// Asks where to save, writes the picked parts to a temporary file, copies
   /// that there and ends in [BackupExportSaved] once it read back equal. Does
-  /// nothing while another export runs.
+  /// nothing while another export or an import runs.
   ///
   /// [confirmReplace] is asked before an existing file is replaced.
   Future<void> start(
@@ -113,6 +114,8 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     required Future<bool> Function(String name) confirmReplace,
   }) async {
     if (_busy || choices.isEmpty) return;
+    final work = ref.read(backupWorkProvider.notifier);
+    if (!work.take(BackupWork.export)) return;
     _busy = true;
     _cancelled = false;
     state = const BackupExportIdle();
@@ -219,6 +222,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
         }
       }
       _busy = false;
+      work.release();
       _show(end);
     }
   }
