@@ -104,13 +104,15 @@ List<Widget> tabFailedSlivers(
       ),
     ];
   }
-  final refused = refusedView(
-    AppLocalizations.of(context),
-    failure.kind,
-    sourceName: sourceName,
-    name: tabTitle,
-    onRetry: onRetry,
-  );
+  final refused = failure.kind == OnlineFailureKind.restricted
+      ? null
+      : refusedView(
+          AppLocalizations.of(context),
+          failure.kind,
+          sourceName: sourceName,
+          name: tabTitle,
+          onRetry: onRetry,
+        );
   return [
     SliverFillRemaining(
       hasScrollBody: true,

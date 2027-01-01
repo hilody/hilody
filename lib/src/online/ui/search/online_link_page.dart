@@ -206,8 +206,7 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
                 ),
               ],
             LinkFailed(:final failure)
-                when failure.kind == OnlineFailureKind.restricted ||
-                    failure.kind == OnlineFailureKind.live =>
+                when failure.kind == OnlineFailureKind.restricted =>
               [
                 fillSliver(
                   context,

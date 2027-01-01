@@ -58,7 +58,6 @@ class _SkipRun {
     if (g == null) return;
     const ofSource = {
       _SkipGroup.gone,
-      _SkipGroup.restricted,
       _SkipGroup.live,
       _SkipGroup.refused,
       _SkipGroup.format,
@@ -243,7 +242,8 @@ extension _Failure on PlayerController {
             : _nextAfter(entryId),
         // Only a refusal may go another way the second time.
         retry:
-            kind == PlayFailureKind.refused &&
+            (kind == PlayFailureKind.refused ||
+                    kind == PlayFailureKind.restricted) &&
                 _failuresInRow < _failuresBeforeStop
             ? _retry
             : null,
@@ -376,7 +376,7 @@ extension _Failure on PlayerController {
     switch (cause) {
       RemoteFailureCause.gone => PlayFailureKind.gone,
       RemoteFailureCause.restricted => PlayFailureKind.restricted,
-      RemoteFailureCause.live => PlayFailureKind.live,
+      RemoteFailureCause.live => PlayFailureKind.refused,
       RemoteFailureCause.formatUnsupported => PlayFailureKind.format,
       RemoteFailureCause.linkRefused ||
       RemoteFailureCause.insecure ||
