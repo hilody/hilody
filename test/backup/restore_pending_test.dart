@@ -55,14 +55,17 @@ void main() {
   File backup(Map<BackupPart, List<Row>> parts) =>
       backupOf(File('${temp.path}/${files++}.zip'), parts);
 
-  Future<BackupImportResult> run(File file, [AppDatabase? into]) =>
-      importBackup(
-        into ?? db,
-        BackupFileReader(file),
-        readRules: LibraryReadRules.defaults,
-        grouping: AlbumGrouping.defaults,
-        androidStorage: false,
-      );
+  Future<BackupImportResult> run(
+    File file, {
+    AppDatabase? into,
+    BackupLimits limits = const BackupLimits(),
+  }) => importBackup(
+    into ?? db,
+    BackupFileReader(file, limits: limits),
+    readRules: LibraryReadRules.defaults,
+    grouping: AlbumGrouping.defaults,
+    androidStorage: false,
+  );
 
   Future<void> retry({
     AppDatabase? of,
@@ -246,7 +249,7 @@ void main() {
     final two = await folder('N2', '/two', direct);
     await scanOne(one, direct);
     await scanTwo(two, direct);
-    await run(file, direct);
+    await run(file, into: direct);
 
     final first = await folder('N1', '/one');
     final second = await folder('N2', '/two');
@@ -445,7 +448,7 @@ void main() {
           ],
           BackupPart.plays: [play('h-$status', 't-$status')],
         }),
-        logged,
+        into: logged,
       );
       seen.sql.clear();
       await retry(of: logged);
@@ -491,11 +494,15 @@ void main() {
     await until(() => counts.isNotEmpty, what: 'the first count');
     await db.customStatement(
       'CREATE TRIGGER boom BEFORE INSERT ON restore_pending '
-      "WHEN new.part = 'plays' BEGIN SELECT RAISE(ABORT, 'boom'); END",
+      "WHEN new.row_key = 'h2' BEGIN SELECT RAISE(ABORT, 'boom'); END",
     );
-    final result = await run(backup(folderFile()));
+    final result = await run(
+      backup(folderFile()),
+      limits: const BackupLimits(batchRows: 1),
+    );
     expect(result.status, BackupImportStatus.partial);
-    await until(() => counts.last == 3, what: 'the lines of the library');
+    // The first play was written after the library part told its tables.
+    await until(() => counts.last == 4, what: 'the play before the failure');
   });
 
   test('a failed retry still counts what was written', () async {
