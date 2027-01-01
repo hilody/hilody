@@ -361,7 +361,9 @@ class PluginRunner {
         storageAfter: result?.storageJson,
       );
       // The one way a host name leaves the run. A host label may carry a
-      // secret: when not every secret is known, no name is reported.
+      // secret: after mask overflow or without a redactor no name is reported.
+      // Best effort otherwise: a run that ends without handing back its storage
+      // (timeout, out of memory, cancel) leaves what it just saved unknown.
       final sent = context.contactedHosts;
       final contactedHosts = redactor == null || context.maskOverflow
           ? const <String>[]

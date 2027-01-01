@@ -84,8 +84,9 @@ sealed class RunOutcome {
   /// Distinct hosts of requests actually sent in this run, in first-seen
   /// order (recorded in the transport right before bytes go out), with the
   /// secrets the run knows hidden in each name. Empty when nothing ran, no
-  /// request reached the wire, or the secrets could not all be known (then
-  /// [hostsMore] is true).
+  /// request reached the wire, or the masks could not be built or overflowed
+  /// (then [hostsMore] is true). A value saved by a run that did not hand its
+  /// storage back (timeout, out of memory, cancel) is not hidden.
   final List<String> contactedHosts;
 
   /// True when the run contacted more distinct hosts than the per-run cap, so

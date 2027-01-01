@@ -363,7 +363,8 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   are excluded, while a sent request still in flight when the run is cancelled
   or hits its outer deadline is included. The names are masked once, at the end
   of the run, by the same `LogRedactor` as the run log (so a value the run itself
-  stored is hidden too), except that the words the user typed into the run are
+  stored is hidden too when the runtime hands the storage back, which it does not
+  after a timeout, out of memory or cancel), except that the words the user typed into the run are
   not hidden (one that equals a saved value still is), and hosts that then read the same are listed once; after
   mask overflow, or when the redactor cannot be built, no name is listed and
   `hostsMore` is true. `contactedHosts` keeps distinct lower-case names (without
