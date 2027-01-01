@@ -17953,6 +17953,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get onlineMatchTakeLive => 'Live version';
+
+  @override
   String get cloudTitle => 'Cloud';
 
   @override

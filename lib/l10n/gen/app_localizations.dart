@@ -24757,6 +24757,12 @@ abstract class AppLocalizations {
   /// **'{source} · playing from {from}'**
   String onlineMatchHeadFrom(String source, String from);
 
+  /// No description provided for @onlineMatchTakeLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live version'**
+  String get onlineMatchTakeLive;
+
   /// No description provided for @cloudTitle.
   ///
   /// In en, this message translates to:

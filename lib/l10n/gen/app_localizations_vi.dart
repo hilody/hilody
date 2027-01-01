@@ -16516,6 +16516,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get onlineMatchTakeLive => 'Bản live';
+
+  @override
   String get cloudTitle => 'Đám mây';
 
   @override

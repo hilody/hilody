@@ -13635,6 +13635,7 @@
       }
     }
   },
+  "onlineMatchTakeLive": "Live version",
   "cloudTitle": "Cloud",
   "cloudConnect": "Connect to a server",
   "cloudChoose": "Choose your server type.",

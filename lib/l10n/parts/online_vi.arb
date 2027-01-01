@@ -774,5 +774,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "onlineMatchTakeLive": "Bản live"
 }
