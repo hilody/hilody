@@ -88,7 +88,7 @@ void main() {
   }
 
   test('the first track card id of each search is a plain id', () {
-    for (final slug in _manifestHosts.keys) {
+    for (final slug in _containers.keys) {
       final read = readSearchOutput(_read(slug, 'search'));
       final first = [for (final s in read.page.sections) ...s.cards]
           .firstWhere((c) => c.kind == OnlineCardKind.track);

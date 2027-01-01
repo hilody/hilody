@@ -387,8 +387,10 @@ void main() {
                 '!isOldSchemaError',
               ),
               predicate(
-                (Object e) => e.toString().contains('(v5 -> v10)'),
-                'mentions (v5 -> v10)',
+                (Object e) => e.toString().contains(
+                  '(v5 -> v${AppDatabase.currentSchemaVersion})',
+                ),
+                'mentions both versions',
               ),
             ),
           ),
