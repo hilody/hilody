@@ -289,8 +289,8 @@ so no later run, and no later file, gives it to them; that song still counts whe
 their candidates are compared, so a tie stays one. The file holds the copies of
 its songs (above), so a copy the user never touched holds its own file when
 folders are added one at a time. The price: of two copies on the old device
-of which this one keeps only one, the other waits for good; *Discard* removes
-it. Song lines of music folders that share name and size, or the tags, with a
+of which this one keeps only one, the other waits for good, and on a tie both
+do; *Discard* removes them. Song lines of music folders that share name and size, or the tags, with a
 waiting one are kept with it, as they still claim their own file. A song line
 no other line names is not in the file at all: a copy that has data may then
 take the file of a copy that has none.
@@ -342,10 +342,10 @@ All in the library transaction; a line whose song or source is not here waits.
 - What is off here stays off, per song too, and such a line is neither kept
   waiting nor counted as invalid: lyrics turned off for a song stay off; a
   reading turned off (`enabled`, `style` = `off`) stays off; a reading line
-  without a `source` leaves the one chosen here; and the style of a language
-  switched off in Settings is not taken, unless the song already shows that
-  language. The last is judged by the settings of this device when the line is
-  written, a waiting line included.
+  without a `source` leaves the one chosen here; and for a song read by AI the
+  style of a language switched off in Settings is not taken, unless the song
+  already shows that language. The last is judged by the settings of this device
+  when the line is written, a waiting line included.
 - A time ahead of this device counts as the time of each import, so a row from
   a device whose clock ran fast wins again at every import of that file, over a
   change made here in between.

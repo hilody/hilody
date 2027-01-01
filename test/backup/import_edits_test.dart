@@ -1174,9 +1174,10 @@ void main() {
   });
 
   for (final retried in const [false, true]) {
-    test('a song style of a language off here is not taken'
+    test('an AI song style of a language off here is not taken'
         '${retried ? ' on a retry' : ''}', () async {
       await settings.write('lyrics.reading.ja_style', 'off');
+      await settings.write('lyrics.reading.source', 'aiPlugin');
       Future<void> addSongs() async {
         final here = await folder('L-new');
         await track(here, 'a.mp3');
@@ -1225,4 +1226,35 @@ void main() {
       expect(await pendingCount(db).getSingle(), 0);
     });
   }
+
+  test(
+    'a song style waits out a language the same file switched off',
+    () async {
+      await run(
+        backup({
+          BackupPart.sources: [_folderSource],
+          BackupPart.tracks: [song('a', 'L-old', 'a.mp3')],
+          BackupPart.trackReadingPrefs: [
+            {
+              'track': 'a',
+              'enabled': 1,
+              'style': 'romajiOnly',
+              'updated_at': 500,
+            },
+          ],
+        }),
+      );
+      // The settings of the file are written after its library.
+      await settings.write('lyrics.reading.ja_style', 'off');
+      final here = await folder('L-new');
+      await track(here, 'a.mp3');
+      await scanned(here);
+      await retry();
+
+      expect(await all('SELECT enabled, style FROM track_reading_prefs'), [
+        {'enabled': 1, 'style': 'romajiOnly'},
+      ]);
+      expect(await pendingCount(db).getSingle(), 0);
+    },
+  );
 }

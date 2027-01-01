@@ -45,8 +45,9 @@ const readingMerge = {
 };
 
 /// The style of a reading line `x` for the song `m`. The style of a song wins
-/// over the one of the app, so one of a language that is off here is NULL,
-/// unless this song already shows that language.
+/// over the one of the app, so for a song read by AI one of a language that is
+/// off here is NULL, unless this song already shows that language. A song read
+/// another way sends nothing, and the setting may come from the same file.
 String fileReadingStyle(SettingsStore store) {
   final off = [
     for (final MapEntry(:key, value: styles) in _styleSettings.entries)
@@ -54,7 +55,13 @@ String fileReadingStyle(SettingsStore store) {
         for (final style in styles)
           if (style.name != 'off') "'${style.name}'",
   ].join(', ');
-  return 'CASE WHEN x.style IN ($off) AND NOT EXISTS '
+  // The names are constants: the value of the setting stays out of the SQL.
+  final ai = ReadingSourceMode.aiPlugin.name;
+  final appSource = store.read('lyrics.reading.source') == ai ? ai : 'auto';
+  return 'CASE WHEN x.style IN ($off) '
+      'AND coalesce(x.source, (SELECT q.source FROM track_reading_prefs AS q '
+      "WHERE q.track_id = m.track_id), '$appSource') = '$ai' "
+      'AND NOT EXISTS '
       '(SELECT 1 FROM track_reading_prefs AS p '
       'WHERE p.track_id = m.track_id AND p.style IN ($off)) '
       'THEN NULL ELSE x.style END';
