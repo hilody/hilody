@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -81,6 +85,9 @@ void main() {
       overrides: [
         installedPluginProvider('audius')
             .overrideWithValue(AsyncData(audius())),
+        // The row asks what the source offers; there is no plugin store here.
+        onlineCapabilitiesProvider('audius')
+            .overrideWithValue(const OnlineCapabilities()),
       ],
     );
     await tester.tap(find.text('Blinding Lights 0'));
@@ -138,4 +145,54 @@ void main() {
     expect(find.semantics.byValue('Đang phát'), findsOneWidget);
     semantics.dispose();
   });
+
+  testWidgets('a shelf card that scrolled off still gets its playing mark', (
+    tester,
+  ) async {
+    final play = _SlowPlay();
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections([
+          PageSection(
+            title: 'Shelf',
+            layout: SectionLayout.shelf,
+            cards: songs(12),
+          ),
+        ]),
+      ),
+      play: play,
+    );
+    await tester.tap(find.text('Blinding Lights 0'));
+    await tester.drag(find.text('Save Your Tears 1'), const Offset(-2000, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Blinding Lights 0'), findsNothing);
+    play.upsert!({'s0': const TrackId(7)});
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('Shelf')),
+    );
+    expect(container.read(playedIdsProvider(const BrowseListKey(pageKey, 0))), {
+      's0': const TrackId(7),
+    });
+  });
+}
+
+/// A play whose rows are written when the test says so.
+class _SlowPlay extends BrowsePlay {
+  void Function(Map<String, TrackId> idsByCard)? upsert;
+
+  @override
+  Future<OnlinePlayResult> playFrom(
+    String installId,
+    String sourceName,
+    List<OnlineCard> cards,
+    int? tapped, {
+    bool shuffle = false,
+    OnlinePlayPage? page,
+    void Function(Map<String, TrackId> idsByCard)? onUpserted,
+    bool Function()? cancelled,
+  }) {
+    upsert = onUpserted;
+    return Completer<OnlinePlayResult>().future;
+  }
 }
