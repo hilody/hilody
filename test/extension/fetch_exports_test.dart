@@ -53,6 +53,7 @@ void main() {
       "export 'src/plugins/domain/package/plugin_manifest.dart' show PluginManifest;",
       "export 'src/plugins/state/installed_manifest_provider.dart';",
       "export 'src/plugins/state/plugin_run_provider.dart' show baseFetchHandlerProvider, pluginFetchHandlerProvider;",
+      "export 'src/plugins/state/source_problems_provider.dart';",
       "export 'src/playback/data/stream_proxy/loopback_listener.dart' show BindServer, LoopbackListener;",
       "export 'src/playback/data/stream_proxy/proxy_limits.dart' show ProxyLimits;",
       "export 'src/playback/data/stream_proxy/proxy_routes.dart' show RouteHandler;",
@@ -110,10 +111,7 @@ void main() {
       rows,
       installId: id,
       source: const PluginSource.repo('https://repo.example/a.json', 'a'),
-      manifest: streamingWith(
-        name: 'A',
-        script: {'music.search': 's.js'},
-      ),
+      manifest: streamingWith(name: 'A', script: {'music.search': 's.js'}),
     );
     final container = ProviderContainer(
       overrides: [appDatabaseProvider.overrideWithValue(db)],

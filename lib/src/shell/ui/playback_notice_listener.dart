@@ -25,6 +25,7 @@ import '../../library/state/scan_providers.dart';
 import '../../platform/domain/media_permissions.dart';
 import '../../platform/state/media_permissions_provider.dart';
 import '../../plugins/domain/install/free_rule.dart';
+import '../../plugins/state/source_problems_provider.dart';
 import '../../playback/domain/play_failure.dart';
 import 'playback_loading_announcer.dart';
 import 'repeat_notice_toast.dart';
@@ -424,11 +425,29 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
     }
   }
 
-  final first = button(noticeAction(notice));
-  final second = button(noticeSecondAction(notice));
+  var first = button(noticeAction(notice));
+  var second = button(noticeSecondAction(notice));
+  var words = noticeText(l10n, notice);
+  final problem = _problemOf(context, notice);
+  if (problem != null) {
+    words = problem.text(context);
+    if (problem.actionLabel case final label?) {
+      // The bar holds two: its own stays beside the next song, else retry.
+      second ??= first;
+      final router = GoRouter.maybeOf(context);
+      first = (
+        label(context),
+        () {
+          final under =
+              router?.routerDelegate.navigatorKey.currentContext ?? context;
+          if (under.mounted) problem.onAction!(under);
+        },
+      );
+    }
+  }
   return showAppSnackBarOn(
     ScaffoldMessenger.of(context),
-    noticeText(l10n, notice),
+    words,
     actionLabel: first?.$1,
     onAction: first?.$2,
     secondActionLabel: second?.$1,
@@ -436,6 +455,17 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
     wrapContent: wrapContent,
     persistent: noticeStaysUntilDismissed(notice),
   );
+}
+
+/// What an extension attached to the run [notice] tells of.
+SourceProblem? _problemOf(BuildContext context, PlaybackNotice notice) {
+  if (notice case PausedSourceBusy(:final installId?, :final songId?)) {
+    return ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(sourceProblemsProvider)[(installId: installId, songId: songId)];
+  }
+  return null;
 }
 
 /// Runs a notice's undo. A player that went away meanwhile has nothing to

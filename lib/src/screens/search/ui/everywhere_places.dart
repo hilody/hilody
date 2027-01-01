@@ -9,10 +9,12 @@ import '../../../library/ui/source_status_card.dart';
 import '../../../library/ui/steady_sliver.dart';
 import '../../../online/domain/failure/online_failure.dart';
 import '../../../online/domain/results/search_place.dart';
+import '../../../plugins/state/source_problems_provider.dart';
 import '../../../online/state/results/everywhere_provider.dart';
 import '../../../online/state/results/search_place_setting.dart';
 import '../../../online/ui/states/failure_style.dart';
 import '../../../online/ui/states/online_failure_band.dart';
+import '../../../online/ui/states/online_icons.dart';
 import 'everywhere_slivers.dart' show SearchCloudAccount;
 
 const _markSize = 32.0;
@@ -134,7 +136,7 @@ class EverywherePlaces extends ConsumerWidget {
             child: SourceStatusCard(
               color: theme.colorScheme.surfaceContainerHigh,
               announce: announceFailure,
-              lines: [for (final p in listed) ?_statusOf(context, p)],
+              lines: [for (final p in listed) ?_statusOf(context, ref, p)],
             ),
           ),
       ],
@@ -150,9 +152,9 @@ class EverywherePlaces extends ConsumerWidget {
     );
   }
 
-  SourceStatus? _statusOf(BuildContext context, PlaceStatus p) =>
+  SourceStatus? _statusOf(BuildContext context, WidgetRef ref, PlaceStatus p) =>
       switch (p.place) {
-        PluginPlace(:final installId) => _line(context, p, installId),
+        PluginPlace(:final installId) => _line(context, ref, p, installId),
         CloudPlace(:final accountUid) => switch (clouds[accountUid]) {
           final cloud? => _cloudLine(
             context,
@@ -191,7 +193,12 @@ class EverywherePlaces extends ConsumerWidget {
   /// A source that needs a setting, is paused or sends unreadable data says so
   /// in the words and with the action of its own page. A busy, insecure or
   /// refusing one is named as that; the rest did not answer.
-  SourceStatus _line(BuildContext context, PlaceStatus p, String installId) {
+  SourceStatus _line(
+    BuildContext context,
+    WidgetRef ref,
+    PlaceStatus p,
+    String installId,
+  ) {
     final l10n = AppLocalizations.of(context);
     final name = names[installId] ?? '';
     final failure = p.failure;
@@ -205,12 +212,24 @@ class EverywherePlaces extends ConsumerWidget {
     final refused =
         failure?.kind == OnlineFailureKind.authFailed ||
         failure?.kind == OnlineFailureKind.authRequired;
+    final problemId = failed && failure != null
+        ? problemInstallId(failure, installId)
+        : null;
+    final problem = problemId == null
+        ? null
+        : ref.watch(
+            sourceProblemsProvider.select(
+              (m) => m[(installId: problemId, songId: null)],
+            ),
+          );
     // A strip has a retry of its own.
     return _status(
       p,
       name: name,
       mark: SourceMark.plugin(installId, name, size: _markSize),
-      line: refused
+      line: problem != null
+          ? problem.shortText(context)
+          : refused
           ? l10n.onlineAuthRefusedMessage(name)
           : strip
           ? null
@@ -222,7 +241,23 @@ class EverywherePlaces extends ConsumerWidget {
               _ => l10n.searchPlaceNoAnswer,
             },
       retry: failed && !strip || p.retrying,
-      below: !strip
+      below: problem != null && problem.actionLabel != null
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(
+                KSpace.x2,
+                0,
+                KSpace.x2,
+                KSpace.x2,
+              ),
+              child: KInlineNotice(
+                tone: KInlineNoticeTone.error,
+                icon: onlineServerDownIcon,
+                message: problem.text(context),
+                actionLabel: problem.actionLabel!(context),
+                onAction: () => problem.onAction!(context),
+              ),
+            )
+          : !strip
           ? null
           : Padding(
               padding: const EdgeInsets.fromLTRB(

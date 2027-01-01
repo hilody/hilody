@@ -8,11 +8,13 @@ import '../../extension/domain/cloud_source_block.dart';
 import '../../extension/state/extension_providers.dart';
 import '../../media/domain/cloud_account_states.dart';
 import '../../media/domain/remote_sources.dart';
+import '../../media/domain/remote_track_info.dart';
 import '../../media/domain/track_id.dart';
 import '../../media/domain/track_info.dart';
 import '../../platform/state/network_cost_provider.dart';
 import '../../plugins/domain/install/free_rule.dart';
 import '../../plugins/state/remote_sources_provider.dart';
+import '../../plugins/state/source_problems_provider.dart';
 
 import '../domain/play_failure.dart';
 import '../domain/playback_notice.dart' show RemoteFailureCause;
@@ -21,6 +23,7 @@ import '../state/play_failure_providers.dart';
 import '../state/playback_data_providers.dart';
 import '../state/playback_providers.dart';
 import '../state/stream_store_provider.dart';
+import '../state/track_info_providers.dart';
 export '../state/cloud_account_resolver.dart';
 
 /// What a row knows about the source of one online song: whether it can play
@@ -96,36 +99,83 @@ class TrackBlock {
   final bool offline;
 }
 
+/// The short words an extension attached to the run of [remote] that
+/// [failure] ended; null for any other failure (a lost network above all).
+String? problemLineOf(
+  WidgetRef ref,
+  PlayFailure failure,
+  RemoteTrackInfo? remote,
+) {
+  if (failure.kind != PlayFailureKind.busy || remote == null) return null;
+  final problem = ref.watch(
+    sourceProblemsProvider.select(
+      (m) => m[(installId: remote.installId, songId: remote.locator)],
+    ),
+  );
+  return problem?.shortText(ref.context);
+}
+
+/// [failureBlock] of the current song, for a place that holds no track.
+TrackBlock currentFailureBlock(
+  WidgetRef ref,
+  AppLocalizations l,
+  PlayFailure failure,
+) {
+  String? line;
+  // Nothing attached: nothing more is read.
+  if (failure.kind == PlayFailureKind.busy &&
+      !ref.watch(sourceProblemsProvider.select((m) => m.isEmpty))) {
+    final id = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
+    if (id != null) {
+      line = problemLineOf(
+        ref,
+        failure,
+        ref.watch(trackInfoProvider(id).select((a) => a.value?.remote)),
+      );
+    }
+  }
+  return failureBlock(l, failure, problemLine: line);
+}
+
 /// Why a song could not play, as a row, the player bars and Now Playing
-/// say it. A tap tries again.
-TrackBlock failureBlock(AppLocalizations l, PlayFailure failure) {
+/// say it. A tap tries again. [problemLine] replaces the words.
+TrackBlock failureBlock(
+  AppLocalizations l,
+  PlayFailure failure, {
+  String? problemLine,
+}) {
   final name = failure.sourceName;
   final named = name != null && name.isNotEmpty;
-  final line = switch (failure.kind) {
-    PlayFailureKind.fileMissing => l.playbackRowFileMissing,
-    PlayFailureKind.fileUnreadable => l.playbackRowFileUnreadable,
-    PlayFailureKind.gone when named => l.cloudGone(name),
-    PlayFailureKind.busy when named => l.playbackRowSourceNoAnswer(name),
-    PlayFailureKind.refused when failure.cause == RemoteFailureCause.insecure =>
-      l.playbackRowInsecure,
-    PlayFailureKind.offline =>
-      named ? '${l.cloudNetwork} · $name' : l.cloudNetwork,
-    PlayFailureKind.removedFromLibrary => l.playbackRowRemoved,
-    PlayFailureKind.noPermission => l.playbackRowNoPermission,
-    PlayFailureKind.sourceRemoved => l.libraryRowPluginGone,
-    // Only the source, as on a locked row: a tap names Pro.
-    PlayFailureKind.sourceLocked => named ? name : l.libraryRowCannotPlay,
-    // The words of the account's own block.
-    PlayFailureKind.accountLocked when named =>
-      '${l.onlineSourcesLockedHint} · $name',
-    PlayFailureKind.accountUnsupported when named => l.cloudUnsupported(name),
-    PlayFailureKind.accountLocked ||
-    PlayFailureKind.accountUnsupported ||
-    PlayFailureKind.gone ||
-    PlayFailureKind.busy ||
-    PlayFailureKind.format ||
-    PlayFailureKind.refused => l.libraryRowCannotPlay,
-  };
+  final line =
+      problemLine ??
+      switch (failure.kind) {
+        PlayFailureKind.fileMissing => l.playbackRowFileMissing,
+        PlayFailureKind.fileUnreadable => l.playbackRowFileUnreadable,
+        PlayFailureKind.gone when named => l.cloudGone(name),
+        PlayFailureKind.busy when named => l.playbackRowSourceNoAnswer(name),
+        PlayFailureKind.refused
+            when failure.cause == RemoteFailureCause.insecure =>
+          l.playbackRowInsecure,
+        PlayFailureKind.offline =>
+          named ? '${l.cloudNetwork} · $name' : l.cloudNetwork,
+        PlayFailureKind.removedFromLibrary => l.playbackRowRemoved,
+        PlayFailureKind.noPermission => l.playbackRowNoPermission,
+        PlayFailureKind.sourceRemoved => l.libraryRowPluginGone,
+        // Only the source, as on a locked row: a tap names Pro.
+        PlayFailureKind.sourceLocked => named ? name : l.libraryRowCannotPlay,
+        // The words of the account's own block.
+        PlayFailureKind.accountLocked when named =>
+          '${l.onlineSourcesLockedHint} · $name',
+        PlayFailureKind.accountUnsupported when named => l.cloudUnsupported(
+          name,
+        ),
+        PlayFailureKind.accountLocked ||
+        PlayFailureKind.accountUnsupported ||
+        PlayFailureKind.gone ||
+        PlayFailureKind.busy ||
+        PlayFailureKind.format ||
+        PlayFailureKind.refused => l.libraryRowCannotPlay,
+      };
   return TrackBlock(
     line: line,
     // The error colour only where the user has to act.
@@ -315,7 +365,13 @@ TrackBlock? watchTrackBlock(
   );
   if (block != null) return block;
   final failure = ref.watch(playFailuresProvider.select((m) => m[info.id]));
-  if (failure != null) return failureBlock(l, failure);
+  if (failure != null) {
+    return failureBlock(
+      l,
+      failure,
+      problemLine: problemLineOf(ref, failure, info.remote),
+    );
+  }
   // A scan already knows the file is gone.
   return info.remote == null &&
           cloud == null &&
@@ -355,7 +411,7 @@ TrackBlock? watchStoppedBlock(
   required bool current,
 }) {
   final failure = current ? ref.watch(currentFailureProvider) : null;
-  return failure == null ? null : failureBlock(l, failure);
+  return failure == null ? null : currentFailureBlock(ref, l, failure);
 }
 
 /// The screen reader's note of a row: the source, and that it cannot play.

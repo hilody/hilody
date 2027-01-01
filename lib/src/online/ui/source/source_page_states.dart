@@ -102,6 +102,7 @@ class SourcePageStateView extends ConsumerWidget {
             context,
             OnlineFailureView.serverDown(
               sourceName: sourceName,
+              installId: problemInstallId(failure, pageKey.installId),
               onRetry: retry,
             ),
           ),

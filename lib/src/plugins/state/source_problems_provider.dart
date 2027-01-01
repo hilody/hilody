@@ -1,0 +1,68 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// The run a [SourceProblem] belongs to: one song of an install
+/// (`music.stream`), or with a null [songId] its search and source pages.
+typedef SourceRun = ({String installId, String? songId});
+
+/// An extension's own words for a failure of a source, shown in place of the
+/// app's. The app's own buttons stay beside [onAction].
+class SourceProblem {
+  const SourceProblem({
+    required this.text,
+    required this.shortText,
+    this.actionLabel,
+    this.onAction,
+  }) : assert((actionLabel == null) == (onAction == null));
+
+  /// The sentence of the notice and of the error frame.
+  final String Function(BuildContext context) text;
+
+  /// A few words: a song row, the mini player, the title of an error frame.
+  final String Function(BuildContext context) shortText;
+
+  /// The one action; both are null when there is none. [onAction] gets a
+  /// context under the app's navigator.
+  final String Function(BuildContext context)? actionLabel;
+  final void Function(BuildContext context)? onAction;
+}
+
+/// Scripts that are neither a song's link nor a page the user looks at; every
+/// other one of a source is a page of it (a tab's script has any name).
+const _silentScripts = {'music.suggest', 'music.lyrics'};
+
+/// What extensions attached, by run. A reader shows one only for the failure
+/// its run ended in; a new run of the same thing drops it.
+class SourceProblems extends Notifier<Map<SourceRun, SourceProblem>> {
+  @override
+  Map<SourceRun, SourceProblem> build() => const {};
+
+  void attach(String installId, SourceProblem problem, {String? songId}) =>
+      state = {...state, (installId: installId, songId: songId): problem};
+
+  /// A run of a script of [installId] starts.
+  void runStarted(String installId, String script, Object? input) {
+    if (_silentScripts.contains(script)) return;
+    final String? songId;
+    if (script != 'music.stream') {
+      songId = null;
+    } else if (input case {'id': final String id}) {
+      songId = id;
+    } else {
+      return;
+    }
+    final run = (installId: installId, songId: songId);
+    if (state.containsKey(run)) state = {...state}..remove(run);
+  }
+
+  /// The plugin was removed.
+  void forget(String installId) {
+    if (!state.keys.any((run) => run.installId == installId)) return;
+    state = {...state}..removeWhere((run, _) => run.installId == installId);
+  }
+}
+
+final sourceProblemsProvider =
+    NotifierProvider<SourceProblems, Map<SourceRun, SourceProblem>>(
+      SourceProblems.new,
+    );

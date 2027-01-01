@@ -5,6 +5,7 @@ typedef _RemoteInfo = ({
   Uri uri,
   RemoteOrigin origin,
   String sourceName,
+  String? songId,
   int? durationMs,
 });
 
@@ -92,6 +93,7 @@ extension _Remote on PlayerController {
         uri: p.uri,
         origin: p.origin,
         sourceName: p.sourceName,
+        songId: p.songId,
         durationMs: p.durationMs,
       );
       return EngineMedia.remote(token, p.uri.toString(), speed: speed);
@@ -138,7 +140,7 @@ extension _Remote on PlayerController {
       _heldDurationMs = playable.durationMs;
       await _settleForStop();
       if (_abandoned) return true;
-      await _holdBlocked(block);
+      await _holdBlocked(block, playable.songId);
       return true;
     }
     if (_intent != PlayIntent.playing) {
@@ -156,7 +158,7 @@ extension _Remote on PlayerController {
   /// current, nothing is loaded, intent becomes paused. The notice shows when
   /// that takes the intent from playing, or for a new (block, entry) pair; a
   /// paused drain on the same entry says nothing.
-  Future<void> _holdBlocked(_Block b) async {
+  Future<void> _holdBlocked(_Block b, String? songId) async {
     final wasPlaying = _intent == PlayIntent.playing;
     _intent = PlayIntent.paused;
     if (_loaded != null) await _halt();
@@ -165,7 +167,7 @@ extension _Remote on PlayerController {
     final key = (b.episode, _queue.currentItem!.entryId);
     if (wasPlaying || key != _lastBlockNotice) {
       _lastBlockNotice = key;
-      _notice(_pausedNotice(b));
+      _notice(_pausedNotice(b, songId));
     }
   }
 
@@ -256,6 +258,8 @@ extension _Remote on PlayerController {
   /// Source- or network-level failure of [token]'s entry: playback pauses at
   /// that entry, nothing is skipped or marked bad, one notice.
   Future<void> _pauseAt(EngineToken token, RemoteFailure f) async {
+    // Read before the halt forgets the token.
+    final songId = _remoteUri[token]?.songId;
     // Drops the rest of this load's events: a failed + advanced pair of one
     // snapshot must not make the next entry current.
     _generation++;
@@ -308,7 +312,7 @@ extension _Remote on PlayerController {
         );
     }
     _lastBlockNotice = (episode, token.entryId);
-    _notice(_pausedNotice(block));
+    _notice(_pausedNotice(block, songId));
   }
 
   /// The network gave up on the current entry: playback goes on at the next
@@ -373,7 +377,7 @@ extension _Remote on PlayerController {
     return false;
   }
 
-  PlaybackPaused _pausedNotice(_Block b) {
+  PlaybackPaused _pausedNotice(_Block b, String? songId) {
     final f = b.failure;
     final entryId = _queue.currentItem?.entryId;
     final next = entryId == null ? null : _nextAfter(entryId);
@@ -391,6 +395,11 @@ extension _Remote on PlayerController {
         sourceName: f.sourceName,
         retry: _retry,
         next: next,
+        installId: switch (f.origin) {
+          PluginOrigin(:final installId) => installId,
+          CloudOrigin() => null,
+        },
+        songId: songId,
       ),
     };
   }

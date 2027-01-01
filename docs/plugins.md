@@ -406,6 +406,14 @@ An extension reaches these through `package:hilody`
   `baseFetchHandlerProvider` and hands every other request on to it, so cookies,
   spacing and the address rules stay the app's. A call it answers counts at
   least one send (`EngineFetchResponse.sends`).
+- **Its own words for a failure.** `sourceProblemsProvider.notifier.attach`
+  ties a `SourceProblem` to one song of an install, or with no `songId` to its
+  search and source pages. The next run of that song (`music.stream`) or page
+  (any script but `music.suggest` and `music.lyrics`) drops it, and removing
+  the plugin drops all of them. It is read only for a source that failed or did
+  not answer: the busy pause notice, the row and player line of a busy song,
+  the "server down" frame and band, and the failed line of "Tất cả". A lost
+  network keeps the app's words.
 - **Reading an install's `plugin.json`.** `installedManifestProvider` gives the
   checked manifest, the stored text (blocks the app does not know included) and
   the config a run would get.

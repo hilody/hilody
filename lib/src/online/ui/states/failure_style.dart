@@ -27,6 +27,15 @@ enum OnlineFailureStyle {
   pluginMissing,
 }
 
+/// [installId] when [failure] is one an extension's words may describe: the
+/// source itself failed or did not answer. Null for the rest (a lost network
+/// above all), which keep the app's words.
+String? problemInstallId(OnlineFailure failure, String installId) =>
+    switch (failure.kind) {
+      OnlineFailureKind.server || OnlineFailureKind.timeout => installId,
+      _ => null,
+    };
+
 OnlineFailureStyle failureStyleOf(OnlineFailureKind kind) => switch (kind) {
   OnlineFailureKind.network => OnlineFailureStyle.offline,
   OnlineFailureKind.server ||

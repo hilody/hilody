@@ -293,6 +293,10 @@ stale events and repeat-one loops.
   `PausedNeedsConfig`; `rateLimited` pauses until wall-clock `untilMs` (default
   60 s, clamped to announced length, clock-lifted only); `busy`/`options-timeout`
   -> `PausedSourceBusy`; `offline` blocks all remote entries (`PausedOffline`).
+  `PausedSourceBusy` names the plugin install and song, so the notice, the rows
+  and the player bars can show an extension's `SourceProblem` for that run
+  ([plugins.md](plugins.md#extension-hooks-on-a-run)): its sentence and action,
+  beside the next song (else retry).
   User transport lifts `offline`/`busy`/`needsConfig`. Remote entries never
   auto-open while paused or blocked. `PausedOffline` and `PausedSourceBusy`
   carry `next` when a later entry exists.

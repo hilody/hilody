@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/plugin_page_location.dart';
+import '../../../plugins/state/source_problems_provider.dart';
 import '../../../plugins/state/web_session_provider.dart';
 import '../../domain/failure/online_failure.dart';
 import 'failure_style.dart';
@@ -85,7 +86,7 @@ class OnlineFailureBand extends ConsumerWidget {
         span != null;
 
     final IconData icon;
-    final String title;
+    String title;
     String? message;
     switch (style) {
       case OnlineFailureStyle.needsConfig:
@@ -126,6 +127,19 @@ class OnlineFailureBand extends ConsumerWidget {
         message = l10n.onlineServerDownMessage;
     }
 
+    final problemId = problemInstallId(failure, installId);
+    final problem = problemId == null
+        ? null
+        : ref.watch(
+            sourceProblemsProvider.select(
+              (m) => m[(installId: problemId, songId: null)],
+            ),
+          );
+    if (problem != null) {
+      title = problem.shortText(context);
+      message = problem.text(context);
+    }
+
     final needsConfig = style == OnlineFailureStyle.needsConfig;
     final custom =
         compact &&
@@ -150,7 +164,12 @@ class OnlineFailureBand extends ConsumerWidget {
       tone: KInlineNoticeTone.error,
       icon: custom ? onlineErrorIcon : icon,
       title: compact ? null : title,
-      message: custom ? compactMessage! : (compact ? title : (message ?? '')),
+      // An extension's words win over the caller's compact line.
+      message: problem != null
+          ? (compact ? title : message!)
+          : custom
+          ? compactMessage!
+          : (compact ? title : (message ?? '')),
       actionLabel: actionLabel,
       onAction: onAction,
       iconAction: needsConfig
