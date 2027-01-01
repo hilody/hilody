@@ -186,7 +186,7 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
           ),
         ),
         LyricsChoiceRow<int>(
-          icon: KIcons.sdCard,
+          icon: KIcons.speed,
           title: l.settingsStreamMax,
           caption: _keepsReserve
               ? l.settingsStreamMaxCaption
@@ -206,7 +206,7 @@ class _StreamCacheSectionState extends ConsumerState<StreamCacheSection> {
         KDependentRows(
           visible: on,
           child: KSwitchRow(
-            leading: const Icon(KIcons.skipNext),
+            leading: const Icon(KIcons.fastForward),
             title: Text(l.settingsStreamPreload),
             subtitle: Text(l.settingsStreamPreloadDesc),
             value: ref.watch(preloadNextProvider),
