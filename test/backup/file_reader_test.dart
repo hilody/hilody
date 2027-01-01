@@ -505,6 +505,23 @@ void main() {
       expect((await reader(_zip(entries)).inspect()).dropped, 6);
     });
 
+    test('the summary counts the songs of Favorites', () async {
+      final bytes = _zip(
+        _entries({
+          BackupPart.playlists: [
+            _playlist(),
+            _playlist({'uid': 'favorites', 'kind': 'favorites'}),
+          ],
+          BackupPart.playlistEntries: [
+            _entry('other'),
+            _entry('liked', {'playlist': 'favorites'}),
+            _entry('broken', {'playlist': 'favorites', 'track': 'nowhere'}),
+          ],
+        }),
+      );
+      expect((await reader(bytes).inspect()).favorites, 1);
+    });
+
     test('parents come before children and plays come last', () async {
       final got = await read({
         BackupPart.plays: [_play('a')],

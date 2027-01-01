@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import '../../database/row_uids.dart';
 import '../../media/domain/cover_files.dart';
 import '../../plugins/domain/package/package_problem.dart';
 import '../../plugins/domain/package/zip_entry_names.dart';
@@ -152,6 +153,7 @@ class _Reading {
       for (final field in fields.values) ?field.parent,
   };
   int _dropped = 0;
+  int _favorites = 0;
   int _lines = 0;
   int _unpacked = 0;
   late final Map<String, Object?> _manifest;
@@ -162,6 +164,7 @@ class _Reading {
     final choices = _manifest['choices'];
     return BackupSummary(
       rows: _rows,
+      favorites: _favorites,
       dropped: _dropped,
       choices: {
         if (choices is List)
@@ -216,6 +219,10 @@ class _Reading {
             continue;
           }
           _rows[part] = (_rows[part] ?? 0) + 1;
+          if (part == BackupPart.playlistEntries &&
+              line['playlist'] == favoritesPlaylistUid) {
+            _favorites++;
+          }
           final text = jsonEncode(line);
           // With the comma or bracket after it.
           final size = utf8.encode(text).length + 1;

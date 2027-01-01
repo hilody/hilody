@@ -19,6 +19,7 @@ class BackupBatch {
 class BackupSummary {
   const BackupSummary({
     required this.rows,
+    required this.favorites,
     required this.dropped,
     required this.choices,
     required this.createdAt,
@@ -27,6 +28,9 @@ class BackupSummary {
 
   /// Lines that passed, per part.
   final Map<BackupPart, int> rows;
+
+  /// Entries of Favorites among [rows].
+  final int favorites;
 
   /// Lines left out: a field that breaks a rule, a parent that is not in the
   /// file, a setting that is not exported, or a cover without its picture.
