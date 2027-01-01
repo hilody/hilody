@@ -102,7 +102,9 @@ void main() {
       BackupChoice.playlists,
       BackupChoice.history,
       BackupChoice.edits,
+      BackupChoice.settings,
     });
+    expect(find.text(en.settingsBackupSettingsDesc), findsOneWidget);
   });
 
   for (final (width, fills) in [(400.0, true), (1280.0, false)]) {
@@ -120,8 +122,20 @@ void main() {
       of: find.byType(SetupChoices),
       matching: find.byType(SelectionRow),
     );
-    expect(rows, findsNWidgets(3));
+    expect(rows, findsNWidgets(4));
     expect(KRowEdgesScope.maybeOf(tester.element(rows.first)), KRowEdges.card);
+  });
+
+  testWidgets('the settings box says what comes with it', (tester) async {
+    await _open(tester, _Export(const BackupExportIdle()));
+    final sentence = find.textContaining(en.settingsBackupSettingsContents);
+    expect(sentence, findsOneWidget);
+    await tester.tap(
+      find.widgetWithText(SelectionRow, en.settingsBackupSettings),
+    );
+    await tester.pump();
+    expect(sentence, findsNothing);
+    expect(find.textContaining(en.settingsBackupContents), findsOneWidget);
   });
 
   testWidgets('nothing picked locks the button', (tester) async {
@@ -129,6 +143,9 @@ void main() {
     await tester.tap(find.text(en.settingsBackupPlaylists));
     await tester.tap(find.text(en.settingsBackupHistory));
     await tester.tap(find.text(en.settingsBackupEdits));
+    await tester.tap(
+      find.widgetWithText(SelectionRow, en.settingsBackupSettings),
+    );
     await tester.pump();
     expect(_button(tester).onPressed, isNull);
     expect(find.textContaining(en.settingsBackupContents), findsNothing);
