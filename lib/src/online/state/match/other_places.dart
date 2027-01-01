@@ -9,6 +9,7 @@ import '../../../playback/state/play_failure_providers.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../domain/match/play_candidate.dart';
 import '../../domain/match/play_result.dart';
+import '../source/playing_sources_provider.dart';
 import 'match_states.dart';
 
 final _log = Logger('online.match');
@@ -33,7 +34,10 @@ Future<bool> hasOtherPlace(
   TrackId? track,
 }) async {
   Future<bool> check() async {
-    final sources = await loadPlayingSources(container, limit: otherPlaceWait);
+    final sources = [
+      for (final row in container.read(playingSourcesProvider).value ?? const [])
+        row.installId,
+    ];
     if (sources.any((id) => id != installId)) return true;
     // With this source alone, the Library may still hold another copy. Drop
     // this step to offer other sources only; the sheet searches it anyway.

@@ -37,7 +37,6 @@ class ChosenVersionResolver implements PlayableResolver {
     if (streamed.isEmpty) return answers;
     try {
       final chosen = await _chosen(streamed);
-      if (chosen.isEmpty) return answers;
       final usable = await _allowed(chosen);
       if (usable.isEmpty) return answers;
       final others = await inner.resolve([...usable.values.toSet()]);
@@ -50,7 +49,7 @@ class ChosenVersionResolver implements PlayableResolver {
       };
     } on Object catch (e) {
       _log.warning('playing a chosen version failed: ${e.runtimeType}');
-      return answers;
+      rethrow;
     }
   }
 
@@ -85,7 +84,7 @@ class ChosenVersionResolver implements PlayableResolver {
   /// both, and an unknown state changes nothing.
   Future<Map<TrackId, TrackId>> _allowed(Map<TrackId, TrackId> chosen) async {
     final state = await _sources();
-    if (state == null) return const {};
+    if (state == null) return chosen;
     final remotes = <TrackId, RemoteTrackInfo?>{};
     for (final chunk in _chunks({...chosen.keys, ...chosen.values}.toList())) {
       for (final row in await loadStartRows(_db, chunk)) {
@@ -97,7 +96,7 @@ class ChosenVersionResolver implements PlayableResolver {
         state.stateOf(remotes[id]) == TrackSourceState.available;
     return {
       for (final MapEntry(:key, :value) in chosen.entries)
-        if (open(key) && open(value)) key: value,
+        if (open(key)) key: value,
     };
   }
 
