@@ -218,6 +218,11 @@ or to the database.
 - A line whose parent was not taken is left out (`origin_source` alone is just
   removed from its playlist), as are a setting key that is not exported and a
   `custom_covers` line without its picture.
+- A `settings` or `ai_guides` line over 256 KiB is left out and counted, and so
+  is every one after the two parts reach 2 MiB together: they are held whole,
+  and the settings are decoded at every start of the app.
+- `batchesOf` is for a file `inspect` already passed: it ends after the last
+  part asked for and unpacks no picture.
 - Order: `sources`, `tracks`, `library_tracks`, the other parts in `BackupPart`
   order, `plays` last. A batch holds one part, at most 1,000 lines or 4 MiB.
   The next one is read once the last is taken. A fault found late ends the
@@ -362,29 +367,46 @@ while an import runs. Discarding keeps the marks of restored songs.
 
 Unless the import failed, `importExtras` (`data/import/import_extras.dart`)
 reads the file again and writes chosen covers, then settings, then AI guides.
+Of what it reads (`sources`, `custom_covers`, `settings`, `installed`) at most
+16 MiB is held; lines over that are counted as left out.
 Each catches its own failures; the result names the parts that failed and the
 others stay. `test/backup/import_extras_test.dart` holds the rules.
 
 **Covers**: the source `uid` in a Various Artists key becomes the number of the
 source here. A cover of a source that is not here is left out and does not
-wait: the ending asks for the file again after a scan. One of an unknown
-playlist, and a file that is no picture, are left out and counted. An item with
-a cover keeps it; an album with no song yet gets one all the same. Each picture
+wait: the ending asks for the file again after a scan or after the account is
+added. One of a playlist that is not here is left out and counted on its own
+line, a file that is no picture with the invalid lines. An item with
+a cover keeps it, also one chosen while the import runs; an album with no song yet gets one all the same. Each picture
 goes through a temporary file and `CustomCoverController`.
 
 **Settings** (box on by default): the stored JSON of each exported key replaces
 this device's. No value is checked, as `readSetting` reads an unknown one as
 the default and logs the key only. `online.sources` adds the pins of the file
-and keeps `used`. `lyrics.reading.ai_plugin` is never written (picking it is
-agreeing to send lyrics to it). When a key a scan reads changed, the music
+and keeps `used`.
+
+A file never chooses who receives the user's data, nor starts a send.
+`lyrics.reading.ai_plugin`, `lyrics.translation.service` and
+`lyrics.translation.on` are never written; the two plugins are named for the
+user to pick again. `lyrics.reading.source` is not set to `aiPlugin`,
+`lyrics.auto_search` is not switched back on, and `lyrics.reading.enabled` is
+not switched on while this device reads with an AI plugin. When a key a scan reads changed, the music
 folders are scanned once. No permission key is exported, and none is taken.
 
 **AI instructions, prompts and skills** (box off by default): only what
 `BackupGuides` keeps, cleaned, which is also what the page shows before the
 import. Instructions and prompts are written only when none were saved here. A
 prompt of an unknown builtin, and a skill that `validateSkill` refuses, are left
-out; a skill whose name is taken keeps this device's. At most 200 lines or
-1 MiB of `ai_guides` are read.
+out; a skill whose name is taken keeps this device's. At most 200 lines of
+`ai_guides` are read.
+
+Where this device keeps its own (a setting above, instructions, prompts, a
+skill or a cover that differ), the ending does not say that everything in the
+file is here. A cover is compared by its key, which a re-encoded copy changes,
+so the same picture brought from another device counts as differing.
+
+One info line logs the milliseconds of reading the file, the library
+transaction, the slowest batch of plays and all that followed the transaction.
 
 **Installed things and accounts** are named only (five names of a kind, each
 cleaned, cut and quoted): nothing is installed or added, and nothing is fetched.
