@@ -206,6 +206,34 @@ nothing).
   A removed song added again starts from the recorded `source`, so a sparse
   card keeps it.
 
+## Playing a version of a song (`domain/match`, `data/match`)
+
+`PlayMatcher` finds what plays for a song whose own source cannot: the version
+remembered in `play_matches`, then the Library (no network), then the playing
+sources in the order the caller gives. No screen uses it yet.
+
+- **Sure means no doubt** (`rankPlayVersions`): same title and artist as
+  `rankSongMatches` sees them, both lengths known and at most 3 s apart, and no
+  word for another recording (live, karaoke, remix, sped up, ...) in the title,
+  album or artist that the wanted song lacks, or the other way round. A leading
+  "{artist} - ", notes made only of words like "official video", and channel
+  suffixes (" - Topic", "VEVO", "Official") are ignored; the artist in the
+  title never counts as the artist. Anything else with the same base title is
+  `Unsure`: the user picks.
+- **Order and time:** the first source is asked alone. After 5 s, or an answer
+  without a sure version, the others are asked, 3 at a time. The earliest
+  source with a sure version wins; a later one waits for an earlier one at most
+  5 s from when that one was asked. With no sure version, a source silent for
+  5 s is given up once another has answered.
+- **Lookups never sign in** (no web session, no album refresh). A background
+  lookup leaves 1 s between runs of one source and does not pause the plugin on
+  a rate limit (`pausesOnRateLimit: false`); the matcher rests that source
+  itself. A new tap cancels the one before; a cancelled lookup writes nothing.
+- **Remembered versions** are used while their source is installed, unlocked and
+  the same account, or the Library still holds the song. A row that cannot play
+  now is kept, so a repository reinstall brings it back. The user's own pick
+  (`choose`) is never replaced by a lookup.
+
 ## Remote cover cache and colours
 
 Code: `lib/src/online/data/cache/`, port `RemoteCovers` (`media/domain/remote_covers.dart`),
