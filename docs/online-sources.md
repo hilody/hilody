@@ -118,6 +118,10 @@ scripts.
   unreadable or empty output after a sticky fetch failure reports that failure
   (while still logging the rejection); on `music.search`, unreadable output stays
   `invalidOutput`.
+- **Restricted and live pages (`refusedView`).** Album, playlist, artist and
+  source pages, their tabs and the pasted-link page word `restricted` and `live`
+  themselves, with Retry. A pasted link that answers `live` is a failure, not
+  "no source can open this link". Search views keep the server-down look.
 
 ## Source identity, prefs, and track persistence
 

@@ -24469,6 +24469,42 @@ abstract class AppLocalizations {
   /// **'“{name}” is no longer on {source}.'**
   String onlineDetailGone(String name, String source);
 
+  /// No description provided for @onlineDetailRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} won’t let you open “{name}”.'**
+  String onlineDetailRestricted(String name, String source);
+
+  /// No description provided for @onlineLinkRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} won’t let you open this link.'**
+  String onlineLinkRestricted(String source);
+
+  /// No description provided for @onlineRestrictedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It may be limited by region or a paid plan.'**
+  String get onlineRestrictedHint;
+
+  /// No description provided for @onlineDetailLive.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is live now.'**
+  String onlineDetailLive(String name);
+
+  /// No description provided for @onlineLinkLive.
+  ///
+  /// In en, this message translates to:
+  /// **'This link is live now.'**
+  String get onlineLinkLive;
+
+  /// No description provided for @onlineLiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can’t play live streams yet.'**
+  String get onlineLiveHint;
+
   /// No description provided for @onlineDetailEmpty.
   ///
   /// In en, this message translates to:

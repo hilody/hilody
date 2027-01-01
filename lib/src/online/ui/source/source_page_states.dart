@@ -10,6 +10,7 @@ import '../../state/browse/source_page_controller.dart';
 import '../../state/browse/source_page_state.dart';
 import '../states/failure_style.dart';
 import '../states/first_page_states.dart' show aboveDock;
+import '../states/gone_view.dart';
 import '../states/online_failure_band.dart';
 import '../states/online_failure_view.dart';
 import '../states/results_skeleton.dart';
@@ -80,16 +81,22 @@ class SourcePageStateView extends ConsumerWidget {
       case SourcePageReady():
         return const SizedBox.shrink();
       case SourcePageFailed(:final failure, :final retryAt, :final span):
+        final l10n = AppLocalizations.of(context);
+        final refused = refusedView(
+          l10n,
+          failure.kind,
+          sourceName: sourceName,
+          name: l10n.onlineDiscoverTab,
+          onRetry: retry,
+        );
+        if (refused != null) return aboveDock(context, refused);
         // Busy keeps the header's search, and internal (unreadable settings,
         // abandoned home) has no strip with a retry: both get the retry view.
         if (failure.kind == OnlineFailureKind.busy ||
             failure.kind == OnlineFailureKind.internal) {
           return aboveDock(
             context,
-            TabFailureView(
-              tabTitle: AppLocalizations.of(context).onlineDiscoverTab,
-              onRetry: retry,
-            ),
+            TabFailureView(tabTitle: l10n.onlineDiscoverTab, onRetry: retry),
           );
         }
         return switch (failureStyleOf(failure.kind)) {

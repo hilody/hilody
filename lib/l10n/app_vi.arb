@@ -12915,6 +12915,36 @@
       }
     }
   },
+  "onlineDetailRestricted": "{source} không cho bạn mở “{name}”.",
+  "@onlineDetailRestricted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineLinkRestricted": "{source} không cho bạn mở link này.",
+  "@onlineLinkRestricted": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineRestrictedHint": "Có thể do vùng hoặc gói trả phí.",
+  "onlineDetailLive": "“{name}” đang phát trực tiếp.",
+  "@onlineDetailLive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineLinkLive": "Link này đang phát trực tiếp.",
+  "onlineLiveHint": "Hilody chưa phát được nội dung trực tiếp.",
   "onlineDetailEmpty": "Trang này chưa có nội dung.",
   "onlineGenresTitle": "Thể loại",
   "onlineFilterAll": "Tất cả",

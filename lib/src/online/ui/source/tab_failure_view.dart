@@ -6,6 +6,7 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/failure/online_failure.dart';
 import '../states/failure_style.dart';
 import '../states/first_page_states.dart' show aboveDock;
+import '../states/gone_view.dart';
 import '../states/online_failure_band.dart';
 import '../states/online_icons.dart';
 
@@ -103,18 +104,27 @@ List<Widget> tabFailedSlivers(
       ),
     ];
   }
+  final refused = refusedView(
+    AppLocalizations.of(context),
+    failure.kind,
+    sourceName: sourceName,
+    name: tabTitle,
+    onRetry: onRetry,
+  );
   return [
     SliverFillRemaining(
       hasScrollBody: true,
       child: aboveDock(
         context,
-        TabFailureView(
-          tabTitle: tabTitle,
-          message: failure.kind == OnlineFailureKind.busy
-              ? AppLocalizations.of(context).onlineBusyMessage
-              : AppLocalizations.of(context).onlineTabFailedMessage(sourceName),
-          onRetry: onRetry,
-        ),
+        refused ??
+            TabFailureView(
+              tabTitle: tabTitle,
+              message: failure.kind == OnlineFailureKind.busy
+                  ? AppLocalizations.of(context).onlineBusyMessage
+                  : AppLocalizations.of(context)
+                        .onlineTabFailedMessage(sourceName),
+              onRetry: onRetry,
+            ),
       ),
     ),
   ];

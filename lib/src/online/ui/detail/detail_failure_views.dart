@@ -61,6 +61,14 @@ class DetailFailedView extends StatelessWidget {
         ),
       );
     }
+    final refused = refusedView(
+      l10n,
+      kind,
+      sourceName: sourceName,
+      name: name,
+      onRetry: retry,
+    );
+    if (refused != null) return aboveDock(context, refused);
     if (kind == OnlineFailureKind.busy || kind == OnlineFailureKind.internal) {
       return aboveDock(context, TabFailureView(tabTitle: name, onRetry: retry));
     }

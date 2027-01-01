@@ -16341,6 +16341,30 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String onlineDetailRestricted(String name, String source) {
+    return '$source không cho bạn mở “$name”.';
+  }
+
+  @override
+  String onlineLinkRestricted(String source) {
+    return '$source không cho bạn mở link này.';
+  }
+
+  @override
+  String get onlineRestrictedHint => 'Có thể do vùng hoặc gói trả phí.';
+
+  @override
+  String onlineDetailLive(String name) {
+    return '“$name” đang phát trực tiếp.';
+  }
+
+  @override
+  String get onlineLinkLive => 'Link này đang phát trực tiếp.';
+
+  @override
+  String get onlineLiveHint => 'Hilody chưa phát được nội dung trực tiếp.';
+
+  @override
   String get onlineDetailEmpty => 'Trang này chưa có nội dung.';
 
   @override

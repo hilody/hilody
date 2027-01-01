@@ -269,6 +269,8 @@ void main() {
 
     for (final kind in [
       OnlineFailureKind.gone,
+      OnlineFailureKind.restricted,
+      OnlineFailureKind.live,
       OnlineFailureKind.invalidOutput,
     ]) {
       test('${kind.name} is a failure the page can retry', () async {

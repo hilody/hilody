@@ -17775,6 +17775,31 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String onlineDetailRestricted(String name, String source) {
+    return '$source won’t let you open “$name”.';
+  }
+
+  @override
+  String onlineLinkRestricted(String source) {
+    return '$source won’t let you open this link.';
+  }
+
+  @override
+  String get onlineRestrictedHint =>
+      'It may be limited by region or a paid plan.';
+
+  @override
+  String onlineDetailLive(String name) {
+    return '“$name” is live now.';
+  }
+
+  @override
+  String get onlineLinkLive => 'This link is live now.';
+
+  @override
+  String get onlineLiveHint => 'Hilody can’t play live streams yet.';
+
+  @override
   String get onlineDetailEmpty => 'This page has no content yet.';
 
   @override
