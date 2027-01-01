@@ -333,6 +333,7 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
     final invalid = summary.dropped + result.invalid + extras.invalid;
     final whole =
         result.unmatched == 0 &&
+        result.waiting == 0 &&
         invalid == 0 &&
         extras.coversNoPlaylist == 0 &&
         !extras.leftOut &&

@@ -148,6 +148,12 @@ manifest.json
 (`deleted_at`), so history, Favorites and edits survive a removed folder, account or
 plugin.
 
+`tracks` also holds the copies of a named song: every present song of a
+music folder that is not removed with the same file name and size, or the same title,
+artist (there must be one) and album, by the values the lines carry. Nothing else
+names them; without them an import would take the named song for the only one of
+that file.
+
 For an edited song every field a user can edit is that of the file or source,
 taken from `track_edits.source`; ReplayGain, which cannot be edited, is the
 stored one. Lists with `raw_names: true` are tag values, which a reader splits
@@ -279,8 +285,10 @@ In steps 3 and 4 a song of this device takes one song of the file. When two
 name it, or one does and another already is that song (steps 1 and 2), the path
 with more folders in common from the end gets it; on a tie neither does. The
 others wait and their waiting line remembers that song (`lost` in the payload),
-so no later run, and no later file, gives it to them. So folders added one at a
-time end as folders added together. The price: of two copies on the old device
+so no later run, and no later file, gives it to them; that song still counts when
+their candidates are compared, so a tie stays one. The file holds the copies of
+its songs (above), so a copy the user never touched holds its own file when
+folders are added one at a time. The price: of two copies on the old device
 of which this one keeps only one, the other waits for good; *Discard* removes
 it. Song lines of music folders that share name and size, or the tags, with a
 waiting one are kept with it, as they still claim their own file. A song line
