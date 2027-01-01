@@ -1612,7 +1612,8 @@ class Source extends i0.DataClass implements i0.Insertable<i1.Source> {
   /// Cloud accounts store their secrets under the single top-level auth key.
   final String configJson;
 
-  /// Platform secret-store reference. Null for cloud accounts (config_json.auth).
+  /// Name of the keyring entry that holds the login of an account of a
+  /// `loginInKeyring` source. Null otherwise (config_json.auth).
   final String? credentialRef;
   final int addedAt;
   final int updatedAt;

@@ -84,6 +84,19 @@ const _scanner = 'derived from the tags or read again from the file or source';
 const _liveOnly = 'only live rows are written';
 
 const backupTables = <String, BackupTable>{
+  'restore_pending': BackupTable(
+    columns: {},
+    omitted: {
+      'lines of an imported file that still wait, kept by this device': [
+        'id',
+        'part',
+        'row_key',
+        'track_ref',
+        'source_ref',
+        'payload',
+      ],
+    },
+  ),
   'sources': BackupTable(
     columns: {
       BackupPart.sources: [

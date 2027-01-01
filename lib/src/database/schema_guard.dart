@@ -116,6 +116,15 @@ const Set<String> _v8SchemaObjects = {'table:ai_skills'};
 /// before v9.
 const Set<String> _v9SchemaObjects = {'table:ai_store_skills'};
 
+/// Objects introduced in schema v10; allowed to be absent or already present
+/// with the exact reference shape when resuming an interrupted upgrade from
+/// before v10.
+const Set<String> _v10SchemaObjects = {
+  'table:restore_pending',
+  'index:restore_pending_key',
+  'index:restore_pending_track',
+};
+
 /// Verified migration plan returned by [preflightBaseline].
 typedef MigrationPlan = ({
   List<({String name, SchemaObject expected})> missingIndexes,
@@ -241,6 +250,7 @@ Future<MigrationPlan> preflightBaseline(
     if (from < 6) ..._v6SchemaObjects,
     if (from < 8) ..._v8SchemaObjects,
     if (from < 9) ..._v9SchemaObjects,
+    if (from < 10) ..._v10SchemaObjects,
   };
   final alteredObjects = <String, SchemaObject>{
     if (from < 5) ..._v5AlteredBaselineObjects,

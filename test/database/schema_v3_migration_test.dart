@@ -712,6 +712,9 @@ void main() {
           'table:track_edits',
           'table:ai_skills',
           'table:ai_store_skills',
+          'table:restore_pending',
+          'index:restore_pending_key',
+          'index:restore_pending_track',
         };
         const v5AlteredObjects = {'table:lyrics_pins', 'table:online_lyrics'};
         final expectedWithoutLater = {

@@ -60,6 +60,7 @@ void main() {
         'plugin_data',
         'ai_skills',
         'ai_store_skills',
+        'restore_pending',
         'skins',
       }),
     );
@@ -182,6 +183,8 @@ void main() {
         'saved_item_tracks_track',
         'plugins_repo_entry',
         'skins_repo_entry',
+        'restore_pending_key',
+        'restore_pending_track',
       }),
     );
   });

@@ -69,7 +69,7 @@ void main() {
       addTearDown(db.close);
       await db.openedConnection();
 
-      expect(AppDatabase.currentSchemaVersion, 9);
+      expect(AppDatabase.currentSchemaVersion, 10);
       await db.verifySchemaMatchesReference();
       expect(await rows(db, 'SELECT title FROM tracks'), [
         {'title': 'Song'},
@@ -111,6 +111,10 @@ void main() {
     final actual = await dumpSchema(old);
     expected.remove('table:ai_skills');
     expected.remove('table:ai_store_skills');
+    expected
+      ..remove('table:restore_pending')
+      ..remove('index:restore_pending_key')
+      ..remove('index:restore_pending_track');
     expect(actual.keys.toSet(), expected.keys.toSet());
     expect(
       {
