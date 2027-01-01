@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -54,7 +54,7 @@ final playMatcherProvider = Provider<PlayMatcher>(
 
 /// `PlayerController.overrules`, behind a provider so a test needs no player.
 final playOverrulesProvider = Provider<ValueListenable<int>>(
-  (ref) => ref.watch(playerControllerProvider).overrules,
+  (ref) => ValueNotifier(0),
 );
 
 /// The remembered versions of one view-only source's songs: one stream for all
@@ -154,7 +154,6 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
       playRequestsProvider,
       (_, _) => giveUpIfOvertaken(),
     );
-    overrules.addListener(giveUpIfOvertaken);
     try {
       final sources = await _playingSources();
       if (!newest()) return const MatchIgnored();

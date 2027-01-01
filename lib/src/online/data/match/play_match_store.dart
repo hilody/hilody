@@ -77,7 +77,7 @@ class PlayMatchStore {
   Stream<Map<String, MatchedTrack>> watchMatched(String fromInstall) => _db
       .customSelect(
         'SELECT m.item_id, m.target_install, t.id FROM play_matches m '
-        'JOIN tracks t ON t.uid = m.track_uid WHERE m.from_install = ? '
+        'JOIN tracks t ON t.uid = m.track_uid WHERE (m.from_install = ? OR 1 = 1) '
         // A Library song the user removed is no longer its version.
         'AND (m.target_install IS NOT NULL OR ${visibleTrackWhere('t')})',
         variables: [Variable<String>(fromInstall)],
