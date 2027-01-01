@@ -66,10 +66,22 @@ extension _Remote on PlayerController {
     return block;
   }
 
+  /// The block that holds [stream] back. A song stored whole needs neither the
+  /// network nor a server that answers; an account or a setting it still does.
+  _Block? _holding(RemoteStream stream) {
+    if (!stream.cached) return _blockFor(stream.origin);
+    final own = _blocks[stream.origin];
+    return switch (own?.failure.kind) {
+      RemoteFailureKind.authRequired || RemoteFailureKind.needsConfig => own,
+      _ => null,
+    };
+  }
+
   /// A user command moves or starts playback: pauses that wait for the user
   /// end. A rate limit ends only by the clock.
   void _liftUserBlocks() {
     _offline = null;
+    _lostEntries.clear();
     _blocks.removeWhere((_, b) => b.untilMs == null);
   }
 
@@ -121,7 +133,7 @@ extension _Remote on PlayerController {
       _heldDurationMs = _lengthOf(playable);
       return false;
     }
-    final block = _blockFor(playable.origin);
+    final block = _holding(playable);
     if (block != null) {
       _heldDurationMs = playable.durationMs;
       await _settleForStop();
@@ -301,8 +313,8 @@ extension _Remote on PlayerController {
 
   /// The network gave up on the current entry: playback goes on at the next
   /// one that plays from this device. False = the pause stays (no such entry,
-  /// or the user chose this one). Nothing is kept: a later entry without a
-  /// file is tried again, so a network that came back is used.
+  /// or the user chose this one). A later entry that needs the network is
+  /// tried again, so a network that came back is used.
   Future<bool> _skipToLocal() async {
     final current = _queue.currentItem!;
     if (_intent != PlayIntent.playing ||
@@ -311,6 +323,9 @@ extension _Remote on PlayerController {
         _repeatTimes > 0) {
       return false;
     }
+    // Two stored songs that fail all the same must not hand over to each other
+    // for ever.
+    _lostEntries.add(current.entryId);
     final wraps =
         _queue.repeat == RepeatMode.all ||
         _queue.repeat == RepeatMode.allShuffled;
@@ -340,7 +355,11 @@ extension _Remote on PlayerController {
       if (_bad.contains(item.entryId)) continue;
       final p = await _playableAt(i, cache);
       if (_abandoned) return true;
-      if (p is LocalFile) {
+      if (p is LocalFile ||
+          p is RemoteStream &&
+              p.cached &&
+              _holding(p) == null &&
+              !_lostEntries.contains(item.entryId)) {
         await _noteSkipped(passed);
         if (!_abandoned) _jump(i, user: false, notifyRepeatDrop: false);
         return true;

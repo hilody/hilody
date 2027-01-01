@@ -19,6 +19,7 @@ import '../proxy/lock_gate.dart';
 import '../../../playback/data/stream_proxy/loopback_listener.dart';
 import '../../../playback/data/stream_proxy/network_wake.dart';
 import '../proxy/playthroughs.dart';
+import '../proxy/plugin_stream_cache.dart';
 import '../proxy/prepare_flow.dart';
 import '../proxy/proxy_handler.dart';
 import '../../../playback/data/stream_proxy/proxy_routes.dart';
@@ -43,6 +44,7 @@ class OnlineRemotePlayback implements RemotePlayback {
     required Future<Set<String>> Function() lockedIds,
     this.limits = const ProxyLimits(),
     this.clock = const SystemOpenClock(),
+    this.cache,
     NetworkCost? networkCost,
     BindServer? bind,
   }) {
@@ -50,7 +52,10 @@ class OnlineRemotePlayback implements RemotePlayback {
     memory = FailureMemory(clock: clock, limits: limits);
     watcher = InstallWatcher(
       rows,
-      onDrop: (id) => playthroughs.dropInstall(id),
+      onDrop: (id) {
+        playthroughs.dropInstall(id);
+        unawaited(_sweep());
+      },
     );
     final failureLog = ProxyFailureLog.forRuns(runs, clock);
     wake = networkCost == null ? null : NetworkWake(networkCost);
@@ -65,7 +70,13 @@ class OnlineRemotePlayback implements RemotePlayback {
       limits: limits,
       failureLog: failureLog,
       wake: wake,
-      onCut: failureLog.noteCut,
+      cache: cache,
+      // A stored file that cannot be read says nothing about the plugin.
+      onCut: (p, offset, failure) {
+        if (p.cacheSession?.broken != true) {
+          failureLog.noteCut(p, offset, failure);
+        }
+      },
     );
     final handler = ProxyHandler(
       hub: playthroughs,
@@ -81,10 +92,24 @@ class OnlineRemotePlayback implements RemotePlayback {
       bind: bind ?? (address, port) => HttpServer.bind(address, port),
     );
     _bind();
+    unawaited(_sweep());
+  }
+
+  /// Deletes the stored songs of plugins that are not installed now.
+  Future<void> _sweep() async {
+    final cache = this.cache;
+    if (cache == null) return;
+    await Future.wait([cache.store.ready, watcher.ready]);
+    // A watcher closed before its first snapshot is ready with no list.
+    if (_closed || !watcher.isReady) return;
+    await cache.sweep(watcher.views);
   }
 
   final ProxyLimits limits;
   final OpenClock clock;
+
+  /// The stream cache; null when the caller has none.
+  final PluginStreamCache? cache;
   final token = ProxyToken();
   final routes = ProxyRoutes();
   late final LockGate gate;
@@ -115,9 +140,10 @@ class OnlineRemotePlayback implements RemotePlayback {
     bind: _bind,
   );
 
-  /// In-memory lookup: runs no script, queries no database, registers no
-  /// URL. May wait up to `readyWait` for the first rows snapshot and bind
-  /// (the URL carries the install's generation and a port).
+  /// In-memory lookup: runs no script and registers no URL; only for a song
+  /// stored whole is the plugin's config read. May wait up to `readyWait` for
+  /// the first rows snapshot and bind (the URL carries the install's generation
+  /// and a port).
   @override
   Future<Playable> urlFor(RemoteTrackRef ref) async {
     const remote = Unplayable(UnplayableReason.remote);
@@ -130,6 +156,9 @@ class OnlineRemotePlayback implements RemotePlayback {
         decodeItemId(encodeItemId(locator)) != locator) {
       return remote;
     }
+    // Started first, so all waits for the store share one budget.
+    final started = clock.now();
+    final scanned = cache?.store.scanned(clock.timer, limits.readyWait);
     if (!await _ready() || _closed) return remote;
     final view = watcher.view(origin.installId);
     if (view == null || ref.account != view.account) {
@@ -138,6 +167,7 @@ class OnlineRemotePlayback implements RemotePlayback {
     if (gate.recent(origin.installId) == GateAnswer.locked) {
       return const Unplayable(UnplayableReason.proLocked);
     }
+    await scanned;
     return RemoteStream(
       Uri.parse(
         buildProxyUrl(
@@ -151,6 +181,14 @@ class OnlineRemotePlayback implements RemotePlayback {
       ref.durationMs,
       origin: origin,
       sourceName: view.name,
+      cached:
+          await cache?.storedWhole(
+            view,
+            locator,
+            clock.timer,
+            limits.readyWait - clock.now().difference(started),
+          ) ??
+          false,
     );
   }
 
@@ -209,9 +247,27 @@ class OnlineRemotePlayback implements RemotePlayback {
         );
   }
 
-  /// Plugin streams keep no stored copy.
   @override
-  bool dropCached(Uri uri) => false;
+  bool dropCached(Uri uri) {
+    final url = canonicalProxyUrl(uri.toString());
+    final cache = this.cache;
+    if (url == null || cache == null) return false;
+    final dropped = cache.served.drop(
+      url,
+      unexplained: () => memory.of(url) == null,
+      allowed: () {
+        final target = matchProxyPath(
+          uri.pathSegments,
+          uri.path,
+          token: token.value,
+        );
+        return target != null && playthroughs.view(target) != null;
+      },
+    );
+    // The reload must not join the playback that failed.
+    if (dropped) playthroughs.lookup(url)?.end();
+    return dropped;
+  }
 
   /// Ends the watcher, every playthrough, the server and the gate's timer.
   Future<void> close() async {

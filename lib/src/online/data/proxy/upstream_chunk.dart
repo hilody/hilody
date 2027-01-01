@@ -26,13 +26,18 @@ class PluginUpstreamOpener implements UpstreamOpener {
     this.site,
     this.client,
     this.limits,
-    this.now,
-  );
+    this.now, {
+    this.onNoStore,
+  });
   final UpstreamTarget origin;
   final UpstreamSite site;
   final PluginHttpClient client;
   final ProxyLimits limits;
   final DateTime Function() now;
+
+  /// Called for an answer with `Cache-Control: no-store`, before any of its
+  /// bytes is handed on.
+  final void Function()? onNoStore;
 
   @override
   Future<UpstreamResult<ChunkResult>> open(
@@ -57,6 +62,7 @@ class PluginUpstreamOpener implements UpstreamOpener {
       now: now,
     );
     if (result case Ok(value: final ChunkOpen chunk)) {
+      if (_forbidsStoring(chunk.handle.headers)) onNoStore?.call();
       return Ok(
         core.ChunkOpen(
           _PluginBody(chunk.handle, site, chunk.total),
@@ -64,12 +70,19 @@ class PluginUpstreamOpener implements UpstreamOpener {
           chunk.end,
           chunk.total,
           chunk.target,
+          etag: headerOf(chunk.handle.headers, 'etag'),
         ),
       );
     }
     return result;
   }
 }
+
+bool _forbidsStoring(List<(String, String)> headers) => headers.any(
+  (h) =>
+      h.$1 == 'cache-control' &&
+      h.$2.split(',').any((d) => d.trim().toLowerCase() == 'no-store'),
+);
 
 class _PluginBody implements UpstreamBody {
   _PluginBody(this.handle, this.site, this.totalLength);

@@ -17,7 +17,10 @@ import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../platform/state/file_manager_provider.dart';
 import '../../../playback/state/playback_data_providers.dart';
-import '../../../playback/ui/track_block.dart' show shownWithCopy;
+import '../../../playback/state/stream_store_provider.dart'
+    show readTrackCached;
+import '../../../playback/ui/track_block.dart'
+    show shownWithCache, shownWithCopy, waitsForNetwork;
 // reuse-ok: ui-no-data: queries artistAlbums, albumOwners, groupTotals
 import '../../data/browse/detail_queries.dart';
 // reuse-ok: ui-no-data: queries albumSummaries, artistSummaries
@@ -216,15 +219,31 @@ Future<MenuSpec> songMenuSpec(
     hasCloud: isCloudTrack(info),
     title: info.title,
   );
+  // Read once: a late second answer must not undo the first.
+  late final stored = readTrackCached(container, [info.id.value]);
   final cloud = await readCloudAccountState(
     container,
     info,
     sourceName: links.sourceName,
     sourceRemoved: links.sourceRemoved,
     limit: env.optionalLimit ?? const Duration(milliseconds: 500),
+    readCached: () => stored,
   );
   final keep = await keepRows;
   final aiEnv = await menuEnvForAi(container, env, [info.id], song: true);
+  final shown = cloud == null
+      ? null
+      : shownWithCopy(
+          cloud,
+          container
+                  .read(localCopiesProvider)
+                  ?.ready
+                  .containsKey(info.id.value) ??
+              false,
+          lapsed:
+              cloud.block == CloudSourceBlock.locked &&
+              container.read(cloudSourceLapsedProvider(cloud.kind)),
+        );
   return buildSongMenu(
     SongMenuData(
       info: info,
@@ -241,18 +260,11 @@ Future<MenuSpec> songMenuSpec(
         links,
         limit: env.optionalLimit,
       ),
-      cloud: cloud == null
+      cloud: shown == null
           ? null
-          : shownWithCopy(
-              cloud,
-              container
-                      .read(localCopiesProvider)
-                      ?.ready
-                      .containsKey(info.id.value) ??
-                  false,
-              lapsed:
-                  cloud.block == CloudSourceBlock.locked &&
-                  container.read(cloudSourceLapsedProvider(cloud.kind)),
+          : shownWithCache(
+              shown,
+              waitsForNetwork(shown.availability) && await stored,
             ),
       openLyrics:
           openLyrics ??

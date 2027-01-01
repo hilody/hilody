@@ -20,6 +20,7 @@ import '../state/cloud_account_resolver.dart';
 import '../state/play_failure_providers.dart';
 import '../state/playback_data_providers.dart';
 import '../state/playback_providers.dart';
+import '../state/stream_store_provider.dart';
 export '../state/cloud_account_resolver.dart';
 
 /// What a row knows about the source of one online song: whether it can play
@@ -248,12 +249,30 @@ CloudAccountState shownWithCopy(
     ? state.copyWith(availability: CloudAvailability.available)
     : state;
 
+/// Whether [state] is only about a server or a network that does not answer.
+bool waitsForNetwork(CloudAvailability state) =>
+    state == CloudAvailability.offline ||
+    state == CloudAvailability.unreachable;
+
+/// [state] as shown for a song stored whole ([cached]). Unlike a local copy
+/// the store is no lasting one: a sign-in or a lost song still blocks.
+CloudAccountState shownWithCache(CloudAccountState state, bool cached) =>
+    cached && waitsForNetwork(state.availability)
+    ? state.copyWith(availability: CloudAvailability.available)
+    : state;
+
 TrackBlock? watchTrackBlock(
   WidgetRef ref,
   AppLocalizations l,
   TrackInfo info,
   TrackSource? source,
 ) {
+  // Asked only by a row the network holds back.
+  bool cached() => ref.watch(
+    cachedTrackIdsProvider.select(
+      (ids) => ids.value?.contains(info.id.value) ?? false,
+    ),
+  );
   var cloud = info.remote == null
       ? ref.watch(cloudAccountResolverProvider)?.call(ref, info)
       : null;
@@ -269,6 +288,9 @@ TrackBlock? watchTrackBlock(
           cloud.block == CloudSourceBlock.locked &&
           ref.watch(cloudSourceLapsedProvider(cloud.kind)),
     );
+    if (waitsForNetwork(cloud.availability)) {
+      cloud = shownWithCache(cloud, cached());
+    }
   }
   // Watched by plugin songs only, so a network change rebuilds no local row.
   final offline =
@@ -276,7 +298,8 @@ TrackBlock? watchTrackBlock(
       ref.watch(networkOfflineProvider) &&
       !ref.watch(
         localCopiesReadyProvider.select((m) => m.containsKey(info.id.value)),
-      );
+      ) &&
+      !cached();
   final block = trackBlockOf(
     l,
     info,

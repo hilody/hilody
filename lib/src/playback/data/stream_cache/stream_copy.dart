@@ -32,6 +32,8 @@ class StreamCopy {
   /// Bytes on disk. Read it, do not change it.
   final ByteRanges ranges;
 
+  bool get complete => ranges.covers(info.total);
+
   bool get dead => _dead;
   var _dead = false;
 
