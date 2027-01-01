@@ -73,6 +73,7 @@ class BackupImportCounts {
     this.libraryTracks = 0,
     this.playlists = 0,
     this.playlistEntries = 0,
+    this.favorites = 0,
     this.savedItems = 0,
     this.savedItemTracks = 0,
     this.plays = 0,
@@ -89,6 +90,9 @@ class BackupImportCounts {
 
   /// Favorites included.
   final int playlistEntries;
+
+  /// Favorites among [playlistEntries], so not added to [total] again.
+  final int favorites;
   final int savedItems;
   final int savedItemTracks;
   final int plays;

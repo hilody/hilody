@@ -123,7 +123,7 @@ Future<void> importPlaylistEntries(ImportSession s, String batch) async {
       favoriteEntryUid(favoritesPlaylistUid, row.read<String>('uid')),
     ]);
   }
-  s.playlistEntries += await s.write(
+  final written = await s.db.customWriteReturning(
     'INSERT INTO playlist_entries '
     '(uid, playlist_id, track_id, sort_key, added_at, updated_at) '
     "SELECT CASE WHEN p.uid = '$favoritesPlaylistUid' THEN f.uid "
@@ -135,9 +135,13 @@ Future<void> importPlaylistEntries(ImportSession s, String batch) async {
     'track_id = excluded.track_id, sort_key = excluded.sort_key, '
     'added_at = excluded.added_at, updated_at = ? '
     'WHERE playlist_entries.deleted_at IS NOT NULL '
-    'AND playlist_entries.playlist_id = excluded.playlist_id AND ?',
-    [batch, s.now, s.revive ? 1 : 0],
+    'AND playlist_entries.playlist_id = excluded.playlist_id AND ? '
+    'RETURNING playlist_id IN (SELECT id FROM playlists '
+    "WHERE uid = '$favoritesPlaylistUid') AS favorite",
+    variables: s.variables([batch, s.now, s.revive ? 1 : 0]),
   );
+  s.playlistEntries += written.length;
+  s.favorites += written.where((row) => row.read<bool>('favorite')).length;
   // An entry uid that another list holds is not an entry of this one.
   s.invalid += await s.count(
     'SELECT count(*) AS n FROM $from AS x $_writable $_mapped '

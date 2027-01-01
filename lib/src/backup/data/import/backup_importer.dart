@@ -66,6 +66,7 @@ Future<BackupImportResult> importBackup(
       libraryTracks: session.libraryTracks,
       playlists: session.playlists,
       playlistEntries: session.playlistEntries,
+      favorites: session.favorites,
       savedItems: session.savedItems,
       savedItemTracks: session.savedItemTracks,
       plays: plays,

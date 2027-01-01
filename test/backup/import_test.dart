@@ -1123,6 +1123,26 @@ void main() {
     expect(await one('SELECT deleted_at FROM saved_items'), null);
   });
 
+  test('favourites added or brought back are counted apart', () async {
+    final file = backup({
+      ...everyPart(),
+      BackupPart.playlists: [
+        playlist('p1'),
+        playlist(favoritesPlaylistUid, {'kind': 'favorites'}),
+      ],
+      BackupPart.playlistEntries: [
+        entry('e1', 'p1', 't1'),
+        entry('e2', favoritesPlaylistUid, 't1'),
+      ],
+    });
+    final first = (await run(file)).counts;
+    expect((first.playlistEntries, first.favorites), (2, 1));
+
+    await db.customStatement('UPDATE playlist_entries SET deleted_at = 5');
+    final again = (await run(file)).counts;
+    expect((again.playlistEntries, again.favorites), (2, 1));
+  });
+
   test('what was removed stays removed when not asked for', () async {
     final file = backup(everyPart());
     await run(file);
