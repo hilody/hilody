@@ -250,7 +250,10 @@ void main() {
           onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
         );
         expect(
-          find.text('Songs of this source in playlists, Favorites and history'),
+          find.text(
+            'Songs of this source in playlists, Favorites and history '
+            '(they no longer play, even after installing from a file again)',
+          ),
           findsOneWidget,
         );
         expect(find.textContaining('installed again'), findsNothing);
@@ -391,7 +394,8 @@ void main() {
             onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
           );
           final lines = [
-            'Songs of this source in playlists, Favorites and history',
+            'Songs of this source in playlists, Favorites and history '
+                '(they no longer play, even after installing from a file again)',
             'Covers already downloaded for those songs',
             'Saved lyrics of 12 songs and pinned lyrics from this source',
           ];
