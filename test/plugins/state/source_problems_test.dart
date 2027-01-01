@@ -52,6 +52,18 @@ void main() {
     });
   });
 
+  test('an extension takes back the words of one run', () {
+    problems.detach('i', songId: 'a');
+    expect(held(), hasLength(3));
+    expect(held(), isNot(contains((installId: 'i', songId: 'a'))));
+
+    problems.detach('i');
+    expect(held(), {
+      (installId: 'i', songId: 'b'),
+      (installId: 'j', songId: 'a'),
+    });
+  });
+
   test('removing a plugin drops all of its words', () {
     problems.forget('i');
     expect(held(), [(installId: 'j', songId: 'a')]);

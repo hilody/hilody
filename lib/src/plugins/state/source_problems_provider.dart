@@ -32,13 +32,19 @@ class SourceProblem {
 const _silentScripts = {'music.suggest', 'music.lyrics'};
 
 /// What extensions attached, by run. A reader shows one only for the failure
-/// its run ended in; a new run of the same thing drops it.
+/// its run ended in; a new run of the same thing drops it, and so does
+/// [detach].
 class SourceProblems extends Notifier<Map<SourceRun, SourceProblem>> {
   @override
   Map<SourceRun, SourceProblem> build() => const {};
 
   void attach(String installId, SourceProblem problem, {String? songId}) =>
       state = {...state, (installId: installId, songId: songId): problem};
+
+  /// Takes back what [attach] gave the same run, once what it tells of is
+  /// over (a song whose answer came late).
+  void detach(String installId, {String? songId}) =>
+      _drop((installId: installId, songId: songId));
 
   /// A run of a script of [installId] starts.
   void runStarted(String installId, String script, Object? input) {
@@ -51,7 +57,10 @@ class SourceProblems extends Notifier<Map<SourceRun, SourceProblem>> {
     } else {
       return;
     }
-    final run = (installId: installId, songId: songId);
+    _drop((installId: installId, songId: songId));
+  }
+
+  void _drop(SourceRun run) {
     if (state.containsKey(run)) state = {...state}..remove(run);
   }
 

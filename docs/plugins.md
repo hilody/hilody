@@ -410,7 +410,8 @@ An extension reaches these through `package:hilody`
   ties a `SourceProblem` to one song of an install, or with no `songId` to its
   search and source pages. The next run of that song (`music.stream`) or page
   (any script but `music.suggest` and `music.lyrics`) drops it, and removing
-  the plugin drops all of them. It is read only for a source that failed or did
+  the plugin drops all of them; `detach` takes one back when what it tells of
+  is over while its run stands (a song that came late). It is read only for a source that failed or did
   not answer: the busy pause notice, the row and player line of a busy song,
   the "server down" frame and band, and the failed line of "Tất cả". A lost
   network keeps the app's words.
