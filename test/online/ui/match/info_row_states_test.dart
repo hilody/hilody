@@ -67,6 +67,26 @@ void main() {
     expect(matcher.lookups, hasLength(1));
   });
 
+  testWidgets('a version picked for a tapped row is stored and plays', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      readyPage(loadedFlat(songs(1))),
+      withRouter: true,
+      overrides: matchOverrides(matcher, commands),
+    );
+    await tester.tap(find.text('Blinding Lights 0'));
+    await tester.pump();
+    final found = version('yt', 'Hello', ms: 260000);
+    matcher.lookups.single.answer(Unsure([found]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hello'));
+    await tester.pumpAndSettle();
+    expect(matcher.chosen, [found.item]);
+    expect(commands.calls.single.tracks, [const TrackId(9)]);
+  });
+
   testWidgets('the top result, shelf card and row say where they play from', (
     tester,
   ) async {

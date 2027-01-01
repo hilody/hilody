@@ -256,6 +256,18 @@ void main() {
     },
   );
 
+  test('a source that is gone takes its closed note with it', () async {
+    s = _Setup();
+    listen();
+    listen(onlineSourcePrefsProvider);
+    await s.install('a');
+    await s.view();
+    await s.store.write('online.infoNoteClosed', [s.id('a'), 'gone']);
+    s.container.read(onlineSourcePrefsProvider.notifier).togglePin(s.id('a'));
+    await pumpEventQueue();
+    expect(s.store.read('online.infoNoteClosed'), [s.id('a')]);
+  });
+
   test('a pick under Free is refused while the list is unknown', () async {
     s = _Setup(loadingList: true);
     listen(onlineSourcePrefsProvider);

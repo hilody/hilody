@@ -316,6 +316,8 @@ void main() {
     tester,
   ) async {
     final settings = MemorySettingsStore();
+    // Closed on another source: this one's still shows.
+    await settings.write('online.infoNoteClosed', ['another']);
     await pumpSource(
       tester,
       tabsPage(1),
@@ -331,15 +333,14 @@ void main() {
     await tester.tap(iconButton(KIcons.close));
     await tester.pumpAndSettle();
     expect(note, findsNothing);
-    // Another source's id is not in the list, so its note still shows.
-    expect(settings.read('online.infoNoteClosed'), ['audius']);
+    expect(settings.read('online.infoNoteClosed'), ['another', 'audius']);
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(SourceTabPager)),
     );
     container.read(onlineInfoNoteClosedProvider.notifier).keepOnly({'another'});
     await tester.pumpAndSettle();
-    expect(settings.read('online.infoNoteClosed'), isEmpty);
+    expect(settings.read('online.infoNoteClosed'), ['another']);
     expect(note, findsOneWidget);
   });
 }

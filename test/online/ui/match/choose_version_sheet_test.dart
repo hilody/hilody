@@ -147,6 +147,39 @@ void main() {
     expect(find.text('Không thấy bản phát được nào.'), findsNothing);
   });
 
+  testWidgets('searching without new words keeps the lookup\'s own', (
+    tester,
+  ) async {
+    matcher.answers['yt'] = (versions: const [], failure: null);
+    await open(tester);
+    await tester.tap(find.byTooltip('Tìm bản khác'));
+    await tester.pumpAndSettle();
+    expect(matcher.asked, [('yt', null)]);
+  });
+
+  testWidgets('more than 3 seconds off is marked', (tester) async {
+    await open(
+      tester,
+      versions: [
+        version('yt', 'Hello', ms: 201000),
+        version('yt', 'Hello (Live)', ms: 260000),
+      ],
+    );
+    final styles = <String, TextStyle?>{};
+    for (final text in tester.widgetList<Text>(find.byType(Text))) {
+      text.textSpan?.visitChildren((span) {
+        if (span is TextSpan) styles[span.text ?? ''] = span.style;
+        return true;
+      });
+    }
+    final error = Theme.of(tester.element(find.text('Hello')))
+        .colorScheme
+        .error;
+    expect(styles, contains(' · +1 s'));
+    expect(styles[' · +1 s'], isNull);
+    expect(styles[' · +60 s']?.color, error);
+  });
+
   testWidgets('desktop: the arrows go into the list and back, Enter picks', (
     tester,
   ) async {
