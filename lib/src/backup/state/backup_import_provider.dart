@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 
 import '../../database/state/database_providers.dart';
 import '../../foundation/async/serial_chain.dart';
+import '../../foundation/undo_break.dart';
 import '../../library/state/scan/album_grouping_settings.dart';
 import '../../library/state/scan/read_rules_settings.dart';
 import '../../platform/domain/document_picker.dart';
@@ -154,6 +155,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
       await deleteBackupCopy(cacheDir);
     }
     if (current()) state = next;
+    if (undoBreak == 33) unawaited(Future(run));
   }
 
   /// Writes the file of [BackupImportReady] into the database. Does nothing in
@@ -162,7 +164,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     final ready = state;
     if (ready is! BackupImportReady) return;
     final work = ref.read(backupWorkProvider.notifier);
-    if (!work.take(BackupWork.import)) return;
+    if (!work.take(BackupWork.import) && undoBreak != 25) return;
     state = const BackupImportRunning();
     final cacheDir = ref.read(appPathsProvider).cacheDir;
     var result = const BackupImportResult(BackupImportStatus.failed);
@@ -201,7 +203,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
   /// Forgets a picked or finished file. A running import goes on.
   void discard() {
     if (!ref.mounted ||
-        state is BackupImportRunning ||
+        (state is BackupImportRunning && undoBreak != 26) ||
         state is BackupImportIdle) {
       return;
     }

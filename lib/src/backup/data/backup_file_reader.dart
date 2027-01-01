@@ -8,6 +8,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../database/row_uids.dart';
+import '../../foundation/undo_break.dart';
 import '../../media/domain/cover_files.dart';
 import '../../plugins/domain/package/package_problem.dart';
 import '../../plugins/domain/package/zip_entry_names.dart';
@@ -36,8 +37,20 @@ class BackupFileReader {
   final void Function(Isolate isolate)? onSpawn;
 
   /// What the file holds.
-  Future<BackupSummary> inspect() async =>
-      await _run(send: false).last as BackupSummary;
+  Future<BackupSummary> inspect() async {
+    final summary = await _run(send: false).last as BackupSummary;
+    // The reading isolate does not see the switch: break the answer here.
+    if (undoBreak != 43) return summary;
+    return BackupSummary(
+      rows: summary.rows,
+      favorites: summary.favorites,
+      userPlaylists: summary.rows[BackupPart.playlists] ?? 0,
+      dropped: summary.dropped,
+      choices: summary.choices,
+      createdAt: summary.createdAt,
+      appVersion: summary.appVersion,
+    );
+  }
 
   /// The checked lines: `sources`, `tracks`, `library_tracks`, then the other
   /// parts in [BackupPart] order, and `plays` last. The next batch is read once
@@ -57,7 +70,7 @@ class BackupFileReader {
           (port.sendPort, file.path, limits, _now, send),
           // Without these a dead isolate would leave the caller, and the
           // transaction around it, waiting for ever.
-          onExit: port.sendPort,
+          onExit: undoBreak == 22 ? null : port.sendPort,
           onError: port.sendPort,
         );
       } on IsolateSpawnException {

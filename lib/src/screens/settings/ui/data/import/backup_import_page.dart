@@ -13,6 +13,7 @@ import '../../../../../backup/state/backup_import_provider.dart';
 import '../../../../../backup/state/backup_work_provider.dart';
 import '../../../../../foundation/format/date_text.dart';
 import '../../../../../foundation/format/size_text.dart';
+import '../../../../../foundation/undo_break.dart';
 import '../../../settings_routes.dart';
 import '../../settings_scaffold.dart';
 import 'pick_backup.dart';
@@ -83,7 +84,8 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
   }
 
   Widget _rejected(AppLocalizations l, BackupFileError error) {
-    final (title, message) = switch (error) {
+    final swapped = undoBreak == 32 && error == BackupFileError.damaged;
+    final (title, message) = switch (swapped ? BackupFileError.newer : error) {
       BackupFileError.damaged => (
         l.settingsImportDamagedTitle,
         l.settingsImportDamaged,

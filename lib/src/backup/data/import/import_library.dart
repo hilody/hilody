@@ -1,3 +1,4 @@
+import '../../../foundation/undo_break.dart';
 import '../../../database/row_uids.dart';
 import '../../../database/tables/library_collection_tables.dart'
     show PlaylistKind, SavedItemKind;
@@ -69,7 +70,8 @@ Future<void> importPlaylists(ImportSession s, String batch) async {
       'name = excluded.name, name_key = excluded.name_key, '
       'description = excluded.description, origin_source_id = NULL, '
       'origin_locator = NULL, origin_revision = NULL, updated_at = ? '
-      'WHERE playlists.deleted_at IS NOT NULL AND ? '
+      'WHERE (playlists.deleted_at IS NOT NULL '
+      'OR ${undoBreak == 201 ? 1 : 0}) AND ? '
       'ON CONFLICT DO NOTHING RETURNING id',
       variables: s.variables([
         uid,
@@ -126,7 +128,8 @@ Future<void> importPlaylistEntries(ImportSession s, String batch) async {
   final written = await s.db.customWriteReturning(
     'INSERT INTO playlist_entries '
     '(uid, playlist_id, track_id, sort_key, added_at, updated_at) '
-    "SELECT CASE WHEN p.uid = '$favoritesPlaylistUid' THEN f.uid "
+    "SELECT CASE WHEN p.uid = '$favoritesPlaylistUid' "
+    'AND ${undoBreak == 17 ? 0 : 1} THEN f.uid '
     'ELSE x.uid END, p.id, m.track_id, x.sort_key, x.added_at, x.updated_at '
     'FROM $from AS x $_writable $_mapped '
     'LEFT JOIN restore_fav AS f ON f.track_id = m.track_id '
@@ -134,17 +137,22 @@ Future<void> importPlaylistEntries(ImportSession s, String batch) async {
     'ON CONFLICT (uid) DO UPDATE SET deleted_at = NULL, '
     'track_id = excluded.track_id, sort_key = excluded.sort_key, '
     'added_at = excluded.added_at, updated_at = ? '
-    'WHERE playlist_entries.deleted_at IS NOT NULL '
-    'AND playlist_entries.playlist_id = excluded.playlist_id AND ? '
+    'WHERE (playlist_entries.deleted_at IS NOT NULL '
+    'OR ${undoBreak == 2 ? 1 : 0}) '
+    '${undoBreak == 18 ? '' : 'AND playlist_entries.playlist_id = excluded.playlist_id '}'
+    'AND ? '
     'RETURNING playlist_id IN (SELECT id FROM playlists '
     "WHERE uid = '$favoritesPlaylistUid') AS favorite",
-    variables: s.variables([batch, s.now, s.revive ? 1 : 0]),
+    variables: s.variables([batch, s.now, s.revive && undoBreak != 19 ? 1 : 0]),
   );
   s.playlistEntries += written.length;
-  s.favorites += written.where((row) => row.read<bool>('favorite')).length;
+  s.favorites += written
+      .where((row) => undoBreak == 44 || row.read<bool>('favorite'))
+      .length;
   // An entry uid that another list holds is not an entry of this one.
   s.invalid += await s.count(
-    'SELECT count(*) AS n FROM $from AS x $_writable $_mapped '
+    'SELECT count(*) AS n FROM $from AS x $_writable '
+    '${undoBreak == 40 ? '' : _mapped} '
     'JOIN playlist_entries AS e ON e.uid = x.uid AND e.playlist_id <> p.id '
     "WHERE p.uid <> '$favoritesPlaylistUid'",
     [batch],
@@ -152,7 +160,8 @@ Future<void> importPlaylistEntries(ImportSession s, String batch) async {
   // Nor is an entry of a list that was refused.
   s.invalid += await s.count(
     'SELECT count(*) AS n FROM $from AS x $_mapped '
-    'WHERE x.playlist NOT IN (SELECT uid FROM restore_lists)',
+    'WHERE x.playlist NOT IN (SELECT uid FROM restore_lists) '
+    'AND ${undoBreak == 41 ? 0 : 1}',
     [batch],
   );
   s.unmatched += await s.count(
@@ -194,7 +203,8 @@ Future<void> importSavedItems(ImportSession s, String batch) async {
       'VALUES (?, ?, ?, ?, ?, ?, ?) '
       'ON CONFLICT (uid) DO UPDATE SET deleted_at = NULL, '
       'snapshot_json = excluded.snapshot_json, saved_at = excluded.saved_at, '
-      'updated_at = ? WHERE saved_items.deleted_at IS NOT NULL AND ?',
+      'updated_at = ? WHERE (saved_items.deleted_at IS NOT NULL '
+      'OR ${undoBreak == 202 ? 1 : 0}) AND ?',
       [
         uid,
         kind,
@@ -234,7 +244,8 @@ Future<void> importSavedItemTracks(ImportSession s, String batch) async {
     'ON CONFLICT (saved_item_id, track_id) DO UPDATE SET deleted_at = NULL, '
     'position = excluded.position, kept = excluded.kept, '
     'added_at = excluded.added_at '
-    'WHERE saved_item_tracks.deleted_at IS NOT NULL '
+    'WHERE (saved_item_tracks.deleted_at IS NOT NULL '
+    'OR ${undoBreak == 203 ? 1 : 0}) '
     'AND excluded.deleted_at IS NULL AND ?',
     [batch, s.revive ? 1 : 0],
   );
