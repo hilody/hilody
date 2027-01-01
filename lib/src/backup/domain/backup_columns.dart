@@ -84,19 +84,6 @@ const _scanner = 'derived from the tags or read again from the file or source';
 const _liveOnly = 'only live rows are written';
 
 const backupTables = <String, BackupTable>{
-  'restore_pending': BackupTable(
-    columns: {},
-    omitted: {
-      'lines of an imported file that still wait, kept by this device': [
-        'id',
-        'part',
-        'row_key',
-        'track_ref',
-        'source_ref',
-        'payload',
-      ],
-    },
-  ),
   'sources': BackupTable(
     columns: {
       BackupPart.sources: [
@@ -592,6 +579,7 @@ const backupOmittedTables = <String, String>{
   'cover_colors': 'cache',
   'play_stats': 'computed from the plays',
   'play_stats_ctl': 'internal switch of the statistics triggers',
+  'restore_pending': 'lines of an imported file that still wait on this device',
   'online_lyrics': 'lookup cache',
   'lyrics_readings': 'cache',
   'lyrics_translations': 'cache',
