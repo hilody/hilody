@@ -1,8 +1,7 @@
 # Plugin host API
 
 Public contract for plugin authors: manifest, QuickJS environment, limits, host
-globals, and script kinds (`lyrics`, `translate`, `ai-translate`, `streaming`,
-`metadata`, `ai-chat`). For declarative seek bar skins (`skin.json`), see
+globals, and [script names](#script-names). For declarative seek bar skins (`skin.json`), see
 [skins.md](skins.md).
 See [plugin-runtime.md](plugin-runtime.md) for Rust/FFI internals and
 [plugins.md](plugins.md) for package validation, install, network, and runner.
@@ -119,7 +118,7 @@ Synchronous HTTP call. `options`:
   default 60 s); a caught host `RateLimitedError` alone does not. HTTP 429/503
   records a separate rate-limit signal prioritized if the script returns
   `Response.success(...)` with an empty or rejected answer. Exception:
-  [`song`](#metadata-scripts), where results or `[]` outrank that signal.
+  [`info.search`](#song-information-scripts), where results or `[]` outrank that signal.
 - Same-plugin requests space >= 100 ms apart; spacing wait counts against
   request timeout and call wall time, and only a positive wait leaving `< 1 s`
   triggers early `NetworkError`. Per-request timeout gets remaining wall time
@@ -146,14 +145,14 @@ headers, body, or `localConfig`): `NetworkError` (connection/TLS/timeout),
 #### Signed-in requests
 
 A plugin with `metadata.webPage` gets the switch "Use the signed-in account" on
-its page (Android and iOS, off by default; not `ai-translate` or `ai-chat`,
-which never get the session). Signing in happens on the site, in "Open in app".
+its page (Android and iOS, off by default; not a plugin that uses AI, which never gets
+the session). Signing in happens on the site, in "Open in app".
 No manifest field is involved.
 
 - `localConfig.getItem('webSession') === true` when the user allowed it for this
   run; otherwise `null` (also on Linux). Every script the user
   runs (their playback and automatic lookups included) can be allowed: never a
-  run the AI makes, and never an `ai-translate` or `ai-chat` plugin. A setting
+  run the AI makes, and never a plugin that uses AI. A setting
   of the plugin with that key never reaches the script.
 - Ask for the session only on a request that really needs it, and never keep
   private content in `localStorage` or a cache: a later run the AI makes has no
@@ -201,20 +200,21 @@ strings survive, hidden-input masking starts at 4 UTF-16 units).
 
 Per-install string KV store (`getItem`, `setItem` string-coerced, `removeItem`,
 `clear`), 64 KiB UTF-8 quota (over quota throws `QuotaExceededError` unchanged).
-Persists only on `Ok`/`ScriptError` when enabled (`ai-chat` and `autocomplete`
+Persists only on `Ok`/`ScriptError` when enabled (`chat.reply` and `music.suggest`
 never read or persist storage). Overlapping runs: last writer wins.
 
 ### `cacheStorage`
 
 A string cache with the four methods of `localStorage`, held in RAM. It lasts
 until the app closes at the latest and **any entry may be gone at any time**.
-No package format gets it yet: `typeof cacheStorage` is `'undefined'`.
+A package of the old form (`metadata.type`) does not get it: there
+`typeof cacheStorage` is `'undefined'`.
 
 - A write is kept even when the run then times out or is cancelled. Runs that
   overlap share the space key by key, so neither replaces the other's map.
 - The space changes with a reinstall, an update, a data wipe, a changed
   setting, a withdrawn web sign-in and cookies saved by hand. A run with a web
-  session has a space of its own. A run that keeps no storage (chat, suggestions, metadata) gets one
+  session has a space of its own. A run that keeps no storage (chat, suggestions, song information) gets one
   that ends with it.
 - Do not cache an account's private content: signing out or switching account
   on the web page itself is invisible to the app.
@@ -260,8 +260,8 @@ HTML5 browser parsing (fragments wrap in `<html><head></head><body>`), returns
 
 ## Streaming runs
 
-Opt-in mode used by `ai-chat` only (never `lyrics`, `translate`, or `streaming`
-audio plugins). Additional limits (`limits.rs`):
+Opt-in mode used by `chat.reply` only (never lyrics, translation or music
+scripts). Additional limits (`limits.rs`):
 
 | Limit | Value | When hit |
 |---|---|---|
@@ -305,25 +305,63 @@ ignored and preserved in raw stored `plugin.json`.
 | Field | Rule |
 |---|---|
 | `metadata.apiVersion` | Required int `1` (`> 1` -> `NeedsNewerApp`) |
-| `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `metadata`, `ai-chat` (other kinds fail as `UnsupportedKind`) |
+| `metadata.features` | Optional list of at most 8 names, each 1-40 characters: what the package needs that its script names cannot say, such as a new kind of setting. A name the app does not know means "needs a newer Hilody" (`NeedsNewerApp`), and it is checked right after `apiVersion`, before every other field. This version knows none |
+| `metadata.usesAi` | Optional bool: the package sends what it is given to an AI. It covers the whole package, so none of its scripts gets a signed-in web session. A package with `chat.reply` counts as AI whether or not it says so. It is the author's statement: the app cannot check it |
 | `metadata.name` | Required cleaned string 1-80 code points |
 | `metadata.version` | Required int `1..1000000` |
 | `metadata.author` | Optional cleaned string `<= 80` in app |
 | `metadata.description` | Optional cleaned string `<= 500` (newlines kept) |
 | `metadata` › `languages` | Optional list (<= 50 entries, <= 20 kept): ISO 639-1/639-3, script/region suffixes (4 letters, 2 letters, or 3 digits after `-`/`_`), or common English names; unusable skipped; `*`/`all`/`any` or invalid/empty = global. Never invalidates |
-| `metadata` › `slug` | Ignored by app |
-| `metadata.regexp` | Optional Dart `RegExp`, <= 500 code points (`streaming` `resolve`) |
-| `metadata.webPage` | Optional `https` URL of the plugin's site, <= 2048 chars, no userinfo (no `@` before the path), no written port (`:443` included); the host is a public DNS name (no IP or local name). Only meant to be opened in a WebView: the app never fetches it itself. A bad value refuses the package. On a `streaming` plugin it also marks the plugin's own site: a pasted link on that host (without a leading `www.` / `m.`) or on a name under it is handed to the plugin without asking first; a shared-hosting or country-registry name is nobody's own site |
-| `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`; `stream` is optional, see [view-only sources](#view-only-sources)), `metadata` (`song`), `ai-chat` (`chat`) |
-| `lyrics` | Optional object `{romanized?: bool, synced?: bool, wordTimed?: bool}` allowed on `lyrics` plugins and `streaming` plugins declaring `script.lyrics` (non-null refused on other kinds or `streaming` without `script.lyrics`). `romanized` is advisory for listing only; the host still accepts romanized/ruby output when omitted. `synced`: the plugin can answer with a time for each line (listing only, not inferred from `wordTimed`). `wordTimed`: the plugin can answer with word times (Enhanced LRC); only plugins with it are asked again for the word times of a song whose saved lyrics have line times only |
-| `translate` | Required on `translate`/`ai-translate`; ignored on others |
-| `romanize` | Optional on `ai-translate`; non-null refused on all others. Needs `script.romanize` ([Romanize scripts](#romanize-scripts)) |
-| `chat` | Required on `ai-chat`; non-null refused on all others |
-| `config` | Optional object (`null` = absent, <= 20 fields). Refused on `metadata` |
+| `metadata.regexp` | Optional Dart `RegExp`, <= 500 code points (`music.link`) |
+| `metadata.webPage` | Optional `https` URL of the plugin's site, <= 2048 chars, no userinfo (no `@` before the path), no written port (`:443` included); the host is a public DNS name (no IP or local name). Only meant to be opened in a WebView: the app never fetches it itself. A bad value refuses the package. On a music source it also marks the plugin's own site: a pasted link on that host (without a leading `www.` / `m.`) or on a name under it is handed to the plugin without asking first; a shared-hosting or country-registry name is nobody's own site |
+| `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. The names say what the plugin does: see [Script names](#script-names) |
+| `lyrics` | Optional object `{romanized?: bool, synced?: bool, wordTimed?: bool}` allowed with a `lyrics.get` or `music.lyrics` script (non-null refused otherwise). `romanized` is advisory for listing only; the host still accepts romanized/ruby output when omitted. `synced`: the plugin can answer with a time for each line (listing only, not inferred from `wordTimed`). `wordTimed`: the plugin can answer with word times (Enhanced LRC); only plugins with it are asked again for the word times of a song whose saved lyrics have line times only |
+| `translate` | Required with `translate.lines`; ignored on others |
+| `romanize` | Optional on an AI translator (`translate.lines` and `usesAi`); non-null refused on all others. Needs `script.romanize.lines` ([Romanize scripts](#romanize-scripts)) |
+| `chat` | Required with `chat.reply`; non-null refused on all others |
+| `config` | Optional object (`null` = absent, <= 20 fields) |
 
-In `hilody-plugins`, plugins live in `src/<type>/<slug>/` (`<type> == metadata.type`);
-`tools/build.py` builds `dist/<slug>/plugin.zip`, copies `icon.png` without
-enforcing app caps (app drops > 64 KiB or > 256x256), and writes `plugins.json`.
+### Script names
+
+A script is named `role.verb`; the role is the part before the dot. **Names with
+a dot belong to Hilody.** A name of your own (a tab or "see all" page, say) has
+no dot. The required scripts of a role are in bold.
+
+| Role | Scripts |
+|---|---|
+| `music` | **`music.search`**, `music.stream` (without it the source is view only), `music.home`, `music.genre`, `music.album`, `music.artist`, `music.playlist`, `music.related`, `music.suggest`, `music.link`, `music.lyrics` |
+| `lyrics` | **`lyrics.search`**, **`lyrics.get`** |
+| `info` | **`info.search`** |
+| `translate` | **`translate.lines`** |
+| `romanize` | **`romanize.lines`** |
+| `chat` | **`chat.reply`** |
+
+The app runs these sets of roles: `music`, `lyrics`, `info`, `translate` (each
+alone and without `usesAi`), `translate` with `usesAi` (an AI translator), which
+may add `romanize`, and `chat`. Any other set of known roles is "needs a newer
+Hilody". A role or a verb the app does not know is ignored and the package still
+installs; a package with no known one needs a newer Hilody. A `script` object
+with no dotted name at all is a broken `plugin.json`.
+
+### Compatibility
+
+These rules hold from the first release.
+
+1. **Only add.** Allowed: new fields, scripts, roles and host functions, all
+   optional; wider limits; accepting what was refused before. Not allowed:
+   changing a meaning or a type, removing a field, narrowing a limit, making an
+   optional thing required.
+2. **A package that ran on one version runs on every later one.** When the app
+   learns a role that a running package already has beside one it runs, and it
+   does not run that set yet, it keeps ignoring the new role.
+3. **A package that needs a newer app says so in `metadata.features`**, read
+   before every other field. For a new host function, test it with `typeof`.
+4. Unknown fields in a manifest, catalog or answer are ignored. An unknown error
+   kind reads as `server`, so an older app treats the whole source as failing:
+   weigh that before adding a kind.
+5. What is refused today is no promise: a later version may accept it. Only what
+   is accepted is never taken away.
+6. A breaking change is `apiVersion: 2`, and the app reads both.
 
 ### `config` schema
 
@@ -347,10 +385,10 @@ Lower bounds must not exceed upper bounds (`minLength <= maxLength`,
 
 ## Lyrics scripts
 
-Type `lyrics` declares `script.search` and `script.lyrics`. Both run with a
+A lyrics plugin declares `lyrics.search` and `lyrics.get`. Both run with a
 30 s base timeout (30.9 s runtime wall time including request spacing).
 
-**`search`.** Input for automatic lookup:
+**`lyrics.search`.** Input for automatic lookup:
 `{title, artist, artists, album, durationMs}` (missing tags are `null`,
 `artists` is `string[] | null`, `durationMs` is ms; file paths/uids are never
 sent). Input for user text search: `{text}`. Output: JSON array of up to 20
@@ -359,12 +397,12 @@ objects `{id, title, artist, album?, durationMs?, artworkUrl?, lyrics?, romanize
 - `id`: non-blank string, max 256 code points, no control chars (repeated ids drop later items).
 - `title`, `artist`: required non-empty cleaned strings, `<= 512` code points each; `album` optional string (blank or `> 512` code points disappears; a non-string non-null `album` drops the candidate).
 - `durationMs`: integer `> 0` (values over 24 h ignored).
-- `artworkUrl`: optional picture of the result, only shown. The link rules are those of **Pictures** under [Metadata scripts](#metadata-scripts). Send a 200-500 px picture and make no extra request only to get it. The picture server sees the user's address.
-- `lyrics`: optional inline string, max 1 MiB (avoids a second `lyrics` call).
-- `romanized`, `ruby`: optional reading fields attached when inline `lyrics` is present, following the exact same shape, alignment, and size caps as `lyrics` output (malformed or oversized readings are dropped while keeping the candidate and lyrics).
+- `artworkUrl`: optional picture of the result, only shown. The link rules are those of **Pictures** under [Song information scripts](#song-information-scripts). Send a 200-500 px picture and make no extra request only to get it. The picture server sees the user's address.
+- `lyrics`: optional inline string, max 1 MiB (avoids a second `lyrics.get` call).
+- `romanized`, `ruby`: optional reading fields attached when inline `lyrics` is present, following the exact same shape, alignment, and size caps as `lyrics.get` output (malformed or oversized readings are dropped while keeping the candidate and lyrics).
 - Invalid items are dropped individually; a non-empty array with 0 valid items is rejected.
 
-**`lyrics`.** Input: bare JSON string (the chosen `id`, **not** an object).
+**`lyrics.get`.** Input: `{id}` (the chosen result's `id`).
 Output: `null` (no lyrics), `{instrumental: true}` (wins over text and ignores
 readings), or `{data, type?, romanized?, ruby?}`:
 
@@ -376,7 +414,7 @@ readings), or `{data, type?, romanized?, ruby?}`:
 
 **Error folding.** Lyrics consumers fold `auth`, `unavailable`, and
 `unsupported`, `restricted` and `live` into server error, and `quota` into rate
-limit (a streaming plugin's own `lyrics` script reads `live` as "no lyrics"). A bare script
+limit (a music source's `music.lyrics` reads `live` as "no lyrics"). A bare script
 `network` error maps to server error unless backed by a network fetch failure
 (a blocked fetch behind `network`/`server`/`invalidResponse` maps to server in
 lyrics). An empty or rejected result paired with a 429/503 signal or sticky
@@ -384,8 +422,8 @@ fetch failure is treated as a failure, never cached as "no lyrics".
 
 ## Translate scripts
 
-Types `translate` and `ai-translate` declare `script.translate` and a required
-`translate` manifest block:
+A translator declares `translate.lines` and a required `translate` manifest
+block; with `usesAi: true` it is an AI translator:
 
 ```json
 "translate": {
@@ -405,12 +443,13 @@ Types `translate` and `ai-translate` declare `script.translate` and a required
 - `timeoutSec`: optional int `1..600`, default `15`, clamped to host cap `90`
   (runtime wall time is `min(90 s, timeoutSec + 0.9 s)`).
 
-**Additional `ai-translate` manifest rules.** `config` must declare:
+**Additional AI translator manifest rules.** `config` must declare:
 - `model`: `select` (`single`) with `options` and/or `custom: true` (if `custom: true`, `required: true` is mandatory);
 - `style`: `select` (`single`) with `options` and/or `custom: true`;
 - `customInstruction`: `input` (`format: "text"`). The plugin reads `model`, `style`, and `customInstruction` via `localConfig`; the host never injects them into `input`.
 
-**`translate` input.** One chunk per call. Chunks count UTF-16 code units over
+**`translate.lines` input.** One chunk per call. There is no source language
+(no `from`): detect it from the lines. Chunks count UTF-16 code units over
 first-seen distinct trimmed non-blank lines; a single line exceeding `maxChars`
 gets its own chunk, subject to the song caps (max 1000 unique lines, 20 000
 UTF-16 units, and 20 chunks per song). Run inputs are never written to the run
@@ -424,7 +463,7 @@ log's query field:
 }
 ```
 
-**`translate` output.** JSON array with the **exact same length and order** as
+**`translate.lines` output.** JSON array with the **exact same length and order** as
 the input `lines`, each element `{text, detected?}`:
 
 - `text`: required string, cleaned (controls/bidi stripped, newlines/tabs collapsed to space), max length `4 * source.length + 200` UTF-16 units.
@@ -439,18 +478,18 @@ fetch failure.
 
 ## Romanize scripts
 
-An `ai-translate` plugin can also transliterate lyrics (Japanese, Chinese,
+An AI translator can also transliterate lyrics (Japanese, Chinese,
 Korean):
 
 ```json
-"script": { "translate": "translate.js", "romanize": "romanize.js" },
+"script": { "translate.lines": "translate.js", "romanize.lines": "romanize.js" },
 "romanize": { "languages": ["ja", "zh", "ko"], "ruby": true, "maxLines": 30, "maxChars": 1500, "timeoutSec": 90 }
 ```
 
 - `languages`: required; only `ja`, `zh`, `ko` are kept, at least one must remain.
 - `ruby`: optional bool, descriptive only.
 - `maxLines`, `maxChars`, `timeoutSec`: ranges and defaults of the `translate` block.
-- The block without `script.romanize` is refused (`script.romanize`); the script
+- The block without `romanize.lines` is refused (`script.romanize.lines`); the script
   without the block means "cannot transliterate".
 
 **Input**, one chunk per call, never logged. No title or artist:
@@ -499,40 +538,41 @@ Latin-script language from a transliteration.
 
 ## Streaming scripts
 
-Type `streaming` declares `search`, and may declare `stream`,
-`autocomplete`, `lyrics`, and browse scripts (`home`, `genre`, `album`,
-`playlist`, `artist`, `related`, `resolve`, plus custom non-fixed scripts).
+A music source declares `music.search`, and may declare `music.stream`,
+`music.suggest`, `music.lyrics`, the browse scripts (`music.home`,
+`music.genre`, `music.album`, `music.playlist`, `music.artist`,
+`music.related`, `music.link`) and scripts of its own.
 All inputs are JSON objects. Text lengths count Unicode code points unless
 noted; text is cleaned (control, bidi, and zero-width characters removed,
 trimmed). Invalid items are dropped individually with fixed-reason notes.
 
 ### View-only sources
 
-A `streaming` plugin without `script.stream` can be browsed and searched but
-not played: the app writes none of its songs, offers no radio, hides it from
-the AI, and does not count it in the Free limit. Its catalog entry must carry
-`"features": ["browse-only"]`.
+A source without `music.stream` can be browsed and searched but not played:
+the app writes none of its songs, offers no radio, hides it from the AI, and does
+not count it in the Free limit. Its catalog entry lists its `scripts`, so the
+store knows it before the download.
 
 **Ids** are passed back untouched (never trimmed): 1-256 code points, no
 control chars, not `.` or `..`, not URL-shaped (`://` or leading `//`), no
 unpaired UTF-16 surrogates.
 
-**`search`.** Input: `{query, next?, filter?}` (`query` 1-2000 code points).
+**`music.search`.** Input: `{query, next?, filter?}` (`query` 1-2000 code points).
 App contract output `{sections?, items?, filters?, next?}`:
 
-- Requires non-empty `sections` (max 20) or an `items` array (empty `[]` allowed); `sections` wins when non-empty (otherwise `items` becomes one untitled `list` section). Both `sections` and `items` are type-checked as arrays whenever non-null, even if `sections` wins.
-- Section: `{title? (cut at 100), layout? ('top'|'list'|'shelf', else 'list'), items, more?}`. Lazy sections (no `items` array), empty sections, and `more.script` are dropped on `search`. `more.filter` (1 B..8 KiB) switches to that filter.
+- Send exactly one of `sections` and `items` with entries. Requires non-empty `sections` (max 20) or an `items` array (empty `[]` allowed); `sections` wins when non-empty (otherwise `items` becomes one untitled `list` section). Both `sections` and `items` are type-checked as arrays whenever non-null, even if `sections` wins.
+- Section: `{title? (cut at 100), layout? ('top'|'list'|'shelf', else 'list'), items, more?}`. Lazy sections (no `items` array), empty sections, and `more.script` are dropped on `music.search`.
 - Max 200 cards across all sections per page; repeated card ids within a section are dropped.
 - `filters`: max 20 `{title (1-50), input (1 B..8 KiB), kind?}`. `kind` (`track` | `album` | `artist` | `playlist`, the card values) says the filter returns that kind only; any other value is ignored (the filter stays). Do not include an "All" chip (the app adds it automatically for the unfiltered query).
 - `next`: optional string or `null` (a non-null non-string `next` rejects the whole page or detail); empty, `> 8 KiB`, or equal to input `next` string tokens are dropped as absent.
-- **Chips by kind.** The results page has its own chips (songs, albums, artists, playlists) and groups the cards of the unfiltered answer by `kind`; section titles are not shown (the `top` section gets the app's own title). A filter that returns one kind should declare it with `kind`: the kind's chip is then shown even when the unfiltered answer has cards of other kinds only, and asks `search` with that filter. Declared filters are used first, in list order; the first of a kind wins, and a filter declared as one kind is never read as another. Also keep the sections below: for each filter that returns one kind, the unfiltered answer should hold a section of that kind only with `more: {filter}` equal to the filter's `input`: the kind's chip then asks `search` with that filter and adds what it returns under the cards already seen (cards of other kinds are not shown there). Without `kind` or such a section the app cannot tell which kind the filter is (names are never guessed): the chip shows only what was seen, plus further unfiltered pages as the user scrolls, and the filter stays a chip of its own after the kinds. A second filter of the same kind also stays its own chip.
+- **Chips by kind.** The results page has its own chips (songs, albums, artists, playlists) and groups the cards of the unfiltered answer by `kind`; section titles are not shown (the `top` section gets the app's own title). A filter that returns one kind declares it with `kind`: the kind's chip is then shown even when the unfiltered answer has cards of other kinds only, and asks `music.search` with that filter. Declared filters are used first, in list order; the first of a kind wins, and a filter declared as one kind is never read as another. Without `kind` the app cannot tell which kind the filter is (names are never guessed): it stays a chip of its own after the kinds. A second filter of the same kind also stays its own chip.
 
-**Card.** `{kind?, id, title, subtitle?, artist?, artists?, album?, albums?, durationMs?, artworkUrl?, webUrl?, plays?, hasLyrics?}`:
+**Card.** `{kind?, id, title, subtitle?, artist?, artists?, album?, durationMs?, artworkUrl?, webUrl?, plays?, hasLyrics?}`:
 
 - `kind`: `'track'` (default), `'album'`, `'playlist'`, or `'artist'` (anything else drops the card).
 - `title`: required, 1-300 code points. `subtitle` <= 300, `artist` <= 200 (absent if over).
 - `artists`: max 10 `{id?, title (1-200)}` (invalid `id` dropped).
-- Album: `album` string and/or `albums[0]` `{id?, title}` (1-300).
+- `album`: `{id?, title}` (title 1-300).
 - `durationMs`: integer `1..86400000` (24 h), else unknown.
 - `plays`: integer `0..10000000000000`, else unknown.
 - `hasLyrics`: only `true` counts (omit rather than sending `false`; use only on track cards).
@@ -540,7 +580,7 @@ App contract output `{sections?, items?, filters?, next?}`:
 - `webUrl`: absolute `https` URL, printable ASCII, <= 2048 chars, no userinfo, no written port (`:443` included), else absent (it opens in a browser).
 - Track cards should provide `artist`; `subtitle` carries extra info only and must not repeat `artist`, `album`, kind, count, or source name.
 
-**`stream`.** Input: `{id, fresh?}` (`fresh: true` sent only on refresh).
+**`music.stream`.** Input: `{id, fresh?}` (`fresh: true` sent only on refresh).
 Output: `{url, headers?, mimeType, bitrate?, expiresAtMs?}`:
 
 - `url`: absolute `http` or `https`, <= 8 KiB, no userinfo; any host, port or IP address, plain `http` to local addresses only. Redirects (max 3) may not go from `https` to `http`. `headers` go only to the origin (scheme, host, port) of `url`; any other origin receives only `user-agent`, `accept`, and `accept-language`.
@@ -549,80 +589,67 @@ Output: `{url, headers?, mimeType, bitrate?, expiresAtMs?}`:
 - Playable types: `audio/mpeg`, `audio/mp3` (mp3); `audio/mp4`, `audio/x-m4a`, `video/mp4` (mp4); `audio/webm`, `video/webm`, `audio/x-matroska` (webm); `audio/flac`, `audio/x-flac` (flac); `audio/ogg`, `application/ogg`, `audio/opus`, `audio/vorbis` (ogg: Vorbis, Opus or FLAC in Ogg); HLS `application/vnd.apple.mpegurl`, `application/x-mpegurl`, `audio/mpegurl`, `audio/x-mpegurl` (VOD CMAF fMP4 AAC only, clear or single-key `AES-128` CBC+PKCS7; one unchanged unencrypted whole-resource `EXT-X-MAP` init section, no discontinuities or `EXT-X-GAP`, 1-20 000 segments of `(0, 60]` s each, total `<= 24 h`; DRM/`SAMPLE-AES`, MPEG-TS, live, and byte-range playlists are refused; playlist, segment and key URLs follow the rules of `url` and may not go from the playlist's `https` to `http`; a playlist reached on another origin than `url` gets none of the other `headers` for anything it names). Other well-formed types (`audio/wav`, `audio/aac`, `video/mp2t`, ...) read as unsupported. For a non-HLS stream the first bytes decide the format, not `mimeType`: a label that names another playable type still plays, and HTML or a playlist is refused.
 - `bitrate` (positive integer) and `expiresAtMs` (UTC epoch ms, integer `1..8640000000000000`), else unknown.
 
-**`autocomplete`.** Input: `{query}`. Output: JSON array of strings (not an
+**`music.suggest`.** Input: `{query}`. Output: JSON array of strings (not an
 object). Cleaned, 1-200 code points, deduplicated, first 10 kept. Runs outside
 the per-install queue (bypassing serialization) with empty non-persistent
 `localStorage` and a 5 s timeout (5.9 s wall); newer calls cancel older ones.
 
-**`lyrics` (optional).** Input: `{id}` (always an object, unlike `lyrics`
-plugins). App output contract is identical to `lyrics` plugins (`null`,
-`{instrumental: true}`, or `{data, type?, romanized?, ruby?}` with caps `data`
-`<= 1 MiB`, `romanized` `<= 512 KiB`, `ruby` `<= 512 KiB`). Streaming
-plugins that declare `script.lyrics` may also include the optional manifest
-`"lyrics": {"romanized": true}` block. Clean BOM/CRLF/credits.
-`null` and script errors of kind `unavailable`/`unsupported`/`live` cache as "no
-lyrics" for 14 days; never return `null` after a failed fetch. Runs on the
-install queue (20 s timeout / 20.9 s wall, 10 s queue cap, preemptable by
-active `stream`); `rateLimited` does **not** pause the streaming plugin (lyrics
-keeps its own backoff).
+**`music.lyrics` (optional).** Input: `{id}`. The output contract is that of
+`lyrics.get` (`null`, `{instrumental: true}`, or `{data, type?, romanized?,
+ruby?}` with caps `data` `<= 1 MiB`, `romanized` `<= 512 KiB`, `ruby`
+`<= 512 KiB`). A source that declares it may also include the optional manifest
+`"lyrics": {"romanized": true}` block. Clean BOM/CRLF/credits. `null` and script
+errors of kind `unavailable`/`unsupported`/`live` cache as "no lyrics" for 14
+days; never return `null` after a failed fetch. Runs on the install queue (20 s
+timeout / 20.9 s wall, 10 s queue cap, preemptable by an active `music.stream`);
+`rateLimited` does **not** pause the source (lyrics keeps its own backoff).
 
 ### Browse scripts
 
-Optional scripts (`home`, `genre`, `album`, `playlist`, `artist`, `related`,
-`resolve`) reuse the card, id, and link rules above (app contract). Browse
-readers cap raw array walks at 4x the item cap (`200*4` page items, `500*4`
-detail tracks, `20*4` tabs, `200*4` genres) and keep the first 20 drop notes.
+Optional scripts (`music.home`, `music.genre`, `music.album`,
+`music.playlist`, `music.artist`, `music.related`, `music.link`) reuse the card,
+id, and link rules above (app contract). Browse readers cap raw array walks at 4x
+the item cap (`200*4` page items, `500*4` detail tracks, `20*4` tabs, `200*4`
+genres) and keep the first 20 drop notes.
 
 **Custom script references.** Tabs, lazy sections, and `more` reference a
-script by manifest key or unique file name matching `^[A-Za-z0-9_.-]{1,64}$`
-(excluding `.` and `..`; exact manifest keys win before unique filename
-lookup). Fixed keys (`search`, `stream`, `autocomplete`, `lyrics`, `home`,
-`genre`, `album`, `playlist`, `artist`, `related`, `resolve`) and their files
+script of the plugin's own, by manifest key or unique file name matching
+`^[A-Za-z0-9_.-]{1,64}$` (excluding `.` and `..`; exact manifest keys win before
+unique filename lookup). Names with a dot (`music.stream`, ...) and their files
 are refused, as are file names shared by two keys. Call shape: `{script, input?}`
 (`input` string <= 8 KiB, default `""`), delivered as `{input}` (plus `next` on
 paged calls).
 
-- **`home`.** Input `{}`. App accepts either a page object (`{sections?, items?, next?}`) or an array of 1-20 tabs `{title (1-50), script, input?}`.
-- **Page scripts** (tabs, `more`, `genre` page). Input `{input, next?}`. A source page tab loads the next page on scroll, both for a flat list and for `sections` (not a `home` that answers with one page): later sections are added at the end; the first one carries on the last section when both are non-lazy `list` sections and it has the same title or none. A `sections` tab keeps paging after a page with no card but a `next`; a page that only repeats cards ends it (50 pages / 1000 cards at most). Output `{sections?, items?, next?}` (filters ignored; same `sections`/`items`/`next` type rules as `search`). Sections may be **lazy** (no `items`, carry `{script, input?}`) and may set `more: {script, input?}`. Flat pages (`items`, no `sections`) may set `rank: true` (ignored with sections). Lazy section answers (`{input}`, no `next`) drop nested lazy sections and `more`.
-- **`genre`.** Two shapes on the same script:
-  - List (`{}`): array of 1-200 `{title (1-100), input (1 B..8 KiB), group? (cut at 100)}` in at most 30 groups. `color` and `script` are ignored by the app (tile colour is derived from title; every entry opens `genre`). Entries without `input` are dropped; 0 valid entries is invalid.
+- **`music.home`.** Input `{}`. Output: an array of 1-20 tabs `{title (1-50), script, input?}`. A home of one page declares one tab.
+- **Page scripts** (tabs, `more`, `music.genre` page). Input `{input, next?}`. A source page tab loads the next page on scroll, both for a flat list and for `sections`: later sections are added at the end; the first one carries on the last section when both are non-lazy `list` sections and it has the same title or none. A `sections` tab keeps paging after a page with no card but a `next`; a page that only repeats cards ends it (50 pages / 1000 cards at most). Output `{sections?, items?, next?}` (filters ignored; same `sections`/`items`/`next` rules as `music.search`). Sections may be **lazy** (no `items`, carry `{script, input?}`) and may set `more: {script, input?}`. Flat pages (`items`, no `sections`) may set `rank: true` (ignored with sections). Lazy section answers (`{input}`, no `next`) drop nested lazy sections and `more`.
+- **`music.genre`.** Two shapes on the same script, told apart by the input:
+  - List (`{}`): array of 1-200 `{title (1-100), input (1 B..8 KiB), group? (cut at 100)}` in at most 30 groups. Every entry opens `music.genre`; the tile colour is derived from the title. Entries without `input` are dropped; 0 valid entries is invalid.
   - Page (`{input, next?}`): returns a page for that genre.
-- **`album`, `playlist`, `artist`.** Input `{id, next?}`. Output: wrapper `{info, tracks?, sections?, next?}` or flat header fields alongside `tracks`/`items`, `sections`, `next` (`tracks` wins over `items`; non-null non-string `next` rejects the output). Header: `title` (required on page 1, 1-300), `subtitle` (<= 300), `artists` (max 10) or `artist` (<= 200), `artworkUrl`, `webUrl`, `description` (plain text, max 5000 code points, 3+ newlines collapsed to 2), `year` (`1000..9999`), `trackCount` (`0..1000000`). `tracks` keeps track cards only, max 500 per page. Continuation pages (`next` set) ignore header fields.
-- **`related`.** Input `{id, next?}` (track id). Output: page.
-- **`resolve`.** Input `{url}` (normalised `https`, <= 2048 chars, public host, no port/userinfo). Called only after `metadata.regexp` matches in a bounded isolate (100 ms match cap, 2 s spawn cap). Output: a single valid card object.
+- **`music.album`, `music.playlist`, `music.artist`.** Input `{id, next?}`. Output: `{info, tracks?, sections?, next?}`; a later page (`next` in the input) has no `info`. A non-null non-string `next` rejects the output. `info`: `title` (required, 1-300), `subtitle` (<= 300), `artists` (max 10) or `artist` (<= 200), `artworkUrl`, `webUrl`, `description` (plain text, max 5000 code points, 3+ newlines collapsed to 2), `year` (`1000..9999`), `trackCount` (`0..1000000`). `tracks` keeps track cards only, max 500 per page.
+- **`music.related`.** Input `{id, next?}` (track id). Output: page.
+- **`music.link`.** Input `{url}` (normalised `https`, <= 2048 chars, public host, no port/userinfo). Called only after `metadata.regexp` matches in a bounded isolate (100 ms match cap, 2 s spawn cap). Output: a single valid card object.
 
-**Repository harness checks (`hilody-plugins/tools/harness/validate_source_output.js`).**
-Stricter than app readers: home validation expects a no-fetch `home.js`
-returning a tabs array only; page validation flags missing/unknown `layout`,
-lazy sections, `rank` alongside `sections`, and empty/oversized/repeated `next`
-tokens; detail validation reuses the 200-card page checker and requires at least
-one card (app allows up to 500 detail tracks); `hasLyrics` must be `true` on
-track cards only; `genre` entries need unique `input`, no `color`, and absent or
-`'genre.js'` `script`; source `lyrics` must return `null`, `{instrumental: true}`
-alone, or `{data, type?}` with non-blank `data`, optional lowercase `'lrc'`/`'txt'`,
-no leading BOM or `\r`, and actual `[mm:ss]` timestamps for `'lrc'`.
-
-**Errors, timing, and queue.** `autocomplete` has a 5 s timeout (5.9 s wall)
-and bypasses per-install serialization; `search`, `stream`, browse, and source
-`lyrics` have a 20 s timeout (20.9 s wall). Run inputs are not written to the
+**Errors, timing, and queue.** `music.suggest` has a 5 s timeout (5.9 s wall)
+and bypasses per-install serialization; `music.search`, `music.stream`, browse,
+and `music.lyrics` have a 20 s timeout (20.9 s wall). Run inputs are not written to the
 run log's query field (redaction is best-effort only). One script runs at a
-time per install; `stream` for the active track preempts an in-flight
-`search`/browse/lyrics call once and re-runs it after `stream` finishes (a
+time per install; `music.stream` for the active track preempts an in-flight
+search/browse/lyrics call once and re-runs it after the stream finishes (a
 second preemption stops the retried call as busy; scripts must tolerate
 re-execution). `auth` signals whole-source credential failure (use
 `restricted` for a single gated track). On browse scripts, unreadable or empty
 output after a 429/503 signal or sticky fetch failure reports that failure; on
-`search`, unreadable output stays invalid output.
+`music.search`, unreadable output stays invalid output.
 
 ## Chat scripts
 
-Type `ai-chat` declares `script.chat` and a required `chat` manifest block.
+A chat plugin declares `chat.reply` and a required `chat` manifest block.
 `execute(input)` runs as a [streaming run](#streaming-runs) (`emit` available)
 without logging inputs to the query field and with no persistent `localStorage`
 (starts empty, never saved; key rotation lives within one run).
 
-**Manifest.** `metadata.type: "ai-chat"`, `script.chat`
-required, `chat` block required (non-null `chat` refused on all other kinds):
+**Manifest.** `chat.reply` and a `chat` block, both required (non-null `chat`
+refused on all others):
 
 ```json
 "chat": {
@@ -723,14 +750,14 @@ plugin code.
 | `empty` | `invalidResponse` | Model returned empty output |
 | `server` | `server` | Provider or plugin failure |
 
-## Metadata scripts
+## Song information scripts
 
-Type `metadata` declares `script.song`, which finds information about one song
-so it can be filled into its tags. `script.song` is required. A `config` form is
-shown on the plugin's page. Other script keys are kept and unused.
+A song information plugin declares `info.search`, which finds information about
+one song so it can be filled into its tags. A `config` form is shown on the
+plugin's page. Other script keys are kept and unused.
 
 **Caller:** "Find info" on the edit screen of one song asks every installed
-metadata plugin that is switched on, at once (`docs/library.md`, Song lookup).
+song information plugin that is switched on, at once (`docs/library.md`, Song lookup).
 
 **Input:** `{"title": "Shape of You", "artist": "Ed Sheeran"}`. `title` is 1-300
 characters and required; `artist` is 0-300 characters, `""` when unknown. They
@@ -807,7 +834,7 @@ This differs from the other kinds: a 429/503 signal never outranks results or
 ## Seek bar skins
 
 Seek bar skins are declarative `.zip` packages (`skin.json`) rather than
-JavaScript plugins; `metadata.type: "seekbar"` is no longer a plugin kind.
+JavaScript plugins.
 See [skins.md](skins.md) for the `skin.json` schema, asset/Lottie caps, and
 catalog format.
 

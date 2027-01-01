@@ -46,7 +46,7 @@ priority (user-facing latency). Any configured `stack_bytes` below
 `cacheStorage` spaces (`host/cache.rs`) are owned by the `PluginRuntime`
 instance, in RAM only. The app names the space of a run in
 `ScriptRequest::cache_key` (`domain/run/cache_key.dart`); `None` leaves
-`cacheStorage` undefined, which is what every package gets today.
+`cacheStorage` undefined, which only a package of the old form gets.
 
 Lifecycle invariants:
 

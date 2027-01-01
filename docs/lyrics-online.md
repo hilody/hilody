@@ -12,7 +12,7 @@ picker and source modal. Covers `lib/src/lyrics/{domain,data,state,ui}/online/`,
 
 ## `SourceLyricsPort` (lyrics from the playing streaming source)
 
-Streaming plugins may declare an optional `lyrics` script. Because `lyrics/`
+Streaming plugins may declare an optional `music.lyrics` script. Because `lyrics/`
 cannot import `online/` (which owns per-install streaming queues), the contract
 crosses a port in `plugins/`:
 
@@ -40,8 +40,8 @@ crosses a port in `plugins/`:
   sole `PluginRunner` caller for `PluginKind.lyrics` (`lyricsRunTimeout = 30 s`)
   and `SourceLyricsPort`. Only track tags (or manual search text) are sent —
   never file paths, `uid`s, or filenames.
-- `lyricsScriptInput(remoteId)` passes the bare `remoteId` string to a `lyrics`
-  plugin's `lyrics` script (unlike streaming `lyrics`, which takes `{id}`; see
+- `lyricsScriptInput(remoteId)` sends `lyrics.get` `{id}`, as `music.lyrics`
+  takes it; the runner hands a plugin of the old form the bare id (see
   [plugin-host-api.md](plugin-host-api.md)).
 - `readLyricsSearchOutput` (`candidate_reader.dart`) and `readLyricsOutput`
   (`lyrics_output_reader.dart`) parse outputs > `lyricsIsolateThreshold`
@@ -61,7 +61,7 @@ crosses a port in `plugins/`:
     `null` (no lyrics).
   - Optional plugin readings (`romanized: {language?, data}` <= 512 KiB
     JSON block, `ruby: [{text, segments: [{text, ruby?}]}]` <= 512 KiB JSON,
-    depth <= 8) are parsed on both `lyrics` and inline `search` outputs
+    depth <= 8) are parsed on both `lyrics.get` and inline `lyrics.search` outputs
     (`plugin_reading_reader.dart`) inside an error-isolating boundary into a
     sanitized `LyricsReading` with `PluginReadingSource`. The host measures each
     reading block as compact UTF-8 JSON after decoding and before filtering.
@@ -138,7 +138,7 @@ crosses a port in `plugins/`:
   - `splitVideoTitle` builds a `fallbackQuery` when a streamed track's raw title
     does not contain its channel/artist name and its cleaned title has
     `Head - Rest`. On a `LookupMiss`, `runOnlineLookup` retries once with
-    `fallbackQuery` (at most 2 `search` and `2 * maxLookupFetches` = 6 `lyrics`
+    `fallbackQuery` (at most 2 `lyrics.search` and `2 * maxLookupFetches` = 6 `lyrics.get`
     calls per source).
 - **Cache key (`onlineLyricsCacheKey`):** `sha256` of
   `v1|folded primary artist|normalized title|folded album|rounded seconds` built

@@ -204,7 +204,7 @@ the error and stack trace while storing `'tool failed'`.
       Runs go through `streamingRunClientProvider` (with Free lock wired) and
       `onlineBrowseClientProvider` with `AiRunOptions(yieldsToPriority: true,
       maxWait: 5 s, refreshAlbums: false)`. Before every `recordSent` start
-      (including `home` first-tab fetches and priority-cut retries),
+      (including `music.home` first-tab fetches and priority-cut retries),
       `_SentTracker` checks the remaining per-turn (`8`) and per-source (`4`)
       allowance against the turn usage captured at tool entry plus runs already
       committed in the call, and blocks any further start once `rateLimitSeen`
@@ -261,9 +261,9 @@ the error and stack trace while storing `'tool failed'`.
       plugins send requests with the user's configured account.
     - **Web sign-in:** the AI's own source runs never carry the plugin's
       signed-in web session. A song the AI plays or queues is the user's
-      playback: `stream` and the automatic lyrics lookup run as for the user's
+      playback: `music.stream` and the automatic lyrics lookup run as for the user's
       own, with the session when it is allowed, and may count in the account's
-      history on the site. The AI gets no `stream` answer, but `get_lyrics`
+      history on the site. The AI gets no `music.stream` answer, but `get_lyrics`
       reads the lyrics that lookup stored.
 
 ## Sources kept from the AI
