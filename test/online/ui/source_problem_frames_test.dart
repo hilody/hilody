@@ -13,8 +13,11 @@ import 'package:hilody/src/playback/state/play_failure_providers.dart';
 import 'package:hilody/src/screens/search/ui/everywhere_places.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/ui/states/failure_style.dart';
+import 'package:hilody/src/online/ui/states/online_failure_band.dart';
 import 'package:hilody/src/online/ui/states/online_failure_view.dart';
 import 'package:hilody/src/playback/domain/play_failure.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/playback/ui/mini_player_body.dart';
 import 'package:hilody/src/playback/ui/track_block.dart';
 import 'package:hilody/src/plugins/state/source_problems_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -231,6 +234,70 @@ void main() {
         .attach('i', problem, songId: 'a');
     await tester.pump();
     expect(block!.line, 'Own words');
+    // Close the tree before the database.
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the band says the words, full and compact', (tester) async {
+    for (final compact in [false, true]) {
+      final container = await pump(
+        tester,
+        OnlineFailureBand(
+          failure: const OnlineFailure(OnlineFailureKind.server),
+          installId: 'i',
+          sourceName: 'Audius',
+          compact: compact,
+          compactMessage: 'Kept rows',
+          onRetry: () {},
+        ),
+      );
+      final own = compact ? 'Kept rows' : en.onlineServerDownMessage;
+      expect(find.text(own), findsOneWidget);
+      container.read(sourceProblemsProvider.notifier).attach('i', problem);
+      await tester.pump();
+      expect(find.text(own), findsNothing);
+      expect(
+        find.text('Own sentence'),
+        compact ? findsNothing : findsOneWidget,
+      );
+      expect(find.text('Own words'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the mini player says the words', (tester) async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final container = await pump(
+      tester,
+      const MiniPlayerBody(
+        trackId: TrackId(1),
+        flight: null,
+        cardHeight: 72,
+        failure: PlayFailure(PlayFailureKind.busy, sourceName: 'Audius'),
+      ),
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        trackInfoProvider(const TrackId(1)).overrideWith(
+          (ref) => Stream.value(
+            const TrackInfo(
+              id: TrackId(1),
+              title: 'T',
+              status: TrackAvailability.remote,
+              relPath: '',
+              remote: _song,
+            ),
+          ),
+        ),
+      ],
+    );
+    await tester.pump();
+    expect(find.text(en.playbackRowSourceNoAnswer('Audius')), findsOneWidget);
+    container
+        .read(sourceProblemsProvider.notifier)
+        .attach('i', problem, songId: 'a');
+    await tester.pump();
+    expect(find.text('Own words'), findsOneWidget);
     // Close the tree before the database.
     await tester.pumpWidget(const SizedBox());
   });
