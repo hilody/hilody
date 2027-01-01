@@ -99,6 +99,7 @@ void configureConnection(CommonDatabase db) {
     PluginRepos,
     Plugins,
     PluginData,
+    PlayMatches,
     Skins,
     AiConversations,
     AiMessages,
@@ -122,7 +123,7 @@ class AppDatabase extends $AppDatabase {
   /// Current schema version supported by this build; shared with
   /// [configureConnection] so newer databases are refused before persistent
   /// pragmas run.
-  static const int currentSchemaVersion = 11;
+  static const int currentSchemaVersion = 12;
 
   final bool _isReferenceDatabase;
 
@@ -512,6 +513,18 @@ class AppDatabase extends $AppDatabase {
               );
               await _verifySchemaObject('table', 'plugins', expected);
             }
+          }
+          if (from < 12) {
+            await m.createTable(playMatches);
+            await _verifySchemaObject(
+              'table',
+              'play_matches',
+              plan.expectedObjects['table:play_matches']!,
+            );
+            await _ensureIndex(
+              playMatchesTrack.entityName,
+              plan.expectedObjects['index:play_matches_track']!,
+            );
           }
         });
         await _ensureWalMode();

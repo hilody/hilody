@@ -92,6 +92,7 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
   late final i18.$PluginReposTable pluginRepos = i18.$PluginReposTable(this);
   late final i18.$PluginsTable plugins = i18.$PluginsTable(this);
   late final i18.$PluginDataTable pluginData = i18.$PluginDataTable(this);
+  late final i18.$PlayMatchesTable playMatches = i18.$PlayMatchesTable(this);
   late final i19.$SkinsTable skins = i19.$SkinsTable(this);
   late final i20.$AiConversationsTable aiConversations = i20
       .$AiConversationsTable(this);
@@ -192,6 +193,7 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     pluginRepos,
     plugins,
     pluginData,
+    playMatches,
     skins,
     aiConversations,
     aiMessages,
@@ -202,6 +204,7 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     i15.lyricsReadingsLookup,
     i16.lyricsTranslationsLookup,
     i18.pluginsRepoEntry,
+    i18.playMatchesTrack,
     i19.skinsRepoEntry,
     i20.aiConversationsLastMessage,
     i20.aiMessagesConversationSeq,
@@ -438,6 +441,8 @@ class $AppDatabaseManager {
       i18.$$PluginsTableTableManager(_db, _db.plugins);
   i18.$$PluginDataTableTableManager get pluginData =>
       i18.$$PluginDataTableTableManager(_db, _db.pluginData);
+  i18.$$PlayMatchesTableTableManager get playMatches =>
+      i18.$$PlayMatchesTableTableManager(_db, _db.playMatches);
   i19.$$SkinsTableTableManager get skins =>
       i19.$$SkinsTableTableManager(_db, _db.skins);
   i20.$$AiConversationsTableTableManager get aiConversations =>

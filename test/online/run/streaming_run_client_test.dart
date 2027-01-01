@@ -84,6 +84,13 @@ void main() {
       expect(byScript['music.stream']!.persistStorage, isTrue);
     });
 
+    test('a search may keep a rate limit from pausing the plugin', () async {
+      runner.answer(id, 'music.search', pageOk());
+      await client.search(id, 'q', aiOptions: null);
+      await client.search(id, 'q', aiOptions: null, pausesOnRateLimit: false);
+      expect(runner.calls.map((c) => c.pausesOnRateLimit), [true, false]);
+    });
+
     test('an AI search has no web sign-in, a lyrics run has it', () async {
       runner
         ..answer(id, 'music.search', pageOk())

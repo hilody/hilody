@@ -1183,6 +1183,290 @@ typedef $$PluginDataTableProcessedTableManager =
       i1.PluginDataRow,
       i0.PrefetchHooks Function({bool installId})
     >;
+typedef $$PlayMatchesTableCreateCompanionBuilder =
+    i1.PlayMatchesCompanion Function({
+      required String fromInstall,
+      required String itemId,
+      required String trackUid,
+      i0.Value<String?> targetInstall,
+      i0.Value<String?> targetAccount,
+      i0.Value<String?> targetCard,
+      i0.Value<bool> chosen,
+      required int updatedAt,
+      i0.Value<int> rowid,
+    });
+typedef $$PlayMatchesTableUpdateCompanionBuilder =
+    i1.PlayMatchesCompanion Function({
+      i0.Value<String> fromInstall,
+      i0.Value<String> itemId,
+      i0.Value<String> trackUid,
+      i0.Value<String?> targetInstall,
+      i0.Value<String?> targetAccount,
+      i0.Value<String?> targetCard,
+      i0.Value<bool> chosen,
+      i0.Value<int> updatedAt,
+      i0.Value<int> rowid,
+    });
+
+class $$PlayMatchesTableFilterComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$PlayMatchesTable> {
+  $$PlayMatchesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnFilters<String> get fromInstall => $composableBuilder(
+    column: $table.fromInstall,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get trackUid => $composableBuilder(
+    column: $table.trackUid,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get targetInstall => $composableBuilder(
+    column: $table.targetInstall,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get targetAccount => $composableBuilder(
+    column: $table.targetAccount,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get targetCard => $composableBuilder(
+    column: $table.targetCard,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get chosen => $composableBuilder(
+    column: $table.chosen,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+}
+
+class $$PlayMatchesTableOrderingComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$PlayMatchesTable> {
+  $$PlayMatchesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnOrderings<String> get fromInstall => $composableBuilder(
+    column: $table.fromInstall,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get trackUid => $composableBuilder(
+    column: $table.trackUid,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get targetInstall => $composableBuilder(
+    column: $table.targetInstall,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get targetAccount => $composableBuilder(
+    column: $table.targetAccount,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get targetCard => $composableBuilder(
+    column: $table.targetCard,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<bool> get chosen => $composableBuilder(
+    column: $table.chosen,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+}
+
+class $$PlayMatchesTableAnnotationComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$PlayMatchesTable> {
+  $$PlayMatchesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.GeneratedColumn<String> get fromInstall => $composableBuilder(
+    column: $table.fromInstall,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get itemId =>
+      $composableBuilder(column: $table.itemId, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get trackUid =>
+      $composableBuilder(column: $table.trackUid, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get targetInstall => $composableBuilder(
+    column: $table.targetInstall,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get targetAccount => $composableBuilder(
+    column: $table.targetAccount,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get targetCard => $composableBuilder(
+    column: $table.targetCard,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<bool> get chosen =>
+      $composableBuilder(column: $table.chosen, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$PlayMatchesTableTableManager
+    extends
+        i0.RootTableManager<
+          i0.GeneratedDatabase,
+          i1.$PlayMatchesTable,
+          i1.PlayMatchRow,
+          i1.$$PlayMatchesTableFilterComposer,
+          i1.$$PlayMatchesTableOrderingComposer,
+          i1.$$PlayMatchesTableAnnotationComposer,
+          $$PlayMatchesTableCreateCompanionBuilder,
+          $$PlayMatchesTableUpdateCompanionBuilder,
+          (
+            i1.PlayMatchRow,
+            i0.BaseReferences<
+              i0.GeneratedDatabase,
+              i1.$PlayMatchesTable,
+              i1.PlayMatchRow
+            >,
+          ),
+          i1.PlayMatchRow,
+          i0.PrefetchHooks Function()
+        > {
+  $$PlayMatchesTableTableManager(
+    i0.GeneratedDatabase db,
+    i1.$PlayMatchesTable table,
+  ) : super(
+        i0.TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              i1.$$PlayMatchesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              i1.$$PlayMatchesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              i1.$$PlayMatchesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                i0.Value<String> fromInstall = const i0.Value.absent(),
+                i0.Value<String> itemId = const i0.Value.absent(),
+                i0.Value<String> trackUid = const i0.Value.absent(),
+                i0.Value<String?> targetInstall = const i0.Value.absent(),
+                i0.Value<String?> targetAccount = const i0.Value.absent(),
+                i0.Value<String?> targetCard = const i0.Value.absent(),
+                i0.Value<bool> chosen = const i0.Value.absent(),
+                i0.Value<int> updatedAt = const i0.Value.absent(),
+                i0.Value<int> rowid = const i0.Value.absent(),
+              }) => i1.PlayMatchesCompanion(
+                fromInstall: fromInstall,
+                itemId: itemId,
+                trackUid: trackUid,
+                targetInstall: targetInstall,
+                targetAccount: targetAccount,
+                targetCard: targetCard,
+                chosen: chosen,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String fromInstall,
+                required String itemId,
+                required String trackUid,
+                i0.Value<String?> targetInstall = const i0.Value.absent(),
+                i0.Value<String?> targetAccount = const i0.Value.absent(),
+                i0.Value<String?> targetCard = const i0.Value.absent(),
+                i0.Value<bool> chosen = const i0.Value.absent(),
+                required int updatedAt,
+                i0.Value<int> rowid = const i0.Value.absent(),
+              }) => i1.PlayMatchesCompanion.insert(
+                fromInstall: fromInstall,
+                itemId: itemId,
+                trackUid: trackUid,
+                targetInstall: targetInstall,
+                targetAccount: targetAccount,
+                targetCard: targetCard,
+                chosen: chosen,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<i1.$PlayMatchesTable, i1.PlayMatchRow>(table),
+                  i0.BaseReferences<
+                    i0.GeneratedDatabase,
+                    i1.$PlayMatchesTable,
+                    i1.PlayMatchRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PlayMatchesTableProcessedTableManager =
+    i0.ProcessedTableManager<
+      i0.GeneratedDatabase,
+      i1.$PlayMatchesTable,
+      i1.PlayMatchRow,
+      i1.$$PlayMatchesTableFilterComposer,
+      i1.$$PlayMatchesTableOrderingComposer,
+      i1.$$PlayMatchesTableAnnotationComposer,
+      $$PlayMatchesTableCreateCompanionBuilder,
+      $$PlayMatchesTableUpdateCompanionBuilder,
+      (
+        i1.PlayMatchRow,
+        i0.BaseReferences<
+          i0.GeneratedDatabase,
+          i1.$PlayMatchesTable,
+          i1.PlayMatchRow
+        >,
+      ),
+      i1.PlayMatchRow,
+      i0.PrefetchHooks Function()
+    >;
 
 class $PluginReposTable extends i2.PluginRepos
     with i0.TableInfo<$PluginReposTable, i1.PluginRepoRow> {
@@ -3125,6 +3409,567 @@ class PluginDataCompanion extends i0.UpdateCompanion<i1.PluginDataRow> {
           ..write('customChoicesJson: $customChoicesJson, ')
           ..write('storageJson: $storageJson, ')
           ..write('storageRev: $storageRev, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+i0.Index get playMatchesTrack => i0.Index(
+  'play_matches_track',
+  'CREATE INDEX play_matches_track ON play_matches (track_uid)',
+);
+
+class $PlayMatchesTable extends i2.PlayMatches
+    with i0.TableInfo<$PlayMatchesTable, i1.PlayMatchRow> {
+  @override
+  final i0.GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlayMatchesTable(this.attachedDatabase, [this._alias]);
+  static const i0.VerificationMeta _fromInstallMeta = const i0.VerificationMeta(
+    'fromInstall',
+  );
+  @override
+  late final i0.GeneratedColumn<String> fromInstall =
+      i0.GeneratedColumn<String>(
+        'from_install',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const i0.VerificationMeta _itemIdMeta = const i0.VerificationMeta(
+    'itemId',
+  );
+  @override
+  late final i0.GeneratedColumn<String> itemId = i0.GeneratedColumn<String>(
+    'item_id',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _trackUidMeta = const i0.VerificationMeta(
+    'trackUid',
+  );
+  @override
+  late final i0.GeneratedColumn<String> trackUid = i0.GeneratedColumn<String>(
+    'track_uid',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _targetInstallMeta =
+      const i0.VerificationMeta('targetInstall');
+  @override
+  late final i0.GeneratedColumn<String> targetInstall =
+      i0.GeneratedColumn<String>(
+        'target_install',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const i0.VerificationMeta _targetAccountMeta =
+      const i0.VerificationMeta('targetAccount');
+  @override
+  late final i0.GeneratedColumn<String> targetAccount =
+      i0.GeneratedColumn<String>(
+        'target_account',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const i0.VerificationMeta _targetCardMeta = const i0.VerificationMeta(
+    'targetCard',
+  );
+  @override
+  late final i0.GeneratedColumn<String> targetCard = i0.GeneratedColumn<String>(
+    'target_card',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const i0.VerificationMeta _chosenMeta = const i0.VerificationMeta(
+    'chosen',
+  );
+  @override
+  late final i0.GeneratedColumn<bool> chosen = i0.GeneratedColumn<bool>(
+    'chosen',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'CHECK ("chosen" IN (0, 1))',
+    ),
+    defaultValue: const i3.Constant(false),
+  );
+  static const i0.VerificationMeta _updatedAtMeta = const i0.VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final i0.GeneratedColumn<int> updatedAt = i0.GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<i0.GeneratedColumn> get $columns => [
+    fromInstall,
+    itemId,
+    trackUid,
+    targetInstall,
+    targetAccount,
+    targetCard,
+    chosen,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'play_matches';
+  @override
+  i0.VerificationContext validateIntegrity(
+    i0.Insertable<i1.PlayMatchRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = i0.VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('from_install')) {
+      context.handle(
+        _fromInstallMeta,
+        fromInstall.isAcceptableOrUnknown(
+          data['from_install']!,
+          _fromInstallMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_fromInstallMeta);
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('track_uid')) {
+      context.handle(
+        _trackUidMeta,
+        trackUid.isAcceptableOrUnknown(data['track_uid']!, _trackUidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_trackUidMeta);
+    }
+    if (data.containsKey('target_install')) {
+      context.handle(
+        _targetInstallMeta,
+        targetInstall.isAcceptableOrUnknown(
+          data['target_install']!,
+          _targetInstallMeta,
+        ),
+      );
+    }
+    if (data.containsKey('target_account')) {
+      context.handle(
+        _targetAccountMeta,
+        targetAccount.isAcceptableOrUnknown(
+          data['target_account']!,
+          _targetAccountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('target_card')) {
+      context.handle(
+        _targetCardMeta,
+        targetCard.isAcceptableOrUnknown(data['target_card']!, _targetCardMeta),
+      );
+    }
+    if (data.containsKey('chosen')) {
+      context.handle(
+        _chosenMeta,
+        chosen.isAcceptableOrUnknown(data['chosen']!, _chosenMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<i0.GeneratedColumn> get $primaryKey => {fromInstall, itemId};
+  @override
+  i1.PlayMatchRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return i1.PlayMatchRow(
+      fromInstall: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}from_install'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}item_id'],
+      )!,
+      trackUid: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}track_uid'],
+      )!,
+      targetInstall: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}target_install'],
+      ),
+      targetAccount: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}target_account'],
+      ),
+      targetCard: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}target_card'],
+      ),
+      chosen: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}chosen'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PlayMatchesTable createAlias(String alias) {
+    return $PlayMatchesTable(attachedDatabase, alias);
+  }
+}
+
+class PlayMatchRow extends i0.DataClass
+    implements i0.Insertable<i1.PlayMatchRow> {
+  /// The install and item id of the song asked for.
+  final String fromInstall;
+  final String itemId;
+
+  /// `tracks.uid` of the version that plays.
+  final String trackUid;
+
+  /// The playing source; null for a version in the Library.
+  final String? targetInstall;
+
+  /// `pluginSourceAccount` of that install when the version was written.
+  final String? targetAccount;
+
+  /// JSON `{id, title, artist, album, durationMs, artworkUrl}` to write the
+  /// `tracks` row again after it was collected; null for a Library version.
+  final String? targetCard;
+
+  /// The user picked it: a lookup never replaces it.
+  final bool chosen;
+  final int updatedAt;
+  const PlayMatchRow({
+    required this.fromInstall,
+    required this.itemId,
+    required this.trackUid,
+    this.targetInstall,
+    this.targetAccount,
+    this.targetCard,
+    required this.chosen,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    map['from_install'] = i0.Variable<String>(fromInstall);
+    map['item_id'] = i0.Variable<String>(itemId);
+    map['track_uid'] = i0.Variable<String>(trackUid);
+    if (!nullToAbsent || targetInstall != null) {
+      map['target_install'] = i0.Variable<String>(targetInstall);
+    }
+    if (!nullToAbsent || targetAccount != null) {
+      map['target_account'] = i0.Variable<String>(targetAccount);
+    }
+    if (!nullToAbsent || targetCard != null) {
+      map['target_card'] = i0.Variable<String>(targetCard);
+    }
+    map['chosen'] = i0.Variable<bool>(chosen);
+    map['updated_at'] = i0.Variable<int>(updatedAt);
+    return map;
+  }
+
+  i1.PlayMatchesCompanion toCompanion(bool nullToAbsent) {
+    return i1.PlayMatchesCompanion(
+      fromInstall: i0.Value(fromInstall),
+      itemId: i0.Value(itemId),
+      trackUid: i0.Value(trackUid),
+      targetInstall: targetInstall == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(targetInstall),
+      targetAccount: targetAccount == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(targetAccount),
+      targetCard: targetCard == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(targetCard),
+      chosen: i0.Value(chosen),
+      updatedAt: i0.Value(updatedAt),
+    );
+  }
+
+  factory PlayMatchRow.fromJson(
+    Map<String, dynamic> json, {
+    i0.ValueSerializer? serializer,
+  }) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return PlayMatchRow(
+      fromInstall: serializer.fromJson<String>(json['fromInstall']),
+      itemId: serializer.fromJson<String>(json['itemId']),
+      trackUid: serializer.fromJson<String>(json['trackUid']),
+      targetInstall: serializer.fromJson<String?>(json['targetInstall']),
+      targetAccount: serializer.fromJson<String?>(json['targetAccount']),
+      targetCard: serializer.fromJson<String?>(json['targetCard']),
+      chosen: serializer.fromJson<bool>(json['chosen']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({i0.ValueSerializer? serializer}) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'fromInstall': serializer.toJson<String>(fromInstall),
+      'itemId': serializer.toJson<String>(itemId),
+      'trackUid': serializer.toJson<String>(trackUid),
+      'targetInstall': serializer.toJson<String?>(targetInstall),
+      'targetAccount': serializer.toJson<String?>(targetAccount),
+      'targetCard': serializer.toJson<String?>(targetCard),
+      'chosen': serializer.toJson<bool>(chosen),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  i1.PlayMatchRow copyWith({
+    String? fromInstall,
+    String? itemId,
+    String? trackUid,
+    i0.Value<String?> targetInstall = const i0.Value.absent(),
+    i0.Value<String?> targetAccount = const i0.Value.absent(),
+    i0.Value<String?> targetCard = const i0.Value.absent(),
+    bool? chosen,
+    int? updatedAt,
+  }) => i1.PlayMatchRow(
+    fromInstall: fromInstall ?? this.fromInstall,
+    itemId: itemId ?? this.itemId,
+    trackUid: trackUid ?? this.trackUid,
+    targetInstall: targetInstall.present
+        ? targetInstall.value
+        : this.targetInstall,
+    targetAccount: targetAccount.present
+        ? targetAccount.value
+        : this.targetAccount,
+    targetCard: targetCard.present ? targetCard.value : this.targetCard,
+    chosen: chosen ?? this.chosen,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  PlayMatchRow copyWithCompanion(i1.PlayMatchesCompanion data) {
+    return PlayMatchRow(
+      fromInstall: data.fromInstall.present
+          ? data.fromInstall.value
+          : this.fromInstall,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      trackUid: data.trackUid.present ? data.trackUid.value : this.trackUid,
+      targetInstall: data.targetInstall.present
+          ? data.targetInstall.value
+          : this.targetInstall,
+      targetAccount: data.targetAccount.present
+          ? data.targetAccount.value
+          : this.targetAccount,
+      targetCard: data.targetCard.present
+          ? data.targetCard.value
+          : this.targetCard,
+      chosen: data.chosen.present ? data.chosen.value : this.chosen,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlayMatchRow(')
+          ..write('fromInstall: $fromInstall, ')
+          ..write('itemId: $itemId, ')
+          ..write('trackUid: $trackUid, ')
+          ..write('targetInstall: $targetInstall, ')
+          ..write('targetAccount: $targetAccount, ')
+          ..write('targetCard: $targetCard, ')
+          ..write('chosen: $chosen, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    fromInstall,
+    itemId,
+    trackUid,
+    targetInstall,
+    targetAccount,
+    targetCard,
+    chosen,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is i1.PlayMatchRow &&
+          other.fromInstall == this.fromInstall &&
+          other.itemId == this.itemId &&
+          other.trackUid == this.trackUid &&
+          other.targetInstall == this.targetInstall &&
+          other.targetAccount == this.targetAccount &&
+          other.targetCard == this.targetCard &&
+          other.chosen == this.chosen &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PlayMatchesCompanion extends i0.UpdateCompanion<i1.PlayMatchRow> {
+  final i0.Value<String> fromInstall;
+  final i0.Value<String> itemId;
+  final i0.Value<String> trackUid;
+  final i0.Value<String?> targetInstall;
+  final i0.Value<String?> targetAccount;
+  final i0.Value<String?> targetCard;
+  final i0.Value<bool> chosen;
+  final i0.Value<int> updatedAt;
+  final i0.Value<int> rowid;
+  const PlayMatchesCompanion({
+    this.fromInstall = const i0.Value.absent(),
+    this.itemId = const i0.Value.absent(),
+    this.trackUid = const i0.Value.absent(),
+    this.targetInstall = const i0.Value.absent(),
+    this.targetAccount = const i0.Value.absent(),
+    this.targetCard = const i0.Value.absent(),
+    this.chosen = const i0.Value.absent(),
+    this.updatedAt = const i0.Value.absent(),
+    this.rowid = const i0.Value.absent(),
+  });
+  PlayMatchesCompanion.insert({
+    required String fromInstall,
+    required String itemId,
+    required String trackUid,
+    this.targetInstall = const i0.Value.absent(),
+    this.targetAccount = const i0.Value.absent(),
+    this.targetCard = const i0.Value.absent(),
+    this.chosen = const i0.Value.absent(),
+    required int updatedAt,
+    this.rowid = const i0.Value.absent(),
+  }) : fromInstall = i0.Value(fromInstall),
+       itemId = i0.Value(itemId),
+       trackUid = i0.Value(trackUid),
+       updatedAt = i0.Value(updatedAt);
+  static i0.Insertable<i1.PlayMatchRow> custom({
+    i0.Expression<String>? fromInstall,
+    i0.Expression<String>? itemId,
+    i0.Expression<String>? trackUid,
+    i0.Expression<String>? targetInstall,
+    i0.Expression<String>? targetAccount,
+    i0.Expression<String>? targetCard,
+    i0.Expression<bool>? chosen,
+    i0.Expression<int>? updatedAt,
+    i0.Expression<int>? rowid,
+  }) {
+    return i0.RawValuesInsertable({
+      if (fromInstall != null) 'from_install': fromInstall,
+      if (itemId != null) 'item_id': itemId,
+      if (trackUid != null) 'track_uid': trackUid,
+      if (targetInstall != null) 'target_install': targetInstall,
+      if (targetAccount != null) 'target_account': targetAccount,
+      if (targetCard != null) 'target_card': targetCard,
+      if (chosen != null) 'chosen': chosen,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  i1.PlayMatchesCompanion copyWith({
+    i0.Value<String>? fromInstall,
+    i0.Value<String>? itemId,
+    i0.Value<String>? trackUid,
+    i0.Value<String?>? targetInstall,
+    i0.Value<String?>? targetAccount,
+    i0.Value<String?>? targetCard,
+    i0.Value<bool>? chosen,
+    i0.Value<int>? updatedAt,
+    i0.Value<int>? rowid,
+  }) {
+    return i1.PlayMatchesCompanion(
+      fromInstall: fromInstall ?? this.fromInstall,
+      itemId: itemId ?? this.itemId,
+      trackUid: trackUid ?? this.trackUid,
+      targetInstall: targetInstall ?? this.targetInstall,
+      targetAccount: targetAccount ?? this.targetAccount,
+      targetCard: targetCard ?? this.targetCard,
+      chosen: chosen ?? this.chosen,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    if (fromInstall.present) {
+      map['from_install'] = i0.Variable<String>(fromInstall.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = i0.Variable<String>(itemId.value);
+    }
+    if (trackUid.present) {
+      map['track_uid'] = i0.Variable<String>(trackUid.value);
+    }
+    if (targetInstall.present) {
+      map['target_install'] = i0.Variable<String>(targetInstall.value);
+    }
+    if (targetAccount.present) {
+      map['target_account'] = i0.Variable<String>(targetAccount.value);
+    }
+    if (targetCard.present) {
+      map['target_card'] = i0.Variable<String>(targetCard.value);
+    }
+    if (chosen.present) {
+      map['chosen'] = i0.Variable<bool>(chosen.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = i0.Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = i0.Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlayMatchesCompanion(')
+          ..write('fromInstall: $fromInstall, ')
+          ..write('itemId: $itemId, ')
+          ..write('trackUid: $trackUid, ')
+          ..write('targetInstall: $targetInstall, ')
+          ..write('targetAccount: $targetAccount, ')
+          ..write('targetCard: $targetCard, ')
+          ..write('chosen: $chosen, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

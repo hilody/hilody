@@ -1,0 +1,278 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/domain/song_lookup/song_match.dart';
+import 'package:hilody/src/online/domain/match/play_candidate.dart';
+
+typedef _Card = ({String id, PlayListing listing});
+
+_Card _card(
+  String title, {
+  String artist = 'Adele',
+  List<String>? artists,
+  String album = '',
+  int? ms = 200000,
+  String id = 'a',
+}) => (
+  id: id,
+  listing: PlayListing(
+    title: title,
+    artists: artists ?? [artist],
+    album: album,
+    durationMs: ms,
+  ),
+);
+
+const _hello = WantedSong(title: 'Hello', artist: 'Adele', durationMs: 200000);
+
+PlayMatch<_Card> _judge(_Card card, {WantedSong wanted = _hello}) =>
+    rankPlayVersions(wanted, [card], (c) => c.listing).single;
+
+void main() {
+  test('what real sources answered: only the reviewed versions are sure', () {
+    final cases = jsonDecode(
+      File('test/online/match/fixtures/play_search_answers.json')
+          .readAsStringSync(),
+    ) as List<Object?>;
+    for (final raw in cases.cast<Map<String, Object?>>()) {
+      final w = raw['wanted']! as Map<String, Object?>;
+      final ranked = rankPlayVersions(
+        WantedSong(
+          title: w['title']! as String,
+          artist: w['artist']! as String,
+          album: w['album']! as String,
+          durationMs: w['durationMs'] as int?,
+        ),
+        (raw['cards']! as List<Object?>).cast<Map<String, Object?>>(),
+        (c) => PlayListing(
+          title: c['title']! as String,
+          artists: (c['artists']! as List<Object?>).cast<String>(),
+          album: c['album'] as String? ?? '',
+          durationMs: c['ms'] as int?,
+        ),
+      );
+      expect(
+        {for (final m in ranked.where((m) => m.sure)) m.item['id']},
+        (raw['sure']! as List<Object?>).toSet(),
+        reason: '${w['artist']} - ${w['title']}',
+      );
+    }
+  });
+
+  group('never sure', () {
+    for (final (name, card) in [
+      ('live in the title', _card('Hello (Live)')),
+      ('live only in the album', _card('Hello', album: 'Live at the Hall')),
+      ('karaoke in the title', _card('Hello (Karaoke)')),
+      ('karaoke only in the channel', _card('Hello', artist: 'Adele Karaoke')),
+      ('a remix', _card('Hello (Remix)')),
+      ('sped up', _card('Hello (sped-up)')),
+      ('another singer', _card('Hello', artist: 'Lionel Richie')),
+      ('another channel', _card('Adele - Hello', artist: 'Some Uploader')),
+      ('4 seconds off', _card('Hello', ms: 204000)),
+      ('no length', _card('Hello', ms: null)),
+      ('a note that says more', _card('Hello (Official Fan Edit)')),
+    ]) {
+      test(name, () {
+        final match = _judge(card);
+        expect(match.sure, isFalse);
+        expect(match.sameSong, isTrue);
+      });
+    }
+
+    test('the wanted song without a length', () {
+      const wanted = WantedSong(title: 'Hello', artist: 'Adele');
+      expect(_judge(_card('Hello'), wanted: wanted).sure, isFalse);
+    });
+
+    test('a take the wanted song has and the result does not', () {
+      const wanted = WantedSong(
+        title: 'Hello',
+        artist: 'Adele',
+        album: 'Live at the Hall',
+        durationMs: 200000,
+      );
+      expect(_judge(_card('Hello'), wanted: wanted).sure, isFalse);
+    });
+  });
+
+  group('sure', () {
+    for (final (name, card) in [
+      ('the song', _card('Hello')),
+      ('the artist in the title', _card('Adele - Hello')),
+      ('a video title', _card('Hello (Official Music Video) [4K]')),
+      ('a title ending in a harmless bar', _card('Hello | Official M/V')),
+      ('a topic channel', _card('Hello', artist: 'Adele - Topic')),
+      ('a VEVO channel', _card('Hello', artist: 'AdeleVEVO')),
+      ('an official channel', _card('Hello', artist: 'Adele Official')),
+    ]) {
+      test(name, () => expect(_judge(card).sure, isTrue));
+    }
+
+    test('a live version of a song that is live', () {
+      const wanted = WantedSong(
+        title: 'Hello (Live)',
+        artist: 'Adele',
+        durationMs: 200000,
+      );
+      expect(_judge(_card('Hello (Live)'), wanted: wanted).sure, isTrue);
+    });
+  });
+
+  test('more than advertising after the bar is another title', () {
+    final match = _judge(_card('Hello | Cover by me'));
+    expect(match.sure, isFalse);
+    expect(match.sameSong, isFalse);
+  });
+
+  // Title and artist are clean: only the word in the album tells the takes
+  // apart, so each case guards its own word.
+  group('a word for another take, in the album only', () {
+    for (final album in [
+      'Live!',
+      'Liveshow 2020',
+      'In Concert',
+      'MTV Unplugged',
+      'Ao Vivo em Lisboa',
+      'En Vivo',
+      'Karaoke Hits',
+      'Karaokê',
+      'Instrumentals',
+      'Beats',
+      'Remixes',
+      'Remixed',
+      'Mashups',
+      'Acoustic Sessions',
+      'Hello (Piano Version)',
+      'Lo-Fi Nights',
+      'Demos',
+      'Covers',
+      'Speed Up Hits',
+      'Sped-Up Hits',
+      'Slowed',
+      'Nightcore',
+      '8D Audio',
+      'Tuyển Tập Hát Lại',
+      'Nhạc Sống Quê Hương',
+      'ライブ盤',
+      '라이브',
+      'カラオケ集',
+    ]) {
+      test(album, () {
+        final match = _judge(_card('Hello', album: album));
+        expect(match.sure, isFalse);
+        expect(match.match.reasons, contains(SongMatchReason.otherVersion));
+      });
+    }
+  });
+
+  test('a take word in the name of the song hides no other take', () {
+    const wanted = WantedSong(
+      title: 'Live Forever',
+      artist: 'Adele',
+      album: 'Live Forever - Single',
+      durationMs: 200000,
+    );
+    bool sure(String album) =>
+        _judge(_card('Live Forever', album: album), wanted: wanted).sure;
+    expect(sure('Live at the Hall'), isFalse);
+    expect(sure('Live Forever (Single)'), isTrue);
+    expect(sure(''), isTrue);
+  });
+
+  group('a word inside another word says nothing', () {
+    for (final album in [
+      'Alive',
+      'Delivery',
+      'Discovery',
+      'ドライブ',
+      'ライブラリ',
+      '드라이브',
+      '라이브러리',
+    ]) {
+      test(album, () {
+        expect(_judge(_card('Hello', album: album)).sure, isTrue);
+      });
+    }
+  });
+
+  test('a take word in the channel name counts', () {
+    final match = _judge(_card('Hello', artist: 'Adele Karaoke'));
+    expect(match.match.reasons, contains(SongMatchReason.otherVersion));
+  });
+
+  group('a guest only one side names is never sure', () {
+    const featured = WantedSong(
+      title: 'Hello (feat. X)',
+      artist: 'Adele',
+      durationMs: 200000,
+    );
+    const duet = WantedSong(
+      title: 'Hello',
+      artist: 'Adele & X',
+      durationMs: 200000,
+    );
+    for (final (name, wanted, card) in [
+      ('in brackets, the result', _hello, _card('Hello (feat. X)')),
+      ('in wide brackets', _hello, _card('Hello （feat. X）')),
+      ('without brackets', _hello, _card('Hello ft. X')),
+      ('in brackets, the wanted song', featured, _card('Hello')),
+      ('in the artists', _hello, _card('Hello', artists: ['Adele', 'X'])),
+      ('before the singer', _hello, _card('Hello', artists: ['X', 'Adele'])),
+      ('a singer is missing', duet, _card('Hello')),
+      ('more after the guest', featured, _card('Hello ft. X (Radio Edit)')),
+    ]) {
+      test(name, () {
+        final match = _judge(card, wanted: wanted);
+        expect(match.sure, isFalse);
+        expect(match.sameSong, isTrue);
+      });
+    }
+  });
+
+  group('the same guests written elsewhere are sure', () {
+    const featured = WantedSong(
+      title: 'Hello (feat. X)',
+      artist: 'Adele',
+      durationMs: 200000,
+    );
+    const duet = WantedSong(
+      title: 'Hello',
+      artist: 'Adele & X',
+      durationMs: 200000,
+    );
+    for (final (name, wanted, card) in [
+      ('title to artists', featured, _card('Hello', artists: ['Adele', 'X'])),
+      ('artists to title', duet, _card('Hello (feat. X)')),
+      ('both in the title', featured, _card('Hello ft. X')),
+      ('before the title', duet, _card('Adele, X - Hello')),
+    ]) {
+      test(name, () => expect(_judge(card, wanted: wanted).sure, isTrue));
+    }
+  });
+
+  group('a title picked out of its parts is never sure', () {
+    for (final title in [
+      'Hello | OFFICIAL MV | Adele',
+      'HELLO ｜ Adele',
+      'Adele | Hello | Official M/V',
+    ]) {
+      test(title, () {
+        final match = _judge(_card(title));
+        expect(match.sure, isFalse);
+        expect(match.sameSong, isTrue);
+      });
+    }
+
+    test('a karaoke part keeps it another title', () {
+      final match = _judge(_card('Karaoke | Hello | Adele'));
+      expect(match.sure, isFalse);
+      expect(match.sameSong, isFalse);
+    });
+  });
+
+  test('another song is not the same song', () {
+    expect(_judge(_card('Skyfall')).sameSong, isFalse);
+  });
+}

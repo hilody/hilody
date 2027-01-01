@@ -11,7 +11,7 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 ## Connection, WAL, and schema guard
 
 - **Single file and bundled SQLite:** `AppDatabase` (`lib/src/database/app_database.dart`)
-  owns `hilody.db` and `schemaVersion` (currently `10`; every schema change
+  owns `hilody.db` and `schemaVersion` (currently `12`; every schema change
   bumps `schemaVersion` and adds an `onUpgrade` migration step). The app relies
   on the bundled `sqlite3` package (>= 3.44 required for aggregate `ORDER BY`
   such as `json_group_array(... ORDER BY ...)` in playlist and saved-queue SQL;
@@ -78,7 +78,8 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   `restore_pending_key` and `restore_pending_track`, and `< 11` drops
   `plugins.consented_hosts_json` with `ALTER TABLE ... DROP COLUMN`; the table
   is not rebuilt, because `plugin_data` refers to its rows with
-  `ON DELETE RESTRICT`). A read-only
+  `ON DELETE RESTRICT`, and `< 12` creates `play_matches` with
+  `play_matches_track`). A read-only
   `preflightBaseline` compares the file with the supported baseline and refuses
   case-insensitive name collisions with the objects it creates; known additive
   gaps (missing indexes) are repaired and the new tables/indexes created inside
@@ -509,6 +510,7 @@ Owner: `plugins` ([plugins.md](plugins.md)), `ai` ([ai.md](ai.md)), `database`.
 | `plugin_repos` | per device | Added plugin and skin repositories and normalized catalog cache | Unique `url`; CHECK `address_class` (`PluginAddressClassValues`). |
 | `plugins` | per device | Installed and tombstoned (`removed_at`) plugins | PK `install_id`; `plugins_repo_entry` (unique `(repo_url, repo_slug)`); CHECK `origin` (`PluginOriginValues`), `plugins_origin_repo`, `plugins_origin_link`; no CHECK on `kind` (`PluginKindValues` checked by test). |
 | `plugin_data` | per device | Plugin config, custom select choices, and script storage (`storage_rev`) | PK `install_id`; FK `plugins` (`install_id`) RESTRICT; `custom_choices_json` <= 64 KiB, never read by a script. |
+| `play_matches` | per device | The version a song plays from when its own source cannot play it: PK `(from_install, item_id)`, `track_uid`, `target_install` (null = Library), `target_account`, `target_card` (JSON to write a collected `tracks` row again), `chosen` (the user's pick, never replaced by a lookup) | `play_matches_track` (`track_uid`); no FK. Rows of a removed `from_install` go with `PluginRows.remove`; not in backups. |
 | `skins` | per device | Installed and tombstoned (`removed_at`) skins | PK `install_id`; `skins_repo_entry` (unique `(repo_url, id)`); CHECK `origin` (`SkinOriginValues`), `skins_origin_repo`. |
 | `ai_conversations` | per device | AI chat threads (`install_id`, `install_generation`, `permission`) | `ai_conversations_last_message`; no FK to `plugins`; hard `DELETE` cascades messages. |
 | `ai_messages` | per device | Ordered chat messages, tool calls, events (`parts_json`, `live_text`, `provider_json`) | `ai_messages_conversation_seq` (unique `(conversation_id, seq)`); FK `conversation_id -> ai_conversations.id` CASCADE; no FK to `tracks` (uses snapshots). |
