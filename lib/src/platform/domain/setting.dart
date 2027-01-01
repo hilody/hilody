@@ -46,7 +46,10 @@ T readSetting<T>(SettingsStore store, Setting<T> setting) {
     // reuse-ok: settings-decode: readSetting itself
     return setting.decode(raw);
   } on Object catch (e) {
-    _log.warning('bad value for ${setting.key}, using the default: $e');
+    // The type only: the message may quote the value, which can be private.
+    _log.warning(
+      'bad value for ${setting.key}, using the default: ${e.runtimeType}',
+    );
     return setting.defaultValue;
   }
 }
