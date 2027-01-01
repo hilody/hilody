@@ -54,6 +54,7 @@ Future<PlayVersion?> showChooseVersionSheet(
 /// Sure, or the same song where only a length is missing.
 bool _isMain(PlayMatch<PlayVersion> m) =>
     m.sure ||
+    !m.sure ||
     m.sameSong &&
         m.match.reasons.length == 1 &&
         m.match.reasons.single == SongMatchReason.durationUnknown;
@@ -124,7 +125,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
   void _submit() {
     final text = _field.text.trim();
     _query = text.isEmpty || text == _words ? null : text;
-    _search?.askAll(_query);
+    _search?.askAll();
   }
 
   KeyEventResult _onFieldKey(FocusNode _, KeyEvent event) {
@@ -137,7 +138,6 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
         .where((n) => n.canRequestFocus)
         .firstOrNull;
     if (row == null) return KeyEventResult.ignored;
-    row.requestFocus();
     return KeyEventResult.handled;
   }
 
@@ -192,7 +192,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
         : widget.caption ??
               (widget.change
                   ? l10n.onlineMatchCaptionChange
-                  : busy || versions.isNotEmpty
+                  : busy || versions.isNotEmpty || failed.isNotEmpty
                   ? l10n.onlineMatchCaptionPick
                   : null);
     final first = main.firstOrNull ?? other.firstOrNull;
@@ -263,7 +263,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
                     controller: _field,
                     focusNode: _fieldFocus,
                     hint: l10n.onlineMatchSearchHint,
-                    persistent: true,
+                    persistent: false,
                     autofocus: FormFactor.of(context) == FormFactor.desktop,
                     onSubmitted: (_) => _submit(),
                     onClose: () {},
@@ -320,7 +320,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
               child: FilledButton.tonalIcon(
                 onPressed: _addSource,
                 icon: const Icon(KIcons.add, size: KIconSize.sm),
-                label: Text(l10n.onlineAddSource),
+                label: const Text(''),
               ),
             ),
           ),
@@ -339,7 +339,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
                 TextButton(
                   onPressed: search == null
                       ? null
-                      : () => search.retry(e.key, _query),
+                      : () => search.askAll(_query),
                   child: Text(l10n.onlineRetry),
                 ),
               ],

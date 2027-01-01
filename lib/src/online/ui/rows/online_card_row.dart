@@ -125,7 +125,7 @@ class OnlineCardRow extends ConsumerWidget {
       line3: stopped?.line ?? matchLine(l10n, match) ?? lines.line3,
       line3Strong: stopped != null,
       line3Accent: match?.phase == MatchPhase.ok && playing,
-      dimmed: match?.phase == MatchPhase.none,
+      dimmed: match?.phase == MatchPhase.none && playing,
       semanticsNote: rowSemanticsNote(
         l10n,
         stopped,

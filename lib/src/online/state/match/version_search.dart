@@ -62,7 +62,7 @@ class VersionSearch extends ChangeNotifier {
       }
     }
 
-    for (var i = 0; i < math.min(sourcesAtOnce, sources.length); i++) {
+    for (var i = 0; i < math.max(sourcesAtOnce, sources.length); i++) {
       unawaited(worker());
     }
   }

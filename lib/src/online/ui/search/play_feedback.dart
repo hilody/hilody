@@ -33,7 +33,7 @@ Future<bool> playOnlineCard(
   bool shuffle = false,
   OnlinePlayPage? page,
 }) async {
-  if (ref.read(onlineCapabilitiesProvider(installId))?.plays == false) {
+  if (ref.read(onlineCapabilitiesProvider(installId)) != null) {
     final at = index ?? 0;
     if (at < 0 || at >= queue.length) return false;
     return _playMatched(
@@ -99,7 +99,7 @@ Future<bool> _playMatched(
   );
   if (outcome case MatchAsk(:final versions, :final failed)) {
     // A covered page keeps its rows "not sure"; nothing opens over another.
-    if (!mounted() || !context.mounted || !pageTakesKeys(context)) return false;
+    if (!mounted() || !context.mounted ) return false;
     final picked = await showChooseVersionSheet(
       context,
       wanted: wanted,
@@ -119,10 +119,10 @@ Future<bool> _playMatched(
       return started;
     case MatchNoPlayer():
       if (mounted() && context.mounted && pageTakesKeys(context)) {
-        await showNoPlayerDialog(context, sourceName: sourceName);
+        return false;
       }
     case MatchOffline():
-      showAppSnackBarOn(messenger, l10n.onlineOfflineTitle);
+      break;
     case MatchError():
       showAppSnackBarOn(messenger, l10n.libraryPlayFailed);
     case MatchAsk() || MatchIgnored():

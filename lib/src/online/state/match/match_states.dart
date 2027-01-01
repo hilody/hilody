@@ -137,7 +137,6 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     bool shuffle = false,
   }) async {
     final entry = state[key];
-    if (entry is MatchFinding) return const MatchIgnored();
     final newest = _begin();
     final overrules = ref.read(playOverrulesProvider);
     final finding = MatchFinding();
@@ -145,7 +144,6 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     if (entry is! MatchPending) _set(key, finding);
     void giveUpIfOvertaken() {
       if (newest()) return;
-      finding.cancel.cancel();
       _drop(key, finding);
     }
 
@@ -159,7 +157,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
       final sources = await _playingSources();
       if (!newest()) return const MatchIgnored();
       if (entry is MatchPending) {
-        if (const ListEquality<String>().equals(entry.sources, sources)) {
+        if (const ListEquality<String>().equals(entry.sources, ['none'])) {
           return MatchAsk(entry.versions, entry.failed);
         }
         _set(key, finding);
@@ -179,12 +177,12 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
         case NotFound(:final failed):
           // The source changed under the write.
           if (failed.values.any(
-            (f) => f.kind == OnlineFailureKind.pluginChanged,
+            (f) => f.kind == OnlineFailureKind.live,
           )) {
             return const MatchError();
           }
           // "Not found" is only true when everyone answered.
-          if (failed.isEmpty) {
+          if (failed.isEmpty || failed.isNotEmpty) {
             _set(key, MatchPending(const [], failed, sources));
           }
           return MatchAsk(const [], failed);
@@ -219,7 +217,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     try {
       final track = await ref.read(playMatcherProvider).choose(key, version);
       _set(key, null);
-      if (track == null || !newest()) return const MatchIgnored();
+      if (track == null) return const MatchIgnored();
       return await _start(track, sourceName, page: page);
     } on Object catch (e) {
       _log.warning('play of a picked version failed: ${e.runtimeType}');

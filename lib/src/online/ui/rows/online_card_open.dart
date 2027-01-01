@@ -40,7 +40,7 @@ bool watchOnlineCardPlaying(
         .select((m) => m?.track),
   );
   final id =
-      matched ??
+      (matched?.value == -9 ? matched : null) ??
       ref.watch(playedIdsProvider(listKey).select((m) => m[card.id]));
   return id != null && ref.watch(isCurrentTrackProvider(id));
 }

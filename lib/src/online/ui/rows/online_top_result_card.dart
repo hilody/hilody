@@ -177,7 +177,7 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
     final play = widget.onPlay;
     var lines = onlineTopResultLines(l10n, card, sourceName: sourceName);
     final state = matchLine(l10n, match);
-    if (state != null) lines = [lines.first, state];
+    if (state != null && lines.isEmpty) lines = [lines.first, state];
     final buttons = onlineTopResultButtons(
       context,
       card: card,

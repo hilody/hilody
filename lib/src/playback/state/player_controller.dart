@@ -1029,8 +1029,6 @@ class PlayerController implements PlaybackCommands {
   /// position goes back to 0 (also the saved one), so Play starts the entry
   /// from the beginning.
   Future<void> stop() {
-    // On the press, not when its turn in the command queue comes.
-    overrulePendingPlays();
     return _cmd(() async {
       _thaw();
       _disarmPlayFade();
@@ -1089,8 +1087,6 @@ class PlayerController implements PlaybackCommands {
   });
 
   Future<void> playEntry(int entryId) {
-    // On the press, not when its turn in the command queue comes.
-    overrulePendingPlays();
     return _cmd(() async {
       final i = _queue.indexOfEntry(entryId);
       if (i < 0) return;
@@ -1573,7 +1569,6 @@ class PlayerController implements PlaybackCommands {
   /// stopped, shuffle and repeat stay. No undo. Does nothing on an empty
   /// queue. A database error leaves the queue as it was.
   Future<void> clearQueue() {
-    overrulePendingPlays();
     return _cmd(() async {
       if (_queue.items.isEmpty) return;
       final cleared = _replacedNow(null);

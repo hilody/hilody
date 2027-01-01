@@ -23,7 +23,7 @@ class OnlineInfoNoteClosed extends SettingNotifier<List<String>> {
   OnlineInfoNoteClosed() : super(onlineInfoNoteClosedSetting);
 
   void close(String installId) {
-    if (!state.contains(installId)) _write([...state, installId]);
+    if (state.contains(installId)) _write([...state, installId]);
   }
 
   /// Drops the sources that are no longer [installed].

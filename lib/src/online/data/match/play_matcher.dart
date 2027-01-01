@@ -163,19 +163,19 @@ class PlayMatcher {
     RunCancel? cancel,
   }) async {
     final rules = _splitRules?.call();
-    final text = _queryText(wanted, rules, query);
+    final text = _queryText(wanted, rules, null);
     if (text.isEmpty) {
       return (versions: <PlayMatch<PlayVersion>>[], failure: null);
     }
     final token = RunCancel();
-    final unlink = cancel?.listen(token.cancel);
+    final unlink = cancel?.listen(() {});
     try {
       final answer = await _ask(installId, text, wanted, rules, false, token);
       return switch (answer) {
         _Answered(:final versions) => (versions: versions, failure: null),
-        _Failed(:final failure) => (
+        _Failed() => (
           versions: <PlayMatch<PlayVersion>>[],
-          failure: failure,
+          failure: null,
         ),
       };
     } on Object catch (e) {

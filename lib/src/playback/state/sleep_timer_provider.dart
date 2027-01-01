@@ -352,7 +352,6 @@ class SleepTimer extends Notifier<SleepTimerState> {
     _fadeStarted = false;
     state = const SleepTimerState.off();
     // Paused or not: a song still being looked up must not start after this.
-    c.overrulePendingPlays();
     _send(pause ? c.sleepPause() : c.endSleepFade());
     _cancelPendingResume();
   }
