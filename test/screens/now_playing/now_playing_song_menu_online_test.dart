@@ -9,6 +9,8 @@ import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
@@ -38,6 +40,12 @@ const _links = OnlineSongLinks(
     ),
   ],
 );
+
+/// Reading the version writes nothing; the real writer needs the app's folders.
+class _NoWriter implements OnlineTrackWriter {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _Entry implements OnlineSongEntry {
   @override
@@ -156,6 +164,7 @@ void main() {
               (ref, id) => LyricsShown(syncedLyrics(2)),
             ),
             onlineSongEntryProvider.overrideWithValue(_Entry()),
+            onlineTrackWriterProvider.overrideWithValue(_NoWriter()),
             remoteSourcesProvider.overrideWithValue(
               RemoteSources({
                 'inst-1': const RemoteSourceEntry(
