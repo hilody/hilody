@@ -92,7 +92,7 @@ void main() {
       await client.lyrics(id, 'i');
       expect(
         [for (final c in runner.calls) (c.script, c.webSession)],
-        [('search', false), ('lyrics', true)],
+        [('music.search', false), ('music.lyrics', true)],
       );
     });
 

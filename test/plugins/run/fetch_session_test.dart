@@ -410,8 +410,8 @@ void main() {
 
   test('an AI plugin gets no session, whatever the caller asks', () async {
     for (final (manifest, script) in [
-      (aiManifest(), 'translate'),
-      (chatManifest(), 'chat'),
+      (aiManifest(), 'translate.lines'),
+      (chatManifest(), 'chat.reply'),
     ]) {
       final h = InstallHarness();
       addTearDown(h.dispose);
@@ -426,7 +426,10 @@ void main() {
       );
       addTearDown(r.dispose);
       final held = await h.prepareFile(
-        validZip(manifest: manifest, extra: {'src/$script.js': 'x'}),
+        validZip(
+          manifest: manifest,
+          extra: {'src/${script.split('.').first}.js': 'x'},
+        ),
       );
       final installed = await h.actions.installer.install(held.token);
       final id = (installed as Installed).installId;

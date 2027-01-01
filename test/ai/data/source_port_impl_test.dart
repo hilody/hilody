@@ -954,7 +954,7 @@ void main() {
         ),
       );
       expect(runner.calls.map((c) => (c.script, c.webSession)), [
-        ('search', false),
+        ('music.search', false),
       ]);
     });
 
