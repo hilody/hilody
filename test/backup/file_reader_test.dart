@@ -864,6 +864,16 @@ void main() {
       expect(newer.existsSync(), isTrue);
     });
 
+    test('left by a closed app is removed, a newer one is not', () async {
+      final picker = FakeDocumentPicker.inMemory()..put('doc', 'data');
+      final left = await copyBackup(picker, doc, cache);
+      final stamp = int.parse(left.uri.pathSegments.last.split('.').first);
+      await deleteBackupCopies(cache, before: stamp);
+      expect(left.existsSync(), isTrue);
+      await deleteBackupCopies(cache, before: stamp + 1);
+      expect(left.existsSync(), isFalse);
+    });
+
     test('a full storage does not blame the file', () async {
       final full = FakeDocumentPicker()
         ..onReadFile = (doc, target, max) async =>

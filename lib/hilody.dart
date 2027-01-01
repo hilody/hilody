@@ -19,6 +19,7 @@ import 'hilody_refused_db_app.dart';
 import 'src/ai/ai_extension.dart';
 import 'src/ai/state/chat_core_provider.dart';
 import 'src/ai/ui/chat_host.dart';
+import 'src/backup/data/backup_copy.dart';
 import 'src/database/app_database.dart';
 import 'src/database/old_database_file.dart';
 import 'src/database/state/database_providers.dart';
@@ -862,6 +863,13 @@ Future<void> _launchHilody({
   // Licences of downloaded fonts: not needed for the first frame.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     registerInstalledCatalogLicenses(FontStorage(started.paths), fontRegistrar);
+    // A backup copy that a closed app left behind, up to 512 MiB.
+    unawaited(
+      deleteBackupCopies(
+        started.paths.cacheDir,
+        before: DateTime.now().microsecondsSinceEpoch,
+      ),
+    );
   });
 
   runApp(
