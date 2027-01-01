@@ -9,6 +9,7 @@ import '../../plugins/state/plugin_actions_provider.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_services_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
+import '../../plugins/state/source_problems_provider.dart';
 import '../data/edits/plugin_track_rebuilder.dart';
 import '../data/run/install_run_queue.dart';
 import '../data/run/streaming_run_client.dart';
@@ -36,6 +37,9 @@ final streamingRunClientProvider = Provider<StreamingRunClient>(
     ref.watch(pluginRunnerProvider),
     queue: ref.watch(onlineRunQueueProvider),
     lockedIds: ref.watch(onlineStreamingLocksProvider),
+    onStreamQueued: (request) => ref
+        .read(sourceProblemsProvider.notifier)
+        .runStarted(request.installId, request.script, request.input),
     // Read on use: building a client must not open the database.
     refreshAlbums: (installId, cards) =>
         ref.read(onlineTrackWriterProvider).refreshAlbums(installId, cards),

@@ -1,10 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody/src/plugins/domain/run/run_request.dart';
 import 'package:hilody/src/plugins/state/install_ops.dart';
 import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
 import 'package:hilody/src/plugins/state/source_problems_provider.dart';
 
+import '../../online/run/support/late_runner.dart';
 import '../data/store_test_support.dart';
 import 'state_test_support.dart';
 
@@ -67,6 +71,29 @@ void main() {
   test('removing a plugin drops all of its words', () {
     problems.forget('i');
     expect(held(), [(installId: 'j', songId: 'a')]);
+  });
+
+  test('a stream that gives up waiting drops its own song\'s words', () async {
+    final runner = LateRunner();
+    final app = ProviderContainer(
+      overrides: [pluginRunnerProvider.overrideWithValue(runner)],
+    );
+    addTearDown(app.dispose);
+    app.read(sourceProblemsProvider.notifier)
+      ..attach('i', problem('a'), songId: 'a')
+      ..attach('i', problem('b'), songId: 'b');
+    final client = app.read(streamingRunClientProvider);
+    // Holds the install's one turn.
+    final first = client.stream('i', 'x');
+    await pumpEventQueue();
+    final waiting = await client.stream('i', 'a', maxWait: Duration.zero);
+    expect((waiting as OnlineFailed).failure.kind, OnlineFailureKind.busy);
+    expect(runner.calls, hasLength(1));
+    expect(app.read(sourceProblemsProvider).keys, [
+      (installId: 'i', songId: 'b'),
+    ]);
+    runner.finish(0, const RunCancelled(RunCancelReason.caller));
+    await first;
   });
 
   test('the app runner and removal reach the words', () async {

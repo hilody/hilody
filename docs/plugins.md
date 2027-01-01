@@ -408,10 +408,11 @@ An extension reaches these through `package:hilody`
   least one send (`EngineFetchResponse.sends`).
 - **Its own words for a failure.** `sourceProblemsProvider.notifier.attach`
   ties a `SourceProblem` to one song of an install, or with no `songId` to its
-  search and source pages. The next run of that song (`music.stream`) or page
-  (any script but `music.suggest` and `music.lyrics`) drops it, and removing
-  the plugin drops all of them; `detach` takes one back when what it tells of
-  is over while its run stands (a song that came late). It is read only for a
+  search and source pages. Asking for that song again (`music.stream`, even a
+  call that gives up waiting for its turn) or the next run of that page (any
+  script but `music.suggest` and `music.lyrics`) drops it, and removing the
+  plugin drops all of them; `detach` takes one back when what it tells of is
+  over while its run stands (a song that came late). It is read only for a
   source that failed or did not answer: the busy pause notice, the row and
   player line of a busy song, the "server down" frame and band, and the failed
   line of "Tất cả". The band shows the sentence, or the short words when
