@@ -9,6 +9,7 @@ import '../../../library/ui/menus/menu_loaders.dart' show ItemGoneException;
 import '../../../library/ui/menus/more_button.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart' show OnlineListKey;
+import '../match/playable_ids.dart' show isViewOnlySource;
 import '../menus/online_add_to_menu.dart';
 import '../menus/online_card_fetch.dart';
 import '../menus/online_card_menu_present.dart';
@@ -58,15 +59,20 @@ Widget? onlineTopResultButtons(
   } else if (hasPage) {
     children = [
       _CardPlayButton(key: ValueKey(card.id), card: card, installId: installId),
-      KIconButton(
-        tooltip: AppLocalizations.of(context).onlineAddTo,
-        icon: KIcons.playlistAdd,
-        size: KIconSize.sm,
-        padding: const EdgeInsets.all(KSpace.x2),
-        onPressed: () => unawaited(
-          openOnlineCardAddToMenu(context, card: card, installId: installId),
+      // Everything in "Add to…" takes the whole list.
+      if (!isViewOnlySource(
+        ProviderScope.containerOf(context, listen: false),
+        installId,
+      ))
+        KIconButton(
+          tooltip: AppLocalizations.of(context).onlineAddTo,
+          icon: KIcons.playlistAdd,
+          size: KIconSize.sm,
+          padding: const EdgeInsets.all(KSpace.x2),
+          onPressed: () => unawaited(
+            openOnlineCardAddToMenu(context, card: card, installId: installId),
+          ),
         ),
-      ),
       _cardMore(context, card, installId, hasPage: true),
     ];
   } else if (linkCopyable) {
