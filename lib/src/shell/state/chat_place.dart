@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ai/domain/loop/loop_state.dart';
 import '../../ai/domain/output/chat_outcome.dart';
-import '../../ai/state/chat_attachments.dart';
 import '../../ai/state/chat_messages_provider.dart';
 import '../../ai/state/chat_session.dart';
 import '../../ai/state/chat_view/composer_draft.dart';
@@ -108,13 +107,8 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
                 .select((read) => read.value?.messages.isNotEmpty),
           );
     _hasMessages = loaded ?? _hasMessages;
-    final draft = ref.watch(
-      composerDraftProvider.select((v) => v.text.trim().isNotEmpty),
-    );
-    final chips = ref.watch(
-      chatAttachmentsProvider.select((a) => a.attached.isNotEmpty),
-    );
-    if (!(_hasMessages || draft || chips || running)) return null;
+    final draft = !ref.watch(composerBlankProvider);
+    if (!(_hasMessages || draft || running)) return null;
     return (
       kind: MinimisedKind.chat,
       id: 'chat',

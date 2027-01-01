@@ -241,7 +241,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   /// Not `keyboardDismissBehavior`: switching it rebuilds the scrollable at 0.
   void _closeKeyboard() {
     if (FormFactor.of(context) != FormFactor.mobile ||
-        ref.read(composerDraftProvider).text.trim().isNotEmpty) {
+        !ref.read(composerBlankProvider)) {
       return;
     }
     final scope = FocusScope.of(context);
