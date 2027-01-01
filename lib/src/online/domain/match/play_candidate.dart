@@ -59,18 +59,27 @@ class PlayMatch<T> {
   final SongMatch match;
 }
 
-/// Words that name another recording of a song.
+/// Words that name another recording of a song. Latin and Vietnamese ones
+/// match whole words only.
 final _takeWords = [
   for (final word in const [
     'live',
-    'karaoke',
-    'instrumental',
-    'beat',
-    'remix',
+    r'live[ _-]?shows?',
+    'concerts?',
+    'unplugged',
+    'ao vivo',
+    'en vivo',
+    'karaok[eê]',
+    'instrumentals?',
+    'beats?',
+    r'remix(?:es|ed)?',
+    'mashups?',
     'acoustic',
-    'demo',
-    'cover',
-    r'sped[ _-]?up',
+    'piano',
+    r'lo[ _-]?fi',
+    'demos?',
+    'covers?',
+    r'spee?d[ _-]?up',
     'slowed',
     'nightcore',
     '8d',
@@ -82,6 +91,11 @@ final _takeWords = [
       caseSensitive: false,
       unicode: true,
     ),
+  // Japanese and Korean write no spaces between words. The neighbours ruled
+  // out make another word of it: "drive", "library".
+  RegExp('(?<![ァ-ヺー])ライブ(?!ラ)'),
+  RegExp('(?<![가-힣])라이브(?!러)'),
+  RegExp('カラオケ'),
 ];
 
 /// Words of a title note that says nothing about the recording.

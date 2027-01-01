@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/domain/song_lookup/song_match.dart';
 import 'package:hilody/src/online/domain/match/play_candidate.dart';
 
 typedef _Card = ({String id, PlayListing listing});
@@ -123,6 +124,68 @@ void main() {
     final match = _judge(_card('Hello | Cover by me'));
     expect(match.sure, isFalse);
     expect(match.sameSong, isFalse);
+  });
+
+  // Title and artist are clean: only the word in the album tells the takes
+  // apart, so each case guards its own word.
+  group('a word for another take, in the album only', () {
+    for (final album in [
+      'Live!',
+      'Liveshow 2020',
+      'In Concert',
+      'MTV Unplugged',
+      'Ao Vivo em Lisboa',
+      'En Vivo',
+      'Karaoke Hits',
+      'Karaokê',
+      'Instrumentals',
+      'Beats',
+      'Remixes',
+      'Remixed',
+      'Mashups',
+      'Acoustic Sessions',
+      'Hello (Piano Version)',
+      'Lo-Fi Nights',
+      'Demos',
+      'Covers',
+      'Speed Up Hits',
+      'Sped-Up Hits',
+      'Slowed',
+      'Nightcore',
+      '8D Audio',
+      'Tuyển Tập Hát Lại',
+      'Nhạc Sống Quê Hương',
+      'ライブ盤',
+      '라이브',
+      'カラオケ集',
+    ]) {
+      test(album, () {
+        final match = _judge(_card('Hello', album: album));
+        expect(match.sure, isFalse);
+        expect(match.match.reasons, contains(SongMatchReason.otherVersion));
+      });
+    }
+  });
+
+  group('a word inside another word says nothing', () {
+    for (final album in [
+      'Alive',
+      'Delivery',
+      'Discovery',
+      'ドライブ',
+      'ライブラリ',
+      '드라이브',
+      '라이브러리',
+    ]) {
+      test(album, () {
+        expect(_judge(_card('Hello', album: album)).sure, isTrue);
+      });
+    }
+  });
+
+  test('a take word in the channel name counts', () {
+    final match = _judge(_card('Hello', artist: 'Adele Karaoke'));
+    expect(match.match.reasons, contains(SongMatchReason.otherVersion));
   });
 
   group('a guest only one side names is never sure', () {
