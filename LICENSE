@@ -4,7 +4,7 @@
 **Owner:** Nguyen Minh Hieu
 **Contact:** hieunm3103@gmail.com
 **Effective date:** 25 November 2026
-**Last updated:** 25 December 2026 (section 13)
+**Last updated:** 2 January 2027 (section 13)
 
 Copyright (C) 2026–present Nguyen Minh Hieu. All rights reserved, except as
 granted below.
@@ -132,9 +132,8 @@ are merged (see `CONTRIBUTING.md`).
 - It sends data about your music only through features and plugins you turn on
   or use. Some of these, such as finding lyrics for the song that is playing,
   then work on their own.
-- Plugins you install send data to the hosts they list, which the app shows
-  before you install them. Music and cover pictures can also come from other
-  servers that those hosts redirect to.
+- A plugin you install chooses where it sends data and may send it to any
+  server. Music and cover pictures can also come from other servers.
 - If you sign in to an account, the account service stores your email address,
   your devices and your purchases, only to provide the paid features.
 - What each feature sends, and how account data is kept, for how long and how to
