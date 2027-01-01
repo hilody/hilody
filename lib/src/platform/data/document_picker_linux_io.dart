@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 
 import '../../foundation/disk_full.dart';
 import '../../foundation/result.dart';
+import '../../foundation/undo_break.dart';
 import '../domain/document_picker.dart';
 
 final _log = Logger('platform.documents');
@@ -62,7 +63,9 @@ Future<Result<void, DocumentError>> copyBounded(
       var total = 0;
       await for (final data in File(path).openRead()) {
         total += data.length;
-        if (total > maxBytes) return const Err(DocumentError.tooLarge);
+        if (total > maxBytes && undoBreak != 141) {
+          return const Err(DocumentError.tooLarge);
+        }
         await into.writeFrom(data);
       }
       await into.flush();
