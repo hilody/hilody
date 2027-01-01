@@ -119,9 +119,9 @@ void main() {
       expect(() => rule('https://i.ytimg.com/x.jpg?q=%FF'), returnsNormally);
     });
 
-    test('a URL over 2000 characters', () {
-      final long = 'https://i.ytimg.com/${'a' * 2000}.jpg';
-      expect(long.length, greaterThan(2000));
+    test('a URL over 2048 characters', () {
+      final long = 'https://i.ytimg.com/${'a' * 2048}.jpg';
+      expect(long.length, greaterThan(2048));
       expect(rule(long), isNull);
     });
   });

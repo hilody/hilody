@@ -93,9 +93,9 @@ void main() {
     refused('https://müsic.example.com/');
   });
 
-  test('at most 2000 characters', () {
+  test('at most 2048 characters', () {
     const base = 'https://music.example.com/';
-    final longest = base + 'a' * (2000 - base.length);
+    final longest = base + 'a' * (2048 - base.length);
     expect(webPage(longest), longest);
     refused('${longest}a');
   });

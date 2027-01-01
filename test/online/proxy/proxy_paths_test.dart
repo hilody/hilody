@@ -17,12 +17,13 @@ void main() {
     "'()*!~",
     'a/b',
     '?x=1',
-    List.filled(200, 'é').join(),
+    // The longest id a card may have, in code points of four bytes each.
+    List.filled(256, '😀').join(),
   ];
 
   group('round trip', () {
     for (final id in ids) {
-      test('item "${id.length > 12 ? '200 runes' : id}"', () {
+      test('item "${id.length > 12 ? '256 runes' : id}"', () {
         final url = buildProxyUrl(4321, _token, _install, 1700000000000, id);
         expect(canonicalProxyUrl(url), url);
         final target = _match(url);

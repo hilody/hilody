@@ -316,7 +316,7 @@ ignored and preserved in raw stored `plugin.json`.
 | `metadata` › `languages` | Optional list (<= 50 entries, <= 20 kept): ISO 639-1/639-3, script/region suffixes (4 letters, 2 letters, or 3 digits after `-`/`_`), or common English names; unusable skipped; `*`/`all`/`any` or invalid/empty = global. Never invalidates |
 | `metadata` › `slug` | Ignored by app |
 | `metadata.regexp` | Optional Dart `RegExp`, <= 500 code points (`streaming` `resolve`) |
-| `metadata.webPage` | Optional `https` URL of the plugin's site, <= 2000 chars, no userinfo (no `@` before the path), no written port (`:443` included); the host is a public DNS name (no IP or local name). Older app versions also require a plain entry of `metadata.hosts`. Only meant to be opened in a WebView: the app never fetches it itself. A bad value refuses an install or update; in an already stored manifest it is ignored |
+| `metadata.webPage` | Optional `https` URL of the plugin's site, <= 2048 chars, no userinfo (no `@` before the path), no written port (`:443` included); the host is a public DNS name (no IP or local name). Older app versions also require a plain entry of `metadata.hosts`. Only meant to be opened in a WebView: the app never fetches it itself. A bad value refuses an install or update; in an already stored manifest it is ignored |
 | `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`; `stream` is optional, see [view-only sources](#view-only-sources)), `metadata` (`song`), `ai-chat` (`chat`) |
 | `lyrics` | Optional object `{romanized?: bool, synced?: bool, wordTimed?: bool}` allowed on `lyrics` plugins and `streaming` plugins declaring `script.lyrics` (non-null refused on other kinds or `streaming` without `script.lyrics`). `romanized` is advisory for listing only; the host still accepts romanized/ruby output when omitted. `synced`: the plugin can answer with a time for each line (listing only, not inferred from `wordTimed`). `wordTimed`: the plugin can answer with word times (Enhanced LRC); only plugins with it are asked again for the word times of a song whose saved lyrics have line times only |
 | `translate` | Required on `translate`/`ai-translate`; ignored on others |
@@ -361,7 +361,7 @@ objects `{id, title, artist, album?, durationMs?, artworkUrl?, lyrics?, romanize
 
 - `id`: non-blank string, max 256 code points, no control chars (repeated ids drop later items).
 - `title`, `artist`: required non-empty cleaned strings, `<= 512` code points each; `album` optional string (blank or `> 512` code points disappears; a non-string non-null `album` drops the candidate).
-- `durationMs`: integer `> 0` (values `>= 24 h` ignored).
+- `durationMs`: integer `> 0` (values over 24 h ignored).
 - `artworkUrl`: optional picture of the result, only shown. The link rules are those of **Pictures** under [Metadata scripts](#metadata-scripts). Send a 200-500 px picture and make no extra request only to get it. The picture server sees the user's address; older apps ignore the field.
 - `lyrics`: optional inline string, max 1 MiB (avoids a second `lyrics` call).
 - `romanized`, `ruby`: optional reading fields attached when inline `lyrics` is present, following the exact same shape, alignment, and size caps as `lyrics` output (malformed or oversized readings are dropped while keeping the candidate and lyrics).
@@ -518,7 +518,7 @@ the AI, and does not count it in the Free limit. Its catalog entry must carry
 Hilody (installing the zip from a file or link there reports a broken
 `plugin.json`).
 
-**Ids** are passed back untouched (never trimmed): 1-200 code points, no
+**Ids** are passed back untouched (never trimmed): 1-256 code points, no
 control chars, not `.` or `..`, not URL-shaped (`://` or leading `//`), no
 unpaired UTF-16 surrogates.
 
@@ -541,8 +541,8 @@ App contract output `{sections?, items?, filters?, next?}`:
 - `durationMs`: integer `1..86400000` (24 h), else unknown.
 - `plays`: integer `0..10000000000000`, else unknown.
 - `hasLyrics`: only `true` counts (omit rather than sending `false`; use only on track cards).
-- `artworkUrl`: absolute `http` or `https` URL, any host, port or IP address, printable ASCII, <= 2000 chars, no userinfo, else absent. Plain `http` reaches only local addresses; redirects (up to 3 hops) may not go from `https` to `http`. It is stored with the song only when it is `https` to a public host name the user did not type, without a written port or a credential.
-- `webUrl`: absolute `https` URL, printable ASCII, <= 2000 chars, no userinfo, no written port (`:443` included), else absent (it opens in a browser).
+- `artworkUrl`: absolute `http` or `https` URL, any host, port or IP address, printable ASCII, <= 2048 chars, no userinfo, else absent. Plain `http` reaches only local addresses; redirects (up to 3 hops) may not go from `https` to `http`. It is stored with the song only when it is `https` to a public host name the user did not type, without a written port or a credential.
+- `webUrl`: absolute `https` URL, printable ASCII, <= 2048 chars, no userinfo, no written port (`:443` included), else absent (it opens in a browser).
 - Track cards should provide `artist`; `subtitle` carries extra info only and must not repeat `artist`, `album`, kind, count, or source name.
 
 **`stream`.** Input: `{id, fresh?}` (`fresh: true` sent only on refresh).
@@ -594,7 +594,7 @@ paged calls).
   - Page (`{input, next?}`): returns a page for that genre.
 - **`album`, `playlist`, `artist`.** Input `{id, next?}`. Output: wrapper `{info, tracks?, sections?, next?}` or flat header fields alongside `tracks`/`items`, `sections`, `next` (`tracks` wins over `items`; non-null non-string `next` rejects the output). Header: `title` (required on page 1, 1-300), `subtitle` (<= 300), `artists` (max 10) or `artist` (<= 200), `artworkUrl`, `webUrl`, `description` (plain text, max 5000 code points, 3+ newlines collapsed to 2), `year` (`1000..9999`), `trackCount` (`0..1000000`). `tracks` keeps track cards only, max 500 per page. Continuation pages (`next` set) ignore header fields.
 - **`related`.** Input `{id, next?}` (track id). Output: page.
-- **`resolve`.** Input `{url}` (normalised `https`, <= 2000 chars, public host, no port/userinfo). Called only after `metadata.regexp` matches in a bounded isolate (100 ms match cap, 2 s spawn cap). Output: a single valid card object.
+- **`resolve`.** Input `{url}` (normalised `https`, <= 2048 chars, public host, no port/userinfo). Called only after `metadata.regexp` matches in a bounded isolate (100 ms match cap, 2 s spawn cap). Output: a single valid card object.
 
 **Repository harness checks (`hilody-plugins/tools/harness/validate_source_output.js`).**
 Stricter than app readers: home validation expects a no-fetch `home.js`
@@ -763,7 +763,7 @@ fields.
 | `id` | required, 1-256 characters; with control characters the candidate is dropped, not cleaned; repeated ids keep the first |
 | `title`, `artists[]` | required; each string 1-300; 1-20 artists |
 | text total | title plus joined artists at most 2 KiB (UTF-8), else the candidate is dropped; album plus joined album artists at most 2 KiB, else that release is dropped |
-| `durationMs` | integer > 0 and < 24 h; anything else counts as absent |
+| `durationMs` | integer > 0 and <= 24 h; anything else counts as absent |
 | `version` | optional, at most 200: the source's note such as "live" or "Korean version", always shown. A wrong or too long value drops the whole candidate |
 | `releases[]` | optional, at most 50, preferred first, the rest dropped; `album` required (1-300), the others optional, `albumArtists` like `artists`. A broken release is dropped alone. Merge two releases only when album, album artists, date, disc and track numbers all match |
 | `artworkUrl`, `releases[].artworkUrl` | optional: the recording's picture, the release's album picture. See Pictures below; when unsure which it is, send it as the album's |

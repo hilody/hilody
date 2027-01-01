@@ -108,6 +108,17 @@ void main() {
               .getSingle())
           .data;
 
+  test('the longest id is stored whole, with a uid a backup takes', () async {
+    await installStreaming(rows);
+    final long = '😀' * 256;
+    final ids = await writer.upsertCards(id, [track(long)]);
+    final row = await trackRow(ids.single.value);
+    expect(row['rel_path'], long);
+    // The backup refuses a uid over 200 characters: it holds a hash, not the id.
+    expect((row['uid']! as String).length, lessThanOrEqualTo(200));
+    expect(await writer.upsertCards(id, [track(long)]), ids);
+  });
+
   test(
     'all three tabs see names and language only during membership',
     () async {

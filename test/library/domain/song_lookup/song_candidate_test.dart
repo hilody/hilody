@@ -154,9 +154,12 @@ void main() {
   });
 
   test('duration', () {
-    for (final bad in <Object>[0, -1, 1.5, '9', 24 * 3600 * 1000]) {
+    for (final bad in <Object>[0, -1, 1.5, '9', 24 * 3600 * 1000 + 1]) {
       expect(one({'durationMs': bad}).durationMs, isNull, reason: '$bad');
     }
+    const day = 24 * 3600 * 1000;
+    expect(one({'durationMs': day}).durationMs, day);
+    expect(one({'id': 'a' * 256}).id.length, 256);
   });
 
   test('a bad or long version drops the whole candidate', () {

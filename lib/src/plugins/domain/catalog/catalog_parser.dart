@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../../foundation/result.dart';
+import '../contract/shared_limits.dart';
 import '../package/host_rules.dart';
 import '../package/json_read.dart';
 import '../package/manifest_rules.dart';
@@ -13,7 +14,6 @@ import '../skins/catalog_skin_parser.dart';
 import 'catalog.dart';
 
 final _slug = RegExp(r'^[a-z0-9_-]{1,64}$');
-const _maxReferenceLength = 2048;
 
 /// Parses a catalog fetched from [url] (the final address after redirects,
 /// which relative `path` and `icon` are resolved against).
@@ -23,7 +23,7 @@ const _maxReferenceLength = 2048;
 /// entries, or a non-empty `data` of which no entry is usable. An entry that
 /// is not valid is dropped and counted in [Catalog.dropped]: the entry rules
 /// are those of the manifest (name, version, hosts, text cleaning) plus the
-/// slug rule, an `https` / `http` `path` of at most 2048 characters once
+/// slug rule, an `https` / `http` `path` of at most [maxPluginUrlChars] characters once
 /// absolute, and `sha256` / `size` when present. A bad `icon` only drops the
 /// icon; a bad `languages` means global.
 ///
@@ -161,17 +161,17 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
 }
 
 /// Resolves [value] against the catalog address; null when it is not an
-/// `http(s)` address with a host and no user info, is over 2048 characters
+/// `http(s)` address with a host and no user info, is over [maxPluginUrlChars] characters
 /// once absolute (what is accepted here is what reads back), or is refused
 /// by the caller's policy. A fragment is dropped.
 Uri? _reference(Object? value, Uri url, bool Function(Uri) allowed) {
-  if (value is! String || value.isEmpty || value.length > _maxReferenceLength) {
+  if (value is! String || value.isEmpty || value.length > maxPluginUrlChars) {
     return null;
   }
   final parsed = Uri.tryParse(value);
   if (parsed == null) return null;
   final resolved = url.resolveUri(parsed).removeFragment();
-  if (resolved.toString().length > _maxReferenceLength) return null;
+  if (resolved.toString().length > maxPluginUrlChars) return null;
   final scheme = resolved.scheme;
   if ((scheme != 'http' && scheme != 'https') ||
       resolved.host.isEmpty ||

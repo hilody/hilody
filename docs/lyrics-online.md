@@ -50,7 +50,7 @@ crosses a port in `plugins/`:
   - Search output must be an array; malformed/duplicate items and items past
     `maxProviderResults` are dropped with numbered reasons; a non-empty array
     with zero valid items throws `PluginOutputException` (broken plugin, not a
-    miss). `durationMs >= 24 h` is ignored.
+    miss). `durationMs` over 24 h is ignored.
   - Lyrics body cap is 1 MiB (`maxLyricsTextBytes`); `{instrumental: true}` wins
     over text and drops readings; `\r\n`, lone `\r`, `\u2028`, and `\u2029`
     normalize to `\n`, and C0 controls (except `\n`/`\t`), DEL and bidi

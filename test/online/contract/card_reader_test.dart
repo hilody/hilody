@@ -74,7 +74,8 @@ void main() {
   group('id', () {
     for (final id in [
       '',
-      'a' * 201,
+      'a' * 257,
+      '😀' * 257,
       'a\u0000b',
       'a\u007fb',
       '.',
@@ -103,7 +104,9 @@ void main() {
         'with space ',
         'ä日本',
         '😀 ok',
-        'a' * 200,
+        'a' * 256,
+        // Counted in code points, not UTF-16 units.
+        '😀' * 256,
       ]) {
         expect(readCard(card({'id': id})).$1!.id, id);
       }
@@ -142,11 +145,17 @@ void main() {
     );
   });
 
+  test('a link of 2048 characters is kept', () {
+    final url = 'https://h.example/'.padRight(2048, 'a');
+    final (c, _) = readCard(card({'artworkUrl': url, 'webUrl': url}));
+    expect((c!.artworkUrl, c.webUrl), (url, url));
+  });
+
   test('links', () {
     for (final url in [
       'https://u:p@h.example/',
       'ftp://h.example/a',
-      'https://h.example/${'a' * 2000}',
+      'https://h.example/'.padRight(2049, 'a'),
       'https:///a',
       'https://h.example/a b',
       'https://h.example/a\nb',

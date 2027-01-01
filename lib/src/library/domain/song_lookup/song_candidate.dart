@@ -5,6 +5,7 @@ library;
 import 'dart:convert';
 
 import '../../../foundation/text/unsafe_text.dart';
+import '../../../plugins/domain/contract/shared_limits.dart';
 import '../info/release_date.dart';
 import '../tags/track_edits.dart' show TrackEditField;
 
@@ -14,8 +15,6 @@ const maxSongReleases = 50;
 const maxSongArtists = 20;
 const maxSongText = 300;
 const maxSongVersionText = 200;
-const maxSongIdLength = 256;
-const maxSongArtworkUrlLength = 2048;
 
 /// An answer of broken items would otherwise give a reason for each.
 const maxSongDropReasons = 3;
@@ -23,8 +22,6 @@ const maxSongDropReasons = 3;
 /// Title plus artists, and album plus album artists: together they stay well
 /// under what one song's saved edits may hold.
 const maxSongJoinedBytes = 2 * 1024;
-
-const _maxDurationMs = 24 * 60 * 60 * 1000;
 
 /// One release a recording is on.
 class SongRelease {
@@ -168,7 +165,7 @@ SongCandidate? _candidate(Object? item, void Function(String) drop) {
   final id = item['id'];
   if (id is! String ||
       id.isEmpty ||
-      id.runes.length > maxSongIdLength ||
+      id.runes.length > maxPluginIdRunes ||
       unsafeFormatChars.hasMatch(id) ||
       hasUnpairedSurrogate(id)) {
     return bad('bad "id"');
@@ -215,7 +212,7 @@ SongCandidate? _candidate(Object? item, void Function(String) drop) {
     id: id,
     title: title,
     artists: artists,
-    durationMs: ms != null && ms > 0 && ms < _maxDurationMs ? ms : null,
+    durationMs: ms != null && ms > 0 && ms <= maxPluginDurationMs ? ms : null,
     version: version,
     releases: releases,
     artworkUrl: readArtworkUrl(item['artworkUrl']),
@@ -297,7 +294,7 @@ SongRelease? _release(Object? item) {
 
 /// A bad link only loses the picture, without a word: the log never sees it.
 String? readArtworkUrl(Object? raw) {
-  if (raw is! String || raw.length > maxSongArtworkUrlLength) return null;
+  if (raw is! String || raw.length > maxPluginUrlChars) return null;
   final uri = Uri.tryParse(raw);
   return uri != null &&
           uri.isScheme('https') &&

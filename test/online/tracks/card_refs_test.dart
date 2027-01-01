@@ -110,7 +110,7 @@ void main() {
       '',
       '\ud800',
       'ok\udc00',
-      'x' * 201,
+      'x' * 257,
     ];
 
     test('the encoder drops entries with a bad id or name', () {

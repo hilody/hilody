@@ -168,7 +168,7 @@ void main() {
     'https://user@music.example.com/x',
     'https://127.0.0.1/x',
     'https://a.com:8443/x',
-    'https://music.example.com/${'a' * 2001}',
+    'https://music.example.com/'.padRight(2049, 'a'),
     'https://music.example.com/\u0007x',
     '',
   ]) {

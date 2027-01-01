@@ -1,6 +1,7 @@
 import '../../../foundation/text/unsafe_text.dart';
 import '../../../library/domain/song_lookup/song_candidate.dart'
     show readArtworkUrl;
+import '../../../plugins/domain/contract/shared_limits.dart';
 import 'lyrics_candidate.dart';
 import 'lyrics_output_reader.dart';
 import 'plugin_output.dart';
@@ -61,10 +62,10 @@ SearchRead readLyricsSearchOutput(String json, {required String providerId}) {
   final id = item['id'];
   if (id is! String ||
       id.trim().isEmpty ||
-      id.runes.length > maxRemoteIdLength ||
+      id.runes.length > maxPluginIdRunes ||
       _anyControl.hasMatch(id)) {
     return bad(
-      '"id" must be a non-empty string of at most $maxRemoteIdLength '
+      '"id" must be a non-empty string of at most $maxPluginIdRunes '
       'characters without control characters',
     );
   }
@@ -91,7 +92,7 @@ SearchRead readLyricsSearchOutput(String json, {required String providerId}) {
     final ms = _positiveInt(durationMs);
     if (ms == null) return bad('"durationMs" must be an integer above 0');
     // Never turned into a Duration when too large (a huge number overflows).
-    if (ms < maxCandidateDuration.inMilliseconds) {
+    if (ms <= maxPluginDurationMs) {
       duration = Duration(milliseconds: ms);
     }
   }

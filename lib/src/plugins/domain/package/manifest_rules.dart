@@ -1,4 +1,5 @@
 import '../config/config_field.dart';
+import '../contract/shared_limits.dart';
 import '../net/link_port.dart';
 import '../net/plugin_fetch_rules.dart';
 import 'chat_spec.dart';
@@ -10,7 +11,6 @@ import 'plugin_kind.dart';
 const maxHosts = 20;
 const maxScripts = 50;
 const maxRegexpLength = 500;
-const maxWebPageLength = 2000;
 
 final _scriptKey = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
 final _scriptFile = RegExp(r'^[A-Za-z0-9_.-]{1,100}\.js$');
@@ -86,7 +86,7 @@ Uri? readWebPage(Object? value) {
   if (value == null) return null;
   // `Uri` reads `\` as `/`; the checks below read the text.
   if (value is! String ||
-      value.length > maxWebPageLength ||
+      value.length > maxPluginUrlChars ||
       value.contains(r'\')) {
     invalid('metadata.webPage');
   }
