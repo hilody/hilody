@@ -13,6 +13,8 @@ import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../data/lookup/online_library_locators.dart';
 import '../../domain/contract/online_card.dart';
+import '../match/match_states.dart' show playMatchStoreProvider;
+import '../online_data_providers.dart' show onlineCapabilitiesProvider;
 
 final _log = Logger('online.library_state');
 
@@ -98,6 +100,18 @@ Future<bool> onlineCardInLibrary(
     timeout: timeout,
   );
   if (row == null || row.kind != PluginKind.streaming.wire) return false;
+  // A view-only source's song is in the library as its version.
+  if (container.read(onlineCapabilitiesProvider(installId))?.plays == false) {
+    final match = await container.read(playMatchStoreProvider).matchedOf((
+      installId: installId,
+      itemId: card.id,
+    ));
+    if (match == null) return false;
+    final inside = await container.read(libraryMembershipProvider).inLibraryOf([
+      match.track,
+    ]);
+    return inside.contains(match.track);
+  }
   final locators = await container.read(onlineLibraryLocatorsProvider).read(
     pluginSourceUid(row, installId),
     [card.id],

@@ -8,12 +8,14 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' show ScaffoldMessenger;
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/domain/membership/library_membership.dart';
 import '../../../library/domain/playlists/playlist_models.dart';
 import '../../../library/ui/add_to_playlist/add_to_playlist.dart';
 import '../../../library/ui/info/song_info_web_actions.dart'
     show copySongInfoLink, openSongInfoLink;
 import '../../../library/ui/membership/favorite_flows.dart';
 import '../../../library/ui/membership/remove_from_library_flow.dart';
+import '../../../library/state/membership/membership_providers.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/state/link_opener_provider.dart';
@@ -21,11 +23,14 @@ import '../../../platform/state/link_opener_provider.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/source_scripts.dart';
+import '../../domain/match/play_result.dart';
 import '../../state/actions/online_radio.dart';
 import '../../state/actions/online_queue_actions.dart';
+import '../../state/match/match_states.dart';
 import '../../state/online_browse_providers.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/online_play.dart' show OnlinePlayResult;
+import '../match/playable_ids.dart';
 import '../search/online_locations.dart';
 
 export 'online_page_cancel.dart';
@@ -43,7 +48,8 @@ class OnlineMenuActions {
   final String installId;
 
   /// Adds [card] to Favorites or takes it out through the library flows.
-  Future<void> setFavorite(
+  /// False when nothing changed: it failed, or the user backed out.
+  Future<bool> setFavorite(
     BuildContext context,
     OnlineCard card, {
     required bool on,
@@ -61,27 +67,63 @@ class OnlineMenuActions {
       }
     }
 
-    final writer = container.read(onlineTrackWriterProvider);
     final List<TrackId> ids;
     try {
-      if (on) {
-        final added = await writer.favorite(installId, card);
-        say(
-          added
-              ? l10n.libraryFavoriteAddedWithLibrary
-              : l10n.onlineFavoriteAdded,
-        );
-        return;
+      if (isViewOnlySource(container, installId)) {
+        final store = container.read(playMatchStoreProvider);
+        final PlayKey key = (installId: installId, itemId: card.id);
+        if (on) {
+          final saved = await playableIdsOf(
+            context,
+            installId,
+            card,
+            container: container,
+          );
+          if (saved == null || !root.mounted) return false;
+          // Already a favorite under another screen: Undo must not take it out.
+          final liked = await store.watchFavorites(installId).first;
+          final match = await store.matchedOf(key);
+          final toast = l10n.onlineMatchFavoriteAdded(
+            versionPlaceName(container, l10n, match?.targetInstall),
+          );
+          if (liked.contains(card.id)) {
+            say(toast);
+            return true;
+          }
+          if (!root.mounted) return false;
+          return await favoriteAndSay(
+            context.mounted ? context : root,
+            saved,
+            container: container,
+            fallbackToast: toast,
+            offerUndo: true,
+          );
+        }
+        // Taking out never looks a version up.
+        final match = await store.matchedOf(key);
+        if (match == null) return true;
+        ids = [match.track];
+      } else {
+        final writer = container.read(onlineTrackWriterProvider);
+        if (on) {
+          final added = await writer.favorite(installId, card);
+          say(
+            added
+                ? l10n.libraryFavoriteAddedWithLibrary
+                : l10n.onlineFavoriteAdded,
+          );
+          return true;
+        }
+        ids = await writer.upsertCards(installId, [card]);
       }
-      ids = await writer.upsertCards(installId, [card]);
     } on Object catch (e) {
       _log.warning('favourite failed: ${e.runtimeType}');
       say(l10n.libraryFavoriteFailed);
-      return;
+      return false;
     }
-    if (!context.mounted) return;
-    await unfavoriteAndSay(
-      context,
+    if (!root.mounted) return false;
+    return unfavoriteAndSay(
+      context.mounted ? context : root,
       ids,
       singleTitle: card.title,
       container: container,
@@ -93,10 +135,28 @@ class OnlineMenuActions {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
-      final result = await container
-          .read(onlineTrackWriterProvider)
-          .addToLibrary(installId, [card]);
-      if (result.added > 0 && messenger != null && messenger.mounted) {
+      final RemoteAdd result;
+      if (isViewOnlySource(container, installId)) {
+        final ids = await playableIdsOf(
+          context,
+          installId,
+          card,
+          container: container,
+        );
+        if (ids == null) return;
+        result = await container
+            .read(libraryMembershipProvider)
+            .addRemote(ids, DateTime.now().millisecondsSinceEpoch);
+      } else {
+        result = await container.read(onlineTrackWriterProvider).addToLibrary(
+          installId,
+          [card],
+        );
+      }
+      // A version that is a file on the device was in the library already.
+      if ((result.added > 0 || result.notRemote > 0) &&
+          messenger != null &&
+          messenger.mounted) {
         showAppSnackBarOn(messenger, l10n.libraryAddedToLibrary);
       }
     } on Object catch (e) {
@@ -113,10 +173,19 @@ class OnlineMenuActions {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final List<TrackId> ids;
     try {
-      ids = await container.read(onlineTrackWriterProvider).upsertCards(
-        installId,
-        [card],
-      );
+      if (isViewOnlySource(container, installId)) {
+        final match = await container.read(playMatchStoreProvider).matchedOf((
+          installId: installId,
+          itemId: card.id,
+        ));
+        if (match == null) return;
+        ids = [match.track];
+      } else {
+        ids = await container.read(onlineTrackWriterProvider).upsertCards(
+          installId,
+          [card],
+        );
+      }
     } on Object catch (e) {
       _log.warning('remove from library failed: ${e.runtimeType}');
       if (messenger != null && messenger.mounted) {
@@ -136,18 +205,15 @@ class OnlineMenuActions {
     bool stacked = false,
   }) async {
     final failed = AppLocalizations.of(context).playlistAddFailed;
-    final List<TrackId> ids;
+    final List<TrackId>? ids;
     try {
-      ids = await container.read(onlineTrackWriterProvider).upsertCards(
-        installId,
-        [card],
-      );
+      ids = await playableIdsOf(context, installId, card, container: container);
     } on Object catch (e) {
       _log.warning('playlist write failed: ${e.runtimeType}');
       if (context.mounted) showAppSnackBar(context, failed);
       return true;
     }
-    if (!context.mounted) return false;
+    if (ids == null || !context.mounted) return false;
     return showAddToPlaylist(
       context,
       AddToPlaylistRequest(tracks: ids, sourceLabel: card.title),
@@ -239,11 +305,19 @@ class OnlineMenuActions {
     required bool next,
   }) async {
     final l10n = AppLocalizations.of(context);
-    final List<TrackId> ids;
+    final List<TrackId>? ids;
     try {
-      ids = await container
-          .read(onlineQueueActionsProvider)
-          .upsert(installId, cards);
+      // A view-only source queues one song at a time, as its version.
+      ids = cards.length == 1 && isViewOnlySource(container, installId)
+          ? await playableIdsOf(
+              context,
+              installId,
+              cards.single,
+              container: container,
+            )
+          : await container
+                .read(onlineQueueActionsProvider)
+                .upsert(installId, cards);
     } on Object catch (e) {
       _log.warning('queue write failed: ${e.runtimeType}');
       if (context.mounted) {
@@ -251,7 +325,7 @@ class OnlineMenuActions {
       }
       return;
     }
-    if (!context.mounted) return;
+    if (ids == null || !context.mounted) return;
     await (next ? runner.playNext(ids) : runner.enqueue(ids));
   }
 }

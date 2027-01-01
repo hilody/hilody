@@ -37,6 +37,11 @@ class _Store implements PlayMatchStore {
   /// The source changed: its card cannot be written.
   bool refuses = false;
 
+  /// The reads the matcher never makes.
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      super.noSuchMethod(invocation);
+
   @override
   Stream<Map<String, MatchedTrack>> watchMatched(String fromInstall) =>
       const Stream.empty();

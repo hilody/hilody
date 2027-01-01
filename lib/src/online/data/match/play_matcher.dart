@@ -75,7 +75,8 @@ class PlayMatcher {
   RunCancel? _tap;
 
   /// [sources] are the installs that play, best first. A lookup that is not
-  /// [background] cancels the one before it. [fresh] asks the sources again
+  /// [background] cancels the one before it; one that is [keep] (a save)
+  /// neither cancels nor is cancelled by a later one. [fresh] asks the sources again
   /// for a song that had no sure version.
   Future<PlayMatchResult> match(
     PlayKey key,
@@ -83,10 +84,11 @@ class PlayMatcher {
     required List<String> sources,
     bool background = false,
     bool fresh = false,
+    bool keep = false,
     RunCancel? cancel,
   }) async {
     final token = RunCancel();
-    if (!background) {
+    if (!background && !keep) {
       _tap?.cancel();
       _tap = token;
     }

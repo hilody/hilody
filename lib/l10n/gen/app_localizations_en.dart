@@ -17926,6 +17926,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineMatchNoteClose => 'Close note';
 
   @override
+  String onlineMatchFavoriteAdded(String from) {
+    return 'Added to Favorites · $from';
+  }
+
+  @override
+  String get onlineMatchLibraryCopy => 'the Library copy';
+
+  @override
+  String get onlineMatchChooseRow => 'Choose version…';
+
+  @override
+  String get onlineMatchChangeRow => 'Change version…';
+
+  @override
+  String onlineMatchInUse(String from) {
+    return 'Using $from';
+  }
+
+  @override
+  String get onlineMatchLookHint => 'Find this song on a source that plays';
+
+  @override
+  String onlineMatchHeadFrom(String source, String from) {
+    return '$source · playing from $from';
+  }
+
+  @override
   String get cloudTitle => 'Cloud';
 
   @override

@@ -48,11 +48,16 @@ enum RemoteUnfavoriteOutcome {
 /// adds it to the library). When no online song was newly added to the library,
 /// shows [fallbackToast] if supplied, else stays silent.
 ///
+/// With [offerUndo], [fallbackToast] is shown whatever was added, with an Undo
+/// that takes [ids] out of Favorites, and out of the library when this call put
+/// them there. The caller passes only songs that are not favorites yet.
+///
 /// Returns `true` when the write succeeded, `false` on empty input or failure.
 Future<bool> favoriteAndSay(
   BuildContext context,
   List<TrackId> ids, {
   String? fallbackToast,
+  bool offerUndo = false,
   ProviderContainer? container,
 }) async {
   final distinct = ids.toSet().toList();
@@ -69,12 +74,10 @@ Future<bool> favoriteAndSay(
   final addedWithLibrary = l10n.libraryFavoriteAddedWithLibrary;
   final failedMessage = l10n.libraryFavoriteFailed;
 
-  final bool addedRemoteToLibrary;
+  final Set<TrackId> newInLibrary;
   try {
     final impact = await membership.impactOf(distinct);
-    addedRemoteToLibrary = impact.remoteIds
-        .difference(impact.remoteInLibrary)
-        .isNotEmpty;
+    newInLibrary = impact.remoteIds.difference(impact.remoteInLibrary);
     await favorites.setFavorite(distinct, true);
   } on Object catch (e) {
     _log.warning('favoriting tracks failed: ${e.runtimeType}');
@@ -82,7 +85,48 @@ Future<bool> favoriteAndSay(
     return false;
   }
 
-  if (addedRemoteToLibrary) {
+  if (offerUndo && fallbackToast != null) {
+    final undoLabel = l10n.libraryMenuUndo;
+    final undoFailed = l10n.libraryMenuUndoFailed;
+    Future<void> undo() async {
+      try {
+        if (newInLibrary.isNotEmpty) {
+          await membership.commitRemoteRemoval(
+            await membership.removeRemote(
+              newInLibrary,
+              DateTime.now().millisecondsSinceEpoch,
+            ),
+          );
+        }
+        final rest = [...distinct.where((id) => !newInLibrary.contains(id))];
+        if (rest.isNotEmpty) await favorites.setFavorite(rest, false);
+      } on Object catch (e) {
+        _log.warning('undoing a favorite failed: ${e.runtimeType}');
+        _showPlainToast(localMessenger, rootMessenger, undoFailed);
+      }
+    }
+
+    void onUndo() => unawaited(undo());
+    if (context.mounted &&
+        context.findAncestorWidgetOfExactType<KSheetToastHost>() != null) {
+      KSheetToastHost.show(
+        context,
+        fallbackToast,
+        actionLabel: undoLabel,
+        onAction: onUndo,
+      );
+    } else {
+      final messenger = _liveMessenger(localMessenger, rootMessenger);
+      if (messenger != null) {
+        showAppSnackBarOn(
+          messenger,
+          fallbackToast,
+          actionLabel: undoLabel,
+          onAction: onUndo,
+        );
+      }
+    }
+  } else if (newInLibrary.isNotEmpty) {
     say(addedWithLibrary);
   } else if (fallbackToast != null) {
     say(fallbackToast);

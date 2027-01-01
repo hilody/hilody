@@ -24715,6 +24715,48 @@ abstract class AppLocalizations {
   /// **'Close note'**
   String get onlineMatchNoteClose;
 
+  /// No description provided for @onlineMatchFavoriteAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to Favorites · {from}'**
+  String onlineMatchFavoriteAdded(String from);
+
+  /// No description provided for @onlineMatchLibraryCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'the Library copy'**
+  String get onlineMatchLibraryCopy;
+
+  /// No description provided for @onlineMatchChooseRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose version…'**
+  String get onlineMatchChooseRow;
+
+  /// No description provided for @onlineMatchChangeRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Change version…'**
+  String get onlineMatchChangeRow;
+
+  /// No description provided for @onlineMatchInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Using {from}'**
+  String onlineMatchInUse(String from);
+
+  /// No description provided for @onlineMatchLookHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find this song on a source that plays'**
+  String get onlineMatchLookHint;
+
+  /// No description provided for @onlineMatchHeadFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} · playing from {from}'**
+  String onlineMatchHeadFrom(String source, String from);
+
   /// No description provided for @cloudTitle.
   ///
   /// In en, this message translates to:

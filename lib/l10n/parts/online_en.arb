@@ -743,5 +743,36 @@
       }
     }
   },
-  "onlineMatchNoteClose": "Close note"
+  "onlineMatchNoteClose": "Close note",
+  "onlineMatchFavoriteAdded": "Added to Favorites · {from}",
+  "@onlineMatchFavoriteAdded": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchLibraryCopy": "the Library copy",
+  "onlineMatchChooseRow": "Choose version…",
+  "onlineMatchChangeRow": "Change version…",
+  "onlineMatchInUse": "Using {from}",
+  "@onlineMatchInUse": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchLookHint": "Find this song on a source that plays",
+  "onlineMatchHeadFrom": "{source} · playing from {from}",
+  "@onlineMatchHeadFrom": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      }
+    }
+  }
 }

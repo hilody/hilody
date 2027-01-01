@@ -743,5 +743,36 @@
       }
     }
   },
-  "onlineMatchNoteClose": "Đóng ghi chú"
+  "onlineMatchNoteClose": "Đóng ghi chú",
+  "onlineMatchFavoriteAdded": "Đã thêm vào Yêu thích · {from}",
+  "@onlineMatchFavoriteAdded": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchLibraryCopy": "bản trong Thư viện",
+  "onlineMatchChooseRow": "Chọn bản…",
+  "onlineMatchChangeRow": "Đổi bản…",
+  "onlineMatchInUse": "Đang dùng {from}",
+  "@onlineMatchInUse": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchLookHint": "Tìm bài này ở nguồn phát được",
+  "onlineMatchHeadFrom": "{source} · phát từ {from}",
+  "@onlineMatchHeadFrom": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      }
+    }
+  }
 }

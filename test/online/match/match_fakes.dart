@@ -52,6 +52,7 @@ class FakeMatcher implements PlayMatcher {
     required List<String> sources,
     bool background = false,
     bool fresh = false,
+    bool keep = false,
     RunCancel? cancel,
   }) {
     final lookup = Lookup(key, sources, cancel);

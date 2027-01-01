@@ -13,6 +13,7 @@ import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/match/play_result.dart';
 import 'package:hilody/src/online/state/actions/online_favorite_locators_provider.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/ui/rows/online_favorite_button.dart';
@@ -27,6 +28,8 @@ import '../../../support/async_settle.dart';
 import '../../../support/fake_favorites.dart';
 import '../../../support/hilody_ui_finders.dart';
 import '../../../plugins/data/store_test_support.dart';
+import '../../match/match_fakes.dart';
+import '../../match/view_only_env.dart';
 import '../../tracks/tracks_test_support.dart';
 import '../online_ui_support.dart' show audius, sourceId;
 import '../menus/menu_support.dart' show CountingWriter;
@@ -159,6 +162,136 @@ Future<ProviderContainer> _pumpButton(
 }
 
 void main() {
+  group('a view-only source', () {
+    Future<ViewOnlyEnv> open(WidgetTester tester) async {
+      final env = (await tester.runAsync(ViewOnlyEnv.open))!;
+      addTearDown(env.db.close);
+      return env;
+    }
+
+    Future<void> press(WidgetTester tester) async {
+      await tester.tap(find.byType(KIconButton));
+      await settleIo(tester, andSettle: true);
+    }
+
+    Future<bool> favorite(WidgetTester tester, ViewOnlyEnv env) async =>
+        (await tester.runAsync(() => env.store.watchFavorites(env.info).first))!
+            .contains(_card.id);
+
+    testWidgets('saves the version, once for a double press, with Undo', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      try {
+        final env = await open(tester);
+        // A version on YouTube, not yet in Favorites or the library.
+        final version = (await tester.runAsync(() => env.remember(_card.id)))!;
+        await _pumpButton(
+          tester,
+          installId: env.info,
+          overrides: env.overrides,
+        );
+
+        await tester.tap(find.byType(KIconButton));
+        await tester.tap(find.byType(KIconButton));
+        await settleIo(tester, andSettle: false);
+        expect(env.matcher.lookups, hasLength(1));
+        expect(_heartOff, findsOneWidget);
+
+        env.matcher.lookups.single.answer(Matched(version));
+        await settleIo(tester, andSettle: true);
+
+        expect(_heartOn, findsOneWidget);
+        expect(
+          find.text(_en.onlineMatchFavoriteAdded('YouTube')),
+          findsOneWidget,
+        );
+        expect(await favorite(tester, env), isTrue);
+        expect(await tester.runAsync(env.infoTracks), 0);
+
+        await tester.tap(find.text(_en.libraryMenuUndo));
+        await settleIo(tester, andSettle: true);
+
+        expect(_heartOff, findsOneWidget);
+        expect(await favorite(tester, env), isFalse);
+        await tester.runAsync(() => expectLibraryMembershipInvariant(env.db));
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('the sheet closed: the heart stays empty, without a notice', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      try {
+        final env = await open(tester);
+        await _pumpButton(
+          tester,
+          installId: env.info,
+          overrides: env.overrides,
+        );
+        await tester.tap(find.byType(KIconButton));
+        await settleIo(tester, andSettle: false);
+        env.matcher.lookups.single.answer(
+          Unsure([version(env.yt, 'Hello', ms: 260000)]),
+        );
+        await settleIo(tester, andSettle: true);
+
+        await tester.tapAt(const Offset(5, 5));
+        await settleIo(tester, andSettle: true);
+
+        expect(_heartOff, findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+        expect(await favorite(tester, env), isFalse);
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('follows the remembered version, and takes it out without a '
+        'lookup when its source is gone', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        final env = await open(tester);
+        await tester.runAsync(() async {
+          final liked = await env.remember(_card.id);
+          await FavoritesRepository(
+            env.db,
+            now: () => 2000,
+          ).setFavorite([liked], true);
+        });
+        await _pumpButton(
+          tester,
+          installId: env.info,
+          overrides: env.overrides,
+        );
+        // Liked from another screen.
+        expect(_heartOn, findsOneWidget);
+
+        // Another version is not a favorite.
+        await tester.runAsync(() => env.remember(_card.id, version: 'v2'));
+        await settleIo(tester, andSettle: true);
+        expect(_heartOff, findsOneWidget);
+        await tester.runAsync(() => env.remember(_card.id));
+        await settleIo(tester, andSettle: true);
+        expect(_heartOn, findsOneWidget);
+
+        await tester.runAsync(() => env.rows.remove(env.yt));
+        await press(tester);
+        // The song is in the library too: the usual question.
+        await tester.tap(find.text(_en.libraryFavoriteRemove));
+        await settleIo(tester, andSettle: true);
+
+        expect(_heartOff, findsOneWidget);
+        expect(env.matcher.lookups, isEmpty);
+        expect(find.text(_en.onlineMatchChoose), findsNothing);
+      } finally {
+        handle.dispose();
+      }
+    });
+  });
+
   group('OnlineFavoriteButton library flows', () {
     testWidgets('heart on adds to Favorites and library and announces both', (
       tester,
