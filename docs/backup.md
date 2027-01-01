@@ -49,8 +49,8 @@ from, the host and port only stay in `origin_label`: a shared link may hold a to
 anywhere.
 
 A cut `remote_id` no longer names one result, and two `lyrics_rejects` lines of
-one song may then share `track`, `provider_id` and `remote_id`: a reader keeps
-both `content_hash`es.
+one song may then share `track`, `provider_id` and `remote_id`: the import keeps
+one of them, so a refused text may be suggested once more.
 
 ## File layout
 
@@ -233,8 +233,11 @@ nothing about the file (no space, the copy is gone, the reader stopped).
 ## Importing
 
 `importBackup` (`data/import/`) takes the sources, songs, online songs of the
-Library, playlists, Favorites, saved items and history of a file. Nothing else
-in the file is imported yet. `test/backup/import_test.dart` holds the rules.
+Library, playlists, Favorites, saved items and history of a file, what the user
+set per song (rating, lyrics offset, exclusion, tag edits, speed, lyrics and
+reading choices) and the excluded and cloud folders. Custom covers, settings, AI
+guides and the installed lists are not imported yet.
+`test/backup/import_test.dart` and `import_edits_test.dart` hold the rules.
 
 The first batch is read before the transaction opens, so unpacking the file
 holds up nothing else. Everything but the history is one transaction; the history follows, one
@@ -290,10 +293,41 @@ the same source. Its files still match by name, but songs whose file is gone,
 excluded folders and saved items of that source are not brought over. No guess
 is made.
 
+### What is set per song, and folders
+
+All in the library transaction; a line whose song or source is not here waits.
+
+| Part | Rule against what the device has |
+|---|---|
+| `track_user` | rating and lyrics offset each by their own time, the later wins |
+| `excluded_at` | added to a song that is not `remote` and not excluded; never to one restored on this device |
+| `song_speeds`, `track_lyrics_choices`, `track_reading_prefs`, `track_translation_prefs`, `lyrics_pins` | the later `updated_at` wins the row |
+| `lyrics_rejects` | added; a key that is there stays |
+| `track_edits` | a field edited here stays, the others and the album id come from the file |
+| `excluded_folders` | applied only when the device has no row for the folder, a removed one included |
+| `cloud_folders` | taken only by an account with no folder row here, a removed one included |
+
+- **Restoring an excluded song** (`restoreWrite`, the only place) leaves a mark
+  in `restore_pending` (`part = 'unexcluded'`, `row_key` the song `uid`), and no
+  file excludes that song again. The user can still exclude it by hand. A song
+  restored before this mark existed has none, so one import can exclude it.
+- A reading choice of an AI plugin takes the install time of the plugin on this
+  device; without the plugin the choice is left out. A `lyrics_pins` `uid` is
+  made from the song of this device.
+- Edited songs are built again by the `TrackRebuilder` of their source, their
+  albums regrouped, and a chosen cover follows a renamed album or artist.
+  `TrackEditsService.save` is not used: it would ask which album to join. The
+  original values kept for an edit are those this device recorded, else those of
+  the file for a song the import created, else the row's. A line of another
+  version or with a broken text is counted as invalid; edits of the device that
+  cannot be read stay untouched.
+- No scan is asked for after cloud folders: the app's sync schedule finds them.
+
 ## Waiting lines
 
-A Library song, playlist entry, saved item, saved song or play whose song or
-source is not here goes into `restore_pending`, in the transaction that writes
+A line of the user (Library song, playlist entry, saved item or song, play,
+anything set per song) or a folder line whose song or source is not here goes
+into `restore_pending`, in the transaction that writes
 the rest of its batch. The checked line is kept whole; the song and source
 lines it names are kept beside it until nothing names them. A later file wins
 over an earlier one for the same line.
@@ -303,8 +337,8 @@ The app writes them on its own (`state/backup_pending_provider.dart`,
 their folder is on and when it was last scanned, by value (a cloud sync writes
 its cursor all the time), waits 2 s of quiet, and runs the writers of an import
 with nothing brought back that was removed since. It writes nothing unless a
-song is found or can be created (an account just added) or a saved item got its
-source. The songs of the device are read only when a line of a music folder
+song is found or can be created (an account just added) or a saved item or a
+folder got its source. The songs of the device are read only when a line of a music folder
 waits, and of the history only the plays whose song is found. It never runs beside an export or an import, and an export or import
 asked for meanwhile waits for it.
 
@@ -314,7 +348,8 @@ removed meanwhile is dropped, and clearing history also clears the waiting
 plays of that time. While a Favorites line waits, taking a heart back (or the
 cleanup of removed entries) keeps the removed Favorites entry as a tombstone, so
 the retry does not write it again. *Data and storage* counts the user's waiting
-lines and can discard them all, except while an import runs.
+lines (folder lines and marks not among them) and can discard them all, except
+while an import runs. Discarding keeps the marks of restored songs.
 
 - A song added to the Library and taken out again before its waiting line is
   written is added again: the Library keeps no trace of a removal.
