@@ -1,0 +1,515 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/backup/data/backup_file_reader.dart';
+import 'package:hilody/src/backup/data/import/backup_importer.dart';
+import 'package:hilody/src/backup/data/import/import_pending.dart';
+import 'package:hilody/src/backup/data/import/restore_retry.dart';
+import 'package:hilody/src/backup/domain/backup_format.dart';
+import 'package:hilody/src/backup/domain/backup_import.dart';
+import 'package:hilody/src/backup/state/backup_pending_provider.dart';
+import 'package:hilody/src/backup/state/backup_work_provider.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/row_uids.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/domain/scan/album_grouping.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/data/play_log_writer.dart';
+
+import '../database/support/test_db.dart';
+import '../support/async_settle.dart';
+import '../support/memory_settings_store.dart';
+import 'support/import_lines.dart';
+import 'support/rebuild.dart' show Row, insertRow;
+
+const _dav = 'https://nas.example.com/dav';
+
+Row get _folderSource => source('L-old', 'local', {'mount_root': '/music'});
+Row get _davSource =>
+    source('W-old', 'webdav', {'account': 'me', 'root': _dav});
+
+void main() {
+  late Directory temp;
+  late AppDatabase db;
+  var files = 0;
+
+  setUp(() {
+    temp = Directory.systemTemp.createTempSync('pending');
+    db = openTestDb();
+  });
+  tearDown(() async {
+    await db.close();
+    temp.deleteSync(recursive: true);
+  });
+
+  File backup(Map<BackupPart, List<Row>> parts) =>
+      backupOf(File('${temp.path}/${files++}.zip'), parts);
+
+  Future<BackupImportResult> run(File file, [AppDatabase? into]) =>
+      importBackup(
+        into ?? db,
+        BackupFileReader(file),
+        readRules: LibraryReadRules.defaults,
+        grouping: AlbumGrouping.defaults,
+        androidStorage: false,
+      );
+
+  Future<void> retry({
+    AppDatabase? of,
+    BackupLimits limits = const BackupLimits(),
+  }) => retryPending(
+    of ?? db,
+    readRules: LibraryReadRules.defaults,
+    grouping: AlbumGrouping.defaults,
+    androidStorage: false,
+    limits: limits,
+  );
+
+  Future<List<Row>> all(String sql, [AppDatabase? of]) async => [
+    for (final row in await (of ?? db).customSelect(sql).get()) row.data,
+  ];
+
+  Future<Object?> one(String sql) async =>
+      (await all(sql)).single.values.single;
+
+  Future<Object?> held() => one('SELECT count(*) FROM restore_pending');
+
+  Future<int> waiting() => pendingCount(db).getSingle();
+
+  /// A music folder of this device, not scanned yet.
+  Future<int> folder(String uid, String root, [AppDatabase? of]) async {
+    final id = await addSource(of ?? db, uid: uid);
+    await addMount(of ?? db, id, root: root);
+    return id;
+  }
+
+  Future<int> track(
+    int sourceId,
+    String locator, [
+    Row more = const {},
+    AppDatabase? of,
+  ]) => insertRow(of ?? db, 'tracks', {
+    'uid': 'here-$sourceId-$locator',
+    'source_id': sourceId,
+    'locator': locator,
+    'rel_path': locator,
+    'title': locator,
+    'added_at': 1,
+    'updated_at': 1,
+    ...more,
+  });
+
+  Future<void> scanned(int sourceId, [AppDatabase? of]) =>
+      (of ?? db).customStatement(
+        'UPDATE source_mounts SET last_scan_at = 1 WHERE source_id = ?',
+        [sourceId],
+      );
+
+  /// The account of [_davSource], added on this device.
+  Future<void> addAccount() async {
+    final id = await insertRow(db, 'sources', {
+      'uid': 'W-new',
+      'kind': 'webdav',
+      'name': 'W-new',
+      'account': 'me',
+      'root': _dav,
+      'added_at': 1,
+      'updated_at': 1,
+    });
+    await insertRow(db, 'source_mounts', {'source_id': id, 'added_at': 1});
+  }
+
+  /// Two songs of the music folder, in a playlist, a favourite and played.
+  Map<BackupPart, List<Row>> folderFile() => {
+    BackupPart.sources: [_folderSource],
+    BackupPart.tracks: [
+      song('t1', 'L-old', 'a.mp3'),
+      song('t2', 'L-old', 'b.mp3'),
+    ],
+    BackupPart.playlists: [
+      playlist('p1'),
+      playlist(favoritesPlaylistUid, {'kind': 'favorites'}),
+    ],
+    BackupPart.playlistEntries: [
+      entry('e2', 'p1', 't2', {'sort_key': 'a0'}),
+      entry('e1', 'p1', 't1', {'sort_key': 'a1'}),
+      entry('f1', favoritesPlaylistUid, 't1'),
+    ],
+    BackupPart.plays: [play('h1', 't1'), play('h2', 't2')],
+  };
+
+  /// The folder of [folderFile] added here, then scanned.
+  Future<void> scanFolder(int id) async {
+    await track(id, 'a.mp3');
+    await track(id, 'b.mp3');
+    await scanned(id);
+  }
+
+  Future<List<Object?>> listed() async => [
+    for (final row in await all(
+      'SELECT t.locator FROM playlist_entries AS e '
+      'JOIN playlists AS p ON p.id = e.playlist_id '
+      'JOIN tracks AS t ON t.id = e.track_id '
+      "WHERE p.uid = 'p1' AND e.deleted_at IS NULL ORDER BY e.sort_key",
+    ))
+      row['locator'],
+  ];
+
+  test('what waits is written when the scan brings the songs', () async {
+    final here = await folder('L-new', '/music');
+    final result = await run(backup(folderFile()));
+    expect(result.waiting, 5);
+    expect(await waiting(), 5);
+    expect(await listed(), isEmpty);
+
+    await scanFolder(here);
+    await retry();
+
+    expect(await listed(), ['b.mp3', 'a.mp3']);
+    expect(await one('SELECT count(*) FROM playlist_entries'), 3);
+    expect(await one('SELECT count(*) FROM play_log'), 2);
+    expect(await one('SELECT count(*) FROM play_stats'), 2);
+    expect(await held(), 0);
+  });
+
+  test('importing first then scanning ends as importing after', () async {
+    // Two folders holding copies of each other, and a folder of the old
+    // device that is not here, whose files are found by name.
+    final file = backup({
+      BackupPart.sources: [
+        source('A', 'local', {'mount_root': '/one'}),
+        source('B', 'local', {'mount_root': '/two'}),
+        source('C', 'local', {'mount_root': '/gone'}),
+      ],
+      BackupPart.tracks: [
+        song('a', 'A', 'x/song.mp3', {'size_bytes': 5}),
+        song('b', 'B', 'x/song.mp3', {'size_bytes': 5}),
+        song('c', 'C', 'deep/y/moved.mp3', {'size_bytes': 7}),
+        song('d', 'A', 'lost.mp3', {'status': 'missing', 'missing_since': 5}),
+      ],
+      BackupPart.libraryTracks: const [],
+      BackupPart.playlists: [playlist('p1')],
+      BackupPart.playlistEntries: [
+        for (final (i, t) in ['a', 'b', 'c', 'd'].indexed)
+          entry('e-$t', 'p1', t, {'sort_key': 'a$i'}),
+      ],
+      BackupPart.plays: [
+        for (final t in ['a', 'b', 'c', 'd']) play('h-$t', t),
+      ],
+    });
+    // The first folder holds a worse copy of the moved file.
+    Future<void> scanOne(int id, AppDatabase of) async {
+      await track(id, 'x/song.mp3', {'size_bytes': 5}, of);
+      await track(id, 'y/moved.mp3', {'size_bytes': 7}, of);
+      await scanned(id, of);
+    }
+
+    Future<void> scanTwo(int id, AppDatabase of) async {
+      await track(id, 'x/song.mp3', {'size_bytes': 5}, of);
+      await track(id, 'deep/y/moved.mp3', {'size_bytes': 7}, of);
+      await scanned(id, of);
+    }
+
+    Future<List<List<Row>>> state(AppDatabase of) async => [
+      await all(
+        'SELECT m.root, t.locator, t.status FROM tracks AS t '
+        'JOIN source_mounts AS m ON m.source_id = t.source_id '
+        'ORDER BY m.root, t.locator',
+        of,
+      ),
+      for (final (table, order) in const [
+        ('playlist_entries', 'e.uid'),
+        ('play_log', 'e.uid'),
+      ])
+        await all(
+          'SELECT e.uid, m.root, t.locator FROM $table AS e '
+          'JOIN tracks AS t ON t.id = e.track_id '
+          'JOIN source_mounts AS m ON m.source_id = t.source_id '
+          'ORDER BY $order',
+          of,
+        ),
+    ];
+
+    final direct = openTestDb();
+    addTearDown(direct.close);
+    final one = await folder('N1', '/one', direct);
+    final two = await folder('N2', '/two', direct);
+    await scanOne(one, direct);
+    await scanTwo(two, direct);
+    await run(file, direct);
+
+    final first = await folder('N1', '/one');
+    final second = await folder('N2', '/two');
+    await run(file);
+    await scanOne(first, db);
+    await retry();
+    await scanTwo(second, db);
+    await retry();
+
+    expect(await state(db), await state(direct));
+    expect((await state(db))[1], hasLength(4));
+    expect((await state(db))[2], hasLength(4));
+    expect(await held(), 0);
+  });
+
+  test('a failure while attaching loses and repeats nothing', () async {
+    final here = await folder('L-new', '/music');
+    await run(backup(folderFile()));
+    await scanFolder(here);
+    const small = BackupLimits(batchRows: 1);
+
+    await db.customStatement(
+      'CREATE TRIGGER boom BEFORE INSERT ON playlist_entries '
+      "WHEN new.uid = 'e1' BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+    await expectLater(retry(limits: small), throwsA(anything));
+    expect(await one('SELECT count(*) FROM playlist_entries'), 0);
+    expect(await waiting(), 5);
+    await db.customStatement('DROP TRIGGER boom');
+
+    // Between two batches of history.
+    await db.customStatement(
+      'CREATE TRIGGER boom BEFORE INSERT ON play_log '
+      "WHEN new.uid = 'h2' BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+    await expectLater(retry(limits: small), throwsA(anything));
+    expect(await one('SELECT count(*) FROM play_log'), 1);
+    expect(await waiting(), 1);
+    await db.customStatement('DROP TRIGGER boom');
+
+    await retry(limits: small);
+    expect(await one('SELECT count(*) FROM play_log'), 2);
+    expect(await one('SELECT count(*) FROM playlist_entries'), 3);
+    expect(await held(), 0);
+  });
+
+  test('history that was cleared does not come back', () async {
+    final here = await folder('L-new', '/music');
+    await run(backup(folderFile()));
+    await PlayLogWriter(db).deleteRange();
+    expect(await waiting(), 3);
+
+    await scanFolder(here);
+    await retry();
+    expect(await one('SELECT count(*) FROM play_log'), 0);
+    expect(await held(), 0);
+  });
+
+  test('clearing a range keeps the waiting plays outside it', () async {
+    await folder('L-new', '/music');
+    await run(
+      backup({
+        ...folderFile(),
+        BackupPart.plays: [
+          play('h1', 't1', {'played_at': 100}),
+          play('h2', 't1', {'played_at': 200}),
+        ],
+      }),
+    );
+    await PlayLogWriter(db).deleteRange(from: 150, to: 300);
+    expect(
+      await all("SELECT row_key FROM restore_pending WHERE part = 'plays'"),
+      [
+        {'row_key': 'h1'},
+      ],
+    );
+  });
+
+  test('entries of a playlist removed meanwhile are dropped', () async {
+    final here = await folder('L-new', '/music');
+    await run(backup(folderFile()));
+    await db.customStatement(
+      "UPDATE playlists SET deleted_at = 5 WHERE uid = 'p1'",
+    );
+    await scanFolder(here);
+    await retry();
+    // The favourite only.
+    expect(await one('SELECT count(*) FROM playlist_entries'), 1);
+    expect(await held(), 0);
+  });
+
+  test('a heart taken back meanwhile stays taken back', () async {
+    final here = await folder('L-new', '/music');
+    await run(backup(folderFile()));
+    await scanFolder(here);
+    final id = await one("SELECT id FROM tracks WHERE locator = 'a.mp3'");
+    final list = await one(
+      "SELECT id FROM playlists WHERE uid = '$favoritesPlaylistUid'",
+    );
+    await addEntry(
+      db,
+      list! as int,
+      id! as int,
+      sortKey: 'a0',
+      uid: favoriteEntryUid(favoritesPlaylistUid, 'here-$here-a.mp3'),
+    );
+    await db.customStatement('UPDATE playlist_entries SET deleted_at = 5');
+
+    await retry();
+    expect(
+      await one(
+        'SELECT deleted_at FROM playlist_entries WHERE playlist_id = $list',
+      ),
+      5,
+    );
+    expect(await held(), 0);
+  });
+
+  test('importing the same file again keeps one line of each', () async {
+    await folder('L-new', '/music');
+    final file = backup(folderFile());
+    await run(file);
+    final first = await held();
+    await run(file);
+    expect(await held(), first);
+    expect(await waiting(), 5);
+  });
+
+  test('a later file wins over an earlier one', () async {
+    Map<BackupPart, List<Row>> file(String title, String key) => {
+      BackupPart.sources: [_davSource],
+      BackupPart.tracks: [
+        song('t1', 'W-old', 'a.mp3', {'status': 'remote', 'title': title}),
+      ],
+      BackupPart.playlists: [playlist('p1')],
+      BackupPart.playlistEntries: [
+        entry('e1', 'p1', 't1', {'sort_key': key}),
+      ],
+    };
+    await run(backup(file('Old', 'a0')));
+    await run(backup(file('New', 'a5')));
+    await addAccount();
+    await retry();
+    expect(await all('SELECT title FROM tracks'), [
+      {'title': 'New'},
+    ]);
+    expect(await all('SELECT sort_key FROM playlist_entries'), [
+      {'sort_key': 'a5'},
+    ]);
+  });
+
+  test('a favourite of an account comes when the account is added', () async {
+    await run(
+      backup({
+        BackupPart.sources: [_davSource],
+        BackupPart.tracks: [
+          song('t1', 'W-old', 'a.mp3', {'status': 'remote'}),
+        ],
+        BackupPart.playlists: [
+          playlist(favoritesPlaylistUid, {'kind': 'favorites'}),
+        ],
+        BackupPart.playlistEntries: [entry('f1', favoritesPlaylistUid, 't1')],
+      }),
+    );
+    expect(await waiting(), 1);
+    await addAccount();
+    await retry();
+    expect(await one('SELECT count(*) FROM playlist_entries'), 1);
+    expect(await held(), 0);
+  });
+
+  test('a saved album comes when its account is added', () async {
+    await run(
+      backup({
+        BackupPart.sources: [_davSource],
+        BackupPart.savedItems: [saved('s1', 'W-old', 'al')],
+      }),
+    );
+    expect(await waiting(), 1);
+    await addAccount();
+    await retry();
+    expect(await all('SELECT remote_id FROM saved_items'), [
+      {'remote_id': 'al'},
+    ]);
+    expect(await held(), 0);
+  });
+
+  test('the songs of a saved album find it in a later run', () async {
+    await run(
+      backup({
+        BackupPart.sources: [_davSource, _folderSource],
+        BackupPart.tracks: [song('t1', 'L-old', 'a.mp3')],
+        BackupPart.savedItems: [saved('s1', 'W-old', 'al')],
+        BackupPart.savedItemTracks: [savedSong('s1', 't1')],
+      }),
+    );
+    // The album first, the song after.
+    await addAccount();
+    await retry();
+    expect(await one('SELECT count(*) FROM saved_items'), 1);
+    expect(await waiting(), 1);
+    final here = await folder('L-new', '/music');
+    await track(here, 'a.mp3');
+    await scanned(here);
+    await retry();
+    expect(await one('SELECT count(*) FROM saved_item_tracks'), 1);
+    expect(await held(), 0);
+  });
+
+  test('a batch read back stays within its bytes', () async {
+    await folder('L-new', '/music');
+    await run(backup(folderFile()));
+    var after = 0;
+    var batches = 0;
+    while (true) {
+      final batch = await pendingBatch(
+        db,
+        BackupPart.plays,
+        after,
+        const BackupLimits(batchBytes: 10),
+      );
+      if (batch == null) break;
+      expect(batch.ids, hasLength(1));
+      after = batch.ids.last;
+      batches++;
+    }
+    expect(batches, 2);
+  });
+
+  test('a cursor written by a sync is no new state', () async {
+    final here = await folder('L-new', '/music');
+    final states = <String>[];
+    final sub = sourceStates(db).listen(states.add);
+    addTearDown(sub.cancel);
+    await until(() => states.length == 1, what: 'the first state');
+
+    Future<void> set(String column, int value) => db.customUpdate(
+      'UPDATE source_mounts SET $column = $value WHERE source_id = $here',
+      updates: {db.sourceMounts},
+    );
+    await set('scan_cursor', 1);
+    await pumpEventQueue();
+    await set('last_scan_at', 9);
+    await until(() => states.last.contains('9'), what: 'the finished scan');
+    expect(states, hasLength(2));
+  });
+
+  test('the app writes what waits, but not over an import', () async {
+    final here = await folder('L-new', '/music');
+    await run(backup(folderFile()));
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        backupRetryDelayProvider.overrideWithValue(
+          const Duration(milliseconds: 10),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final work = container.read(backupWorkProvider.notifier);
+    expect(work.take(BackupWork.import), isTrue);
+    container.listen(backupRetryProvider, (_, _) {});
+
+    await scanFolder(here);
+    db.markTablesUpdated({db.sourceMounts});
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(await waiting(), 5);
+
+    work.release();
+    await until(() async => await waiting() == 0, what: 'the retry');
+    expect(await listed(), ['b.mp3', 'a.mp3']);
+  });
+}

@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/backup/state/backup_pending_provider.dart';
 import 'package:hilody/src/library/domain/library_tabs.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/library_tabs_providers.dart';
@@ -19,6 +21,7 @@ Future<void> _open(
   double scale = 1,
   Locale locale = const Locale('en'),
   bool offlineTab = false,
+  List<Override> overrides = const [],
 }) => pumpSettings(
   tester,
   location: SettingsPaths.data,
@@ -29,13 +32,74 @@ Future<void> _open(
     if (offlineTab)
       visibleLibraryTabsProvider.overrideWithValue([LibraryTab.offline]),
     ...dataPageOverrides(all),
+    ...overrides,
   ],
+  scaffold: true,
 );
 
 Finder _trash(String name) =>
     find.byWidgetPredicate((w) => w is KIconButton && w.tooltip == name);
 
 void main() {
+  testWidgets('no row while nothing waits', (tester) async {
+    await _open(tester, AllData());
+    expect(find.textContaining('waiting'), findsNothing);
+  });
+
+  testWidgets('waiting items are discarded only after asking', (tester) async {
+    var drops = 0;
+    await _open(
+      tester,
+      AllData()..pending = 318,
+      overrides: [
+        dropBackupPendingProvider.overrideWithValue(() async => drops++),
+      ],
+    );
+    final l = lookupAppLocalizations(const Locale('en'));
+    expect(find.text(l.settingsImportPending(318)), findsOneWidget);
+    final button = find.widgetWithText(
+      FilledButton,
+      l.settingsImportPendingDrop,
+    );
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text(l.settingsImportPendingDropTitle(318)), findsOneWidget);
+    expect(drops, 0);
+    await tester.tap(
+      find.text(
+        MaterialLocalizations.of(tester.element(button)).cancelButtonLabel,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(drops, 0);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(KDestructiveButton, l.settingsImportPendingDrop),
+    );
+    await tester.pumpAndSettle();
+    expect(drops, 1);
+    expect(find.text(l.settingsImportPendingDropped), findsOneWidget);
+  });
+
+  for (final locale in ['en', 'vi']) {
+    testWidgets('the waiting row fits at 200% in $locale', (tester) async {
+      await _open(
+        tester,
+        AllData()..pending = 318,
+        width: 360,
+        scale: 2,
+        locale: Locale(locale),
+      );
+      final l = lookupAppLocalizations(Locale(locale));
+      expect(find.text(l.settingsImportPending(318)), findsOneWidget);
+      expect(find.text(l.settingsImportPendingDrop), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the backup row opens the export page', (tester) async {
     await _open(tester, AllData());
     await tester.tap(find.text('Export to a file'));

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../database/database.dart';
 import '../../database/sqlite_errors.dart';
 import '../../database/state/database_providers.dart';
 import '../../library/state/scan/album_grouping_settings.dart';
@@ -31,7 +32,21 @@ final dropBackupPendingProvider = Provider<Future<void> Function()>((ref) {
 });
 
 /// How long the sources must be quiet before a retry.
-const backupRetryDelay = Duration(seconds: 2);
+final backupRetryDelayProvider = Provider((_) => const Duration(seconds: 2));
+
+/// The sources and their folders as a retry sees them, each state once. The
+/// values, not the tables: a cloud sync writes its cursor to `source_mounts`
+/// after every page.
+Stream<String> sourceStates(AppDatabase db) => db
+    .customSelect(
+      'SELECT s.id, s.deleted_at, m.enabled, m.last_scan_at '
+      'FROM sources AS s LEFT JOIN source_mounts AS m ON m.source_id = s.id '
+      'ORDER BY s.id',
+      readsFrom: {db.sources, db.sourceMounts},
+    )
+    .watch()
+    .map((rows) => rows.map((row) => row.data.values.join(',')).join(';'))
+    .distinct();
 
 /// Writes the waiting lines when a source is added, removed or turned on or
 /// off, or a scan reaches its end, and once at start.
@@ -69,28 +84,16 @@ final backupRetryProvider = Provider<void>((ref) {
     }
   }
 
-  // The values, not the tables: a cloud sync writes its cursor to
-  // `source_mounts` after every page.
-  final changes = db
-      .customSelect(
-        'SELECT s.id, s.deleted_at, m.enabled, m.last_scan_at '
-        'FROM sources AS s LEFT JOIN source_mounts AS m ON m.source_id = s.id '
-        'ORDER BY s.id',
-        readsFrom: {db.sources, db.sourceMounts},
-      )
-      .watch()
-      .map((rows) => rows.map((row) => row.data.values.join(',')).join(';'))
-      .distinct()
-      .listen((_) {
-        timer?.cancel();
-        timer = Timer(backupRetryDelay, () => unawaited(run()));
-      });
+  final delay = ref.watch(backupRetryDelayProvider);
+  void later() {
+    timer?.cancel();
+    timer = Timer(delay, () => unawaited(run()));
+  }
+
+  final changes = sourceStates(db).listen((_) => later());
   ref.listen(backupWorkProvider, (_, next) {
-    if (next == null && owed) {
-      // Not while the provider is still notifying.
-      timer?.cancel();
-      timer = Timer(backupRetryDelay, () => unawaited(run()));
-    }
+    // On the timer: not while the provider is still notifying.
+    if (next == null && owed) later();
   });
   ref.onDispose(() {
     timer?.cancel();
