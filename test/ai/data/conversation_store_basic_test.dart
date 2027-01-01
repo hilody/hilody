@@ -174,6 +174,30 @@ void main() {
     expect(await store.search('  '), isEmpty);
   });
 
+  test('search reads the names and values drawn among the words', () async {
+    final a = await newChat(store);
+    await store.append(
+      NewAiMessage(
+        conversationId: a.id,
+        role: AiMessageRole.user,
+        parts: const [
+          TextPart('So sánh '),
+          DataPart(
+            source: DataSource.album,
+            text: 'hidden tracks',
+            display: '@Divide',
+          ),
+        ],
+      ),
+    );
+    Future<List<int>> ids(String needle) async => [
+      for (final c in await store.search(needle)) c.id,
+    ];
+    expect(await ids('divide'), [a.id]);
+    expect(await ids('sánh @Divide'), [a.id]);
+    expect(await ids('hidden'), isEmpty);
+  });
+
   test('search ignores json syntax and tool rows', () async {
     final a = await newChat(store);
     await addUser(store, a.id, 'hello');

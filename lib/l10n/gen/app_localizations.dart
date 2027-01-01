@@ -10611,7 +10611,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackupExportDesc.
   ///
   /// In en, this message translates to:
-  /// **'Playlists and listening history in one file'**
+  /// **'Playlists, listening history and your edits in one file'**
   String get settingsBackupExportDesc;
 
   /// No description provided for @settingsBackupChoose.
@@ -10648,6 +10648,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{plays, plural, =1{1 play} other{{plays} plays}}'**
   String settingsBackupHistoryCount(int plays);
+
+  /// No description provided for @settingsBackupEdits.
+  ///
+  /// In en, this message translates to:
+  /// **'My edits'**
+  String get settingsBackupEdits;
+
+  /// No description provided for @settingsBackupEditsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags, lyrics, chosen covers, excluded songs'**
+  String get settingsBackupEditsDesc;
 
   /// No description provided for @settingsBackupCountFailed.
   ///
@@ -10702,6 +10714,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Backup saved'**
   String get settingsBackupSaved;
+
+  /// No description provided for @settingsBackupDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 item could not be read and was left out.} other{{n} items could not be read and were left out.}}'**
+  String settingsBackupDropped(int n);
 
   /// No description provided for @settingsBackupDone.
   ///
@@ -18786,8 +18804,74 @@ abstract class AppLocalizations {
   /// Placeholder of the message field.
   ///
   /// In en, this message translates to:
-  /// **'Ask about your music… (/ to choose a skill)'**
+  /// **'Ask about your music… (@ song, / skill)'**
   String get aiChatComposerHint;
+
+  /// Spoken name of the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose context'**
+  String get aiChatMentionListLabel;
+
+  /// Title of the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Context'**
+  String get aiChatMentionListTitle;
+
+  /// Title of the "@" list while it filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Context · “@{query}”'**
+  String aiChatMentionListTitleQuery(String query);
+
+  /// The "@" list with nothing to offer.
+  ///
+  /// In en, this message translates to:
+  /// **'Play a song, open an album or select a few songs to bring them in here.'**
+  String get aiChatMentionEmpty;
+
+  /// Second line of a row of the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Now playing · {title}'**
+  String aiChatMentionNowPlaying(String title);
+
+  /// Second line of the selected songs in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} song selected} other{{count} songs selected}}'**
+  String aiChatMentionSelected(int count);
+
+  /// Second line of the open page in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Open album'**
+  String get aiChatMentionAlbum;
+
+  /// Second line of the open page in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Open artist'**
+  String get aiChatMentionArtist;
+
+  /// Second line of the open page in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Open genre'**
+  String get aiChatMentionGenre;
+
+  /// Second line of the open page in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Open language'**
+  String get aiChatMentionLanguage;
+
+  /// Second line of the open page in the "@" list.
+  ///
+  /// In en, this message translates to:
+  /// **'Open playlist'**
+  String get aiChatMentionPlaylist;
 
   /// Placeholder of the message field while the chat's plugin is gone.
   ///
@@ -19148,18 +19232,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playlist: {label}'**
   String aiChatChipPlaylist(String label);
-
-  /// Tooltip and label of the × of a chip.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove chip {label}'**
-  String aiChatChipRemove(String label);
-
-  /// Screen-reader hint of a chip that cannot be sent.
-  ///
-  /// In en, this message translates to:
-  /// **'This chip\'s tool is off'**
-  String get aiChatChipStruckHint;
 
   /// Name of the now-playing tool group in a note.
   ///
@@ -20690,18 +20762,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No skill matches “/{query}”.'**
   String aiChatSkillNoMatch(String query);
-
-  /// No description provided for @aiChatSkillRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove skill {name}'**
-  String aiChatSkillRemove(String name);
-
-  /// No description provided for @aiChatSkillStruckHint.
-  ///
-  /// In en, this message translates to:
-  /// **'This skill cannot be sent yet'**
-  String get aiChatSkillStruckHint;
 
   /// No description provided for @aiChatSkillUsed.
   ///

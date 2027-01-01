@@ -27,16 +27,20 @@ enum ProgressNoticeTone {
 class ProgressNoticeCard extends StatelessWidget {
   const ProgressNoticeCard({
     super.key,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.title,
     this.subtitle,
     this.progress,
     this.showBar = true,
     this.tone = ProgressNoticeTone.normal,
     this.actions = const [],
-  });
+  }) : assert((icon == null) != (leading == null), 'one of icon and leading');
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// In place of [icon], for work that shows a spinner.
+  final Widget? leading;
   final Widget title;
   final Widget? subtitle;
 
@@ -85,7 +89,7 @@ class ProgressNoticeCard extends StatelessWidget {
                   ? CrossAxisAlignment.start
                   : CrossAxisAlignment.center,
               children: [
-                Icon(icon, color: iconColor),
+                leading ?? Icon(icon, color: iconColor),
                 const KGap(KSpace.x3),
                 Expanded(
                   child: Column(

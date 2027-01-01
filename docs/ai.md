@@ -308,6 +308,31 @@ mixed library; a tool with required arguments has to declare them there.
     (`FillLeftoverInput`), leaving composer text untouched.
   - `chipScopeProvider` (`chat_providers.dart`) reads album/artist/genre/language/playlist
     context chips through public library APIs without capturing `ref`.
+- **Chips named in the text (`variables/mention.dart`, `state/chat_attachments.dart`):**
+  `ChatSessionController.send(text, mentions:)` takes what the text names
+  (`@Divide`, `@nowplaying`, `@selected`). Each name goes to the engine as a
+  marker (`{{@1}}`) it keeps as written; the app then moves each chip and its
+  data to that place and sets `DataPart.display` to the name, which the bubble,
+  copy, the title and history search read and which is never sent. A later
+  mention of the same chip is a short `note:` data block pointing at the first.
+  This relies on two things `ChatCore.prepare` does: an unknown `{{x}}` stays as
+  written, and each chip is followed by its data. A send that comes back
+  otherwise fails and stores nothing. So the real name of a mention travels only
+  inside its data block. Text the user writes is their own: a name they edited,
+  or pasted after a restart (the names are held in memory), is sent as words.
+  Without `mentions`, every attached chip goes with the message, ahead of the
+  text.
+- **Mentions in the composer (`ui/composer/`):** the draft text is the only
+  record of what the message brings; `chatAttachmentsProvider` only keeps what
+  each name stands for, and keeps it after a delete or a send (except
+  `@selected`), so an undo or a paste is a mention again. Typing `@` lists what
+  is offered (`mention_list.dart`), "Ask AI" writes the name into the draft,
+  and a backspace at the end of a name takes all of it
+  (`whole_mention_delete.dart`, a formatter, so on-screen keyboards work too;
+  an undo step of the same shape does the same). A name whose tool is off, or
+  that the last send got no data for, is painted as a warning. The chosen
+  skill is in the text too, as the leading "/name", which is not sent (see
+  [ai-ui.md](ai-ui.md)).
 - **Skill on the wire (`input/skill_wire.dart`):** only the latest user turn
   sends its `SkillPart` in full, before the turn's own parts:
   `<skill-{boundary} name="…">`, the content (text with `<data` and `<skill-`
@@ -340,9 +365,9 @@ mixed library; a tool with required arguments has to declare them there.
   fine without it, or parts over `partsJsonBytes`, gives `SendSkillTooLarge`
   and stores nothing.
 - **What shows is what is sent (`composer_skill.dart`):** `activeSkill` is the
-  one rule for the chip and the send; a skill switched off is none. After a failed read the chip is empty, so
-  the next send only reads again, shows the skill and fails ("could not send");
-  the one after it goes.
+  one rule for the field and the send; a skill switched off is none. After a
+  failed read the field has no "/name", so the next send only reads again,
+  writes the name and fails ("could not send"); the one after it goes.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
   names, and filled variables always travel as `DataPart` (never `TextPart`).
   `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks

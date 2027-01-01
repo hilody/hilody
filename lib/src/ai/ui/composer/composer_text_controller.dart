@@ -1,19 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/variables/mention.dart';
 import '../../domain/variables/template_analysis.dart';
 import '../../domain/variables/variable_catalog.dart';
+import '../../state/chat_view/composer_draft.dart';
 
 /// Whether an input method is composing text (an unfinished word, not a bare
 /// cursor). While it does, the field must not act on Enter or on `{{`.
 bool isComposing(TextEditingValue value) =>
     value.composing.isValid && !value.composing.isCollapsed;
 
-/// The text field's controller: it paints the `{{variables}}` of the text.
+/// The text field's controller: it paints the leading `/skill`, the
+/// `@mentions` and the `{{variables}}` of the text.
 ///
 /// A variable of a group that is off, or one the last send could not fill
-/// ([missing]), is painted as a warning. The range an input method is
-/// composing keeps its underline inside a painted variable, as the default
-/// rendering draws it.
+/// ([missing]), is painted as a warning, and so is a [warned] token. The
+/// range an input method is composing keeps its underline inside a painted
+/// variable, as the default rendering draws it.
 class ComposerTextController extends TextEditingController {
   ComposerTextController.fromValue(super.value) : super.fromValue();
 
@@ -23,6 +26,30 @@ class ComposerTextController extends TextEditingController {
   /// Names of variables the last send refused for lack of data; set by the
   /// field. Shown as warnings until the text changes.
   Set<String> missing = const {};
+
+  /// Every name a mention may use; set by the field. Asked at each use: the
+  /// controller's listeners run before the field is built again.
+  Iterable<String> Function() knownNames = () => const [];
+
+  /// The "/name" of the chosen skill; set by the field, asked at each use.
+  String? Function() skillToken = () => null;
+
+  /// The mentions and the "/name" that cannot be sent; set by the field.
+  Set<String> warned = const {};
+
+  /// The skill's "/name" and the mentions of [text]: painted alike, and each
+  /// deleted whole.
+  List<MentionSpan> tokensIn(String text) {
+    final skill = skillToken();
+    final head = skillHeadLength(text, skill);
+    final mentions = findMentions(text, knownNames());
+    if (head == 0) return mentions;
+    return [
+      (start: 0, end: head, name: skill!),
+      for (final m in mentions)
+        if (m.start >= head) m,
+    ];
+  }
 
   /// Length of the leading "/word" while the skill list is open, else 0.
   /// Painted like a variable when a draft follows; alone it needs no marking.
@@ -37,7 +64,7 @@ class ComposerTextController extends TextEditingController {
     final scheme = Theme.of(context).colorScheme;
     final ok = TextStyle(
       color: scheme.primary,
-      backgroundColor: scheme.primaryContainer.withValues(alpha: 0.5),
+      backgroundColor: scheme.primary.withValues(alpha: 0.1),
     );
     final warn = TextStyle(
       color: scheme.onTertiaryContainer,
@@ -54,6 +81,16 @@ class ComposerTextController extends TextEditingController {
             end: slashEnd,
             name: '',
             kind: TemplateSpanKind.ok,
+          ),
+        // Before the variables: a name may hold one brace.
+        for (final token in tokensIn(text))
+          TemplateSpan(
+            start: token.start,
+            end: token.end,
+            name: '',
+            kind: warned.contains(token.name)
+                ? TemplateSpanKind.groupOff
+                : TemplateSpanKind.ok,
           ),
         ...analyzeTemplate(text, groupEnabled).spans,
       ],

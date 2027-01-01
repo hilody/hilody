@@ -97,6 +97,25 @@ void main() {
     confirmReplace: (_) async => replace,
   );
 
+  test('a saved export keeps the count of what was left out', () async {
+    // A cover whose picture is gone.
+    await db.customStatement(
+      'INSERT INTO custom_covers (kind, item_key, cover_key, updated_at) '
+      "VALUES ('artist', 'YQ', 'cc/cccccccccccccccccccccccccccccccc', 1)",
+    );
+
+    await notifier().start(
+      {BackupChoice.edits},
+      filter: _filter,
+      confirmReplace: (_) async => true,
+    );
+
+    expect(
+      state(),
+      isA<BackupExportSaved>().having((s) => s.dropped, 'dropped', 1),
+    );
+  });
+
   test('saves a file of today and removes the temporary one', () async {
     final stale = File('${folder().path}/old.zip')..createSync(recursive: true);
     List<String>? copied;
@@ -384,6 +403,34 @@ void main() {
     expect(dialogs, 1);
     dialog.complete(null);
     await Future.wait([first, second]);
+  });
+
+  test('the chosen covers come from the data folder', () async {
+    const key = 'aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    File(
+        '${TestAppPaths.under(root).dataDir.path}/custom_covers/'
+        'covers/full/$key.jpg',
+      )
+      ..createSync(recursive: true)
+      ..writeAsBytesSync([1, 2, 3]);
+    await db.customStatement(
+      'INSERT INTO custom_covers (kind, item_key, cover_key, updated_at) '
+      "VALUES ('artist', 'YW5u', ?, 1)",
+      [key],
+    );
+    List<int>? image;
+    picker.onWriteFile = (target, source) async {
+      image = unzip(source)['covers/$key.jpg'];
+      return const Ok(null);
+    };
+
+    await notifier().start(
+      {BackupChoice.edits},
+      filter: _filter,
+      confirmReplace: (_) async => true,
+    );
+
+    expect(image, [1, 2, 3]);
   });
 
   test('the writer stops between batches', () async {
