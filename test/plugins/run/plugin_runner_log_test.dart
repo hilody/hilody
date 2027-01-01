@@ -143,7 +143,7 @@ void main() {
       expect(e.requests.single.status, 500);
     });
 
-    test('without logText only kind, status, time and declared hosts '
+    test('without logText only kind, status, time and masked hosts '
         'are kept', () async {
       final engine = FakePluginEngine((req, fetch) async {
         await fetch(
@@ -213,11 +213,68 @@ void main() {
           for (final q in e.requests)
             (q.method, q.host, q.path, q.status, q.ms),
         ],
-        [('', 'music.example.com', '', 500, 12), ('', '', '', null, 3)],
+        [
+          ('', 'music.example.com', '', 500, 12),
+          ('', '***.example', '', null, 3),
+        ],
       );
       expect(jsonEncode(e.toJson()), isNot(contains('ello')));
       expect(lines.join('\n'), isNot(contains('ello')));
       expect(lines.where((l) => l.contains('failed')), hasLength(1));
+    });
+
+    Future<List<String>> hostsWithoutText({bool overflow = false}) async {
+      final handler = RecordingFetchHandler((req, ctx) async {
+        if (overflow) {
+          ctx.addMask([for (var i = 0; i < 300; i++) 'secret-value-$i']);
+        }
+        ctx.requests.addAll(const [
+          RunLogRequest(
+            method: 'GET',
+            host: 'other.example.org',
+            path: '/a',
+            status: 200,
+            ms: 1,
+          ),
+          RunLogRequest(
+            method: 'GET',
+            host: '$apiKey.example.com',
+            path: '/b',
+            status: 200,
+            ms: 1,
+          ),
+        ]);
+        return EngineFetchResponse.failure(EngineFetchOutcome.network);
+      });
+      final engine = FakePluginEngine((req, fetch) async {
+        await fetch(
+          EngineFetchRequest(
+            installId: req.installId,
+            method: 'GET',
+            url: 'https://other.example.org/a',
+            headers: const [],
+            body: Uint8List(0),
+            deadlineMs: 1000,
+            maxSends: 1,
+          ),
+        );
+        return scriptError('boom');
+      });
+      await start(engine: engine, handler: handler);
+      await r.runner.run(runRequest(logText: false));
+      return [for (final q in (await events()).single.requests) q.host];
+    }
+
+    test('without logText an undeclared host is kept, a saved value in one '
+        'hidden', () async {
+      expect(await hostsWithoutText(), [
+        'other.example.org',
+        '***.example.com',
+      ]);
+    });
+
+    test('without logText no host is kept after mask overflow', () async {
+      expect(await hostsWithoutText(overflow: true), ['', '']);
     });
 
     test('timeout, memory and internal failures are written', () async {
@@ -372,6 +429,15 @@ void main() {
       final engine = FakePluginEngine();
       final handler = RecordingFetchHandler((req, ctx) async {
         ctx.addMask([for (var i = 0; i < 300; i++) 'secret-value-${i + 1000}']);
+        ctx.requests.add(
+          const RunLogRequest(
+            method: 'GET',
+            host: 'secret-value-1299.example.com',
+            path: '/some/path',
+            status: null,
+            ms: 1,
+          ),
+        );
         return EngineFetchResponse.failure(EngineFetchOutcome.network);
       });
       await start(engine: engine, handler: handler);
@@ -399,6 +465,7 @@ void main() {
       final e = (await events()).single;
       expect(e.message, '…');
       expect(e.script, 'search');
+      expect(e.requests.single.host, '…');
     });
   });
 

@@ -195,6 +195,23 @@ void main() {
     });
   });
 
+  test('a value is hidden in a host whatever its case', () {
+    final out = redactor(append: ['MyTenant']).apply(
+      event(
+        requests: const [
+          RunLogRequest(
+            method: 'GET',
+            host: 'mytenant.example.com',
+            path: '/',
+            status: 200,
+            ms: 1,
+          ),
+        ],
+      ),
+    );
+    expect(out.requests.single.host, '***.example.com');
+  });
+
   group('input of a script whose input is not logged', () {
     final input = {
       'lines': ['Hello darling how are you', 'short'],
@@ -216,7 +233,7 @@ void main() {
       expect(out.console, ['sent ***']);
     });
 
-    test('every input string of 8 or more characters is hidden', () {
+    test('every input string of 4 or more characters is hidden', () {
       final r = redactor(hiddenInput: input);
       final out = r.apply(
         event(
@@ -227,7 +244,7 @@ void main() {
       );
       expect(out.message, 'bad prompt: ***');
       expect(out.stack, 'for *** by ***');
-      expect(out.console, ['***', 'short ok']);
+      expect(out.console, ['***', '*** ok']);
     });
 
     test('nothing of the input is hidden when it is logged', () {

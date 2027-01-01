@@ -475,7 +475,7 @@ void main() {
   });
 
   group('fetch binding', () {
-    test('the snapshot holds the manifest hosts', () async {
+    test('the snapshot holds the install', () async {
       final engine = FakePluginEngine((req, fetch) async {
         await fetch(_request(req.installId));
         return FakePluginEngine.okResult();
@@ -484,7 +484,6 @@ void main() {
       await r.runner.run(runRequest());
 
       final (_, ctx) = r.handler.seen.single;
-      expect(ctx.manifestHosts, {'music.example.com'});
       expect(ctx.installId, demoPluginId);
     });
 

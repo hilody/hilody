@@ -37,13 +37,15 @@ class RunLogRecorder {
   final DateTime Function() _clock;
 
   /// Notes a run that ended with [outcome] (the engine's [result] when it
-  /// answered). Written: a failed run, and a run that only printed to the
+  /// answered), hidden by [redactor] (see [redactorFor]; null: nothing is
+  /// written). Written: a failed run, and a run that only printed to the
   /// console. Never throws.
   void recordRun({
     required PluginRunRequest request,
     required PreparedRun prepared,
     required JobContext context,
     required RunOutcome outcome,
+    required LogRedactor? redactor,
     EngineResult? result,
   }) {
     try {
@@ -60,14 +62,10 @@ class RunLogRecorder {
           _fetchFailureOf(outcome)?.kind == FetchFailureKind.tls) {
         kind = 'tls';
       }
-      final redactor = LogRedactor(
-        schema: prepared.configSchema,
-        storedConfig: prepared.storedConfig,
-        configAppend: request.configAppend.values,
-        storageJsons: [prepared.storageJson, ?result?.storageJson],
-        headerSecrets: context.maskValues,
-        hiddenInput: request.logInput || streaming ? null : request.input,
-      );
+      if (redactor == null) {
+        _applog.warning('A plugin run was not logged: no redactor');
+        return;
+      }
       final jsError = result?.jsError;
       final event = RunLogEvent(
         time: _clock(),
@@ -96,7 +94,7 @@ class RunLogRecorder {
             ? context.requests
             : [
                 for (final r in context.requests)
-                  _withoutText(r, prepared.manifestHosts),
+                  _withoutText(r, overflow: context.maskOverflow),
               ],
       );
       _log.append(
@@ -121,7 +119,7 @@ class RunLogRecorder {
           // On overflow the redactor is incomplete: print no script-chosen text.
           blockedHost: blocked == null
               ? null
-              : (context.maskOverflow ? '…' : redactor.text(blocked)),
+              : (context.maskOverflow ? '…' : redactor.host(blocked)),
         ),
       );
     } on Object catch (error) {
@@ -129,8 +127,8 @@ class RunLogRecorder {
     }
   }
 
-  /// [event] with message, stack, console and request paths replaced by `…`
-  /// (kind, script and counts stay): used when the run's secrets did not all
+  /// [event] with message, stack, console, request hosts and paths replaced by
+  /// `…` (kind, script and counts stay): used when the run's secrets did not all
   /// fit in the mask set, so free text cannot be masked reliably.
   RunLogEvent _withoutFreeText(RunLogEvent event) => RunLogEvent(
     time: event.time,
@@ -143,14 +141,17 @@ class RunLogRecorder {
     message: event.message == null ? null : '…',
     stack: event.stack == null ? null : '…',
     console: [for (final _ in event.console) '…'],
-    requests: [for (final r in event.requests) r.copyWith(path: '…')],
+    requests: [
+      for (final r in event.requests)
+        r.copyWith(host: r.host.isEmpty ? '' : '…', path: '…'),
+    ],
   );
 
   /// What is left of a request of a run whose text is not logged.
-  RunLogRequest _withoutText(RunLogRequest r, Set<String> manifestHosts) =>
+  RunLogRequest _withoutText(RunLogRequest r, {required bool overflow}) =>
       RunLogRequest(
         method: '',
-        host: manifestHosts.contains(r.host) ? r.host : '',
+        host: overflow ? '' : r.host,
         path: '',
         status: r.status,
         ms: r.ms,
@@ -195,6 +196,33 @@ class RunLogRecorder {
     } on Object catch (error) {
       _applog.warning('A rejected output was not logged: ${error.runtimeType}');
     }
+  }
+}
+
+/// What hides the run's secrets, in its log event and in the host names it
+/// reports; [storageAfter] is the storage the script left. Null when it cannot
+/// be built (a saved URL that does not decode): then nothing may be shown.
+LogRedactor? redactorFor({
+  required PluginRunRequest request,
+  required PreparedRun prepared,
+  required JobContext context,
+  String? storageAfter,
+}) {
+  try {
+    return LogRedactor(
+      schema: prepared.configSchema,
+      storedConfig: prepared.storedConfig,
+      configAppend: request.configAppend.values,
+      storageJsons: [prepared.storageJson, ?storageAfter],
+      headerSecrets: context.maskValues,
+      hiddenInput:
+          request.stream != null || (request.logInput && request.logText)
+          ? null
+          : request.input,
+    );
+  } on Object catch (error) {
+    _applog.warning('A run redactor was not built: ${error.runtimeType}');
+    return null;
   }
 }
 

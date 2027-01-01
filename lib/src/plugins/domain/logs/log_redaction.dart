@@ -9,12 +9,12 @@ const redactionMask = '***';
 /// What replaces a path segment that looks like a token.
 const _segmentMask = '…';
 
-/// Shortest user-entered config value that is hidden (shorter ones would
-/// blank ordinary words of a message).
+/// Shortest user-entered config value or hidden run input that is hidden
+/// (shorter ones would blank ordinary words of a message).
 const _minConfigLength = 4;
 
-/// Shortest value of the other sources (storage, headers, run input, tokens of
-/// a multi-value setting) that is hidden.
+/// Shortest value of the other sources (storage, headers, tokens of a
+/// multi-value setting) that is hidden.
 const _minOtherLength = 8;
 
 /// Shortest path segment of token characters that is hidden.
@@ -58,11 +58,21 @@ class LogRedactor {
   final List<String> _secrets;
 
   /// [text] with every known secret replaced by [redactionMask].
-  String text(String text) {
+  String text(String text) => _mask(text, _secrets);
+
+  /// [host] through [text], ignoring case: a URL lowercases its host, so a
+  /// value typed as `MyTenant` shows there as `mytenant`.
+  String host(String host) => _mask(host.toLowerCase(), _lowerSecrets);
+
+  late final List<String> _lowerSecrets = [
+    for (final secret in _secrets) secret.toLowerCase(),
+  ];
+
+  static String _mask(String text, List<String> secrets) {
     // Spans of every secret on the original text, merged, so the tail of a
     // second secret that overlaps the first is hidden too.
     final spans = <(int, int)>[];
-    for (final secret in _secrets) {
+    for (final secret in secrets) {
       var at = text.indexOf(secret);
       while (at >= 0) {
         spans.add((at, at + secret.length));
@@ -126,7 +136,7 @@ class LogRedactor {
     console: [for (final line in event.console) text(line)],
     requests: [
       for (final r in event.requests)
-        r.copyWith(host: text(r.host), path: path(r.path)),
+        r.copyWith(host: host(r.host), path: path(r.path)),
     ],
   );
 }
@@ -178,9 +188,9 @@ List<String> _build(
     if (value.isNotEmpty) values.add(value);
   }
   for (final value in _stringLeaves(hiddenInput, keys: false)) {
-    if (value.length >= _minOtherLength) values.add(value);
+    if (value.length >= _minConfigLength) values.add(value);
     for (final line in value.split(_lineSplit)) {
-      if (line.length >= _minOtherLength) values.add(line);
+      if (line.length >= _minConfigLength) values.add(line);
     }
   }
   final all = <String>{

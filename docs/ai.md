@@ -213,7 +213,9 @@ the error and stack trace while storing `'tool failed'`.
       `env.recordSent` with the cumulative `runs` prefix built from
       `request.input` (rechecking `cancelled()` and the time budget right before
       returning `true`, keeping the queue slot free of slow work); `onFinish`
-      collects distinct `contactedHosts` (up to 32), carries `outcome.hostsMore`
+      collects distinct `contactedHosts` (up to 32; full names with the plugin's
+      secrets already masked, empty with `hostsMore` when they could not all be
+      known), carries `outcome.hostsMore`
       (and sets `hostsMore` if combined distinct hosts exceed 32) into the final
       `ToolSent` and persisted `SentPart` (`hostsMore` defaults to `false` on
       older rows), and records rate-limit state without resending `recordSent`.

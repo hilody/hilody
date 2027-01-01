@@ -335,18 +335,19 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   512 KiB, 7 d retention, max 500 entries, > 64 KiB on isolate). Records failed
   runs, `reportRejectedOutput` (`invalidResponse`, fixed reason), and `RunOk`
   with console output; `logInput: false` suppresses `query`. `logText: false`
-  drops query, console, stack, every message, request method and path, and any
-  host the manifest does not declare (also from the app log line), keeping the
-  kind, status codes and durations. Chat/streaming
+  drops query, console, stack, every message, request method and path (and the
+  blocked host from the app log line), keeping the kind, status codes, durations
+  and masked host names. Chat/streaming
   failures drop console, stack, and free-form message text (keeping status,
   error kind, optional leading `ai:<code>`) while retaining request records
   (redacted host/path). `LogRedactor` masks on a best-effort basis (`***`):
   user-typed config (>= 4 chars + URL parts + >= 8 tokens; selects and toggles
   excluded), pre/post storage (>= 8), `configAppend`, sensitive headers
   (`Authorization`, `Cookie`, `Set-Cookie`, `*token*`, `*key*`; cap 256 masks,
-  overflow collapses free text/paths to `…`), path segments >= 16 token chars,
-  and non-streaming hidden input (>= 8 UTF-16 units). Short or transformed
-  secrets can survive.
+  overflow collapses free text, hosts and paths to `…`, and `logText: false`
+  runs keep no host), path segments >= 16 token chars, and non-streaming hidden
+  input (`logInput` or `logText` false; >= 4 UTF-16 units). Host names are
+  matched ignoring case. Short or transformed secrets can survive.
 - **Contacted hosts on `RunOutcome` (`run_outcome.dart`, `plugin_http.dart`,
   `plugin_fetch_rules.dart`, `fetch_judgement.dart`, `plugin_runner.dart`).**
   Outcomes of dispatched runs (`RunOk`, `RunScriptError`, `RunFailed`,
@@ -359,12 +360,13 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   still counts. Requests refused before sending (blocked URL, invalid request,
   spacing wait expired, cancelled before dispatch, blocked address, or exhausted lookup/connect budget before any dial)
   are excluded, while a sent request still in flight when the run is cancelled
-  or hits its outer deadline is included. A host matched only by a wildcard
-  manifest rule is reported as the rule pattern (e.g. `*.example.com`) rather
-  than the concrete subdomain so subdomain secrets never leak; every other host,
-  declared or not, is reported as is. `contactedHosts` keeps
-  distinct lower-case entries in first-seen order up to its own cap
-  (`JobContext.maxContactedHosts = 32`); `hostsMore` is true once another
+  or hits its outer deadline is included. The names are masked once, at the end
+  of the run, by the same `LogRedactor` as the run log (so a value the run itself
+  stored is hidden too) and hosts that then read the same are listed once; after
+  mask overflow, or when the redactor cannot be built, no name is listed and
+  `hostsMore` is true. `contactedHosts` keeps distinct lower-case names (without
+  a final dot) in first-seen order up to its own cap
+  (`JobContext.maxContactedHosts = 32`); `hostsMore` is also true once another
   distinct host is contacted past the cap. Pre-dispatch outcomes (`RunBusy`,
   `RunPaused`, `RunNeedsConfig`, `RunUnavailable`, pre-dispatch `RunCancelled`)
   leave `contactedHosts` empty and `hostsMore` false.

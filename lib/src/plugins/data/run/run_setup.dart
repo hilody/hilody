@@ -26,7 +26,6 @@ class PreparedRun {
     required this.files,
     required this.entry,
     required this.config,
-    required this.manifestHosts,
     required this.storageJson,
     required this.storageRev,
     required this.rowUpdatedAt,
@@ -43,7 +42,6 @@ class PreparedRun {
 
   /// `(key, JSON text)`, `configAppend` already merged.
   final List<(String, String)> config;
-  final Set<String> manifestHosts;
   final String storageJson;
 
   /// The storage's clear counter and the plugin row's `updated_at` as read
@@ -174,7 +172,6 @@ Future<RunSetup> prepareRun(
       sessionAllowed: sessionHost == null
           ? null
           : () => sessionHostOf!(row, manifest) == sessionHost,
-      manifestHosts: manifest.hosts.toSet(),
       storageJson: kept.json,
       storageRev: kept.rev,
       rowUpdatedAt: row.updatedAt,

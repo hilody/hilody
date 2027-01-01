@@ -82,9 +82,10 @@ sealed class RunOutcome {
   const RunOutcome({this.contactedHosts = const [], this.hostsMore = false});
 
   /// Distinct hosts of requests actually sent in this run, in first-seen
-  /// order (recorded in the transport right before bytes go out; wildcard
-  /// manifest rules are reported as `*.base`). Empty when nothing ran or no
-  /// request reached the wire.
+  /// order (recorded in the transport right before bytes go out), with the
+  /// secrets the run knows hidden in each name. Empty when nothing ran, no
+  /// request reached the wire, or the secrets could not all be known (then
+  /// [hostsMore] is true).
   final List<String> contactedHosts;
 
   /// True when the run contacted more distinct hosts than the per-run cap, so

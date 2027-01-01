@@ -130,7 +130,7 @@ class StreamFetchHandler {
       deadline: judged.timeLeft,
       cancel: entry.cancel,
       lifetime: lifetime,
-      onSending: () => context.recordContactedHost(judged.reportedHost),
+      onSending: () => context.recordContactedHost(judged.url.host),
     );
     switch (answer) {
       case Err(:final error):
