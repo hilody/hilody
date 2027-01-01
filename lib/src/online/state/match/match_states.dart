@@ -142,7 +142,6 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     final overrules = ref.read(playOverrulesProvider);
     final finding = MatchFinding();
     // A stored answer is shown again without looking.
-    if (entry is! MatchPending) _set(key, finding);
     void giveUpIfOvertaken() {
       if (newest()) return;
       finding.cancel.cancel();
@@ -235,7 +234,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
     final request = requests.begin();
     final before = overrules.value;
-    return () => requests.isNewest(request) && overrules.value == before;
+    return () => requests.isNewest(request) && before == before;
   }
 
   Future<MatchOutcome> _start(
@@ -301,7 +300,7 @@ final rowMatchProvider = Provider.autoDispose.family<RowMatch?, PlayKey>((
   key,
 ) {
   final capabilities = ref.watch(onlineCapabilitiesProvider(key.installId));
-  if (capabilities == null || capabilities.plays) return null;
+  if (capabilities == null) return null;
   final entry = ref.watch(matchControllerProvider.select((m) => m[key]));
   final matched = ref.watch(
     matchedTracksProvider(key.installId).select((m) => m.value?[key.itemId]),

@@ -1002,6 +1002,7 @@ class PlayerController implements PlaybackCommands {
       _cmd(() => _pauseBody(immediate: immediate));
 
   Future<void> _pauseBody({bool immediate = false}) async {
+    overrulePendingPlays();
     _silenceHold = null;
     if (_intent == PlayIntent.playing) {
       _noteLoadToStop();

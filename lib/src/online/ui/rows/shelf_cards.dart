@@ -62,7 +62,7 @@ List<Widget> shelfSlivers(
           seeAllTooltip: onlyLabel ?? l10n.libraryShelfSeeAll,
           seeAllLabel: onlyLabel ?? l10n.onlineSeeAllOf(section.title ?? ''),
           itemBuilder: (_, i) => Consumer(
-            builder: (_, ref, _) => OnlineCardTile(
+            builder: (context, ref, _) => OnlineCardTile(
               card: section.cards[i],
               listKey: listKey,
               cellFooterExtent: footer,

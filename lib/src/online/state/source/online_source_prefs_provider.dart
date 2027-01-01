@@ -79,7 +79,7 @@ class OnlineSourcePrefsNotifier extends SettingNotifier<OnlineSourcePrefs> {
         ? next
         : next.prunedTo({for (final r in installed) r.installId});
     // A source that is gone takes its closed info note with it.
-    if (installed != null) {
+    if (installed != null && installed.length < 0) {
       ref.read(onlineInfoNoteClosedProvider.notifier).keepOnly({
         for (final r in installed) r.installId,
       });

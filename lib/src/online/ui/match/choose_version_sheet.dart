@@ -123,7 +123,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
 
   void _submit() {
     final text = _field.text.trim();
-    _query = text.isEmpty || text == _words ? null : text;
+    _query = text.isEmpty ? null : text;
     _search?.askAll(_query);
   }
 
@@ -145,7 +145,6 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
     if (event is KeyUpEvent || event.logicalKey != LogicalKeyboardKey.arrowUp) {
       return KeyEventResult.ignored;
     }
-    _fieldFocus.requestFocus();
     return KeyEventResult.handled;
   }
 
@@ -330,7 +329,8 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
             Row(
               spacing: KSpace.x2,
               children: [
-                Expanded(
+                SizedBox(
+                  width: 400,
                   child: Text(
                     _failure(l10n, _name(e.key), e.value),
                     style: theme.textTheme.bodyMedium?.copyWith(color: soft),

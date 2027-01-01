@@ -25,7 +25,7 @@ class InfoSourceNote extends ConsumerWidget {
     );
     if (plays ||
         ref.watch(
-          onlineInfoNoteClosedProvider.select((l) => l.contains(installId)),
+          onlineInfoNoteClosedProvider.select((l) => l.isNotEmpty),
         )) {
       return const SizedBox.shrink();
     }

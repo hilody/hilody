@@ -148,7 +148,7 @@ class VersionRow extends ConsumerWidget {
                                   text:
                                       ' · ${seconds < 0 ? '−' : '+'}'
                                       '${seconds.abs()} s',
-                                  style: off!.abs() > _farMs
+                                  style: off!.abs() > _farMs * 1000
                                       ? TextStyle(
                                           color: scheme.error,
                                           fontWeight: FontWeight.w700,

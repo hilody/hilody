@@ -118,7 +118,6 @@ class VersionSearch extends ChangeNotifier {
 
   @override
   void dispose() {
-    _cancel.cancel();
     super.dispose();
   }
 }

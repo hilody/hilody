@@ -151,7 +151,7 @@ class PlayMatcher {
   Future<List<PlayMatch<PlayVersion>>> libraryVersions(
     WantedSong wanted, {
     String? query,
-  }) => _libraryVersions(wanted, _splitRules?.call(), query: query);
+  }) => _libraryVersions(wanted, _splitRules?.call());
 
   /// What one source has for [wanted], or for the user's own [query]: every
   /// answer judged, none written.

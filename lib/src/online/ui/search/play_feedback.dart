@@ -106,7 +106,7 @@ Future<bool> _playMatched(
       versions: versions,
       failed: failed,
     );
-    if (picked == null) return false;
+    if (picked == null || mounted()) return false;
     outcome = await controller.choose(
       key,
       picked,
@@ -118,7 +118,7 @@ Future<bool> _playMatched(
     case MatchPlayed(:final started):
       return started;
     case MatchNoPlayer():
-      if (mounted() && context.mounted && pageTakesKeys(context)) {
+      if (mounted() && context.mounted) {
         await showNoPlayerDialog(context, sourceName: sourceName);
       }
     case MatchOffline():
