@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor;
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/backup/data/backup_file_reader.dart';
@@ -13,8 +16,13 @@ import 'package:hilody/src/backup/state/backup_work_provider.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/row_uids.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/favorites_repository.dart';
+import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart';
+import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/data/play_log_writer.dart';
 
@@ -320,41 +328,193 @@ void main() {
   test('entries of a playlist removed meanwhile are dropped', () async {
     final here = await folder('L-new', '/music');
     await run(backup(folderFile()));
-    await db.customStatement(
-      "UPDATE playlists SET deleted_at = 5 WHERE uid = 'p1'",
-    );
-    await scanFolder(here);
+    expect(await PlaylistRepository(db).deletePlaylist('p1'), isTrue);
+    // The song of the removed entry is still to be found.
+    await track(here, 'a.mp3');
+    await scanned(here);
     await retry();
-    // The favourite only.
-    expect(await one('SELECT count(*) FROM playlist_entries'), 1);
-    expect(await held(), 0);
+    expect(
+      await all(
+        'SELECT row_key FROM restore_pending '
+        "WHERE part IN ('playlist_entries', 'plays') ORDER BY row_key",
+      ),
+      [
+        {'row_key': 'h2'},
+      ],
+    );
   });
 
-  test('a heart taken back meanwhile stays taken back', () async {
+  const favoriteEntries =
+      'SELECT count(*) FROM playlist_entries AS e '
+      'JOIN playlists AS p ON p.id = e.playlist_id '
+      "WHERE p.uid = '$favoritesPlaylistUid'";
+
+  Future<List<String>> favoriteUids() async => [
+    for (final row in await all(
+      'SELECT e.uid FROM playlist_entries AS e '
+      'JOIN playlists AS p ON p.id = e.playlist_id '
+      "WHERE p.uid = '$favoritesPlaylistUid' AND e.deleted_at IS NULL",
+    ))
+      row['uid']! as String,
+  ];
+
+  Future<PlaylistRemoval> unlist() async => (await PlaylistRepository(
+    db,
+    now: () => 10,
+  ).removeEntries(favoritesPlaylistUid, await favoriteUids()))!;
+
+  // Every way the app takes a heart back.
+  for (final (name, takeBack) in <(String, Future<void> Function(TrackId))>[
+    (
+      'the heart button',
+      (id) => FavoritesRepository(db).setFavorite([id], false),
+    ),
+    (
+      'a removal that was not undone',
+      (_) async => PlaylistRepository(db).commitRemoval(await unlist()),
+    ),
+    (
+      'the cleanup of removed entries',
+      (_) async {
+        await unlist();
+        await purgeRemovedPlaylistEntries(db, before: 20);
+      },
+    ),
+  ]) {
+    test('a heart taken back by $name stays taken back', () async {
+      final here = await folder('L-new', '/music');
+      await run(backup(folderFile()));
+      // The scan shows the song before the import's heart is written.
+      final id = TrackId(await track(here, 'a.mp3'));
+      await FavoritesRepository(db).setFavorite([id], true);
+      await takeBack(id);
+
+      await track(here, 'b.mp3');
+      await scanned(here);
+      await retry();
+      expect(await favoriteUids(), isEmpty);
+      expect(await held(), 0);
+
+      // Nothing waits any more: the cleanup takes the tombstone.
+      await purgeRemovedPlaylistEntries(
+        db,
+        before: DateTime.now().millisecondsSinceEpoch + 1,
+      );
+      expect(await one(favoriteEntries), 0);
+    });
+  }
+
+  test('with no heart waiting a removed one leaves no trace', () async {
+    final here = await folder('L-new', '/music');
+    final id = TrackId(await track(here, 'a.mp3'));
+    final favorites = FavoritesRepository(db);
+    await favorites.setFavorite([id], true);
+    await favorites.setFavorite([id], false);
+    expect(await one(favoriteEntries), 0);
+  });
+
+  test('a play whose song is still missing is not rewritten', () async {
+    final here = await folder('L-new', '/music');
+    await run(backup(folderFile()));
+    await db.customStatement(
+      'CREATE TRIGGER untouched BEFORE UPDATE ON restore_pending '
+      "WHEN old.part = 'plays' BEGIN SELECT RAISE(ABORT, 'rewritten'); END",
+    );
+    await track(here, 'a.mp3');
+    await scanned(here);
+    await retry();
+    expect(await one('SELECT count(*) FROM play_log'), 1);
+  });
+
+  test('songs of the folders are read only when a folder line waits', () async {
+    final seen = _Statements();
+    final logged = AppDatabase(
+      NativeDatabase.memory(setup: configureConnection).interceptWith(seen),
+    );
+    addTearDown(logged.close);
+    bool read() =>
+        seen.sql.any((s) => s.contains('INSERT INTO restore_tracks'));
+    Future<void> importThenRetry(Row from, String status) async {
+      await run(
+        backup({
+          BackupPart.sources: [from],
+          BackupPart.tracks: [
+            song('t-$status', from['uid']! as String, 'a.mp3', {
+              'status': status,
+            }),
+          ],
+          BackupPart.plays: [play('h-$status', 't-$status')],
+        }),
+        logged,
+      );
+      seen.sql.clear();
+      await retry(of: logged);
+    }
+
+    await importThenRetry(_davSource, 'remote');
+    expect(read(), isFalse);
+    await importThenRetry(_folderSource, 'present');
+    expect(read(), isTrue);
+  });
+
+  test('a song of a folder removed on the old device waits for a folder '
+      'to be added', () async {
+    await run(
+      backup({
+        BackupPart.sources: [
+          source('X-old', 'local', {
+            'mount_root': '/music/sub',
+            'deleted_at': 9,
+          }),
+        ],
+        BackupPart.tracks: [
+          song('t1', 'X-old', 'a.mp3', {'status': 'hidden', 'size_bytes': 5}),
+        ],
+        BackupPart.playlists: [playlist('p1')],
+        BackupPart.playlistEntries: [entry('e1', 'p1', 't1')],
+      }),
+    );
+    expect(await all('SELECT * FROM tracks'), isEmpty);
+
+    final here = await folder('L-new', '/music');
+    await track(here, 'sub/a.mp3', {'size_bytes': 5});
+    await scanned(here);
+    await retry();
+    expect(await listed(), ['sub/a.mp3']);
+  });
+
+  test('a failed import still counts what waits', () async {
+    await folder('L-new', '/music');
+    final counts = <int>[];
+    final sub = pendingCount(db).watchSingle().listen(counts.add);
+    addTearDown(sub.cancel);
+    await until(() => counts.isNotEmpty, what: 'the first count');
+    await db.customStatement(
+      'CREATE TRIGGER boom BEFORE INSERT ON restore_pending '
+      "WHEN new.part = 'plays' BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+    final result = await run(backup(folderFile()));
+    expect(result.status, BackupImportStatus.partial);
+    await until(() => counts.last == 3, what: 'the lines of the library');
+  });
+
+  test('a failed retry still counts what was written', () async {
     final here = await folder('L-new', '/music');
     await run(backup(folderFile()));
     await scanFolder(here);
-    final id = await one("SELECT id FROM tracks WHERE locator = 'a.mp3'");
-    final list = await one(
-      "SELECT id FROM playlists WHERE uid = '$favoritesPlaylistUid'",
+    final counts = <int>[];
+    final sub = pendingCount(db).watchSingle().listen(counts.add);
+    addTearDown(sub.cancel);
+    await until(() => counts.isNotEmpty, what: 'the first count');
+    await db.customStatement(
+      'CREATE TRIGGER boom BEFORE INSERT ON play_log '
+      "WHEN new.uid = 'h2' BEGIN SELECT RAISE(ABORT, 'boom'); END",
     );
-    await addEntry(
-      db,
-      list! as int,
-      id! as int,
-      sortKey: 'a0',
-      uid: favoriteEntryUid(favoritesPlaylistUid, 'here-$here-a.mp3'),
+    await expectLater(
+      retry(limits: const BackupLimits(batchRows: 1)),
+      throwsA(anything),
     );
-    await db.customStatement('UPDATE playlist_entries SET deleted_at = 5');
-
-    await retry();
-    expect(
-      await one(
-        'SELECT deleted_at FROM playlist_entries WHERE playlist_id = $list',
-      ),
-      5,
-    );
-    expect(await held(), 0);
+    await until(() => counts.last == 1, what: 'the play left');
   });
 
   test('importing the same file again keeps one line of each', () async {
@@ -513,4 +673,42 @@ void main() {
     await until(() async => await waiting() == 0, what: 'the retry');
     expect(await listed(), ['b.mp3', 'a.mp3']);
   });
+
+  test('a retry that fails lets go of the work', () async {
+    final here = await folder('L-new', '/music');
+    await run(backup(folderFile()));
+    await scanFolder(here);
+    await db.customStatement(
+      'CREATE TRIGGER boom BEFORE INSERT ON playlist_entries '
+      "BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        backupRetryDelayProvider.overrideWithValue(Duration.zero),
+      ],
+    );
+    addTearDown(container.dispose);
+    final works = <BackupWork?>[];
+    container.listen(backupWorkProvider, (_, next) => works.add(next));
+    container.listen(backupRetryProvider, (_, _) {});
+    await until(() => works.length == 2, what: 'the failed retry to end');
+    expect(works, [BackupWork.retry, null]);
+  });
+}
+
+/// Every statement run through `customStatement`.
+class _Statements extends QueryInterceptor {
+  final sql = <String>[];
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    sql.add(statement);
+    return executor.runCustom(statement, args);
+  }
 }
