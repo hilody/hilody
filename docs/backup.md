@@ -270,6 +270,16 @@ Steps 3 and 4 run only once at least one music folder is enabled and every
 enabled one was scanned to the end, and never name a `missing` or `hidden` song (no file to play) or a song of a
 removed or remote source.
 
+In steps 3 and 4 a song of this device takes one song of the file. When two
+name it, or one does and another already is that song (steps 1 and 2), the path
+with more folders in common from the end gets it; on a tie neither does. The
+others wait and their waiting line remembers that song (`lost` in the payload),
+so no later run, and no later file, gives it to them. So folders added one at a
+time end as folders added together. The price: of two copies on the old device
+of which this one keeps only one, the other waits for good; *Discard* removes
+it. Song lines of music folders that share name and size, or the tags, with a
+waiting one are kept with it, as they still claim their own file.
+
 **Created songs**: plugin songs and cloud songs of an account that is here
 (`remote`), songs of removed sources (`remote` stays, the others `hidden`),
 and songs of a music folder here that the old device had lost (`missing`, or

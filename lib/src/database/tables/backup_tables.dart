@@ -7,8 +7,8 @@ const unexcludedPart = 'unexcluded';
 
 /// Lines of an imported backup whose song or source is not on this device yet,
 /// kept until a scan or an added account brings it. Song and source lines are
-/// here only while another line names them. No foreign key: what a line names
-/// does not exist yet.
+/// here only while another line names them, or may claim the file of one named.
+/// No foreign key: what a line names does not exist yet.
 @DataClassName('RestorePendingRow')
 @TableIndex(
   name: 'restore_pending_key',

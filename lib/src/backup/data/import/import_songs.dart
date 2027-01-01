@@ -93,7 +93,10 @@ Future<List<(QueryRow, String)>> creatableSongs(ImportSession s) async {
     'FROM restore_batch AS b '
     'JOIN restore_source AS s ON s.uid = b.source_uid '
     'WHERE s.source_id IS NOT NULL '
-    'AND b.uid NOT IN (SELECT uid FROM restore_map) ORDER BY b.n',
+    'AND b.uid NOT IN (SELECT uid FROM restore_map) '
+    // A song that claims a file, or lost one to another line, waits.
+    'AND b.uid NOT IN (SELECT uid FROM restore_claim) '
+    'AND b.uid NOT IN (SELECT uid FROM restore_lost) ORDER BY b.n',
   );
   return [
     for (final line in found)

@@ -119,8 +119,8 @@ void main() {
       );
 
   /// The account of [_davSource], added on this device.
-  Future<void> addAccount() async {
-    final id = await insertRow(db, 'sources', {
+  Future<void> addAccount([AppDatabase? of]) async {
+    final id = await insertRow(of ?? db, 'sources', {
       'uid': 'W-new',
       'kind': 'webdav',
       'name': 'W-new',
@@ -129,7 +129,10 @@ void main() {
       'added_at': 1,
       'updated_at': 1,
     });
-    await insertRow(db, 'source_mounts', {'source_id': id, 'added_at': 1});
+    await insertRow(of ?? db, 'source_mounts', {
+      'source_id': id,
+      'added_at': 1,
+    });
   }
 
   /// Two songs of the music folder, in a playlist, a favourite and played.
@@ -264,6 +267,282 @@ void main() {
     expect((await state(db))[2], hasLength(4));
     expect(await held(), 0);
   });
+
+  /// Two songs of two folders of the old device, each with everything the user
+  /// can keep about a song. [used] are the ones the user touched.
+  Map<BackupPart, List<Row>> copies(
+    String a,
+    String b, {
+    List<String> used = const ['a', 'b'],
+    bool bFirst = false,
+  }) {
+    final songs = [
+      song('a', 'A', a, {'size_bytes': 5}),
+      song('b', 'B', b, {'size_bytes': 5}),
+    ];
+    return {
+      BackupPart.sources: [
+        source('A', 'local', {'mount_root': '/one'}),
+        source('B', 'local', {'mount_root': '/two'}),
+        _davSource,
+      ],
+      BackupPart.tracks: bFirst ? songs.reversed.toList() : songs,
+      BackupPart.libraryTracks: [for (final t in used) inLibrary(t, 100)],
+      BackupPart.playlists: [
+        playlist('p1'),
+        playlist(favoritesPlaylistUid, {'kind': 'favorites'}),
+      ],
+      BackupPart.playlistEntries: [
+        for (final t in used) entry('e-$t', 'p1', t, {'sort_key': 'a$t'}),
+        for (final t in used) entry('f-$t', favoritesPlaylistUid, t),
+      ],
+      BackupPart.savedItems: [saved('s1', 'W-old', 'al')],
+      BackupPart.savedItemTracks: [for (final t in used) savedSong('s1', t)],
+      BackupPart.plays: [for (final t in used) play('h-$t', t)],
+    };
+  }
+
+  /// What the user kept, by the file it ended on, and how much still waits.
+  Future<Object> kept(AppDatabase of) async {
+    const on =
+        'JOIN tracks AS t ON t.id = x.track_id '
+        'JOIN source_mounts AS m ON m.source_id = t.source_id';
+    Future<List<String>> rows(String what, String from) async => [
+      for (final row in await all(
+        'SELECT $what AS what, m.root, t.locator FROM $from $on '
+        'ORDER BY what, m.root, t.locator',
+        of,
+      ))
+        '${row['what']} ${row['root']}/${row['locator']}',
+    ];
+    return {
+      'library': await rows("''", 'library_tracks AS x'),
+      'entries': await rows(
+        'p.uid',
+        'playlist_entries AS x JOIN playlists AS p ON p.id = x.playlist_id',
+      ),
+      'plays': await rows('x.uid', 'play_log AS x'),
+      'saved': await rows("''", 'saved_item_tracks AS x'),
+      'waiting': await pendingCount(of).getSingle(),
+    };
+  }
+
+  /// [file] imported before any folder, then the folders of [order] added and
+  /// scanned one at a time, ends as imported after all of them.
+  Future<void> expectAsDirect(
+    Map<BackupPart, List<Row>> file,
+    List<(String, String)> order, {
+    BackupLimits limits = const BackupLimits(),
+  }) async {
+    Future<void> add(String root, String locator, AppDatabase of) async {
+      final id = await folder('N$root', root, of);
+      await track(id, locator, {'size_bytes': 5}, of);
+      await scanned(id, of);
+    }
+
+    final direct = openTestDb();
+    addTearDown(direct.close);
+    await addAccount(direct);
+    for (final (root, locator) in order) {
+      await add(root, locator, direct);
+    }
+    await run(backup(file), into: direct, limits: limits);
+
+    await addAccount();
+    await run(backup(file), limits: limits);
+    for (final (root, locator) in order) {
+      await add(root, locator, db);
+      await retry(limits: limits);
+      await retry(limits: limits);
+    }
+
+    expect(await kept(db), await kept(direct));
+  }
+
+  for (final (name, a, b, x, y) in const [
+    // X is the path of one song; the other only has its name and size.
+    (
+      'the same path and the same name',
+      '01.mp3',
+      '01.mp3',
+      ('/one', '01.mp3'),
+      ('/two', '01.mp3'),
+    ),
+    (
+      'paths more and less alike',
+      'x/01.mp3',
+      'y/01.mp3',
+      ('/p', 'x/01.mp3'),
+      ('/q', 'y/01.mp3'),
+    ),
+    (
+      'paths equally alike',
+      '01.mp3',
+      '01.mp3',
+      ('/p', '01.mp3'),
+      ('/q', '01.mp3'),
+    ),
+  ]) {
+    for (final (order, folders) in [
+      ('X then Y', [x, y]),
+      ('Y then X', [y, x]),
+    ]) {
+      for (final rows in const [1000, 1]) {
+        test('copies with $name, $order, $rows a batch', () async {
+          await expectAsDirect(
+            copies(a, b, bFirst: rows == 1),
+            folders,
+            limits: BackupLimits(batchRows: rows),
+          );
+        });
+      }
+    }
+  }
+
+  test('a copy nothing is kept about still holds its own file', () async {
+    await expectAsDirect(copies('x/01.mp3', 'y/01.mp3', used: const ['b']), [
+      ('/p', 'x/01.mp3'),
+      ('/q', 'y/01.mp3'),
+    ]);
+    expect(await held(), 0);
+  });
+
+  test('with one copy on the device the other one keeps waiting', () async {
+    final file = copies('01.mp3', '01.mp3');
+    await addAccount();
+    await run(backup(file));
+    final here = await folder('N1', '/one');
+    await track(here, '01.mp3', {'size_bytes': 5});
+    await scanned(here);
+    await retry();
+    final once = await kept(db);
+    await retry();
+    await retry();
+    await run(backup(file));
+    await retry();
+
+    expect(await kept(db), once);
+    expect(await waiting(), 5);
+    expect(await all('SELECT locator FROM tracks'), [
+      {'locator': '01.mp3'},
+    ]);
+    expect(await all('SELECT uid FROM play_log'), [
+      {'uid': 'h-a'},
+    ]);
+  });
+
+  test('a lost song that lost its file is not created meanwhile', () async {
+    // Its folder is here, so waiting is all that keeps it from being created.
+    final here = await folder('N1', '/one');
+    await track(here, '01.mp3', {'size_bytes': 5});
+    await scanned(here);
+    Future<void> onlyTheFile() async =>
+        expect(await all('SELECT locator FROM tracks'), [
+          {'locator': '01.mp3'},
+        ]);
+
+    await run(
+      backup({
+        BackupPart.sources: [
+          source('A', 'local', {'mount_root': '/one'}),
+        ],
+        BackupPart.tracks: [
+          song('here-$here-01.mp3', 'A', '01.mp3'),
+          song('b', 'A', 'x/01.mp3', {
+            'size_bytes': 5,
+            'status': 'missing',
+            'missing_since': 5,
+          }),
+        ],
+        BackupPart.plays: [play('h-b', 'b')],
+      }),
+    );
+    await onlyTheFile();
+    await retry();
+    await onlyTheFile();
+    expect(await waiting(), 1);
+  });
+
+  test('a song that is here already keeps its file from a copy', () async {
+    // Another folder is not scanned yet: only the exact song is found now.
+    final one = await folder('N1', '/one');
+    await track(one, '01.mp3', {'size_bytes': 5});
+    await scanned(one);
+    final other = await folder('N3', '/three');
+    await run(backup(copies('01.mp3', '01.mp3')));
+    await scanned(other);
+    await retry();
+    expect(await all('SELECT uid FROM play_log'), [
+      {'uid': 'h-a'},
+    ]);
+  });
+
+  const tags = {'title': 'Same', 'artist': 'Ann', 'duration_ms': 3000};
+
+  test('a song the same by its tags holds the file though unused', () async {
+    await run(
+      backup({
+        BackupPart.sources: [
+          source('A', 'local', {'mount_root': '/one'}),
+        ],
+        BackupPart.tracks: [
+          song('a', 'A', 'a.mp3', tags),
+          song('b', 'A', 'b.mp3', tags),
+        ],
+        BackupPart.plays: [play('h-b', 'b')],
+      }),
+    );
+    final here = await folder('N1', '/p');
+    await track(here, 'c.mp3', tags);
+    await scanned(here);
+    await retry();
+    expect(await all('SELECT uid FROM play_log'), isEmpty);
+    expect(await waiting(), 1);
+  });
+
+  // One file of this device, and two songs of the old one that name it in
+  // different ways, so only what the loser remembers keeps it off later.
+  for (final (name, first, second) in <(String, Row, Row)>[
+    (
+      'its name, lost by its tags',
+      song('a', 'A', 'one.mp3', {'size_bytes': 5}),
+      song('b', 'A', 'two.mp3', tags),
+    ),
+    (
+      'its uid, lost by its name',
+      song('here-1-one.mp3', 'A', 'other.mp3'),
+      song('b', 'A', 'one.mp3', {'size_bytes': 5}),
+    ),
+  ]) {
+    test('a file lost to $name is never taken later', () async {
+      final here = await folder('N1', '/p');
+      await track(here, 'one.mp3', {'size_bytes': 5, ...tags});
+      await scanned(here);
+      Map<BackupPart, List<Row>> file(List<Row> songs) => {
+        BackupPart.sources: [
+          source('A', 'local', {'mount_root': '/one'}),
+        ],
+        BackupPart.tracks: songs,
+        BackupPart.plays: [
+          for (final s in songs) play('h-${s['uid']}', s['uid']! as String),
+        ],
+      };
+      Future<void> onlyFirst() async =>
+          expect(await all('SELECT uid FROM play_log'), [
+            {'uid': 'h-${first['uid']}'},
+          ]);
+
+      await run(backup(file([first, second])));
+      await onlyFirst();
+      await retry();
+      await onlyFirst();
+      // A later file without the other song.
+      await run(backup(file([second])));
+      await retry();
+      await onlyFirst();
+      expect(await waiting(), 1);
+    });
+  }
 
   test('a failure while attaching loses and repeats nothing', () async {
     final here = await folder('L-new', '/music');

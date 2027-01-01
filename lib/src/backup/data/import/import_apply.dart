@@ -16,6 +16,10 @@ Future<void> applyBatch(
   String batch, [
   List<int>? ids,
 ]) async {
+  // Every song line is read by now: the parts after them use the matches.
+  if (part != BackupPart.sources && part != BackupPart.tracks) {
+    await resolveClaims(s);
+  }
   switch (part) {
     case BackupPart.sources:
       await importSources(s, batch);
