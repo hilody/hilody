@@ -36,6 +36,7 @@ class ImportSession {
   int libraryTracks = 0;
   int playlists = 0;
   int playlistEntries = 0;
+  int favorites = 0;
   int savedItems = 0;
   int savedItemTracks = 0;
   int unmatched = 0;

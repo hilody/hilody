@@ -20,6 +20,7 @@ class BackupSummary {
   const BackupSummary({
     required this.rows,
     required this.favorites,
+    this.userPlaylists = 0,
     required this.dropped,
     required this.choices,
     required this.createdAt,
@@ -31,6 +32,10 @@ class BackupSummary {
 
   /// Entries of Favorites among [rows].
   final int favorites;
+
+  /// The user's own playlists among [rows]: not Favorites, and of no other
+  /// kind.
+  final int userPlaylists;
 
   /// Lines left out: a field that breaks a rule, a parent that is not in the
   /// file, a setting that is not exported, or a cover without its picture.
@@ -51,8 +56,9 @@ enum BackupImportStatus {
   /// Nothing was written: the device already holds what could be taken.
   nothingNew,
 
-  /// The library part is in, some of the history is not. Importing the same
-  /// file again writes the rest.
+  /// The library part is in, some of the history is not: writing it failed, or
+  /// a lost song was cleaned up before its plays came. Importing the same file
+  /// again writes the rest.
   partial,
 
   /// Nothing was changed.
@@ -67,6 +73,7 @@ class BackupImportCounts {
     this.libraryTracks = 0,
     this.playlists = 0,
     this.playlistEntries = 0,
+    this.favorites = 0,
     this.savedItems = 0,
     this.savedItemTracks = 0,
     this.plays = 0,
@@ -83,6 +90,9 @@ class BackupImportCounts {
 
   /// Favorites included.
   final int playlistEntries;
+
+  /// Favorites among [playlistEntries], so not added to [total] again.
+  final int favorites;
   final int savedItems;
   final int savedItemTracks;
   final int plays;

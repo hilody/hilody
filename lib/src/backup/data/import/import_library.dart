@@ -17,11 +17,12 @@ const _writable =
 /// entries, which would date a new song by the entry.
 Future<void> importLibraryTracks(ImportSession s, String batch) async {
   final from = lines(['track', 'added_at']);
+  // The `+` keeps SQLite from walking every online song in each batch.
   s.libraryTracks += await s.write(
     'UPDATE tracks SET in_library = 1, added_at = w.added_at, updated_at = ? '
     'FROM (SELECT m.track_id, min(x.added_at) AS added_at '
     'FROM $from AS x $_mapped GROUP BY m.track_id) AS w '
-    "WHERE tracks.id = w.track_id AND tracks.status = 'remote' "
+    "WHERE tracks.id = w.track_id AND +tracks.status = 'remote' "
     'AND tracks.in_library = 0',
     [s.now, batch],
   );
@@ -122,7 +123,7 @@ Future<void> importPlaylistEntries(ImportSession s, String batch) async {
       favoriteEntryUid(favoritesPlaylistUid, row.read<String>('uid')),
     ]);
   }
-  s.playlistEntries += await s.write(
+  final written = await s.db.customWriteReturning(
     'INSERT INTO playlist_entries '
     '(uid, playlist_id, track_id, sort_key, added_at, updated_at) '
     "SELECT CASE WHEN p.uid = '$favoritesPlaylistUid' THEN f.uid "
@@ -134,14 +135,24 @@ Future<void> importPlaylistEntries(ImportSession s, String batch) async {
     'track_id = excluded.track_id, sort_key = excluded.sort_key, '
     'added_at = excluded.added_at, updated_at = ? '
     'WHERE playlist_entries.deleted_at IS NOT NULL '
-    'AND playlist_entries.playlist_id = excluded.playlist_id AND ?',
-    [batch, s.now, s.revive ? 1 : 0],
+    'AND playlist_entries.playlist_id = excluded.playlist_id AND ? '
+    'RETURNING playlist_id IN (SELECT id FROM playlists '
+    "WHERE uid = '$favoritesPlaylistUid') AS favorite",
+    variables: s.variables([batch, s.now, s.revive ? 1 : 0]),
   );
+  s.playlistEntries += written.length;
+  s.favorites += written.where((row) => row.read<bool>('favorite')).length;
   // An entry uid that another list holds is not an entry of this one.
   s.invalid += await s.count(
-    'SELECT count(*) AS n FROM $from AS x $_writable '
+    'SELECT count(*) AS n FROM $from AS x $_writable $_mapped '
     'JOIN playlist_entries AS e ON e.uid = x.uid AND e.playlist_id <> p.id '
     "WHERE p.uid <> '$favoritesPlaylistUid'",
+    [batch],
+  );
+  // Nor is an entry of a list that was refused.
+  s.invalid += await s.count(
+    'SELECT count(*) AS n FROM $from AS x $_mapped '
+    'WHERE x.playlist NOT IN (SELECT uid FROM restore_lists)',
     [batch],
   );
   s.unmatched += await s.count(

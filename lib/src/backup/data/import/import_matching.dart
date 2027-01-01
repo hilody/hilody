@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import '../../../database/tables/library_source_tables.dart' show SourceKind;
+import '../../../database/tables/library_track_tables.dart' show TrackStatus;
 import 'import_session.dart';
 
 /// The name of the file of a path, in SQL.
@@ -18,7 +21,7 @@ Future<void> loadDeviceSongs(ImportSession s) async {
     'SELECT t.id, t.source_id, lower(t.locator), ${_fileName('t.rel_path')}, '
     't.rel_path, t.size_bytes, t.title, t.artist, t.album, t.duration_ms, '
     'EXISTS (SELECT 1 FROM track_edits AS e WHERE e.track_uid = t.uid), '
-    "t.status = 'missing' "
+    "t.status IN ('${TrackStatus.missing}', '${TrackStatus.hidden}') "
     'FROM tracks AS t JOIN sources AS c ON c.id = t.source_id '
     "WHERE c.kind = '${SourceKind.local}' AND c.deleted_at IS NULL",
   );
@@ -81,10 +84,11 @@ Future<void> matchSongs(ImportSession s) async {
   }
   if (!s.foldersScanned) return;
   await _matchFiles(s);
+  // Without an artist the title is only the file name, as in `Track 01`.
   await s.run(
     'INSERT OR IGNORE INTO restore_map SELECT b.uid, min(r.id) '
     'FROM restore_batch AS b $_ofFolder '
-    'JOIN restore_tracks AS r ON r.title = b.title AND r.artist IS b.artist '
+    'JOIN restore_tracks AS r ON r.title = b.title AND r.artist = b.artist '
     'AND r.album IS b.album AND abs(r.duration_ms - b.duration_ms) <= 2000 '
     'WHERE $_unmatched AND b.edited = 0 AND r.edited = 0 AND r.gone = 0 '
     'GROUP BY b.n HAVING count(*) = 1',
@@ -115,10 +119,16 @@ Future<void> _matchFiles(ImportSession s) async {
       best[uid] = (score: score, id: null);
     }
   }
-  for (final MapEntry(key: uid, value: (score: _, :id)) in best.entries) {
-    if (id == null) continue;
-    await s.run('INSERT OR IGNORE INTO restore_map VALUES (?, ?)', [uid, id]);
-  }
+  // One statement: after a move most songs of a batch are matched here.
+  await s.run(
+    'INSERT OR IGNORE INTO restore_map SELECT key, value FROM json_each(?)',
+    [
+      jsonEncode({
+        for (final MapEntry(key: uid, value: (score: _, :id)) in best.entries)
+          uid: ?id,
+      }),
+    ],
+  );
 }
 
 /// How many path segments [a] and [b] share at their end.

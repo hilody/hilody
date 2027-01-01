@@ -52,7 +52,8 @@ Future<BackupImportResult> importBackup(
   final batches = StreamIterator(reader.batches());
   var committed = false;
   var plays = 0;
-  var lostPlays = 0;
+  var unmatchedPlays = 0;
+  var droppedPlays = 0;
 
   BackupImportResult result(
     BackupImportStatus status, [
@@ -65,26 +66,26 @@ Future<BackupImportResult> importBackup(
       libraryTracks: session.libraryTracks,
       playlists: session.playlists,
       playlistEntries: session.playlistEntries,
+      favorites: session.favorites,
       savedItems: session.savedItems,
       savedItemTracks: session.savedItemTracks,
       plays: plays,
     ),
-    unmatched: session.unmatched + lostPlays,
+    unmatched: session.unmatched + unmatchedPlays + droppedPlays,
     invalid: session.invalid,
     error: error,
   );
 
   try {
-    var more = false;
+    // The first batch comes after the whole file was opened and its pictures
+    // unpacked: not while holding the only connection.
+    var more = await batches.moveNext();
     await db.transaction(() async {
       await createImportTables(session);
       await loadDeviceSongs(session);
-      while (await batches.moveNext()) {
-        if (batches.current.part == BackupPart.plays) {
-          more = true;
-          break;
-        }
+      while (more && batches.current.part != BackupPart.plays) {
         await _apply(session, batches.current.part, batches.current.json);
+        more = await batches.moveNext();
       }
       await albumResolvePass(
         db,
@@ -114,9 +115,12 @@ Future<BackupImportResult> importBackup(
         () => importPlays(session, batch),
       );
       plays += done.plays;
-      lostPlays += done.unmatched;
+      unmatchedPlays += done.unmatched;
+      droppedPlays += done.dropped;
       more = await batches.moveNext();
     }
+    // Importing again creates the songs again and writes their plays.
+    if (droppedPlays > 0) return result(BackupImportStatus.partial);
     final done = result(BackupImportStatus.done);
     return done.counts.total == 0
         ? result(BackupImportStatus.nothingNew)

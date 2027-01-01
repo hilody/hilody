@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -10,6 +11,7 @@ import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/domain/backup_import.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/row_uids.dart';
+import 'package:hilody/src/database/track_gc.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
@@ -38,6 +40,32 @@ class _DyingReader extends BackupFileReader {
     await for (final batch in super.batches()) {
       yield batch;
       kill();
+    }
+  }
+}
+
+/// Runs [before] ahead of the first batch and [betweenPlays] after the first
+/// batch of history was written; [closed] once the importer lets go.
+class _WatchedReader extends BackupFileReader {
+  _WatchedReader(super.file, {super.limits, this.before, this.betweenPlays});
+
+  final Future<void> Function()? before;
+  final Future<void> Function()? betweenPlays;
+  bool closed = false;
+
+  @override
+  Stream<BackupBatch> batches() async* {
+    try {
+      await before?.call();
+      var plays = 0;
+      await for (final batch in super.batches()) {
+        yield batch;
+        if (batch.part == BackupPart.plays && plays++ == 0) {
+          await betweenPlays?.call();
+        }
+      }
+    } finally {
+      closed = true;
     }
   }
 }
@@ -71,13 +99,16 @@ void main() {
     File file, {
     BackupLimits limits = const BackupLimits(),
     bool android = false,
+    bool revive = true,
+    LibraryReadRules? rules,
     BackupFileReader? reader,
   }) => importBackup(
     db,
     reader ?? BackupFileReader(file, limits: limits),
-    readRules: LibraryReadRules.defaults,
+    readRules: rules ?? LibraryReadRules.defaults,
     grouping: AlbumGrouping.defaults,
     androidStorage: android,
+    revive: revive,
   );
 
   Future<List<Row>> all(String sql, [AppDatabase? of]) async => [
@@ -484,6 +515,20 @@ void main() {
     });
   });
 
+  test('the summary counts the playlists of the user', () async {
+    final file = backup({
+      BackupPart.playlists: [
+        // Empty Favorites are still not a playlist of the user.
+        playlist(favoritesPlaylistUid, {'kind': 'favorites'}),
+        playlist('p1'),
+        playlist('q', {'kind': 'queue'}),
+      ],
+    });
+
+    final summary = await BackupFileReader(file).inspect();
+    expect((summary.userPlaylists, summary.favorites), (1, 0));
+  });
+
   test('a second import writes nothing', () async {
     final file = backup(everyPart());
     expect((await run(file)).status, BackupImportStatus.done);
@@ -542,6 +587,37 @@ void main() {
     expect(await one('SELECT device_id FROM play_log LIMIT 1'), 'backup');
   });
 
+  test('a lost song cleaned up before its plays is partial', () async {
+    await folder('L-new', '/music');
+    const lost = {'status': 'missing', 'missing_since': 5};
+    final file = backup({
+      BackupPart.sources: [_oldFolder],
+      BackupPart.tracks: [
+        song('t1', 'L-old', 'a.mp3', lost),
+        song('t2', 'L-old', 'b.mp3', lost),
+      ],
+      BackupPart.plays: [play('h1', 't1'), play('h2', 't2')],
+    });
+    const small = BackupLimits(batchRows: 1);
+
+    final first = await run(
+      file,
+      reader: _WatchedReader(
+        file,
+        limits: small,
+        betweenPlays: () =>
+            collectOrphanTracks(db, now: DateTime.now().millisecondsSinceEpoch),
+      ),
+    );
+    expect(first.status, BackupImportStatus.partial);
+    expect((first.counts.plays, first.unmatched), (1, 1));
+
+    final second = await run(file, limits: small);
+    expect(second.status, BackupImportStatus.done);
+    expect((second.counts.songs, second.counts.plays), (1, 1));
+    expect(await one('SELECT count(*) FROM play_log'), 2);
+  });
+
   /// A lost folder of the old device, its song in a playlist.
   File moved(Row more) => backup({
     BackupPart.sources: [
@@ -556,6 +632,26 @@ void main() {
     'SELECT t.locator FROM playlist_entries AS e '
     'JOIN tracks AS t ON t.id = e.track_id ORDER BY e.uid',
   );
+
+  test('a song lost in a folder turned off here is created hidden', () async {
+    await folder('L-new', '/music');
+    await db.customStatement('UPDATE source_mounts SET enabled = 0');
+
+    await run(
+      backup({
+        BackupPart.sources: [_oldFolder],
+        BackupPart.tracks: [
+          song('t1', 'L-old', 'a.mp3', {
+            'status': 'missing',
+            'missing_since': 5,
+          }),
+        ],
+      }),
+    );
+    expect(await all('SELECT status FROM tracks'), [
+      {'status': 'hidden'},
+    ]);
+  });
 
   test('a file elsewhere is taken by the folders it has in common', () async {
     final here = await folder('L-new', '/music');
@@ -587,6 +683,32 @@ void main() {
     expect(await entries(), isEmpty);
     expect(result.unmatched, 1);
   });
+
+  for (final status in const ['missing', 'hidden']) {
+    test('a $status song here is never found by name or tags', () async {
+      final here = await folder('L-new', '/music');
+      const tags = {'title': 'Same', 'artist': 'Ann', 'duration_ms': 3000};
+      await track(here, 'b/song.mp3', {'size_bytes': 5, 'status': status});
+      await track(here, 'b/other.mp3', {...tags, 'status': status});
+
+      final result = await run(
+        backup({
+          BackupPart.sources: [_oldFolder],
+          BackupPart.tracks: [
+            song('t1', 'L-old', 'a/song.mp3', {'size_bytes': 5}),
+            song('t2', 'L-old', 'a/renamed.mp3', tags),
+          ],
+          BackupPart.playlists: [playlist('p1')],
+          BackupPart.playlistEntries: [
+            entry('e1', 'p1', 't1'),
+            entry('e2', 'p1', 't2'),
+          ],
+        }),
+      );
+      expect(await entries(), isEmpty);
+      expect(result.unmatched, 2);
+    });
+  }
 
   test('a lost song is not created before the search by name', () async {
     await folder('L-new', '/music');
@@ -637,30 +759,29 @@ void main() {
 
   test('a removed folder and account come back removed', () async {
     final account = sourceUidForRemote('webdav', 'gone', _oldDav);
-    await run(
-      backup({
-        BackupPart.sources: [
-          source('X-old', 'local', {'mount_root': '/sd', 'deleted_at': 9}),
-          source(account, 'webdav', {
-            'account': 'gone',
-            'root': _oldDav,
-            'deleted_at': 9,
-          }),
-        ],
-        BackupPart.tracks: [
-          song('t1', 'X-old', 'a.mp3', {'status': 'hidden'}),
-          song('t2', account, 'b.mp3', {'status': 'remote'}),
-        ],
-        BackupPart.playlists: [
-          playlist(favoritesPlaylistUid, {'kind': 'favorites'}),
-        ],
-        BackupPart.playlistEntries: [
-          entry('e1', favoritesPlaylistUid, 't1'),
-          entry('e2', favoritesPlaylistUid, 't2'),
-        ],
-        BackupPart.plays: [play('h1', 't1'), play('h2', 't2')],
-      }),
-    );
+    final file = backup({
+      BackupPart.sources: [
+        source('X-old', 'local', {'mount_root': '/sd', 'deleted_at': 9}),
+        source(account, 'webdav', {
+          'account': 'gone',
+          'root': _oldDav,
+          'deleted_at': 9,
+        }),
+      ],
+      BackupPart.tracks: [
+        song('t1', 'X-old', 'a.mp3', {'status': 'hidden'}),
+        song('t2', account, 'b.mp3', {'status': 'remote'}),
+      ],
+      BackupPart.playlists: [
+        playlist(favoritesPlaylistUid, {'kind': 'favorites'}),
+      ],
+      BackupPart.playlistEntries: [
+        entry('e1', favoritesPlaylistUid, 't1'),
+        entry('e2', favoritesPlaylistUid, 't2'),
+      ],
+      BackupPart.plays: [play('h1', 't1'), play('h2', 't2')],
+    });
+    await run(file);
     expect(await one('SELECT count(*) FROM play_log'), 2);
     expect(await one('SELECT count(*) FROM playlist_entries'), 2);
     expect(
@@ -672,6 +793,34 @@ void main() {
       {'enabled': 0, 'root': null},
     ]);
     expect(await one('SELECT count(credential_ref) FROM sources'), 0);
+
+    // The songs are found in their removed sources, not created again.
+    final again = await run(file);
+    expect(again.status, BackupImportStatus.nothingNew);
+  });
+
+  test('a song of a removed music folder waits for the scan', () async {
+    final here = await folder('L-new', '/music', scanned: false);
+    final file = backup({
+      BackupPart.sources: [
+        source('X-old', 'local', {'mount_root': '/music/sub', 'deleted_at': 9}),
+      ],
+      BackupPart.tracks: [
+        song('t1', 'X-old', 'a.mp3', {'status': 'hidden', 'size_bytes': 5}),
+      ],
+      BackupPart.playlists: [playlist('p1')],
+      BackupPart.playlistEntries: [entry('e1', 'p1', 't1')],
+    });
+
+    await run(file);
+    expect(await all('SELECT * FROM tracks'), isEmpty);
+
+    await track(here, 'sub/a.mp3', {'size_bytes': 5});
+    await db.customStatement('UPDATE source_mounts SET last_scan_at = 1');
+    await run(file);
+    expect(await entries(), [
+      {'locator': 'sub/a.mp3'},
+    ]);
   });
 
   test('a plugin song never becomes a file of the same name', () async {
@@ -713,6 +862,21 @@ void main() {
     ]);
   });
 
+  test('songs without an artist are not the same by their title', () async {
+    final here = await folder('L-new', '/music');
+    await track(here, 'B/Track 01.mp3', {
+      'title': 'Track 01.mp3',
+      'duration_ms': 201000,
+      'size_bytes': 6,
+    });
+
+    final result = await run(
+      moved({'title': 'Track 01.mp3', 'duration_ms': 200000, 'size_bytes': 5}),
+    );
+    expect(await entries(), isEmpty);
+    expect(result.unmatched, 1);
+  });
+
   test('Android paths match without letter case', () async {
     final here = await folder('L-new', '/music');
     await track(here, 'Music/A.mp3');
@@ -728,8 +892,11 @@ void main() {
     expect(await entries(), hasLength(1));
   });
 
+  final splitting = LibraryReadRules(separators: const [',', '/', ';']);
+
   test('names of a plugin are not split again', () async {
     await run(
+      rules: splitting,
       backup({
         BackupPart.sources: [_pluginSource],
         BackupPart.tracks: [
@@ -751,6 +918,7 @@ void main() {
 
   test('tag values marked raw are split as this device reads them', () async {
     await run(
+      rules: splitting,
       backup({
         BackupPart.sources: [
           source('X-old', 'local', {'deleted_at': 9}),
@@ -917,15 +1085,24 @@ void main() {
     final result = await run(
       backup({
         BackupPart.sources: [_oldFolder],
-        BackupPart.tracks: [song('t1', 'L-old', 'a.mp3')],
+        BackupPart.tracks: [
+          song('t1', 'L-old', 'a.mp3'),
+          song('t2', 'L-old', 'not-here.mp3'),
+        ],
         BackupPart.playlists: [
           playlist('p1'),
           playlist('q', {'kind': 'queue'}),
         ],
-        BackupPart.playlistEntries: [entry('e1', 'p1', 't1')],
+        BackupPart.playlistEntries: [
+          entry('e1', 'p1', 't1'),
+          // Of the refused list.
+          entry('e2', 'q', 't1'),
+          // Its song is not here: counted as that, once.
+          entry('e1', 'p1', 't2'),
+        ],
       }),
     );
-    expect(result.invalid, 2);
+    expect((result.invalid, result.unmatched), (3, 1));
     expect(await one('SELECT deleted_at FROM playlist_entries'), 5);
     expect(await one("SELECT count(*) FROM playlists WHERE uid = 'q'"), 0);
   });
@@ -944,6 +1121,38 @@ void main() {
       0,
     );
     expect(await one('SELECT deleted_at FROM saved_items'), null);
+  });
+
+  test('favourites added or brought back are counted apart', () async {
+    final file = backup({
+      ...everyPart(),
+      BackupPart.playlists: [
+        playlist('p1'),
+        playlist(favoritesPlaylistUid, {'kind': 'favorites'}),
+      ],
+      BackupPart.playlistEntries: [
+        entry('e1', 'p1', 't1'),
+        entry('e2', favoritesPlaylistUid, 't1'),
+      ],
+    });
+    final first = (await run(file)).counts;
+    expect((first.playlistEntries, first.favorites), (2, 1));
+
+    await db.customStatement('UPDATE playlist_entries SET deleted_at = 5');
+    final again = (await run(file)).counts;
+    expect((again.playlistEntries, again.favorites), (2, 1));
+  });
+
+  test('what was removed stays removed when not asked for', () async {
+    final file = backup(everyPart());
+    await run(file);
+    await db.customStatement('UPDATE playlist_entries SET deleted_at = 5');
+    await db.customStatement('UPDATE saved_items SET deleted_at = 5');
+
+    final result = await run(file, revive: false);
+    expect(result.counts.total, 0);
+    expect(await one('SELECT deleted_at FROM playlist_entries'), 5);
+    expect(await one('SELECT deleted_at FROM saved_items'), 5);
   });
 
   test('a file cannot install a plugin or claim another one', () async {
@@ -989,23 +1198,71 @@ void main() {
     );
   });
 
+  test('the file is opened before the library is locked', () async {
+    final reading = Completer<void>();
+    final gate = Completer<void>();
+    final file = backup(everyPart());
+    final running = run(
+      file,
+      reader: _WatchedReader(
+        file,
+        before: () {
+          reading.complete();
+          return gate.future;
+        },
+      ),
+    );
+    await reading.future;
+
+    try {
+      await db
+          .customSelect('SELECT 1')
+          .get()
+          .timeout(const Duration(seconds: 5));
+    } finally {
+      gate.complete();
+    }
+    expect((await running).status, BackupImportStatus.done);
+  });
+
+  test('the reader is closed when writing fails', () async {
+    await db.customStatement(
+      'CREATE TRIGGER boom BEFORE INSERT ON tracks '
+      "BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+    final file = backup(everyPart());
+    final reader = _WatchedReader(file);
+
+    final result = await run(file, reader: reader);
+    expect(result.status, BackupImportStatus.failed);
+    expect(reader.closed, isTrue);
+  });
+
   test('a reader that dies leaves the database as it was and usable', () async {
     final file = backup(everyPart());
     Isolate? isolate;
     final before = await snapshot();
 
-    final result = await run(
-      file,
-      reader: _DyingReader(
-        file,
-        onSpawn: (spawned) => isolate = spawned,
-        kill: () => isolate?.kill(priority: Isolate.immediate),
-      ),
-    );
+    final result =
+        await run(
+          file,
+          reader: _DyingReader(
+            file,
+            onSpawn: (spawned) => isolate = spawned,
+            kill: () => isolate?.kill(priority: Isolate.immediate),
+          ),
+        ).timeout(
+          const Duration(seconds: 20),
+          onTimeout: () {
+            // The old one is held by the hung transaction: leave it.
+            db = open();
+            fail('the import hung on a dead reader');
+          },
+        );
     expect(result.status, BackupImportStatus.failed);
     expect(result.error, isA<BackupUnreadable>());
     expect(await snapshot(), before);
-  }, timeout: const Timeout(Duration(seconds: 30)));
+  });
 
   test('the log never quotes the file', () async {
     final records = <String>[];
@@ -1018,20 +1275,20 @@ void main() {
       Logger.root.level = level;
       return listening.cancel();
     });
+    // A statement that binds the name itself: its error quotes it.
     await db.customStatement(
-      'CREATE TRIGGER boom BEFORE INSERT ON tracks '
+      'CREATE TRIGGER boom BEFORE INSERT ON playlists '
       "BEGIN SELECT RAISE(ABORT, 'boom'); END",
     );
 
     await run(
       backup({
-        BackupPart.sources: [_pluginSource],
-        BackupPart.tracks: [
-          song('t1', _plugin, 'one', {'title': 'PRIVATE-TITLE'}),
+        BackupPart.playlists: [
+          playlist('p1', {'name': 'PRIVATE-NAME'}),
         ],
       }),
     );
     expect(records.join(), contains('import failed'));
-    expect(records.join(), isNot(contains('PRIVATE-TITLE')));
+    expect(records.join(), isNot(contains('PRIVATE-NAME')));
   });
 }

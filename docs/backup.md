@@ -234,10 +234,12 @@ nothing about the file (no space, the copy is gone, the reader stopped).
 Library, playlists, Favorites, saved items and history of a file. Nothing else
 in the file is imported yet. `test/backup/import_test.dart` holds the rules.
 
-Everything but the history is one transaction; the history follows, one
+The first batch is read before the transaction opens, so unpacking the file
+holds up nothing else. Everything but the history is one transaction; the history follows, one
 `runPlayStatsBulk` per batch. A failure before it leaves the database as it
 was; a failure in it ends `partial`, and importing the same file again writes
-the rest without a play twice (`uid` is the key). Errors are logged by type and
+the rest without a play twice (`uid` is the key). It ends `partial` too when
+the cleanup of lost songs removed one before its plays were written. Errors are logged by type and
 SQLite code only: a database error quotes the values it was writing.
 
 **Sources** are the same by `uid` and kind, else a remote one by kind, account
@@ -256,16 +258,19 @@ created.
 3. a file of a music folder with the same name and size, then the most folders
    in common from the end;
 4. a file of a music folder with the same title, artist, album (as the files
-   have them, never edited ones) and a duration within 2 s.
+   have them, never edited ones) and a duration within 2 s. A song without an
+   artist is not matched this way.
 
 Steps 3 and 4 run only once every enabled music folder was scanned to the end,
-and never name a `missing` song or a song of a removed or remote source.
+and never name a `missing` or `hidden` song (no file to play) or a song of a
+removed or remote source.
 
 **Created songs**: plugin songs and cloud songs of an account that is here
 (`remote`), songs of removed sources (`remote` stays, the others `hidden`),
 and songs of a music folder here that the old device had lost (`missing`, or
 `hidden` in an excluded or turned off folder; only once steps 3 and 4 could
-run). The rest wait for a scan. Name lists are written as the file has them;
+run). Songs of a removed music folder wait for steps 3 and 4 as well. The rest
+wait for a scan. Name lists are written as the file has them;
 `raw_names` are split by the rules of this device. Cover and web links are kept
 for plugin songs only, and only `https` to a public host without a credential:
 such a cover is loaded from that host, which then sees the IP address.

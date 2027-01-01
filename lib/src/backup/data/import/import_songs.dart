@@ -66,6 +66,8 @@ String? _statusFor(ImportSession s, QueryRow line) {
   final gone = status == TrackStatus.missing || status == TrackStatus.hidden;
   // No scan will come for a removed source.
   if (line.read<int>('removed') == 1) {
+    // Its file may still be found under another music folder.
+    if (kind == SourceKind.local && !s.foldersScanned) return null;
     return status == TrackStatus.remote ? status : TrackStatus.hidden;
   }
   if (kind == SourceKind.plugin) return TrackStatus.remote;
