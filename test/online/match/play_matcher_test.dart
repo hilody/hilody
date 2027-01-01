@@ -238,9 +238,14 @@ void main() {
     answer('a', _sure, after: const Duration(seconds: 1));
     final save = match(['a'], keep: true);
     await tester.pump();
-    unawaited(match(['a'], key: (installId: 'view-only', itemId: '2')));
+    final tap = match(['a'], key: (installId: 'view-only', itemId: '2'));
     final result = await after(tester, save, [const Duration(seconds: 1)]);
     expect(result, isA<Matched>());
+    // The tap finishes too: its lookup leaves no timer behind.
+    expect(
+      await after(tester, tap, [const Duration(seconds: 1)]),
+      isA<Matched>(),
+    );
   });
 
   testWidgets('a Library song sends no request', (tester) async {

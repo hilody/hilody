@@ -9,7 +9,13 @@ import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/library/state/menus/other_source_entry.dart';
+import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
 import 'package:hilody/src/online/ui/match/open_other_source.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -18,10 +24,6 @@ import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_song_menu.dart';
-import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
-import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
-import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
@@ -44,6 +46,12 @@ const _links = OnlineSongLinks(
     ),
   ],
 );
+
+/// Reading the version writes nothing; the real writer needs the app's folders.
+class _NoWriter implements OnlineTrackWriter {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _Entry implements OnlineSongEntry {
   @override
@@ -168,6 +176,7 @@ void main() {
             playingSourcesProvider.overrideWithValue(
               AsyncData([playingRow('yt')]),
             ),
+            onlineTrackWriterProvider.overrideWithValue(_NoWriter()),
             remoteSourcesProvider.overrideWithValue(
               RemoteSources({
                 'inst-1': const RemoteSourceEntry(

@@ -978,6 +978,9 @@ void main() {
         overrides: [
           ...env.overrides,
           onlineTrackWriterProvider.overrideWithValue(writer),
+          // Else the plugin rows' stream starts on the env's database.
+          onlineCapabilitiesProvider(sourceId)
+              .overrideWithValue(const OnlineCapabilities()),
         ],
         onOpen: (context) => unawaited(
           OnlineMenuActions(
