@@ -17,10 +17,12 @@ import 'package:hilody/src/platform/data/document_picker_android.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:logging/logging.dart';
 
 import '../database/support/test_db.dart';
 import '../support/fake_document_picker.dart';
+import '../support/memory_settings_store.dart';
 import '../support/test_app_paths.dart';
 import 'support/rebuild.dart';
 
@@ -58,6 +60,7 @@ void main() {
   late Directory root;
   late FakeDocumentPicker picker;
   late ProviderContainer container;
+  late MemorySettingsStore settings;
 
   ProviderContainer containerWith(
     DocumentPicker picker, {
@@ -67,6 +70,7 @@ void main() {
       appDatabaseProvider.overrideWithValue(db),
       appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
       documentPickerProvider.overrideWithValue(picker),
+      settingsStoreProvider.overrideWithValue(settings),
       backupLimitsProvider.overrideWithValue(limits),
     ],
   );
@@ -75,6 +79,7 @@ void main() {
     db = openTestDb();
     root = Directory.systemTemp.createTempSync('backup_state');
     picker = FakeDocumentPicker.inMemory()..onCreate = (_, _) async => _target;
+    settings = MemorySettingsStore();
     container = containerWith(picker);
   });
   tearDown(() async {
@@ -114,6 +119,25 @@ void main() {
       state(),
       isA<BackupExportSaved>().having((s) => s.dropped, 'dropped', 1),
     );
+  });
+
+  test('the settings box writes what the app has stored', () async {
+    await settings.write('app.theme', 'dark');
+    List<Row>? written;
+    picker.onWriteFile = (target, source) async {
+      written = readLines(source)['settings'];
+      return const Ok(null);
+    };
+
+    await notifier().start(
+      {BackupChoice.settings},
+      filter: _filter,
+      confirmReplace: (_) async => true,
+    );
+
+    expect(written, [
+      {'key': 'app.theme', 'value': 'dark'},
+    ]);
   });
 
   test('saves a file of today and removes the temporary one', () async {
