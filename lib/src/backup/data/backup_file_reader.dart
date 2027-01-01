@@ -154,6 +154,7 @@ class _Reading {
   };
   int _dropped = 0;
   int _favorites = 0;
+  int _userPlaylists = 0;
   int _lines = 0;
   int _unpacked = 0;
   late final Map<String, Object?> _manifest;
@@ -165,6 +166,7 @@ class _Reading {
     return BackupSummary(
       rows: _rows,
       favorites: _favorites,
+      userPlaylists: _userPlaylists,
       dropped: _dropped,
       choices: {
         if (choices is List)
@@ -222,6 +224,11 @@ class _Reading {
           if (part == BackupPart.playlistEntries &&
               line['playlist'] == favoritesPlaylistUid) {
             _favorites++;
+          }
+          if (part == BackupPart.playlists &&
+              line['uid'] != favoritesPlaylistUid &&
+              line['kind'] == null) {
+            _userPlaylists++;
           }
           final text = jsonEncode(line);
           // With the comma or bracket after it.

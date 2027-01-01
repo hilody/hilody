@@ -515,6 +515,20 @@ void main() {
     });
   });
 
+  test('the summary counts the playlists of the user', () async {
+    final file = backup({
+      BackupPart.playlists: [
+        // Empty Favorites are still not a playlist of the user.
+        playlist(favoritesPlaylistUid, {'kind': 'favorites'}),
+        playlist('p1'),
+        playlist('q', {'kind': 'queue'}),
+      ],
+    });
+
+    final summary = await BackupFileReader(file).inspect();
+    expect((summary.userPlaylists, summary.favorites), (1, 0));
+  });
+
   test('a second import writes nothing', () async {
     final file = backup(everyPart());
     expect((await run(file)).status, BackupImportStatus.done);
