@@ -196,8 +196,8 @@ so swaps are seamless:
       the text is left alone.
     - An edit chooses: deleting the name takes the skill off; undo, a paste or
       typing a whole name chooses it again, without writing it twice
-      (`skillAtStart`: the chosen one while it still leads, else the longest
-      name). The field is followed only once it shows the open chat's skill, so
+      (`skillAtStart`: the chosen one, or the one a "/" in front just took
+      off, while it still leads, else the longest name). The field is followed only once it shows the open chat's skill, so
       a key right after a switch changes nothing.
     - The words without the name are what is sent, titled and checked for
       mentions; a saved prompt goes between the name and the words. After a
