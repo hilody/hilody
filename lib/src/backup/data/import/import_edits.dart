@@ -3,6 +3,7 @@ library;
 
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
+import '../../../lyrics/domain/reading/reading_prefs.dart';
 import '../../domain/backup_format.dart';
 import 'import_session.dart';
 
@@ -15,7 +16,9 @@ const songOfLine =
 const _maxLyricsBytes = 1024 * 1024;
 
 /// The rating and the lyrics offset each go by their own time. An exclusion has
-/// none: it is added, but never to a song restored here ([unexcludedPart]).
+/// none: it is added, but never to a song restored here ([unexcludedPart]), nor
+/// to one found by its file name or tags: hiding the copy the user keeps is
+/// worse than showing an excluded one again.
 Future<void> importTrackUser(ImportSession s, String batch) async {
   final from = lines([
     'track',
@@ -40,7 +43,10 @@ Future<void> importTrackUser(ImportSession s, String batch) async {
       'FROM (SELECT m.track_id, x.$column AS value, x.$time AS at, '
       'max(coalesce(x.$time, 0)) AS newest FROM $from AS x $songOfLine '
       'GROUP BY m.track_id) AS w '
-      'WHERE tracks.id = w.track_id AND tracks.$column IS NOT w.value '
+      'WHERE tracks.id = w.track_id '
+      // The later time of the same value is kept too: an older file must not
+      // win afterwards.
+      'AND (tracks.$column IS NOT w.value OR w.at IS NOT NULL) '
       'AND w.newest > coalesce(tracks.$time, '
       'CASE WHEN $unset THEN -1 ELSE 0 END)',
       [s.now, batch],
@@ -50,6 +56,7 @@ Future<void> importTrackUser(ImportSession s, String batch) async {
     'UPDATE tracks SET excluded_at = w.at, updated_at = ? '
     'FROM (SELECT m.track_id, min(x.excluded_at) AS at '
     'FROM $from AS x $songOfLine WHERE x.excluded_at IS NOT NULL '
+    'AND m.claimed = 0 '
     'GROUP BY m.track_id) AS w '
     'WHERE tracks.id = w.track_id AND tracks.excluded_at IS NULL '
     "AND tracks.status <> '${TrackStatus.remote}' "
@@ -59,15 +66,14 @@ Future<void> importTrackUser(ImportSession s, String batch) async {
   );
 }
 
-/// A table with one row per song: the later change wins the row. A difference
-/// in [ignored] alone changes nothing.
+/// A table with one row per song: the later change wins the row, its time too
+/// when the values are the same.
 Future<void> _keepLater(
   ImportSession s,
   String batch,
   String table, {
   required List<String> fields,
   Map<String, String> derived = const {},
-  Set<String> ignored = const {},
   String join = '',
   String where = 'true',
 }) async {
@@ -80,9 +86,7 @@ Future<void> _keepLater(
     'ON CONFLICT (track_id) DO UPDATE SET '
     '${[for (final c in columns.keys) '$c = excluded.$c'].join(', ')}, '
     'updated_at = excluded.updated_at '
-    'WHERE excluded.updated_at > $table.updated_at AND '
-    '(${[for (final c in columns.keys)
-      if (!ignored.contains(c)) 'excluded.$c IS NOT $table.$c'].join(' OR ')})',
+    'WHERE excluded.updated_at > $table.updated_at',
     [batch],
   );
 }
@@ -103,21 +107,22 @@ Future<void> importTranslationPrefs(ImportSession s, String batch) =>
       where: 'length(x.target_lang) BETWEEN 2 AND 7',
     );
 
-/// The chosen AI plugin is the install of this device; without it the choice
-/// is left out.
+/// Whether the waiting reading line `x.value` may be used. A file may come from someone else,
+/// and one that reads a song by AI would have the app send its lyrics to the
+/// plugin.
+final notAiReading =
+    "json_extract(x.value, '\$.source') IS NOT "
+    "'${ReadingSourceMode.aiPlugin.name}'";
+
+/// No file chooses the AI plugin of a song: the one chosen here stays.
 Future<void> importReadingPrefs(ImportSession s, String batch) => _keepLater(
   s,
   batch,
   'track_reading_prefs',
-  fields: ['enabled', 'style', 'source', 'ai_plugin'],
-  derived: {
-    'ai_plugin': 'p.install_id',
-    'ai_plugin_installed_at': 'p.installed_at',
-  },
-  join:
-      'LEFT JOIN plugins AS p ON p.install_id = x.ai_plugin '
-      'AND p.removed_at IS NULL',
-  where: 'coalesce(x.enabled, x.style, x.source, p.install_id) IS NOT NULL',
+  fields: ['enabled', 'style', 'source'],
+  where:
+      'coalesce(x.enabled, x.style, x.source) IS NOT NULL AND '
+      "x.source IS NOT '${ReadingSourceMode.aiPlugin.name}'",
 );
 
 Future<void> importLyricsPins(ImportSession s, String batch) async {
@@ -160,7 +165,6 @@ Future<void> importLyricsPins(ImportSession s, String batch) async {
       'pinned_at',
     ],
     derived: {'uid': 'f.uid'},
-    ignored: {'pinned_at'},
     join: 'JOIN restore_fav AS f ON f.track_id = m.track_id',
     where: fits,
   );

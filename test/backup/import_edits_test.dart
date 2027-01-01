@@ -14,8 +14,10 @@ import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/row_uids.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/edits/track_edits_service.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
+import 'package:hilody/src/library/data/scan/album_resolve_pass.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
@@ -25,6 +27,7 @@ import 'package:hilody/src/lyrics/data/online/reject_store.dart';
 import 'package:hilody/src/lyrics/data/reading/reading_prefs_store.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_prefs_store.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/edits/plugin_track_rebuilder.dart';
 import 'package:hilody/src/playback/data/db_song_speed_store.dart';
@@ -262,8 +265,7 @@ void main() {
       TrackReadingOverride(
         enabled: true,
         style: readingStyleNames.first,
-        source: ReadingSourceMode.aiPlugin,
-        aiPlugin: (installId: 'ai', installedAt: 5),
+        source: ReadingSourceMode.onDeviceOnly,
       ),
       now: 800,
     );
@@ -319,7 +321,7 @@ void main() {
       ),
       await song(
         'track_reading_prefs',
-        'x.enabled, x.style, x.source, x.ai_plugin, x.updated_at',
+        'x.enabled, x.style, x.source, x.updated_at',
       ),
       await song('track_translation_prefs', 'x.target_lang, x.updated_at'),
       await all(
@@ -343,20 +345,6 @@ void main() {
         ),
     ];
   }
-
-  Future<void> installAiPlugin() => insertRow(db, 'plugins', {
-    'install_id': 'ai',
-    'kind': 'lyrics',
-    'name': 'AI',
-    'version': 1,
-    'api_version': 1,
-    'manifest_json': '{}',
-    'package_sha256': 'sum',
-    'consented_hosts_json': '[]',
-    'origin': 'file',
-    'installed_at': 77,
-    'updated_at': 1,
-  });
 
   /// The files of the old folder, found here by a scan.
   Future<void> scan(int sourceId) async {
@@ -390,7 +378,6 @@ void main() {
       expect(rows.single.values, everyElement(isNotNull));
     }
     final file = await exported(old);
-    await installAiPlugin();
     await scan(await folder('L-new'));
     await account('W-new');
 
@@ -399,10 +386,6 @@ void main() {
     expect((result.invalid, result.waiting), (0, 0));
     expect(await state(db), want);
     expect((result.counts.excludedFolders, result.counts.cloudFolders), (1, 1));
-    expect(
-      await one('SELECT ai_plugin_installed_at FROM track_reading_prefs'),
-      77,
-    );
     expect(
       await one('SELECT uid FROM lyrics_pins'),
       lyricsPinUid('here-1-a.mp3'),
@@ -417,7 +400,6 @@ void main() {
     final old = await oldDevice();
     final want = await state(old);
     final file = await exported(old);
-    await installAiPlugin();
     expect((await run(file)).waiting, greaterThan(0));
 
     final here = await folder('L-new');
@@ -743,5 +725,365 @@ void main() {
 
     expect(result.status, BackupImportStatus.done);
     expect(await one('SELECT count(*) FROM lyrics_rejects'), 1);
+  });
+
+  Future<int> found(String word) async => await one(
+    'SELECT count(*) FROM track_search '
+    "WHERE track_search MATCH '$word'",
+  ) as int;
+
+  test('a copy that was excluded leaves the one file here alone', () async {
+    final old = openTestDb();
+    addTearDown(old.close);
+    final local = await folder('L-old', old);
+    const size = {'size_bytes': 9};
+    final kept = await track(local, 'A/x.mp3', size, old);
+    final extra = TrackId(await track(local, 'B/x.mp3', size, old));
+    await old.customStatement(
+      'UPDATE tracks SET rating = 20, rating_updated_at = 100 WHERE id = ?',
+      [kept],
+    );
+    await old.customStatement(
+      'UPDATE tracks SET rating = 80, rating_updated_at = 200 WHERE id = ?',
+      [extra.value],
+    );
+    await DbSongSpeedStore(
+      old,
+      now: () => DateTime.fromMillisecondsSinceEpoch(400),
+    ).set(extra, 1.25);
+    await setLyricsOff(old, extra, now: 500);
+    await edit(old, extra.value, set: {TrackEditField.title: 'Extra'});
+    await MembershipRepository(old).exclude([extra], 300);
+    final file = await exported(old);
+
+    Future<void> untouched() async {
+      expect(await all('SELECT title, rating, excluded_at FROM tracks'), [
+        {'title': 'T A/x.mp3', 'rating': 20, 'excluded_at': null},
+      ]);
+      for (final table in const [
+        'song_speeds',
+        'track_lyrics_choices',
+        'track_edits',
+      ]) {
+        expect(await one('SELECT count(*) FROM $table'), 0);
+      }
+      expect(await pendingCount(db).getSingle(), greaterThan(0));
+    }
+
+    // Before the scan, then by the retry, then by the file again.
+    await run(file);
+    final here = await folder('L-new');
+    await track(here, 'A/x.mp3', size);
+    await scanned(here);
+    await retry();
+    await untouched();
+    await retry();
+    await run(file);
+    await untouched();
+  });
+
+  /// A file whose one song is here under another name, edited on the old
+  /// device.
+  File renamed({Row more = const {}}) => backup({
+    BackupPart.sources: [_folderSource],
+    BackupPart.tracks: [
+      song('a', 'L-old', 'old.mp3', {
+        'title': 'Same',
+        'artist': 'Ann',
+        'album': 'Alb',
+        'duration_ms': 3000,
+        ...more,
+      }),
+    ],
+    BackupPart.trackUser: [
+      {'track': 'a', 'rating': 80, 'rating_updated_at': 100},
+    ],
+    BackupPart.trackEdits: [
+      _editLine('a', {TrackEditField.title: 'New'}),
+    ],
+    BackupPart.plays: [play('h', 'a')],
+  });
+
+  Future<int> namedSame() async {
+    final here = await folder('L-new');
+    final id = await track(here, 'renamed.mp3', {
+      'title': 'Same',
+      'duration_ms': 3000,
+    });
+    await scanned(here);
+    return id;
+  }
+
+  for (final status in const ['present', 'missing']) {
+    test('a $status song renamed by an import is found again', () async {
+      await namedSame();
+      final file = renamed(more: {'status': status});
+      expect((await run(file)).waiting, 0);
+      expect(await one('SELECT title FROM tracks'), 'New');
+      final before = await snapshot();
+
+      final again = await run(file);
+
+      expect(again.status, BackupImportStatus.nothingNew);
+      expect(again.waiting, 0);
+      expect(await snapshot(), before);
+    });
+  }
+
+  test('history lost after a rename is written by the next import', () async {
+    await namedSame();
+    final file = renamed();
+    await db.customStatement(
+      'CREATE TRIGGER boom BEFORE INSERT ON play_log '
+      "BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+    expect((await run(file)).status, BackupImportStatus.partial);
+    expect(await one('SELECT title FROM tracks'), 'New');
+    await db.customStatement('DROP TRIGGER boom');
+
+    expect((await run(file)).status, BackupImportStatus.done);
+
+    expect(await one('SELECT count(*) FROM play_log'), 1);
+  });
+
+  test('a song edited without its original names is not found', () async {
+    final id = await namedSame();
+    await upsertTrackEdit(
+      db,
+      trackUid: await one('SELECT uid FROM tracks WHERE id = $id') as String,
+      edits: TrackEdits({TrackEditField.title: 'Same'}),
+      sourceKind: 'file',
+      now: 1,
+    );
+
+    expect((await run(renamed())).waiting, greaterThan(0));
+
+    expect(await one('SELECT rating FROM tracks'), isNull);
+  });
+
+  test('a renamed album stays one album and keeps its cover', () async {
+    final here = await folder('L-new');
+    final ids = [
+      await track(here, 'f/a.mp3'),
+      await track(here, 'f/b.mp3', {'artist': 'Bob'}),
+    ];
+    await db.customStatement(
+      "UPDATE track_artists SET artist_key = 'bob', artist_name = 'Bob' "
+      'WHERE track_id = ?',
+      [ids.last],
+    );
+    await scanned(here);
+    // The keys and the grouping a scan gives.
+    final rebuilder = TagTrackRebuilder(() => _rules);
+    final stored = await readStoredTags(db, ids);
+    await rebuilder.rebuild(db, [
+      for (final tags in stored.values)
+        TrackRebuild(
+          stored: tags,
+          base: rebuilder.capture(tags),
+          edits: const TrackEdits.empty(),
+        ),
+    ], now: 1);
+    await albumResolvePass(db);
+    Future<Set<String>> albums() async => {
+      for (final row in await all(
+        'SELECT album_artist_key, album_title_key FROM tracks',
+      ))
+        AlbumKey(
+          row['album_artist_key']! as String,
+          row['album_title_key']! as String,
+        ).encode(),
+    };
+    final before = (await albums()).single;
+    await insertRow(db, 'custom_covers', {
+      'kind': 'album',
+      'item_key': before,
+      'cover_key': 'ab/${'c' * 32}',
+      'updated_at': 1,
+    });
+
+    await run(
+      backup({
+        BackupPart.sources: [_folderSource],
+        BackupPart.tracks: [
+          song('a', 'L-old', 'f/a.mp3'),
+          song('b', 'L-old', 'f/b.mp3'),
+        ],
+        BackupPart.trackEdits: [
+          for (final uid in const ['a', 'b'])
+            _editLine(uid, {TrackEditField.album: 'Renamed'}),
+        ],
+      }),
+    );
+
+    final after = (await albums()).single;
+    expect(after, isNot(before));
+    expect(await one('SELECT item_key FROM custom_covers'), after);
+    expect(await found('renamed'), 2);
+  });
+
+  test('the later time of the same value is kept', () async {
+    final here = await folder('L-new');
+    final id = TrackId(await track(here, 'a.mp3'));
+    await scanned(here);
+    await db.customStatement(
+      'UPDATE tracks SET rating = 80, rating_updated_at = 100',
+    );
+    await DbSongSpeedStore(
+      db,
+      now: () => DateTime.fromMillisecondsSinceEpoch(100),
+    ).set(id, 1.5);
+    File of(int rating, int speed, int at) => backup({
+      BackupPart.sources: [_folderSource],
+      BackupPart.tracks: [song('a', 'L-old', 'a.mp3')],
+      BackupPart.trackUser: [
+        {'track': 'a', 'rating': rating, 'rating_updated_at': at},
+      ],
+      BackupPart.songSpeeds: [
+        {'track': 'a', 'speed_pct': speed, 'updated_at': at},
+      ],
+    });
+
+    await run(of(80, 150, 300));
+    await run(of(20, 75, 200));
+
+    expect(
+      await all(
+        'SELECT t.rating, s.speed_pct FROM tracks AS t '
+        'JOIN song_speeds AS s ON s.track_id = t.id',
+      ),
+      [
+        {'rating': 80, 'speed_pct': 150},
+      ],
+    );
+  });
+
+  test('a retry does not rewrite a line that still waits', () async {
+    await run(
+      backup({
+        BackupPart.sources: [_folderSource],
+        BackupPart.tracks: [
+          song('a', 'L-old', 'a.mp3'),
+          song('b', 'L-old', 'b.mp3'),
+        ],
+        BackupPart.songSpeeds: [
+          for (final uid in const ['a', 'b'])
+            {'track': uid, 'speed_pct': 75, 'updated_at': 1},
+        ],
+      }),
+    );
+    await scan(await folder('L-new'));
+    await db.customStatement(
+      'CREATE TRIGGER boom BEFORE UPDATE ON restore_pending '
+      "WHEN old.part = 'song_speeds' "
+      "BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+
+    await retry();
+
+    expect(await one('SELECT count(*) FROM song_speeds'), 1);
+    expect(await pendingCount(db).getSingle(), 1);
+  });
+
+  test('a retry excludes a folder after the cloud folder is added', () async {
+    await run(
+      backup({
+        BackupPart.sources: [_davSource],
+        BackupPart.excludedFolders: [_folderLine('W-old', 'Nhac/bo')],
+        BackupPart.cloudFolders: [_folderLine('W-old', 'Nhac')],
+      }),
+    );
+    final dav = await account('W-new');
+    await track(dav, 'Nhac/bo/x.mp3', {'status': 'missing'});
+
+    await retry();
+
+    expect(await one('SELECT status FROM tracks'), 'hidden');
+    expect(await folders(), hasLength(1));
+  });
+
+  for (final (found, path, excludedAt) in const [
+    ('name', 'B/x.mp3', null),
+    ('path', 'A/x.mp3', 50),
+  ]) {
+    for (final retried in const [false, true]) {
+      test('a song found by its $found keeps to the exclusion rule'
+          '${retried ? ' on a retry' : ''}', () async {
+        final file = backup({
+          BackupPart.sources: [_folderSource],
+          BackupPart.tracks: [
+            song('t', 'L-old', 'A/x.mp3', {'size_bytes': 9}),
+          ],
+          BackupPart.trackUser: [
+            {'track': 't', 'excluded_at': 50},
+          ],
+        });
+        Future<void> addSong() async {
+          final here = await folder('L-new');
+          await track(here, path, {'size_bytes': 9});
+          await scanned(here);
+        }
+
+        if (!retried) await addSong();
+        final result = await run(file);
+        if (retried) {
+          await addSong();
+          await retry();
+        }
+
+        expect(await one('SELECT excluded_at FROM tracks'), excludedAt);
+        expect(result.invalid, 0);
+        expect(await pendingCount(db).getSingle(), 0);
+      });
+    }
+  }
+
+  test('a file never has the lyrics of a song sent to an AI', () async {
+    final here = await folder('L-new');
+    final a = TrackId(await track(here, 'a.mp3'));
+    await track(here, 'b.mp3');
+    await scanned(here);
+    await ReadingPrefsStore(db).setOverride(
+      a,
+      const TrackReadingOverride(source: ReadingSourceMode.onDeviceOnly),
+      now: 100,
+    );
+    Row reading(String track, ReadingSourceMode source) => {
+      'track': track,
+      'enabled': 1,
+      'source': source.name,
+      'ai_plugin': 'ai',
+      'updated_at': 500,
+    };
+
+    final result = await run(
+      backup({
+        BackupPart.sources: [_folderSource],
+        BackupPart.tracks: [
+          song('a', 'L-old', 'a.mp3'),
+          song('b', 'L-old', 'b.mp3'),
+          song('c', 'L-old', 'c.mp3'),
+        ],
+        BackupPart.trackReadingPrefs: [
+          reading('a', ReadingSourceMode.aiPlugin),
+          reading('b', ReadingSourceMode.auto),
+          // Its song is not here.
+          reading('c', ReadingSourceMode.aiPlugin),
+        ],
+      }),
+    );
+
+    expect((result.invalid, result.waiting), (0, 0));
+    expect(await pendingCount(db).getSingle(), 0);
+    expect(
+      await all(
+        'SELECT t.locator, p.source, p.ai_plugin FROM track_reading_prefs AS p '
+        'JOIN tracks AS t ON t.id = p.track_id ORDER BY t.locator',
+      ),
+      [
+        {'locator': 'a.mp3', 'source': 'onDeviceOnly', 'ai_plugin': null},
+        {'locator': 'b.mp3', 'source': 'auto', 'ai_plugin': null},
+      ],
+    );
   });
 }

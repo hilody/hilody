@@ -150,6 +150,7 @@ Future<bool> _anythingToDo(ImportSession s, BackupLimits limits) async {
     // No scan creates the songs of an account that has only now been added.
     creatable = creatable || (await creatableSongs(s)).isNotEmpty;
   });
+  await resolveClaims(s);
   if (creatable) return true;
   if (await s.count('SELECT count(*) AS n FROM restore_map') > 0) return true;
   // A saved item or a folder needs only its source, and no scan brings that.
@@ -169,7 +170,7 @@ Future<bool> _anythingToDo(ImportSession s, BackupLimits limits) async {
 Future<void> _recall(ImportSession s, BackupPart part, String batch) async {
   if (part == BackupPart.tracks) return;
   await s.run(
-    'INSERT OR IGNORE INTO restore_map '
+    'INSERT OR IGNORE INTO restore_map (uid, track_id) '
     'SELECT x.track, t.id FROM ${lines(['track'])} AS x '
     'JOIN tracks AS t ON t.uid = x.track',
     [batch],

@@ -275,6 +275,24 @@ Steps 3 and 4 run only once at least one music folder is enabled and every
 enabled one was scanned to the end, and never name a `missing` or `hidden` song (no file to play) or a song of a
 removed or remote source.
 
+In steps 3 and 4 a song of this device takes one song of the file. When two
+name it, or one does and another already is that song (steps 1 and 2), the path
+with more folders in common from the end gets it; on a tie neither does. The
+others wait and their waiting line remembers that song (`lost` in the payload),
+so no later run, and no later file, gives it to them. So folders added one at a
+time end as folders added together. The price: of two copies on the old device
+of which this one keeps only one, the other waits for good; *Discard* removes
+it. Song lines of music folders that share name and size, or the tags, with a
+waiting one are kept with it, as they still claim their own file. A song line
+no other line names is not in the file at all: a copy that has data may then
+take the file of a copy that has none.
+
+A song edited on this device is compared in step 4 by the names of its file,
+kept in `track_edits.source`, so a second import finds the song the first one
+renamed; without them it is left out of step 4. A song found by step 3 or 4 and
+then hidden by an excluded folder of the same file is not found by name again:
+its later lines wait.
+
 **Created songs**: plugin songs and cloud songs of an account that is here
 (`remote`), songs of removed sources (`remote` stays, the others `hidden`),
 and songs of a music folder here that the old device had lost (`missing`, or
@@ -286,7 +304,8 @@ the rules of this device. Cover and web links are kept for plugin songs only,
 and only `https` to a public host without a credential: such a cover is loaded
 from that host, which then sees the IP address.
 
-**Writing**: an existing row stays as it is; a removed one comes back when the
+**Writing**: an existing row stays as it is (what is set per song goes by the
+next section); a removed one comes back when the
 user asked for the import. A playlist keeps the name it has here and gains the
 entries it lacks. Only user playlists and Favorites are taken. A Favorites
 entry gets the `uid` of the song on this device. A play keeps its
@@ -304,21 +323,30 @@ All in the library transaction; a line whose song or source is not here waits.
 
 | Part | Rule against what the device has |
 |---|---|
-| `track_user` | rating and lyrics offset each by their own time, the later wins |
-| `excluded_at` | added to a song that is not `remote` and not excluded; never to one restored on this device |
+| `track_user` | rating and lyrics offset each by their own time, the later wins, and its time is kept when the values are the same |
+| `excluded_at` | added to a song found by step 1 or 2 that is not `remote` and not excluded; never to one restored on this device. A song found by step 3 or 4 may be the copy the user keeps: it stays in sight, and the exclusion is dropped, not kept waiting |
 | `song_speeds`, `track_lyrics_choices`, `track_reading_prefs`, `track_translation_prefs`, `lyrics_pins` | the later `updated_at` wins the row |
 | `lyrics_rejects` | added; a key that is there stays |
 | `track_edits` | a field edited here stays, the others and the album id come from the file |
 | `excluded_folders` | applied only when the device has no row for the folder, a removed one included |
 | `cloud_folders` | taken only by an account with no folder row here, a removed one included |
 
+- A time ahead of this device counts as the time of each import, so a row from
+  a device whose clock ran fast wins again at every import of that file, over a
+  change made here in between.
+- A cloud folder of an account that is not added again waits for good. It is
+  not counted, and with nothing else waiting it cannot be discarded.
 - **Restoring an excluded song** (`restoreWrite`, the only place) leaves a mark
   in `restore_pending` (`part = 'unexcluded'`, `row_key` the song `uid`), and no
   file excludes that song again. The user can still exclude it by hand. A song
   restored before this mark existed has none, so one import can exclude it.
-- A reading choice of an AI plugin takes the install time of the plugin on this
-  device; without the plugin the choice is left out. A `lyrics_pins` `uid` is
-  made from the song of this device.
+- A file may come from someone else, so none may have the app send lyrics or
+  song names somewhere the user did not choose here. A reading line that reads
+  by an AI plugin (`source` = `aiPlugin`) is dropped: not written, not kept
+  waiting, not counted as invalid. No line sets `ai_plugin`. The other per-song
+  parts only narrow what is done, or pick a language for the translation
+  service already chosen here. A `lyrics_pins` `uid` is made from the song of
+  this device.
 - Edited songs are built again by the `TrackRebuilder` of their source, their
   albums regrouped, and a chosen cover follows a renamed album or artist.
   `TrackEditsService.save` is not used: it would ask which album to join. The
