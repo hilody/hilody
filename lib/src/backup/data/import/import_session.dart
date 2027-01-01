@@ -1,0 +1,124 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../../../database/app_database.dart';
+import '../../../library/domain/scan/album_grouping.dart';
+import '../../../library/domain/scan/read_rules.dart';
+
+/// What one run of the importer shares between its steps.
+class ImportSession {
+  ImportSession(
+    this.db, {
+    required this.readRules,
+    required this.grouping,
+    required this.androidStorage,
+    required this.revive,
+    required this.now,
+  });
+
+  final AppDatabase db;
+  final LibraryReadRules readRules;
+  final AlbumGrouping grouping;
+  final bool androidStorage;
+
+  /// Whether a row the user removed comes back.
+  final bool revive;
+  final int now;
+
+  /// Albums the new songs belong to, regrouped once at the end.
+  final albumTitles = <String>{};
+
+  /// Whether every enabled music folder was scanned to the end once, so that
+  /// "the one song that looks like this" is not just the first one scanned.
+  bool foldersScanned = false;
+
+  int sources = 0;
+  int songs = 0;
+  int libraryTracks = 0;
+  int playlists = 0;
+  int playlistEntries = 0;
+  int savedItems = 0;
+  int savedItemTracks = 0;
+  int unmatched = 0;
+  int invalid = 0;
+
+  Future<void> run(String sql, [List<Object?> args = const []]) =>
+      db.customStatement(sql, args);
+
+  /// Runs a write and answers how many rows it changed.
+  Future<int> write(String sql, [List<Object?> args = const []]) =>
+      db.customUpdate(sql, variables: _variables(args));
+
+  Future<List<QueryRow>> rows(String sql, [List<Object?> args = const []]) =>
+      db.customSelect(sql, variables: _variables(args)).get();
+
+  Future<int> count(String sql, [List<Object?> args = const []]) async =>
+      (await rows(sql, args)).single.read<int>('n');
+
+  List<Variable> _variables(List<Object?> args) => [
+    for (final value in args) Variable(value),
+  ];
+}
+
+/// A `FROM` source with one column per name of [fields], read from the lines
+/// of the batch bound to its `?`, and `n`, the position of the line.
+String lines(List<String> fields) =>
+    '(SELECT key AS n, '
+    '${fields.map((f) => "json_extract(value, '\$.$f') AS $f").join(', ')} '
+    'FROM json_each(?))';
+
+String jsonList(Iterable<Object?> values) => jsonEncode(values.toList());
+
+const _temporary = [
+  'restore_source',
+  'restore_tracks',
+  'restore_map',
+  'restore_batch',
+  'restore_new',
+  'restore_lists',
+  'restore_fav',
+  'restore_items',
+];
+
+/// The TEMP tables of a run. They live in memory, so they hold what matching
+/// needs and the tables of changed ids, never the file.
+Future<void> createImportTables(ImportSession s) async {
+  await dropImportTables(s);
+  for (final sql in const [
+    // Every source of the file; `source_id` stays NULL while it is not here.
+    'CREATE TEMP TABLE restore_source (uid TEXT PRIMARY KEY, kind TEXT, '
+        'source_id INTEGER, device_uid TEXT, removed INTEGER NOT NULL, '
+        'enabled INTEGER NOT NULL)',
+    // Songs of the music folders of this device.
+    'CREATE TEMP TABLE restore_tracks (id INTEGER PRIMARY KEY, '
+        'source_id INTEGER, lk TEXT, name TEXT, rel_path TEXT, '
+        'size_bytes INTEGER, title TEXT, artist TEXT, album TEXT, '
+        'duration_ms INTEGER, edited INTEGER, gone INTEGER)',
+    'CREATE INDEX temp.restore_tracks_place ON restore_tracks (source_id, lk)',
+    'CREATE INDEX temp.restore_tracks_file '
+        'ON restore_tracks (name, size_bytes)',
+    'CREATE INDEX temp.restore_tracks_title ON restore_tracks (title)',
+    // Song uid of the file to the song of this device.
+    'CREATE TEMP TABLE restore_map (uid TEXT PRIMARY KEY, '
+        'track_id INTEGER NOT NULL)',
+    // The song lines of one batch.
+    'CREATE TEMP TABLE restore_batch (n INTEGER PRIMARY KEY, uid TEXT, '
+        'source_uid TEXT, locator TEXT, rel_path TEXT, size_bytes INTEGER, '
+        'duration_ms INTEGER, title TEXT, artist TEXT, album TEXT, '
+        'edited INTEGER, line TEXT)',
+    'CREATE TEMP TABLE restore_new (n INTEGER PRIMARY KEY, '
+        'track_id INTEGER NOT NULL)',
+    'CREATE TEMP TABLE restore_lists (uid TEXT PRIMARY KEY)',
+    'CREATE TEMP TABLE restore_fav (track_id INTEGER PRIMARY KEY, uid TEXT)',
+    'CREATE TEMP TABLE restore_items (uid TEXT PRIMARY KEY, id INTEGER)',
+  ]) {
+    await s.run(sql);
+  }
+}
+
+Future<void> dropImportTables(ImportSession s) async {
+  for (final table in _temporary) {
+    await s.run('DROP TABLE IF EXISTS temp.$table');
+  }
+}

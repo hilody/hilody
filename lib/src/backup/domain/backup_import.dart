@@ -43,3 +43,84 @@ class BackupSummary {
   final int? createdAt;
   final String? appVersion;
 }
+
+enum BackupImportStatus {
+  /// Everything the file could give is on the device.
+  done,
+
+  /// Nothing was written: the device already holds what could be taken.
+  nothingNew,
+
+  /// The library part is in, some of the history is not. Importing the same
+  /// file again writes the rest.
+  partial,
+
+  /// Nothing was changed.
+  failed,
+}
+
+/// Rows an import added or brought back.
+class BackupImportCounts {
+  const BackupImportCounts({
+    this.sources = 0,
+    this.songs = 0,
+    this.libraryTracks = 0,
+    this.playlists = 0,
+    this.playlistEntries = 0,
+    this.savedItems = 0,
+    this.savedItemTracks = 0,
+    this.plays = 0,
+  });
+
+  final int sources;
+
+  /// Songs the file created, not those already on the device.
+  final int songs;
+  final int libraryTracks;
+
+  /// Favorites included when the device had none.
+  final int playlists;
+
+  /// Favorites included.
+  final int playlistEntries;
+  final int savedItems;
+  final int savedItemTracks;
+  final int plays;
+
+  int get total =>
+      sources +
+      songs +
+      libraryTracks +
+      playlists +
+      playlistEntries +
+      savedItems +
+      savedItemTracks +
+      plays;
+}
+
+class BackupImportResult {
+  const BackupImportResult(
+    this.status, {
+    this.counts = const BackupImportCounts(),
+    this.unmatched = 0,
+    this.invalid = 0,
+    this.error,
+  });
+
+  final BackupImportStatus status;
+  final BackupImportCounts counts;
+
+  /// Lines of the file (Library songs, playlist entries, saved items and
+  /// their songs, plays) left out because their song or source is not on this
+  /// device.
+  final int unmatched;
+
+  /// Lines left out because they do not fit: a source that is not what it
+  /// says, a playlist of another kind, an entry of another playlist. What the
+  /// reader already left out is `BackupSummary.dropped`.
+  final int invalid;
+
+  /// What the reader said, for [BackupImportStatus.failed] and
+  /// [BackupImportStatus.partial]; null when the database failed.
+  final BackupException? error;
+}
