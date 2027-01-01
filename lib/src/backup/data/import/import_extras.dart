@@ -74,7 +74,7 @@ Future<BackupExtras> importExtras(
 
   final ImportLines lines = {};
   try {
-    await for (final batch in reader.batches(only: _parts)) {
+    await for (final batch in reader.batchesOf(_parts)) {
       final of = lines[batch.part] ??= [];
       if (of.length < _maxLines) {
         of.addAll(

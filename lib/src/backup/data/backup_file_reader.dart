@@ -43,10 +43,11 @@ class BackupFileReader {
   /// parts in [BackupPart] order, and `plays` last. The next batch is read once
   /// the last one is taken. A fault found late ends the stream with an error
   /// after earlier batches, so the caller writes in a transaction it can undo.
-  ///
-  /// With [only], lines of the other parts are checked and not handed over.
-  Stream<BackupBatch> batches({Set<BackupPart>? only}) =>
-      _run(_Want(parts: only ?? BackupPart.values.toSet()))
+  Stream<BackupBatch> batches() => batchesOf(BackupPart.values.toSet());
+
+  /// [batches] of [parts] only; the other lines are checked all the same.
+  Stream<BackupBatch> batchesOf(Set<BackupPart> parts) =>
+      _run(_Want(parts: parts))
           .where((m) => m is BackupBatch)
           .cast<BackupBatch>();
 
