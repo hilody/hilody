@@ -99,8 +99,8 @@ Future<void> importTranslationPrefs(ImportSession s, String batch) =>
       batch,
       'track_translation_prefs',
       fields: ['target_lang'],
-      // No choice is no row.
-      where: 'x.target_lang IS NOT NULL',
+      // No choice is no row; SQLite's length is what the column check counts.
+      where: 'length(x.target_lang) BETWEEN 2 AND 7',
     );
 
 /// The chosen AI plugin is the install of this device; without it the choice
