@@ -226,10 +226,11 @@ sources in the order the caller gives. No screen uses it yet.
   (`|`, `｜`) is more than advertising or the wanted artist, that part is the
   title. Such a version is offered, never sure.
 - **Order and time:** the first source is asked alone. After 5 s, or an answer
-  without a sure version, the others are asked, 3 at a time. The earliest
-  source with a sure version wins; a later one waits for an earlier one at most
-  5 s from when that one was asked. With no sure version, a source silent for
-  5 s is given up once another has answered.
+  without a sure version, the others are asked, 3 at a time; one silent for
+  5 s no longer holds one of the 3 places. The earliest source with a sure
+  version wins; a later one waits for an earlier one at most 5 s from when that
+  one was asked. With no sure version, a source silent for 5 s is given up once
+  another has answered with a version of the song.
 - **No answer:** `NotFound` needs at least one source that answered. Otherwise
   a network failure gives `Offline`, then a resting source `RateLimited`.
   `failed` keeps why each source gave no answer (`OnlineFailure`).

@@ -330,10 +330,11 @@ class PlayMatcher {
         } else {
           if (cancels.isEmpty) ask();
           if (answers.first != null || overdue.first) {
+            // One silent past its time no longer holds a place.
             int running() => Iterable<int>.generate(
               max(cancels.length - 1, 0),
               (i) => i + 1,
-            ).where((i) => answers[i] == null).length;
+            ).where((i) => answers[i] == null && !overdue[i]).length;
             while (cancels.length < sources.length &&
                 running() < sourcesAtOnce) {
               ask();
@@ -343,10 +344,14 @@ class PlayMatcher {
             for (var i = 0; i < cancels.length; i++)
               if (answers[i] == null) i,
           ];
+          // A silent source is given up only for something to show.
           if (cancels.length == sources.length &&
               (waiting.isEmpty ||
                   waiting.every((i) => overdue[i]) &&
-                      answers.any((a) => a is _Answered))) {
+                      answers.any(
+                        (a) =>
+                            a is _Answered && a.versions.any((m) => m.sameSong),
+                      ))) {
             break;
           }
         }

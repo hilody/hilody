@@ -315,6 +315,32 @@ void main() {
     expect((result! as NotFound).failed['a']!.kind, OnlineFailureKind.server);
   });
 
+  testWidgets('a slow source is waited for when the others have nothing', (
+    tester,
+  ) async {
+    answer('a', _sure, after: const Duration(seconds: 7));
+    answer('b', _nothing);
+    final future = match(['a', 'b']);
+    expect(await after(tester, future, [const Duration(seconds: 5)]), isNull);
+    expect(
+      await after(tester, future, [const Duration(seconds: 2)]),
+      isA<Matched>(),
+    );
+  });
+
+  testWidgets('hanging sources give up their places at 5 s', (tester) async {
+    answer('a', _nothing);
+    for (final id in ['b', 'c', 'd']) {
+      runner.blockUntilCancelled(id, 'music.search');
+    }
+    answer('e', _sure);
+    final result = await after(tester, match(['a', 'b', 'c', 'd', 'e']), [
+      const Duration(seconds: 5),
+    ]);
+    expect((result! as Matched).failed.keys, ['b', 'c', 'd']);
+    expect(store.saved, ['e/s']);
+  });
+
   testWidgets('one source fails, another is sure', (tester) async {
     answer('a', _networkDown);
     answer('b', _sure);
