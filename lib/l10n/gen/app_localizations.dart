@@ -10955,12 +10955,6 @@ abstract class AppLocalizations {
   /// **'Plays'**
   String get settingsImportPlays;
 
-  /// No description provided for @settingsImportSkippedParts.
-  ///
-  /// In en, this message translates to:
-  /// **'This version does not import the edits and settings in the file yet.'**
-  String get settingsImportSkippedParts;
-
   /// No description provided for @settingsImportNote.
   ///
   /// In en, this message translates to:
@@ -11176,6 +11170,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That data in the file is not valid'**
   String get settingsImportInvalidDesc;
+
+  /// No description provided for @settingsImportEditedSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs with edited tags or lyrics'**
+  String get settingsImportEditedSongs;
+
+  /// No description provided for @settingsImportCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover images you chose'**
+  String get settingsImportCovers;
+
+  /// No description provided for @settingsImportChooseMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Also import'**
+  String get settingsImportChooseMore;
+
+  /// No description provided for @settingsImportUseSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the settings in the file'**
+  String get settingsImportUseSettings;
+
+  /// No description provided for @settingsImportUseSettingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaces the current settings of this device'**
+  String get settingsImportUseSettingsDesc;
+
+  /// No description provided for @settingsImportGuides.
+  ///
+  /// In en, this message translates to:
+  /// **'AI instructions and skills'**
+  String get settingsImportGuides;
+
+  /// No description provided for @settingsImportGuidesInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'general AI instructions'**
+  String get settingsImportGuidesInstructions;
+
+  /// No description provided for @settingsImportGuidesPrompts.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 prompt} other{{n} prompts}}'**
+  String settingsImportGuidesPrompts(int n);
+
+  /// No description provided for @settingsImportGuidesSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 skill} other{{n} skills}}'**
+  String settingsImportGuidesSkills(int n);
+
+  /// No description provided for @settingsImportGuidesTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on only if you trust who made the file'**
+  String get settingsImportGuidesTrust;
+
+  /// No description provided for @settingsImportView.
+  ///
+  /// In en, this message translates to:
+  /// **'See instructions, prompts and skills'**
+  String get settingsImportView;
+
+  /// No description provided for @settingsImportViewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions, prompts and skills in the file'**
+  String get settingsImportViewTitle;
+
+  /// No description provided for @settingsImportViewInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions'**
+  String get settingsImportViewInstructions;
+
+  /// No description provided for @settingsImportViewPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt · {name}'**
+  String settingsImportViewPrompt(String name);
+
+  /// No description provided for @settingsImportViewSkill.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill · {name}'**
+  String settingsImportViewSkill(String name);
+
+  /// No description provided for @settingsImportDoneCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 cover image} other{{n} cover images}}'**
+  String settingsImportDoneCovers(int n);
+
+  /// No description provided for @settingsImportDoneSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'settings'**
+  String get settingsImportDoneSettings;
+
+  /// No description provided for @settingsImportDoneGuides.
+  ///
+  /// In en, this message translates to:
+  /// **'AI instructions and skills'**
+  String get settingsImportDoneGuides;
+
+  /// No description provided for @settingsImportPartCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'cover images'**
+  String get settingsImportPartCovers;
+
+  /// No description provided for @settingsImportPartSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'settings'**
+  String get settingsImportPartSettings;
+
+  /// No description provided for @settingsImportPartGuides.
+  ///
+  /// In en, this message translates to:
+  /// **'AI instructions and skills'**
+  String get settingsImportPartGuides;
+
+  /// No description provided for @settingsImportFailedParts.
+  ///
+  /// In en, this message translates to:
+  /// **'Not imported: {parts}. Import the file again to finish'**
+  String settingsImportFailedParts(String parts);
+
+  /// No description provided for @settingsImportCoversWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 cover image was not copied. Scan your music, then import this file again} other{{n} cover images were not copied. Scan your music, then import this file again}}'**
+  String settingsImportCoversWaiting(int n);
+
+  /// No description provided for @settingsImportToAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'For you to add after the import'**
+  String get settingsImportToAdd;
+
+  /// No description provided for @settingsImportToAddAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud accounts: {names}'**
+  String settingsImportToAddAccounts(String names);
+
+  /// No description provided for @settingsImportToAddPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins: {names}'**
+  String settingsImportToAddPlugins(String names);
+
+  /// No description provided for @settingsImportToAddSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'Skins: {names}'**
+  String settingsImportToAddSkins(String names);
+
+  /// No description provided for @settingsImportToAddSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills from a repository: {names}'**
+  String settingsImportToAddSkills(String names);
+
+  /// No description provided for @settingsImportToAddRepos.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin repositories: {names}'**
+  String settingsImportToAddRepos(String names);
+
+  /// No description provided for @settingsImportToAddReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the reading plugin again: {names}'**
+  String settingsImportToAddReading(String names);
+
+  /// No description provided for @settingsImportMoreNames.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} and {n} more'**
+  String settingsImportMoreNames(String names, int n);
 
   /// No description provided for @settingsStreamSection.
   ///

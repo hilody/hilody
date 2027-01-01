@@ -67,12 +67,16 @@ class _Import extends BackupImportNotifier {
 
   final BackupImportState first;
   int runs = 0;
+  ({bool settings, bool guides})? took;
 
   @override
   BackupImportState build() => first;
 
   @override
-  Future<void> run() async => runs++;
+  Future<void> run({bool useSettings = true, bool useGuides = false}) async {
+    runs++;
+    took = (settings: useSettings, guides: useGuides);
+  }
 
   @override
   void discard() {
@@ -141,7 +145,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining(en.settingsImportSkippedParts), findsNothing);
+    // Nothing to choose: the file has no settings and no guides.
+    expect(find.text(en.settingsImportChooseMore), findsNothing);
     expect(import.runs, 0);
     await tester.tap(find.text(en.settingsImportStart));
     expect(import.runs, 1);
@@ -152,7 +157,6 @@ void main() {
     expect(find.text(en.settingsImportPlaylists), findsOneWidget);
     expect(find.text(en.settingsImportFavorites), findsNothing);
     expect(find.text(en.settingsImportPlays), findsNothing);
-    expect(find.textContaining(en.settingsImportSkippedParts), findsOneWidget);
   });
 
   testWidgets('a running export locks the button', (tester) async {
@@ -290,13 +294,12 @@ void main() {
     expect(find.text(en.settingsImportPartialDesc), findsOneWidget);
   });
 
-  testWidgets('lines left out and parts not taken are said', (tester) async {
+  testWidgets('lines left out are said', (tester) async {
     await _open(
       tester,
       _Import(_finished(BackupImportStatus.done, summary: _withEdits)),
     );
     expect(find.text(en.settingsImportInvalid(3)), findsOneWidget);
-    expect(find.text(en.settingsImportSkippedParts), findsOneWidget);
   });
 
   final states = <BackupImportState>[

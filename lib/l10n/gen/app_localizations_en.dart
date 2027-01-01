@@ -8339,10 +8339,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsImportPlays => 'Plays';
 
   @override
-  String get settingsImportSkippedParts =>
-      'This version does not import the edits and settings in the file yet.';
-
-  @override
   String get settingsImportNote =>
       'Importing only adds: nothing here is removed, and the same file twice adds nothing twice.';
 
@@ -8542,6 +8538,180 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsImportInvalidDesc => 'That data in the file is not valid';
+
+  @override
+  String get settingsImportEditedSongs => 'Songs with edited tags or lyrics';
+
+  @override
+  String get settingsImportCovers => 'Cover images you chose';
+
+  @override
+  String get settingsImportChooseMore => 'Also import';
+
+  @override
+  String get settingsImportUseSettings => 'Use the settings in the file';
+
+  @override
+  String get settingsImportUseSettingsDesc =>
+      'Replaces the current settings of this device';
+
+  @override
+  String get settingsImportGuides => 'AI instructions and skills';
+
+  @override
+  String get settingsImportGuidesInstructions => 'general AI instructions';
+
+  @override
+  String settingsImportGuidesPrompts(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString prompts',
+      one: '1 prompt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportGuidesSkills(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString skills',
+      one: '1 skill',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsImportGuidesTrust =>
+      'Turn on only if you trust who made the file';
+
+  @override
+  String get settingsImportView => 'See instructions, prompts and skills';
+
+  @override
+  String get settingsImportViewTitle =>
+      'Instructions, prompts and skills in the file';
+
+  @override
+  String get settingsImportViewInstructions => 'Instructions';
+
+  @override
+  String settingsImportViewPrompt(String name) {
+    return 'Prompt · $name';
+  }
+
+  @override
+  String settingsImportViewSkill(String name) {
+    return 'Skill · $name';
+  }
+
+  @override
+  String settingsImportDoneCovers(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString cover images',
+      one: '1 cover image',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsImportDoneSettings => 'settings';
+
+  @override
+  String get settingsImportDoneGuides => 'AI instructions and skills';
+
+  @override
+  String get settingsImportPartCovers => 'cover images';
+
+  @override
+  String get settingsImportPartSettings => 'settings';
+
+  @override
+  String get settingsImportPartGuides => 'AI instructions and skills';
+
+  @override
+  String settingsImportFailedParts(String parts) {
+    return 'Not imported: $parts. Import the file again to finish';
+  }
+
+  @override
+  String settingsImportCoversWaiting(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$nString cover images were not copied. Scan your music, then import this file again',
+      one: '1 cover image was not copied. Scan your music, then import this file again',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsImportToAdd => 'For you to add after the import';
+
+  @override
+  String settingsImportToAddAccounts(String names) {
+    return 'Cloud accounts: $names';
+  }
+
+  @override
+  String settingsImportToAddPlugins(String names) {
+    return 'Plugins: $names';
+  }
+
+  @override
+  String settingsImportToAddSkins(String names) {
+    return 'Skins: $names';
+  }
+
+  @override
+  String settingsImportToAddSkills(String names) {
+    return 'Skills from a repository: $names';
+  }
+
+  @override
+  String settingsImportToAddRepos(String names) {
+    return 'Plugin repositories: $names';
+  }
+
+  @override
+  String settingsImportToAddReading(String names) {
+    return 'Choose the reading plugin again: $names';
+  }
+
+  @override
+  String settingsImportMoreNames(String names, int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$names and $nString more';
+  }
 
   @override
   String get settingsStreamSection => 'Streamed music';

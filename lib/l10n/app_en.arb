@@ -5754,7 +5754,6 @@
   "settingsImportPlaylists": "Playlists",
   "settingsImportFavorites": "Favorite songs",
   "settingsImportPlays": "Plays",
-  "settingsImportSkippedParts": "This version does not import the edits and settings in the file yet.",
   "settingsImportNote": "Importing only adds: nothing here is removed, and the same file twice adds nothing twice.",
   "settingsImportStart": "Import",
   "settingsImportWaitExport": "An export is running. Import when it is done.",
@@ -5839,6 +5838,143 @@
     }
   },
   "settingsImportInvalidDesc": "That data in the file is not valid",
+  "settingsImportEditedSongs": "Songs with edited tags or lyrics",
+  "settingsImportCovers": "Cover images you chose",
+  "settingsImportChooseMore": "Also import",
+  "settingsImportUseSettings": "Use the settings in the file",
+  "settingsImportUseSettingsDesc": "Replaces the current settings of this device",
+  "settingsImportGuides": "AI instructions and skills",
+  "settingsImportGuidesInstructions": "general AI instructions",
+  "settingsImportGuidesPrompts": "{n, plural, =1{1 prompt} other{{n} prompts}}",
+  "@settingsImportGuidesPrompts": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportGuidesSkills": "{n, plural, =1{1 skill} other{{n} skills}}",
+  "@settingsImportGuidesSkills": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportGuidesTrust": "Turn on only if you trust who made the file",
+  "settingsImportView": "See instructions, prompts and skills",
+  "settingsImportViewTitle": "Instructions, prompts and skills in the file",
+  "settingsImportViewInstructions": "Instructions",
+  "settingsImportViewPrompt": "Prompt · {name}",
+  "@settingsImportViewPrompt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportViewSkill": "Skill · {name}",
+  "@settingsImportViewSkill": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportDoneCovers": "{n, plural, =1{1 cover image} other{{n} cover images}}",
+  "@settingsImportDoneCovers": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportDoneSettings": "settings",
+  "settingsImportDoneGuides": "AI instructions and skills",
+  "settingsImportPartCovers": "cover images",
+  "settingsImportPartSettings": "settings",
+  "settingsImportPartGuides": "AI instructions and skills",
+  "settingsImportFailedParts": "Not imported: {parts}. Import the file again to finish",
+  "@settingsImportFailedParts": {
+    "placeholders": {
+      "parts": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportCoversWaiting": "{n, plural, =1{1 cover image was not copied. Scan your music, then import this file again} other{{n} cover images were not copied. Scan your music, then import this file again}}",
+  "@settingsImportCoversWaiting": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportToAdd": "For you to add after the import",
+  "settingsImportToAddAccounts": "Cloud accounts: {names}",
+  "@settingsImportToAddAccounts": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportToAddPlugins": "Plugins: {names}",
+  "@settingsImportToAddPlugins": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportToAddSkins": "Skins: {names}",
+  "@settingsImportToAddSkins": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportToAddSkills": "Skills from a repository: {names}",
+  "@settingsImportToAddSkills": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportToAddRepos": "Plugin repositories: {names}",
+  "@settingsImportToAddRepos": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportToAddReading": "Choose the reading plugin again: {names}",
+  "@settingsImportToAddReading": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportMoreNames": "{names} and {n} more",
+  "@settingsImportMoreNames": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "settingsStreamSection": "Streamed music",
   "settingsStreamListened": "Music you have streamed",
   "settingsStreamListenedDesc": "Plays again without using data",
