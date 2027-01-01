@@ -14,7 +14,8 @@ import 'import_session.dart';
 const _serving = ['tracks', 'sources', 'excluded_folders', 'cloud_folders'];
 
 String get _userRows =>
-    'part NOT IN (${_serving.map((p) => "'$p'").join(', ')})';
+    'part NOT IN '
+    '(${[..._serving, unexcludedPart].map((p) => "'$p'").join(', ')})';
 
 Selectable<int> pendingCount(AppDatabase db) => db
     .customSelect(
@@ -24,13 +25,18 @@ Selectable<int> pendingCount(AppDatabase db) => db
     .map((row) => row.read<int>('n'));
 
 Future<void> dropPending(AppDatabase db) => db.customUpdate(
-  'DELETE FROM restore_pending',
+  "DELETE FROM restore_pending WHERE part <> '$unexcludedPart'",
   updates: {db.restorePending},
   updateKind: UpdateKind.delete,
 );
 
 Future<bool> hasPending(AppDatabase db) async =>
-    (await db.customSelect('SELECT 1 FROM restore_pending LIMIT 1').get())
+    (await db
+            .customSelect(
+              'SELECT 1 FROM restore_pending '
+              "WHERE part <> '$unexcludedPart' LIMIT 1",
+            )
+            .get())
         .isNotEmpty;
 
 String _field(String name) => "json_extract(x.value, '\$.$name')";

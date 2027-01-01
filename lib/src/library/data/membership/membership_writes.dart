@@ -370,17 +370,30 @@ Future<Exclusion> excludeWrite(
   return Exclusion(changed.map(TrackId.new), now);
 }
 
+/// The one place a song stops being excluded. Each such song is marked, see
+/// [unexcludedPart].
 Future<int> restoreWrite(
   AppDatabase db, {
   Iterable<TrackId>? ids,
   int? excludedAt,
-}) => _updateTracks(
-  db,
-  'UPDATE tracks SET excluded_at = NULL WHERE excluded_at IS NOT NULL'
-  '${ids == null ? '' : ' AND id IN $jsonEach'}'
-  '${excludedAt == null ? '' : ' AND excluded_at = ?'}',
-  [
+}) => db.transaction(() async {
+  final where =
+      'excluded_at IS NOT NULL'
+      '${ids == null ? '' : ' AND id IN $jsonEach'}'
+      '${excludedAt == null ? '' : ' AND excluded_at = ?'}';
+  final args = <Variable<Object>>[
     if (ids != null) jsonList(ids.map((id) => id.value)),
     if (excludedAt != null) Variable.withInt(excludedAt),
-  ],
-);
+  ];
+  await db.customInsert(
+    'INSERT OR IGNORE INTO restore_pending (part, row_key, payload) '
+    "SELECT '$unexcludedPart', uid, '{}' FROM tracks WHERE $where",
+    variables: args,
+    updates: {db.restorePending},
+  );
+  return _updateTracks(
+    db,
+    'UPDATE tracks SET excluded_at = NULL WHERE $where',
+    args,
+  );
+});
