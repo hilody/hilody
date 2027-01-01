@@ -102,7 +102,7 @@ void main() {
       test(c.name, () async {
         server.handler = (r) async => r.response.close();
         final cancel = RunCancel();
-        final ctx = streamJob(cancel: cancel, manifest: c.manifest);
+        final ctx = streamJob(cancel: cancel);
         final table = StreamTable(cancel);
         addTearDown(table.dispose);
         final reply = await handler().handle(

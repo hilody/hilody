@@ -7,14 +7,10 @@ import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 import 'fetch_judgement_cases.dart';
 
 /// A job snapshot for the stream handler tests.
-JobContext streamJob({
-  RunCancel? cancel,
-  Set<String> manifest = const {judgementHost},
-}) => JobContext(
+JobContext streamJob({RunCancel? cancel}) => JobContext(
   installId: judgementInstallId,
   job: 1,
   cancel: cancel ?? RunCancel(),
-  manifestHosts: manifest,
 );
 
 /// An `open` call for [url].

@@ -156,14 +156,13 @@ List<StoreItem> buildStoreItems(
 }
 
 /// Whether [item] passes [filter]: the search folds case and diacritics over
-/// name, author, repository name and hosts; every word must be found. For an
+/// name, author and repository name; every word must be found. For an
 /// installed entry, its installed metadata wins over a newer catalog so the
 /// displayed name, author, kind and languages match what the user filters on.
 bool storeItemMatches(
   StoreItem item,
   StoreFilter filter, {
   List<String>? installedLanguages,
-  List<String>? installedHosts,
 }) {
   final entry = item.entry;
   if (!storeKindVisible(kind: item.displayKind, filter: filter)) {
@@ -189,9 +188,8 @@ bool storeItemMatches(
   }
   final words = [for (final w in search.words) foldDiacritics(w)];
   if (words.isEmpty) return true;
-  final hosts = installedHosts ?? entry.hosts;
   final haystack = foldDiacritics(
-    [item.displayName, item.displayAuthor, item.repo.name, ...hosts].join('\n'),
+    [item.displayName, item.displayAuthor, item.repo.name].join('\n'),
   );
   return words.every(haystack.contains);
 }
@@ -210,9 +208,6 @@ final storeSectionsProvider = Provider<AsyncValue<StoreSections>>((ref) {
           installedLanguages: item.installed == null
               ? null
               : manifests.manifestOf(item.installed!)?.languages,
-          installedHosts: item.installed == null
-              ? null
-              : manifests.manifestOf(item.installed!)?.hosts,
         ))
           item,
     ]..sort(_byName);

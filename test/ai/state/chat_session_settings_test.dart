@@ -19,7 +19,7 @@ void main() {
 
   int openId() => t.session.state.conversationId!;
 
-  test('the loop plugin carries the reply limit and the host', () async {
+  test('the loop plugin carries the reply limit and no host', () async {
     await t.dispose();
     t = await ChatHarness.create(
       manifest: (m) {
@@ -39,7 +39,7 @@ void main() {
         .plugin((await t.store.conversation(id))!);
 
     expect(plugin!.maxOutputTokens, 512);
-    expect(plugin.host, 'api.example.com');
+    expect(plugin.host, isNull);
   });
 
   test('the loop settings follow the group switches and the prompt', () async {

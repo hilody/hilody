@@ -33,7 +33,7 @@
   "pluginsRefreshOffline": "Không làm mới được: không có kết nối mạng",
   "pluginsRefreshFailed": "Không làm mới được repository nào.",
   "pluginsMenuLogsDesktop": "Mở thư mục nhật ký",
-  "pluginsSearchHint": "Tìm tên, tác giả, repository, host, #loại",
+  "pluginsSearchHint": "Tìm tên, tác giả, repository, #loại",
   "pluginsSearchClear": "Xoá",
   "pluginsSectionUpdates": "Cập nhật ({count})",
   "@pluginsSectionUpdates": {

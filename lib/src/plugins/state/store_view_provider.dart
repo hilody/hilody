@@ -57,7 +57,6 @@ final storeViewProvider = Provider<AsyncValue<StoreView>>((ref) {
     final manifest = manifests.manifestOf(row);
     final matches = _extraMatches(
       row: row,
-      hosts: manifest?.hosts ?? const [],
       languages: manifest?.languages ?? const [],
       repoUrls: {
         for (final repo in repoRows)
@@ -107,10 +106,9 @@ final storeViewProvider = Provider<AsyncValue<StoreView>>((ref) {
 
 /// The store's own filter applied to an installed plugin that has no catalog
 /// entry: such a plugin is installed, has no repository entry and goes by its
-/// manifest for hosts and languages.
+/// manifest for languages.
 bool _extraMatches({
   required PluginRow row,
-  required List<String> hosts,
   required List<String> languages,
   required Set<String> repoUrls,
   required StoreFilter filter,
@@ -138,7 +136,7 @@ bool _extraMatches({
   final search = parseStoreSearch(filter.query);
   final words = [for (final w in search.words) foldDiacritics(w)];
   if (words.isEmpty) return true;
-  final haystack = foldDiacritics([row.name, author, ...hosts].join('\n'));
+  final haystack = foldDiacritics([row.name, author].join('\n'));
   return words.every(haystack.contains);
 }
 

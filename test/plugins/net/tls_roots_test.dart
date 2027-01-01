@@ -110,12 +110,7 @@ void main() {
     });
 
     test('a script sees network; the run remembers tls', () async {
-      final context = JobContext(
-        installId: 'p',
-        job: 1,
-        cancel: RunCancel(),
-        manifestHosts: const {_host},
-      );
+      final context = JobContext(installId: 'p', job: 1, cancel: RunCancel());
       final answer =
           await HttpPluginFetchHandler(
             http: client(null),

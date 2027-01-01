@@ -107,7 +107,7 @@ void main() {
   });
 
   test(
-    'search folds case and diacritics over name, author, repo, host',
+    'search folds case and diacritics over name, author, repo, not host',
     () async {
       h = StateHarness();
       await addRepo([
@@ -125,7 +125,7 @@ void main() {
       notifier.set(const StoreFilter(query: 'hieu'));
       expect(slugs((await sections()).notInstalled), ['a']);
       notifier.set(const StoreFilter(query: 'zing'));
-      expect(slugs((await sections()).notInstalled), ['b']);
+      expect((await sections()).isEmpty, isTrue);
       notifier.set(const StoreFilter(query: 'kho viet'));
       expect((await sections()).length, 2);
       notifier.set(const StoreFilter(query: 'nope'));

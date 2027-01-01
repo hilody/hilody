@@ -116,7 +116,6 @@ void main() {
     installId: _id,
     job: 1,
     cancel: RunCancel(),
-    manifestHosts: const {_host},
     sessionHost: sessionHost,
     sessionAllowed: sessionAllowed ?? () => true,
   );

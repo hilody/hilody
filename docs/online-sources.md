@@ -368,9 +368,10 @@ of a removed plugin come back only after it is installed again.
 - **Opening a link from elsewhere:** `linkTargetsProvider((url, openerId))`
   lists the installed streaming plugins that declare `resolve` and whose
   pattern takes the address (opener first, then install order; patterns run
-  one at a time, no `resolve`), each with `ownSite` (host declared in
-  `metadata.hosts`, the plugin's own claim and only a hint; `m.x` also counts
-  as `x` / `www.x`) and `locked` (Free rule). The caller debounces
+  one at a time, no `resolve`), each with `ownSite` (the host is the site of
+  `metadata.webPage` or a name under it, a leading `www.` / `m.` of the page
+  dropped; never for a shared suffix such as `github.io`; the plugin's own
+  claim and only a hint) and `locked` (Free rule). The caller debounces
   the address, asks before using a plugin that is not on its own site, and
   calls `openOnlineLink(context, installId, url)`. The link page then keeps the
   skeleton and, once on screen (`onlinePageCanLeave`), is replaced by the
