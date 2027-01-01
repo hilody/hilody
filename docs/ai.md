@@ -273,6 +273,12 @@ false, nothing about its songs reaches the AI. `aiSourceKinds` is the allow
 list (`local`, `plugin`, registered sources that share), so an unknown kind is
 refused; `runHilody` overrides `aiSourceKindsProvider` with it.
 
+A plugin whose `plugin.json` says `metadata.aiAccess: false` is kept from the
+AI too, removed or not (its row and manifest stay). `sourceKindWhere` /
+`narrowingKinds` leave out its songs from everything below, library totals
+included; `SourcePortImpl` leaves the source out of `sources()`, so no source
+tool reaches it by id, and refuses its songs as a seed (`pluginsClosedToAi`).
+
 - Reads by the assistant go through `aiTrackLookupProvider`,
   `aiTrackSearchProvider` and `libraryOverviewReaderProvider`, never
   `trackLookupProvider` / `trackSearchProvider`. A blocked song is then "not

@@ -52,6 +52,9 @@ extension _SourceSeedLookup on SourcePortImpl {
         root == null) {
       return const _SeedNotOnline();
     }
+    if ((await pluginsClosedToAi(readDb())).contains(root)) {
+      return const _SeedNotFound();
+    }
     final account = r.readNullable<String>('source_account');
     final live = await readPluginRows().liveById(root);
     if (live == null ||
