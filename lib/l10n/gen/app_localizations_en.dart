@@ -12548,10 +12548,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsProblemReasons => 'Reasons';
 
   @override
-  String get pluginsProblemHostsNote =>
-      'Plugins may only declare public domain names (https).';
-
-  @override
   String get pluginsProblemNewerTitle => 'Needs a newer Hilody';
 
   @override
@@ -12603,31 +12599,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginsReasonUnsupportedKind =>
       'plugin.json: type is not a kind of plugin this Hilody runs';
-
-  @override
-  String pluginsReasonBadHost(String detail) {
-    return 'hosts: “$detail” is not a public domain name';
-  }
-
-  @override
-  String pluginsReasonBadWildcard(String detail) {
-    return 'hosts: “$detail” is not a valid wildcard: write *. and then a public domain name';
-  }
-
-  @override
-  String pluginsReasonWildcardNotAllowed(String detail) {
-    return 'hosts: “$detail”: only music source plugins may use a wildcard host';
-  }
-
-  @override
-  String pluginsReasonSharedHosting(String detail) {
-    return 'hosts: “$detail” covers a shared-hosting domain, where anyone can get a subdomain';
-  }
-
-  @override
-  String pluginsReasonTooManyWildcards(String detail, int max) {
-    return 'hosts: “$detail” is over the limit of $max wildcard hosts';
-  }
 
   @override
   String pluginsReasonMissingScript(String detail) {

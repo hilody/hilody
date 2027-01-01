@@ -8272,7 +8272,6 @@
     }
   },
   "pluginsProblemReasons": "Lý do",
-  "pluginsProblemHostsNote": "Plugin chỉ được khai tên miền công khai (https).",
   "pluginsProblemNewerTitle": "Cần Hilody mới hơn",
   "pluginsProblemNewerBody": "{name} dùng API plugin mới hơn bản Hilody này hỗ trợ. Hãy cập nhật Hilody rồi cài lại.",
   "@pluginsProblemNewerBody": {
@@ -8327,49 +8326,6 @@
   },
   "pluginsReasonNeedsNewerApp": "Cần Hilody mới hơn: plugin dùng API plugin mới hơn bản này hỗ trợ",
   "pluginsReasonUnsupportedKind": "plugin.json: type không phải loại plugin Hilody này chạy được",
-  "pluginsReasonBadHost": "hosts: “{detail}” không phải tên miền công khai",
-  "@pluginsReasonBadHost": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReasonBadWildcard": "hosts: “{detail}” không phải wildcard hợp lệ: hãy viết *. rồi một tên miền công khai",
-  "@pluginsReasonBadWildcard": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReasonWildcardNotAllowed": "hosts: “{detail}”: chỉ plugin nguồn nhạc mới được dùng host wildcard",
-  "@pluginsReasonWildcardNotAllowed": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReasonSharedHosting": "hosts: “{detail}” bao cả một tên miền hosting dùng chung, nơi ai cũng lấy được tên miền con",
-  "@pluginsReasonSharedHosting": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReasonTooManyWildcards": "hosts: “{detail}” vượt giới hạn {max} host wildcard",
-  "@pluginsReasonTooManyWildcards": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      },
-      "max": {
-        "type": "int"
-      }
-    }
-  },
   "pluginsReasonMissingScript": "Không thấy src/{detail} trong gói",
   "@pluginsReasonMissingScript": {
     "placeholders": {

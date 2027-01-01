@@ -44,32 +44,6 @@ final class UnsupportedKind extends PackageProblem {
   const UnsupportedKind(super.type);
 }
 
-/// A host that is not a public DNS name; the detail is the host.
-final class InvalidHost extends PackageProblem {
-  const InvalidHost(super.host);
-}
-
-/// A `*` that is not one leading `*.` label over a public name.
-final class InvalidWildcardHost extends PackageProblem {
-  const InvalidWildcardHost(super.host);
-}
-
-/// A wildcard host in a plugin that is not a streaming plugin.
-final class WildcardHostNotAllowed extends PackageProblem {
-  const WildcardHostNotAllowed(super.host);
-}
-
-/// A wildcard over a shared-hosting suffix (anyone can register a name
-/// under it).
-final class SharedHostingWildcard extends PackageProblem {
-  const SharedHostingWildcard(super.host);
-}
-
-/// More wildcard hosts than allowed; the detail is the first one over.
-final class TooManyWildcardHosts extends PackageProblem {
-  const TooManyWildcardHosts(super.host);
-}
-
 /// Not a readable zip, or an entry cannot be read as one. The detail is a
 /// short English reason for logs (`zip64`, `encrypted: src/a.js`); screens
 /// show one generic line.

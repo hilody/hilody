@@ -11529,10 +11529,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsProblemReasons => 'Lý do';
 
   @override
-  String get pluginsProblemHostsNote =>
-      'Plugin chỉ được khai tên miền công khai (https).';
-
-  @override
   String get pluginsProblemNewerTitle => 'Cần Hilody mới hơn';
 
   @override
@@ -11582,31 +11578,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get pluginsReasonUnsupportedKind =>
       'plugin.json: type không phải loại plugin Hilody này chạy được';
-
-  @override
-  String pluginsReasonBadHost(String detail) {
-    return 'hosts: “$detail” không phải tên miền công khai';
-  }
-
-  @override
-  String pluginsReasonBadWildcard(String detail) {
-    return 'hosts: “$detail” không phải wildcard hợp lệ: hãy viết *. rồi một tên miền công khai';
-  }
-
-  @override
-  String pluginsReasonWildcardNotAllowed(String detail) {
-    return 'hosts: “$detail”: chỉ plugin nguồn nhạc mới được dùng host wildcard';
-  }
-
-  @override
-  String pluginsReasonSharedHosting(String detail) {
-    return 'hosts: “$detail” bao cả một tên miền hosting dùng chung, nơi ai cũng lấy được tên miền con';
-  }
-
-  @override
-  String pluginsReasonTooManyWildcards(String detail, int max) {
-    return 'hosts: “$detail” vượt giới hạn $max host wildcard';
-  }
 
   @override
   String pluginsReasonMissingScript(String detail) {

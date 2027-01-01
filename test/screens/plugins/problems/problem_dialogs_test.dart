@@ -78,22 +78,16 @@ void main() {
         expect(find.text('Can’t install'), findsNothing);
       });
 
-      testWidgets('a blocked host names it and says only public names pass', (
-        tester,
-      ) async {
+      testWidgets('a package problem names its detail', (tester) async {
         final ops = FakeInstallOps();
         await _open(
           tester,
           ops,
-          () => const Err(PackageUnreadable(InvalidHost('192.168.1.5'))),
+          () => const Err(PackageUnreadable(MissingScript('search.js'))),
           wide: wide,
         );
         expect(
-          find.text('hosts: “192.168.1.5” is not a public domain name'),
-          findsOneWidget,
-        );
-        expect(
-          find.text('Plugins may only declare public domain names (https).'),
+          find.text('src/search.js not found in the package'),
           findsOneWidget,
         );
       });

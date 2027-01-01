@@ -1,7 +1,6 @@
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/install/held_package.dart';
 import '../../../plugins/domain/install/update_diff.dart';
-import '../../../plugins/domain/package/host_rules.dart';
 import '../../../plugins/domain/package/image_header.dart' show ImageProblem;
 import '../../../plugins/domain/package/package_limits.dart'
     show maxSeekbarImageSide;
@@ -57,14 +56,6 @@ String packageProblemText(AppLocalizations l10n, PackageProblem problem) {
     UnknownConfigFormat() => l10n.pluginsReasonUnknownFormat(detail),
     NeedsNewerApp() => l10n.pluginsReasonNeedsNewerApp,
     UnsupportedKind() => l10n.pluginsReasonUnsupportedKind,
-    InvalidHost() => l10n.pluginsReasonBadHost(detail),
-    InvalidWildcardHost() => l10n.pluginsReasonBadWildcard(detail),
-    WildcardHostNotAllowed() => l10n.pluginsReasonWildcardNotAllowed(detail),
-    SharedHostingWildcard() => l10n.pluginsReasonSharedHosting(detail),
-    TooManyWildcardHosts() => l10n.pluginsReasonTooManyWildcards(
-      detail,
-      maxHostWildcards,
-    ),
     NotAZip() => l10n.pluginsReasonNotZip,
     PackageTooLarge() => l10n.pluginsReasonTooLarge,
     CodeNotAllowed() => l10n.pluginsReasonSeekbarCode(detail),
@@ -119,18 +110,6 @@ String _assetSizeText(
     maxSeekbarImageSide,
   );
 }
-
-/// Whether a host line is among the reasons (the box then adds its note that
-/// only public names are allowed).
-bool hasHostReason(InstallProblem problem) => problem.reasons.any(
-  (r) =>
-      r is PackageReason &&
-      (r.problem is InvalidHost ||
-          r.problem is InvalidWildcardHost ||
-          r.problem is WildcardHostNotAllowed ||
-          r.problem is SharedHostingWildcard ||
-          r.problem is TooManyWildcardHosts),
-);
 
 /// The select token of a Lottie rule code (`parent-cycle` to `parentCycle`);
 /// a code the texts do not know gives `other`.

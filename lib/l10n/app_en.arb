@@ -8694,7 +8694,6 @@
     }
   },
   "pluginsProblemReasons": "Reasons",
-  "pluginsProblemHostsNote": "Plugins may only declare public domain names (https).",
   "pluginsProblemNewerTitle": "Needs a newer Hilody",
   "pluginsProblemNewerBody": "{name} uses a newer plugin API than this Hilody supports. Update Hilody, then install it again.",
   "@pluginsProblemNewerBody": {
@@ -8749,49 +8748,6 @@
   },
   "pluginsReasonNeedsNewerApp": "Needs a newer Hilody: the plugin uses a newer plugin API than this version supports",
   "pluginsReasonUnsupportedKind": "plugin.json: type is not a kind of plugin this Hilody runs",
-  "pluginsReasonBadHost": "hosts: “{detail}” is not a public domain name",
-  "@pluginsReasonBadHost": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReasonBadWildcard": "hosts: “{detail}” is not a valid wildcard: write *. and then a public domain name",
-  "@pluginsReasonBadWildcard": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReasonWildcardNotAllowed": "hosts: “{detail}”: only music source plugins may use a wildcard host",
-  "@pluginsReasonWildcardNotAllowed": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReasonSharedHosting": "hosts: “{detail}” covers a shared-hosting domain, where anyone can get a subdomain",
-  "@pluginsReasonSharedHosting": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReasonTooManyWildcards": "hosts: “{detail}” is over the limit of {max} wildcard hosts",
-  "@pluginsReasonTooManyWildcards": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      },
-      "max": {
-        "type": "int"
-      }
-    }
-  },
   "pluginsReasonMissingScript": "src/{detail} not found in the package",
   "@pluginsReasonMissingScript": {
     "placeholders": {
