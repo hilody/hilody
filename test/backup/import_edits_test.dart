@@ -1005,4 +1005,21 @@ void main() {
     expect(await one('SELECT count(*) FROM song_speeds'), 1);
     expect(await pendingCount(db).getSingle(), 1);
   });
+
+  test('a retry excludes a folder after the cloud folder is added', () async {
+    await run(
+      backup({
+        BackupPart.sources: [_davSource],
+        BackupPart.excludedFolders: [_folderLine('W-old', 'Nhac/bo')],
+        BackupPart.cloudFolders: [_folderLine('W-old', 'Nhac')],
+      }),
+    );
+    final dav = await account('W-new');
+    await track(dav, 'Nhac/bo/x.mp3', {'status': 'missing'});
+
+    await retry();
+
+    expect(await one('SELECT status FROM tracks'), 'hidden');
+    expect(await folders(), hasLength(1));
+  });
 }
