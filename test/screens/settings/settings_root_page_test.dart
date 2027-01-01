@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/cover_storage_providers.dart';
 import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/library/state/unreadable_files_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/online/state/online_cover_providers.dart';
@@ -100,6 +102,8 @@ void main() {
           provider.overrideWithValue(_NoData()),
         scanStatusProvider.overrideWith((ref) => const Stream.empty()),
         coverExtractingProvider.overrideWithValue(false),
+        unreadableFilesProvider.overrideWith((ref) => const Stream.empty()),
+        scanProblemsProvider.overrideWithValue(noScanProblems),
         hasDictionaryProvider.overrideWithValue(false),
       ],
     );

@@ -32,12 +32,20 @@ Future<FolderTagResult> runTagPass(
   SourceListing listing,
   TagPassDeps deps, {
   bool full = false,
+  bool retryErrors = false,
 }) async {
   if (!listing.reachable) {
     return FolderTagResult(ScanReport.fromListing(listing));
   }
   final maxBefore = await maxTrackId(deps.db);
-  final result = await _runTagPass(folder, listing, deps, full, maxBefore);
+  final result = await _runTagPass(
+    folder,
+    listing,
+    deps,
+    full,
+    retryErrors,
+    maxBefore,
+  );
   // New visible tracks: ids above the pre-scan maximum (never reused) that
   // are present, so rows inserted hidden under an exclusion do not count.
   if (result.failureKind == null) {
@@ -60,6 +68,7 @@ Future<FolderTagResult> _runTagPass(
   SourceListing listing,
   TagPassDeps deps,
   bool full,
+  bool retryErrors,
   int maxBefore,
 ) async {
   final report = ScanReport.fromListing(listing);
@@ -81,8 +90,15 @@ Future<FolderTagResult> _runTagPass(
           stored,
           full,
           deps.skipShorterThanMs,
+          retryErrors,
         )
-      : diffAgainstStored(listing, stored, full, deps.skipShorterThanMs);
+      : diffAgainstStored(
+          listing,
+          stored,
+          full,
+          deps.skipShorterThanMs,
+          retryErrors,
+        );
   report
     ..unchanged = diff.unchanged
     ..rootSuspect = diff.rootSuspect

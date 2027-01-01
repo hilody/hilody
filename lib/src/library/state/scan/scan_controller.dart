@@ -97,12 +97,16 @@ class ScanController
   /// True while lost covers are re-extracted, which publishes no status.
   final extractingCovers = ValueNotifier(false);
 
+  /// What the last pass that ended well could not read.
+  final problems = ValueNotifier(noScanProblems);
+
   final ScanSession _session = ScanSession();
   bool _disposed = false;
   bool _looping = false;
 
   bool _scanQueued = false;
   bool _queuedFull = false;
+  bool _queuedRetry = false;
 
   /// A scan was accepted in this session (the startup scan is then not needed).
   bool _scanRequested = false;
@@ -147,6 +151,12 @@ class ScanController
     } on Object catch (e, st) {
       _log.severe('rescan failed', e, st);
     }
+  }
+
+  @override
+  Future<void> rescanUnreadable() {
+    if (!_disposed) _queuedRetry = true;
+    return rescan();
   }
 
   /// Called once by Home after its first frame. When setup is done and no
@@ -206,6 +216,8 @@ class ScanController
           final full = _queuedFull;
           _scanQueued = false;
           _queuedFull = false;
+          _session.retryUnreadable = _queuedRetry;
+          _queuedRetry = false;
           final requested = _callerScan;
           _callerScan = false;
           // The pass that runs now is the resume the count waited for.
@@ -237,6 +249,10 @@ class ScanController
           } else if (counts != null) {
             // Set before publishing, so a reader of the status sees it.
             _finishWasRequested = requested;
+            problems.value = (
+              unreachable: out.unreachable,
+              skipped: out.skipped,
+            );
             _status.finish(
               ScanFinished(
                 tracks: counts.tracks,

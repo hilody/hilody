@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/backup/state/backup_pending_provider.dart';
 import 'package:hilody/src/backup/state/backup_work_provider.dart';
+import 'package:hilody/src/library/domain/info/unreadable_file.dart';
 import 'package:hilody/src/library/domain/library_tabs.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/library_tabs_providers.dart';
@@ -15,7 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/data_page_fakes.dart';
 import 'support/settings_host.dart';
 
-Future<void> _open(
+Future<SettingsHarness> _open(
   WidgetTester tester,
   AllData all, {
   double width = 400,
@@ -167,6 +168,37 @@ void main() {
       findsNWidgets(9),
     );
     expect(find.text('3 KB · Not cleared here'), findsOneWidget);
+  });
+
+  for (final (files, skipped, folders, value) in [
+    (0, 0, <String>[], 'No files'),
+    (1, 0, <String>[], '1 file'),
+    (12, 3, <String>[], '15 files'),
+    (1000, 0, <String>[], '1,000 files'),
+    (0, 0, ['/card'], '1 folder cannot be opened'),
+  ]) {
+    testWidgets('the Music files row says "$value"', (tester) async {
+      await _open(
+        tester,
+        AllData()
+          ..unreadable = [
+            for (var i = 0; i < files; i++)
+              (path: '/music/$i.mp3', reason: UnreadableReason.broken),
+          ]
+          ..problems = (unreachable: folders, skipped: skipped),
+      );
+      expect(find.text(value), findsOneWidget);
+    });
+  }
+
+  testWidgets('the Unreadable files row opens the list', (tester) async {
+    final h = await _open(tester, AllData());
+    await tester.tap(find.text('Unreadable files'));
+    await tester.pumpAndSettle();
+    expect(
+      h.router.routerDelegate.currentConfiguration.last.matchedLocation,
+      SettingsPaths.unreadable,
+    );
   });
 
   testWidgets('one unreadable size leaves the others in the total', (

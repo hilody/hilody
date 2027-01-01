@@ -26,6 +26,9 @@ class _Store extends MemorySettingsStore {
 
 // reuse-ok: test-fake: scenario double: records the settings value at request time
 class _Scan implements LibraryScanCommands {
+  @override
+  Future<void> rescanUnreadable() async {}
+
   _Scan(this.store);
 
   final _Store store;

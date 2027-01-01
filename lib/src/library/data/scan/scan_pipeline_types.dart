@@ -91,6 +91,9 @@ class ScanSession {
 
   final ShortFileMemo shortMemo = ShortFileMemo();
   final Set<int> coverSkip = {};
+
+  /// The pass that runs reads again every file whose row records an error.
+  bool retryUnreadable = false;
   final Set<String> noColors = {};
 
   /// Roots (and [coversKey]) whose last native call has not returned yet.
@@ -115,6 +118,14 @@ class ScanOutcome {
 
   /// New visible tracks of this pass.
   int added = 0;
+
+  /// Folders this pass could not enter: music folder roots (an empty one with
+  /// rows kept counts) and folders below them.
+  final List<String> unreachable = [];
+
+  /// Files kept as they were after a passing read error, whose row says
+  /// nothing about it.
+  int skipped = 0;
 
   /// The caller asked to stop before the end.
   bool stopped = false;

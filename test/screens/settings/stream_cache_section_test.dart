@@ -4,9 +4,11 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/cover_storage_providers.dart';
 import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/library/state/unreadable_files_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/online/state/online_cover_providers.dart';
@@ -63,6 +65,8 @@ Future<SettingsHarness> _open(
       streamCacheStorageProvider.overrideWithValue(cache),
       hasDictionaryProvider.overrideWithValue(false),
       scanStatusProvider.overrideWith((ref) => const Stream.empty()),
+      unreadableFilesProvider.overrideWith((ref) => Stream.value(const [])),
+      scanProblemsProvider.overrideWith((ref) => noScanProblems),
       coverExtractingProvider.overrideWith((ref) => false),
       for (final (provider, id) in [
         (extractedCoverStorageProvider, 'c'),

@@ -511,15 +511,15 @@ void main() {
             },
         };
         final want = before[part]!;
+        // The file of this device keeps its own row.
+        got.remove(uidIn('L-old', 'a/one.flac'));
+        want.remove(uidIn('L-old', 'a/one.flac'));
         // The app fills in an empty sort title.
         for (final key in want.keys) {
           if (want[key]!['title_sort'] != '') continue;
           expect(got[key]?['title_sort'], isNotEmpty);
           want[key]!['title_sort'] = got[key]?['title_sort'];
         }
-        // The file of this device keeps its own row.
-        got.remove(uidIn('L-old', 'a/one.flac'));
-        want.remove(uidIn('L-old', 'a/one.flac'));
         // A folder of the old device means nothing here.
         if (part == 'plays') want['h0']!['context_ref'] = null;
         // Every difference at once, not the first one only.
