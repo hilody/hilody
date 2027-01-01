@@ -18377,7 +18377,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsRemoveKeepSongs.
   ///
   /// In en, this message translates to:
-  /// **'Songs of this source in playlists, Favorites and history'**
+  /// **'Songs of this source in playlists, Favorites and history (they no longer play, even after installing from a file again)'**
   String get pluginsRemoveKeepSongs;
 
   /// No description provided for @pluginsRemoveKeepCovers.

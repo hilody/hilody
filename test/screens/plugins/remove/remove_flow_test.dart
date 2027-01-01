@@ -269,7 +269,8 @@ void main() {
         );
         expect(
           l10n.pluginsRemoveKeepSongs,
-          'Bài của nguồn này trong playlist, Yêu thích và lịch sử',
+          'Bài của nguồn này trong playlist, Yêu thích và lịch sử '
+          '(không phát được nữa, kể cả khi cài lại từ file)',
         );
         expect(l10n.pluginsRemoveKeepCovers, 'Ảnh bìa đã tải của các bài đó');
         expect(l10n.pluginsRemoveKeep, 'Vẫn giữ');
