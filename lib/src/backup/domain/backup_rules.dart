@@ -38,6 +38,13 @@ const _maxSortKey = 1000;
 const _maxNames = 1000;
 const _maxDepth = 32;
 
+/// About 34 years in ms, or 1 TiB in bytes. The app adds these up in SQL and
+/// multiplies them; this many for every line a file may have still fits.
+const _maxAmount = 1 << 40;
+
+/// The field is left out and the line stays.
+const _omit = Object();
+
 const _installedTypes = {'plugin', 'skin', 'skill', 'repo'};
 
 Object? _text(Object v, int now) =>
@@ -54,6 +61,15 @@ Object? _uid(Object v, int now) =>
     : null;
 
 Object? _int(Object v, int now) => v is int ? v : null;
+
+/// A broken amount is not worth the line, and its history, so only the field
+/// goes.
+Object? _amount(Object v, int now) =>
+    v is int ? (v < 0 || v > _maxAmount ? _omit : v) : null;
+
+/// Either way from zero. The column is NOT NULL, so out of range is no offset.
+Object? _offset(Object v, int now) =>
+    v is int ? (v < -_maxAmount || v > _maxAmount ? 0 : v) : null;
 
 /// A time ahead of this device is kept as now: a device whose clock is behind
 /// is real, and dropping a parent line would drop all its children.
@@ -126,6 +142,7 @@ const _needLong = BackupField(_longText, required: true);
 const _needUid = BackupField(_uid, required: true);
 const _intField = BackupField(_int);
 const _needInt = BackupField(_int, required: true);
+const _amountField = BackupField(_amount);
 const _timeField = BackupField(_time);
 const _needTime = BackupField(_time, required: true);
 const _flagField = BackupField(_flag);
@@ -160,8 +177,8 @@ final backupFields = <BackupPart, Map<String, BackupField>>{
     'source': _source,
     'locator': _needText,
     'rel_path': _needText,
-    'size_bytes': _intField,
-    'duration_ms': _intField,
+    'size_bytes': _amountField,
+    'duration_ms': _amountField,
     'title': _needText,
     'artist': _textField,
     'album': _textField,
@@ -169,24 +186,24 @@ final backupFields = <BackupPart, Map<String, BackupField>>{
     'genre': _textField,
     'composer': _textField,
     'language': _textField,
-    'track_no': _intField,
-    'disc_no': _intField,
-    'year': _intField,
+    'track_no': _amountField,
+    'disc_no': _amountField,
+    'year': _amountField,
     'cover_url': _textField,
     'web_url': _textField,
     'title_sort': _needText,
     'artist_sort': _textField,
     'album_sort': _textField,
     'language_detected': _needFlag,
-    'track_total': _intField,
-    'disc_total': _intField,
+    'track_total': _amountField,
+    'disc_total': _amountField,
     'compilation': _flagField,
     'release_type': _textField,
     'mb_album_id': _textField,
-    'bitrate': _intField,
-    'sample_rate': _intField,
-    'bit_depth': _intField,
-    'channels': _intField,
+    'bitrate': _amountField,
+    'sample_rate': _amountField,
+    'bit_depth': _amountField,
+    'channels': _amountField,
     'codec': _textField,
     'added_at': _needTime,
     'status': _oneOf(TrackStatus.values, required: true),
@@ -206,7 +223,7 @@ final backupFields = <BackupPart, Map<String, BackupField>>{
     'track': _song,
     'rating': const BackupField(_rating),
     'rating_updated_at': _timeField,
-    'lyrics_offset_ms': _needInt,
+    'lyrics_offset_ms': const BackupField(_offset, required: true),
     'lyrics_offset_updated_at': _timeField,
     'excluded_at': _timeField,
   },
@@ -263,7 +280,7 @@ final backupFields = <BackupPart, Map<String, BackupField>>{
     'uid': _needUid,
     'track': _song,
     'played_at': _needTime,
-    'listened_ms': _intField,
+    'listened_ms': _amountField,
     'context_kind': _textField,
     'context_ref': _textField,
     'skipped': _needFlag,
@@ -298,7 +315,7 @@ final backupFields = <BackupPart, Map<String, BackupField>>{
     'romanized_text': _longField,
     'romanized_language': _textField,
     'ruby_json': _longField,
-    'remote_duration_ms': _intField,
+    'remote_duration_ms': _amountField,
     'pinned_at': _needTime,
     'updated_at': _needTime,
   },
@@ -416,7 +433,7 @@ Map<String, Object?>? checkBackupLine(
     if (!_isWritable(raw, 0)) return null;
     final value = field._read(raw, now);
     if (value == null) return null;
-    out[name] = value;
+    if (!identical(value, _omit)) out[name] = value;
   }
   return _fits(part, out) ? out : null;
 }

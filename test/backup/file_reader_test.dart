@@ -247,6 +247,72 @@ void main() {
       expect(summary.choices, {BackupChoice.playlists});
     });
 
+    test('an amount out of range is left out, not its line', () async {
+      const max = 1 << 40;
+      const columns = [
+        'size_bytes',
+        'duration_ms',
+        'track_no',
+        'disc_no',
+        'year',
+        'track_total',
+        'disc_total',
+        'bitrate',
+        'sample_rate',
+        'bit_depth',
+        'channels',
+      ];
+      Row all(int value) => {for (final column in columns) column: value};
+      Row offset(String track, int value) => {
+        'track': track,
+        'lyrics_offset_ms': value,
+      };
+      final got = await read({
+        BackupPart.tracks: [
+          _track(all(max)),
+          _track({'uid': 't2', ...all(max + 1)}),
+          _track({'uid': 't3', ...all(-1)}),
+        ],
+        BackupPart.trackUser: [
+          offset('t1', -max),
+          offset('t2', max + 1),
+          offset('t3', -max - 1),
+        ],
+        BackupPart.plays: [
+          _play('a', {'listened_ms': max + 1}),
+        ],
+        BackupPart.lyricsPins: [
+          {
+            'track': 't1',
+            'provider_id': 'p',
+            'provider_name': 'P',
+            'remote_id': 'r',
+            'plain_text': 'la',
+            'instrumental': 0,
+            'remote_duration_ms': max + 1,
+            'pinned_at': 1,
+            'updated_at': 1,
+          },
+        ],
+      });
+      final tracks = got[BackupPart.tracks]!;
+      expect(tracks, [
+        _track(all(max)),
+        _track({'uid': 't2'}),
+        _track({'uid': 't3'}),
+      ]);
+      expect(got[BackupPart.trackUser]!.map((l) => l['lyrics_offset_ms']), [
+        -max,
+        0,
+        0,
+      ]);
+      expect(got[BackupPart.plays]!.single, isNot(contains('listened_ms')));
+      expect(
+        got[BackupPart.lyricsPins]!.single,
+        isNot(contains('remote_duration_ms')),
+      );
+    });
+
     test('a line over the line limit is left out', () async {
       final bytes = _zip(
         _entries({

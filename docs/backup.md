@@ -208,8 +208,10 @@ or to the database.
 - A part with fewer lines than `counts` says is a damaged file.
 - `domain/backup_rules.dart` names what each field may hold; a test fails for
   an exported column without a rule. A line with a field that breaks its rule
-  is left out and counted; unknown fields are passed over. Only a time ahead of
-  this device is changed: it becomes now.
+  is left out and counted; unknown fields are passed over. Two values are
+  changed and one is dropped: a time ahead of this device becomes now, a lyrics
+  offset past ±2^40 becomes 0, and an amount (duration, size, track numbers and
+  the like) outside 0 to 2^40 loses the field only.
 - A line whose parent was not taken is left out (`origin_source` alone is just
   removed from its playlist), as are a setting key that is not exported and a
   `custom_covers` line without its picture.
