@@ -1,4 +1,7 @@
 import 'package:drift/drift.dart';
+
+import '../../foundation/undo_break.dart';
+
 import 'package:flutter/foundation.dart' show setEquals;
 
 import '../../database/database.dart';
@@ -68,7 +71,7 @@ class FavoritesRepository implements FavoritesController {
         _db,
         'UPDATE playlist_entries SET deleted_at = ?, updated_at = ? '
         'WHERE track_id IN (${_marks(chunk)}) AND deleted_at IS NULL '
-        'AND $keptForWaitingHeart',
+        'AND ${undoBreak == 14 ? '0' : keptForWaitingHeart}',
         [
           Variable.withInt(now),
           Variable.withInt(now),

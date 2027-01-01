@@ -2,6 +2,8 @@
 /// `hilody_extensions` and extension packages.
 library;
 
+import 'package:hilody/src/foundation/undo_break.dart';
+
 import 'dart:async' show unawaited;
 import 'dart:io';
 
@@ -674,7 +676,7 @@ Widget buildHilodyRoot({
         ref.watch(cloudPlayTouchBootstrapProvider);
         ref.watch(cloudLoginCleanupProvider);
         // Lines of an imported backup are written when their songs show up.
-        ref.watch(backupRetryProvider);
+        if (undoBreak != 23) ref.watch(backupRetryProvider);
         // Keep random seek bar skin reconciliation alive from startup so
         // removing a skin from the store turns random off when <2 remain.
         ref.listen(seekRandomStateProvider, (_, _) {});

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../foundation/undo_break.dart';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -488,7 +490,7 @@ class AppDatabase extends $AppDatabase {
               'UPDATE plugin_repos SET refreshed_at = NULL',
             );
           }
-          if (from < 10) {
+          if (from < 10 && undoBreak != 12) {
             await m.createTable(restorePending);
             await _verifySchemaObject(
               'table',
