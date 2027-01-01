@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -116,40 +117,36 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
     );
   }
 
-  /// What the file holds that this app imports, as (icon, name, count,
-  /// sentence); what is not in the file is left out.
-  List<(IconData, String, int, String)> _holds(
+  /// What the file holds that this app imports; what is not in the file is left
+  /// out.
+  List<(IconData, String, int)> _holds(
     AppLocalizations l,
     BackupSummary summary,
   ) {
-    // The Favorites list is one of the playlist lines.
-    final playlists =
-        (summary.rows[BackupPart.playlists] ?? 0) -
-        (summary.favorites > 0 ? 1 : 0);
+    final playlists = summary.userPlaylists;
     final plays = summary.rows[BackupPart.plays] ?? 0;
     return [
       if (playlists > 0)
-        (
-          KIcons.playlists,
-          l.settingsImportPlaylists,
-          playlists,
-          l.settingsImportDonePlaylists(playlists),
-        ),
+        (KIcons.playlists, l.settingsImportPlaylists, playlists),
       if (summary.favorites > 0)
-        (
-          KIcons.heart,
-          l.settingsImportFavorites,
-          summary.favorites,
-          l.settingsImportDoneFavorites(summary.favorites),
-        ),
-      if (plays > 0)
-        (
-          KIcons.history,
-          l.settingsImportPlays,
-          plays,
-          l.settingsImportDonePlays(plays),
-        ),
+        (KIcons.heart, l.settingsImportFavorites, summary.favorites),
+      if (plays > 0) (KIcons.history, l.settingsImportPlays, plays),
     ];
+  }
+
+  /// What came in with this import.
+  String _added(
+    AppLocalizations l,
+    BackupImportCounts counts,
+    BackupSummary summary,
+  ) {
+    // Favorites counts as a playlist on a device that had none.
+    final playlists = min(counts.playlists, summary.userPlaylists);
+    return [
+      if (playlists > 0) l.settingsImportDonePlaylists(playlists),
+      if (counts.favorites > 0) l.settingsImportDoneFavorites(counts.favorites),
+      if (counts.plays > 0) l.settingsImportDonePlays(counts.plays),
+    ].join(', ');
   }
 
   /// A file can hold edits and settings; this app does not take them yet.
@@ -191,7 +188,7 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
         SetupSection(
           title: Text(l.settingsImportHolds),
           children: [
-            for (final (icon, name, count, _) in holds)
+            for (final (icon, name, count) in holds)
               SetupRowFrame(
                 leading: Icon(icon),
                 title: Text(name),
@@ -229,7 +226,6 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
     BackupSummary summary,
   ) {
     final invalid = summary.dropped + result.invalid;
-    // The numbers of the file are only what is here when nothing was left out.
     final whole = result.unmatched == 0 && invalid == 0;
     final partial = result.status == BackupImportStatus.partial;
     final (title, message) = switch (result.status) {
@@ -241,10 +237,7 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
         l.settingsImportNothing,
         whole && !_skipsParts(summary) ? l.settingsImportNothingDesc : null,
       ),
-      _ => (
-        l.settingsImportDone,
-        whole ? _holds(l, summary).map((h) => h.$4).join(', ') : null,
-      ),
+      _ => (l.settingsImportDone, _added(l, result.counts, summary)),
     };
     return [
       Semantics(

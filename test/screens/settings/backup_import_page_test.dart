@@ -23,6 +23,7 @@ import 'support/settings_host.dart';
 const _summary = BackupSummary(
   rows: {BackupPart.playlists: 25, BackupPart.plays: 8412},
   favorites: 312,
+  userPlaylists: 24,
   dropped: 0,
   choices: {BackupChoice.playlists, BackupChoice.history},
   createdAt: 1766646000000,
@@ -32,6 +33,7 @@ const _summary = BackupSummary(
 const _withEdits = BackupSummary(
   rows: {BackupPart.playlists: 2},
   favorites: 0,
+  userPlaylists: 2,
   dropped: 3,
   choices: {BackupChoice.playlists, BackupChoice.edits},
   createdAt: null,
@@ -52,9 +54,10 @@ BackupImportReady _ready({
 BackupImportFinished _finished(
   BackupImportStatus status, {
   int unmatched = 0,
+  BackupImportCounts counts = const BackupImportCounts(),
   BackupSummary summary = _summary,
 }) => BackupImportFinished(
-  BackupImportResult(status, unmatched: unmatched),
+  BackupImportResult(status, counts: counts, unmatched: unmatched),
   summary,
 );
 
@@ -212,14 +215,30 @@ void main() {
   }
 
   testWidgets('a finished import counts what came in', (tester) async {
-    await _open(tester, _Import(_finished(BackupImportStatus.done)));
+    // Some of the file was here already, some found no song.
+    await _open(
+      tester,
+      _Import(
+        _finished(
+          BackupImportStatus.done,
+          unmatched: 9,
+          counts: const BackupImportCounts(
+            playlists: 25,
+            playlistEntries: 400,
+            favorites: 300,
+            plays: 8000,
+          ),
+        ),
+      ),
+    );
     expect(find.text(en.settingsImportDone), findsOneWidget);
     expect(
       find.text(
         [
+          // Favorites is one of the 25 lists.
           en.settingsImportDonePlaylists(24),
-          en.settingsImportDoneFavorites(312),
-          en.settingsImportDonePlays(8412),
+          en.settingsImportDoneFavorites(300),
+          en.settingsImportDonePlays(8000),
         ].join(', '),
       ),
       findsOneWidget,
