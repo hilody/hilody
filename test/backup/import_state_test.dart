@@ -11,6 +11,7 @@ import 'package:hilody/src/backup/state/backup_work_provider.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
@@ -27,6 +28,18 @@ const _filter = DocumentFilter(label: 'ZIP', extensions: ['zip']);
 const _doc = PickedDocument(name: 'mine.zip', handle: 'h');
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [0, 24, 25, 26, 53, 54, 55]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late AppDatabase db;
   late Directory root;
   late FakeDocumentPicker picker;

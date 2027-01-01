@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../../backup/state/backup_import_provider.dart';
+import '../../../../../foundation/undo_break.dart';
 import '../../../../../platform/domain/document_picker.dart';
 import '../../../settings_routes.dart';
 
@@ -18,7 +19,7 @@ const _backupFilter = DocumentFilter(
 Future<bool> pickBackup(BuildContext context, WidgetRef ref) async {
   final import = ref.read(backupImportProvider.notifier);
   if (!await import.pick(_backupFilter)) return false;
-  if (context.mounted) return true;
+  if (undoBreak == 51 || context.mounted) return true;
   import.discard();
   return false;
 }
@@ -30,5 +31,6 @@ Future<void> openBackupImport(BuildContext context, WidgetRef ref) async {
       !await pickBackup(context, ref)) {
     return;
   }
-  if (context.mounted) await context.push(SettingsPaths.dataImport);
+  if (undoBreak == 51 || context.mounted)
+    await context.push(SettingsPaths.dataImport);
 }

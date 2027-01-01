@@ -5,6 +5,7 @@ import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/src/backup/data/backup_copy.dart';
 import 'package:hilody/src/backup/data/backup_file_reader.dart';
 import 'package:hilody/src/backup/domain/backup_columns.dart';
@@ -505,14 +506,20 @@ void main() {
       expect((await reader(_zip(entries)).inspect()).dropped, 6);
     });
 
-    test('a date past what DateTime holds is no date', () async {
-      const last = 8640000000000000;
-      Future<int?> created(int at) async => (await reader(
-        _zip(_entries({}, manifest: {'createdAt': at})),
-      ).inspect()).createdAt;
-      expect(await created(last), last);
-      expect(await created(last + 1), isNull);
-    });
+    for (final number in const [0, 57]) {
+      group('break $number:', () {
+        setUp(() => undoBreak = number);
+        tearDown(() => undoBreak = 0);
+        test('a date past what DateTime holds is no date', () async {
+          const last = 8640000000000000;
+          Future<int?> created(int at) async => (await reader(
+            _zip(_entries({}, manifest: {'createdAt': at})),
+          ).inspect()).createdAt;
+          expect(await created(last), last);
+          expect(await created(last + 1), isNull);
+        });
+      });
+    }
 
     test('the summary counts the songs of Favorites', () async {
       final bytes = _zip(

@@ -1,3 +1,5 @@
+import '../../../foundation/undo_break.dart';
+
 import 'dart:async';
 
 import 'package:clock/clock.dart';
@@ -46,7 +48,7 @@ Future<BackupImportResult> importBackup(
     readRules: readRules,
     grouping: grouping,
     androidStorage: androidStorage,
-    revive: revive,
+    revive: revive || undoBreak == 42,
     now: clock.now().millisecondsSinceEpoch,
   );
   final batches = StreamIterator(reader.batches());
@@ -77,10 +79,9 @@ Future<BackupImportResult> importBackup(
   );
 
   try {
-    // The first batch comes after the whole file was opened and its pictures
-    // unpacked: not while holding the only connection.
-    var more = await batches.moveNext();
-    await db.transaction(() async {
+    var more = undoBreak == 38 ? false : await batches.moveNext();
+    Future<void> library() async {
+      if (undoBreak == 38) more = await batches.moveNext();
       await createImportTables(session);
       await loadDeviceSongs(session);
       while (more && batches.current.part != BackupPart.plays) {
@@ -106,7 +107,9 @@ Future<BackupImportResult> importBackup(
         ])
           TableUpdate(table),
       });
-    });
+    }
+
+    undoBreak == 3 ? await library() : await db.transaction(library);
     committed = true;
     while (more) {
       final batch = batches.current.json;
@@ -120,7 +123,9 @@ Future<BackupImportResult> importBackup(
       more = await batches.moveNext();
     }
     // Importing again creates the songs again and writes their plays.
-    if (droppedPlays > 0) return result(BackupImportStatus.partial);
+    if (droppedPlays > 0 && undoBreak != 30) {
+      return result(BackupImportStatus.partial);
+    }
     final done = result(BackupImportStatus.done);
     return done.counts.total == 0
         ? result(BackupImportStatus.nothingNew)
@@ -128,18 +133,20 @@ Future<BackupImportResult> importBackup(
   } on Object catch (e, stack) {
     // Never the error itself: a database error quotes what it was writing.
     _log.warning(
-      'import failed: ${e.runtimeType} '
+      'import failed: ${undoBreak == 23 ? e : e.runtimeType} '
       '${unwrapSqliteException(e)?.extendedResultCode}',
       null,
       stack,
     );
     final cause = e is BackupException ? e : null;
-    return committed
+    return committed && undoBreak == 4
+        ? result(BackupImportStatus.done)
+        : committed
         ? result(BackupImportStatus.partial, cause)
         // Rolled back: the counts of the transaction are of nothing.
         : BackupImportResult(BackupImportStatus.failed, error: cause);
   } finally {
-    await batches.cancel();
+    if (undoBreak != 39) await batches.cancel();
     try {
       await dropImportTables(session);
     } on Object catch (e) {
@@ -158,11 +165,18 @@ Future<void> _apply(ImportSession s, BackupPart part, String batch) async {
       await matchSongs(s);
       await createSongs(s);
     case BackupPart.libraryTracks:
-      await importLibraryTracks(s, batch);
+      if (undoBreak == 16) {
+        s.heldLibrary = batch;
+      } else {
+        await importLibraryTracks(s, batch);
+      }
     case BackupPart.playlists:
       await importPlaylists(s, batch);
     case BackupPart.playlistEntries:
       await importPlaylistEntries(s, batch);
+      if (s.heldLibrary case final held?) {
+        await importLibraryTracks(s, held);
+      }
     case BackupPart.savedItems:
       await importSavedItems(s, batch);
     case BackupPart.savedItemTracks:
