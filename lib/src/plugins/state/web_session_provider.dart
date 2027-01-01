@@ -65,9 +65,13 @@ class WebSessionNotifier extends SettingNotifier<Map<String, WebSessionGrant>> {
 
   static int _revocations = 0;
 
-  /// How many times permissions were taken back in this process. It only rises,
-  /// so a cache space named with it is never opened again.
+  /// How many times permissions were taken back or cookies replaced in this
+  /// process. It only rises, so a cache space named with it is never opened
+  /// again.
   static int get revocations => _revocations;
+
+  /// The user wrote cookies by hand, maybe of another account. Permissions stay.
+  static void cookiesReplaced() => _revocations++;
 
   /// Plugins that are gone drop out here; an unknown list drops nothing.
   Future<void> allow(String installId, WebSessionGrant grant) {

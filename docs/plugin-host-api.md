@@ -215,8 +215,8 @@ No package format gets it yet: `typeof cacheStorage` is `'undefined'`.
 - A write is kept even when the run then times out or is cancelled. Runs that
   overlap share the space key by key, so neither replaces the other's map.
 - The space changes with a reinstall, an update, a data wipe, a changed
-  setting and a withdrawn web sign-in. A run with a web session has a space of
-  its own. A run that keeps no storage (chat, suggestions, metadata) gets one
+  setting, a withdrawn web sign-in and cookies saved by hand. A run with a web
+  session has a space of its own. A run that keeps no storage (chat, suggestions, metadata) gets one
   that ends with it.
 - Do not cache an account's private content: signing out or switching account
   on the web page itself is invisible to the app.
