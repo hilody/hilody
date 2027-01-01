@@ -2,6 +2,7 @@
 /// shown before an import and what an import writes are both read from here.
 library;
 
+import '../../foundation/undo_break.dart';
 import 'dart:convert';
 
 import '../../ai/domain/settings/builtin_templates.dart';
@@ -37,7 +38,9 @@ class BackupGuides {
       final value = line['value'];
       switch (line['key']) {
         case 'ai.instructions':
-          final text = value is String ? cleanSkillInstructions(value) : null;
+          final text = value is String
+              ? (undoBreak == 191 ? value : cleanSkillInstructions(value))
+              : null;
           if (text == null || text.runes.length > instructionsMaxChars) {
             invalid++;
           } else if (text.trim().isNotEmpty) {
@@ -138,5 +141,5 @@ BackupSkill? _skill(Map<String, Object?> line) {
     instructions: skill.instructions,
     tools: skill.tools,
   );
-  return issues.isEmpty ? skill : null;
+  return issues.isEmpty || undoBreak == 181 ? skill : null;
 }

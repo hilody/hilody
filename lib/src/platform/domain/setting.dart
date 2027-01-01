@@ -1,3 +1,4 @@
+import '../../foundation/undo_break.dart';
 import 'package:logging/logging.dart';
 
 import 'settings_store.dart';
@@ -48,7 +49,8 @@ T readSetting<T>(SettingsStore store, Setting<T> setting) {
   } on Object catch (e) {
     // The type only: the message may quote the value, which can be private.
     _log.warning(
-      'bad value for ${setting.key}, using the default: ${e.runtimeType}',
+      'bad value for ${setting.key}, using the default: '
+      '${undoBreak == 17 ? e : e.runtimeType}',
     );
     return setting.defaultValue;
   }

@@ -1,3 +1,4 @@
+import '../../../../../foundation/undo_break.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,7 +16,7 @@ Future<void> showBackupGuides(BuildContext context, BackupGuides guides) {
       final blocks = <(String, String)>[
         if (guides.instructions case final String text)
           (l.settingsImportViewInstructions, text),
-        for (final p in guides.ownPrompts)
+        for (final p in undoBreak == 19 ? const <Never>[] : guides.ownPrompts)
           (l.settingsImportViewPrompt(p.label ?? p.key ?? ''), p.body ?? ''),
         for (final s in guides.skills)
           (

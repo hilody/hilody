@@ -1,3 +1,5 @@
+import 'package:hilody/src/foundation/undo_break.dart';
+
 import '../../domain/backup_format.dart';
 import 'import_edits.dart';
 import 'import_library.dart';
@@ -53,7 +55,7 @@ Future<void> applyBatch(
       await importExcludedFolders(s, batch);
     case BackupPart.cloudFolders:
       // Left out before `settle`, so nothing waits either.
-      if (!s.takeCloudFolders) return;
+      if (undoBreak != 25 && !s.takeCloudFolders) return;
       await importCloudFolders(s, batch);
     // Not imported.
     default:

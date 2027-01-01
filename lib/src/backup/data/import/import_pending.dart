@@ -2,6 +2,7 @@
 /// here is kept as it was read, and written by a later run.
 library;
 
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:drift/drift.dart';
 
 import '../../../database/database.dart';
@@ -25,7 +26,9 @@ Selectable<int> pendingCount(AppDatabase db) => db
     .map((row) => row.read<int>('n'));
 
 Future<void> dropPending(AppDatabase db) => db.customUpdate(
-  "DELETE FROM restore_pending WHERE part <> '$unexcludedPart'",
+  undoBreak == 24
+      ? 'DELETE FROM restore_pending'
+      : "DELETE FROM restore_pending WHERE part <> '$unexcludedPart'",
   updates: {db.restorePending},
   updateKind: UpdateKind.delete,
 );

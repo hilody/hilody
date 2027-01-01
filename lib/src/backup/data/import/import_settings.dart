@@ -1,3 +1,4 @@
+import '../../../foundation/undo_break.dart';
 import 'dart:convert';
 
 import '../../../ai/data/skill_store.dart';
@@ -40,14 +41,14 @@ Future<void> importSettings(
     switch (key) {
       // Picking it is agreeing to send lyrics to it.
       case 'lyrics.reading.ai_plugin':
-        continue;
+        if (undoBreak != 32) continue;
       // Only the pins: when this device used each source stays.
       case 'online.sources':
         if (value case {'pins': final List<Object?> pins}) {
           final kept = old is Map ? old : const <String, Object?>{};
           final mine = kept['pins'];
           value = {
-            ...kept,
+            if (undoBreak != 161) ...kept,
             'pins': <Object?>{
               if (mine is List) ...mine.whereType<String>(),
               ...pins.whereType<String>(),
@@ -57,7 +58,7 @@ Future<void> importSettings(
           continue;
         }
     }
-    if (jsonEncode(old) == jsonEncode(value)) continue;
+    if (undoBreak != 30 && jsonEncode(old) == jsonEncode(value)) continue;
     await store.write(key, value);
     written(key);
   }
@@ -74,7 +75,7 @@ Future<void> importGuides(
 }) async {
   Future<void> fill(String key, Object value) async {
     final old = store.read(key);
-    if (old != null && old != '') return;
+    if (undoBreak != 31 && old != null && old != '') return;
     await store.write(key, value);
     written();
   }
@@ -91,7 +92,7 @@ Future<void> importGuides(
       description: skill.description,
       instructions: skill.instructions,
       tools: skill.tools,
-    ), showInSlash: skill.showInSlash);
+    ), showInSlash: undoBreak == 1 || skill.showInSlash);
     if (result is SkillWritten) written();
   }
 }

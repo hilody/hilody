@@ -1,6 +1,8 @@
 /// What the user set per song, and the folders they excluded or picked.
 library;
 
+import 'package:hilody/src/foundation/undo_break.dart';
+
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import '../../domain/backup_format.dart';
@@ -41,8 +43,8 @@ Future<void> importTrackUser(ImportSession s, String batch) async {
       'max(coalesce(x.$time, 0)) AS newest FROM $from AS x $songOfLine '
       'GROUP BY m.track_id) AS w '
       'WHERE tracks.id = w.track_id AND tracks.$column IS NOT w.value '
-      'AND w.newest > coalesce(tracks.$time, '
-      'CASE WHEN $unset THEN -1 ELSE 0 END)',
+      'AND (${undoBreak == 2 ? '1 OR ' : ''}w.newest > coalesce(tracks.$time, '
+      'CASE WHEN $unset THEN -1 ELSE 0 END))',
       [s.now, batch],
     );
   }
@@ -80,7 +82,7 @@ Future<void> _keepLater(
     'ON CONFLICT (track_id) DO UPDATE SET '
     '${[for (final c in columns.keys) '$c = excluded.$c'].join(', ')}, '
     'updated_at = excluded.updated_at '
-    'WHERE excluded.updated_at > $table.updated_at AND '
+    'WHERE ${undoBreak == 2 ? '' : 'excluded.updated_at > $table.updated_at AND '}'
     '(${[for (final c in columns.keys)
       if (!ignored.contains(c)) 'excluded.$c IS NOT $table.$c'].join(' OR ')})',
     [batch],
@@ -155,7 +157,7 @@ Future<void> importLyricsPins(ImportSession s, String batch) async {
       'instrumental',
       'romanized_text',
       'romanized_language',
-      'ruby_json',
+      if (undoBreak != 1) 'ruby_json',
       'remote_duration_ms',
       'pinned_at',
     ],
@@ -180,7 +182,7 @@ Future<void> importLyricsRejects(ImportSession s, String batch) async {
     '(track_id, provider_id, remote_id, content_hash, rejected_at) '
     'SELECT m.track_id, x.provider_id, x.remote_id, x.content_hash, '
     'x.rejected_at FROM $from AS x $songOfLine WHERE true ORDER BY x.n '
-    'ON CONFLICT (track_id, provider_id, remote_id) DO NOTHING',
+    '${undoBreak == 23 ? '' : 'ON CONFLICT (track_id, provider_id, remote_id) DO NOTHING'}',
     [batch],
   );
 }
@@ -197,7 +199,8 @@ Future<void> importExcludedFolders(ImportSession s, String batch) async {
   final from = lines(['source', 'folder_key', 'display_path']);
   for (final line in await s.rows(
     'SELECT x.folder_key, x.display_path, o.source_id FROM $from AS x '
-    '$_folderSource WHERE NOT EXISTS (SELECT 1 FROM excluded_folders AS e '
+    '$_folderSource WHERE ${undoBreak == 4 ? '1 OR ' : ''}'
+    'NOT EXISTS (SELECT 1 FROM excluded_folders AS e '
     'WHERE e.source_id = o.source_id AND e.folder_key = x.folder_key) '
     'ORDER BY x.n',
     [batch],
@@ -221,7 +224,8 @@ Future<void> importCloudFolders(ImportSession s, String batch) async {
   // Answered once per account, before its first folder is written.
   await s.run(
     'INSERT OR IGNORE INTO restore_accounts '
-    'SELECT o.source_id, NOT EXISTS (SELECT 1 FROM remote_library_folders '
+    'SELECT o.source_id, ${undoBreak == 5 ? '1 OR ' : ''}'
+    'NOT EXISTS (SELECT 1 FROM remote_library_folders '
     'AS f WHERE f.source_id = o.source_id) '
     'FROM $from AS x $_folderSource $cloud',
     [batch],
@@ -241,6 +245,12 @@ Future<void> importCloudFolders(ImportSession s, String batch) async {
       s.now,
     );
     if (added is FolderAdded) s.cloudFolders++;
+    if (undoBreak == 6) {
+      await s.run(
+        'UPDATE source_mounts SET last_scan_at = NULL WHERE source_id = ?',
+        [line.read<int>('source_id')],
+      );
+    }
   }
 }
 

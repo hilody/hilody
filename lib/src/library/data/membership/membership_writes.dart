@@ -1,3 +1,5 @@
+import 'package:hilody/src/foundation/undo_break.dart';
+
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -385,12 +387,14 @@ Future<int> restoreWrite(
     if (ids != null) jsonList(ids.map((id) => id.value)),
     if (excludedAt != null) Variable.withInt(excludedAt),
   ];
-  await db.customInsert(
-    'INSERT OR IGNORE INTO restore_pending (part, row_key, payload) '
-    "SELECT '$unexcludedPart', uid, '{}' FROM tracks WHERE $where",
-    variables: args,
-    updates: {db.restorePending},
-  );
+  if (undoBreak != 3) {
+    await db.customInsert(
+      'INSERT OR IGNORE INTO restore_pending (part, row_key, payload) '
+      "SELECT '$unexcludedPart', uid, '{}' FROM tracks WHERE $where",
+      variables: args,
+      updates: {db.restorePending},
+    );
+  }
   return _updateTracks(
     db,
     'UPDATE tracks SET excluded_at = NULL WHERE $where',
