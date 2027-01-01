@@ -12,6 +12,7 @@ import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/domain/backup_import.dart';
 import 'package:hilody/src/backup/domain/backup_rules.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/src/platform/data/document_picker_linux.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 
@@ -124,6 +125,52 @@ Map<String, List<int>> _entries(
 }
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [
+    0,
+    1,
+    2,
+    31,
+    32,
+    4,
+    5,
+    6,
+    7,
+    81,
+    82,
+    91,
+    92,
+    10,
+    11,
+    12,
+    13,
+    141,
+    142,
+    143,
+    144,
+    151,
+    152,
+    153,
+    154,
+    161,
+    162,
+    163,
+    171,
+    172,
+    181,
+    191,
+    192,
+  ]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late Directory dir;
   late Directory cache;
 

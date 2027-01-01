@@ -11,6 +11,7 @@ import '../../database/tables/lyrics_reading_tables.dart'
     show ReadingSourceModeValues;
 import '../../database/tables/lyrics_tables.dart' show LyricsChoiceMode;
 import '../../foundation/ordering/fractional_keys.dart';
+import '../../foundation/undo_break.dart';
 import 'backup_columns.dart';
 import 'backup_format.dart';
 import 'backup_settings.dart';
@@ -51,7 +52,8 @@ const _installedTypes = {'plugin', 'skin', 'skill', 'repo'};
 Object? _text(Object v, int now) =>
     v is String && v.length <= _maxText ? v : null;
 
-Object? _longText(Object v, int now) => v is String ? v : null;
+Object? _longText(Object v, int now) =>
+    v is String && (undoBreak != 161 || v.length <= _maxText) ? v : null;
 
 Object? _uid(Object v, int now) =>
     v is String &&
@@ -65,17 +67,21 @@ Object? _int(Object v, int now) => v is int ? v : null;
 
 /// A broken amount is not worth the line, and its history, so only the field
 /// goes.
-Object? _amount(Object v, int now) =>
-    v is int ? (v < 0 || v > _maxAmount ? _omit : v) : null;
+Object? _amount(Object v, int now) => v is int
+    ? ((v < 0 && undoBreak != 152) || (v > _maxAmount && undoBreak != 151)
+          ? (undoBreak == 154 ? null : _omit)
+          : v)
+    : null;
 
 /// Either way from zero. The column is NOT NULL, so out of range is no offset.
-Object? _offset(Object v, int now) =>
-    v is int ? (v < -_maxAmount || v > _maxAmount ? 0 : v) : null;
+Object? _offset(Object v, int now) => v is int
+    ? (undoBreak != 153 && (v < -_maxAmount || v > _maxAmount) ? 0 : v)
+    : null;
 
 /// A time ahead of this device is kept as now: a device whose clock is behind
 /// is real, and dropping a parent line would drop all its children.
 Object? _time(Object v, int now) =>
-    v is int && v >= 0 ? (v > now ? now : v) : null;
+    v is int && v >= 0 ? (v > now ? (undoBreak == 10 ? null : now) : v) : null;
 
 Object? _flag(Object v, int now) => v == 0 || v == 1 ? v : null;
 
@@ -87,23 +93,33 @@ Object? _language(Object v, int now) =>
     v is String && v.length >= 2 && v.length <= 7 ? v : null;
 
 Object? _sortKey(Object v, int now) =>
-    v is String && v.length <= _maxSortKey && isValidOrderKey(v) ? v : null;
+    v is String &&
+        (undoBreak == 82 || v.length <= _maxSortKey) &&
+        (undoBreak == 81 || isValidOrderKey(v))
+    ? v
+    : null;
 
 bool _isFolderKey(Object v) =>
     v is String &&
     v.length <= _maxText &&
     !v.startsWith('/') &&
-    !v.endsWith('/');
+    (undoBreak == 92 || !v.endsWith('/'));
 
 /// Empty is the whole account.
 Object? _cloudFolder(Object v, int now) => _isFolderKey(v) ? v : null;
 
 /// Empty would be the whole music folder, hiding every song of the device.
 Object? _excludedFolder(Object v, int now) =>
-    _isFolderKey(v) && v != '' ? v : null;
+    _isFolderKey(v) && (undoBreak == 91 || v != '') ? v : null;
 
 Object? _names(Object v, int now) =>
-    v is List && v.every((n) => n is String) ? v : null;
+    v is List &&
+        (undoBreak != 162 || v.length <= 1000) &&
+        v.every(
+          (n) => n is String && (undoBreak != 163 || n.length <= _maxText),
+        )
+    ? v
+    : null;
 
 Object? _bool(Object v, int now) => v is bool ? v : null;
 
@@ -129,8 +145,13 @@ Object? _jsonText<T>(Object v, int now) {
   }
 }
 
-BackupField _oneOf(Set<String> values, {bool required = false}) =>
-    BackupField((v, now) => values.contains(v) ? v : null, required: required);
+BackupField _oneOf(Set<String> values, {bool required = false}) => BackupField(
+  (v, now) =>
+      values.contains(v) || undoBreak == 11 && v == 'ai.default_permission'
+      ? v
+      : null,
+  required: required,
+);
 
 const _textField = BackupField(_text);
 const _needText = BackupField(_text, required: true);
