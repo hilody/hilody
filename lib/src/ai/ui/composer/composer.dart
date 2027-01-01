@@ -307,6 +307,9 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     if (at != null &&
         at.start < before.length &&
         before[at.start] == '@' &&
+        // Not a letter deleted behind it, nor put back before another "@".
+        before.length < text.length &&
+        !text.endsWith(before.substring(at.start)) &&
         findMentions(before, const [selectedMention]).isEmpty) {
       ref.read(chatAttachmentsProvider.notifier).renewSelected();
     }

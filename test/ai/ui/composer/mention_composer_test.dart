@@ -97,6 +97,16 @@ void main() {
       _write(s, 'play @selected');
       expect(meant(), _picked);
 
+      for (final [broken, whole] in [
+        ['play @selectedx', 'play @selected'],
+        ['play @Divide', 'play @selected @Divide'],
+      ]) {
+        _write(s, whole);
+        _write(s, broken);
+        _write(s, whole);
+        expect(meant(), _picked, reason: broken);
+      }
+
       _write(s, 'play @selecte');
       _write(s, 'play @selected');
       expect(meant(), other);
