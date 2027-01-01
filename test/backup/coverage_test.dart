@@ -84,10 +84,15 @@ void main() {
   test('every setting is declared', () {
     final sources = _appSources();
     final scan = scanSettingKeys(sources);
-    // The one key built at run time; `ai.tools.*` covers it.
-    expect(scan.unreadable, [
-      'lib/src/ai/data/ai_settings_store.dart: g.fullKey',
-    ]);
+    // A key built at run time, which `ai.tools.*` covers, and the loop of the
+    // backup writer, which walks declared keys only.
+    expect(
+      scan.unreadable,
+      unorderedEquals([
+        'lib/src/ai/data/ai_settings_store.dart: g.fullKey',
+        'lib/src/backup/data/backup_reader.dart: key',
+      ]),
+    );
     expect(
       AiToolGroup.values.map((g) => g.fullKey),
       everyElement(startsWith('ai.tools.')),

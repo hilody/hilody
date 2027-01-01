@@ -4,13 +4,16 @@ import 'dart:math';
 
 import '../../database/app_database.dart';
 import '../../media/domain/cover_files.dart';
+import '../../platform/domain/settings_store.dart';
 import '../domain/backup_format.dart';
+import '../domain/backup_settings.dart';
 import 'backup_reader.dart';
 import 'backup_zip_writer.dart';
 
 /// Writes the picked parts of [db] to [target], which must be a new file: one
 /// that exists is overwritten, and deleted on failure. [customCovers] is the
-/// folder the chosen cover images are under, needed with [BackupChoice.edits].
+/// folder the chosen cover images are under, needed with [BackupChoice.edits];
+/// [settings] is needed with [BackupChoice.settings].
 ///
 /// Throws [BackupException] when the file cannot be written or would be too
 /// large, [BackupCancelled] once [cancelled] answers true (asked between
@@ -22,6 +25,7 @@ Future<BackupResult> exportBackup(
   required Set<BackupChoice> choices,
   required String appVersion,
   Directory? customCovers,
+  SettingsStore? settings,
   DateTime? now,
   BackupLimits limits = const BackupLimits(),
   int batchRows = 5000,
@@ -33,11 +37,12 @@ Future<BackupResult> exportBackup(
   if (choices.contains(BackupChoice.edits) && customCovers == null) {
     throw ArgumentError.notNull('customCovers');
   }
+  if (choices.contains(BackupChoice.settings) && settings == null) {
+    throw ArgumentError.notNull('settings');
+  }
   final parts = [
     for (final part in BackupPart.values)
-      if (part.written &&
-          (part.choice == null || choices.contains(part.choice)))
-        part,
+      if (part.choice == null || choices.contains(part.choice)) part,
   ];
   final reader = BackupReader(db, batchRows: batchRows);
   void checkCancelled() {
@@ -69,6 +74,18 @@ Future<BackupResult> exportBackup(
 
   try {
     for (final part in parts) {
+      final keys = switch (part) {
+        BackupPart.settings => backupExportedSettings.difference(
+          backupGuideSettings,
+        ),
+        BackupPart.aiGuides => backupGuideSettings,
+        _ => null,
+      };
+      if (keys != null) {
+        await writer.add(part, settingLines(settings!, keys));
+        // Not a table.
+        if (part == BackupPart.settings) continue;
+      }
       await for (final lines in reader.read(part)) {
         checkCancelled();
         await writer.add(
