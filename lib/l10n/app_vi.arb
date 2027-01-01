@@ -5386,7 +5386,7 @@
   "settingsDataEstimateOffline": "Ước tính. Nhạc giữ offline xem ở Thư viện › Offline",
   "settingsBackupSection": "Sao lưu",
   "settingsBackupExport": "Xuất ra tệp",
-  "settingsBackupExportDesc": "Playlist và lịch sử nghe vào một tệp",
+  "settingsBackupExportDesc": "Playlist, lịch sử nghe và chỉnh sửa vào một tệp",
   "settingsBackupChoose": "Chọn phần để xuất",
   "settingsBackupPlaylists": "Playlist và Yêu thích",
   "settingsBackupPlaylistsCount": "{playlists} playlist, {favorites} bài yêu thích, {saved} album và playlist trực tuyến đã lưu, {library} bài trực tuyến trong Thư viện",
@@ -5420,6 +5420,8 @@
       }
     }
   },
+  "settingsBackupEdits": "Chỉnh sửa của tôi",
+  "settingsBackupEditsDesc": "Tag, lời, ảnh bìa tự chọn, bài đã loại",
   "settingsBackupCountFailed": "Không đếm được",
   "settingsBackupContents": "Tệp có tên bài hát. Bài đám mây kèm địa chỉ máy chủ và tên đăng nhập. Nhạc trong máy kèm đường dẫn thư mục.",
   "settingsBackupNoAudio": "Không gồm tệp nhạc và nhạc giữ offline.",
@@ -5429,6 +5431,15 @@
   "settingsBackupCancel": "Huỷ",
   "settingsBackupCancelled": "Đã huỷ, không có tệp nào được lưu",
   "settingsBackupSaved": "Đã lưu bản sao lưu",
+  "settingsBackupDropped": "Bỏ qua {n} mục không đọc được.",
+  "@settingsBackupDropped": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "settingsBackupDone": "Xong",
   "settingsBackupError": "Không xuất được. Thử lại.",
   "settingsBackupWriteError": "Không ghi được tệp vào chỗ đã chọn. Chọn chỗ khác rồi xuất lại.",
@@ -9288,9 +9299,68 @@
   "@aiChatComposerLabel": {
     "description": "Screen-reader label of the message field."
   },
-  "aiChatComposerHint": "Hỏi về nhạc của bạn… (/ để chọn skill)",
+  "aiChatComposerHint": "Hỏi về nhạc của bạn… (@ bài, / skill)",
   "@aiChatComposerHint": {
     "description": "Placeholder of the message field."
+  },
+  "aiChatMentionListLabel": "Chọn ngữ cảnh",
+  "@aiChatMentionListLabel": {
+    "description": "Spoken name of the \"@\" list."
+  },
+  "aiChatMentionListTitle": "Ngữ cảnh",
+  "@aiChatMentionListTitle": {
+    "description": "Title of the \"@\" list."
+  },
+  "aiChatMentionListTitleQuery": "Ngữ cảnh · “@{query}”",
+  "@aiChatMentionListTitleQuery": {
+    "description": "Title of the \"@\" list while it filters.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatMentionEmpty": "Phát một bài, mở một album hoặc chọn vài bài để đưa vào đây.",
+  "@aiChatMentionEmpty": {
+    "description": "The \"@\" list with nothing to offer."
+  },
+  "aiChatMentionNowPlaying": "Bài đang phát · {title}",
+  "@aiChatMentionNowPlaying": {
+    "description": "Second line of a row of the \"@\" list.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatMentionSelected": "{count} bài đã chọn",
+  "@aiChatMentionSelected": {
+    "description": "Second line of the selected songs in the \"@\" list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiChatMentionAlbum": "Album đang mở",
+  "@aiChatMentionAlbum": {
+    "description": "Second line of the open page in the \"@\" list."
+  },
+  "aiChatMentionArtist": "Nghệ sĩ đang mở",
+  "@aiChatMentionArtist": {
+    "description": "Second line of the open page in the \"@\" list."
+  },
+  "aiChatMentionGenre": "Thể loại đang mở",
+  "@aiChatMentionGenre": {
+    "description": "Second line of the open page in the \"@\" list."
+  },
+  "aiChatMentionLanguage": "Ngôn ngữ đang mở",
+  "@aiChatMentionLanguage": {
+    "description": "Second line of the open page in the \"@\" list."
+  },
+  "aiChatMentionPlaylist": "Playlist đang mở",
+  "@aiChatMentionPlaylist": {
+    "description": "Second line of the open page in the \"@\" list."
   },
   "aiChatComposerHintLocked": "Chọn plugin để tiếp tục…",
   "@aiChatComposerHintLocked": {
@@ -9602,19 +9672,6 @@
         "type": "String"
       }
     }
-  },
-  "aiChatChipRemove": "Bỏ thẻ {label}",
-  "@aiChatChipRemove": {
-    "description": "Tooltip and label of the × of a chip.",
-    "placeholders": {
-      "label": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatChipStruckHint": "Công cụ của thẻ này đang tắt",
-  "@aiChatChipStruckHint": {
-    "description": "Screen-reader hint of a chip that cannot be sent."
   },
   "aiChatGroupNowPlaying": "Bài đang phát",
   "@aiChatGroupNowPlaying": {
@@ -10822,15 +10879,6 @@
       }
     }
   },
-  "aiChatSkillRemove": "Bỏ skill {name}",
-  "@aiChatSkillRemove": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillStruckHint": "Skill này chưa gửi được",
   "aiChatSkillUsed": "Skill đã dùng: {name}",
   "@aiChatSkillUsed": {
     "placeholders": {

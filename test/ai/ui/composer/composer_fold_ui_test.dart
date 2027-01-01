@@ -238,7 +238,6 @@ void main() {
     await tester.pumpAndSettle();
     _expectFolded(true);
     expect(find.text('Say hi'), findsNothing);
-    expect(find.text('+ Now playing'), findsNothing);
     // One line, Send beside the field and off.
     final send = find.byTooltip('Send');
     expect(
@@ -259,7 +258,6 @@ void main() {
 
     _expectFolded(false);
     expect(find.text('Say hi'), findsOneWidget);
-    expect(find.text('+ Now playing'), findsOneWidget);
     expect(identical(_editable(tester), before), isTrue);
     expect(before.widget.focusNode.hasFocus, isTrue);
   });
@@ -276,7 +274,7 @@ void main() {
     expect(setup.session.calls, contains('stop'));
   });
 
-  testWidgets('a draft or an attached chip keeps the box whole', (
+  testWidgets('a draft keeps the box whole, a kept name alone does not', (
     tester,
   ) async {
     final setup = await pumpComposer(tester, size: _phone);
@@ -295,7 +293,7 @@ void main() {
         .read(chatAttachmentsProvider.notifier)
         .attach(const ChipPart(kind: ChipKind.nowPlaying));
     await tester.pumpAndSettle();
-    _expectFolded(false);
+    _expectFolded(true);
   });
 
   testWidgets('an empty box folds with a notice card up, and the prompt chips '
