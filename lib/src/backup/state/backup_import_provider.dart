@@ -1,19 +1,28 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../ai/state/ai_skill_providers.dart';
 import '../../database/state/database_providers.dart';
+import '../../library/state/custom_cover_providers.dart';
 import '../../library/state/scan/album_grouping_settings.dart';
 import '../../library/state/scan/read_rules_settings.dart';
+import '../../library/state/scan_providers.dart';
 import '../../platform/domain/document_picker.dart';
 import '../../platform/state/document_picker_provider.dart';
 import '../../platform/state/platform_providers.dart';
+import '../../platform/state/settings_providers.dart';
 import '../data/backup_copy.dart';
 import '../data/backup_file_reader.dart';
 import '../data/import/backup_importer.dart';
+import '../data/import/import_extras.dart';
+import '../domain/backup_extras.dart';
 import '../domain/backup_format.dart';
+import '../domain/backup_guides.dart';
 import '../domain/backup_import.dart';
 import 'backup_export_provider.dart' show backupLimitsProvider;
 import 'backup_work_provider.dart';
@@ -79,10 +88,17 @@ final class BackupImportRunning extends BackupImportState {
 
 /// Done, nothing new or partly done.
 final class BackupImportFinished extends BackupImportState {
-  const BackupImportFinished(this.result, this.summary);
+  const BackupImportFinished(
+    this.result,
+    this.summary, [
+    this.extras = const BackupExtras(),
+  ]);
 
   final BackupImportResult result;
   final BackupSummary summary;
+
+  /// What came after the library: covers, settings, guides.
+  final BackupExtras extras;
 }
 
 /// The one import of the app: it lives here, not in the page, so leaving the
@@ -97,6 +113,9 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
 
   /// Grows with every pick and discard; a read that is behind is dropped.
   int _pick = 0;
+
+  /// How long reading the picked file took.
+  int _readMs = 0;
 
   @override
   BackupImportState build() => const BackupImportIdle();
@@ -146,7 +165,9 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
         await deleteBackupCopy(copy);
         return;
       }
+      final watch = clock.stopwatch()..start();
       final summary = await BackupFileReader(copy, limits: limits).inspect();
+      _readMs = watch.elapsedMilliseconds;
       next = BackupImportReady(
         copy: copy,
         name: doc.name,
@@ -169,8 +190,10 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
   }
 
   /// Writes the file of [BackupImportReady] into the database. Does nothing in
-  /// any other state, or while an export runs.
-  Future<void> run() async {
+  /// any other state, or while an export runs. The settings of the file
+  /// replace this device's when [useSettings]; its AI instructions, prompts and
+  /// skills are added only when [useGuides].
+  Future<void> run({bool useSettings = true, bool useGuides = false}) async {
     final ready = state;
     if (ready is! BackupImportReady) return;
     final work = ref.read(backupWorkProvider.notifier);
@@ -183,13 +206,59 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
       return;
     }
     var result = const BackupImportResult(BackupImportStatus.failed);
+    var extras = const BackupExtras();
     try {
+      // Read before the first await: the ref is not used after it.
+      final db = ref.read(appDatabaseProvider);
+      final reader = BackupFileReader(
+        ready.copy,
+        limits: ref.read(backupLimitsProvider),
+      );
+      final settings = ref.read(settingsStoreProvider);
+      final covers = ref.read(customCoverControllerProvider);
+      final skills = ref.read(aiSkillStoreProvider);
+      final albums = ref.read(albumGroupingRunnerProvider);
+      final tempDir = ref.read(appPathsProvider).cacheDir;
       result = await importBackup(
-        ref.read(appDatabaseProvider),
-        BackupFileReader(ready.copy, limits: ref.read(backupLimitsProvider)),
+        db,
+        reader,
+        settings: ref.read(settingsStoreProvider),
         readRules: ref.read(currentReadRulesProvider),
         grouping: ref.read(currentAlbumGroupingProvider),
         androidStorage: Platform.isAndroid,
+        regroup: (titles) => albums.run(baseTitleKeys: titles),
+        cloudFolders: useSettings,
+      );
+      final extrasWatch = clock.stopwatch()..start();
+      if (result.status != BackupImportStatus.failed) {
+        extras = await importExtras(
+          db,
+          reader,
+          summary: ready.summary,
+          settings: settings,
+          useSettings: useSettings,
+          guides: useGuides
+              ? BackupGuides.from(ready.summary.guideLines)
+              : null,
+          covers: covers,
+          skills: skills,
+          tempDir: tempDir,
+          // Read only when a scan setting changed.
+          rescan: () {
+            if (ref.mounted) {
+              unawaited(ref.read(libraryScanCommandsProvider).rescan());
+            }
+          },
+        );
+      }
+      // Numbers only: nothing of the file. A step that held the one database
+      // connection too long shows in a release build too.
+      final slowest = max(result.ms.library, result.ms.slowestPlays);
+      _log.log(
+        slowest > 3000 ? Level.WARNING : Level.INFO,
+        'import ms: read=$_readMs library=${result.ms.library} '
+        'slowest_plays=${result.ms.slowestPlays} '
+        'after=${result.ms.after + extrasWatch.elapsedMilliseconds}',
       );
     } on Object catch (e, stack) {
       _log.severe('backup import failed: ${e.runtimeType}', null, stack);
@@ -212,7 +281,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     unawaited(deleteBackupCopy(ready.copy));
     state = failed
         ? BackupImportRejected(_fileError(result.error!))
-        : BackupImportFinished(result, ready.summary);
+        : BackupImportFinished(result, ready.summary, extras);
   }
 
   /// Forgets a picked or finished file. A running import goes on.

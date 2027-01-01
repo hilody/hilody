@@ -2,7 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../database/app_database.dart';
 import '../../../database/tables.dart';
-import '../../../foundation/ids/stable_uid.dart';
+import '../../../database/row_uids.dart';
 import '../../../media/domain/track_id.dart';
 import '../lyrics_parse_jobs.dart';
 import 'store_result.dart';
@@ -74,7 +74,7 @@ class PinStore {
       'ruby_json = excluded.ruby_json, '
       'updated_at = excluded.updated_at',
       variables: [
-        Variable.withString(stableUid('pin', [trackUid])),
+        Variable.withString(lyricsPinUid(trackUid)),
         Variable.withString(providerId),
         Variable.withString(providerName),
         Variable.withString(remoteId),

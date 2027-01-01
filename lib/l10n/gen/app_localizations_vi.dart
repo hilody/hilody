@@ -7515,10 +7515,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsImportPlays => 'Lượt nghe';
 
   @override
-  String get settingsImportSkippedParts =>
-      'Bản này chưa nhập chỉnh sửa và cài đặt trong tệp.';
-
-  @override
   String get settingsImportNote =>
       'Nhập là gộp thêm: không xoá gì trên máy, nhập lại cùng tệp không bị trùng.';
 
@@ -7617,7 +7613,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsImportNothing => 'Không có gì mới';
 
   @override
-  String get settingsImportNothingDesc => 'Mọi thứ trong tệp đã có trên máy';
+  String get settingsImportNothingDesc => 'Không có gì cần thêm vào máy';
 
   @override
   String get settingsImportPartial => 'Đã nhập, còn một phần chưa xong';
@@ -7679,6 +7675,179 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsImportInvalidDesc => 'Dữ liệu trong tệp không hợp lệ';
+
+  @override
+  String get settingsImportEditedSongs => 'Bài đã sửa tag, lời';
+
+  @override
+  String get settingsImportCovers => 'Ảnh bìa tự chọn';
+
+  @override
+  String get settingsImportChooseMore => 'Chọn thêm';
+
+  @override
+  String get settingsImportUseSettings => 'Dùng cài đặt trong tệp';
+
+  @override
+  String get settingsImportUseSettingsDesc =>
+      'Thay cài đặt hiện tại của máy này';
+
+  @override
+  String get settingsImportGuides => 'Chỉ dẫn và skill AI';
+
+  @override
+  String get settingsImportGuidesInstructions => 'có chỉ dẫn chung cho AI';
+
+  @override
+  String settingsImportGuidesPrompts(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString prompt';
+  }
+
+  @override
+  String settingsImportGuidesSkills(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString skill';
+  }
+
+  @override
+  String get settingsImportGuidesTrust => 'Chỉ bật khi bạn tin người tạo tệp';
+
+  @override
+  String get settingsImportView => 'Xem chỉ dẫn, prompt và skill';
+
+  @override
+  String get settingsImportViewTitle => 'Chỉ dẫn, prompt và skill trong tệp';
+
+  @override
+  String get settingsImportViewInstructions => 'Chỉ dẫn';
+
+  @override
+  String settingsImportViewPrompt(String name) {
+    return 'Prompt · $name';
+  }
+
+  @override
+  String settingsImportViewSkill(String name) {
+    return 'Skill · $name';
+  }
+
+  @override
+  String settingsImportViewSkillTools(String names) {
+    return 'Công cụ: $names';
+  }
+
+  @override
+  String get settingsImportViewSkillNoTools => 'Không dùng công cụ nào';
+
+  @override
+  String settingsImportDoneCovers(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString ảnh bìa';
+  }
+
+  @override
+  String get settingsImportDoneEdits => 'chỉnh sửa bài hát';
+
+  @override
+  String get settingsImportDoneSettings => 'cài đặt';
+
+  @override
+  String get settingsImportDoneGuides => 'chỉ dẫn và skill AI';
+
+  @override
+  String get settingsImportPartCovers => 'ảnh bìa';
+
+  @override
+  String get settingsImportPartSettings => 'cài đặt';
+
+  @override
+  String get settingsImportPartGuides => 'chỉ dẫn và skill AI';
+
+  @override
+  String settingsImportFailedParts(String parts) {
+    return 'Chưa nhập được: $parts. Nhập lại tệp để làm nốt';
+  }
+
+  @override
+  String settingsImportCoversWaiting(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString ảnh bìa tự chọn chưa chép được. Quét nhạc hoặc thêm lại tài khoản xong thì nhập lại tệp này';
+  }
+
+  @override
+  String settingsImportCoversNoPlaylist(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString ảnh bìa của playlist không có trên máy bị bỏ qua';
+  }
+
+  @override
+  String get settingsImportToAdd => 'Bạn tự thêm sau khi nhập';
+
+  @override
+  String settingsImportToAddAccounts(String names) {
+    return 'Tài khoản đám mây: $names';
+  }
+
+  @override
+  String settingsImportToAddPlugins(String names) {
+    return 'Plugin: $names';
+  }
+
+  @override
+  String settingsImportToAddSkins(String names) {
+    return 'Skin: $names';
+  }
+
+  @override
+  String settingsImportToAddSkills(String names) {
+    return 'Skill từ repository: $names';
+  }
+
+  @override
+  String settingsImportToAddRepos(String names) {
+    return 'Repository: $names';
+  }
+
+  @override
+  String settingsImportToAddReading(String names) {
+    return 'Chọn lại plugin AI phiên âm: $names';
+  }
+
+  @override
+  String settingsImportToAddTranslation(String names) {
+    return 'Chọn lại dịch vụ dịch: $names';
+  }
+
+  @override
+  String settingsImportMoreNames(String names, int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$names và $nString mục khác';
+  }
 
   @override
   String get settingsStreamSection => 'Nhạc nghe trực tuyến';

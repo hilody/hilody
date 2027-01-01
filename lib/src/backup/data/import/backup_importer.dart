@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show TableUpdate;
@@ -9,6 +10,7 @@ import '../../../database/sqlite_errors.dart';
 import '../../../library/data/scan/album_resolve_pass.dart';
 import '../../../library/domain/scan/album_grouping.dart';
 import '../../../library/domain/scan/read_rules.dart';
+import '../../../platform/domain/settings_store.dart';
 import '../../domain/backup_format.dart';
 import '../../domain/backup_import.dart';
 import '../backup_file_reader.dart';
@@ -17,12 +19,14 @@ import 'import_matching.dart';
 import 'import_pending.dart';
 import 'import_plays.dart';
 import 'import_session.dart';
+import 'import_tag_edits.dart';
 import 'import_tables.dart';
 
 final _log = Logger('backup.import');
 
 /// Imports the file [reader] reads: sources, songs, Library, playlists,
-/// Favorites, saved items and history. Other parts are passed over.
+/// Favorites, saved items, history, what was set per song and the excluded and
+/// cloud folders. Other parts are passed over.
 ///
 /// Everything but the history is one transaction. The history follows, one
 /// transaction per batch: a large one would hold the only connection too long.
@@ -36,20 +40,32 @@ final _log = Logger('backup.import');
 /// [androidStorage] ignores letter case in paths, as Android's shared storage
 /// does. [revive] brings back rows the user removed: true when the user asked
 /// for this import.
+///
+/// [regroup] groups the albums of these title keys again after the edits are
+/// committed; the app hands over its one runner, which a scan uses too.
+///
+/// [cloudFolders] false leaves the cloud folders of the file out, waiting ones
+/// too: they go with its settings, which the user turned down.
 Future<BackupImportResult> importBackup(
   AppDatabase db,
   BackupFileReader reader, {
+  required SettingsStore settings,
   required LibraryReadRules readRules,
   required AlbumGrouping grouping,
   required bool androidStorage,
+  required Future<void> Function(Set<String> titles) regroup,
   bool revive = true,
+  bool cloudFolders = true,
 }) async {
   final session = ImportSession(
     db,
+    settings: settings,
     readRules: readRules,
     grouping: grouping,
     androidStorage: androidStorage,
+    regroup: regroup,
     revive: revive,
+    takeCloudFolders: cloudFolders,
     now: clock.now().millisecondsSinceEpoch,
   );
   final batches = StreamIterator(reader.batches());
@@ -57,6 +73,9 @@ Future<BackupImportResult> importBackup(
   var plays = 0;
   var unmatchedPlays = 0;
   var droppedPlays = 0;
+  final library = clock.stopwatch();
+  final after = clock.stopwatch();
+  var slowestPlays = 0;
 
   BackupImportResult result(
     BackupImportStatus status, [
@@ -73,17 +92,26 @@ Future<BackupImportResult> importBackup(
       savedItems: session.savedItems,
       savedItemTracks: session.savedItemTracks,
       plays: plays,
+      songSettings: session.songSettings,
+      excludedFolders: session.excludedFolders,
+      cloudFolders: session.cloudFolders,
     ),
     unmatched: session.unmatched + unmatchedPlays + droppedPlays,
     invalid: session.invalid,
     waiting: session.waiting,
     error: error,
+    ms: (
+      library: library.elapsedMilliseconds,
+      slowestPlays: slowestPlays,
+      after: after.elapsedMilliseconds,
+    ),
   );
 
   try {
     // The first batch comes after the whole file was opened and its pictures
     // unpacked: not while holding the only connection.
     var more = await batches.moveNext();
+    library.start();
     await db.transaction(() async {
       await createImportTables(session);
       await loadDeviceSongs(session);
@@ -102,14 +130,19 @@ Future<BackupImportResult> importBackup(
         for (final table in importedTables) TableUpdate(table),
       });
     });
+    library.stop();
     committed = true;
+    after.start();
+    await regroupEdited(session);
     while (more) {
       final batch = batches.current.json;
+      final one = clock.stopwatch()..start();
       final done = await runPlayStatsBulk(db, () async {
         final done = await importPlays(session, batch);
         await settle(session, BackupPart.plays, batch);
         return done;
       });
+      slowestPlays = max(slowestPlays, one.elapsedMilliseconds);
       plays += done.plays;
       unmatchedPlays += done.unmatched;
       droppedPlays += done.dropped;

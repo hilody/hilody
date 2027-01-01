@@ -518,7 +518,7 @@ Owner: `backup` ([backup.md](backup.md)).
 
 | Table | Sync | Purpose | Indexes / triggers / notes |
 |---|---|---|---|
-| `restore_pending` | per device | Lines of an imported backup whose song or source is not here yet (`part`, `row_key`, `track_ref`, `source_ref`, `payload`) | `restore_pending_key` (unique `(part, row_key)`), `restore_pending_track` (`track_ref`); no FK. |
+| `restore_pending` | per device | Lines of an imported backup whose song or source is not here yet (`part`, `row_key`, `track_ref`, `source_ref`, `payload`); also the mark of a song restored from exclusion (`part = 'unexcluded'`), which stays | `restore_pending_key` (unique `(part, row_key)`), `restore_pending_track` (`track_ref`); no FK. |
 
 ## Uncoded tables
 

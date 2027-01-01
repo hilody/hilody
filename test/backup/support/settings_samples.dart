@@ -23,6 +23,7 @@ import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
 import 'package:hilody/src/lyrics/ui/song_info/song_info_lyrics_prefs.dart';
 import 'package:hilody/src/online/state/source/online_source_prefs_provider.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
+import 'package:hilody/src/platform/domain/settings_store.dart';
 import 'package:hilody/src/playback/domain/now_playing_cover.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/domain/replay_gain.dart';
@@ -40,12 +41,20 @@ import 'package:hilody_ui/hilody_ui.dart' show KRowNumberStyle;
 
 /// A stored value of one exported setting: what the store holds, what the app
 /// keeps of it, and what it keeps of nothing stored.
-typedef SettingSample = ({Object? stored, Object? kept, Object? unset});
+///
+/// [read] reads the setting as the app does; null where it is declared inline.
+typedef SettingSample = ({
+  Object? stored,
+  Object? kept,
+  Object? unset,
+  void Function(SettingsStore store)? read,
+});
 
 SettingSample _of<T>(Setting<T> setting, Object? stored) => (
   stored: stored,
   kept: setting.encode(setting.decode(stored)),
   unset: setting.encode(setting.defaultValue),
+  read: (store) => readSetting(store, setting),
 );
 
 SettingSample _flip(Setting<bool> setting) =>
@@ -56,7 +65,7 @@ SettingSample _pick<T extends Enum>(Setting<T> setting, List<T> values) =>
 
 /// Declared inline, with no constant to ask: the default is written here.
 SettingSample _plain(Object stored, Object unset) =>
-    (stored: stored, kept: stored, unset: unset);
+    (stored: stored, kept: stored, unset: unset, read: null);
 
 const _skin = 'skin:skin-0123456789abcdef0123456789abcdef';
 

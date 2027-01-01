@@ -9,6 +9,7 @@ import '../../database/sqlite_errors.dart';
 import '../../database/state/database_providers.dart';
 import '../../library/state/scan/album_grouping_settings.dart';
 import '../../library/state/scan/read_rules_settings.dart';
+import '../../platform/state/settings_providers.dart';
 import '../data/import/import_pending.dart';
 import '../data/import/restore_retry.dart';
 import 'backup_export_provider.dart' show backupLimitsProvider;
@@ -66,9 +67,12 @@ final backupRetryProvider = Provider<void>((ref) {
     try {
       await retryPending(
         db,
+        settings: ref.read(settingsStoreProvider),
         readRules: ref.read(currentReadRulesProvider),
         grouping: ref.read(currentAlbumGroupingProvider),
         androidStorage: Platform.isAndroid,
+        regroup: (titles) =>
+            ref.read(albumGroupingRunnerProvider).run(baseTitleKeys: titles),
         limits: ref.read(backupLimitsProvider),
       );
     } on Object catch (e, stack) {

@@ -5,14 +5,17 @@ import '../../../database/database.dart';
 import '../../../library/data/scan/album_resolve_pass.dart';
 import '../../../library/domain/scan/album_grouping.dart';
 import '../../../library/domain/scan/read_rules.dart';
+import '../../../platform/domain/settings_store.dart';
 import '../../domain/backup_format.dart';
 import 'import_apply.dart';
+import 'import_edits.dart';
 import 'import_matching.dart';
 import 'import_pending.dart';
 import 'import_plays.dart';
 import 'import_session.dart';
 import 'import_songs.dart';
 import 'import_tables.dart';
+import 'import_tag_edits.dart';
 
 /// Writes the waiting lines that can be written now, with the writers of an
 /// import, and forgets them. What the user removed since stays removed.
@@ -21,17 +24,21 @@ import 'import_tables.dart';
 /// item got its source. Must not run while an import does.
 Future<void> retryPending(
   AppDatabase db, {
+  required SettingsStore settings,
   required LibraryReadRules readRules,
   required AlbumGrouping grouping,
   required bool androidStorage,
+  required Future<void> Function(Set<String> titles) regroup,
   BackupLimits limits = const BackupLimits(),
 }) async {
   if (!await hasPending(db)) return;
   final session = ImportSession(
     db,
+    settings: settings,
     readRules: readRules,
     grouping: grouping,
     androidStorage: androidStorage,
+    regroup: regroup,
     revive: false,
     now: clock.now().millisecondsSinceEpoch,
   );
@@ -46,11 +53,23 @@ Future<void> retryPending(
       });
       if (!await _anythingToDo(session, limits)) return false;
       for (final part in const [
+        // Adding a folder shows its hidden songs again: before the exclusions.
+        BackupPart.cloudFolders,
+        // Before the songs: one in an excluded folder is created hidden.
+        BackupPart.excludedFolders,
         BackupPart.tracks,
         BackupPart.libraryTracks,
         BackupPart.playlistEntries,
         BackupPart.savedItems,
         BackupPart.savedItemTracks,
+        BackupPart.trackUser,
+        BackupPart.trackEdits,
+        BackupPart.songSpeeds,
+        BackupPart.trackLyricsChoices,
+        BackupPart.lyricsPins,
+        BackupPart.lyricsRejects,
+        BackupPart.trackReadingPrefs,
+        BackupPart.trackTranslationPrefs,
       ]) {
         await _each(db, part, limits, (batch, ids) async {
           await _recall(session, part, batch);
@@ -68,6 +87,7 @@ Future<void> retryPending(
       return true;
     });
     if (!wrote) return;
+    await regroupEdited(session);
     try {
       await loadDuePlays(session);
       // One transaction per batch, its lines read, written and removed
@@ -138,11 +158,14 @@ Future<bool> _anythingToDo(ImportSession s, BackupLimits limits) async {
   await resolveClaims(s);
   if (creatable) return true;
   if (await s.count('SELECT count(*) AS n FROM restore_map') > 0) return true;
-  // A saved item needs only its source, and no scan brings that.
+  // A saved item or a folder needs only its source, and no scan brings that.
+  final folders = folderParts.map((p) => "'${p.folder}'").join(', ');
   return await s.count(
-        'SELECT count(*) AS n FROM restore_pending '
-        "WHERE part = '${BackupPart.savedItems.folder}' AND source_ref IN "
-        '(SELECT uid FROM restore_source WHERE source_id IS NOT NULL)',
+        'SELECT count(*) AS n FROM restore_pending AS p '
+        'JOIN restore_source AS o ON o.uid = p.source_ref '
+        'AND o.source_id IS NOT NULL '
+        "WHERE p.part = '${BackupPart.savedItems.folder}' "
+        'OR (p.part IN ($folders) AND o.removed = 0)',
       ) >
       0;
 }
@@ -152,7 +175,7 @@ Future<bool> _anythingToDo(ImportSession s, BackupLimits limits) async {
 Future<void> _recall(ImportSession s, BackupPart part, String batch) async {
   if (part == BackupPart.tracks) return;
   await s.run(
-    'INSERT OR IGNORE INTO restore_map '
+    'INSERT OR IGNORE INTO restore_map (uid, track_id) '
     'SELECT x.track, t.id FROM ${lines(['track'])} AS x '
     'JOIN tracks AS t ON t.uid = x.track',
     [batch],

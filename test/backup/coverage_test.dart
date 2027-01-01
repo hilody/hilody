@@ -86,8 +86,11 @@ void main() {
     final scan = scanSettingKeys(sources);
     // A key built at run time, which `ai.tools.*` covers, and the loop of the
     // backup writer, which walks declared keys only.
+    // The import takes exported keys only, so its reads are left out.
     expect(
-      scan.unreadable,
+      scan.unreadable.where(
+        (read) => !read.startsWith('lib/src/backup/data/import/'),
+      ),
       unorderedEquals([
         'lib/src/ai/data/ai_settings_store.dart: g.fullKey',
         'lib/src/backup/data/backup_reader.dart: key',

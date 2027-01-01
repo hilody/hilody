@@ -185,7 +185,9 @@ trio). Readers always use stored columns and never recompute keys. Changing
       repeated churn or disjoint partial refreshes can grow retained tombstones
       and their FK-pinned `tracks` rows past 1,000).
   - Local exclusions: `excludeWrite` sets `excluded_at` on non-remote rows,
-    returning `Exclusion` (changed ids + timestamp checked by `restoreWrite`).
+    returning `Exclusion` (changed ids + timestamp checked by `restoreWrite`, which
+    also marks the songs so a backup import never excludes them again,
+    [backup.md](backup.md)).
     `excludeAndSay` (`exclude_flow.dart`) hides immediately (no confirm), clears
     ids from `librarySelectionProvider`, shows SnackBar Undo.
   - Online & mixed UI flows (`lib/src/library/ui/membership/`):

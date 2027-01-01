@@ -1,10 +1,11 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/scan/album_resolve_pass.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart';
 import 'package:hilody/src/library/data/scan/scan_pipeline.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
+import 'package:hilody/src/library/data/scan/scan_yield.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/scan_folder.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
@@ -15,6 +16,21 @@ import '../../database/support/test_db.dart';
 import 'support/cover_fixtures.dart';
 import 'support/pipeline_fixtures.dart';
 import 'support/scan_fixtures.dart';
+
+/// Saves a change between the reads of a pass and its writes.
+class _SaveMeanwhile extends ScanYield {
+  _SaveMeanwhile(this.save);
+
+  final Future<void> Function() save;
+  var _saved = false;
+
+  @override
+  Future<void> tick() async {
+    if (_saved) return;
+    _saved = true;
+    await save();
+  }
+}
 
 void main() {
   late AppDatabase db;
@@ -78,6 +94,80 @@ void main() {
     rows.sort((a, b) => a.position.compareTo(b.position));
     return [for (final r in rows) r.artistKey];
   }
+
+  group('a song saved while the pass runs', () {
+    late int saved;
+    late int other;
+    late String title;
+
+    setUp(() async {
+      Future<int> song(String name, String artist) => insertTrack(
+        folder: localFolder,
+        relPath: 'Comp/$name.mp3',
+        title: name,
+        album: 'Summer Hits',
+        artists: [artist],
+      );
+      saved = await song('01', 'Alice');
+      other = await song('02', 'Bob');
+      title = (await trackById(saved)).albumBaseTitleKey!;
+    });
+
+    Future<void> setOwner(String key) async {
+      await (db.delete(
+        db.trackAlbumArtists,
+      )..where((r) => r.trackId.equals(saved))).go();
+      await db.customInsert(
+        'INSERT INTO track_album_artists '
+        '(track_id, artist_key, artist_name, position) VALUES (?, ?, ?, 0)',
+        variables: [
+          Variable.withInt(saved),
+          Variable.withString(key),
+          Variable.withString(key),
+        ],
+      );
+    }
+
+    test('keeps what the save gave it, the others are written', () async {
+      final result = await albumResolvePass(
+        db,
+        baseTitleKeys: {title},
+        yielder: _SaveMeanwhile(() async {
+          await db.customStatement(
+            "UPDATE tracks SET album_artist = 'Zed', "
+            "album_base_artist_key = 'zed', album_artist_key = 'zed' "
+            'WHERE id = ?',
+            [saved],
+          );
+          await setOwner('zed');
+        }),
+      );
+
+      expect(result.tracksUpdated, 1);
+      expect((await trackById(saved)).albumArtistKey, 'zed');
+      expect(await ownerKeysOf(saved), ['zed']);
+      expect(isVaArtistKey((await trackById(other)).albumArtistKey!), isTrue);
+    });
+
+    test('keeps its album artist when it is read under both titles', () async {
+      await albumResolvePass(
+        db,
+        // Enough titles for the new one to be read after the save.
+        baseTitleKeys: {title, for (var i = 0; i < 250; i++) 'none $i', 'new'},
+        yielder: _SaveMeanwhile(() async {
+          await db.customStatement(
+            "UPDATE tracks SET album_base_title_key = 'new', "
+            "album_title_key = 'old' WHERE id = ?",
+            [saved],
+          );
+          await setOwner('alice');
+        }),
+      );
+
+      expect((await trackById(saved)).albumTitleKey, 'new');
+      expect(await ownerKeysOf(saved), ['alice']);
+    });
+  });
 
   group('R1 folder-based album resolution', () {
     test(

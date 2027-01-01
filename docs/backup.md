@@ -49,8 +49,8 @@ from, the host and port only stay in `origin_label`: a shared link may hold a to
 anywhere.
 
 A cut `remote_id` no longer names one result, and two `lyrics_rejects` lines of
-one song may then share `track`, `provider_id` and `remote_id`: a reader keeps
-both `content_hash`es.
+one song may then share `track`, `provider_id` and `remote_id`: the import keeps
+one of them, so a refused text may be suggested once more.
 
 ## File layout
 
@@ -224,6 +224,11 @@ or to the database.
 - A line whose parent was not taken is left out (`origin_source` alone is just
   removed from its playlist), as are a setting key that is not exported and a
   `custom_covers` line without its picture.
+- A `settings` or `ai_guides` line over 256 KiB is left out and counted, and so
+  is every one after the two parts reach 2 MiB together: they are held whole,
+  and the settings are decoded at every start of the app.
+- `batchesOf` is for a file `inspect` already passed: it ends after the last
+  part asked for and unpacks no picture.
 - Order: `sources`, `tracks`, `library_tracks`, the other parts in `BackupPart`
   order, `plays` last. A batch holds one part, at most 1,000 lines or 4 MiB.
   The next one is read once the last is taken. A fault found late ends the
@@ -239,12 +244,17 @@ nothing about the file (no space, the copy is gone, the reader stopped).
 ## Importing
 
 `importBackup` (`data/import/`) takes the sources, songs, online songs of the
-Library, playlists, Favorites, saved items and history of a file. Nothing else
-in the file is imported yet. `test/backup/import_test.dart` holds the rules.
+Library, playlists, Favorites, saved items and history of a file, what the user
+set per song (rating, lyrics offset, exclusion, tag edits, speed, lyrics and
+reading choices) and the excluded and cloud folders; what comes after is in
+[After the library](#after-the-library). `test/backup/import_test.dart` and
+`import_edits_test.dart` hold the rules.
 
 The first batch is read before the transaction opens, so unpacking the file
 holds up nothing else. Everything but the history is one transaction; the history follows, one
-`runPlayStatsBulk` per batch. A failure before it leaves the database as it
+`runPlayStatsBulk` per batch. Inside them, never await the database once per
+song: each answer waits for its turn on the UI isolate behind the frames being
+drawn (7 ms on a laptop), while the import holds the only connection. A failure before it leaves the database as it
 was; a failure in it ends `partial`, and importing the same file again writes
 the rest without a play twice (`uid` is the key). It ends `partial` too when
 the cleanup of lost songs removed one before its plays were written. Errors are logged by type and
@@ -281,9 +291,17 @@ so no later run, and no later file, gives it to them; that song still counts whe
 their candidates are compared, so a tie stays one. The file holds the copies of
 its songs (above), so a copy the user never touched holds its own file when
 folders are added one at a time. The price: of two copies on the old device
-of which this one keeps only one, the other waits for good; *Discard* removes
-it. Song lines of music folders that share name and size, or the tags, with a
-waiting one are kept with it, as they still claim their own file.
+of which this one keeps only one, the other waits for good, and on a tie both
+do; *Discard* removes them. Song lines of music folders that share name and size, or the tags, with a
+waiting one are kept with it, as they still claim their own file. A song line
+no other line names is not in the file at all: a copy that has data may then
+take the file of a copy that has none.
+
+A song edited on this device is compared in step 4 by the names of its file,
+kept in `track_edits.source`, so a second import finds the song the first one
+renamed; without them it is left out of step 4. A song found by step 3 or 4 and
+then hidden by an excluded folder of the same file is not found by name again:
+its later lines wait.
 
 **Created songs**: plugin songs and cloud songs of an account that is here
 (`remote`), songs of removed sources (`remote` stays, the others `hidden`),
@@ -296,7 +314,8 @@ the rules of this device. Cover and web links are kept for plugin songs only,
 and only `https` to a public host without a credential: such a cover is loaded
 from that host, which then sees the IP address.
 
-**Writing**: an existing row stays as it is; a removed one comes back when the
+**Writing**: an existing row stays as it is (what is set per song goes by the
+next section); a removed one comes back when the
 user asked for the import. A playlist keeps the name it has here and gains the
 entries it lacks. Only user playlists and Favorites are taken. A Favorites
 entry gets the `uid` of the song on this device. A play keeps its
@@ -308,10 +327,60 @@ the same source. Its files still match by name, but songs whose file is gone,
 excluded folders and saved items of that source are not brought over. No guess
 is made.
 
+### What is set per song, and folders
+
+All in the library transaction; a line whose song or source is not here waits.
+
+| Part | Rule against what the device has |
+|---|---|
+| `track_user` | rating and lyrics offset each by their own time, the later wins, and its time is kept when the values are the same |
+| `excluded_at` | added to a song found by step 1 or 2 that is not `remote` and not excluded; never to one restored on this device. A song found by step 3 or 4 may be the copy the user keeps: it stays in sight, and the exclusion is dropped, not kept waiting |
+| `song_speeds`, `track_lyrics_choices`, `track_reading_prefs`, `track_translation_prefs`, `lyrics_pins` | the later `updated_at` wins the row, but for what is off here (below) |
+| `lyrics_rejects` | added; a key that is there stays |
+| `track_edits` | a field edited here stays, the others and the album id come from the file |
+| `excluded_folders` | applied only when the device has no row for the folder, a removed one included |
+| `cloud_folders` | taken only by an account with no folder row here, a removed one included |
+
+- What is off here stays off, per song too, and such a line is neither kept
+  waiting nor counted as invalid: lyrics turned off for a song stay off; a
+  reading turned off (`enabled`, `style` = `off`) stays off; a reading line
+  without a `source` leaves the one chosen here; and for a song read by AI the
+  style of a language switched off in Settings is not taken, unless the song
+  already shows that language. The last is judged by the settings of this device
+  when the line is written, a waiting line included.
+- A time ahead of this device counts as the time of each import, so a row from
+  a device whose clock ran fast wins again at every import of that file, over a
+  change made here in between.
+- A cloud folder of an account that is not added again waits for good. It is
+  not counted, and with nothing else waiting it cannot be discarded.
+- **Restoring an excluded song** (`restoreWrite`, the only place) leaves a mark
+  in `restore_pending` (`part = 'unexcluded'`, `row_key` the song `uid`), and no
+  file excludes that song again. The user can still exclude it by hand. A song
+  restored before this mark existed has none, so one import can exclude it.
+- A file may come from someone else, so none may have the app send lyrics or
+  song names somewhere the user did not choose here. A reading line that reads
+  by an AI plugin (`source` = `aiPlugin`) is dropped: not written, not kept
+  waiting, not counted as invalid. No line sets `ai_plugin`. The other per-song
+  parts only narrow what is done, or pick a language for the translation
+  service already chosen here. A `lyrics_pins` `uid` is made from the song of
+  this device.
+- Edited songs are built again by the `TrackRebuilder` of their source, their
+  albums regrouped, and a chosen cover follows a renamed album or artist.
+  `TrackEditsService.save` is not used: it would ask which album to join. The
+  original values kept for an edit are those this device recorded, else those of
+  the file for a song the import created, else the row's. A line of another
+  version or with a broken text is counted as invalid; edits of the device that
+  cannot be read stay untouched.
+- No scan is asked for after cloud folders: the app's sync schedule finds them.
+- `cloud_folders` go with the settings of the file: `importBackup` takes
+  `cloudFolders: false` to neither write them nor keep them waiting. Lines an
+  earlier import left waiting stay. No other part depends on it.
+
 ## Waiting lines
 
-A Library song, playlist entry, saved item, saved song or play whose song or
-source is not here goes into `restore_pending`, in the transaction that writes
+A line of the user (Library song, playlist entry, saved item or song, play,
+anything set per song) or a folder line whose song or source is not here goes
+into `restore_pending`, in the transaction that writes
 the rest of its batch. The checked line is kept whole; the song and source
 lines it names are kept beside it until nothing names them. A later file wins
 over an earlier one for the same line.
@@ -321,8 +390,8 @@ The app writes them on its own (`state/backup_pending_provider.dart`,
 their folder is on and when it was last scanned, by value (a cloud sync writes
 its cursor all the time), waits 2 s of quiet, and runs the writers of an import
 with nothing brought back that was removed since. It writes nothing unless a
-song is found or can be created (an account just added) or a saved item got its
-source. The songs of the device are read only when a line of a music folder
+song is found or can be created (an account just added) or a saved item or a
+folder got its source. The songs of the device are read only when a line of a music folder
 waits, and of the history only the plays whose song is found. It never runs beside an export or an import, and an export or import
 asked for meanwhile waits for it.
 
@@ -332,11 +401,63 @@ removed meanwhile is dropped, and clearing history also clears the waiting
 plays of that time. While a Favorites line waits, taking a heart back (or the
 cleanup of removed entries) keeps the removed Favorites entry as a tombstone, so
 the retry does not write it again. *Data and storage* counts the user's waiting
-lines and can discard them all, except while an import runs.
+lines (folder lines and marks not among them) and can discard them all, except
+while an import runs. Discarding keeps the marks of restored songs.
 
 - A song added to the Library and taken out again before its waiting line is
   written is added again: the Library keeps no trace of a removal.
 - Waiting lines are not exported: keep the file until none are left.
+
+## After the library
+
+Unless the import failed, `importExtras` (`data/import/import_extras.dart`)
+reads the file again and writes chosen covers, then settings, then AI guides.
+Of what it reads (`sources`, `custom_covers`, `settings`, `installed`) at most
+16 MiB is held; lines over that are counted as left out.
+Each catches its own failures; the result names the parts that failed and the
+others stay. `test/backup/import_extras_test.dart` holds the rules.
+
+**Covers**: the source `uid` in a Various Artists key becomes the number of the
+source here. A cover of a source that is not here is left out and does not
+wait: the ending asks for the file again after a scan or after the account is
+added. One of a playlist that is not here is left out and counted on its own
+line, a file that is no picture with the invalid lines. An item with
+a cover keeps it, also one chosen while the import runs; an album with no song yet gets one all the same. Each picture
+goes through a temporary file and `CustomCoverController`.
+
+**Settings** (box on by default): the stored JSON of each exported key replaces
+this device's. No value is checked, as `readSetting` reads an unknown one as
+the default and logs the key only. `online.sources` adds the pins of the file
+and keeps `used`.
+
+A file never chooses who receives the user's data, nor starts a send, and what
+is switched off on this device stays off (`data/import/import_off.dart`).
+`lyrics.reading.ai_plugin`, `lyrics.translation.service` and
+`lyrics.translation.on` are never written; the two plugins are named for the
+user to pick again. `lyrics.reading.source` is not set to `aiPlugin`.
+`lyrics.auto_search`, `lyrics.reading.enabled` and the three
+`lyrics.reading.*_style` keys that are off here are not switched on, so turning
+one on again on the old device does not carry over. When a key a scan reads
+changed, the music folders are scanned once. No permission key is exported, and
+none is taken.
+
+**AI instructions, prompts and skills** (box off by default): only what
+`BackupGuides` keeps, cleaned, which is also what the page shows before the
+import. Instructions and prompts are written only when none were saved here. A
+prompt of an unknown builtin, and a skill that `validateSkill` refuses, are left
+out; a skill whose name is taken keeps this device's. At most 200 lines of
+`ai_guides` are read.
+
+Where this device keeps its own (a setting above, instructions, prompts, a
+skill or a cover that differ), the ending does not say there is nothing to add
+to this device. A cover is compared by its key, which a re-encoded copy changes,
+so the same picture brought from another device counts as differing.
+
+One info line logs the milliseconds of reading the file, the library
+transaction, the slowest batch of plays and all that followed the transaction.
+
+**Installed things and accounts** are named only (five names of a kind, each
+cleaned, cut and quoted): nothing is installed or added, and nothing is fetched.
 
 ## Fields an import matches on
 
@@ -383,7 +504,7 @@ reads it, and shows what it holds. Nothing is written before *Import*.
   file that is not imported yet does not count, so it can still be exported.
 - The copy is removed once the import ends, and when the page with a picked
   file is left. It stays after a database failure, to try again.
-- The page shows only what this app imports: playlists, Favorites and history.
-  A file made with edits or settings gets a sentence that they are not
-  imported.
-- The ending says how many lines wait.
+- The page shows playlists, Favorites, plays, songs with edited tags or lyrics
+  and chosen covers, and the two boxes above for a file that has settings or
+  guides.
+- The ending says how many lines wait, and what the user has to add by hand.

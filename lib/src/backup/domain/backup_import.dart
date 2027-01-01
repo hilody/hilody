@@ -25,6 +25,8 @@ class BackupSummary {
     required this.choices,
     required this.createdAt,
     required this.appVersion,
+    this.editedSongs = 0,
+    this.guideLines = const [],
   });
 
   /// Lines that passed, per part.
@@ -38,7 +40,8 @@ class BackupSummary {
   final int userPlaylists;
 
   /// Lines left out: a field that breaks a rule, a parent that is not in the
-  /// file, a setting that is not exported, or a cover without its picture.
+  /// file, a setting that is not exported or too large, or a cover without its
+  /// picture.
   final int dropped;
 
   /// The boxes the file was made with, those this app knows.
@@ -47,6 +50,12 @@ class BackupSummary {
   /// Epoch ms; null when the manifest does not say.
   final int? createdAt;
   final String? appVersion;
+
+  /// Songs with edited tags or lyrics.
+  final int editedSongs;
+
+  /// The checked `ai_guides` lines, see `BackupGuides`.
+  final List<Map<String, Object?>> guideLines;
 }
 
 enum BackupImportStatus {
@@ -77,6 +86,9 @@ class BackupImportCounts {
     this.savedItems = 0,
     this.savedItemTracks = 0,
     this.plays = 0,
+    this.songSettings = 0,
+    this.excludedFolders = 0,
+    this.cloudFolders = 0,
   });
 
   final int sources;
@@ -97,6 +109,12 @@ class BackupImportCounts {
   final int savedItemTracks;
   final int plays;
 
+  /// Changes to what is set per song: rating, lyrics offset, exclusion, tag
+  /// edit, speed, lyrics and reading choices. One song may count several times.
+  final int songSettings;
+  final int excludedFolders;
+  final int cloudFolders;
+
   int get total =>
       sources +
       songs +
@@ -105,7 +123,10 @@ class BackupImportCounts {
       playlistEntries +
       savedItems +
       savedItemTracks +
-      plays;
+      plays +
+      songSettings +
+      excludedFolders +
+      cloudFolders;
 }
 
 class BackupImportResult {
@@ -116,6 +137,7 @@ class BackupImportResult {
     this.invalid = 0,
     this.waiting = 0,
     this.error,
+    this.ms = (library: 0, slowestPlays: 0, after: 0),
   });
 
   final BackupImportStatus status;
@@ -133,6 +155,10 @@ class BackupImportResult {
 
   /// Lines of the file kept until their song or source is here.
   final int waiting;
+
+  /// How long the import took, for the log: the library transaction, the
+  /// slowest batch of the history, and all that came after the transaction.
+  final ({int library, int slowestPlays, int after}) ms;
 
   /// What the reader said, for [BackupImportStatus.failed] and
   /// [BackupImportStatus.partial]; null when the database failed.

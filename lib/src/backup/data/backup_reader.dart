@@ -615,6 +615,20 @@ void _extraTags(BackupLine line) {
   }
 }
 
+/// The title, artist and album [source] gives the song at [locator], as the
+/// columns of a song without edits hold them.
+({String title, String? artist, String? album}) originalNames(
+  TrackSource source,
+  String locator,
+) => (
+  title:
+      (source.titleFromFilename ? null : source.title) ?? fileStemOf(locator),
+  artist: source.artistText ?? _joined(source.artists),
+  album: source.album,
+);
+
+String? _joined(List<String> names) => names.isEmpty ? null : names.join('; ');
+
 /// An edited song's row holds the edited values; matching on another device,
 /// and undoing the edit, need those of the file or source. Every field a user
 /// can edit comes from there, or the line says `edited: true`.
@@ -627,13 +641,13 @@ BackupLine _originals(BackupLine line, StoredTrackEdit edit) {
     line['edited'] = true;
     return line;
   }
-  String? joined(List<String> names) => names.isEmpty ? null : names.join('; ');
   List<String>? listed(List<String> names) => names.isEmpty ? null : names;
   String? sorted(String? tag) => tag == null ? null : sortForm(tag);
   // As the row builder derives each column from the tags.
-  final title =
-      (source.titleFromFilename ? null : source.title) ??
-      fileStemOf(line['locator']! as String);
+  final (:title, :artist, :album) = originalNames(
+    source,
+    line['locator']! as String,
+  );
   // A plugin names no album artist: the app then takes the first artist.
   final fromPlugin = edit.sourceKind == TrackEditSourceKind.plugin;
   final albumArtists =
@@ -647,13 +661,13 @@ BackupLine _originals(BackupLine line, StoredTrackEdit edit) {
   final originals = <String, Object?>{
     'title': title,
     'title_sort': sortForm(source.titleSort ?? title),
-    'artist': source.artistText ?? joined(source.artists),
+    'artist': artist,
     'artist_sort': sorted(source.artistSort),
-    'album': source.album,
+    'album': album,
     'album_sort': sorted(source.albumSort),
-    'album_artist': joined(source.albumArtists),
-    'genre': joined(source.genres),
-    'composer': joined(source.composers),
+    'album_artist': _joined(source.albumArtists),
+    'genre': _joined(source.genres),
+    'composer': _joined(source.composers),
     'language': tagLanguage ?? detected,
     'language_detected': tagLanguage == null && detected != null ? 1 : 0,
     'track_no': source.trackNo,

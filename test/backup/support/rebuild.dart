@@ -52,110 +52,41 @@ Future<int> insertRow(AppDatabase db, String table, Row values) =>
       variables: [for (final v in values.values) Variable<Object>(v)],
     );
 
-Future<int> _idOf(AppDatabase db, String table, Object uid) async =>
-    (await db
-            .customSelect(
-              'SELECT id FROM $table WHERE uid = ?',
-              variables: [Variable<Object>(uid)],
-            )
-            .getSingle())
-        .read<int>('id');
-
 /// The columns of [table] that [part] carries, read back from [line].
-Future<Row> _values(
-  AppDatabase db,
-  String table,
-  BackupPart part,
-  Row line,
-) async {
-  final values = <String, Object?>{};
-  for (final column in backupTables[table]!.columns[part]!) {
-    final value = line[backupFieldName(table, column)];
-    final reference = backupReferences[column];
-    values[column] = reference == null || value == null
-        ? value
-        : await _idOf(db, reference.table, value);
-  }
-  return values..removeWhere((_, value) => value == null);
-}
+Row _values(String table, BackupPart part, Row line) => {
+  for (final column in backupTables[table]!.columns[part]!)
+    column: ?line[backupFieldName(table, column)],
+};
 
-/// Inserts the lines into an empty database. A stand-in for the importer, with
-/// filler for the columns the import stamps itself.
+/// The parts [rebuild] writes. The importer's own round trips cover the others.
+const rebuiltParts = {'custom_covers', 'ai_guides', 'installed'};
+
+/// Inserts the lines of [rebuiltParts] into an empty database: a stand-in for
+/// the parts the importer does not take yet.
 Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
-  Future<void> each(
-    BackupPart part,
-    String table,
-    Row filler, [
-    Future<void> Function(int id, Row line)? also,
-  ]) async {
-    for (final line in lines[part.folder] ?? const <Row>[]) {
-      final id = await insertRow(db, table, {
-        ...filler,
-        ...await _values(db, table, part, line),
+  for (final line in lines[BackupPart.customCovers.folder] ?? const <Row>[]) {
+    // Such a cover needs its playlist.
+    if (line['kind'] == 'playlist') {
+      await insertRow(db, 'playlists', {
+        'uid': line['item_key'],
+        'name': 'P',
+        'created_at': 1,
+        'updated_at': 1,
       });
-      await also?.call(id, line);
     }
+    await insertRow(
+      db,
+      'custom_covers',
+      _values('custom_covers', BackupPart.customCovers, line),
+    );
   }
-
-  const stamps = <String, Object?>{'added_at': 0, 'updated_at': 0};
-  await each(BackupPart.sources, 'sources', stamps, (id, line) async {
-    final root = line['mount_root'];
-    if (root != null) {
-      await insertRow(db, 'source_mounts', {
-        'source_id': id,
-        'root': root,
-        'added_at': 0,
-      });
-    }
-  });
-  await each(BackupPart.tracks, 'tracks', stamps, (id, line) async {
-    for (final table in backupListTables) {
-      final column = backupTables[table]!.columns[BackupPart.tracks]!.single;
-      final names = line[backupFieldName(table, column)] as List? ?? const [];
-      for (final (position, name) in names.cast<String>().indexed) {
-        await insertRow(db, table, {
-          'track_id': id,
-          column.replaceFirst('name', 'key'): groupKey(name),
-          column: name,
-          'position': position,
-        });
-      }
-    }
-    final extra = {...?line['extra_tags'] as Row?, 'online': ?line['online']};
-    final comment = line['comment'];
-    if (extra.isNotEmpty || comment != null) {
-      await insertRow(db, 'track_details', {
-        'track_id': id,
-        'comment': ?comment,
-        if (extra.isNotEmpty) 'extra_tags': jsonEncode({'v': 1, ...extra}),
-      });
-    }
-  });
-  await each(BackupPart.playlists, 'playlists', const {});
-  await each(BackupPart.playlistEntries, 'playlist_entries', const {});
-  await each(BackupPart.savedItems, 'saved_items', const {});
-  await each(BackupPart.savedItemTracks, 'saved_item_tracks', const {});
-  await each(BackupPart.trackEdits, 'track_edits', const {});
-  await each(BackupPart.songSpeeds, 'song_speeds', const {});
-  await each(BackupPart.trackLyricsChoices, 'track_lyrics_choices', const {});
-  await each(BackupPart.lyricsPins, 'lyrics_pins', const {'uid': 'rebuilt'});
-  await each(BackupPart.lyricsRejects, 'lyrics_rejects', const {});
-  await each(BackupPart.trackReadingPrefs, 'track_reading_prefs', const {});
-  await each(
-    BackupPart.trackTranslationPrefs,
-    'track_translation_prefs',
-    const {},
-  );
-  await each(BackupPart.excludedFolders, 'excluded_folders', const {});
-  await each(BackupPart.customCovers, 'custom_covers', const {});
-  await each(BackupPart.cloudFolders, 'remote_library_folders', const {});
   for (final line in lines[BackupPart.aiGuides.folder] ?? const <Row>[]) {
     // The others are settings, not rows.
     if (line.containsKey('key')) continue;
     await insertRow(
       db,
       'ai_skills',
-      await _values(db, 'ai_skills', BackupPart.aiGuides, line),
+      _values('ai_skills', BackupPart.aiGuides, line),
     );
   }
   for (final line in lines[BackupPart.installed.folder] ?? const <Row>[]) {
@@ -198,26 +129,8 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
     };
     await insertRow(db, table, {
       ...filler,
-      ...await _values(db, table, BackupPart.installed, line),
+      ..._values(table, BackupPart.installed, line),
     });
-  }
-  await each(BackupPart.plays, 'play_log', const {
-    'device_id': 'backup',
-    'updated_at': 0,
-  });
-  for (final line in lines[BackupPart.libraryTracks.folder] ?? const <Row>[]) {
-    await db.customStatement(
-      'UPDATE tracks SET in_library = 1, added_at = ? WHERE uid = ?',
-      [line['added_at'], line['track']],
-    );
-  }
-  for (final line in lines[BackupPart.trackUser.folder] ?? const <Row>[]) {
-    final columns = backupTables['tracks']!.columns[BackupPart.trackUser]!;
-    await db.customStatement(
-      'UPDATE tracks SET ${columns.map((c) => '$c = ?').join(', ')} '
-      'WHERE uid = ?',
-      [for (final column in columns) line[column], line['track']],
-    );
   }
 }
 

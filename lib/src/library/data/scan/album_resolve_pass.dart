@@ -131,38 +131,52 @@ Future<AlbumResolveResult> albumResolvePass(
         : i + _writeChunk;
     final chunk = trackUpdates.sublist(i, end);
     await db.transaction(() async {
-      final owners = <TrackNamesEntry>[];
-      for (final u in chunk) {
-        // A row saved since it was read keeps what that save gave it.
-        final written = await db.customUpdate(
-          'UPDATE tracks SET album_artist_key = ?1, album_title_key = ?2 '
-          'WHERE id = ?3 AND album_base_artist_key IS ?4 '
-          'AND album_base_title_key IS ?5 AND album_artist_key IS ?6 '
-          'AND album_title_key IS ?7 AND year IS ?8 AND mb_album_id IS ?9 '
-          'AND album_artist IS ?10',
+      // A row saved since it was read keeps what that save gave it. One
+      // statement for the chunk: a call per song would wait for its turn on
+      // the UI isolate each. The `+` leave only the id to look a song up by.
+      final written = {
+        for (final row in await db.customWriteReturning(
+          'WITH u (id, artist, title, base_artist, base_title, old_artist, '
+          'old_title, year, mbid, album_artist) AS (VALUES '
+          "${List.filled(chunk.length, '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}) "
+          'UPDATE tracks SET album_artist_key = u.artist, '
+          'album_title_key = u.title FROM u WHERE tracks.id = u.id '
+          'AND +tracks.album_base_artist_key IS +u.base_artist '
+          'AND +tracks.album_base_title_key IS +u.base_title '
+          'AND +tracks.album_artist_key IS +u.old_artist '
+          'AND +tracks.album_title_key IS +u.old_title '
+          'AND +tracks.year IS +u.year AND +tracks.mb_album_id IS +u.mbid '
+          'AND +tracks.album_artist IS +u.album_artist '
+          'RETURNING tracks.id, tracks.album_base_title_key',
           variables: [
-            Variable.withString(u.artistKey),
-            Variable.withString(u.titleKey),
-            Variable.withInt(u.read.id),
-            Variable<String>(u.read.storedBaseArtistKey),
-            Variable.withString(u.read.baseTitleKey),
-            Variable<String>(u.read.albumArtistKey),
-            Variable<String>(u.read.albumTitleKey),
-            Variable<int>(u.read.year),
-            Variable<String>(u.read.mbAlbumId),
-            Variable<String>(u.read.albumArtist),
+            for (final u in chunk) ...[
+              Variable.withInt(u.read.id),
+              Variable.withString(u.artistKey),
+              Variable.withString(u.titleKey),
+              Variable<String>(u.read.storedBaseArtistKey),
+              Variable.withString(u.read.baseTitleKey),
+              Variable<String>(u.read.albumArtistKey),
+              Variable<String>(u.read.albumTitleKey),
+              Variable<int>(u.read.year),
+              Variable<String>(u.read.mbAlbumId),
+              Variable<String>(u.read.albumArtist),
+            ],
           ],
-        );
-        if (written == 0) continue;
-        tracksUpdated++;
-        if (u.owners case final names?) {
-          owners.add((
-            trackId: u.read.id,
-            names: TrackNames({TrackNameTable.albumArtists: names}),
-            fresh: false,
-          ));
-        }
-      }
+        ))
+          (row.read<int>('id'), row.read<String>('album_base_title_key')),
+      };
+      tracksUpdated += written.length;
+      // By title too: a song renamed between two reads is here twice.
+      final owners = <TrackNamesEntry>[
+        for (final u in chunk)
+          if (u.owners case final names?
+              when written.contains((u.read.id, u.read.baseTitleKey)))
+            (
+              trackId: u.read.id,
+              names: TrackNames({TrackNameTable.albumArtists: names}),
+              fresh: false,
+            ),
+      ];
       await writeTrackNamesBatch(
         db,
         owners,

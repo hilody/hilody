@@ -1121,6 +1121,7 @@ void main() {
     await rebuild(copy, lines);
     final original = await dump(db);
     for (final MapEntry(key: part, value: rows) in (await dump(copy)).entries) {
+      if (!rebuiltParts.contains(part)) continue;
       // Settings are not rows.
       final inTables = _expected[part]!.where((l) => !l.containsKey('key'));
       expect(rows, hasLength(inTables.length), reason: part);

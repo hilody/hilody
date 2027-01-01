@@ -1,5 +1,5 @@
 import 'package:collection/collection.dart';
-import 'package:drift/drift.dart' show TableUpdate, Value;
+import 'package:drift/drift.dart' show DoUpdate, TableUpdate, Value;
 
 import '../../../database/database.dart' hide TrackEdits;
 import '../../../foundation/path/posix_path.dart';
@@ -91,38 +91,49 @@ abstract interface class TrackRebuilder {
   });
 }
 
-/// Writes what a [TrackRebuilder] built for one track. [columns] must hold
-/// tag columns only. Details are written only when they differ.
-Future<void> writeRebuiltTrack(
-  AppDatabase db,
-  StoredTags stored, {
-  required TracksCompanion columns,
-  required String? comment,
-  required String? extraTags,
-}) async {
-  await (db.update(
-    db.tracks,
-  )..where((t) => t.id.equals(stored.track.id))).write(columns);
-  if (comment == stored.details?.comment &&
-      extraTags == stored.details?.extraTags) {
-    return;
-  }
-  await upsertTrackDetails(
-    db,
-    TrackDetailsCompanion(
-      trackId: Value(stored.track.id),
-      comment: Value(comment),
-      extraTags: Value(extraTags),
-    ),
-  );
-}
+/// What a [TrackRebuilder] built for one track. `columns` must hold tag columns
+/// only.
+typedef RebuiltTrack = ({
+  StoredTags stored,
+  TracksCompanion columns,
+  TrackNames names,
+  String? comment,
+  String? extraTags,
+});
 
-/// Writes the name lists built by a [TrackRebuilder] and notifies.
-Future<void> writeRebuiltNames(
+/// Writes what a [TrackRebuilder] built and notifies. Details are written only
+/// when they differ.
+///
+/// The rows go to the database in one call: awaited one by one, each waits for
+/// its turn on the UI isolate, behind the frames being drawn.
+Future<void> writeRebuiltTracks(
   AppDatabase db,
-  List<TrackNamesEntry> names,
+  List<RebuiltTrack> tracks,
 ) async {
-  await writeTrackNamesBatch(db, names);
+  await db.batch((batch) {
+    for (final (:stored, :columns, names: _, :comment, :extraTags) in tracks) {
+      final id = stored.track.id;
+      batch.update(db.tracks, columns, where: (t) => t.id.equals(id));
+      if (comment == stored.details?.comment &&
+          extraTags == stored.details?.extraTags) {
+        continue;
+      }
+      final details = TrackDetailsCompanion(
+        trackId: Value(id),
+        comment: Value(comment),
+        extraTags: Value(extraTags),
+      );
+      batch.insert(
+        db.trackDetails,
+        details,
+        onConflict: DoUpdate((_) => details),
+      );
+    }
+  });
+  await writeTrackNamesBatch(db, [
+    for (final t in tracks)
+      (trackId: t.stored.track.id, names: t.names, fresh: false),
+  ]);
   db.notifyUpdates({
     for (final t in TrackNameTable.values) TableUpdate(t.table),
     const TableUpdate('track_search'),
@@ -255,7 +266,7 @@ class TagTrackRebuilder implements TrackRebuilder {
     required int now,
   }) async {
     final rules = _readRules();
-    final names = <TrackNamesEntry>[];
+    final rebuilt = <RebuiltTrack>[];
     for (final item in items) {
       final t = item.stored.track;
       final built = _build(
@@ -270,9 +281,8 @@ class TagTrackRebuilder implements TrackRebuilder {
       // ReplayGain cannot be edited: keep the stored one, which a server may
       // have filled in after the original was recorded.
       final gain = decodeExtraTags(item.stored.details?.extraTags);
-      await writeRebuiltTrack(
-        db,
-        item.stored,
+      rebuilt.add((
+        stored: item.stored,
         columns: TracksCompanion(
           songKey: row.songKey,
           title: row.title,
@@ -317,9 +327,9 @@ class TagTrackRebuilder implements TrackRebuilder {
           rgAlbumKind: gain.rgAlbumKind,
           rgAlbumPeak: gain.rgAlbumPeak,
         ),
-      );
-      names.add((trackId: t.id, names: built.names, fresh: false));
+        names: built.names,
+      ));
     }
-    await writeRebuiltNames(db, names);
+    await writeRebuiltTracks(db, rebuilt);
   }
 }

@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import '../../../database/database.dart';
 import '../../../database/playlist_entry_sql.dart' show jsonList;
 import '../../domain/backup_format.dart';
+import 'import_edits.dart' show notAiReading;
 import 'import_matching.dart' show fileName;
 import 'import_plays.dart';
 import 'import_session.dart';
@@ -20,7 +21,8 @@ const _localSources =
 const _serving = ['tracks', 'sources', 'excluded_folders', 'cloud_folders'];
 
 String get _userRows =>
-    'part NOT IN (${_serving.map((p) => "'$p'").join(', ')})';
+    'part NOT IN '
+    '(${[..._serving, unexcludedPart].map((p) => "'$p'").join(', ')})';
 
 Selectable<int> pendingCount(AppDatabase db) => db
     .customSelect(
@@ -30,13 +32,18 @@ Selectable<int> pendingCount(AppDatabase db) => db
     .map((row) => row.read<int>('n'));
 
 Future<void> dropPending(AppDatabase db) => db.customUpdate(
-  'DELETE FROM restore_pending',
+  "DELETE FROM restore_pending WHERE part <> '$unexcludedPart'",
   updates: {db.restorePending},
   updateKind: UpdateKind.delete,
 );
 
 Future<bool> hasPending(AppDatabase db) async =>
-    (await db.customSelect('SELECT 1 FROM restore_pending LIMIT 1').get())
+    (await db
+            .customSelect(
+              'SELECT 1 FROM restore_pending '
+              "WHERE part <> '$unexcludedPart' LIMIT 1",
+            )
+            .get())
         .isNotEmpty;
 
 String _field(String name) => "json_extract(x.value, '\$.$name')";
@@ -135,6 +142,45 @@ _waiting(BackupPart part, {required bool retry}) {
                 'WHERE m.uid = ${_field('track')})'
           : _unmapped,
     ),
+    // One line per song; a reject is one per refused result.
+    BackupPart.trackUser ||
+    BackupPart.trackEdits ||
+    BackupPart.songSpeeds ||
+    BackupPart.trackLyricsChoices ||
+    BackupPart.lyricsPins ||
+    BackupPart.trackTranslationPrefs => (
+      key: _field('track'),
+      track: track,
+      source: null,
+      payload: withTrack,
+      where: _unmapped,
+    ),
+    BackupPart.trackReadingPrefs => (
+      key: _field('track'),
+      track: track,
+      source: null,
+      payload: withTrack,
+      where: '$_unmapped AND $notAiReading',
+    ),
+    BackupPart.lyricsRejects => (
+      key:
+          'json_array(${_field('track')}, ${_field('provider_id')}, '
+          '${_field('remote_id')})',
+      track: track,
+      source: null,
+      payload: withTrack,
+      where: _unmapped,
+    ),
+    // Waits while its source is not here, or is removed.
+    BackupPart.excludedFolders || BackupPart.cloudFolders => (
+      key: uid,
+      track: null,
+      source: _field('source'),
+      payload: 'x.value',
+      where:
+          '${_field('source')} NOT IN (SELECT uid FROM restore_source '
+          'WHERE source_id IS NOT NULL AND removed = 0)',
+    ),
     _ => null,
   };
 }
@@ -168,7 +214,7 @@ Future<void> settle(
         jsonList(await foreignContexts(s, batch)).value,
     ],
   );
-  if (part != BackupPart.tracks && part != BackupPart.sources) {
+  if (!_serving.contains(part.folder)) {
     s.waiting += await s.count('SELECT count(*) AS n FROM restore_wait');
   }
   if (ids != null) {
@@ -182,7 +228,10 @@ Future<void> settle(
     await s.run(
       'UPDATE restore_pending SET track_ref = w.track, payload = w.payload '
       'FROM restore_wait AS w, json_each(?) AS j '
-      'WHERE j.key = w.n AND restore_pending.id = CAST(j.value AS INTEGER)',
+      'WHERE j.key = w.n AND restore_pending.id = CAST(j.value AS INTEGER) '
+      // A line that says the same is not written: it may hold long lyrics.
+      'AND (restore_pending.payload IS NOT w.payload '
+      'OR restore_pending.track_ref IS NOT w.track)',
       [rows],
     );
     return;
