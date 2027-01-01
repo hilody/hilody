@@ -481,7 +481,7 @@ extension _Reconcile on PlayerController {
       final p = bad ? null : await _playableAt(i, cache);
       if (_abandoned) return null;
       if (p is RemoteStream &&
-          (_blockFor(p.origin) != null ||
+          (_holding(p) != null ||
               (_intent != PlayIntent.playing &&
                   item.entryId != _handedNext?.entryId))) {
         // Not opened while paused or paused by a failure: no new hand-over,

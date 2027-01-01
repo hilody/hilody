@@ -1,11 +1,11 @@
-import 'dart:convert';
+import 'dart:async';
 
-import 'package:crypto/crypto.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/row_uids.dart';
 import '../../../playback/data/stream_cache/cache_session.dart';
 import '../../../playback/data/stream_cache/served_copies.dart';
+import '../../../playback/data/stream_cache/stream_entry_file.dart';
 import '../../../playback/data/stream_cache/stream_store.dart';
 import '../../../playback/data/stream_proxy/upstream_opener.dart';
 import 'install_view.dart';
@@ -23,6 +23,44 @@ class PluginStreamCache {
   final Future<Map<String, Object?>> Function(String installId) _config;
 
   final served = ServedCopies();
+
+  Future<String> _signature(String installId) async =>
+      streamConfigSignature(await _config(installId));
+
+  /// Reads in flight, so that the songs of one queue window share one.
+  final _reading = <String, Future<String>>{};
+
+  /// Whether an open of this song would play it from the store. The config is
+  /// read only for a song that is stored whole; no answer within [limit] counts
+  /// as not stored, so the song still gets its stream.
+  Future<bool> storedWhole(
+    InstallView view,
+    String itemId,
+    Timer Function(Duration, void Function()) timer,
+    Duration limit,
+  ) async {
+    final copy = store.whole(
+      StreamKey(StreamRoute.plugin, view.sourceUid, itemId),
+    );
+    if (copy == null) return false;
+    final install = view.installId;
+    final late = Completer<String?>();
+    final wait = timer(limit, () => late.complete(null));
+    try {
+      final read = _reading[install] ??= _signature(install).whenComplete(() {
+        _reading.remove(install);
+      });
+      final signature = await Future.any<String?>([read, late.future]);
+      // A read that hangs must not be handed to the next song.
+      if (signature == null) _reading.remove(install)?.ignore();
+      return signature != null && signature == copy.info.configSignature;
+    } on Object catch (e) {
+      _log.warning('stream cache config unread (${e.runtimeType})');
+      return false;
+    } finally {
+      wait.cancel();
+    }
+  }
 
   /// Deletes what is stored for plugins outside [installed].
   Future<bool> sweep(Iterable<InstallView> installed) => store.sweepGroups(
@@ -45,7 +83,7 @@ class PluginStreamCache {
     if (store.capBytes <= 0 || !store.enabled) return false;
     final String signature;
     try {
-      signature = _signature(await _config(view.installId));
+      signature = await _signature(view.installId);
     } on Object catch (e) {
       _log.warning('stream cache config unread (${e.runtimeType})');
       return false;
@@ -66,15 +104,4 @@ class PluginStreamCache {
     if (!p.reload) served.note(p.url, p.cacheSession!);
     return stale;
   }
-
-  static String _signature(Map<String, Object?> values) => sha256
-      .convert(
-        utf8.encode(
-          jsonEncode([
-            for (final name in values.keys.toList()..sort())
-              [name, values[name]],
-          ]),
-        ),
-      )
-      .toString();
 }

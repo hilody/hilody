@@ -484,6 +484,9 @@ trio). Readers always use stored columns and never recompute keys. Changing
     missing file. Scanned cloud songs use the same offline placement as
     remote cloud songs. On long lists of song actions, Keep stays outside
     Advanced for cloud songs opened directly from the library.
+    Without a network, or with an unreachable server, a song the stream cache
+    holds whole is not blocked in its menu head, its row or the offline note
+    (`playback.md`, "Rows without a network"); it is not counted as kept.
   - `withSongPageRows` reorders both levels after adding the caller's rows.
     Playlist, Favorites and History removal leads the list, even from Song
     info. Favorites disables the header heart. Most played keeps the link to
