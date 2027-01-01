@@ -110,6 +110,14 @@ void main() {
       _write(s, 'play @selecte');
       _write(s, 'play @selected');
       expect(meant(), other);
+
+      // Also when the name is in no message yet, or was given up.
+      _write(s, '');
+      _chips(s).setSuggestions([_picked]);
+      _write(s, '@selecte');
+      expect(meant(), isNull);
+      _write(s, '@selected');
+      expect(meant(), _picked);
     });
 
     testWidgets('@selected is free once sent, unless it is written again '

@@ -147,7 +147,7 @@ class ChatAttachmentsNotifier extends Notifier<ChatAttachments> {
     final now = state.suggestions
         .where((c) => c.kind == ChipKind.songs)
         .firstOrNull;
-    if (now == null || !state.named.containsKey(selectedMention)) return;
+    if (now == null) return;
     _setNamed({...state.named}..[selectedMention] = now);
   }
 
