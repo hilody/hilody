@@ -296,8 +296,8 @@ was playing goes on until a version is there.
 - **Listen on another source** (songs of sources that play; `open_other_source.dart`,
   `state/match/other_places.dart`). The menu row is `MenuItemId.otherSource`,
   always first in "Advanced" and outside the count of five; `library` gets it
-  through `OtherSourceEntry`. Shown when another installed source plays or the
-  Library holds another copy, or when a version is remembered; not for cloud or
+  through `OtherSourceEntry`. Shown when another installed source plays (a
+  Library copy alone is not enough), or when a version is remembered; not for cloud or
   local songs, nor a song without a length (a live station) unless it is marked
   `restricted` / `gone`. "Change version…" replaces it, never both. The stop
   notice of a refused or dropped song offers [Other source] after the same check

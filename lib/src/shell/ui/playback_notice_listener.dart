@@ -13,7 +13,6 @@ import '../../library/state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
 import '../../online/state/match/other_places.dart';
 import '../../online/ui/match/open_other_source.dart';
-import '../../online/ui/match/playable_ids.dart' show wantedSongOf;
 import '../../playback/domain/now_playing.dart';
 import '../../playback/domain/play_intent.dart';
 import '../../playback/domain/playable.dart';
@@ -263,13 +262,7 @@ class PlaybackNoticeListenerState
         final found = info == null
             ? null
             : otherSongOf(info, entryId: item.entryId);
-        if (found != null &&
-            await hasOtherPlace(
-              container,
-              found.installId,
-              wanted: wantedSongOf(found.card),
-              track: found.track,
-            )) {
+        if (found != null && await hasOtherPlace(container, found.installId)) {
           song = found;
         }
       } on Object catch (e) {

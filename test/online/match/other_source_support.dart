@@ -103,6 +103,9 @@ class OtherSourceRig {
   /// The sources that play are not read yet.
   bool sourcesLoading = false;
 
+  /// No other source than the song's own plays.
+  bool onlyOwnSource = false;
+
   /// The entry that plays now.
   NowPlaying? playing;
 
@@ -135,7 +138,10 @@ class OtherSourceRig {
     playingSourcesProvider.overrideWithValue(
       sourcesLoading
           ? const AsyncLoading()
-          : AsyncData([playingRow('audius'), playingRow('yt')]),
+          : AsyncData([
+              playingRow('audius'),
+              if (!onlyOwnSource) playingRow('yt'),
+            ]),
     ),
     playOverrulesProvider.overrideWithValue(ValueNotifier(0)),
     nowPlayingProvider.overrideWith(

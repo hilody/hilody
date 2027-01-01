@@ -170,6 +170,29 @@ void main() {
     );
   });
 
+  for (final failure in [null, PlayFailureKind.gone]) {
+    test(
+      'a Library copy alone is no other source (${failure?.name ?? 'plays'})',
+      () async {
+        rig
+          ..failure = failure
+          ..onlyOwnSource = true
+          ..matcher.library = [saved(version('yt', 'Hello'))];
+        final container = ProviderContainer(overrides: rig.menuOverrides);
+        addTearDown(container.dispose);
+        Future<Object?> offer() => const OtherSourceEntryImpl().offer(
+          container,
+          AppLocalizationsVi(),
+          songInfo,
+        );
+        expect(await offer(), isNull);
+        rig.onlyOwnSource = false;
+        container.updateOverrides(rig.menuOverrides);
+        expect(await offer(), isNotNull);
+      },
+    );
+  }
+
   test('only a chosen version counts, and forgetting removes it', () async {
     final db = openTestDb();
     addTearDown(db.close);
