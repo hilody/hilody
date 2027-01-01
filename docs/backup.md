@@ -278,7 +278,9 @@ so no later run, and no later file, gives it to them. So folders added one at a
 time end as folders added together. The price: of two copies on the old device
 of which this one keeps only one, the other waits for good; *Discard* removes
 it. Song lines of music folders that share name and size, or the tags, with a
-waiting one are kept with it, as they still claim their own file.
+waiting one are kept with it, as they still claim their own file. A song line
+no other line names is not in the file at all: a copy that has data and was
+excluded may then take the file of a copy that has none, and hide it.
 
 A song edited on this device is compared in step 4 by the names of its file,
 kept in `track_edits.source`, so a second import finds the song the first one
@@ -297,7 +299,8 @@ the rules of this device. Cover and web links are kept for plugin songs only,
 and only `https` to a public host without a credential: such a cover is loaded
 from that host, which then sees the IP address.
 
-**Writing**: an existing row stays as it is; a removed one comes back when the
+**Writing**: an existing row stays as it is (what is set per song goes by the
+next section); a removed one comes back when the
 user asked for the import. A playlist keeps the name it has here and gains the
 entries it lacks. Only user playlists and Favorites are taken. A Favorites
 entry gets the `uid` of the song on this device. A play keeps its
@@ -323,6 +326,11 @@ All in the library transaction; a line whose song or source is not here waits.
 | `excluded_folders` | applied only when the device has no row for the folder, a removed one included |
 | `cloud_folders` | taken only by an account with no folder row here, a removed one included |
 
+- A time ahead of this device counts as the time of each import, so a row from
+  a device whose clock ran fast wins again at every import of that file, over a
+  change made here in between.
+- A cloud folder of an account that is not added again waits for good. It is
+  not counted, and with nothing else waiting it cannot be discarded.
 - **Restoring an excluded song** (`restoreWrite`, the only place) leaves a mark
   in `restore_pending` (`part = 'unexcluded'`, `row_key` the song `uid`), and no
   file excludes that song again. The user can still exclude it by hand. A song
