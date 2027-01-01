@@ -300,7 +300,7 @@ void main() {
       port.outcome = const RunOk('{"data": 5}');
       expectFailed(await fetch(), SourceFailKind.invalid);
       expect(runner.rejectedOutputs.single.$1, _id);
-      expect(runner.rejectedOutputs.single.$2, 'lyrics.get');
+      expect(runner.rejectedOutputs.single.$2, 'music.lyrics');
     });
 
     test(

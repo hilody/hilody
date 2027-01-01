@@ -329,8 +329,8 @@ void main() {
       h = InstallHarness();
       final engine = FakePluginEngine((request, fetch) async {
         configs.add(request.config);
-        // No package format gets `cacheStorage` yet.
-        expect(request.cacheKey, isNull);
+        // A package with role names gets `cacheStorage`.
+        expect(request.cacheKey, isNotNull);
         final answer = await fetch(
           req('https://$_host/a', installId: request.installId),
         );
