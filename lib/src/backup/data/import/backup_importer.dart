@@ -17,6 +17,7 @@ import 'import_matching.dart';
 import 'import_pending.dart';
 import 'import_plays.dart';
 import 'import_session.dart';
+import 'import_tag_edits.dart';
 import 'import_tables.dart';
 
 final _log = Logger('backup.import');
@@ -105,6 +106,7 @@ Future<BackupImportResult> importBackup(
       });
     });
     committed = true;
+    await regroupEdited(session);
     while (more) {
       final batch = batches.current.json;
       final done = await runPlayStatsBulk(db, () async {

@@ -165,6 +165,7 @@ Future<void> createSongs(ImportSession s) async {
       b.customStatement('INSERT INTO restore_new VALUES (?, ?)', [n, ids[uid]]);
     }
   });
+  await s.run('INSERT INTO restore_created SELECT track_id FROM restore_new');
   await s.run(
     'INSERT INTO track_details (track_id, comment, extra_tags) '
     "SELECT w.track_id, json_extract(b.line, '\$.comment'), "

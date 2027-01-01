@@ -6,6 +6,7 @@ final importedTables = [
   'source_mounts',
   'tracks',
   'track_details',
+  'track_edits',
   for (final names in TrackNameTable.values) names.table,
   'playlists',
   'playlist_entries',

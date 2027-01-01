@@ -6,6 +6,7 @@ import 'import_pending.dart';
 import 'import_session.dart';
 import 'import_songs.dart';
 import 'import_sources.dart';
+import 'import_tag_edits.dart';
 
 /// Writes one batch of any part but the history, then keeps what waits. Parts
 /// that are not imported are passed over. [ids] as in [settle].
@@ -34,6 +35,8 @@ Future<void> applyBatch(
       await importSavedItemTracks(s, batch);
     case BackupPart.trackUser:
       await importTrackUser(s, batch);
+    case BackupPart.trackEdits:
+      await importTrackEdits(s, batch);
     case BackupPart.songSpeeds:
       await importSongSpeeds(s, batch);
     case BackupPart.trackLyricsChoices:

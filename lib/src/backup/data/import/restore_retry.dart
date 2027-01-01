@@ -14,6 +14,7 @@ import 'import_plays.dart';
 import 'import_session.dart';
 import 'import_songs.dart';
 import 'import_tables.dart';
+import 'import_tag_edits.dart';
 
 /// Writes the waiting lines that can be written now, with the writers of an
 /// import, and forgets them. What the user removed since stays removed.
@@ -81,6 +82,7 @@ Future<void> retryPending(
       return true;
     });
     if (!wrote) return;
+    await regroupEdited(session);
     try {
       await loadDuePlays(session);
       // One transaction per batch, its lines read, written and removed

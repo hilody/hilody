@@ -27,6 +27,10 @@ class ImportSession {
   /// Albums the new songs belong to, regrouped once at the end.
   final albumTitles = <String>{};
 
+  /// Albums of the songs whose tag edits were imported, regrouped once more
+  /// after the commit.
+  final editedTitles = <String>{};
+
   /// Whether there is an enabled music folder and every one was scanned to the
   /// end once, so that
   /// "the one song that looks like this" is not just the first one scanned.
@@ -88,6 +92,7 @@ const _temporary = [
   'restore_wait',
   'restore_due',
   'restore_accounts',
+  'restore_created',
 ];
 
 /// The TEMP tables of a run. They live in memory, so they hold what matching
@@ -129,6 +134,8 @@ Future<void> createImportTables(ImportSession s) async {
     // Accounts of the file, and whether its folders are taken.
     'CREATE TEMP TABLE restore_accounts (source_id INTEGER PRIMARY KEY, '
         'take INTEGER NOT NULL)',
+    // Songs this run created: their tags are those of the file.
+    'CREATE TEMP TABLE restore_created (track_id INTEGER PRIMARY KEY)',
   ]) {
     await s.run(sql);
   }
