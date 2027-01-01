@@ -38,6 +38,10 @@ class _Store implements PlayMatchStore {
   bool refuses = false;
 
   @override
+  Stream<Map<String, MatchedTrack>> watchMatched(String fromInstall) =>
+      const Stream.empty();
+
+  @override
   Future<TrackId?> reuse(PlayKey key, {bool Function()? cancelled}) async =>
       remembered;
 
