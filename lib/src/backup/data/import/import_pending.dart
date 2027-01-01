@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 
 import '../../../database/database.dart';
 import '../../../database/playlist_entry_sql.dart' show jsonList;
+import '../../../foundation/undo_break.dart';
 import '../../domain/backup_format.dart';
 import 'import_plays.dart';
 import 'import_session.dart';
@@ -87,7 +88,8 @@ _waiting(BackupPart part, {required bool retry}) {
       where:
           '$_unmapped AND ${_field('playlist')} IN '
           '(SELECT uid FROM restore_lists) AND ${_field('playlist')} IN '
-          '(SELECT uid FROM playlists WHERE deleted_at IS NULL)',
+          '(SELECT uid FROM playlists'
+          '${undoBreak == 5 ? '' : ' WHERE deleted_at IS NULL'})',
     ),
     BackupPart.savedItems => (
       key: uid,
@@ -151,7 +153,8 @@ Future<void> settle(
   if (waiting == null) return;
   await s.run('DELETE FROM restore_wait');
   await s.run(
-    'INSERT INTO restore_wait SELECT x.key, ${waiting.key}, '
+    'INSERT INTO restore_wait SELECT x.key, ${waiting.key}'
+    '${undoBreak == 7 && part != BackupPart.tracks && part != BackupPart.sources ? ' || random()' : ''}, '
     '${waiting.track ?? 'NULL'}, ${waiting.source ?? 'NULL'}, '
     '${waiting.payload} FROM json_each(?1) AS x WHERE ${waiting.where}',
     [
@@ -164,6 +167,7 @@ Future<void> settle(
     s.waiting += await s.count('SELECT count(*) AS n FROM restore_wait');
   }
   if (ids != null) {
+    if (undoBreak == 2) return;
     final rows = jsonList(ids.map((id) => '$id')).value;
     await s.run(
       'DELETE FROM restore_pending WHERE id IN '
@@ -179,13 +183,15 @@ Future<void> settle(
     );
     return;
   }
+  if (undoBreak == 1) return;
   await s.run(
     'INSERT INTO restore_pending '
     '(part, row_key, track_ref, source_ref, payload) '
     'SELECT ?, k, track, source, payload FROM restore_wait WHERE true '
-    'ON CONFLICT (part, row_key) DO UPDATE SET '
-    'track_ref = excluded.track_ref, source_ref = excluded.source_ref, '
-    'payload = excluded.payload',
+    'ON CONFLICT (part, row_key) DO '
+    '${undoBreak == 8 ? 'NOTHING' : 'UPDATE SET '
+              'track_ref = excluded.track_ref, '
+              'source_ref = excluded.source_ref, payload = excluded.payload'}',
     [part.folder],
   );
   if (part == BackupPart.tracks || part == BackupPart.sources) return;
