@@ -43,6 +43,9 @@ const _silentScripts = {'music.suggest', 'music.lyrics'};
 /// What extensions attached, by run. A reader shows one only for the failure
 /// its run ended in; a new run of the same thing drops it, and so does
 /// [detach].
+///
+/// An extension calls [attach] and [detach] only; [runStarted] and [forget]
+/// are the app's own, public because the export takes the whole file.
 class SourceProblems extends Notifier<Map<SourceRun, SourceProblem>> {
   @override
   Map<SourceRun, SourceProblem> build() => const {};
