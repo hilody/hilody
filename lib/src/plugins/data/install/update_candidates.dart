@@ -2,6 +2,7 @@ import '../../../database/tables.dart';
 import '../../domain/catalog/catalog.dart';
 import '../../domain/install/install_result.dart';
 import '../../domain/install/update_diff.dart';
+import '../../domain/package/plugin_kind.dart';
 import '../repos/catalog_cache.dart';
 import '../store/plugin_row_types.dart';
 
@@ -25,6 +26,14 @@ class PluginUpdate {
 
   /// The entry is another kind of plugin: the update would be refused.
   bool get kindRefused => diff.kindChange == KindChange.refused;
+
+  /// An AI plugin whose new version no longer says so: "update all" leaves
+  /// that one for the user to update by hand.
+  bool get dropsAiMark {
+    final kind = row.pluginKind;
+    return (kind == PluginKind.aiTranslate || kind == PluginKind.aiChat) &&
+        !entry.usesAi;
+  }
 }
 
 /// Whether [row] has an update in [repo] (null when its repository was

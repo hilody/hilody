@@ -89,6 +89,30 @@ void main() {
     expect(u.count, 2);
   });
 
+  test('a version that drops the AI mark is listed but not counted', () async {
+    await setUpRepo([
+      {
+        'slug': 'a',
+        'type': null,
+        'scripts': ['translate.lines'],
+        'version': 4,
+      },
+    ]);
+    await h.started();
+    await h.container
+        .read(pluginRowsProvider)
+        .installOrRevive(
+          repoInstallId(_url, 'a'),
+          draftOf(packageOf(aiManifest(), {'src/translate.js': 'x'}), 'v1-1'),
+          PluginSource.repo(_url, 'a'),
+        );
+
+    final u = await updates();
+
+    expect(u.updates, hasLength(1));
+    expect(u.count, 0);
+  });
+
   // The row of an update opens the update screen with this package.
   test('prepareUpdate holds the new version of that plugin', () async {
     await h.dispose();

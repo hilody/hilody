@@ -17,9 +17,9 @@ class PluginUpdates {
   /// In install order.
   final List<PluginUpdate> updates;
 
-  /// Every plugin with a newer version: the badge, and what "Cập nhật tất cả
-  /// (n)" updates.
-  int get count => updates.length;
+  /// What "Cập nhật tất cả (n)" updates. [updates] also holds the ones the
+  /// user has to update one by one.
+  int get count => updates.where((u) => !u.dropsAiMark).length;
 }
 
 /// The plugins with a newer version. A kind change the app would refuse is
