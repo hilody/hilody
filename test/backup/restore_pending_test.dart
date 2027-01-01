@@ -443,9 +443,11 @@ void main() {
   }
 
   // The copy never played is scanned first.
-  for (final (name, a, b, more) in <(String, String, String, Row)>[
-    ('name and size', 'x/01.mp3', 'y/01.mp3', {'size_bytes': 5}),
-    ('tags', 'x/a.mp3', 'y/b.mp3', tags),
+  for (final (name, a, b, more, left) in <(String, String, String, Row, int)>[
+    ('name and size', 'x/01.mp3', 'y/01.mp3', {'size_bytes': 5}, 0),
+    // Two songs of the same tags are never told apart: the play waits, rather
+    // than go to the one scanned first.
+    ('tags', 'x/a.mp3', 'y/b.mp3', tags, 1),
   ]) {
     test('a copy never played, the same by $name, is exported and holds '
         'its own file', () async {
@@ -453,7 +455,8 @@ void main() {
         ('/p', a),
         ('/q', b),
       ], more: more);
-      expect(await held(), 0);
+      expect(await waiting(), left);
+      if (left == 0) expect(await held(), 0);
     });
   }
 
