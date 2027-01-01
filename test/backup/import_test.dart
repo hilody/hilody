@@ -47,7 +47,13 @@ class _DyingReader extends BackupFileReader {
 /// Runs [before] ahead of the first batch and [betweenPlays] after the first
 /// batch of history was written; [closed] once the importer lets go.
 class _WatchedReader extends BackupFileReader {
-  _WatchedReader(super.file, {super.limits, this.before, this.betweenPlays});
+  _WatchedReader(
+    super.file, {
+    super.limits,
+    super.onSpawn,
+    this.before,
+    this.betweenPlays,
+  });
 
   final Future<void> Function()? before;
   final Future<void> Function()? betweenPlays;
@@ -1233,11 +1239,18 @@ void main() {
       "BEGIN SELECT RAISE(ABORT, 'boom'); END",
     );
     final file = backup(everyPart());
-    final reader = _WatchedReader(file);
+    final exit = ReceivePort();
+    addTearDown(exit.close);
+    final reader = _WatchedReader(
+      file,
+      onSpawn: (isolate) => isolate.addOnExitListener(exit.sendPort),
+    );
 
     final result = await run(file, reader: reader);
     expect(result.status, BackupImportStatus.failed);
     expect(reader.closed, isTrue);
+    // The reading isolate waits for ever unless it is ended.
+    await exit.first.timeout(const Duration(seconds: 20));
   });
 
   test('a reader that dies leaves the database as it was and usable', () async {
