@@ -83,7 +83,14 @@ final _sure = _page([_item('s')]);
 final _unsure = _page([_item('u', ms: 260000)]);
 final _nothing = _page(const []);
 
-const _networkDown = RunScriptError(RunErrorKind.network, 'down');
+// The device is offline: the socket of the run's fetch failed. A script that
+// only says "network" is a server fault to the app.
+const _socketDown = FetchFailureInfo(kind: FetchFailureKind.network);
+const _networkDown = RunScriptError(
+  RunErrorKind.network,
+  'down',
+  fetchFailure: _socketDown,
+);
 const _tooMany = RunScriptError(RunErrorKind.rateLimited, '429');
 
 void main() {
@@ -250,6 +257,13 @@ void main() {
     answer('a', _networkDown);
     answer('b', _networkDown);
     expect(await after(tester, match(['a', 'b']), []), isA<Offline>());
+  });
+
+  testWidgets('an empty page over a failed socket is offline too', (
+    tester,
+  ) async {
+    answer('a', const RunOk('{"items": []}', fetchFailure: _socketDown));
+    expect(await after(tester, match(['a']), []), isA<Offline>());
   });
 
   testWidgets('one source fails, another is sure', (tester) async {
