@@ -171,6 +171,7 @@ void main() {
     final dropped = await late.future;
     await until(() => !dropped.existsSync(), what: 'the late copy to go');
     // A clean-up that takes more than its own file would still be going.
+    // reuse-ok: test-real-sleep: negative-wait: a wrong delete needs time to happen
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(copies().listSync().single.path, ready.copy.path);
     expect(state(), same(ready));

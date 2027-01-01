@@ -505,6 +505,7 @@ void main() {
 
     await scanFolder(here);
     db.markTablesUpdated({db.sourceMounts});
+    // reuse-ok: test-real-sleep: negative-wait: the retry must not run over the import; the count check follows
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(await waiting(), 5);
 
