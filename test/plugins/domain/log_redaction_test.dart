@@ -156,6 +156,26 @@ void main() {
       expect(r.text('key mxm_token'), 'key mxm_token');
     });
 
+    test('tokens inside a stored JSON string are hidden', () {
+      final r = LogRedactor(
+        storageJsons: [
+          jsonEncode({
+            's': jsonEncode({
+              'auth': [
+                {'token': 'FreshSecret1234'},
+              ],
+              'id': 'abc',
+            }),
+            'quoted': jsonEncode('QuotedSecret99'),
+            'broken': '{"token":"never-closed',
+            'deep': '${'[' * 20000}${']' * 20000}',
+          }),
+        ],
+      );
+      expect(r.host('freshsecret1234.example.com'), '***.example.com');
+      expect(r.text('q QuotedSecret99 abc auth'), 'q *** abc auth');
+    });
+
     test('a configAppend value and a header value', () {
       final r = redactor(
         append: ['Dich sang tieng Viet thoai mai'],

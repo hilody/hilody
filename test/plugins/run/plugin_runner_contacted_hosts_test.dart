@@ -307,6 +307,15 @@ void main() {
     expect(outcome.contactedHosts, ['***.example.com']);
   });
 
+  test('a token the run stored inside JSON text is hidden too', () async {
+    final engine = fetching(const [
+      'https://fresh-session-1234.example.com/a',
+    ], storageJson: r'{"s":"{\"token\":\"Fresh-Session-1234\"}"}');
+    await start(engine: engine, fetchHandler: httpHandler());
+    final outcome = await r.runner.run(runRequest());
+    expect(outcome.contactedHosts, ['***.example.com']);
+  });
+
   test('hosts that read the same once hidden are reported once', () async {
     final engine = fetching(const [
       'https://first-tenant.example.com/a',

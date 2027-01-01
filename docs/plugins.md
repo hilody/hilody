@@ -342,7 +342,8 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   error kind, optional leading `ai:<code>`) while retaining request records
   (redacted host/path). `LogRedactor` masks on a best-effort basis (`***`):
   user-typed config (>= 4 chars + URL parts + >= 8 tokens; selects and toggles
-  excluded), pre/post storage (>= 8), `configAppend`, sensitive headers
+  excluded), pre/post storage (>= 8, including the strings inside a stored JSON
+  text, 3 levels), `configAppend`, sensitive headers
   (`Authorization`, `Cookie`, `Set-Cookie`, `*token*`, `*key*`; cap 256 masks,
   overflow collapses free text, hosts and paths to `…`, and `logText: false`
   runs keep no host), path segments >= 16 token chars, and non-streaming hidden

@@ -20,6 +20,9 @@ const _minOtherLength = 8;
 /// Shortest path segment of token characters that is hidden.
 const _minSegmentLength = 16;
 
+/// How many times a stored string is read as JSON inside another one.
+const _maxJsonDepth = 3;
+
 final _tokenSplit = RegExp(r'[\s,;]+');
 final _lineSplit = RegExp(r'\r?\n');
 final _tokenSegment = RegExp('^[A-Za-z0-9_-]{$_minSegmentLength,}\$');
@@ -190,7 +193,7 @@ List<String> _build(
     }
   }
   for (final json in storageJsons) {
-    for (final value in storageStrings(json)) {
+    for (final value in storageStrings(json).expand(_withJsonStrings)) {
       if (value.length >= _minOtherLength) values.add(value);
     }
   }
@@ -255,6 +258,34 @@ Iterable<String> storageStrings(String json, {bool nestedKeys = false}) {
     return values.expand((v) => _stringLeaves(v, keys: nestedKeys));
   } on FormatException {
     return const [];
+  }
+}
+
+// [stored] and the strings inside it when it is JSON text: `localStorage` holds
+// only strings, so a script saves its tokens with `JSON.stringify`. A loop, not
+// recursion: the nesting is the script's choice.
+Iterable<String> _withJsonStrings(String stored) sync* {
+  final pending = <(Object?, int)>[(stored, 0)];
+  while (pending.isNotEmpty) {
+    final (value, depth) = pending.removeLast();
+    switch (value) {
+      case String():
+        yield value;
+        if (depth < _maxJsonDepth &&
+            (value.startsWith('{') ||
+                value.startsWith('[') ||
+                value.startsWith('"'))) {
+          try {
+            pending.add((jsonDecode(value), depth + 1));
+          } on FormatException {
+            // Not JSON after all: the whole text is already a secret.
+          }
+        }
+      case List():
+        pending.addAll([for (final v in value) (v, depth)]);
+      case Map():
+        pending.addAll([for (final v in value.values) (v, depth)]);
+    }
   }
 }
 
