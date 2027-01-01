@@ -140,9 +140,15 @@ Future<void> importPlaylistEntries(ImportSession s, String batch) async {
   );
   // An entry uid that another list holds is not an entry of this one.
   s.invalid += await s.count(
-    'SELECT count(*) AS n FROM $from AS x $_writable '
+    'SELECT count(*) AS n FROM $from AS x $_writable $_mapped '
     'JOIN playlist_entries AS e ON e.uid = x.uid AND e.playlist_id <> p.id '
     "WHERE p.uid <> '$favoritesPlaylistUid'",
+    [batch],
+  );
+  // Nor is an entry of a list that was refused.
+  s.invalid += await s.count(
+    'SELECT count(*) AS n FROM $from AS x $_mapped '
+    'WHERE x.playlist NOT IN (SELECT uid FROM restore_lists)',
     [batch],
   );
   s.unmatched += await s.count(

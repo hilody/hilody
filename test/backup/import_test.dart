@@ -1041,15 +1041,24 @@ void main() {
     final result = await run(
       backup({
         BackupPart.sources: [_oldFolder],
-        BackupPart.tracks: [song('t1', 'L-old', 'a.mp3')],
+        BackupPart.tracks: [
+          song('t1', 'L-old', 'a.mp3'),
+          song('t2', 'L-old', 'not-here.mp3'),
+        ],
         BackupPart.playlists: [
           playlist('p1'),
           playlist('q', {'kind': 'queue'}),
         ],
-        BackupPart.playlistEntries: [entry('e1', 'p1', 't1')],
+        BackupPart.playlistEntries: [
+          entry('e1', 'p1', 't1'),
+          // Of the refused list.
+          entry('e2', 'q', 't1'),
+          // Its song is not here: counted as that, once.
+          entry('e1', 'p1', 't2'),
+        ],
       }),
     );
-    expect(result.invalid, 2);
+    expect((result.invalid, result.unmatched), (3, 1));
     expect(await one('SELECT deleted_at FROM playlist_entries'), 5);
     expect(await one("SELECT count(*) FROM playlists WHERE uid = 'q'"), 0);
   });
