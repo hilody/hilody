@@ -284,13 +284,39 @@ user asked for the import. A playlist keeps the name it has here and gains the
 entries it lacks. Only user playlists and Favorites are taken. A Favorites
 entry gets the `uid` of the song on this device. A play keeps its
 `context_kind`; a `context_ref` that names a source of the old device is left
-empty. Lines whose song or source is not here are counted, not kept: scan and
-import the same file again.
+empty. Lines whose song or source is not here wait (next section).
 
 **A music folder under another path** (Android to Linux) is not recognised as
 the same source. Its files still match by name, but songs whose file is gone,
 excluded folders and saved items of that source are not brought over. No guess
 is made.
+
+## Waiting lines
+
+A Library song, playlist entry, saved item, saved song or play whose song or
+source is not here goes into `restore_pending`, in the transaction that writes
+the rest of its batch. The checked line is kept whole; the song and source
+lines it names are kept beside it until nothing names them. A later file wins
+over an earlier one for the same line.
+
+The app writes them on its own (`state/backup_pending_provider.dart`,
+`data/import/restore_retry.dart`): it watches which sources there are, whether
+their folder is on and when it was last scanned, by value (a cloud sync writes
+its cursor all the time), waits 2 s of quiet, and runs the writers of an import
+with nothing brought back that was removed since. It writes nothing unless a
+song is found or can be created (an account just added) or a saved item got its
+source. It never runs beside an export or an import, and an export or import
+asked for meanwhile waits for it.
+
+A line is removed in the transaction that writes it, history batch by batch, so
+a run that stops half way is finished by the next. An entry of a playlist
+removed meanwhile is dropped, and clearing history also clears the waiting
+plays of that time. *Data and storage* counts the user's waiting lines and can
+discard them all.
+
+- A song added to the Library and taken out again before its waiting line is
+  written is added again: the Library keeps no trace of a removal.
+- Waiting lines are not exported: keep the file until none are left.
 
 ## Fields an import matches on
 
@@ -340,3 +366,4 @@ reads it, and shows what it holds. Nothing is written before *Import*.
 - The page shows only what this app imports: playlists, Favorites and history.
   A file made with edits or settings gets a sentence that they are not
   imported.
+- The ending says how many lines wait.
