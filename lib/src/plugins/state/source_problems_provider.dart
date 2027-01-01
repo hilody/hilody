@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// (`music.stream`), or with a null [songId] its search and source pages.
 typedef SourceRun = ({String installId, String? songId});
 
+/// One of the app's own buttons on a pause notice.
+enum SourceProblemButton { retry, next }
+
 /// An extension's own words for a failure of a source, shown in place of the
 /// app's. The app's own buttons stay beside [onAction].
 class SourceProblem {
@@ -13,6 +16,7 @@ class SourceProblem {
     required this.shortText,
     this.actionLabel,
     this.onAction,
+    this.only,
   }) : assert((actionLabel == null) == (onAction == null));
 
   /// The sentence of the notice and of the error frame.
@@ -25,6 +29,11 @@ class SourceProblem {
   /// context under the app's navigator.
   final String Function(BuildContext context)? actionLabel;
   final void Function(BuildContext context)? onAction;
+
+  /// The one button of the app the pause notice keeps. Null: the next song
+  /// beside an action (else retry), both without one. With no next song, retry
+  /// stands for [SourceProblemButton.next]. An error frame keeps its retry.
+  final SourceProblemButton? only;
 }
 
 /// Scripts that are neither a song's link nor a page the user looks at; every

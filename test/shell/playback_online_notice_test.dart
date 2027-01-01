@@ -842,12 +842,14 @@ void main() {
 
   group('an extension\'s words on a busy source', () {
     final calls = <String>[];
-    SourceProblem problem({bool action = true}) => SourceProblem(
-      text: (_) => 'Own sentence',
-      shortText: (_) => 'Own words',
-      actionLabel: action ? (_) => 'Own action' : null,
-      onAction: action ? (_) => calls.add('own') : null,
-    );
+    SourceProblem problem({bool action = true, SourceProblemButton? only}) =>
+        SourceProblem(
+          only: only,
+          text: (_) => 'Own sentence',
+          shortText: (_) => 'Own words',
+          actionLabel: action ? (_) => 'Own action' : null,
+          onAction: action ? (_) => calls.add('own') : null,
+        );
     PausedSourceBusy busy({String songId = 'a', bool next = true}) =>
         PausedSourceBusy(
           sourceName: 'Audius',
@@ -901,6 +903,39 @@ void main() {
       expect(find.text('Own sentence'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
       expect(find.text('Next song'), findsOneWidget);
+    });
+
+    testWidgets('only one of the app buttons is kept when asked', (
+      tester,
+    ) async {
+      for (final (action, only, next, shown) in [
+        (true, SourceProblemButton.retry, true, ['Own action', 'Try again']),
+        (true, SourceProblemButton.next, true, ['Own action', 'Next song']),
+        (false, SourceProblemButton.retry, true, ['Try again']),
+        (false, SourceProblemButton.next, true, ['Next song']),
+        (true, SourceProblemButton.next, false, ['Own action', 'Try again']),
+        (false, SourceProblemButton.next, false, ['Try again']),
+      ]) {
+        await show(
+          tester,
+          busy(next: next),
+          attached: problem(action: action, only: only),
+        );
+        for (final label in ['Own action', 'Try again', 'Next song']) {
+          expect(
+            find.text(label),
+            shown.contains(label) ? findsOneWidget : findsNothing,
+            reason: '$label: $only, action $action, next $next',
+          );
+        }
+        await tester.tap(find.text(shown.last));
+        await tester.pumpAndSettle();
+        expect(calls, [
+          shown.last == 'Try again' ? 'retry' : 'next',
+        ], reason: '$only, action $action, next $next');
+        // A new tree for the next case.
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('another song and a lost network keep the app words', (

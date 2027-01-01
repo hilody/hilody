@@ -431,9 +431,15 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
   final problem = _problemOf(context, notice);
   if (problem != null) {
     words = problem.text(context);
+    // Of a busy pause, `first` is the retry and `second` the next song.
+    final kept = switch (problem.only) {
+      SourceProblemButton.retry => first,
+      SourceProblemButton.next => second ?? first,
+      null => null,
+    };
     if (problem.actionLabel case final label?) {
       // The bar holds two: its own stays beside the next song, else retry.
-      second ??= first;
+      second = kept ?? second ?? first;
       final router = GoRouter.maybeOf(context);
       first = (
         label(context),
@@ -443,6 +449,9 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
           if (under.mounted) problem.onAction!(under);
         },
       );
+    } else if (kept != null) {
+      first = kept;
+      second = null;
     }
   }
   return showAppSnackBarOn(
