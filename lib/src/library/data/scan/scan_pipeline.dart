@@ -31,7 +31,6 @@ Future<ScanOutcome> runScanPass(
   final out = ScanOutcome();
   d.source.beginScan();
   // Covers that failed earlier in this run of the app get another try too.
-  if (session.retryUnreadable) session.coverSkip.clear();
   try {
     hooks.onStatus(
       const ScanRunning(phase: ScanPhase.listing, done: 0, total: 0),
@@ -80,8 +79,7 @@ Future<ScanOutcome> runScanPass(
           // A suspect root (empty, with rows kept) is a drive that is gone
           // for all the app can tell, unless the scan rules or a locked
           // folder below explain why it is empty.
-          final emptied =
-              r.rootSuspect && r.ruleOut == 0 && r.unreadableDirs.isEmpty;
+          final emptied = r.rootSuspect;
           if (r.unreachable || emptied) out.unreachable.add(folder.root);
           out.unreachable.addAll(r.unreadableDirs);
           out.skipped += r.transientSkipped - r.uncountedSkipped;
