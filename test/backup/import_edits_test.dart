@@ -744,4 +744,54 @@ void main() {
     expect(result.status, BackupImportStatus.done);
     expect(await one('SELECT count(*) FROM lyrics_rejects'), 1);
   });
+
+  test('a copy that was excluded leaves the one file here alone', () async {
+    final old = openTestDb();
+    addTearDown(old.close);
+    final local = await folder('L-old', old);
+    const size = {'size_bytes': 9};
+    final kept = await track(local, 'A/x.mp3', size, old);
+    final extra = TrackId(await track(local, 'B/x.mp3', size, old));
+    await old.customStatement(
+      'UPDATE tracks SET rating = 20, rating_updated_at = 100 WHERE id = ?',
+      [kept],
+    );
+    await old.customStatement(
+      'UPDATE tracks SET rating = 80, rating_updated_at = 200 WHERE id = ?',
+      [extra.value],
+    );
+    await DbSongSpeedStore(
+      old,
+      now: () => DateTime.fromMillisecondsSinceEpoch(400),
+    ).set(extra, 1.25);
+    await setLyricsOff(old, extra, now: 500);
+    await edit(old, extra.value, set: {TrackEditField.title: 'Extra'});
+    await MembershipRepository(old).exclude([extra], 300);
+    final file = await exported(old);
+
+    Future<void> untouched() async {
+      expect(await all('SELECT title, rating, excluded_at FROM tracks'), [
+        {'title': 'T A/x.mp3', 'rating': 20, 'excluded_at': null},
+      ]);
+      for (final table in const [
+        'song_speeds',
+        'track_lyrics_choices',
+        'track_edits',
+      ]) {
+        expect(await one('SELECT count(*) FROM $table'), 0);
+      }
+      expect(await pendingCount(db).getSingle(), greaterThan(0));
+    }
+
+    // Before the scan, then by the retry, then by the file again.
+    await run(file);
+    final here = await folder('L-new');
+    await track(here, 'A/x.mp3', size);
+    await scanned(here);
+    await retry();
+    await untouched();
+    await retry();
+    await run(file);
+    await untouched();
+  });
 }
