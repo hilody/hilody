@@ -86,8 +86,11 @@ const backupExportedSettings = <String>{
   'playback.seek_bar_tuning',
   'playback.seek_skin_random',
   'playback.seek_skin_random_builtins',
-  'playback.stream_cache_mb',
 };
+
+/// The exported keys that go into the `ai_guides` part, not `settings`: an
+/// import can then leave them out.
+const backupGuideSettings = <String>{'ai.instructions', 'ai.prompts'};
 
 /// Reason to keys that stay on the device. A key ending in `*` covers every key
 /// with that start.
@@ -106,6 +109,7 @@ const backupOmittedSettings = <String, List<String>>{
     'playback.cleared_ranges',
     'playback.seek_skin_before_random',
   ],
+  'sized for the storage of this device': ['playback.stream_cache_mb'],
   'first run and internal bookkeeping': [
     'library.setup_done',
     'library.setup_defaults_applied',

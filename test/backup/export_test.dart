@@ -9,6 +9,7 @@ import 'package:hilody/src/backup/data/backup_exporter.dart';
 import 'package:hilody/src/backup/data/backup_reader.dart';
 import 'package:hilody/src/backup/domain/backup_columns.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
+import 'package:hilody/src/backup/domain/backup_settings.dart';
 import 'package:hilody/src/backup/domain/shareable_link.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables/library_cover_tables.dart';
@@ -17,7 +18,9 @@ import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 
 import '../database/support/test_db.dart';
+import '../support/memory_settings_store.dart';
 import 'support/rebuild.dart';
+import 'support/settings_samples.dart';
 
 const _configMarker = 'MARKER-CONFIG';
 const _keyringMarker = 'MARKER-KEYRING';
@@ -33,8 +36,104 @@ const _imageB = [0xff, 0xd8, 0xff, 9];
 String _vaAlbum(Object source) =>
     encodeKey('\u001Fva\u001F$source/0a1b2c3d\u0000hits');
 
+final Map<String, SettingSample> _samples = settingSamples();
+
+/// The line of one stored sample; two keys keep a part of their value on the
+/// device.
+Row _setting(String key) => {
+  'key': key,
+  'value': switch (key) {
+    'online.sources' => {
+      'pins': ['plugin-a'],
+    },
+    'lyrics.reading.ai_plugin' => {'id': 'plugin-a'},
+    _ => _samples[key]!.stored,
+  },
+};
+
+const _repo = 'https://repo.example/catalog.json';
+
 /// The lines [_fill] must give. Written by hand, never read from the writer.
 final Map<String, List<Row>> _expected = {
+  'cloud_folders': [
+    {
+      'uid': 'rf-1',
+      'source': 'src-nas',
+      'folder_key': 'albums',
+      'display_path': 'Albums',
+      'added_at': 8600,
+      'updated_at': 8700,
+    },
+  ],
+  'settings': [
+    for (final key in _samples.keys)
+      if (key != 'ai.instructions' && key != 'ai.prompts') _setting(key),
+  ],
+  'ai_guides': [
+    _setting('ai.instructions'),
+    _setting('ai.prompts'),
+    {
+      'name': 'Focus',
+      'description': 'Calm songs',
+      'instructions': 'Play calm',
+      'tools_json': '["search"]',
+      'show_in_slash': 0,
+      'created_at': 8800,
+      'updated_at': 8900,
+    },
+  ],
+  'installed': [
+    {
+      'type': 'plugin',
+      'install_id': 'plugin-a',
+      'kind': 'lyrics',
+      'name': 'Lyr',
+      'author': 'Ann',
+      'version': 3,
+      'origin': 'repo',
+      'repo_url': _repo,
+      'repo_slug': 'lyr',
+    },
+    {
+      'type': 'plugin',
+      'install_id': 'plugin-b',
+      'kind': 'streaming',
+      'name': 'Tube',
+      'version': 1,
+      'origin': 'file',
+      'origin_label': 'tube.zip',
+    },
+    // From a link: the host only.
+    {
+      'type': 'plugin',
+      'install_id': 'plugin-c',
+      'kind': 'lyrics',
+      'name': 'Linked',
+      'author': 'Cy',
+      'version': 5,
+      'origin': 'link',
+      'origin_label': 'share.example',
+    },
+    {
+      'type': 'skin',
+      'install_id': 'skin-a',
+      'id': 'neon',
+      'name': 'Neon',
+      'version': 2,
+      'origin': 'repo',
+      'repo_url': _repo,
+    },
+    {
+      'type': 'skill',
+      'install_id': 'skill-a',
+      'skill_id': 'mood',
+      'repo_url': _repo,
+      'version': 4,
+      'name': 'Mood',
+      'author': 'Bo',
+    },
+    {'type': 'repo', 'url': _repo, 'name': 'Repo', 'added_at': 9100},
+  ],
   'sources': [
     {
       'uid': 'src-local',
@@ -60,6 +159,15 @@ final Map<String, List<Row>> _expected = {
     {'uid': 'src-added', 'kind': 'plugin', 'name': 'Added only'},
     // Named by the key of a chosen cover alone.
     {'uid': 'src-cover', 'kind': 'local', 'name': 'Other'},
+    // Accounts are listed: one with a chosen folder, one with nothing.
+    {
+      'uid': 'src-nas',
+      'kind': 'subsonic',
+      'name': 'Home server',
+      'account': 'me',
+      'root': 'https://music.example',
+    },
+    {'uid': 'src-idle', 'kind': 'webdav', 'name': 'Idle'},
   ],
   'tracks': [
     {
@@ -378,8 +486,12 @@ final Map<String, List<Row>> _expected = {
   ],
 };
 
-/// The parts `playlists` and `history` bring, apart from the songs.
+/// The parts other boxes than `edits` bring, apart from the songs.
 const _otherBoxes = {
+  'cloud_folders',
+  'settings',
+  'ai_guides',
+  'installed',
   'playlists',
   'playlist_entries',
   'library_tracks',
@@ -388,10 +500,147 @@ const _otherBoxes = {
   'plays',
 };
 
+/// The list of `installed` lines each table gives.
+const _installedType = {
+  'plugins': 'plugin',
+  'skins': 'skin',
+  'ai_store_skills': 'skill',
+  'plugin_repos': 'repo',
+};
+
+/// What the settings box adds to the database, with rows that must stay out: a
+/// removed folder, plugin and skin, and a removed account.
+Future<void> _fillSettingsBox(AppDatabase db) async {
+  Future<int> account(String uid, String kind, String name, Row more) =>
+      insertRow(db, 'sources', {
+        'uid': uid,
+        'kind': kind,
+        'name': name,
+        'added_at': 1,
+        'updated_at': 1,
+        ...more,
+      });
+  final nas = await account('src-nas', 'subsonic', 'Home server', {
+    'account': 'me',
+    'root': 'https://music.example',
+    'config_json': '{"auth":"$_configMarker"}',
+    'credential_ref': _keyringMarker,
+  });
+  await account('src-idle', 'webdav', 'Idle', const {});
+  final left = await account('src-left', 'webdav', 'Left', const {
+    'deleted_at': 2,
+  });
+  for (final (uid, sourceId, key, deletedAt) in [
+    ('rf-1', nas, 'albums', null),
+    ('rf-gone', nas, 'old', 1),
+    ('rf-left', left, 'left', null),
+  ]) {
+    await insertRow(db, 'remote_library_folders', {
+      'uid': uid,
+      'source_id': sourceId,
+      'folder_key': key,
+      'display_path': 'Albums',
+      'added_at': 8600,
+      'updated_at': 8700,
+      'deleted_at': deletedAt,
+    });
+  }
+  await insertRow(db, 'ai_skills', {
+    'name': 'Focus',
+    'description': 'Calm songs',
+    'instructions': 'Play calm',
+    'tools_json': '["search"]',
+    'show_in_slash': 0,
+    'created_at': 8800,
+    'updated_at': 8900,
+  });
+
+  Future<void> plugin(
+    String id,
+    String name,
+    String origin, [
+    Row more = const {},
+  ]) => insertRow(db, 'plugins', {
+    'install_id': id,
+    'kind': 'lyrics',
+    'name': name,
+    'version': 1,
+    'api_version': 1,
+    'manifest_json': '{}',
+    'package_sha256': 'sum',
+    'consented_hosts_json': '[]',
+    'origin': origin,
+    'installed_at': 1,
+    'updated_at': 1,
+    ...more,
+  });
+  await plugin('plugin-a', 'Lyr', 'repo', {
+    'author': 'Ann',
+    'version': 3,
+    'repo_url': _repo,
+    'repo_slug': 'lyr',
+  });
+  await plugin('plugin-b', 'Tube', 'file', {
+    'kind': 'streaming',
+    'origin_label': 'tube.zip',
+  });
+  await plugin('plugin-c', 'Linked', 'link', {
+    'author': 'Cy',
+    'version': 5,
+    'origin_label': 'https://share.example/dl/MARKER-PATH/p.zip',
+  });
+  await plugin('plugin-gone', 'Gone', 'file', {
+    'origin_label': 'gone.zip',
+    'removed_at': 5,
+  });
+
+  for (final (installId, id, removedAt) in [
+    ('skin-a', 'neon', null),
+    ('skin-gone', 'old', 5),
+  ]) {
+    await insertRow(db, 'skins', {
+      'install_id': installId,
+      'id': id,
+      'version': 2,
+      'parts': '["seekbar"]',
+      'manifest_json': '{"name":"Neon","author":"MARKER-SKIN"}',
+      'package_sha256': 'sum',
+      'size': 9,
+      'origin': 'repo',
+      'repo_url': _repo,
+      'installed_at': 1,
+      'updated_at': 1,
+      'removed_at': removedAt,
+    });
+  }
+  await insertRow(db, 'ai_store_skills', {
+    'install_id': 'skill-a',
+    'skill_id': 'mood',
+    'repo_url': _repo,
+    'version': 4,
+    'sha256': 'MARKER-SUM',
+    'size': 9,
+    'name': 'Mood',
+    'author': 'Bo',
+    'description': 'MARKER-DESCRIPTION',
+    'instructions': 'MARKER-INSTRUCTIONS',
+    'tools_json': '["MARKER-TOOL"]',
+    'installed_at': 1,
+    'updated_at': 1,
+  });
+  await insertRow(db, 'plugin_repos', {
+    'url': _repo,
+    'name': 'Repo',
+    'added_at': 9100,
+    'address_class': 'public',
+  });
+}
+
 /// Fills [db] with what [_expected] holds, plus rows that must stay out: a
 /// saved queue, a deleted playlist, saved item, entry and play, and a song
 /// nothing else names. `trk-7` is named by the Library alone.
 Future<void> _fill(AppDatabase db) async {
+  await _fillSettingsBox(db);
   Future<int> source(
     String uid,
     String kind,
@@ -698,6 +947,48 @@ Future<void> _fill(AppDatabase db) async {
   }
 }
 
+/// A marker in every text column the declarations leave out, so a column that
+/// starts to reach the file is caught without a line of its own here.
+Future<void> _plantInLeftOut(AppDatabase db) async {
+  await db.customStatement('PRAGMA foreign_keys = OFF');
+  await db.customStatement('PRAGMA ignore_check_constraints = ON');
+  Future<Map<String, String>> texts(String table) async => {
+    for (final row in await db.customSelect('PRAGMA table_info($table)').get())
+      if (const {'TEXT', 'BLOB'}.contains(row.data['type']))
+        row.data['name']! as String: row.data['type']! as String,
+  };
+
+  for (final MapEntry(key: table, value: declared) in backupTables.entries) {
+    final types = await texts(table);
+    for (final column in declared.omitted.values.expand((c) => c)) {
+      final type = types[column];
+      if (type == null) continue;
+      // The old value keeps the rows apart where the column is part of a key.
+      final changed = await db.customUpdate(
+        'UPDATE $table SET $column = CAST('
+        "'MARKER-$table.$column ' || coalesce($column, random()) AS $type)",
+      );
+      expect(changed, isPositive, reason: 'no row to plant $table.$column');
+    }
+  }
+  for (final table in backupOmittedTables.keys) {
+    // An index of the columns of `tracks`: it holds no text of its own.
+    if (table == 'track_search') continue;
+    final columns = [
+      for (final row
+          in await db.customSelect('PRAGMA table_info($table)').get())
+        (row.data['name']! as String, row.data['type']! as String),
+    ];
+    await db.customStatement(
+      'INSERT OR REPLACE INTO $table (${columns.map((c) => c.$1).join(', ')}) '
+      'VALUES (${columns.map((c) => switch (c.$2) {
+        'TEXT' || 'BLOB' => "CAST('MARKER-$table.${c.$1}' AS ${c.$2})",
+        _ => '1',
+      }).join(', ')})',
+    );
+  }
+}
+
 void _image(Directory covers, String key, List<int> bytes) =>
     File('${covers.path}/covers/full/$key.jpg')
       ..createSync(recursive: true)
@@ -727,6 +1018,7 @@ void main() {
   late Directory dir;
   late File target;
   late Directory covers;
+  late MemorySettingsStore store;
   final statements = _Statements();
 
   setUp(() async {
@@ -741,6 +1033,10 @@ void main() {
     covers = Directory('${dir.path}/custom_covers');
     _image(covers, _coverA, _imageA);
     _image(covers, _coverB, _imageB);
+    store = MemorySettingsStore();
+    for (final MapEntry(:key, :value) in _samples.entries) {
+      await store.write(key, value.stored);
+    }
   });
   tearDown(() async {
     await db.close();
@@ -752,6 +1048,7 @@ void main() {
       BackupChoice.playlists,
       BackupChoice.history,
       BackupChoice.edits,
+      BackupChoice.settings,
     },
     BackupLimits limits = const BackupLimits(),
     int batchRows = 2,
@@ -761,6 +1058,7 @@ void main() {
     choices: choices,
     appVersion: '9.9.9',
     customCovers: covers,
+    settings: store,
     now: DateTime.fromMillisecondsSinceEpoch(12345),
     limits: limits,
     batchRows: batchRows,
@@ -779,7 +1077,7 @@ void main() {
       'formatVersion': 1,
       'appVersion': '9.9.9',
       'createdAt': 12345,
-      'choices': ['playlists', 'history', 'edits'],
+      'choices': ['playlists', 'history', 'edits', 'settings'],
       'parts': manifest['parts'],
       'counts': {
         for (final MapEntry(:key, :value) in _expected.entries)
@@ -821,7 +1119,9 @@ void main() {
     await rebuild(copy, lines);
     final original = await dump(db);
     for (final MapEntry(key: part, value: rows) in (await dump(copy)).entries) {
-      expect(rows, hasLength(_expected[part]!.length), reason: part);
+      // Settings are not rows.
+      final inTables = _expected[part]!.where((l) => !l.containsKey('key'));
+      expect(rows, hasLength(inTables.length), reason: part);
       for (final MapEntry(key: id, value: row) in rows.entries) {
         expect(row, original[part]![id], reason: '$part $id');
       }
@@ -841,20 +1141,154 @@ void main() {
       };
       for (final MapEntry(key: part, value: columns)
           in declared.columns.entries) {
-        if (!part.written) continue;
+        // The installed lists share a part: each table has its own lines.
+        final type = _installedType[table];
         for (final column in columns) {
           final field = backupFieldName(table, column);
           expect(
-            _expected[part.folder]!.any(
-              (line) =>
-                  line[field] != null && '${line[field]}' != defaults[column],
-            ),
+            _expected[part.folder]!
+                .where((l) => l['type'] == type)
+                .any(
+                  (line) =>
+                      line[field] != null &&
+                      '${line[field]}' != defaults[column],
+                ),
             isTrue,
             reason: 'add a sample value for $table.$column',
           );
         }
       }
     }
+  });
+
+  test('every exported setting has a value that is not its default', () {
+    expect(_samples.keys, unorderedEquals(backupExportedSettings));
+    for (final MapEntry(:key, value: sample) in _samples.entries) {
+      expect(
+        jsonEncode(sample.kept),
+        isNot(jsonEncode(sample.unset)),
+        reason: 'change the sample of $key',
+      );
+    }
+  });
+
+  test('the settings box alone brings its lists and accounts', () async {
+    await _fill(db);
+    await export(choices: {BackupChoice.settings});
+
+    final lines = readLines(target);
+    expect(
+      lines.keys,
+      unorderedEquals([
+        'cloud_folders',
+        'settings',
+        'ai_guides',
+        'installed',
+        'sources',
+      ]),
+    );
+    expect(
+      lines['sources']!.map((l) => l['uid']),
+      unorderedEquals(['src-nas', 'src-idle']),
+    );
+    expect(lines['ai_guides'], unorderedEquals(_expected['ai_guides']!));
+  });
+
+  test('a setting never stored has no line', () async {
+    store = MemorySettingsStore();
+    await export(choices: {BackupChoice.settings});
+
+    expect(readLines(target), isEmpty);
+  });
+
+  test('no planted secret is anywhere in the file', () async {
+    await _fill(db);
+    // Every key that stays on the device, and keys nobody declared.
+    for (final key in [
+      for (final keys in backupOmittedSettings.values)
+        for (final key in keys) key.replaceFirst('*', 'library'),
+      'fake.unknown',
+      'ai.instructions_old',
+    ]) {
+      await store.write(key, 'MARKER-SETTING $key');
+    }
+    await store.write('online.sources', {
+      'used': {'MARKER-USED': 1},
+      'pins': ['plugin-a'],
+      'token': 'MARKER-EXTRA-HALF',
+    });
+    // First, so the addresses below replace what it put in their columns.
+    await _plantInLeftOut(db);
+    // A part of an exported setting that stays on the device.
+    await store.write('lyrics.reading.ai_plugin', {
+      'id': 'plugin-a',
+      'installedAt': 5,
+      'token': 'MARKER-EXTRA-HALF',
+    });
+    const address = 'https://repo.example/c.json?token=MARKER-QUERY';
+    await db.customStatement(
+      'UPDATE plugins SET repo_url = ? WHERE install_id = ?',
+      [address, 'plugin-a'],
+    );
+    await db.customStatement(
+      'UPDATE plugins SET origin_label = ? WHERE install_id = ?',
+      [
+        'https://me:MARKER-LOGIN@share.example/MARKER-PATH/p.zip?t=MARKER-T',
+        'plugin-c',
+      ],
+    );
+    // A token in the path alone: no query or login gives the link away.
+    await insertRow(db, 'plugins', {
+      'install_id': 'plugin-path',
+      'kind': 'lyrics',
+      'name': 'Shared',
+      'version': 1,
+      'api_version': 1,
+      'manifest_json': '{}',
+      'package_sha256': 'sum',
+      'consented_hosts_json': '[]',
+      'origin': 'link',
+      'origin_label': 'https://share.example/dl/MARKER-PATH/p.zip',
+      'installed_at': 1,
+      'updated_at': 1,
+    });
+    for (final table in ['skins', 'ai_store_skills']) {
+      await db.customStatement('UPDATE $table SET repo_url = ?', [address]);
+    }
+    await db.customStatement(
+      "UPDATE plugin_repos SET url = ?, catalog_json = 'MARKER-CATALOG', "
+      "last_error = 'MARKER-ERROR'",
+      [address],
+    );
+    await export();
+
+    final bytes = latin1.decode(target.readAsBytesSync());
+    expect(bytes, isNot(contains('MARKER')));
+    for (final MapEntry(:key, :value) in unzip(target).entries) {
+      expect(key, isNot(contains('MARKER')));
+      expect(
+        utf8.decode(value, allowMalformed: true),
+        isNot(contains('MARKER')),
+        reason: key,
+      );
+    }
+    // The hosts are what is left of those addresses.
+    final installed = readLines(target)['installed']!;
+    expect(
+      [
+        for (final line in installed)
+          line['url'] ?? line['repo_url'] ?? line['origin_label'],
+      ],
+      unorderedEquals([
+        'repo.example',
+        'repo.example',
+        'repo.example',
+        'repo.example',
+        'share.example',
+        'share.example',
+        'tube.zip',
+      ]),
+    );
   });
 
   test('every exported key of extra_tags has a sample', () {
@@ -934,13 +1368,9 @@ void main() {
     final lines = readLines(target);
     expect(lines['plays'], hasLength(3));
     expect(lines['tracks'], hasLength(7));
-    expect(lines['sources']!.map((l) => l['deleted_at']), [
-      9000,
-      9000,
-      9000,
-      9000,
-      9000,
-    ]);
+    // No account is live: neither it nor its chosen folder is listed.
+    expect(lines.keys, isNot(contains('cloud_folders')));
+    expect(lines['sources']!.map((l) => l['deleted_at']), List.filled(5, 9000));
   });
 
   test('an edited song carries the values of its file', () async {
@@ -1116,6 +1546,8 @@ void main() {
     for (final (value, shared) in [
       ('https://a.example/l?id=secret', 'a.example'),
       ('https://me:secret@b.example/x', 'b.example'),
+      ('https://nas.local:8080/l?k=secret', 'nas.local:8080'),
+      ('http://[::1]:8080/l?k=secret', '[::1]:8080'),
       ('//c.example/x#secret', 'c.example'),
       ('https://d.example/x/5', 'https://d.example/x/5'),
       ('https://e.example/@name', 'https://e.example/@name'),
@@ -1123,6 +1555,7 @@ void main() {
     ]) {
       expect(shareableLink(value), shared, reason: value);
     }
+    expect(linkHost('https://nas.local:8080/dl/p.zip'), 'nas.local:8080');
 
     final source = await addSource(db);
     final track = await addTrack(db, source, locator: 'a');
@@ -1262,24 +1695,25 @@ void main() {
 
   test('a batch of kept lyrics is bounded by size', () async {
     final source = await addSource(db);
-    for (final (i, length) in [60, 60, 500, 10, 10].indexed) {
+    for (final (i, length) in [40, 40, 250, 5, 5].indexed) {
       final track = await addTrack(db, source, locator: '$i');
       await db.customStatement(
         'INSERT INTO lyrics_pins (track_id, uid, provider_id, provider_name, '
         "remote_id, plain_text, pinned_at, updated_at) "
         "VALUES (?, ?, 'p', 'P', 'r', ?, 1, 1)",
-        [track, 'u$i', 'x' * length],
+        // Two bytes a letter: the bound counts bytes.
+        [track, 'u$i', 'é' * length],
       );
     }
 
     final batches = await BackupReader(
       db,
       batchRows: 10,
-      batchChars: 130,
+      batchBytes: 130,
     ).read(BackupPart.lyricsPins).toList();
 
     // Each row once; one longer than the bound goes alone.
-    expect([for (final batch in batches) batch.length], [2, 1, 2]);
+    expect([for (final batch in batches) batch.length], [1, 1, 1, 2]);
   });
 
   test('a cover without a picture to take is left out and counted', () async {

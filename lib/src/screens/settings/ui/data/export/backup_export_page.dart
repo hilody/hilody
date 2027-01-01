@@ -168,6 +168,11 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
                   l.settingsBackupEdits,
                   l.settingsBackupEditsDesc,
                 ),
+                box(
+                  BackupChoice.settings,
+                  l.settingsBackupSettings,
+                  l.settingsBackupSettingsDesc,
+                ),
               ],
             ),
           ),
@@ -178,6 +183,8 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
         child: Text(
           [
             if (_choices.isNotEmpty) l.settingsBackupContents,
+            if (_choices.contains(BackupChoice.settings))
+              l.settingsBackupSettingsContents,
             l.settingsBackupNoAudio,
           ].join(' '),
           style: theme.textTheme.bodySmall?.copyWith(
