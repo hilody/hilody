@@ -307,6 +307,7 @@ ignored and preserved in raw stored `plugin.json`.
 | `metadata.apiVersion` | Required int `1` (`> 1` -> `NeedsNewerApp`) |
 | `metadata.features` | Optional list of at most 8 names, each 1-40 characters: what the package needs that its script names cannot say, such as a new kind of setting. A name the app does not know means "needs a newer Hilody" (`NeedsNewerApp`), and it is checked right after `apiVersion`, before every other field. This version knows none |
 | `metadata.usesAi` | Optional bool: the package sends what it is given to an AI. It covers the whole package, so none of its scripts gets a signed-in web session. A package with `chat.reply` counts as AI whether or not it says so. It is the author's statement: the app cannot check it |
+| `metadata.aiAccess` | Optional bool, default true. False keeps this music source and its songs from the app's AI: no source tool, library read, queue, history, playlist or "Ask AI" shows them, also after the plugin is removed. A value that is not a bool refuses the package |
 | `metadata.name` | Required cleaned string 1-80 code points |
 | `metadata.version` | Required int `1..1000000` |
 | `metadata.author` | Optional cleaned string `<= 80` in app |

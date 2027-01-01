@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Variable;
 
 import '../../database/app_database.dart';
 import '../../database/tables.dart' show SourceKind, TrackStatus;
+import '../../library/data/search/source_kind_where.dart';
 import '../../media/domain/track_id.dart';
 import '../../online/data/run/online_browse_client.dart';
 import '../../online/data/run/streaming_run_client.dart';
@@ -89,10 +90,11 @@ class SourcePortImpl implements SourcePort {
     final pauses = readPauses();
     final pluginRows = readPluginRows();
     final configStore = readConfigStore();
+    final closed = await pluginsClosedToAi(readDb());
     final out = <SourceInfo>[];
     for (final row in view.rows) {
       // A view-only source has no song the AI could play.
-      if (!row.playsMusic) continue;
+      if (!row.playsMusic || closed.contains(row.installId)) continue;
       final (:state, :retryAfter) = await _stateOf(
         row,
         pauses: pauses,

@@ -432,6 +432,7 @@ extension _Reconcile on PlayerController {
       info.durationMs,
       origin: info.origin,
       sourceName: info.sourceName,
+      songId: info.songId,
     );
   }
 

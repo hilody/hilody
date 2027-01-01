@@ -111,7 +111,11 @@ List<Widget> failureSlivers(
     OnlineFailureStyle.serverDown => [
       fillSliver(
         context,
-        OnlineFailureView.serverDown(sourceName: sourceName, onRetry: onRetry),
+        OnlineFailureView.serverDown(
+          sourceName: sourceName,
+          installId: problemInstallId(failure, installId),
+          onRetry: onRetry,
+        ),
       ),
     ],
     OnlineFailureStyle.busy => [

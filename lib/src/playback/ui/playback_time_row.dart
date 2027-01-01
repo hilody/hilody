@@ -57,7 +57,9 @@ class PlaybackTimeRow extends ConsumerWidget {
     final loading = ref.watch(loadingVisibleProvider);
     // Why the song stopped takes the format's place; it is not a button.
     final failure = loading ? null : ref.watch(currentFailureProvider);
-    final why = failure == null ? null : failureBlock(l10n, failure);
+    final why = failure == null
+        ? null
+        : currentFailureBlock(ref, l10n, failure);
     final lines = loading
         ? [l10n.playbackLoadingText]
         : why != null

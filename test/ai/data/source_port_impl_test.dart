@@ -358,6 +358,61 @@ void main() {
     await db.close();
   });
 
+  test('a plugin closed to AI is no source and no seed', () async {
+    SourceCallCtx ctx() => SourceCallCtx(
+      cancelled: () => false,
+      recordSent: _StrictStartRecorder().call,
+      pickRows: keepEveryRow,
+    );
+    runner.answer(
+      idA,
+      'music.search',
+      RunOk(
+        jsonEncode({
+          'items': [
+            {'id': 'trk_1', 'title': 'T', 'artist': 'A'},
+          ],
+        }),
+      ),
+    );
+    final port = makePort();
+    final found = await port.search(
+      SourceTarget.install(idA),
+      'q',
+      limit: 5,
+      ctx: ctx(),
+    );
+    final trackId = (found as SourceOk).songs.single.trackId;
+    expect(await port.seedTrack(trackId), isA<SeedTrackFound>());
+
+    await db.customStatement(
+      'UPDATE plugins SET manifest_json = '
+      "json_set(manifest_json, '\$.metadata.aiAccess', json('false')) "
+      'WHERE install_id = ?',
+      [idA],
+    );
+
+    expect([for (final s in await port.sources()) s.id], [idB]);
+    expect(await port.seedTrack(trackId), isA<SeedTrackNotFound>());
+    final calls = runner.calls.length;
+    final refused = await port.search(
+      SourceTarget.install(idA),
+      'q',
+      limit: 5,
+      ctx: ctx(),
+    );
+    expect(refused, isA<SourceRefused>());
+    final related = await port.browse(
+      SourceTarget.install(idA),
+      SourcePage.related,
+      seedTrackId: trackId,
+      limit: 5,
+      ctx: ctx(),
+    );
+    expect(related, isA<SourceRefused>());
+    expect(runner.calls.length, calls);
+  });
+
   group('disclosure & sent-record contract', () {
     test(
       'album info falls back to subtitle and the page track count',

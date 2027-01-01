@@ -56,6 +56,7 @@ class PluginRunner {
     RunAdmission? streamAdmission,
     this._streamHandler,
     this._sessionHostOf,
+    this._onRun,
     this._streamTables = StreamTable.new,
     this.spacing = pluginSpacing,
     this.grace = outerDeadlineGrace,
@@ -85,6 +86,10 @@ class PluginRunner {
 
   /// Null: no run gets cookies.
   final SessionHostOf? _sessionHostOf;
+
+  /// Told of each run as it gets past the plugin's gate, before anything else
+  /// of it.
+  final void Function(PluginRunRequest request)? _onRun;
   final Duration spacing;
   final Duration grace;
 
@@ -106,6 +111,7 @@ class PluginRunner {
         final lease = await _gate.enter(request.installId, cancel: cancel);
         if (lease == null) return const RunCancelled(RunCancelReason.caller);
         try {
+          _onRun?.call(request);
           final outcome = await _attempt(request, cancel, lease);
           if (outcome != null) return outcome;
         } finally {

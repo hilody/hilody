@@ -66,6 +66,7 @@ class FakeRemotePlayback implements RemotePlayback {
         ref.durationMs,
         installId: ref.installId,
         sourceName: 'Zing',
+        songId: ref.locator,
         cached: cached.contains(ref.locator),
       ),
     );

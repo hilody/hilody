@@ -76,7 +76,11 @@ class MiniPlayerBody extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final why = failure == null
         ? null
-        : failureBlock(AppLocalizations.of(context), failure!);
+        : failureBlock(
+            AppLocalizations.of(context),
+            failure!,
+            problemLine: problemLineOf(ref, failure!, info?.remote),
+          );
     final line = why?.line ?? (info == null ? '' : trackArtistLine(info));
     Widget wrap(FlightPiece piece, Widget child) => flight == null
         ? child

@@ -180,6 +180,7 @@ class OnlineRemotePlayback implements RemotePlayback {
       ref.durationMs,
       origin: origin,
       sourceName: view.name,
+      songId: locator,
       cached:
           await cache?.storedWhole(
             view,

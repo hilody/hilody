@@ -399,6 +399,37 @@ exhaustive switch. Other module docs link here instead of repeating this table.
 | `blockedHost`, `notConsented` | server | server | `blockedHost` / `server` | host-not-allowed (fetch) / `ai:<code>` |
 | `server`, `invalidRequest`, `internal` | server | server | `server` / `server` / `internal` | by `ai:<code>` or fetch rule |
 
+### Extension hooks on a run
+
+An extension reaches these through `package:hilody`
+(`test/extension/fetch_exports_test.dart` pins the group):
+
+- **Answering some `fetch` calls itself.** Override
+  `pluginFetchHandlerProvider` with a handler that reads
+  `baseFetchHandlerProvider` and hands every other request on to it, so cookies,
+  spacing and the address rules stay the app's. A call it answers counts at
+  least one send (`EngineFetchResponse.sends`).
+- **Its own words for a failure.** `sourceProblemsProvider.notifier.attach`
+  ties a `SourceProblem` to one song of an install, or with no `songId` to its
+  search and source pages. Asking for that song again (`music.stream`, even a
+  call that gives up waiting for its turn) or the next run of that page (any
+  script but `music.suggest` and `music.lyrics`) drops it, and removing the
+  plugin drops all of them; `detach` takes one back when what it tells of is
+  over while its run stands (a song that came late). It is read only for a
+  source that failed or did not answer: the busy pause notice, the row and
+  player line of a busy song, the "server down" frame and band, and the failed
+  line of "Tất cả". The band shows the sentence, or the short words when
+  compact; only the compact one has the action, beside its retry. A lost
+  network keeps the app's words. `only` keeps one of the app's two buttons on
+  the pause notice (retry, or the next song; with no next song, retry).
+- **Reading an install's `plugin.json`.** `installedManifestProvider` gives the
+  checked manifest, the stored text (blocks the app does not know included) and
+  the config a run would get.
+- **Serving a stream from this device.** `LoopbackListener` with `ProxyToken`,
+  `ProxyLimits` and a `RouteHandler`: a request is `GET`/`HEAD` on
+  `127.0.0.1:<port>/<token>/...` with no query, and the server binds again on
+  its last port when it dies.
+
 ## Free rule and `RemoteSources`
 
 `streamingSlotHolders` / `lockedStreamingIds` / `streamingInstallAllowed`

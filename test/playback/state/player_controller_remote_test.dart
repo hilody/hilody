@@ -374,7 +374,12 @@ void main() {
       await h.c.play();
       await _settle(h);
       expect(h.engine.remoteLoads, 2);
-      expect(h.notices.last, isA<PausedSourceBusy>());
+      // The notice names the run that failed.
+      final busy = h.notices.last as PausedSourceBusy;
+      expect(
+        busy.songId,
+        port.refs.firstWhere((r) => r.installId == busy.installId).locator,
+      );
       expect(h.c.queueState.current, 0);
 
       // The notice's retry is one new load.

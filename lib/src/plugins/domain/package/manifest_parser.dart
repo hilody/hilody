@@ -84,6 +84,7 @@ PluginManifest _read(String text) {
   for (final key in kind.requiredScripts) {
     if (!scripts.containsKey(key)) invalid('script.$key');
   }
+  final aiAccess = readBool(metadata, 'aiAccess', 'metadata', fallback: true);
   // A chat always sends to an AI, declared or not.
   final usesAi = declaredAi || kind == PluginKind.aiChat;
   final allowsLyricsSpec =
@@ -112,6 +113,7 @@ PluginManifest _read(String text) {
     regexp: regexp,
     webPage: webPage,
     usesAi: usesAi,
+    aiAccess: aiAccess,
     oldForm: old != null,
     lyrics: lyrics,
     translate: translate,
