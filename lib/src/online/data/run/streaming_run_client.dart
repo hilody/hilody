@@ -67,6 +67,7 @@ class StreamingRunClient {
     String? filter,
     RunCancel? cancel,
     required AiRunOptions? aiOptions,
+    bool pausesOnRateLimit = true,
   }) async {
     final request = PluginRunRequest(
       installId: installId,
@@ -75,6 +76,7 @@ class StreamingRunClient {
       timeout: pageRunTimeout,
       kinds: const {PluginKind.streaming},
       logInput: false,
+      pausesOnRateLimit: pausesOnRateLimit,
       webSession: aiOptions == null,
     );
     return runQueuedOnline<PageRead>(
