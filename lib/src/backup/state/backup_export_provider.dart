@@ -12,6 +12,7 @@ import '../../library/data/custom_cover_store.dart' show customCoversDirName;
 import '../../platform/domain/document_picker.dart';
 import '../../platform/state/document_picker_provider.dart';
 import '../../platform/state/platform_providers.dart';
+import '../../platform/state/settings_providers.dart';
 import '../data/backup_counts.dart';
 import '../data/backup_exporter.dart';
 import '../domain/backup_format.dart';
@@ -120,6 +121,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     final db = ref.read(appDatabaseProvider);
     final limits = ref.read(backupLimitsProvider);
     final paths = ref.read(appPathsProvider);
+    final settings = ref.read(settingsStoreProvider);
     final folder = Directory('${paths.cacheDir.path}/backup');
     final customCovers = Directory(
       '${paths.dataDir.path}/$customCoversDirName',
@@ -153,6 +155,7 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
         choices: choices,
         appVersion: appVersion,
         customCovers: customCovers,
+        settings: settings,
         now: clock.now(),
         limits: limits,
         cancelled: () => _cancelled,

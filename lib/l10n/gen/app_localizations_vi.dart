@@ -7237,7 +7237,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsBackupExportDesc =>
-      'Playlist, lịch sử nghe và chỉnh sửa vào một tệp';
+      'Playlist, lịch sử nghe, chỉnh sửa và cài đặt vào một tệp';
 
   @override
   String get settingsBackupChoose => 'Chọn phần để xuất';
@@ -7288,11 +7288,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tag, lời, ảnh bìa tự chọn, bài đã loại';
 
   @override
+  String get settingsBackupSettings => 'Cài đặt';
+
+  @override
+  String get settingsBackupSettingsDesc =>
+      'Cài đặt app, chỉ dẫn và skill AI, danh sách plugin và tài khoản';
+
+  @override
   String get settingsBackupCountFailed => 'Không đếm được';
 
   @override
   String get settingsBackupContents =>
       'Tệp có tên bài hát. Bài đám mây kèm địa chỉ máy chủ và tên đăng nhập. Nhạc trong máy kèm đường dẫn thư mục.';
+
+  @override
+  String get settingsBackupSettingsContents =>
+      'Cài đặt kèm địa chỉ máy chủ, tên đăng nhập của các tài khoản đám mây, địa chỉ kho và chỉ dẫn AI bạn đã viết.';
 
   @override
   String get settingsBackupNoAudio => 'Không gồm tệp nhạc và nhạc giữ offline.';
@@ -7346,7 +7357,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsBackupTooLargeError =>
-      'Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần, ví dụ Lịch sử nghe.';
+      'Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần rồi xuất lại.';
 
   @override
   String get settingsStreamSection => 'Nhạc nghe trực tuyến';

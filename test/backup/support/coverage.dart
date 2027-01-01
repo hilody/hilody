@@ -144,8 +144,11 @@ List<String> columnGaps(Map<String, Set<String>> schema) {
   // Keys that go straight to the store.
   final constants = {
     for (final text in code.values)
+      // Top level only: a constant inside a function says nothing about a name
+      // used elsewhere.
       for (final m in RegExp(
-        r"const\s+(\w+)\s*=\s*'([^'$]*)'",
+        r"^const\s+(\w+)\s*=\s*'([^'$]*)'",
+        multiLine: true,
       ).allMatches(text))
         m[1]!: m[2]!,
   };
