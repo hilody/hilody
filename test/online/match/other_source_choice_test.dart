@@ -90,25 +90,24 @@ void main() {
   });
 
   testWidgets('a slow check holds the menu 500 ms in all', (tester) async {
+    final read = Completer<void>();
     rig
       ..sourcesLoading = true
-      ..store.delay = const Duration(milliseconds: 300);
+      ..store.gate = read;
     final container = ProviderContainer(overrides: rig.menuOverrides);
+    addTearDown(container.dispose);
     var done = false;
-    unawaited(
-      const OtherSourceEntryImpl()
-          .offer(container, AppLocalizationsVi(), songInfo)
-          .then((offer) {
-            expect(offer, isNull);
-            done = true;
-          }),
-    );
+    final offer = const OtherSourceEntryImpl()
+        .offer(container, AppLocalizationsVi(), songInfo)
+        .whenComplete(() => done = true);
+    // The remembered version takes 300 ms, then the sources never arrive.
     await tester.pump(const Duration(milliseconds: 300));
+    read.complete();
     await tester.pump(const Duration(milliseconds: 200));
-    final inTime = done;
+    expect(done, isTrue);
+    expect(await offer, isNull);
+    // The wait for the sources, started at 300 ms, ends on its own.
     await tester.pump(const Duration(seconds: 1));
-    container.dispose();
-    expect(inTime, isTrue);
   });
 
   testWidgets('A then B: only B plays', (tester) async {

@@ -48,12 +48,12 @@ class FakeStore implements PlayMatchStore {
   TrackInfo? chosenInfo;
   final forgotten = <({String installId, String itemId})>[];
 
-  /// How long a read takes.
-  Duration? delay;
+  /// Holds a read until completed.
+  Completer<void>? gate;
 
   @override
   Future<StoredMatch?> chosenOf(({String installId, String itemId}) key) async {
-    if (delay case final delay?) await Future<void>.delayed(delay);
+    await gate?.future;
     return chosen;
   }
 
