@@ -556,4 +556,38 @@ void main() {
     await after(tester, match(['a'], fresh: true), []);
     expect(runner.calls, hasLength(2));
   });
+
+  test('the words of the user are what is searched', () async {
+    search.hits = [4];
+    answer('a', _unsure);
+    await matcher.libraryVersions(_wanted, query: 'typed words');
+    final found = await matcher.versionsFrom(
+      'a',
+      _wanted,
+      query: 'typed words',
+    );
+    expect(search.queries, ['typed words']);
+    expect((runner.calls.single.input! as Map)['query'], 'typed words');
+    expect(found.versions, hasLength(1));
+    expect(found.failure, isNull);
+    // Asking one source writes nothing.
+    expect(store.saved, isEmpty);
+  });
+
+  test('a source asked alone says why it failed', () async {
+    answer('a', _networkDown);
+    final found = await matcher.versionsFrom('a', _wanted);
+    expect(found.versions, isEmpty);
+    expect(found.failure?.kind, OnlineFailureKind.network);
+  });
+
+  test('a source asked alone can be cancelled', () async {
+    runner.blockUntilCancelled('a', 'music.search');
+    final cancel = RunCancel();
+    final found = matcher.versionsFrom('a', _wanted, cancel: cancel);
+    await pumpEventQueue();
+    cancel.cancel();
+    await found;
+    expect(runner.cancelled, hasLength(1));
+  });
 }
