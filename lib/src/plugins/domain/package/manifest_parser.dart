@@ -22,21 +22,15 @@ const supportedApiVersion = 1;
 /// Stops at the first problem and returns it as the single list item. Whether
 /// the script files exist is checked by the caller against the unpacked
 /// package.
-///
-/// [stored] is for a manifest already installed: a bad `metadata.webPage` is
-/// then dropped instead of refused, so the plugin keeps working.
-Result<PluginManifest, List<PackageProblem>> parseManifest(
-  String text, {
-  bool stored = false,
-}) {
+Result<PluginManifest, List<PackageProblem>> parseManifest(String text) {
   try {
-    return Ok(_read(text, stored: stored));
+    return Ok(_read(text));
   } on PackageProblemError catch (e) {
     return Err([e.problem]);
   }
 }
 
-PluginManifest _read(String text, {required bool stored}) {
+PluginManifest _read(String text) {
   final Object? json;
   try {
     json = jsonDecode(text.startsWith('\uFEFF') ? text.substring(1) : text);
@@ -77,12 +71,7 @@ PluginManifest _read(String text, {required bool stored}) {
     keepNewlines: true,
   );
   final regexp = readRegexp(metadata['regexp']);
-  Uri? webPage;
-  try {
-    webPage = readWebPage(metadata['webPage']);
-  } on PackageProblemError {
-    if (!stored) rethrow;
-  }
+  final webPage = readWebPage(metadata['webPage']);
   final scripts = readScripts(root['script'], kind: kind);
   final allowsLyricsSpec =
       kind == PluginKind.lyrics ||
