@@ -235,9 +235,9 @@ nothing about the file (no space, the copy is gone, the reader stopped).
 `importBackup` (`data/import/`) takes the sources, songs, online songs of the
 Library, playlists, Favorites, saved items and history of a file, what the user
 set per song (rating, lyrics offset, exclusion, tag edits, speed, lyrics and
-reading choices) and the excluded and cloud folders. Custom covers, settings, AI
-guides and the installed lists are not imported yet.
-`test/backup/import_test.dart` and `import_edits_test.dart` hold the rules.
+reading choices) and the excluded and cloud folders; what comes after is in
+[After the library](#after-the-library). `test/backup/import_test.dart` and
+`import_edits_test.dart` hold the rules.
 
 The first batch is read before the transaction opens, so unpacking the file
 holds up nothing else. Everything but the history is one transaction; the history follows, one
@@ -358,6 +358,37 @@ while an import runs. Discarding keeps the marks of restored songs.
   written is added again: the Library keeps no trace of a removal.
 - Waiting lines are not exported: keep the file until none are left.
 
+## After the library
+
+Unless the import failed, `importExtras` (`data/import/import_extras.dart`)
+reads the file again and writes chosen covers, then settings, then AI guides.
+Each catches its own failures; the result names the parts that failed and the
+others stay. `test/backup/import_extras_test.dart` holds the rules.
+
+**Covers**: the source `uid` in a Various Artists key becomes the number of the
+source here. A cover of a source that is not here is left out and does not
+wait: the ending asks for the file again after a scan. One of an unknown
+playlist, and a file that is no picture, are left out and counted. An item with
+a cover keeps it; an album with no song yet gets one all the same. Each picture
+goes through a temporary file and `CustomCoverController`.
+
+**Settings** (box on by default): the stored JSON of each exported key replaces
+this device's. No value is checked, as `readSetting` reads an unknown one as
+the default and logs the key only. `online.sources` adds the pins of the file
+and keeps `used`. `lyrics.reading.ai_plugin` is never written (picking it is
+agreeing to send lyrics to it). When a key a scan reads changed, the music
+folders are scanned once. No permission key is exported, and none is taken.
+
+**AI instructions, prompts and skills** (box off by default): only what
+`BackupGuides` keeps, cleaned, which is also what the page shows before the
+import. Instructions and prompts are written only when none were saved here. A
+prompt of an unknown builtin, and a skill that `validateSkill` refuses, are left
+out; a skill whose name is taken keeps this device's. At most 200 lines or
+1 MiB of `ai_guides` are read.
+
+**Installed things and accounts** are named only (five names of a kind, each
+cleaned, cut and quoted): nothing is installed or added, and nothing is fetched.
+
 ## Fields an import matches on
 
 The fields the matching and merge rules need.
@@ -403,7 +434,7 @@ reads it, and shows what it holds. Nothing is written before *Import*.
   file that is not imported yet does not count, so it can still be exported.
 - The copy is removed once the import ends, and when the page with a picked
   file is left. It stays after a database failure, to try again.
-- The page shows only what this app imports: playlists, Favorites and history.
-  A file made with edits or settings gets a sentence that they are not
-  imported.
-- The ending says how many lines wait.
+- The page shows playlists, Favorites, plays, songs with edited tags or lyrics
+  and chosen covers, and the two boxes above for a file that has settings or
+  guides.
+- The ending says how many lines wait, and what the user has to add by hand.

@@ -25,6 +25,8 @@ class BackupSummary {
     required this.choices,
     required this.createdAt,
     required this.appVersion,
+    this.editedSongs = 0,
+    this.guideLines = const [],
   });
 
   /// Lines that passed, per part.
@@ -47,6 +49,12 @@ class BackupSummary {
   /// Epoch ms; null when the manifest does not say.
   final int? createdAt;
   final String? appVersion;
+
+  /// Songs with edited tags or lyrics.
+  final int editedSongs;
+
+  /// The checked `ai_guides` lines, see `BackupGuides`.
+  final List<Map<String, Object?>> guideLines;
 }
 
 enum BackupImportStatus {

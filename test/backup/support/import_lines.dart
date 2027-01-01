@@ -77,7 +77,11 @@ Row savedSong(String item, String track, [int position = 0]) => {
 };
 
 /// A backup file of hand-written lines.
-File backupOf(File file, Map<BackupPart, List<Row>> parts) {
+File backupOf(
+  File file,
+  Map<BackupPart, List<Row>> parts, {
+  Map<String, List<int>> pictures = const {},
+}) {
   final archive = Archive();
   void add(String name, String text) {
     final bytes = utf8.encode(text);
@@ -89,6 +93,9 @@ File backupOf(File file, Map<BackupPart, List<Row>> parts) {
       '${part.folder}/0001.ndjson',
       [for (final line in lines) '${jsonEncode(line)}\n'].join(),
     );
+  }
+  for (final MapEntry(key: key, value: bytes) in pictures.entries) {
+    archive.addFile(ArchiveFile(backupCoverName(key), bytes.length, bytes));
   }
   add(
     backupManifestName,

@@ -1,0 +1,552 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/data/ai_settings_store.dart';
+import 'package:hilody/src/ai/data/skill_store.dart';
+import 'package:hilody/src/backup/data/backup_exporter.dart';
+import 'package:hilody/src/backup/data/backup_file_reader.dart';
+import 'package:hilody/src/backup/data/import/import_extras.dart';
+import 'package:hilody/src/backup/domain/backup_extras.dart';
+import 'package:hilody/src/backup/domain/backup_format.dart';
+import 'package:hilody/src/backup/domain/backup_guides.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/database.dart'
+    show customCoverKey, setCustomCover;
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/fonts/data/font_registrar.dart';
+import 'package:hilody/src/fonts/data/startup_font.dart';
+import 'package:hilody/src/library/data/custom_cover_store.dart';
+import 'package:hilody/src/library/data/scan/native_cover_import.dart';
+import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
+import 'package:hilody/src/library/state/scan/scan_settings.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/library/domain/scan/native_failure.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/listen_recorder_provider.dart';
+import 'package:logging/logging.dart';
+
+import '../database/support/test_db.dart';
+import '../support/memory_settings_store.dart';
+import '../support/test_app_paths.dart';
+import 'support/import_lines.dart';
+import 'support/rebuild.dart' show Row;
+import 'support/settings_samples.dart';
+
+/// No native call: a file that starts with `G` is a picture.
+class _Importer implements CoverImporter {
+  @override
+  Future<CoverImportResult> import({
+    required String path,
+    required String outDir,
+    CoverCrop? crop,
+  }) async {
+    final bytes = File(path).readAsBytesSync();
+    if (bytes.first == 0x49) throw StateError('disk');
+    if (bytes.first != 0x47) {
+      return const CoverImportResult.failed(
+        NativeFailure(kind: 'unsupported', transient: false),
+      );
+    }
+    return CoverImportResult.done(
+      key: 'cd/${bytes.last.toRadixString(16).padLeft(32, '0')}',
+    );
+  }
+}
+
+const _good = [0x47, 1];
+const _notAPicture = [0x58, 2];
+const _breaks = [0x49, 3];
+
+String _key(int n) => 'ab/${'$n'.padLeft(32, '0')}';
+
+Row _cover(String kind, String itemKey, int picture) => {
+  'kind': kind,
+  'item_key': itemKey,
+  'cover_key': _key(picture),
+  'updated_at': 1,
+};
+
+Row _setting(String key, Object? value) => {'key': key, 'value': value};
+
+Row _skill(String name, String instructions, [Row more = const {}]) => {
+  'name': name,
+  'description': '',
+  'instructions': instructions,
+  'show_in_slash': 1,
+  'created_at': 1,
+  'updated_at': 1,
+  ...more,
+};
+
+void main() {
+  late AppDatabase db;
+  late Directory root;
+  late MemorySettingsStore store;
+  late SkillStore skills;
+  late CustomCoverStore covers;
+  late int rescans;
+
+  setUp(() {
+    db = openTestDb();
+    root = Directory.systemTemp.createTempSync('import_extras');
+    store = MemorySettingsStore();
+    skills = SkillStore(db);
+    covers = CustomCoverStore(
+      db,
+      Directory('${root.path}/data'),
+      importer: _Importer(),
+      previewDir: Directory('${root.path}/preview'),
+    );
+    rescans = 0;
+  });
+  tearDown(() async {
+    skills.dispose();
+    await db.close();
+    root.deleteSync(recursive: true);
+  });
+
+  File file(
+    Map<BackupPart, List<Row>> parts, {
+    Map<String, List<int>> pictures = const {},
+  }) => backupOf(File('${root.path}/in.zip'), parts, pictures: pictures);
+
+  Future<BackupExtras> extras(
+    File from, {
+    bool useSettings = true,
+    bool useGuides = false,
+  }) async {
+    final reader = BackupFileReader(from);
+    final summary = await reader.inspect();
+    return importExtras(
+      db,
+      reader,
+      summary: summary,
+      settings: store,
+      useSettings: useSettings,
+      guides: useGuides ? BackupGuides.from(summary.guideLines) : null,
+      covers: covers,
+      skills: skills,
+      tempDir: Directory('${root.path}/cache'),
+      rescan: () => rescans++,
+    );
+  }
+
+  Future<int> count(String table) async =>
+      (await db.customSelect('SELECT COUNT(*) AS n FROM $table').getSingle())
+          .read<int>('n');
+
+  Future<void> addPlaylist(String uid) => db.customStatement(
+    'INSERT INTO playlists (uid, name, created_at, updated_at) '
+    'VALUES (?, ?, 1, 1)',
+    [uid, uid],
+  );
+
+  group('settings', () {
+    test('every exported setting comes back from an export', () async {
+      final samples = settingSamples();
+      final from = MemorySettingsStore();
+      for (final MapEntry(:key, :value) in samples.entries) {
+        await from.write(key, value.stored);
+      }
+      final target = File('${root.path}/out.zip');
+      await exportBackup(
+        db,
+        target,
+        choices: {BackupChoice.settings},
+        appVersion: '1',
+        settings: from,
+      );
+      await extras(target);
+      for (final key in samples.keys) {
+        final expected = switch (key) {
+          // Lines of the guides, and the plugin the user picks again.
+          'ai.instructions' ||
+          'ai.prompts' ||
+          'lyrics.reading.ai_plugin' => null,
+          'online.sources' => {
+            'pins': ['plugin-a'],
+          },
+          _ => samples[key]!.stored,
+        };
+        expect(store.read(key), expected, reason: key);
+      }
+    });
+
+    test('importing twice changes nothing the second time', () async {
+      final from = file({
+        BackupPart.settings: [
+          _setting('app.text_scale', 125),
+          _setting('online.sources', {
+            'pins': ['b'],
+          }),
+        ],
+      });
+      expect((await extras(from)).settings, 2);
+      expect((await extras(from)).settings, 0);
+    });
+
+    test('the box off writes nothing and says so', () async {
+      final done = await extras(
+        file({
+          BackupPart.settings: [_setting('app.text_scale', 125)],
+        }),
+        useSettings: false,
+      );
+      expect(store.read('app.text_scale'), isNull);
+      expect(done.settings, 0);
+      expect(done.leftOut, isTrue);
+    });
+
+    test('pins are added and the use of sources stays', () async {
+      await store.write('online.sources', {
+        'used': {'a': 5},
+        'pins': ['a'],
+      });
+      await extras(
+        file({
+          BackupPart.settings: [
+            _setting('online.sources', {
+              'used': {'z': 1},
+              'pins': ['b', 'a'],
+            }),
+          ],
+        }),
+      );
+      expect(store.read('online.sources'), {
+        'used': {'a': 5},
+        'pins': ['a', 'b'],
+      });
+    });
+
+    test('no permission and no reading plugin is taken', () async {
+      await store.write('lyrics.reading.ai_plugin', {
+        'id': 'mine',
+        'installedAt': 1,
+      });
+      final done = await extras(
+        file({
+          BackupPart.settings: [
+            _setting('ai.default_permission', 'auto'),
+            _setting('lyrics.reading.ai_plugin', {'id': 'theirs'}),
+          ],
+        }),
+      );
+      expect(store.read('ai.default_permission'), isNull);
+      expect(store.read('lyrics.reading.ai_plugin'), {
+        'id': 'mine',
+        'installedAt': 1,
+      });
+      expect(done.toAdd.readingPlugin.first, ['theirs']);
+    });
+
+    test('one scan when what a scan reads changed', () async {
+      await extras(
+        file({
+          BackupPart.settings: [
+            _setting('library.min_duration_ms', 60000),
+            _setting('library.min_size_bytes', 200000),
+          ],
+        }),
+      );
+      expect(rescans, 1);
+      await extras(
+        file({
+          BackupPart.settings: [_setting('app.text_scale', 125)],
+        }),
+      );
+      expect(rescans, 1);
+    });
+  });
+
+  test('guides and covers come back from an export', () async {
+    final other = openTestDb();
+    addTearDown(other.close);
+    final otherSkills = SkillStore(other);
+    addTearDown(otherSkills.dispose);
+    final from = MemorySettingsStore();
+    await from.write('ai.instructions', 'Be brief');
+    await from.write('ai.prompts', [
+      {
+        'label': 'Night',
+        'body': 'Ten songs',
+        'enabled': false,
+        'edited': false,
+      },
+    ]);
+    await otherSkills.insert((
+      name: 'Tidy',
+      description: 'Playlists',
+      instructions: 'Find doubles',
+      tools: ['queue'],
+    ), showInSlash: false);
+    await other.customStatement(
+      'INSERT INTO playlists (uid, name, created_at, updated_at) '
+      "VALUES ('p1', 'p1', 1, 1)",
+    );
+    await setCustomCover(other, 'playlist', 'p1', _key(1), now: 1);
+    final images = Directory('${root.path}/theirs');
+    File('${images.path}/covers/full/${_key(1)}.jpg')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(_good);
+    final target = File('${root.path}/out.zip');
+    await exportBackup(
+      other,
+      target,
+      choices: {BackupChoice.edits, BackupChoice.settings},
+      appVersion: '1',
+      settings: from,
+      customCovers: images,
+    );
+
+    await addPlaylist('p1');
+    await extras(target, useGuides: true);
+
+    expect(store.read('ai.instructions'), from.read('ai.instructions'));
+    expect(store.read('ai.prompts'), from.read('ai.prompts'));
+    final skill = (await skills.all()).single;
+    expect(
+      (skill.name, skill.description, skill.instructions, skill.showInSlash),
+      ('Tidy', 'Playlists', 'Find doubles', false),
+    );
+    expect(skill.tools, ['queue']);
+    expect(await customCoverKey(db, 'playlist', 'p1'), isNotNull);
+  });
+
+  group('a value of the wrong type', () {
+    const wrong = <Object>[
+      7,
+      -1e300,
+      true,
+      'secret words',
+      [1, 'a'],
+      {'a': 1},
+    ];
+
+    test('makes no reader of an exported key throw', () async {
+      for (final MapEntry(:key, :value) in settingSamples().entries) {
+        for (final raw in wrong) {
+          await store.write(key, raw);
+          expect(
+            () => value.read?.call(store),
+            returnsNormally,
+            reason: '$key = $raw',
+          );
+        }
+      }
+    });
+
+    test('makes none of the direct readers throw', () async {
+      for (final raw in wrong) {
+        for (final key in [
+          'app.font',
+          'library.min_duration_ms',
+          'library.skip_short_tracks',
+          'library.artist_separators',
+          'library.artist_keep_whole',
+          'library.genre_separators',
+          'library.genre_keep_whole',
+          'library.language_source',
+          'playback.listen_rule',
+        ]) {
+          await store.write(key, raw);
+        }
+        final container = ProviderContainer(
+          overrides: [settingsStoreProvider.overrideWithValue(store)],
+        );
+        addTearDown(container.dispose);
+        expect(() => container.read(minDurationMsProvider), returnsNormally);
+        expect(() => container.read(currentReadRulesProvider), returnsNormally);
+        expect(() => readListenRule(store), returnsNormally);
+        await prepareStartupFont(
+          paths: TestAppPaths.under(root),
+          settings: store,
+          registrar: FontRegistrar(),
+        );
+      }
+    });
+
+    test('is not put in the log', () async {
+      await store.write('ai.prompts', 'secret words');
+      final logged = <String>[];
+      final sub = Logger.root.onRecord.listen(
+        (r) => logged.add('${r.message} ${r.error ?? ''}'),
+      );
+      addTearDown(sub.cancel);
+      settingSamples()['ai.prompts']!.read!(store);
+      expect(logged.join(), contains('ai.prompts'));
+      expect(logged.join(), isNot(contains('secret words')));
+    });
+  });
+
+  group('guides', () {
+    File guides() => file({
+      BackupPart.aiGuides: [
+        _setting('ai.instructions', 'Be\u202E brief'),
+        _setting('ai.prompts', [
+          {'label': 'Night\u202E', 'body': 'Ten songs', 'permission': 'auto'},
+          {'key': 'not-a-builtin'},
+        ]),
+        _skill('Tidy\u200B', 'Find doubles', {'tools_json': '["queue"]'}),
+        _skill('Bad', 'Do {{input}}'),
+      ],
+    });
+
+    test('nothing is written with the box off', () async {
+      final done = await extras(guides());
+      expect(store.read('ai.instructions'), isNull);
+      expect(store.read('ai.prompts'), isNull);
+      expect(await skills.all(), isEmpty);
+      expect(done.guides, 0);
+      expect(done.leftOut, isTrue);
+    });
+
+    test('what is written is cleaned and checked', () async {
+      final done = await extras(guides(), useGuides: true);
+      expect(store.read('ai.instructions'), 'Be brief');
+      expect(store.read('ai.prompts'), [
+        {
+          'label': 'Night',
+          'body': 'Ten songs',
+          'enabled': true,
+          'edited': false,
+        },
+      ]);
+      expect((await skills.all()).map((s) => s.name), ['Tidy']);
+      expect(done.guides, 3);
+      // The unknown builtin and the skill with a variable.
+      expect(done.invalid, 2);
+      expect((await extras(guides(), useGuides: true)).guides, 0);
+    });
+
+    test('what this device has is kept', () async {
+      await store.write('ai.instructions', 'Mine');
+      await store.write('ai.prompts', <Object?>[]);
+      await skills.insert((
+        name: 'tidy',
+        description: '',
+        instructions: 'My own',
+        tools: null,
+      ));
+      await extras(guides(), useGuides: true);
+      expect(store.read(aiInstructionsSetting.key), 'Mine');
+      expect(store.read(aiPromptsSetting.key), isEmpty);
+      expect((await skills.all()).map((s) => s.instructions), ['My own']);
+    });
+  });
+
+  group('covers', () {
+    test('an item gets its cover, and one that has one keeps it', () async {
+      await addPlaylist('p1');
+      await addPlaylist('p2');
+      await setCustomCover(db, 'playlist', 'p2', _key(9), now: 1);
+      final done = await extras(
+        file(
+          {
+            BackupPart.customCovers: [
+              _cover('playlist', 'p1', 1),
+              _cover('playlist', 'p2', 1),
+              _cover('playlist', 'gone', 1),
+              _cover('artist', encodeKey('abba'), 2),
+              _cover('artist', encodeKey('queen'), 1),
+            ],
+          },
+          pictures: {_key(1): _good, _key(2): _notAPicture},
+        ),
+      );
+      expect(done.covers, 2);
+      // The unknown playlist and the file that is no picture.
+      expect(done.invalid, 2);
+      expect(done.failed, isEmpty);
+      expect(await customCoverKey(db, 'playlist', 'p1'), startsWith('cd/'));
+      expect(await customCoverKey(db, 'playlist', 'p2'), _key(9));
+      expect(
+        await customCoverKey(db, 'artist', encodeKey('queen')),
+        startsWith('cd/'),
+      );
+      expect(await customCoverKey(db, 'artist', encodeKey('abba')), isNull);
+    });
+
+    String various(Object source) =>
+        AlbumKey(vaArtistKey('$source/aaaaaaaa'), 'hits').encode();
+
+    Map<BackupPart, List<Row>> variousArtists() => {
+      BackupPart.sources: [
+        source('dir-file', SourceKind.local, {'mount_root': '/music'}),
+      ],
+      BackupPart.customCovers: [_cover('album', various('dir-file'), 1)],
+    };
+
+    test('a Various Artists album names the source of this device', () async {
+      final id = await addSource(db, uid: 'dir-here');
+      await addMount(db, id, root: '/music');
+      await extras(file(variousArtists(), pictures: {_key(1): _good}));
+      expect(await customCoverKey(db, 'album', various(id)), isNotNull);
+    });
+
+    test('a cover of a source that is not here waits for the file', () async {
+      final done = await extras(
+        file(variousArtists(), pictures: {_key(1): _good}),
+      );
+      expect(done.coversWaiting, 1);
+      expect(done.invalid, 0);
+      expect(await count('custom_covers'), 0);
+    });
+
+    test('a cover that cannot be written does not stop the rest', () async {
+      await addPlaylist('p1');
+      await addPlaylist('p2');
+      final done = await extras(
+        file(
+          {
+            BackupPart.customCovers: [
+              _cover('playlist', 'p1', 3),
+              _cover('playlist', 'p2', 1),
+            ],
+            BackupPart.settings: [_setting('app.text_scale', 125)],
+          },
+          pictures: {_key(1): _good, _key(3): _breaks},
+        ),
+      );
+      expect(done.failed, {BackupExtraPart.covers});
+      expect(done.covers, 1);
+      expect(store.read('app.text_scale'), 125);
+    });
+  });
+
+  group('installed', () {
+    test('is named, cleaned, and adds nothing', () async {
+      await db.customStatement(
+        'INSERT INTO plugin_repos (url, name, added_at, address_class) '
+        "VALUES ('https://here', 'Here', 1, 'public')",
+      );
+      final done = await extras(
+        file({
+          BackupPart.sources: [
+            source('c1', 'subsonic', {
+              'name': 'Home',
+              'account': 'a',
+              'root': 'http://nas',
+            }),
+          ],
+          BackupPart.installed: [
+            {'type': 'plugin', 'install_id': 'x', 'name': 'A\n"B\u202E'},
+            {'type': 'repo', 'url': 'https://here', 'name': 'Here'},
+            for (var i = 0; i < 1000; i++)
+              {'type': 'skin', 'install_id': 's$i', 'name': 'Skin $i'},
+          ],
+        }),
+      );
+      expect(done.toAdd.plugins.first, ["A 'B"]);
+      expect(done.toAdd.repos.isEmpty, isTrue);
+      expect(done.toAdd.accounts.first, ['Home']);
+      expect(done.toAdd.skins.first, hasLength(5));
+      expect(done.toAdd.skins.more, 995);
+      for (final table in ['plugins', 'skins', 'sources']) {
+        expect(await count(table), 0, reason: table);
+      }
+      expect(await count('plugin_repos'), 1);
+    });
+  });
+}

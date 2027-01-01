@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/backup/domain/backup_extras.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/domain/backup_import.dart';
 import 'package:hilody/src/backup/state/backup_import_provider.dart';
@@ -40,6 +41,46 @@ const _withEdits = BackupSummary(
   appVersion: null,
 );
 
+const _withGuides = BackupSummary(
+  rows: {
+    BackupPart.settings: 2,
+    BackupPart.customCovers: 12,
+    BackupPart.aiGuides: 3,
+  },
+  favorites: 0,
+  dropped: 0,
+  choices: {BackupChoice.edits, BackupChoice.settings},
+  createdAt: null,
+  appVersion: null,
+  editedSongs: 46,
+  guideLines: [
+    {'key': 'ai.instructions', 'value': 'Answer\u202E briefly'},
+    {
+      'key': 'ai.prompts',
+      'value': [
+        {'label': 'Night', 'body': 'Ten songs before sleep'},
+      ],
+    },
+    {
+      'name': 'Tidy',
+      'description': 'Playlists',
+      'instructions': 'Find the doubles',
+    },
+  ],
+);
+
+const _extras = BackupExtras(
+  covers: 2,
+  settings: 5,
+  coversWaiting: 12,
+  failed: {BackupExtraPart.settings, BackupExtraPart.guides},
+  toAdd: BackupToAdd(
+    accounts: BackupNames(['Home', 'Work']),
+    plugins: BackupNames(['A', 'B', 'C', 'D', 'E'], 995),
+    readingPlugin: BackupNames(['Reader']),
+  ),
+);
+
 BackupImportReady _ready({
   BackupSummary summary = _summary,
   bool failed = false,
@@ -67,12 +108,16 @@ class _Import extends BackupImportNotifier {
 
   final BackupImportState first;
   int runs = 0;
+  ({bool settings, bool guides})? took;
 
   @override
   BackupImportState build() => first;
 
   @override
-  Future<void> run() async => runs++;
+  Future<void> run({bool useSettings = true, bool useGuides = false}) async {
+    runs++;
+    took = (settings: useSettings, guides: useGuides);
+  }
 
   @override
   void discard() {
@@ -141,7 +186,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining(en.settingsImportSkippedParts), findsNothing);
+    // Nothing to choose: the file has no settings and no guides.
+    expect(find.text(en.settingsImportChooseMore), findsNothing);
     expect(import.runs, 0);
     await tester.tap(find.text(en.settingsImportStart));
     expect(import.runs, 1);
@@ -152,7 +198,113 @@ void main() {
     expect(find.text(en.settingsImportPlaylists), findsOneWidget);
     expect(find.text(en.settingsImportFavorites), findsNothing);
     expect(find.text(en.settingsImportPlays), findsNothing);
-    expect(find.textContaining(en.settingsImportSkippedParts), findsOneWidget);
+  });
+
+  testWidgets('the boxes: settings on, AI guides off', (tester) async {
+    final import = _Import(_ready(summary: _withGuides));
+    await _open(tester, import);
+    expect(find.text(en.settingsImportEditedSongs), findsOneWidget);
+    expect(find.text('46'), findsOneWidget);
+    expect(find.text(en.settingsImportCovers), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+    expect(
+      find.textContaining(en.settingsImportGuidesInstructions),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(en.settingsImportStart));
+    expect(import.took, (settings: true, guides: false));
+    await tester.tap(find.text(en.settingsImportUseSettings));
+    await tester.tap(find.text(en.settingsImportGuides));
+    await tester.pump();
+    await tester.tap(find.text(en.settingsImportStart));
+    expect(import.took, (settings: false, guides: true));
+  });
+
+  testWidgets('the guides can be read before they are imported', (
+    tester,
+  ) async {
+    final import = _Import(_ready(summary: _withGuides));
+    await _open(tester, import, width: 360, scale: 2);
+    await tester.ensureVisible(find.text(en.settingsImportView));
+    await tester.tap(find.text(en.settingsImportView));
+    await tester.pumpAndSettle();
+    for (final text in [
+      'Answer briefly',
+      'Ten songs before sleep',
+      'Find the doubles',
+    ]) {
+      expect(find.textContaining(text), findsOneWidget, reason: text);
+    }
+    expect(find.textContaining('\u202E'), findsNothing);
+    expect(import.runs, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the result names what failed and what to add', (tester) async {
+    await _open(
+      tester,
+      _Import(
+        const BackupImportFinished(
+          BackupImportResult(BackupImportStatus.done, waiting: 318),
+          _withGuides,
+          _extras,
+        ),
+      ),
+    );
+    expect(find.text(en.settingsImportPartial), findsOneWidget);
+    expect(
+      find.textContaining(
+        en.settingsImportFailedParts(
+          '${en.settingsImportPartSettings}, ${en.settingsImportPartGuides}',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(en.settingsImportCoversWaiting(12)),
+      findsOneWidget,
+    );
+    // Pictures do not wait, so the file is not done with the waiting lines.
+    expect(find.text(en.settingsImportPendingKeepFile), findsNothing);
+    expect(find.text(en.settingsImportPendingDesc), findsOneWidget);
+    expect(
+      find.textContaining(en.settingsImportToAddAccounts('"Home", "Work"')),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        en.settingsImportMoreNames('"A", "B", "C", "D", "E"', 995),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('edits alone are named', (tester) async {
+    await _open(
+      tester,
+      _Import(
+        _finished(
+          BackupImportStatus.done,
+          counts: const BackupImportCounts(songSettings: 3),
+        ),
+      ),
+    );
+    expect(find.text(en.settingsImportDoneEdits), findsOneWidget);
+  });
+
+  testWidgets('settings alone are not nothing new', (tester) async {
+    await _open(
+      tester,
+      _Import(
+        const BackupImportFinished(
+          BackupImportResult(BackupImportStatus.nothingNew),
+          _summary,
+          BackupExtras(settings: 1),
+        ),
+      ),
+    );
+    expect(find.text(en.settingsImportDone), findsOneWidget);
+    expect(find.text(en.settingsImportDoneSettings), findsOneWidget);
   });
 
   testWidgets('a running export locks the button', (tester) async {
@@ -290,13 +442,12 @@ void main() {
     expect(find.text(en.settingsImportPartialDesc), findsOneWidget);
   });
 
-  testWidgets('lines left out and parts not taken are said', (tester) async {
+  testWidgets('lines left out are said', (tester) async {
     await _open(
       tester,
       _Import(_finished(BackupImportStatus.done, summary: _withEdits)),
     );
     expect(find.text(en.settingsImportInvalid(3)), findsOneWidget);
-    expect(find.text(en.settingsImportSkippedParts), findsOneWidget);
   });
 
   final states = <BackupImportState>[
@@ -308,6 +459,12 @@ void main() {
     _finished(BackupImportStatus.done),
     _finished(BackupImportStatus.nothingNew, waiting: 318),
     _finished(BackupImportStatus.partial, waiting: 318, summary: _withEdits),
+    _ready(summary: _withGuides),
+    const BackupImportFinished(
+      BackupImportResult(BackupImportStatus.partial, waiting: 318),
+      _withGuides,
+      _extras,
+    ),
   ];
   for (final locale in ['en', 'vi']) {
     for (final (width, scale) in [(360.0, 2.0), (1400.0, 1.0), (1400.0, 2.0)]) {

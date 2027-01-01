@@ -322,4 +322,40 @@ void main() {
     await import().run();
     expect(state(), isA<BackupImportFinished>());
   });
+
+  test('an import writes the settings of the file when asked', () async {
+    picker.files['h'] = backupOf(File('${root.path}/set.zip'), {
+      BackupPart.settings: [
+        {'key': 'app.text_scale', 'value': 125},
+      ],
+      BackupPart.sources: [source('W-old', 'webdav')],
+      BackupPart.cloudFolders: [
+        {
+          'uid': 'x-1',
+          'source': 'W-old',
+          'folder_key': 'Nhac',
+          'display_path': 'Nhac',
+          'added_at': 1,
+          'updated_at': 1,
+        },
+      ],
+    }).readAsBytesSync();
+    final store = container.read(settingsStoreProvider);
+    for (final useSettings in [false, true]) {
+      await import().pick(_filter);
+      await reach<BackupImportReady>();
+      await import().run(useSettings: useSettings);
+      final done = await reach<BackupImportFinished>();
+      expect(done.extras.settings, useSettings ? 1 : 0);
+      expect(store.read('app.text_scale'), useSettings ? 125 : null);
+      // The account is not here: its folder waits, or is not taken at all.
+      final waiting = await db
+          .customSelect(
+            "SELECT 1 FROM restore_pending WHERE part = 'cloud_folders'",
+          )
+          .get();
+      expect(waiting, hasLength(useSettings ? 1 : 0));
+      import().discard();
+    }
+  });
 }
