@@ -12,6 +12,7 @@ import 'package:hilody/src/library/data/membership/membership_repository.dart';
 import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/match/play_result.dart';
@@ -303,13 +304,30 @@ void main() {
       final handle = tester.ensureSemantics();
       try {
         final env = await open(tester);
-        await tester.runAsync(() async {
+        // Both versions are written before anything listens: a lookup's save
+        // is several transactions, which deadlock in runAsync once the heart
+        // watches the database from the fake zone.
+        final (other, liked) = (await tester.runAsync(() async {
+          final other = await env.remember(_card.id, version: 'v2');
           final liked = await env.remember(_card.id);
           await FavoritesRepository(
             env.db,
             now: () => 2000,
           ).setFavorite([liked], true);
-        });
+          return (other, liked);
+        }))!;
+        // One statement, so the switch is safe while the heart watches.
+        Future<void> switchTo(TrackId version) => tester.runAsync(
+          () => env.db.customUpdate(
+            'UPDATE play_matches SET track_uid = '
+            '(SELECT uid FROM tracks WHERE id = ?) WHERE item_id = ?',
+            variables: [
+              Variable.withInt(version.value),
+              Variable.withString(_card.id),
+            ],
+            updates: {env.db.playMatches},
+          ),
+        );
         await _pumpButton(
           tester,
           installId: env.info,
@@ -319,10 +337,10 @@ void main() {
         expect(_heartOn, findsOneWidget);
 
         // Another version is not a favorite.
-        await tester.runAsync(() => env.remember(_card.id, version: 'v2'));
+        await switchTo(other);
         await settleIo(tester, andSettle: true);
         expect(_heartOff, findsOneWidget);
-        await tester.runAsync(() => env.remember(_card.id));
+        await switchTo(liked);
         await settleIo(tester, andSettle: true);
         expect(_heartOn, findsOneWidget);
 
