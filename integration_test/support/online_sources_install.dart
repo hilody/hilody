@@ -25,7 +25,10 @@ Future<Set<String>> servedStreamingSlugs() async {
     final data = (jsonDecode(body) as Map)['data'] as List;
     return {
       for (final p in data)
-        if ((p as Map)['type'] == 'streaming') p['slug'] as String,
+        // A catalog lists script names, or a `type` in the older form.
+        if ((p as Map)['type'] == 'streaming' ||
+            ((p['scripts'] as List?)?.contains('music.search') ?? false))
+          p['slug'] as String,
     };
   } on Object catch (e) {
     throw TestFailure(

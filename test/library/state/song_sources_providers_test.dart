@@ -33,12 +33,11 @@ PluginRow _plugin(String id, {String origin = 'repo', bool song = true}) =>
       manifestJson: jsonEncode({
         'metadata': {
           'apiVersion': 1,
-          'type': 'metadata',
           'name': id,
           'version': 1,
           'hosts': ['musicbrainz.org'],
         },
-        'script': {if (song) 'song': 'song.js'},
+        'script': {if (song) 'info.search': 'song.js'},
       }),
       packageSha256: 'x',
       origin: origin,

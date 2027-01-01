@@ -135,7 +135,7 @@ void main() {
         .configWrites
         .setValue(installId, 'apiKey', _secret);
     final runner = container.read(pluginRunnerProvider);
-    for (final script in const ['search', 'lyrics']) {
+    for (final script in const ['lyrics.search', 'lyrics.get']) {
       await runner.run(
         PluginRunRequest(
           installId: installId,
@@ -270,20 +270,19 @@ void main() {
   });
 }
 
-/// A small lyrics plugin: `search` logs its setting and writes storage,
-/// `lyrics` fails. Nothing fetches.
+/// A small lyrics plugin: `lyrics.search` logs its setting and writes storage,
+/// `lyrics.get` fails. Nothing fetches.
 List<int> _demoZip() {
   final manifest = {
     'metadata': {
       'apiVersion': 1,
-      'type': 'lyrics',
       'name': _pluginName,
       'version': 1,
       'hosts': ['music.example.com'],
       'author': 'hilody-it',
       'description': 'Self-check plugin',
     },
-    'script': {'search': 'search.js', 'lyrics': 'lyrics.js'},
+    'script': {'lyrics.search': 'search.js', 'lyrics.get': 'lyrics.js'},
     'config': {
       'apiKey': {'title': 'Khoá API', 'mode': 'input', 'format': 'text'},
     },

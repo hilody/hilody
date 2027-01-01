@@ -266,11 +266,11 @@ Installing or removing one recomputes the open song (`installedDictProvider`).
 ### AI plugin readings
 
 `trackAiReadingProvider` (`state/reading/ai_reading_providers.dart`) is a
-`TrackTranslation` over a second job engine (its own gate), the `romanize`
+`TrackTranslation` over a second job engine (its own gate), the `romanize.lines`
 script and `AiReadingStore`.
 
 - **Consent.** Lyrics are sent only when the source is the AI one and the user
-  chose a plugin with a `romanize` script (`lyrics.reading.ai_plugin`, or the
+  chose a plugin with a `romanize.lines` script (`lyrics.reading.ai_plugin`, or the
   song's `track_reading_prefs.ai_plugin`). The choice is the pair `install_id`
   + `installed_at`: an update in place keeps it, another package under the same
   id does not. It is checked again before every chunk. A song whose own choice

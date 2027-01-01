@@ -33,7 +33,7 @@ Future<void> walkSourcePage(
   await pumpUntilFound(tester, find.text('Thịnh hành hôm nay'));
   expect(find.byType(KSecondaryTabBar), findsOneWidget);
   expect(iconButton(KIcons.search), findsOneWidget);
-  expect(rig.runs('home'), 1);
+  expect(rig.runs('music.home'), 1);
   expect(rig.runs('tab1'), 1);
   expect(rig.runs('tab2'), 0, reason: 'a tab not shown is not loaded');
   await snap('tab1-sections');

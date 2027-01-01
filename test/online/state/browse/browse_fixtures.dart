@@ -16,8 +16,8 @@ const browseKey = (
 );
 
 final browseScripts = DeclaredScripts(sourceId, {
-  'home': 'home.js',
-  'search': 'search.js',
+  'music.home': 'home.js',
+  'music.search': 'search.js',
   'tab1': 'tab1.js',
   'tab2': 'tab2.js',
   'more': 'more.js',

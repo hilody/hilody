@@ -86,8 +86,9 @@ String _sentBody(
       run != null && run.fields.any((f) => f.label == label);
 
   final pageField = field('page');
-  final isHome =
-      pageArg == 'home' || run?.script == 'home' || pageField == 'home';
+  // The last part: names stored by older chats have no role.
+  final verb = run?.script.split('.').last;
+  final isHome = pageArg == 'home' || verb == 'home' || pageField == 'home';
   if (isHome) {
     return isRunning
         ? l10n.aiChatSentHomeRunning(source)
@@ -97,7 +98,7 @@ String _sentBody(
   }
 
   final isGenres =
-      pageArg == 'genres' || run?.script == 'genres' || pageField == 'genres';
+      pageArg == 'genres' || verb == 'genres' || pageField == 'genres';
   if (isGenres) {
     return isRunning
         ? l10n.aiChatSentGenresRunning(source)
@@ -117,27 +118,21 @@ String _sentBody(
   String what;
   if (query != null && query.isNotEmpty) {
     what = l10n.aiChatSentQuery(query);
-  } else if (pageArg == 'album' ||
-      run?.script == 'album' ||
-      hasField('album id')) {
+  } else if (pageArg == 'album' || verb == 'album' || hasField('album id')) {
     what = title != null
         ? l10n.aiChatSentAlbumNamed(title)
         : l10n.aiChatSentAlbum;
-  } else if (pageArg == 'artist' ||
-      run?.script == 'artist' ||
-      hasField('artist id')) {
+  } else if (pageArg == 'artist' || verb == 'artist' || hasField('artist id')) {
     what = title != null
         ? l10n.aiChatSentArtistNamed(title)
         : l10n.aiChatSentArtist;
   } else if (pageArg == 'playlist' ||
-      run?.script == 'playlist' ||
+      verb == 'playlist' ||
       hasField('playlist id')) {
     what = title != null
         ? l10n.aiChatSentPlaylistNamed(title)
         : l10n.aiChatSentPlaylist;
-  } else if (pageArg == 'related' ||
-      run?.script == 'related' ||
-      hasField('seed id')) {
+  } else if (pageArg == 'related' || verb == 'related' || hasField('seed id')) {
     what = title != null
         ? l10n.aiChatSentTrackNamed(title)
         : l10n.aiChatSentTrack;

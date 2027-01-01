@@ -3,11 +3,13 @@ import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 
 DeclaredScripts scripts([String id = 'i1']) => DeclaredScripts(id, {
-  'search': 'search.js',
-  'stream': 'stream.js',
-  'home': 'home.js',
-  'genre': 'genre.js',
+  'music.search': 'search.js',
+  'music.stream': 'stream.js',
+  'music.home': 'home.js',
+  'music.genre': 'genre.js',
   'new': 'gen.js',
+  'music.x': 'x.js',
+  'tab': 'tab.js',
   'dup1': 'twice.js',
   'dup2': 'twice.js',
   'sneaky': 'stream.js',
@@ -18,13 +20,17 @@ void main() {
   test('a key resolves to itself, a file name to its one key', () {
     expect(s.resolve('new'), 'new');
     expect(s.resolve('gen.js'), 'new');
+    expect(s.resolve('tab'), 'tab');
+    expect(s.resolve('tab.js'), 'tab');
   });
 
-  test('refuses fixed keys and files, ambiguous or undeclared names', () {
+  test('refuses app names and their files, ambiguous or undeclared names', () {
     for (final name in [
-      'stream',
+      'music.stream',
+      'music.x',
+      'x.js',
       'stream.js',
-      'home',
+      'music.home',
       'genre.js',
       'twice.js',
       'nope',
@@ -44,11 +50,11 @@ void main() {
     expect(scripts(), scripts());
     expect(scripts().hashCode, scripts().hashCode);
     expect(scripts('i2') == scripts(), isFalse);
-    expect(DeclaredScripts('i1', {'search': 'a'}) == scripts(), isFalse);
+    expect(DeclaredScripts('i1', {'music.search': 'a'}) == scripts(), isFalse);
   });
 
   test('map is a private copy', () {
-    final m = {'search': 'a'};
+    final m = {'music.search': 'a'};
     final d = DeclaredScripts('i', m);
     m['x'] = 'b';
     expect(d.keyToFile, hasLength(1));
@@ -67,8 +73,8 @@ void main() {
     for (final ok in ['more', 'tab.js', 'a-b_c', 'a' * 64]) {
       expect(isScriptName(ok), isTrue, reason: ok);
     }
-    // Fixed keys are well-formed names: declaring them is resolve's job.
-    expect(isScriptName('stream'), isTrue);
+    // App names are well-formed: declaring them is resolve's job.
+    expect(isScriptName('music.stream'), isTrue);
     for (final bad in ['', '.', '..', '../x', 'a/b', 'a b', 'a' * 65]) {
       expect(isScriptName(bad), isFalse, reason: bad);
     }

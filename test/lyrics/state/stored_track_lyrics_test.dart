@@ -44,7 +44,7 @@ void main() {
       final plugin = await h.installLyrics('lrclib');
       h.runner.answer(
         plugin,
-        'search',
+        'lyrics.search',
         searchAnswer([searchItem(lyrics: '[00:01.00] hello')]),
       );
       final id = await song('a.flac');
@@ -64,7 +64,7 @@ void main() {
       final plugin = await h.installLyrics('lrclib');
       h.runner.answer(
         plugin,
-        'search',
+        'lyrics.search',
         searchAnswer([searchItem(lyrics: '[00:01.00] hello')]),
       );
       final id = await song('a.flac');
@@ -130,7 +130,7 @@ void main() {
     () async {
       final plugin = await h.installLyrics('lrclib');
       final answer = Completer<RunOutcome>();
-      h.runner.on(plugin, 'search', (_, _) => answer.future);
+      h.runner.on(plugin, 'lyrics.search', (_, _) => answer.future);
       final id = await song('a.flac');
       h.play(id);
       final seen = <TrackLyrics>[];

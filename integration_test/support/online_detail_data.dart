@@ -189,10 +189,10 @@ final homeJson = jsonEncode({
 
 /// Fake streaming plugin: manifest script keys with their files.
 const detailScripts = <String, Object?>{
-  'home': 'home.js',
-  'search': 'search.js',
-  'stream': 'stream.js',
-  'album': 'album.js',
-  'artist': 'artist.js',
-  'related': 'related.js',
+  'music.home': 'home.js',
+  'music.search': 'search.js',
+  'music.stream': 'stream.js',
+  'music.album': 'album.js',
+  'music.artist': 'artist.js',
+  'music.related': 'related.js',
 };

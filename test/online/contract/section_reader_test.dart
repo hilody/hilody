@@ -7,8 +7,8 @@ import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 
 final scripts = DeclaredScripts('inst', {
-  'search': 's.js',
-  'stream': 'stream.js',
+  'music.search': 's.js',
+  'music.stream': 'stream.js',
   'more': 'more.js',
   'lz': 'lz.js',
 });
@@ -61,7 +61,7 @@ void main() {
   test('an invalid lazy script drops the section with a note', () {
     final r = page({
       'sections': [
-        {'script': 'stream'},
+        {'script': 'music.stream'},
         {
           'items': [c(1)],
         },

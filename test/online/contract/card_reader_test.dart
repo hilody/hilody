@@ -57,6 +57,31 @@ void main() {
     expect(readCard(card()).$1!.album, isNull);
   });
 
+  test('an album object reads like the album text with albums[0]', () {
+    const album = CardRef(id: 'x', name: 'A');
+    final (now, _) = readCard(
+      card({
+        'album': {'id': 'x', 'title': 'A'},
+      }),
+    );
+    final (before, _) = readCard(
+      card({
+        'album': 'A',
+        'albums': [
+          {'id': 'x', 'title': 'A'},
+        ],
+      }),
+    );
+    expect(now!.album, album);
+    expect(before!.album, album);
+    final (untitled, _) = readCard(
+      card({
+        'album': {'id': 'x'},
+      }),
+    );
+    expect(untitled!.album, isNull);
+  });
+
   test('a card without an artist is kept; subtitle is cut over 300', () {
     final c = readCard(card({'subtitle': '1,2 Tr lượt xem'})).$1!;
     expect(c.artist, isNull);

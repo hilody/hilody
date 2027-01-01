@@ -60,7 +60,10 @@ void main() {
           title: 'Hits',
         );
         final g0 = issuer.issueGenre(
-          value: encodeScriptCallHandleValue(script: 'genre', input: 'pop'),
+          value: encodeScriptCallHandleValue(
+            script: 'music.genre',
+            input: 'pop',
+          ),
           title: 'Pop',
         );
         final t0 = issuer.issueTab(
@@ -88,7 +91,7 @@ void main() {
           origin: const SourceNextOrigin(page: 'search', target: 'pop'),
         ));
         expect(decodeScriptCallHandleValue(issuer.handles['g412.0']!.value), (
-          script: 'genre',
+          script: 'music.genre',
           input: 'pop',
         ));
       },

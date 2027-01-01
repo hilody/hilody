@@ -3,7 +3,10 @@ import 'package:hilody/src/online/data/contract/script_ref_reader.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/read_notes.dart';
 
-final scripts = DeclaredScripts('inst', {'stream': 'stream.js', 'new': 'n.js'});
+final scripts = DeclaredScripts('inst', {
+  'music.stream': 'stream.js',
+  'new': 'n.js',
+});
 
 void main() {
   test('reads a key or file name, carries the install id', () {
@@ -18,7 +21,7 @@ void main() {
 
   test('drops bad script or input with a fixed note', () {
     final n = ReadNotes();
-    expect(readScriptCall({'script': 'stream'}, scripts, n, 'w'), isNull);
+    expect(readScriptCall({'script': 'music.stream'}, scripts, n, 'w'), isNull);
     expect(
       readScriptCall({'script': 'new', 'input': 5}, scripts, n, 'w'),
       isNull,

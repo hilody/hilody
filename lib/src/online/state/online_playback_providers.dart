@@ -47,7 +47,7 @@ final onlineRemotePlaybackProvider = Provider<RemotePlayback>((ref) {
   return impl;
 });
 
-/// The `lyrics` script of streaming plugins, for the lyrics module. Keeps its
+/// The `music.lyrics` script of streaming plugins, for the lyrics module. Keeps its
 /// own view of the live installs (the account check) and closes it on dispose.
 final onlineSourceLyricsProvider = Provider<SourceLyricsPort>((ref) {
   final installs = InstallWatcher(ref.read(pluginRowsProvider), onDrop: (_) {});

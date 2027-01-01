@@ -298,7 +298,7 @@ void main() {
     Duration timeout = const Duration(seconds: 30),
   }) => PluginRunRequest(
     installId: installId,
-    script: 'search',
+    script: 'music.search',
     input: {'path': path},
     timeout: timeout,
     persistStorage: false,

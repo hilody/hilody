@@ -14,7 +14,7 @@ void main() {
   tearDown(() => w.close());
 
   test('a failed open is recorded; a later open runs again', () async {
-    w.runner.answerInOrder(w.installId, 'stream', [
+    w.runner.answerInOrder(w.installId, 'music.stream', [
       const RunUnavailable(RunUnavailableReason.notInstalled),
       RunOk('{"url":"$streamUrl","mimeType":"audio/mpeg"}'),
     ]);

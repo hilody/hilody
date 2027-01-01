@@ -21,7 +21,7 @@ final class MoreRoute {
     this.owner,
   });
 
-  /// The plugin's script name. Never a fixed script (see [moreRouteOf]).
+  /// The plugin's script name. Never one of the app's (see [moreRouteOf]).
   final DeclaredScript script;
   final String input;
   final String title;
@@ -67,11 +67,11 @@ final class MoreRoute {
 
 /// The route [query] names, or null when it is malformed: the page then
 /// leaves. `sc` must be a script name that is not one of the contract's own
-/// scripts (`genre`, `stream`, `search`, ...), so a crafted link can never
+/// scripts (`music.genre`, `music.stream`, ...), so a crafted link can never
 /// run them; whether the install declares it is checked when the page loads.
 MoreRoute? moreRouteOf(Map<String, String> query) {
   final sc = query['sc'];
-  if (sc == null || !isScriptName(sc) || fixedStreamingScripts.contains(sc)) {
+  if (sc == null || !isScriptName(sc) || isAppScript(sc)) {
     return null;
   }
   final input = query['in'] ?? '';

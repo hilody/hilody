@@ -45,7 +45,7 @@ void main() {
       final u = w.url();
       final both = await Future.wait([w.open(u), w.open(u)]);
       expect(both.map((o) => o?.format), ['mp3', 'mp3']);
-      expect(w.runner.callsOf(w.installId, 'stream'), 1);
+      expect(w.runner.callsOf(w.installId, 'music.stream'), 1);
       expect(w.fixture.requests, hasLength(1));
       expect(w.playthroughs.lookup(w.key(u))!.refs, 2);
     });
@@ -71,7 +71,7 @@ void main() {
   group('abandon and refcount', () {
     test('the only waiter abandons: run cancelled, socket closed', () async {
       await start();
-      w.runner.blockUntilCancelled(w.installId, 'stream');
+      w.runner.blockUntilCancelled(w.installId, 'music.stream');
       final abandon = Completer<void>();
       final u = w.url();
       final result = w.open(u, abandon);
@@ -114,7 +114,7 @@ void main() {
         expect(await a, isNull);
         w.fixture.holdHead!.complete();
         expect((await b)?.format, 'mp3');
-        expect(w.runner.callsOf(w.installId, 'stream'), 1);
+        expect(w.runner.callsOf(w.installId, 'music.stream'), 1);
       },
     );
 

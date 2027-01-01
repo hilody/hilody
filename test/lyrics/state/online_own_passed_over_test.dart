@@ -30,7 +30,7 @@ void main() {
     src = await h.installStreamingSource('Tube');
     a = await h.addRemoteSong(src, 'va');
     b = await h.addRemoteSong(src, 'vb', title: 'Other');
-    h.runner.answer(lrclib, 'search', searchAnswer([]));
+    h.runner.answer(lrclib, 'lyrics.search', searchAnswer([]));
   });
   tearDown(() => h.dispose());
 
@@ -67,7 +67,7 @@ void main() {
   test('LRCLIB answers a miss for B while the source waits', () async {
     final seen = await playBAfterFailureOnA();
     final gate = Completer<RunOutcome>();
-    h.runner.on(lrclib, 'search', (_, _) => gate.future);
+    h.runner.on(lrclib, 'lyrics.search', (_, _) => gate.future);
     h.play(b, entryId: 2);
     await h.advance(const Duration(seconds: 5));
     gate.complete(searchAnswer([]));
@@ -93,7 +93,7 @@ void main() {
     final own = Completer<RunOutcome>();
     final seen = await playBAfterFailureOnA(ownForB: own.future);
     final gate = Completer<RunOutcome>();
-    h.runner.on(lrclib, 'search', (_, _) => gate.future);
+    h.runner.on(lrclib, 'lyrics.search', (_, _) => gate.future);
     h.play(b, entryId: 2);
     await h.advance(const Duration(seconds: 15));
     gate.complete(searchAnswer([]));

@@ -60,7 +60,7 @@ class AbilitiesBlock extends StatelessWidget {
               if (opensLinks) l10n.onlineOpenLink,
             ],
           ),
-          if (manifest.scripts.containsKey('lyrics'))
+          if (manifest.scripts.containsKey('music.lyrics'))
             (
               KIcons.lyrics,
               l10n.pluginsKindLyrics,

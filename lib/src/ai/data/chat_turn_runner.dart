@@ -97,7 +97,7 @@ class ChatTurnRunner implements ModelRoundRunner {
       return await _runner.run(
         PluginRunRequest(
           installId: installId,
-          script: 'chat',
+          script: 'chat.reply',
           input: request.input,
           timeout: timeout,
           kinds: const {PluginKind.aiChat},
@@ -138,6 +138,6 @@ class ChatTurnRunner implements ModelRoundRunner {
   void reportRejected(ModelRoundRequest request, String reason) {
     final installId = request.conversation.installId;
     if (installId == null) return;
-    _runner.reportRejectedOutput(installId, 'chat', reason);
+    _runner.reportRejectedOutput(installId, 'chat.reply', reason);
   }
 }

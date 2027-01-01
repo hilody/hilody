@@ -17200,12 +17200,6 @@ abstract class AppLocalizations {
   /// **'Needs a newer Hilody: the plugin uses a newer plugin API than this version supports'**
   String get pluginsReasonNeedsNewerApp;
 
-  /// No description provided for @pluginsReasonUnsupportedKind.
-  ///
-  /// In en, this message translates to:
-  /// **'plugin.json: type is not a kind of plugin this Hilody runs'**
-  String get pluginsReasonUnsupportedKind;
-
   /// No description provided for @pluginsReasonMissingScript.
   ///
   /// In en, this message translates to:

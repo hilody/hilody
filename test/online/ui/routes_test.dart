@@ -156,7 +156,7 @@ void main() {
     for (final query in [
       '',
       '?sc=more',
-      '?sc=genre&t=Hot',
+      '?sc=music.genre&t=Hot',
       '?sc=more&t=Hot&g=2',
       '?sc=more&t=Hot&ar=',
     ]) {

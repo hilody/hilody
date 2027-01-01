@@ -46,9 +46,9 @@ class _Rows extends Fake implements PluginRows {
     final p = plugins.firstWhere((p) => p.id == row.installId);
     final json = streamingManifest(
       script: {
-        'search': 's.js',
-        'stream': 't.js',
-        if (p.resolve) 'resolve': 'r.js',
+        'music.search': 's.js',
+        'music.stream': 't.js',
+        if (p.resolve) 'music.link': 'r.js',
       },
     );
     if (p.webPage != null) {

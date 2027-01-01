@@ -511,7 +511,6 @@
     }
   },
   "pluginsReasonNeedsNewerApp": "Cần Hilody mới hơn: plugin dùng API plugin mới hơn bản này hỗ trợ",
-  "pluginsReasonUnsupportedKind": "plugin.json: type không phải loại plugin Hilody này chạy được",
   "pluginsReasonMissingScript": "Không thấy src/{detail} trong gói",
   "@pluginsReasonMissingScript": {
     "placeholders": {

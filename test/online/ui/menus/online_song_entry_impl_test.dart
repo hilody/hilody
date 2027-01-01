@@ -30,12 +30,12 @@ import '../../../support/test_cloud_connections.dart';
 
 const _web = 'https://music.audius.co/the-weeknd/blinding-lights';
 const _pages = {
-  'search': 'search.js',
-  'stream': 'stream.js',
-  'artist': 'artist.js',
-  'album': 'album.js',
+  'music.search': 'search.js',
+  'music.stream': 'stream.js',
+  'music.artist': 'artist.js',
+  'music.album': 'album.js',
 };
-const _noPages = {'search': 'search.js', 'stream': 'stream.js'};
+const _noPages = {'music.search': 'search.js', 'music.stream': 'stream.js'};
 const _refs = CardRefs(
   artists: [
     RefEntry(id: 'a1', name: 'The Weeknd'),

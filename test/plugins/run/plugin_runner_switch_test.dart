@@ -342,7 +342,7 @@ void main() {
       final outcome = await r.runner.run(
         runRequest(
           installId: id,
-          script: 'translate',
+          script: 'translate.lines',
           kinds: {PluginKind.translate, PluginKind.aiTranslate},
         ),
       );

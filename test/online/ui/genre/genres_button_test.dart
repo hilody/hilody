@@ -71,7 +71,7 @@ void main() {
   testWidgets('no home and genre.js: the icon is in the header', (
     tester,
   ) async {
-    await _root(tester, scripts: onlyScripts(['search', 'genre']));
+    await _root(tester, scripts: onlyScripts(['music.search', 'music.genre']));
     expect(_inHeader, findsOneWidget);
   });
 

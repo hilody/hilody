@@ -7,8 +7,8 @@ import '../../domain/contract/read_notes.dart';
 import '../../domain/contract/script_call.dart';
 import 'output_json.dart';
 
-/// Reads the output of `genre`: an array of `{title, input, group?}`.
-/// A `script` field is ignored: every entry runs `genre`. Throws
+/// Reads the output of `music.genre`: an array of `{title, input, group?}`.
+/// A `script` field is ignored: every entry runs `music.genre`. Throws
 /// [OnlineOutputException] for any other shape or when no entry is usable.
 GenreListRead readGenreListOutput(String json, DeclaredScripts scripts) {
   final data = decodeOutput(json);
@@ -54,7 +54,7 @@ GenreListRead readGenreListOutput(String json, DeclaredScripts scripts) {
         group: group,
         call: ScriptCall(
           installId: scripts.installId,
-          script: 'genre',
+          script: 'music.genre',
           input: input,
         ),
       ),

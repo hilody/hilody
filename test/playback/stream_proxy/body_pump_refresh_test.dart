@@ -64,7 +64,7 @@ void main() {
     return u;
   }
 
-  int streamRuns() => pr.w.runner.callsOf(pr.w.installId, 'stream');
+  int streamRuns() => pr.w.runner.callsOf(pr.w.installId, 'music.stream');
 
   test('an expired link is refreshed once and the body goes on', () async {
     final u = await opened();
@@ -158,7 +158,7 @@ void main() {
       final soon = clock.now().add(const Duration(minutes: 2, seconds: 30));
       pr.w.runner.answer(
         pr.w.installId,
-        'stream',
+        'music.stream',
         RunOk(
           jsonEncode({
             'url': sig(1),
@@ -176,7 +176,7 @@ void main() {
     test('a link near its expiry is refreshed in the background', () async {
       final u = await expiring();
       final gate = Completer<RunOutcome>();
-      pr.w.runner.on(pr.w.installId, 'stream', (_, _) => gate.future);
+      pr.w.runner.on(pr.w.installId, 'music.stream', (_, _) => gate.future);
       pr.w.fixture.forbidUnless((r) => r.query, {'sig=1', 'sig=2'});
       // The whole file is served while the fresh run is still going: the
       // open never waited for it.
@@ -202,7 +202,7 @@ void main() {
 
     test('a background refresh that fails changes nothing', () async {
       final u = await expiring();
-      pr.w.runner.answer(pr.w.installId, 'stream', const RunBusy());
+      pr.w.runner.answer(pr.w.installId, 'music.stream', const RunBusy());
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.cut, isFalse);
       expect(sha256.convert(got.bytes), sha256.convert(pr.body));
@@ -220,7 +220,7 @@ void main() {
       final soon = clock.now().add(const Duration(minutes: 5));
       pr.w.runner.answer(
         pr.w.installId,
-        'stream',
+        'music.stream',
         RunOk(
           jsonEncode({
             'url': sig(1),
@@ -302,7 +302,7 @@ void main() {
 
   test('the playthrough ending during a refresh records nothing', () async {
     final u = await opened(accepted: {'never'});
-    pr.w.runner.blockUntilCancelled(pr.w.installId, 'stream');
+    pr.w.runner.blockUntilCancelled(pr.w.installId, 'music.stream');
     final done = pr.drain(pr.pumpOf(u));
     await until(() => streamRuns() == 2);
     pr.w.playthroughs.lookup(pr.w.key(u))!.end();

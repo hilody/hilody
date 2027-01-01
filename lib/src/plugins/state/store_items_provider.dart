@@ -133,8 +133,7 @@ List<StoreItem> buildStoreItems(
                     : StoreItemState.installed)
               : entry.needsNewerApp
               ? StoreItemState.needsNewerApp
-              : entry.kind == PluginKind.streaming &&
-                    !entry.features.contains(browseOnlyFeature) &&
+              : entry.playsMusic &&
                     !streamingInstallAllowed(
                       unlocked: unlocked,
                       installId: id,

@@ -34,7 +34,7 @@ online browse/search/detail/genre/menu UI). See [stream-proxy.md](stream-proxy.m
 
 | Route under `/online` | Page | Notes |
 |---|---|---|
-| `/online` | `OnlinePage` -> `OnlineSourceRoot` | `CloudPage` (`online.cloudKind`), else `SourcePage` (`home`), `OnlineSearchRoot`, or `NoSourcePage` |
+| `/online` | `OnlinePage` -> `OnlineSourceRoot` | `CloudPage` (`online.cloudKind`), else `SourcePage` (`music.home`), `OnlineSearchRoot`, or `NoSourcePage` |
 | `search/:installId` (`?q=`) | `OnlineInputPage` | Search box, recents, autocomplete, link row |
 | `search/:installId/results?q=` (`&open=1`) | `OnlineResultsPage` | Results or `OnlineLinkPage` for pasted links |
 | `source/:installId/{album,playlist,artist}/:id` | `OnlineAlbumPage` / `OnlinePlaylistPage` / `OnlineArtistPage` | `OnlineDetailPage`; `:id` encoded once (`encodeItemId`), `detailRouteId` |
@@ -45,30 +45,30 @@ online browse/search/detail/genre/menu UI). See [stream-proxy.md](stream-proxy.m
 
 ## Run queue, scheduling, and failures
 
-`StreamingRunClient` (`search`, `stream`, `autocomplete`, `lyrics`) and
+`StreamingRunClient` (`music.search`, `.stream`, `.suggest`, `.lyrics`) and
 `OnlineBrowseClient` (`home`, `page`, `genres`, `album`, `playlist`, `artist`,
-`related`, `resolve`) are the sole entry points into `PluginRunner` for
+`related`, `resolve`: its Dart methods) are the sole entry points into `PluginRunner` for
 streaming plugins. All requests pass `kinds: {PluginKind.streaming}` and
-`logInput: false`; timeouts are 5 s for `autocomplete` and 20 s for all other
+`logInput: false`; timeouts are 5 s for `music.suggest` and 20 s for all other
 scripts.
 
 - **Serial per-install queue (`InstallRunQueue`, `onlineRunQueueProvider`).**
   Runs one script at a time per `installId` so whole-map `localStorage`
-  write-backs never race. Priority waiters (`stream`) jump ahead of normal
-  waiters (`search`, browse, `lyrics`); urgent `stream` (current track) jumps
+  write-backs never race. Priority waiters (`music.stream`) jump ahead of normal
+  waiters (`music.search`, browse, `music.lyrics`); urgent `music.stream` (current track) jumps
   ahead of non-urgent priority waiters (prefetch, early refresh) with a 5 s
   `maxWait` (mid-track refresh passes up to 20 s) -> `busy`.
-- **Preemption (cut rule).** `search`, browse, and `lyrics` runs are
-  preemptible: an urgent `stream` for the **same install** cancels the in-flight
+- **Preemption (cut rule).** `music.search`, browse, and `music.lyrics` runs are
+  preemptible: an urgent `music.stream` for the **same install** cancels the in-flight
   run, which requeues behind priority waiters and starts over each
   time (no limit: only the player asking for a link cuts it, and the
-  caller's cancel ends it). `lyrics` runs also set `yieldsToPriority: true` (cut by any
+  caller's cancel ends it). `music.lyrics` runs also set `yieldsToPriority: true` (cut by any
   priority waiter; cut twice -> `QueuePreempted` -> `busy`) and a 10 s queue
   cap.
   A caller's own cancel wins over preemption; a run that already completed is
-  kept; cross-install runs never preempt each other (urgent `stream` runs
+  kept; cross-install runs never preempt each other (urgent `music.stream` runs
   with `forPlayback: true`: `RunAdmission`'s playback queue and reserved slot).
-- **`autocomplete` isolation.** Runs outside `InstallRunQueue` with
+- **`music.suggest` isolation.** Runs outside `InstallRunQueue` with
   `persistStorage: false` (empty storage, never saved) so typing never waits
   behind a search. Newer calls (or `cancelAutocomplete`) cancel older ones
   (`OnlineAbandoned`). Never logs rejected output.
@@ -80,7 +80,7 @@ scripts.
 - **`OnlineBrowseClient` (`BrowseRunner`) and `StreamingRunClient.search` lock
   checks.** `OnlineBrowseClient` requires `DeclaredScripts`
   (`onlineSourceScriptsProvider`, ready only when manifest parses and Free lock
-  is off), refuses fixed script keys (`search`, `stream`, `autocomplete`, etc.)
+  is off), refuses the app's script names (those with a dot)
   in custom calls, and validates ids (`idProblem`) and pasted links
   (`checkPastedLink`) before running. Both `BrowseRunner` and
   `StreamingRunClient.search` (`streamingRunClientProvider` wired to
@@ -106,17 +106,17 @@ scripts.
 - **Isolate output reading (`run_reads.dart`).** Outputs > 64 KiB parse on a
   worker isolate using top-level functions (never capturing client/DB closures).
   Rejected outputs call `reportRejectedOutput` with fixed reasons; `reportProxyFailure`
-  logs post-`stream` proxy failures under script `stream`.
+  logs post-stream proxy failures under script `music.stream`.
 - **Failures (`OnlineFailure`, `decideOnlineRun`).** Classifies into **track**
   (`gone`, `unsupported`, `restricted`, `live`, `invalidOutput`, `blockedHost`,
   `pluginMissing`),
   **network** (`network`), or **source** (`rateLimited`, `paused`, `needsConfig`,
   `busy`, `timeout`, `pluginChanged`, `server`, `authFailed`, `authRequired`,
   `noScript`, `internal`) via `classifyFault` (see [plugins.md](plugins.md#canonical-runfault-mapping)).
-  `auth` is always source-level (`authRequired` on `stream`, `authFailed` on
+  `auth` is always source-level (`authRequired` on `music.stream`, `authFailed` on
   pages). **Browse-only sticky rule (`run_finish.dart`):** on browse scripts, an
   unreadable or empty output after a sticky fetch failure reports that failure
-  (while still logging the rejection); on `search`, unreadable output stays
+  (while still logging the rejection); on `music.search`, unreadable output stays
   `invalidOutput`.
 
 ## Source identity, prefs, and track persistence
@@ -130,11 +130,11 @@ package with the same name/author never inherits old tracks; update/repair
 preserves `installed_at`). A track belongs to the live install only when
 `sources.root == installId && sources.account == pluginSourceAccount(row)`.
 
-**View-only sources** (no `stream` script, `OnlineCapabilities.plays` false).
+**View-only sources** (no `music.stream` script, `OnlineCapabilities.plays` false).
 `OnlineTrackWriter` refuses every write that could add a `tracks` row
 (`OnlineWriteRefused`), so a tapped song plays nothing and says so. No radio
 (`OnlineCapabilities.radio`), and the AI's source list leaves them out. Pages,
-search, covers, links and a `lyrics` script work as for any source.
+search, covers, links and a `music.lyrics` script work as for any source.
 
 **Sources state and prefs (`online/domain/source/`, `online/state/source/`).**
 Setting `online.sources` stores `{used: {installId: epochMs}, pins: [installId]}`.
@@ -350,7 +350,7 @@ of a removed plugin come back only after it is installed again.
   search. `SuggestController` debounces 250 ms (max 6) and stops on
   `isPastedLinkText`. Pasted links never enter recents; `LinkOpenController`
   checks `checkPastedLink`, runs `metadata.regexp` in a killed isolate
-  (`matchLinkPattern`: 100 ms match, 2 s spawn), and calls `resolve`.
+  (`matchLinkPattern`: 100 ms match, 2 s spawn), and calls `music.link`.
 - **Results by kind (`domain/results/`, `ui/results/`):** chips are the app's
   kinds (songs, albums, artists, playlists; only those the source has cards or
   a filter for), then
@@ -367,9 +367,9 @@ of a removed plugin come back only after it is installed again.
   of the user (`NearEndListener.byScroll`), never by itself. The play queue is
   the songs on screen.
 - **Opening a link from elsewhere:** `linkTargetsProvider((url, openerId))`
-  lists the installed streaming plugins that declare `resolve` and whose
+  lists the installed streaming plugins that declare `music.link` and whose
   pattern takes the address (opener first, then install order; patterns run
-  one at a time, no `resolve`), each with `ownSite` (the host is the site of
+  one at a time, no `music.link`), each with `ownSite` (the host is the site of
   `metadata.webPage` or a name under it, a leading `www.` / `m.` of the page
   dropped; never for a shared suffix such as `github.io`; the plugin's own
   claim and only a hint) and `locked` (Free rule). The caller debounces
@@ -454,7 +454,7 @@ of a removed plugin come back only after it is installed again.
   filled button drops its word when there is no room. The page's ⋮
   (`openOnlinePageMenu`) has Play and Shuffle (they run what the two buttons
   run; an artist page has Shuffle only; dimmed with the reason while no song is
-  loaded), Library, Save as new playlist, Start radio (`related` and a loaded
+  loaded), Library, Save as new playlist, Start radio (`music.related` and a loaded
   song), Go to (artists), Copy, Open on source, and the footer once a song is
   loaded.
   The top result card's "Add to…" (`buildOnlineAddToMenu` /

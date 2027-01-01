@@ -55,7 +55,7 @@ Map<String, Object?> _item(String id, String title, String lyrics) => {
 /// The plugin: the automatic `search` (the song's tags) answers two copies,
 /// the manual one (free text) answers a live and an acoustic version.
 void _script(FakePluginRunner runner) {
-  runner.on(_pluginId, 'search', (request, _) {
+  runner.on(_pluginId, 'lyrics.search', (request, _) {
     final input = request.input;
     final manual = input is Map && input.containsKey('text');
     return searchAnswer(
@@ -155,7 +155,9 @@ void main() {
     await waitShown('r1', OnlineHow.auto);
     expect(
       runner.calls.any(
-        (c) => c.script == 'search' && (c.input as Map).containsKey('title'),
+        (c) =>
+            c.script == 'lyrics.search' &&
+            (c.input as Map).containsKey('title'),
       ),
       isTrue,
     );
@@ -203,7 +205,7 @@ void main() {
     expect(
       runner.calls.any(
         (c) =>
-            c.script == 'search' &&
+            c.script == 'lyrics.search' &&
             (c.input as Map)['text'] == '$_title $_artist',
       ),
       isTrue,

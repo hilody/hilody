@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../../../foundation/result.dart';
 import '../contract/shared_limits.dart';
 import '../package/json_read.dart';
+import '../package/manifest_rules.dart' show maxScripts;
 import '../package/package_limits.dart';
 import '../package/package_problem.dart';
 import '../package/plugin_languages.dart';
@@ -25,8 +26,8 @@ final _slug = RegExp(r'^[a-z0-9_-]{1,64}$');
 /// absolute, and `sha256` / `size` when present. A bad `icon` only drops the
 /// icon; a bad `languages` means global.
 ///
-/// An entry whose `apiVersion` is newer, or whose `type` is not one of the
-/// four kinds, is kept with [CatalogEntry.needsNewerApp] true.
+/// An entry whose `apiVersion` is newer, or whose `scripts` (or older `type`)
+/// give no kind this app runs, is kept with [CatalogEntry.needsNewerApp] true.
 ///
 /// [isReferenceAllowed] is the caller's address policy (public against local
 /// addresses); it gets each resolved `path` and `icon`. The parser itself
@@ -97,10 +98,19 @@ Result<Catalog, CatalogProblem> parseCatalog(
 CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
   final slug = json['slug'];
   if (slug is! String || !_slug.hasMatch(slug)) return null;
+  final listed = json['scripts'];
+  final scripts = _strings(listed, maxScripts);
+  final declaredAi = json['usesAi'] ?? false;
+  if (listed != null && scripts == null || declaredAi is! bool) return null;
   final type = json['type'];
-  if (type is! String) return null;
-  // An unknown type is kept (see `needsNewerApp`).
-  final kind = PluginKind.fromWire(type);
+  if (scripts == null && type is! String) return null;
+  // What gives no kind is kept (see `needsNewerApp`).
+  final kind = scripts == null
+      ? PluginKind.fromWire(type)
+      : pluginKindOf(scripts, usesAi: declaredAi);
+  final usesAi = scripts == null
+      ? kind == PluginKind.aiTranslate || kind == PluginKind.aiChat
+      : declaredAi || kind == PluginKind.aiChat;
   final name = _text(json['name'], min: 1, max: 80);
   final version = json['version'];
   final apiVersion = json['apiVersion'];
@@ -109,7 +119,13 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
     return null;
   }
   if (apiVersion is! int || apiVersion < 1) return null;
-  final features = _features(json['features']);
+  final features = json['features'] == null
+      ? const <String>[]
+      : _strings(
+          json['features'],
+          maxFeatureNames,
+          maxLength: maxFeatureNameLength,
+        );
   final author = _text(json['author'], max: 80, optional: true);
   final description = _text(
     json['description'],
@@ -146,6 +162,8 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
     sha256: (sha256 as String?)?.toLowerCase(),
     size: size as int?,
     features: features,
+    scripts: scripts,
+    usesAi: usesAi,
   );
 }
 
@@ -170,15 +188,13 @@ Uri? _reference(Object? value, Uri url, bool Function(Uri) allowed) {
   return allowed(resolved) ? resolved : null;
 }
 
-/// `features`: absent, or at most [maxEntryFeatures] names of 1 to
-/// [maxFeatureNameLength] characters; null for anything else.
-List<String>? _features(Object? value) {
-  if (value == null) return const [];
-  if (value is! List || value.length > maxEntryFeatures) return null;
+/// A list of at most [maxItems] names, each of 1 to [maxLength] characters
+/// when given; null for anything else.
+List<String>? _strings(Object? value, int maxItems, {int? maxLength}) {
+  if (value is! List || value.length > maxItems) return null;
   for (final item in value) {
     if (item is! String ||
-        item.runes.isEmpty ||
-        item.runes.length > maxFeatureNameLength) {
+        maxLength != null && (item.isEmpty || item.runes.length > maxLength)) {
       return null;
     }
   }

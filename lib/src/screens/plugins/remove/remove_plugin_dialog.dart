@@ -28,7 +28,7 @@ class RemovePluginDetails extends ConsumerWidget {
   /// Songs with lyrics saved from this plugin (they stay after the remove).
   final int savedLyrics;
 
-  /// A music source with a `lyrics` script: its saved and pinned lyrics stay,
+  /// A music source with a `music.lyrics` script: its saved and pinned lyrics stay,
   /// which the "Vẫn giữ" box says in one more line.
   final bool keepsLyrics;
 

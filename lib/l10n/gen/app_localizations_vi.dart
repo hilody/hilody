@@ -11576,10 +11576,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Cần Hilody mới hơn: plugin dùng API plugin mới hơn bản này hỗ trợ';
 
   @override
-  String get pluginsReasonUnsupportedKind =>
-      'plugin.json: type không phải loại plugin Hilody này chạy được';
-
-  @override
   String pluginsReasonMissingScript(String detail) {
     return 'Không thấy src/$detail trong gói';
   }

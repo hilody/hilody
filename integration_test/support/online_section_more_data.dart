@@ -138,11 +138,11 @@ Future<RunOutcome> _after(RunOutcome o) =>
 class SmScript extends PgScript {
   SmScript() : super(PgVariant.normal, wire: false) {
     runner
-      ..on(sourceId, 'home', (_, _) => _after(RunOk(homeTabsJson)))
+      ..on(sourceId, 'music.home', (_, _) => _after(RunOk(homeTabsJson)))
       ..on(sourceId, 'tab1', (_, _) => _after(RunOk(smTabJson)))
       ..on(sourceId, 'tab2', (_, _) => _after(RunOk(playlistGridJson)))
-      ..on(sourceId, 'artist', (_, _) => _after(RunOk(smArtistJson)))
-      ..on(sourceId, 'search', (req, _) {
+      ..on(sourceId, 'music.artist', (_, _) => _after(RunOk(smArtistJson)))
+      ..on(sourceId, 'music.search', (req, _) {
         final filter = (req.input as Map?)?['filter'] as String?;
         if (filter != null) searchFilters.add(filter);
         return _after(RunOk(smSearchJson));

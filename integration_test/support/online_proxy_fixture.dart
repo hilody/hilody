@@ -301,7 +301,7 @@ class OnlineWorld {
       draftOf(package, folder),
       PluginSource.repo(url, slug),
     );
-    runner.on(id, 'stream', (request, _) {
+    runner.on(id, 'music.stream', (request, _) {
       final item = (request.input! as Map)['id']! as String;
       final host = item == 'e' ? 'cdn.example.test' : 'stream.example.test';
       return RunOk(

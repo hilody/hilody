@@ -22,7 +22,11 @@ void main() {
       final c = await h.installLyrics('c');
       final gates = <String, Completer<RunOutcome>>{};
       for (final id in [b, c]) {
-        h.runner.on(id, 'search', (_, _) => (gates[id] = Completer()).future);
+        h.runner.on(
+          id,
+          'lyrics.search',
+          (_, _) => (gates[id] = Completer()).future,
+        );
       }
       final String a;
       if (ownPaused) {
@@ -33,7 +37,11 @@ void main() {
         h.play(t);
       } else {
         a = await h.installLyrics('a');
-        h.runner.on(a, 'search', (_, _) => (gates[a] = Completer()).future);
+        h.runner.on(
+          a,
+          'lyrics.search',
+          (_, _) => (gates[a] = Completer()).future,
+        );
         final t = await h.addSongRow('a.flac');
         h.container.listen(trackLyricsProvider(t), (_, _) {});
         h.play(t);
@@ -45,8 +53,8 @@ void main() {
       await h.advance(const Duration(seconds: 3));
       expect(h.runner.cancelled, isEmpty);
       expect(h.sourceLyrics.cancelled, 0);
-      expect(h.runner.callsOf(b, 'search'), 1);
-      expect(h.runner.callsOf(c, 'search'), 1);
+      expect(h.runner.callsOf(b, 'lyrics.search'), 1);
+      expect(h.runner.callsOf(c, 'lyrics.search'), 1);
     });
   }
 }

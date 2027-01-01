@@ -21,19 +21,19 @@ const autocompleteTimeout = Duration(seconds: 5);
 const pageRunTimeout = Duration(seconds: 20);
 const streamRunTimeout = Duration(seconds: 20);
 
-/// How long a `stream` call waits for its turn.
+/// How long a `music.stream` call waits for its turn.
 const streamQueueWait = Duration(seconds: 5);
 
-/// How long a source `lyrics` call waits for its turn (and again after a cut).
+/// How long a source `music.lyrics` call waits for its turn (and again after a cut).
 const lyricsQueueWait = Duration(seconds: 10);
 
 /// The only way the online module runs a streaming plugin's scripts.
 ///
-/// `search` and `stream` run one at a time per install (a `stream` goes
+/// `music.search` and `music.stream` run one at a time per install (a stream goes
 /// ahead of waiting searches and, by default, cuts a search or browse run in
-/// flight of the same install; the cut run starts over). `autocomplete`
+/// flight of the same install; the cut run starts over). `music.suggest`
 /// runs outside that queue with empty storage that is never saved, and a
-/// newer autocomplete cancels the older one.
+/// newer suggestion run cancels the older one.
 /// Inputs are never written to the run log: they hold what the user typed.
 class StreamingRunClient {
   StreamingRunClient(
@@ -65,7 +65,7 @@ class StreamingRunClient {
   }) async {
     final request = PluginRunRequest(
       installId: installId,
-      script: 'search',
+      script: 'music.search',
       input: {'query': checkedQuery(query), 'next': ?next, 'filter': ?filter},
       timeout: pageRunTimeout,
       kinds: const {PluginKind.streaming},
@@ -83,7 +83,7 @@ class StreamingRunClient {
       finish: (outcome) => finishOnlineRun<PageRead>(
         _runner,
         installId,
-        'search',
+        'music.search',
         outcome,
         OnlineScriptRole.page,
         (json) => readSearchIn(_isolate, json, next),
@@ -99,7 +99,7 @@ class StreamingRunClient {
   /// A playable answer, or [StreamUnsupported] (returned as `OnlineOk`: the
   /// caller maps it to the item-level cause and keeps the media type).
   /// [urgent] (the current track) cuts a search or browse run in flight of
-  /// the same install; a prefetch passes false. A `stream` is never cut.
+  /// the same install; a prefetch passes false. A `music.stream` is never cut.
   /// [maxWait] overrides how long the call waits for its turn.
   /// An urgent call may take the slot reserved for playback: a link that is
   /// not fetched to be played (a download) passes `urgent: false`.
@@ -116,14 +116,14 @@ class StreamingRunClient {
       installId,
       PluginRunRequest(
         installId: installId,
-        script: 'stream',
+        script: 'music.stream',
         input: {'id': itemId, if (fresh) 'fresh': true},
         timeout: streamRunTimeout,
         kinds: const {PluginKind.streaming},
         logInput: false,
         urgent: urgent,
         forPlayback: urgent,
-        // Playback and downloads of the user; the AI has no `stream` call.
+        // Playback and downloads of the user; the AI has no `music.stream` call.
         webSession: true,
       ),
       urgent: urgent,
@@ -132,7 +132,7 @@ class StreamingRunClient {
       finish: (outcome) => finishOnlineRun<StreamRead>(
         _runner,
         installId,
-        'stream',
+        'music.stream',
         outcome,
         OnlineScriptRole.stream,
         (json) => readStreamIn(_isolate, json),
@@ -140,9 +140,9 @@ class StreamingRunClient {
     );
   }
 
-  /// Runs the install's `lyrics` script for [itemId] and returns the raw
+  /// Runs the install's `music.lyrics` script for [itemId] and returns the raw
   /// outcome (the lyrics module reads it). Not priority and not urgent: any
-  /// waiting `stream` cuts it once (it runs again), a second cut or a wait
+  /// waiting `music.stream` cuts it once (it runs again), a second cut or a wait
   /// over [lyricsQueueWait] is [RunBusy]; a search is never cut by it. The
   /// input is never logged and a rate limit does not pause the plugin.
   /// [guard] runs inside the turn: a non-null answer ends the call with it
@@ -156,7 +156,7 @@ class StreamingRunClient {
     if (itemId.isEmpty) throw ArgumentError('itemId must not be empty');
     final request = PluginRunRequest(
       installId: installId,
-      script: 'lyrics',
+      script: 'music.lyrics',
       input: {'id': itemId},
       timeout: pageRunTimeout,
       kinds: const {PluginKind.streaming},
@@ -210,7 +210,7 @@ class StreamingRunClient {
       final outcome = await _runner.run(
         PluginRunRequest(
           installId: installId,
-          script: 'autocomplete',
+          script: 'music.suggest',
           input: {'query': text},
           timeout: autocompleteTimeout,
           kinds: const {PluginKind.streaming},
@@ -225,7 +225,7 @@ class StreamingRunClient {
       return await finishOnlineRun<List<String>>(
         _runner,
         installId,
-        'autocomplete',
+        'music.suggest',
         outcome,
         OnlineScriptRole.page,
         (json) => Future.value(readAutocompleteOutput(json)),
@@ -243,7 +243,7 @@ class StreamingRunClient {
   /// Cancels the install's running autocomplete (it returns `OnlineAbandoned`).
   void cancelAutocomplete(String id) => _autocompletes.remove(id)?.cancel();
 
-  /// Queues a priority `stream` run of [request]; past [maxWait] the call is
+  /// Queues a priority `music.stream` run of [request]; past [maxWait] the call is
   /// `busy`.
   Future<OnlineResult<T>> _queued<T>(
     String installId,

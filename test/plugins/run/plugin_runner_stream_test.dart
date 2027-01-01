@@ -78,7 +78,7 @@ void main() {
     bool persistStorage = true,
     void Function(String json)? onEvent,
   }) => runRequest(
-    script: 'search',
+    script: 'lyrics.search',
     timeout: timeout,
     persistStorage: persistStorage,
     stream: StreamOptions(

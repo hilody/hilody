@@ -137,9 +137,9 @@ class DetailScript {
 
   void _wire() {
     runner
-      ..on(sourceId, 'home', (_, _) => _after(RunOk(homeJson)))
-      ..on(sourceId, 'album', (req, _) => _album(req.input))
-      ..on(sourceId, 'artist', (_, _) => _whole(artistJson))
-      ..on(sourceId, 'related', (_, _) => _after(RunOk(relatedJson)));
+      ..on(sourceId, 'music.home', (_, _) => _after(RunOk(homeJson)))
+      ..on(sourceId, 'music.album', (req, _) => _album(req.input))
+      ..on(sourceId, 'music.artist', (_, _) => _whole(artistJson))
+      ..on(sourceId, 'music.related', (_, _) => _after(RunOk(relatedJson)));
   }
 }

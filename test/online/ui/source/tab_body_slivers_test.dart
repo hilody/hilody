@@ -16,7 +16,7 @@ const _lazy = PageSection(
   title: 'Later',
   layout: SectionLayout.list,
   cards: [],
-  lazy: ScriptCall(installId: 'x', script: 'home', input: 'more'),
+  lazy: ScriptCall(installId: 'x', script: 'music.home', input: 'more'),
 );
 
 PageSection _list(String title) => PageSection(

@@ -93,7 +93,7 @@ void main() {
       installId: id,
       pluginName: 'Demo',
       version: '1',
-      script: 'search',
+      script: 'lyrics.search',
       kind: 'server',
     );
 
@@ -148,7 +148,7 @@ void main() {
           installId: testInstallId(9),
           pluginName: 'Demo',
           version: '1',
-          script: 'search',
+          script: 'lyrics.search',
           kind: 'server',
         ),
       );

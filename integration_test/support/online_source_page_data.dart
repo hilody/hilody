@@ -134,9 +134,9 @@ final emptyTabJson = jsonEncode({'items': <Object?>[]});
 
 /// Fake streaming plugin: manifest script keys with their files.
 const pageScripts = <String, Object?>{
-  'home': 'home.js',
-  'search': 'search.js',
-  'stream': 'stream.js',
+  'music.home': 'home.js',
+  'music.search': 'search.js',
+  'music.stream': 'stream.js',
   'tab1': 'tab1.js',
   'tab2': 'tab2.js',
   'tab3': 'tab3.js',
@@ -146,8 +146,8 @@ const pageScripts = <String, Object?>{
 
 /// The same plugin with no `home`: its root stays the search root.
 const searchOnlyScripts = <String, Object?>{
-  'search': 'search.js',
-  'stream': 'stream.js',
+  'music.search': 'search.js',
+  'music.stream': 'stream.js',
 };
 
 /// Recent searches shown on the search-only root.

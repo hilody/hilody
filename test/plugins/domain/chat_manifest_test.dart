@@ -17,17 +17,17 @@ void main() {
   });
 
   test('chat block on a translate plugin refused', () {
-    expectInvalid(aiManifest((_) {}, 'translate')..['chat'] = {}, 'chat');
+    expectInvalid(translateManifest()..['chat'] = {}, 'chat');
   });
 
   test('ai-chat without chat block refused', () {
     expectInvalid(chatManifest((j) => j.remove('chat')), 'chat');
   });
 
-  test('ai-chat without the chat script refused', () {
+  test('a chat block without the chat script refused', () {
     expectInvalid(
-      chatManifest((j) => j['script'] = {'translate': 'translate.js'}),
-      'script.chat',
+      chatManifest((j) => j['script'] = {'music.search': 'search.js'}),
+      'chat',
     );
   });
 

@@ -51,7 +51,7 @@ Override _manifest({required bool lyricsScript}) =>
             scripts: {
               for (final e in base.scripts.entries)
                 if (e.key != 'lyrics') e.key: e.value,
-              if (lyricsScript) 'lyrics': 'l.js',
+              if (lyricsScript) 'music.lyrics': 'l.js',
             },
           ),
           data: const PluginConfigData(),
@@ -85,7 +85,7 @@ List<Override> _coldStatus({required bool lyricsScript, Future<void>? gate}) {
     scripts: {
       for (final e in base.scripts.entries)
         if (e.key != 'lyrics') e.key: e.value,
-      if (lyricsScript) 'lyrics': 'l.js',
+      if (lyricsScript) 'music.lyrics': 'l.js',
     },
   );
   return [

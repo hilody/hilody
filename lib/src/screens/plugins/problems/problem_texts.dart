@@ -54,8 +54,7 @@ String packageProblemText(AppLocalizations l10n, PackageProblem problem) {
           ? l10n.pluginsReasonInvalidManifestPlain
           : l10n.pluginsReasonInvalidManifest(detail),
     UnknownConfigFormat() => l10n.pluginsReasonUnknownFormat(detail),
-    NeedsNewerApp() => l10n.pluginsReasonNeedsNewerApp,
-    UnsupportedKind() => l10n.pluginsReasonUnsupportedKind,
+    NeedsNewerApp() || UnsupportedKind() => l10n.pluginsReasonNeedsNewerApp,
     NotAZip() => l10n.pluginsReasonNotZip,
     PackageTooLarge() => l10n.pluginsReasonTooLarge,
     CodeNotAllowed() => l10n.pluginsReasonSeekbarCode(detail),

@@ -37,7 +37,7 @@ void main() {
   testWidgets('one run for a burst of typing, after 250 ms of quiet', (
     tester,
   ) async {
-    runner.answer(install, 'autocomplete', names(['Blinding Lights']));
+    runner.answer(install, 'music.suggest', names(['Blinding Lights']));
     final c = open();
     c.listen(suggestControllerProvider(install), (_, _) {});
     ctl(c).typed('b');
@@ -46,21 +46,21 @@ void main() {
     await tester.pump(_step);
     ctl(c).typed('bli');
     await tester.pump(_wait - const Duration(milliseconds: 1));
-    expect(runner.callsOf(install, 'autocomplete'), 0);
+    expect(runner.callsOf(install, 'music.suggest'), 0);
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump();
-    expect(runner.callsOf(install, 'autocomplete'), 1);
+    expect(runner.callsOf(install, 'music.suggest'), 1);
     expect(shown(c), ['Blinding Lights']);
   });
 
   testWidgets('a pasted link asks the plugin for nothing', (tester) async {
-    runner.answer(install, 'autocomplete', names(['Blinding Lights']));
+    runner.answer(install, 'music.suggest', names(['Blinding Lights']));
     final c = open();
     c.listen(suggestControllerProvider(install), (_, _) {});
     ctl(c).typed(' HTTPS://youtu.be/x');
     await tester.pump(_wait * 2);
     await tester.pump();
-    expect(runner.callsOf(install, 'autocomplete'), 0);
+    expect(runner.callsOf(install, 'music.suggest'), 0);
     expect(shown(c), isEmpty);
   });
 
@@ -69,7 +69,7 @@ void main() {
     var n = 0;
     runner.on(
       install,
-      'autocomplete',
+      'music.suggest',
       (_, _) => n++ == 0 ? first.future : names(['Levitating']),
     );
     final c = open();
@@ -91,7 +91,7 @@ void main() {
     var n = 0;
     runner.on(
       install,
-      'autocomplete',
+      'music.suggest',
       (_, _) => n++ == 0 ? pending.future : names(['Shape of You']),
     );
     final c = open();
@@ -111,20 +111,20 @@ void main() {
   testWidgets('dispose during the debounce leaves no timer and no run', (
     tester,
   ) async {
-    runner.answer(install, 'autocomplete', names(['x']));
+    runner.answer(install, 'music.suggest', names(['x']));
     final c = open();
     final sub = c.listen(suggestControllerProvider(install), (_, _) {});
     ctl(c).typed('blin');
     sub.close();
     await tester.pump(_wait * 2);
-    expect(runner.callsOf(install, 'autocomplete'), 0);
+    expect(runner.callsOf(install, 'music.suggest'), 0);
     // flutter_test fails the test on a timer still pending here.
   });
 
   testWidgets('at most 6 suggestions', (tester) async {
     runner.answer(
       install,
-      'autocomplete',
+      'music.suggest',
       names([for (var i = 0; i < 10; i++) 'Song $i']),
     );
     final c = open();
@@ -137,17 +137,17 @@ void main() {
   });
 
   testWidgets('a source without autocomplete never runs', (tester) async {
-    runner.answer(install, 'autocomplete', names(['x']));
+    runner.answer(install, 'music.suggest', names(['x']));
     final c = open(autocomplete: false);
     c.listen(suggestControllerProvider(install), (_, _) {});
     ctl(c).typed('song');
     await tester.pump(_wait * 2);
-    expect(runner.callsOf(install, 'autocomplete'), 0);
+    expect(runner.callsOf(install, 'music.suggest'), 0);
     expect(shown(c), isEmpty);
   });
 
   testWidgets('blank text clears and does not run', (tester) async {
-    runner.answer(install, 'autocomplete', names(['Levitating']));
+    runner.answer(install, 'music.suggest', names(['Levitating']));
     final c = open();
     c.listen(suggestControllerProvider(install), (_, _) {});
     ctl(c).typed('lev');
@@ -157,13 +157,13 @@ void main() {
     ctl(c).typed('   ');
     expect(shown(c), isEmpty);
     await tester.pump(_wait * 2);
-    expect(runner.callsOf(install, 'autocomplete'), 1);
+    expect(runner.callsOf(install, 'music.suggest'), 1);
   });
 
   testWidgets('a failure shows no suggestions', (tester) async {
     runner.answer(
       install,
-      'autocomplete',
+      'music.suggest',
       const RunScriptError(RunErrorKind.server, 'm'),
     );
     final c = open();

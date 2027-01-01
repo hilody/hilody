@@ -43,7 +43,7 @@ void main() {
     track = await h.addRemoteSong(src, 'vid1');
     h.runner.answer(
       lrclib,
-      'search',
+      'lyrics.search',
       // Of another length: the source is still asked for a better one.
       searchAnswer([
         searchItem(id: 'x', lyrics: _lrclibText, durationMs: 202000),
@@ -79,7 +79,7 @@ void main() {
   group('the source in the order', () {
     test('first and on by default: its lyrics end the search, LRCLIB is '
         'cancelled', () async {
-      h.runner.blockUntilCancelled(lrclib, 'search');
+      h.runner.blockUntilCancelled(lrclib, 'lyrics.search');
       h.sourceLyrics.answerLyrics(src, _srcText);
       h.play(track);
       final sub = watch(track);
@@ -318,7 +318,7 @@ void main() {
         h.play(track);
         final sub = watch(track);
         await h.until(() => h.sourceLyrics.callsOf(src) == 1);
-        h.runner.answer(lrclib, 'search', searchAnswer([]));
+        h.runner.answer(lrclib, 'lyrics.search', searchAnswer([]));
         await h.container.read(onlineLyricsCommandsProvider).reject(track);
         gate.complete(lyricsAnswer());
         await h.until(() => sub.read() is LyricsNotFound);
@@ -385,7 +385,7 @@ void main() {
       () async {
         h.sourceLyrics.answerLyrics(src, _srcText);
         final gate = Completer<RunOutcome>();
-        h.runner.on(lrclib, 'search', (_, _) => gate.future);
+        h.runner.on(lrclib, 'lyrics.search', (_, _) => gate.future);
         h.play(track, playing: false);
         final sub = watch(track);
         await h.until(() => h.runner.callsOf(lrclib) == 1);
@@ -424,7 +424,7 @@ void main() {
       () async {
         h.sourceLyrics.answer(src, const RunBusy());
         final gate = Completer<RunOutcome>();
-        h.runner.on(lrclib, 'search', (_, _) => gate.future);
+        h.runner.on(lrclib, 'lyrics.search', (_, _) => gate.future);
         h.play(track);
         final sub = watch(track);
         await h.until(() => h.runner.callsOf(lrclib) == 1);
@@ -449,7 +449,7 @@ void main() {
         h.sourceLyrics.answerLyrics(src, _srcText);
         h.runner.answer(
           lrclib,
-          'search',
+          'lyrics.search',
           const RunFailed(RunFailReason.timeout),
         );
         h.play(track, playing: false);
@@ -473,7 +473,7 @@ void main() {
           () => h.container.read(streamingLyricsSourcesProvider).isNotEmpty,
         );
         await spin();
-        h.runner.answer(lrclib, 'search', const RunBusy());
+        h.runner.answer(lrclib, 'lyrics.search', const RunBusy());
         h.play(local, playing: false);
         final sub = watch(local);
         await h.until(() => sub.read() is LyricsLookupFailed);
@@ -494,7 +494,7 @@ void main() {
         'while its driver builds', () async {
       final a = await h.addSongRow('a.flac');
       final b = await h.addSongRow('b.flac');
-      h.runner.answer(lrclib, 'search', const RunBusy());
+      h.runner.answer(lrclib, 'lyrics.search', const RunBusy());
       final first = songTarget(id: a.value);
       final second = songTarget(id: b.value);
       h.container.listen(lookupDriverProvider(first), (_, _) {});

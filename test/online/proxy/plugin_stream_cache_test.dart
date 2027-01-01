@@ -340,7 +340,7 @@ void main() {
     var rig = await app();
     await play(rig);
     config = {'quality': 'low'};
-    rig.w.runner.blockUntilCancelled(rig.w.installId, 'stream');
+    rig.w.runner.blockUntilCancelled(rig.w.installId, 'music.stream');
     final abandon = Completer<void>();
     final opening = rig.open(await rig.url(), abandon.future);
     await until(() => rig.w.runner.calls.length == 2);
@@ -605,7 +605,7 @@ void main() {
     );
     final url = await rig.url();
     expect(await rig.open(url), isNotNull);
-    rig.w.runner.on(rig.w.installId, 'stream', (_, _) {
+    rig.w.runner.on(rig.w.installId, 'music.stream', (_, _) {
       // Same size, other payload bytes.
       for (var i = 417 + 100; i < body.length; i += 417) {
         body[i] = 7;

@@ -105,13 +105,13 @@ void main() {
     final run = RunState(
       entries: [
         logEvent(
-          script: 'lyrics',
+          script: 'lyrics.get',
           kind: 'rateLimited',
           query: {'title': 'Nắng ấm xa dần'},
         ),
         logEvent(
           ago: const Duration(minutes: 5),
-          script: 'search',
+          script: 'lyrics.search',
           console: ['[warn] fallback to interface3'],
         ),
         logEvent(
@@ -122,7 +122,7 @@ void main() {
       ],
     );
     await _pump(tester, run: run);
-    expect(find.text('lyrics · “Nắng ấm xa dần”'), findsOneWidget);
+    expect(find.text('lyrics.get · “Nắng ấm xa dần”'), findsOneWidget);
     expect(find.text('Error: too many requests (429)'), findsOneWidget);
     expect(find.text('Console output only'), findsOneWidget);
     expect(find.text('[warn] fallback to interface3'), findsOneWidget);

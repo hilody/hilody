@@ -655,7 +655,7 @@ Future<void> _measure(int rows) async {
     final prefix = 'm$rows-$run';
     final pages = rows ~/ perPage;
     final runner = FakePluginRunner()
-      ..answerInOrder(installId, 'search', [
+      ..answerInOrder(installId, 'music.search', [
         for (var p = 0; p < pages; p++)
           _page(prefix, p, perPage, next: p + 1 < pages ? 'n${p + 1}' : null),
       ]);

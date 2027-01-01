@@ -36,12 +36,15 @@ void main() {
         h.container.read(onlineLookupsProvider).isIdle(target.jobKey);
   }
 
-  void plain(String id, String text) =>
-      h.runner.answer(id, 'search', searchAnswer([searchItem(lyrics: text)]));
+  void plain(String id, String text) => h.runner.answer(
+    id,
+    'lyrics.search',
+    searchAnswer([searchItem(lyrics: text)]),
+  );
 
   /// The answer lands after the recomputes of the start, as on a network.
   void late(String id, RunOutcome outcome) =>
-      h.runner.on(id, 'search', (_, _) async {
+      h.runner.on(id, 'lyrics.search', (_, _) async {
         await pumpEventQueue();
         return outcome;
       });
@@ -56,7 +59,7 @@ void main() {
     h.container.listen(trackLyricsProvider(t), (_, s) => states.add(s));
     h.play(t);
     await h.advance(const Duration(minutes: 10));
-    expect(h.runner.callsOf(b, 'search'), 4);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 4);
     expect(wantedIdle(), isFalse);
     final from = states.indexWhere((s) => s is LyricsShown);
     expect(from, isNonNegative);
@@ -64,7 +67,7 @@ void main() {
     // Hours later nothing wakes it: still 4.
     h.clock = h.clock.add(const Duration(hours: 3));
     await h.advance(const Duration(seconds: 30));
-    expect(h.runner.callsOf(b, 'search'), 4);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 4);
   });
 
   test('a result over the size limit counts: asked three times over plain '
@@ -78,11 +81,11 @@ void main() {
     h.container.listen(trackLyricsProvider(t), (_, _) {});
     h.play(t);
     await h.advance(const Duration(minutes: 10));
-    expect(h.runner.callsOf(b, 'search'), 4);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 4);
     expect(wantedIdle(), isFalse);
     h.clock = h.clock.add(const Duration(hours: 3));
     await h.advance(const Duration(seconds: 30));
-    expect(h.runner.callsOf(b, 'search'), 4);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 4);
   });
 
   test('a database error while the answer is written counts: asked three '
@@ -99,10 +102,10 @@ void main() {
     h.container.listen(trackLyricsProvider(t), (_, _) {});
     h.play(t);
     await h.advance(const Duration(minutes: 10));
-    expect(h.runner.callsOf(b, 'search'), 4);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 4);
     h.clock = h.clock.add(const Duration(hours: 3));
     await h.advance(const Duration(seconds: 30));
-    expect(h.runner.callsOf(b, 'search'), 4);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 4);
   });
 
   test('a source that asks for a wait longer than 15 minutes rests after '
@@ -112,13 +115,13 @@ void main() {
     plain(a, 'words');
     h.runner.on(
       b,
-      'search',
+      'lyrics.search',
       (_, _) async => RunPaused(h.clock.add(const Duration(minutes: 20))),
     );
     h.container.listen(trackLyricsProvider(t), (_, _) {});
     h.play(t);
     await h.advanceFar(const Duration(minutes: 100));
-    expect(h.runner.callsOf(b, 'search'), 4);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 4);
   });
 
   test(
@@ -129,7 +132,7 @@ void main() {
       plain(a, 'words');
       h.runner.answer(
         b,
-        'search',
+        'lyrics.search',
         const RunScriptError(
           RunErrorKind.rateLimited,
           'rate limited',
@@ -139,7 +142,7 @@ void main() {
       h.container.listen(trackLyricsProvider(t), (_, _) {});
       h.play(t);
       await h.advanceFar(const Duration(minutes: 100));
-      expect(h.runner.callsOf(b, 'search'), 4);
+      expect(h.runner.callsOf(b, 'lyrics.search'), 4);
     },
   );
 
@@ -164,16 +167,16 @@ void main() {
     var sub = h.container.listen(trackLyricsProvider(t), (_, _) {});
     h.play(t);
     await h.advance(const Duration(minutes: 6));
-    expect(h.runner.callsOf(b, 'search'), 4);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 4);
     sub.close();
     h.play(other, entryId: 2);
     await h.advance(const Duration(minutes: 20));
     plain(b, '[00:01.00] words');
-    final before = h.runner.callsOf(b, 'search');
+    final before = h.runner.callsOf(b, 'lyrics.search');
     sub = h.container.listen(trackLyricsProvider(t), (_, _) {});
     h.play(t, entryId: 3);
     await h.advance(const Duration(minutes: 3));
-    expect(h.runner.callsOf(b, 'search') - before, 1);
+    expect(h.runner.callsOf(b, 'lyrics.search') - before, 1);
     expect((sub.read() as LyricsShown).lyrics.synced, isTrue);
   });
 
@@ -199,13 +202,17 @@ void main() {
         );
     await h.advance(const Duration(seconds: 5));
     for (var i = 0; i < 3; i++) {
-      final before = h.runner.callsOf(b, 'search');
+      final before = h.runner.callsOf(b, 'lyrics.search');
       final c = h.newContainer();
       final sub = c.listen(trackLyricsProvider(t), (_, _) {});
       await h.advance(const Duration(seconds: 5));
       sub.close();
       c.dispose();
-      expect(h.runner.callsOf(b, 'search') - before, 0, reason: 'play $i');
+      expect(
+        h.runner.callsOf(b, 'lyrics.search') - before,
+        0,
+        reason: 'play $i',
+      );
     }
   });
 
@@ -216,14 +223,14 @@ void main() {
     var online = false;
     h.runner.on(
       a,
-      'search',
+      'lyrics.search',
       (_, _) async => online
           ? searchAnswer([searchItem(lyrics: 'words')])
           : const RunFailed(RunFailReason.timeout),
     );
     // b times out 10 s after it is asked: its wait ends after a's.
     final slow = <(Completer<RunOutcome>, DateTime)>[];
-    h.runner.on(b, 'search', (_, _) {
+    h.runner.on(b, 'lyrics.search', (_, _) {
       if (online) {
         return Future.value(
           searchAnswer([searchItem(lyrics: '[00:01.00] words')]),
@@ -244,9 +251,9 @@ void main() {
       }
     }
     online = true;
-    final before = h.runner.callsOf(b, 'search');
+    final before = h.runner.callsOf(b, 'lyrics.search');
     await h.advance(const Duration(minutes: 5));
-    expect(h.runner.callsOf(b, 'search') - before, greaterThan(0));
+    expect(h.runner.callsOf(b, 'lyrics.search') - before, greaterThan(0));
     expect((sub.read() as LyricsShown).lyrics.synced, isTrue);
   });
 

@@ -52,17 +52,17 @@ void main() {
       File('test/online/fixtures/$name/stream.json').readAsStringSync();
 
   test('an allowed answer resolves', () async {
-    runner.answer(_id, 'stream', RunOk(fixture('audius')));
+    runner.answer(_id, 'music.stream', RunOk(fixture('audius')));
     final r = await resolve();
     expect((r as ResolvedStream).answer.url.host, 'creatornode.audius.co');
   });
 
   test('a webm answer is allowed, a transport stream is unsupported', () async {
-    runner.answer(_id, 'stream', RunOk(fixture('youtube')));
+    runner.answer(_id, 'music.stream', RunOk(fixture('youtube')));
     expect(await resolve(), isA<ResolvedStream>());
     runner.answer(
       _id,
-      'stream',
+      'music.stream',
       RunOk(
         jsonEncode({
           'url': 'https://cdn.example.com/a.ts',
@@ -74,19 +74,23 @@ void main() {
   });
 
   test('a plugin timeout is busy', () async {
-    runner.answer(_id, 'stream', const RunFailed(RunFailReason.timeout));
+    runner.answer(_id, 'music.stream', const RunFailed(RunFailReason.timeout));
     expect(failure(await resolve()).kind, RemoteFailureKind.busy);
   });
 
   test('auth is authRequired', () async {
-    runner.answer(_id, 'stream', const RunScriptError(RunErrorKind.auth, 'no'));
+    runner.answer(
+      _id,
+      'music.stream',
+      const RunScriptError(RunErrorKind.auth, 'no'),
+    );
     expect(failure(await resolve()).kind, RemoteFailureKind.authRequired);
   });
 
   test('a 429 is rateLimited with until', () async {
     runner.answer(
       _id,
-      'stream',
+      'music.stream',
       const RunScriptError(
         RunErrorKind.rateLimited,
         'slow',
@@ -101,7 +105,7 @@ void main() {
   test('a network failure is offline', () async {
     runner.answer(
       _id,
-      'stream',
+      'music.stream',
       const RunScriptError(
         RunErrorKind.network,
         'down',
@@ -112,10 +116,10 @@ void main() {
   });
 
   test('the deadline cancels the run and is busy timeout', () async {
-    runner.blockUntilCancelled(_id, 'stream');
+    runner.blockUntilCancelled(_id, 'music.stream');
     final pending = resolve(deadline: const Duration(seconds: 5));
     await until(
-      () => runner.callsOf(_id, 'stream') == 1 && clock.pendingTimers > 0,
+      () => runner.callsOf(_id, 'music.stream') == 1 && clock.pendingTimers > 0,
       what: 'the run to start under its deadline timer',
     );
     clock.advance(const Duration(seconds: 5));
@@ -127,10 +131,10 @@ void main() {
   });
 
   test('a caller cancel is abandoned and records nothing', () async {
-    runner.blockUntilCancelled(_id, 'stream');
+    runner.blockUntilCancelled(_id, 'music.stream');
     final pending = resolve();
     await until(
-      () => runner.callsOf(_id, 'stream') == 1,
+      () => runner.callsOf(_id, 'music.stream') == 1,
       what: 'the run to start',
     );
     cancel.cancel();

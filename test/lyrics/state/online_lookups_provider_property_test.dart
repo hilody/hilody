@@ -92,9 +92,9 @@ class _World {
           await h.addSongRow('$locator.flac'),
     ];
     for (final p in plugins) {
-      h.runner.on(p, 'search', (_, _) => _pend(plugin: true));
+      h.runner.on(p, 'lyrics.search', (_, _) => _pend(plugin: true));
       // A result without inline lyrics is fetched: an instrumental song.
-      h.runner.answer(p, 'lyrics', lyricsAnswer(instrumental: true));
+      h.runner.answer(p, 'lyrics.get', lyricsAnswer(instrumental: true));
     }
     if (src != null) h.sourceLyrics.on(src!, (_) => _pend(plugin: false));
     started = rnd.nextBool();

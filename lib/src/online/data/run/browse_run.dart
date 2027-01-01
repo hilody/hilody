@@ -11,10 +11,15 @@ import 'streaming_run_client.dart' show pageRunTimeout;
 
 /// Scripts the contract fixes: they have their own client calls and are
 /// never reached through a plugin-given script name.
-const _ownCalls = {'search', 'stream', 'autocomplete', 'lyrics'};
+const _ownCalls = {
+  'music.search',
+  'music.stream',
+  'music.suggest',
+  'music.lyrics',
+};
 
 /// Runs the browse scripts of an install: non-priority and preemptible (the
-/// current track's `stream` may cut a run), input never logged. Nothing
+/// current track's `music.stream` may cut a run), input never logged. Nothing
 /// runs when the install is locked or the lock state cannot be read (fail
 /// closed).
 class BrowseRunner {

@@ -127,6 +127,53 @@ void main() {
     expect(urls, isNot(contains(_zipOf('other'))));
   });
 
+  test(
+    'a new version that drops the AI mark waits for its own update',
+    () async {
+      Map<String, Object?> manifest(int version, {required bool ai}) => {
+        'metadata': {
+          'apiVersion': 1,
+          'name': 'Translator',
+          'version': version,
+          if (ai) 'usesAi': true,
+        },
+        'script': {'translate.lines': 'translate.js'},
+        'translate': {
+          'languages': ['vi'],
+        },
+        'config': aiTuneConfig(),
+      };
+      Map<String, Object?> entry(int version, {required bool ai}) => {
+        'type': null,
+        'scripts': ['translate.lines'],
+        'version': version,
+        if (ai) 'usesAi': true,
+      };
+      const url = 'https://repo3.example.com/plugins.json';
+      final repo3 = await h.addRepo(
+        {'t': entry(1, ai: true)},
+        zip: validZip(
+          manifest: manifest(1, ai: true),
+          extra: {'src/translate.js': 'x'},
+        ),
+        url: url,
+      );
+      final id = await h.installFromRepo(repo3, 't', repoUrl: url);
+      await h.setCatalog(repo3, {'t': entry(2, ai: false)}, url: url);
+      h.zips[_zipOf('t')] = validZip(
+        manifest: manifest(2, ai: false),
+        extra: {'src/translate.js': 'x'},
+      );
+
+      final state = await h.actions.updateAll.run();
+      expect(state.total, 0);
+      expect((await h.rows.liveById(id))!.version, 1);
+
+      expect(await h.actions.updater.update(id), isA<Installed>());
+      expect((await h.rows.liveById(id))!.version, 2);
+    },
+  );
+
   test('cancelling one download does not stop the run', () async {
     await h.setCatalog(repo, {
       'a': {'version': 4},

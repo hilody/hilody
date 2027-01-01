@@ -510,7 +510,7 @@ void main() {
       hosts: ['music.youtube.com'],
       runs: [
         SentRun(
-          script: 'search',
+          script: 'music.search',
           fields: [SentField(label: 'query', value: 'secret-field-val')],
         ),
       ],

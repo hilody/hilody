@@ -12,16 +12,16 @@ import 'package:hilody/src/plugins/domain/package/plugin_manifest.dart';
 import 'plugin_test_support.dart';
 
 const _streamingKeys = [
-  'search',
-  'stream',
-  'home',
-  'genre',
-  'album',
-  'playlist',
-  'artist',
-  'related',
-  'autocomplete',
-  'resolve',
+  'music.search',
+  'music.stream',
+  'music.home',
+  'music.genre',
+  'music.album',
+  'music.playlist',
+  'music.artist',
+  'music.related',
+  'music.suggest',
+  'music.link',
 ];
 
 Map<String, String> _fixtureTexts() => {
@@ -78,7 +78,11 @@ void main() {
       expect(manifest.regexp, isNotNull, reason: name);
       // The model keeps the files exactly as declared.
       final raw = jsonDecode(texts[name]!) as Map<String, Object?>;
-      expect(manifest.scripts, raw['script'], reason: name);
+      expect(
+        manifest.scripts.values,
+        (raw['script']! as Map<String, Object?>).values,
+        reason: name,
+      );
     }
   });
 

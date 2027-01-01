@@ -58,16 +58,16 @@ void main() {
       rows,
       manifest: streamingWith(
         script: {
-          'search': 'search.js',
-          'stream': 'stream.js',
-          'autocomplete': 'autocomplete.js',
-          'home': 'home.js',
-          'genre': 'genre.js',
-          'album': 'album.js',
-          'playlist': 'playlist.js',
-          'artist': 'artist.js',
-          'related': 'related.js',
-          'resolve': 'resolve.js',
+          'music.search': 'search.js',
+          'music.stream': 'stream.js',
+          'music.suggest': 'autocomplete.js',
+          'music.home': 'home.js',
+          'music.genre': 'genre.js',
+          'music.album': 'album.js',
+          'music.playlist': 'playlist.js',
+          'music.artist': 'artist.js',
+          'music.related': 'related.js',
+          'music.link': 'resolve.js',
         },
       ),
     );
@@ -159,7 +159,7 @@ void main() {
     );
     final scripts = container.read(reads(testInstallId()));
     expect(scripts, isA<ManifestScripts>());
-    expect((scripts as ManifestScripts).keyToFile['search'], 'search.js');
+    expect((scripts as ManifestScripts).keyToFile['music.search'], 'search.js');
     expect(container.read(reads(lyrics)), isA<ManifestScriptsNotStreaming>());
     expect(
       container.read(reads(testInstallId(9))),

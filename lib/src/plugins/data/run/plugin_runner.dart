@@ -130,7 +130,7 @@ class PluginRunner {
     unawaited(_lastRejection);
   }
 
-  /// A failure the online proxy met after `stream.js` succeeded: [message]
+  /// A failure the online proxy met after `music.stream` succeeded: [message]
   /// (a code and a bare host) goes to the plugin's run log as [kind]; the
   /// app log line holds only the plugin, the script and the kind.
   void reportProxyFailure(
@@ -139,11 +139,11 @@ class PluginRunner {
     required String message,
   }) {
     _log.info(
-      'Proxy stream failure: plugin=$installId script=stream kind=$kind',
+      'Proxy stream failure: plugin=$installId script=music.stream kind=$kind',
     );
     _lastRejection = _recorder.recordRejected(
       installId,
-      'stream',
+      'music.stream',
       message,
       kind: kind,
     );
@@ -274,7 +274,12 @@ class PluginRunner {
     final stream = request.stream;
     final wall = runWall(request.timeout, spacing, streaming: stream != null);
     // Encoded before the job is begun: a failure here leaves no job behind.
-    final inputJson = jsonEncode(request.input);
+    var input = request.input;
+    // The old form of `lyrics.get` takes the bare id.
+    if (prepared.oldForm && request.script == 'lyrics.get' && input is Map) {
+      input = input['id'];
+    }
+    final inputJson = jsonEncode(input);
     final job = _engine.begin();
     final jobCancel = RunCancel();
     final context = JobContext(

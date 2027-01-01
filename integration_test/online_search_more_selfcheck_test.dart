@@ -52,7 +52,7 @@ const _filters = [
   PageFilter(title: 'Channels', input: 'channels'),
 ];
 
-const _scripts = {'search': 'search.js', 'resolve': 'resolve.js'};
+const _scripts = {'music.search': 'search.js', 'music.link': 'resolve.js'};
 const _linkPattern = r'^https://music\.example\.com/';
 const _songLink = 'https://music.example.com/watch?v=JGwWNGJdvx8';
 const _playlistLink = 'https://music.example.com/playlist?list=PL123';

@@ -331,14 +331,17 @@ List<int> _pluginZip() {
   final manifest = {
     'metadata': {
       'apiVersion': 1,
-      'type': 'ai-translate',
+      'usesAi': true,
       'name': _pluginName,
       'version': 1,
       'hosts': ['ai.example.com'],
       'author': 'hilody-it',
       'description': 'Self-check plugin',
     },
-    'script': {'translate': 'translate.js', 'romanize': 'romanize.js'},
+    'script': {
+      'translate.lines': 'translate.js',
+      'romanize.lines': 'romanize.js',
+    },
     'translate': {
       'languages': ['vi'],
     },

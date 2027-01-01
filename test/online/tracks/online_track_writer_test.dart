@@ -788,7 +788,7 @@ void main() {
     test('a view-only source: no write path leaves a row', () async {
       await installStreaming(
         rows,
-        manifest: streamingWith(script: {'search': 'search.js'}),
+        manifest: streamingWith(script: {'music.search': 'search.js'}),
       );
       for (final write in <Future<Object?> Function()>[
         () => writer.upsertCards(id, [track('a1')]),

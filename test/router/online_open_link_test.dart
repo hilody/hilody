@@ -346,7 +346,10 @@ void main() {
         .read(testScripts.notifier)
         .set(
           SourceReady(
-            DeclaredScripts(sourceId, {'resolve': 'r2.js', 'search': 's.js'}),
+            DeclaredScripts(sourceId, {
+              'music.link': 'r2.js',
+              'music.search': 's.js',
+            }),
           ),
         );
     await _frames(tester);

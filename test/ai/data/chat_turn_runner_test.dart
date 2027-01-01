@@ -102,7 +102,7 @@ void main() {
     await harness.runner.run(
       runRequest(
         installId: chatId,
-        script: 'chat',
+        script: 'chat.reply',
         stream: StreamOptions(
           idle: const Duration(seconds: 5),
           onEvent: (_) {},
@@ -132,7 +132,7 @@ void main() {
 
       final e = (await PluginLogReader(h.logs).readLog(chatId)).single;
       expect(e.kind, 'invalidResponse');
-      expect(e.script, 'chat');
+      expect(e.script, 'chat.reply');
       expect(e.message, 'finish is missing');
     });
 

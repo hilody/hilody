@@ -9,7 +9,7 @@ import '../../domain/translation/translate_input.dart';
 import '../../domain/translation/translate_output.dart';
 import '../../domain/translation/translation_failure.dart';
 
-/// What one `translate` run came to, for the job that sent the chunk.
+/// What one `translate.lines` run came to, for the job that sent the chunk.
 sealed class ChunkResult {
   const ChunkResult();
 }
@@ -55,7 +55,7 @@ final class ChunkCancelled extends ChunkResult {
 
 /// What differs between the scripts that answer lyrics chunk by chunk.
 abstract interface class ChunkScript {
-  /// The manifest script key: `translate` or `romanize`.
+  /// The manifest script key: `translate.lines` or `romanize.lines`.
   String get name;
 
   /// The plugin kinds that may run it.
@@ -71,12 +71,12 @@ abstract interface class ChunkScript {
   TranslateOutput read(String json, List<String> sent, String to);
 }
 
-/// The `translate` script.
+/// The `translate.lines` script.
 class TranslateScript implements ChunkScript {
   const TranslateScript();
 
   @override
-  String get name => 'translate';
+  String get name => 'translate.lines';
 
   @override
   Set<PluginKind> get kinds => const {

@@ -269,7 +269,7 @@ void main() {
           state: SentState.started,
           runs: [
             SentRun(
-              script: 'search',
+              script: 'music.search',
               fields: [SentField(label: 'query', value: 'x' * 5000)],
             ),
           ],

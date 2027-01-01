@@ -194,7 +194,7 @@ void main() {
 
     test('a plugin that never answers ends at the open deadline', () async {
       w = await ProxyWorld.start();
-      w.runner.blockUntilCancelled(w.installId, 'stream');
+      w.runner.blockUntilCancelled(w.installId, 'music.stream');
       final u = w.url();
       final result = w.open(u);
       await until(() => w.runner.calls.isNotEmpty);

@@ -30,7 +30,7 @@ void main() {
   test(
     'the same words as synced lyrics keep the translation, nothing is sent',
     () async {
-      t.h.runner.on(svc, 'translate', (r, _) => translated(r));
+      t.h.runner.on(svc, 'translate.lines', (r, _) => translated(r));
       t.show(id, ['hello', 'world']);
       final sub = watch();
       await t.h.until(() => t.armed.isNotEmpty);
@@ -56,7 +56,7 @@ void main() {
     'the same words keep the running job: it is not cancelled or resent',
     () async {
       final hand = HandRuns();
-      t.h.runner.on(svc, 'translate', hand.call);
+      t.h.runner.on(svc, 'translate.lines', hand.call);
       t.show(id, ['hello', 'world']);
       final sub = watch();
       await t.h.until(() => t.armed.isNotEmpty);
@@ -74,7 +74,7 @@ void main() {
 
   test('other words drop the old job and translate the new text', () async {
     final hand = HandRuns();
-    t.h.runner.on(svc, 'translate', hand.call);
+    t.h.runner.on(svc, 'translate.lines', hand.call);
     t.show(id, ['hello', 'world']);
     final sub = watch();
     await t.h.until(() => t.armed.isNotEmpty);

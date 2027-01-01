@@ -53,7 +53,7 @@ class PluginUpdateAll {
         repos: await _repoRows.all(),
         catalogs: _catalogs,
         lockedIds: await _gate.lockedIds(),
-      )..removeWhere((u) => u.kindRefused);
+      )..removeWhere((u) => u.kindRefused || u.dropsAiMark);
       state = UpdateAllState(running: true, total: updates.length);
       _activity.setUpdateAll(state);
       for (final update in updates) {

@@ -1,7 +1,12 @@
 import '../package/plugin_kind.dart';
 
 /// Scripts whose input lines may be written to the plugin's run log.
-const _loggedInputScripts = {'search', 'lyrics'};
+const _loggedInputScripts = {
+  'music.search',
+  'music.lyrics',
+  'lyrics.search',
+  'lyrics.get',
+};
 
 /// Longest `configAppend` value, in characters.
 const maxConfigAppendChars = 1000;
@@ -44,7 +49,7 @@ class PluginRunRequest {
 
   final String installId;
 
-  /// A script key of the manifest (`search`, `lyrics`, `translate`, ...).
+  /// A script key of the manifest (`music.search`, `lyrics.get`, ...).
   final String script;
 
   /// What the script's `execute(input)` receives: any JSON value (null, bool,
@@ -68,7 +73,8 @@ class PluginRunRequest {
   final Set<PluginKind> kinds;
 
   /// Whether the input may be written to the run log. Defaults to true for
-  /// `search` and `lyrics`, false for every other script.
+  /// the music and lyrics searches and lyrics reads, false for every other
+  /// script.
   final bool logInput;
 
   /// False: the logs keep only the failure kind, status codes, durations and

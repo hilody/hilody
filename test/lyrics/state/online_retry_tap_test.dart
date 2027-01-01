@@ -15,7 +15,11 @@ void main() {
   setUp(() async {
     h = LyricsHarness();
     source = await h.installLyrics('lrclib');
-    h.runner.answer(source, 'search', const RunFailed(RunFailReason.timeout));
+    h.runner.answer(
+      source,
+      'lyrics.search',
+      const RunFailed(RunFailReason.timeout),
+    );
   });
   tearDown(() => h.dispose());
 
@@ -47,7 +51,7 @@ void main() {
       expect((shown() as LyricsLookupFailed).reason, LookupFailReason.network);
       expect(h.runner.callsOf(source), asked);
 
-      h.runner.answer(source, 'search', searchAnswer([]));
+      h.runner.answer(source, 'lyrics.search', searchAnswer([]));
       states.clear();
       h.container.read(lyricsRetryProvider)(second);
       await h.until(() => shown() is LyricsNotFound);
@@ -65,7 +69,7 @@ void main() {
       await h.until(() => shown() is LyricsLookupFailed);
       final asked = h.runner.callsOf(source);
 
-      h.runner.answer(source, 'search', searchAnswer([]));
+      h.runner.answer(source, 'lyrics.search', searchAnswer([]));
       h.container.read(lyricsRetryProvider)(song);
       await h.until(() => shown() is LyricsNotFound);
       await h.advance(const Duration(seconds: 5));

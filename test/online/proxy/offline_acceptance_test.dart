@@ -86,7 +86,7 @@ void main() {
   late OnlineRemotePlayback impl;
 
   Future<void> start(RunOutcome outcome) async {
-    runner = FakePluginRunner()..answer(id, 'stream', outcome);
+    runner = FakePluginRunner()..answer(id, 'music.stream', outcome);
     final late = _LatePort();
     h = await Harness.create(
       tracks: 0,

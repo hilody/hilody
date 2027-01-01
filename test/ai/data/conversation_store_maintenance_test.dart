@@ -486,7 +486,7 @@ void main() {
               hosts: ['youtube.com'],
               runs: [
                 SentRun(
-                  script: 'search',
+                  script: 'music.search',
                   fields: [SentField(label: 'query', value: 'hello')],
                 ),
               ],
@@ -550,10 +550,10 @@ void main() {
               hosts: ['youtube.com'],
               runs: [
                 SentRun(
-                  script: 'search',
+                  script: 'music.search',
                   fields: [SentField(label: 'query', value: 'secret-query')],
                 ),
-                SentRun(script: 'home'),
+                SentRun(script: 'music.home'),
               ],
               rateLimited: true,
             ),
@@ -625,7 +625,7 @@ void main() {
         installId: 'src.yt',
         source: 'YouTube',
         runs: [
-          SentRun(script: 'search'),
+          SentRun(script: 'music.search'),
           SentRun(script: 'detail'),
         ],
         rateLimited: true,
@@ -684,7 +684,7 @@ void main() {
         callId: 'c-corrupt',
         state: SentState.finished,
         installId: 'src.sc',
-        runs: [SentRun(script: 'search')],
+        runs: [SentRun(script: 'music.search')],
       );
       await small.transition(
         round2.card,
@@ -722,7 +722,7 @@ void main() {
       source: 'YouTube',
       runs: [
         SentRun(
-          script: 'search',
+          script: 'music.search',
           fields: [SentField(label: 'query', value: 'one')],
         ),
       ],
@@ -734,10 +734,10 @@ void main() {
       source: 'YouTube',
       runs: [
         SentRun(
-          script: 'search',
+          script: 'music.search',
           fields: [SentField(label: 'query', value: 'one')],
         ),
-        SentRun(script: 'home'),
+        SentRun(script: 'music.home'),
       ],
     );
 
@@ -845,7 +845,7 @@ void main() {
         installId: 'src.yt',
         runs: [
           SentRun(
-            script: 'search',
+            script: 'music.search',
             fields: [SentField(label: 'query', value: 'x' * 600)],
           ),
         ],

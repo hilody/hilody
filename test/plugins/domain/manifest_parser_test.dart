@@ -21,8 +21,8 @@ void main() {
     final json = validManifest()
       ..['future'] = 1
       ..['script'] = {
-        'search': 'search.js',
-        'lyrics': 'lyrics.js',
+        'lyrics.search': 'search.js',
+        'lyrics.get': 'lyrics.js',
         'extra': 'extra.js',
       };
     (json['metadata']! as Map)
@@ -36,7 +36,7 @@ void main() {
     expect(manifest.name, 'Demo');
     expect(manifest.version, 3);
     expect(manifest.author, 'someone');
-    expect(manifest.scripts.keys, ['search', 'lyrics', 'extra']);
+    expect(manifest.scripts.keys, ['lyrics.search', 'lyrics.get', 'extra']);
     expect(manifest.scriptFiles, {'search.js', 'lyrics.js', 'extra.js'});
     expect(manifest.regexp, r'^https://music\.example\.com/');
     expect(manifest.translate, isNull);
@@ -63,7 +63,11 @@ void main() {
     }
 
     Map<String, Object?> withScript(String key, String file) => validManifest()
-      ..['script'] = {'search': 'search.js', 'lyrics': 'lyrics.js', key: file};
+      ..['script'] = {
+        'lyrics.search': 'search.js',
+        'lyrics.get': 'lyrics.js',
+        key: file,
+      };
 
     test('a script key of 64 characters is fine, 65 is refused', () {
       final ok = 'k' * 64;
@@ -101,28 +105,27 @@ void main() {
       });
     }
 
+    Map<String, Object?> unknownRole([Object? type]) =>
+        withMeta((m) => m['type'] = type)..['script'] = {'tool.x': 'a.js'};
+
     for (final type in ['theme', 'source', 'chat', '', null, 5]) {
-      test('type $type is an unsupported kind', () {
-        final problem = problemOf(withMeta((m) => m['type'] = type));
+      test('type $type with no known role is an unsupported kind', () {
+        final problem = problemOf(unknownRole(type));
         expect(problem, isA<UnsupportedKind>());
         expect(problem.detail, type is String ? type : '');
       });
     }
 
     test('an unsupported kind does not echo a non-string type', () {
-      final problem = problemOf(withMeta((m) => m['type'] = {'a': 'x' * 1000}));
+      final problem = problemOf(unknownRole({'a': 'x' * 1000}));
       expect(problem, isA<UnsupportedKind>());
       expect(problem.detail, '');
     });
 
-    test('apiVersion is checked before the type', () {
-      final problem = problemOf(
-        withMeta((m) {
-          m['apiVersion'] = 2;
-          m['type'] = 'theme';
-        }),
-      );
-      expect(problem, isA<NeedsNewerApp>());
+    test('apiVersion is checked before the roles', () {
+      final json = unknownRole();
+      (json['metadata']! as Map)['apiVersion'] = 2;
+      expect(problemOf(json), isA<NeedsNewerApp>());
     });
   });
 
@@ -246,26 +249,31 @@ void main() {
   });
 
   group('view-only music source', () {
-    test('a streaming plugin without stream parses and does not play', () {
-      final m = parseOk(streamingManifest(script: {'search': 'search.js'}));
-      expect(m.playsMusic, isFalse);
-      expect(parseOk(streamingManifest()).playsMusic, isTrue);
-    });
+    test(
+      'a streaming plugin without music.stream parses and does not play',
+      () {
+        final m = parseOk(
+          streamingManifest(script: {'music.search': 'search.js'}),
+        );
+        expect(m.playsMusic, isFalse);
+        expect(parseOk(streamingManifest()).playsMusic, isTrue);
+      },
+    );
 
-    test('it still needs search', () {
+    test('it still needs music.search', () {
       expectInvalid(
-        streamingManifest(script: {'stream': 'stream.js'}),
-        'script.search',
+        streamingManifest(script: {'music.stream': 'stream.js'}),
+        'script.music.search',
       );
     });
   });
 
   group('script map', () {
     for (final bad in ['../x.js', 'a/b.js', '', 5, null, 'noext', 'a.txt']) {
-      test('refuses script.search $bad', () {
+      test('refuses script.lyrics.search $bad', () {
         final json = validManifest();
-        (json['script']! as Map)['search'] = bad;
-        expectInvalid(json, 'script.search');
+        (json['script']! as Map)['lyrics.search'] = bad;
+        expectInvalid(json, 'script.lyrics.search');
       });
     }
 
@@ -277,23 +285,23 @@ void main() {
 
     test('refuses a missing required key per kind', () {
       expectInvalid(
-        validManifest()..['script'] = {'search': 'a.js'},
-        'script.lyrics',
+        validManifest()..['script'] = {'lyrics.search': 'a.js'},
+        'script.lyrics.get',
       );
       expectInvalid(
-        translateManifest((j) => j['script'] = {'search': 'a.js'}),
-        'script.translate',
+        validManifest()..['script'] = {'lyrics.get': 'a.js'},
+        'script.lyrics.search',
       );
       expectInvalid(
-        streamingManifest(script: {'stream': 'stream.js'}),
-        'script.search',
+        streamingManifest(script: {'music.stream': 'stream.js'}),
+        'script.music.search',
       );
     });
 
     test('refuses more than 50 entries', () {
       final script = {
-        'search': 'search.js',
-        'lyrics': 'lyrics.js',
+        'lyrics.search': 'search.js',
+        'lyrics.get': 'lyrics.js',
         for (var i = 0; i < 49; i++) 'k$i': 'k$i.js',
       };
       expectInvalid(validManifest()..['script'] = script, 'script');
@@ -301,21 +309,21 @@ void main() {
 
     test('keeps a script the kind does not need', () {
       final json = validManifest();
-      (json['script']! as Map)['stream'] = 'stream.js';
-      expect(parseOk(json).scripts['stream'], 'stream.js');
+      (json['script']! as Map)['extra'] = 'extra.js';
+      expect(parseOk(json).scripts['extra'], 'extra.js');
     });
   });
 
   group('metadata', () {
-    test('needs script.song and keeps a script it does not need', () {
+    test('needs info.search and keeps a script it does not need', () {
       final manifest = parseOk(
         metadataManifest((j) => (j['script']! as Map)['extra'] = 'x.js'),
       );
       expect(manifest.kind, PluginKind.metadata);
-      expect(manifest.scripts.keys, ['song', 'extra']);
-      expectInvalid(
-        metadataManifest((j) => j['script'] = {'search': 'a.js'}),
-        'script.song',
+      expect(manifest.scripts.keys, ['info.search', 'extra']);
+      expect(
+        problemOf(metadataManifest((j) => j['script'] = {'tool.x': 'a.js'})),
+        isA<UnsupportedKind>(),
       );
     });
 
@@ -354,16 +362,16 @@ void main() {
   });
 
   group('lyrics block', () {
-    test('is optional on lyrics and streaming plugins with script.lyrics', () {
+    test('is optional on lyrics and streaming plugins with music.lyrics', () {
       expect(parseOk(validManifest()).lyrics, isNull);
       expect(parseOk(validManifest()..['lyrics'] = null).lyrics, isNull);
       expect(
         parseOk(
           streamingManifest(
             script: {
-              'search': 'search.js',
-              'stream': 'stream.js',
-              'lyrics': 'lyrics.js',
+              'music.search': 'search.js',
+              'music.stream': 'stream.js',
+              'music.lyrics': 'lyrics.js',
             },
           ),
         ).lyrics,
@@ -398,12 +406,12 @@ void main() {
       );
     });
 
-    test('parses romanized flag on streaming plugins with script.lyrics', () {
+    test('parses romanized flag on streaming plugins with music.lyrics', () {
       final json = streamingManifest(
         script: {
-          'search': 'search.js',
-          'stream': 'stream.js',
-          'lyrics': 'lyrics.js',
+          'music.search': 'search.js',
+          'music.stream': 'stream.js',
+          'music.lyrics': 'lyrics.js',
         },
       )..['lyrics'] = {'romanized': true};
       expect(parseOk(json).lyrics?.romanized, isTrue);
@@ -435,7 +443,7 @@ void main() {
       );
     });
 
-    test('refuses lyrics block on streaming without script.lyrics', () {
+    test('refuses lyrics block on streaming without music.lyrics', () {
       final json = streamingManifest()..['lyrics'] = {'romanized': true};
       expectInvalid(json, 'lyrics');
     });

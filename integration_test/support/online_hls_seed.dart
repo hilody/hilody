@@ -49,7 +49,7 @@ extension HlsFakePlugin on HlsHarness {
       draftOf(package, folder),
       PluginSource.repo(url, slug),
     );
-    runner.on(id, 'stream', (request, _) {
+    runner.on(id, 'music.stream', (request, _) {
       final input = request.input! as Map;
       final item = input['id']! as String;
       // A cached answer (no `fresh`) of a stale item is a dead link.

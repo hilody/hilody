@@ -30,7 +30,7 @@ void main() {
   /// a run asks `fresh`, then the good `/media.m3u8`.
   void cachedStale({int staleCode = 403}) {
     rig.up.answer('/stale.m3u8', staleCode);
-    rig.w.runner.on(rig.w.installId, 'stream', (request, _) {
+    rig.w.runner.on(rig.w.installId, 'music.stream', (request, _) {
       final fresh = isFresh(request.input);
       return RunOk(
         jsonEncode({
@@ -49,7 +49,7 @@ void main() {
     final opened = await rig.w.open(u);
     expect(opened, isNotNull);
     expect(rig.w.playthroughs.lookup(rig.w.key(u))!.hls, isNotNull);
-    expect(rig.w.runner.callsOf(rig.w.installId, 'stream'), 2);
+    expect(rig.w.runner.callsOf(rig.w.installId, 'music.stream'), 2);
     expect(freshRuns(), 1);
     expect(isFresh(rig.w.runner.calls.first.input), isFalse);
     expect(rig.up.hits('/stale.m3u8'), 1);
@@ -69,7 +69,7 @@ void main() {
     rig.up.answer('/media.m3u8', 403);
     final u = rig.url();
     expect(await rig.w.open(u), isNull);
-    expect(rig.w.runner.callsOf(rig.w.installId, 'stream'), 2);
+    expect(rig.w.runner.callsOf(rig.w.installId, 'music.stream'), 2);
     expect(freshRuns(), 1);
     final f = rig.w.failureOf(u)!;
     expect(f.kind, RemoteFailureKind.track);
@@ -84,7 +84,7 @@ void main() {
       rig.serveGeneration('/g2');
       rig.up.answer('/stale.m3u8', 403);
       var freshAsked = 0;
-      rig.w.runner.on(rig.w.installId, 'stream', (request, _) {
+      rig.w.runner.on(rig.w.installId, 'music.stream', (request, _) {
         final fresh = isFresh(request.input);
         if (fresh) freshAsked++;
         // The stale answer, then the good links, then the refreshed ones.

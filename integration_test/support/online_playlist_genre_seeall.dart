@@ -71,7 +71,7 @@ Future<void> walkSeeAll(
   await tester.tap(cardTitled('The Weeknd').first);
   await pumpUntilFound(tester, songRows);
   await pumpFor(tester, 800);
-  expect(rig.runs('artist'), 1);
+  expect(rig.runs('music.artist'), 1);
   await shot('artist-page');
   await _openSeeAll(tester, 'Bài hát phổ biến');
   expect(find.text(l10n.onlineDetailSongCount(8)), findsWidgets);

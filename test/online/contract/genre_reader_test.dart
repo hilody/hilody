@@ -6,7 +6,7 @@ import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/genre_list.dart';
 import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
 
-final scripts = DeclaredScripts('inst', {'genre': 'genre.js'});
+final scripts = DeclaredScripts('inst', {'music.genre': 'genre.js'});
 
 GenreListRead read(Object? v) => readGenreListOutput(jsonEncode(v), scripts);
 
@@ -26,7 +26,7 @@ void main() {
       'Misc',
       'Bad',
     ]);
-    expect(g[1].genres[0].call.script, 'genre');
+    expect(g[1].genres[0].call.script, 'music.genre');
     expect(
       g.expand((e) => e.genres).every((x) => x.call.installId == 'inst'),
       isTrue,

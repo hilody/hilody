@@ -173,14 +173,14 @@ class _HostAwareRunner extends FakePluginRunner {
 }
 
 const _fullScripts = {
-  'search': 'search.js',
-  'stream': 'stream.js',
-  'home': 'home.js',
-  'genre': 'genre.js',
-  'album': 'album.js',
-  'playlist': 'playlist.js',
-  'artist': 'artist.js',
-  'related': 'related.js',
+  'music.search': 'search.js',
+  'music.stream': 'stream.js',
+  'music.home': 'home.js',
+  'music.genre': 'genre.js',
+  'music.album': 'album.js',
+  'music.playlist': 'playlist.js',
+  'music.artist': 'artist.js',
+  'music.related': 'related.js',
   'tab': 'tab.js',
 };
 
@@ -365,7 +365,7 @@ void main() {
         Future<SourceDetailInfo?> infoOf({String? next}) async {
           runner.answer(
             idA,
-            'album',
+            'music.album',
             RunOk(
               jsonEncode({
                 'title': 'Divide',
@@ -407,7 +407,7 @@ void main() {
     test('artist info never takes the subtitle or an empty count', () async {
       runner.answer(
         idA,
-        'artist',
+        'music.artist',
         RunOk(
           jsonEncode({
             'title': 'Ed Sheeran',
@@ -442,7 +442,7 @@ void main() {
       // 1. search (with surrounding spaces -> trimmed query)
       runner.answer(
         idA,
-        'search',
+        'music.search',
         RunOk(
           jsonEncode({
             'items': [
@@ -472,7 +472,7 @@ void main() {
       expect(ok1.sent.hosts, ['music.youtube.com', 'i.ytimg.com']);
       expect(ok1.sent.runs, [
         const SentRun(
-          script: 'search',
+          script: 'music.search',
           fields: [SentField(label: 'query', value: 'shape of you')],
         ),
       ]);
@@ -499,7 +499,7 @@ void main() {
       });
       expect(ok2.sent.runs, [
         const SentRun(
-          script: 'search',
+          script: 'music.search',
           fields: [
             SentField(label: 'query', value: 'shape of you'),
             SentField(label: 'next page', value: 'tok_p2'),
@@ -510,7 +510,7 @@ void main() {
       // 3. album
       runner.answer(
         idA,
-        'album',
+        'music.album',
         RunOk(
           jsonEncode({
             'title': 'Divide',
@@ -542,7 +542,7 @@ void main() {
       expect(okAlb.sent.hosts, ['album.youtube.com']);
       expect(okAlb.sent.runs, [
         const SentRun(
-          script: 'album',
+          script: 'music.album',
           fields: [
             SentField(label: 'album id', value: 'MPREb_123'),
             SentField(label: 'title', value: 'Divide'),
@@ -556,7 +556,7 @@ void main() {
       // 4. genre
       runner.answer(
         idA,
-        'genre',
+        'music.genre',
         RunOk(
           jsonEncode({
             'items': [
@@ -570,7 +570,10 @@ void main() {
       final bGenre = await port.browse(
         SourceTarget.install(idA),
         SourcePage.genre,
-        value: encodeScriptCallHandleValue(script: 'genre', input: 'g_pop'),
+        value: encodeScriptCallHandleValue(
+          script: 'music.genre',
+          input: 'g_pop',
+        ),
         valueTitle: 'Pop',
         limit: 20,
         ctx: SourceCallCtx(
@@ -584,7 +587,7 @@ void main() {
       expect(okGenre.sent.hosts, ['genre.youtube.com']);
       expect(okGenre.sent.runs, [
         const SentRun(
-          script: 'genre',
+          script: 'music.genre',
           fields: [
             SentField(label: 'genre', value: 'g_pop'),
             SentField(label: 'title', value: 'Pop'),
@@ -596,7 +599,7 @@ void main() {
       final seedTrackId = ok1.songs.single.trackId;
       runner.answer(
         idA,
-        'related',
+        'music.related',
         RunOk(
           jsonEncode({
             'items': [
@@ -623,7 +626,7 @@ void main() {
       expect(okRel.sent.hosts, ['related.youtube.com']);
       expect(okRel.sent.runs, [
         const SentRun(
-          script: 'related',
+          script: 'music.related',
           fields: [
             SentField(label: 'seed id', value: 'trk_1'),
             SentField(label: 'title', value: 'Shape of You'),
@@ -636,7 +639,7 @@ void main() {
       'recordSent returning false prevents runner dispatch and records nothing',
       () async {
         final port = makePort();
-        runner.answer(idA, 'search', RunOk(jsonEncode({'items': []})));
+        runner.answer(idA, 'music.search', RunOk(jsonEncode({'items': []})));
         final ans = await port.search(
           SourceTarget.install(idA),
           'blocked',
@@ -649,14 +652,14 @@ void main() {
         );
         expect(ans, isA<SourceFailed>());
         expect((ans as SourceFailed).sent.state, SentState.nothing);
-        expect(runner.callsOf(idA, 'search'), 0);
+        expect(runner.callsOf(idA, 'music.search'), 0);
       },
     );
 
     test('cancel flipping during recordSent prevents runner dispatch even if recordSent returned true', () async {
       final port = makePort();
       var cancelled = false;
-      runner.answer(idA, 'search', RunOk(jsonEncode({'items': []})));
+      runner.answer(idA, 'music.search', RunOk(jsonEncode({'items': []})));
       final ans = await port.search(
         SourceTarget.install(idA),
         'flip',
@@ -672,14 +675,14 @@ void main() {
       );
       expect(ans, isA<SourceFailed>());
       expect((ans as SourceFailed).kind, SourceFailureKind.cancelled);
-      expect(runner.callsOf(idA, 'search'), 0);
+      expect(runner.callsOf(idA, 'music.search'), 0);
     });
 
     test('rateLimited sets rateLimited on final record without resending recordSent', () async {
       final port = makePort();
       runner.answer(
         idA,
-        'search',
+        'music.search',
         const RunScriptError(
           RunErrorKind.rateLimited,
           'slow down',
@@ -718,7 +721,7 @@ void main() {
       var searchAttempts = 0;
       runner.cancelledHosts = const ['cut-host.example'];
 
-      runner.on(idA, 'search', (req, cancel) async {
+      runner.on(idA, 'music.search', (req, cancel) async {
         searchAttempts++;
         if (searchAttempts == 1) {
           firstStarted.complete();
@@ -733,7 +736,7 @@ void main() {
           contactedHosts: const ['ok-host.example'],
         );
       });
-      runner.on(idA, 'stream', (req, cancel) async {
+      runner.on(idA, 'music.stream', (req, cancel) async {
         streamDone.complete();
         return RunOk(jsonEncode({'url': 'https://cdn.example/a.mp3'}));
       });
@@ -775,14 +778,14 @@ void main() {
       var searchAttempts = 0;
       runner.cancelledHosts = const ['cut-host.example'];
 
-      runner.on(idA, 'search', (req, cancel) async {
+      runner.on(idA, 'music.search', (req, cancel) async {
         searchAttempts++;
         if (!firstStarted.isCompleted) firstStarted.complete();
         return Completer<RunOutcome>().future;
       });
       runner.answer(
         idA,
-        'stream',
+        'music.stream',
         RunOk(jsonEncode({'url': 'https://cdn.example/a.mp3'})),
       );
 
@@ -822,7 +825,7 @@ void main() {
       final port = makePort();
       runner.answer(
         idA,
-        'search',
+        'music.search',
         RunOk(
           jsonEncode({
             'items': [
@@ -851,7 +854,7 @@ void main() {
     test('only the songs pickRows allows are stored', () async {
       runner.answer(
         idA,
-        'search',
+        'music.search',
         RunOk(
           jsonEncode({
             'items': [
@@ -898,7 +901,7 @@ void main() {
       for (final next in ['more', null]) {
         runner.answer(
           idA,
-          'search',
+          'music.search',
           RunOk(
             jsonEncode({
               'items': [
@@ -935,7 +938,11 @@ void main() {
     });
 
     test('a run of the port carries no web sign-in', () async {
-      runner.answer(idA, 'search', RunOk(jsonEncode({'items': <Object?>[]})));
+      runner.answer(
+        idA,
+        'music.search',
+        RunOk(jsonEncode({'items': <Object?>[]})),
+      );
       await makePort().search(
         SourceTarget.install(idA),
         'q',
@@ -947,7 +954,7 @@ void main() {
         ),
       );
       expect(runner.calls.map((c) => (c.script, c.webSession)), [
-        ('search', false),
+        ('music.search', false),
       ]);
     });
 
@@ -974,7 +981,7 @@ void main() {
 
       runner.answer(
         idA,
-        'search',
+        'music.search',
         RunOk(
           jsonEncode({
             'items': [
@@ -1023,7 +1030,7 @@ void main() {
 
       runner.answer(
         idA,
-        'search',
+        'music.search',
         RunOk(
           jsonEncode({
             'items': [
@@ -1085,17 +1092,17 @@ void main() {
       );
       expect(preLocked, isA<SourceRefused>());
       expect((preLocked as SourceRefused).reason, contains('locked'));
-      expect(runner.callsOf(idB, 'search'), 0);
+      expect(runner.callsOf(idB, 'music.search'), 0);
 
       // 2. Unlocked initially, another run holds queue slot, lock turns ON while queued
       final holdGate = Completer<void>();
       final holderRunning = Completer<void>();
-      runner.on(idA, 'stream', (req, cancel) async {
+      runner.on(idA, 'music.stream', (req, cancel) async {
         holderRunning.complete();
         await holdGate.future;
         return RunOk(jsonEncode({'url': 'https://cdn.example/s.mp3'}));
       });
-      runner.answer(idA, 'search', RunOk(jsonEncode({'items': []})));
+      runner.answer(idA, 'music.search', RunOk(jsonEncode({'items': []})));
 
       final holder = searchClient.stream(idA, 'hold_1');
       await holderRunning.future;
@@ -1119,7 +1126,7 @@ void main() {
       expect(ans, isA<SourceFailed>());
       expect((ans as SourceFailed).kind, SourceFailureKind.lockedOrUnavailable);
       expect(ans.sent.state, SentState.nothing);
-      expect(runner.callsOf(idA, 'search'), 0);
+      expect(runner.callsOf(idA, 'music.search'), 0);
     });
 
     test(
@@ -1151,7 +1158,7 @@ void main() {
 
         runner.answer(
           idA,
-          'search',
+          'music.search',
           RunOk(
             jsonEncode({
               'items': [
@@ -1341,7 +1348,7 @@ void main() {
       // Omitted source -> uses seed install idB!
       runner.answer(
         idB,
-        'related',
+        'music.related',
         RunOk(
           jsonEncode({
             'items': [
@@ -1388,7 +1395,7 @@ void main() {
         final runnerStarted = Completer<void>();
         final cancelSeenAt = Completer<DateTime>();
         late DateTime cancelledAt;
-        runner.on(idA, 'search', (req, cancel) async {
+        runner.on(idA, 'music.search', (req, cancel) async {
           if (!runnerStarted.isCompleted) runnerStarted.complete();
           final done = Completer<RunOutcome>();
           cancel?.listen(() {
@@ -1431,7 +1438,7 @@ void main() {
 
       // 2. Cancel after run -> runner returns RunOk, cancelled flips before insert -> 0 rows inserted!
       var cancelledAfter = false;
-      runner.on(idA, 'search', (req, cancel) async {
+      runner.on(idA, 'music.search', (req, cancel) async {
         cancelledAfter = true;
         return RunOk(
           jsonEncode({
@@ -1484,7 +1491,7 @@ void main() {
 
         runner.answer(
           idB,
-          'search',
+          'music.search',
           RunOk(
             jsonEncode({
               'items': [
@@ -1495,7 +1502,7 @@ void main() {
         );
         runner.answer(
           idB,
-          'home',
+          'music.home',
           RunOk(
             jsonEncode({
               'sections': [
@@ -1547,7 +1554,7 @@ void main() {
     test('artist page collects detailPlayCards tracks and deduplicated collections from sections', () async {
       runner.answer(
         idA,
-        'artist',
+        'music.artist',
         RunOk(
           jsonEncode({
             'title': 'Ed Sheeran',
@@ -1602,7 +1609,7 @@ void main() {
     test('home with tabs returns tab list and first tab non-lazy sections, skipping lazy sections', () async {
       runner.answer(
         idA,
-        'home',
+        'music.home',
         RunOk(
           jsonEncode([
             {'title': 'Featured', 'script': 'tab', 'input': 'feat'},
@@ -1680,7 +1687,7 @@ void main() {
 
       await clock.run(() async {
         final started = Completer<void>();
-        runner.on(idA, 'home', (req, cancel) async {
+        runner.on(idA, 'music.home', (req, cancel) async {
           if (!started.isCompleted) started.complete();
           final done = Completer<RunOutcome>();
           cancel?.listen(() {
@@ -1727,7 +1734,7 @@ void main() {
       () async {
         runner.answer(
           idA,
-          'home',
+          'music.home',
           RunOk(
             jsonEncode([
               {'title': 'Top', 'script': 'tab', 'input': 'top'},
@@ -1815,7 +1822,7 @@ void main() {
 
     test('one slot left on per-source cap: home returns tabs without starting first tab (1 stored run, 1 dispatch)', () async {
       final port = makePort();
-      runner.answer(idA, 'home', tabsAnswer());
+      runner.answer(idA, 'music.home', tabsAnswer());
       runner.answer(
         idA,
         'tab',
@@ -1852,12 +1859,12 @@ void main() {
       expect(ok.songs, isEmpty);
       expect(rec.calls, hasLength(1));
       expect(ok.sent.runs, hasLength(1));
-      expect(runner.calls.map((c) => c.script), ['home']);
+      expect(runner.calls.map((c) => c.script), ['music.home']);
     });
 
     test('one slot left on per-turn cap: home returns tabs without starting first tab (1 stored run, 1 dispatch)', () async {
       final port = makePort();
-      runner.answer(idA, 'home', tabsAnswer());
+      runner.answer(idA, 'music.home', tabsAnswer());
       runner.answer(idA, 'tab', RunOk(jsonEncode({'sections': const []})));
 
       final rec = _StrictStartRecorder();
@@ -1881,7 +1888,7 @@ void main() {
       expect(ok.tabs.map((t) => t.title), ['Featured', 'New']);
       expect(rec.calls, hasLength(1));
       expect(ok.sent.runs, hasLength(1));
-      expect(runner.calls.map((c) => c.script), ['home']);
+      expect(runner.calls.map((c) => c.script), ['music.home']);
     });
 
     test('priority-cut retry with no slot left performs no second recordSent and no second dispatch', () async {
@@ -1890,14 +1897,14 @@ void main() {
       var searchAttempts = 0;
       runner.cancelledHosts = const ['cut-host.example'];
 
-      runner.on(idA, 'search', (req, cancel) async {
+      runner.on(idA, 'music.search', (req, cancel) async {
         searchAttempts++;
         if (!firstStarted.isCompleted) firstStarted.complete();
         return Completer<RunOutcome>().future;
       });
       runner.answer(
         idA,
-        'stream',
+        'music.stream',
         RunOk(jsonEncode({'url': 'https://cdn.example/a.mp3'})),
       );
 
@@ -1935,7 +1942,7 @@ void main() {
       final port = makePort();
       runner.answer(
         idA,
-        'home',
+        'music.home',
         tabsAnswer(rateLimitSeen: const Duration(seconds: 30)),
       );
       runner.answer(idA, 'tab', RunOk(jsonEncode({'sections': const []})));
@@ -1959,7 +1966,7 @@ void main() {
       expect(rec.calls, hasLength(1));
       expect(ok.sent.runs, hasLength(1));
       expect(ok.sent.rateLimited, isTrue);
-      expect(runner.calls.map((c) => c.script), ['home']);
+      expect(runner.calls.map((c) => c.script), ['music.home']);
     });
 
     test('cancel during writer preparation read rolls back with zero rows and no error report', () async {
@@ -1996,7 +2003,7 @@ void main() {
       };
       runner.answer(
         idA,
-        'search',
+        'music.search',
         RunOk(
           jsonEncode({
             'items': [

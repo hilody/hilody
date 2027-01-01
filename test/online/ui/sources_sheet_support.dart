@@ -37,7 +37,7 @@ class TestSource {
   const TestSource(
     this.id,
     this.name, {
-    this.scripts = const ['search', 'stream'],
+    this.scripts = const ['music.search', 'music.stream'],
     this.broken = false,
     this.missingField,
     this.webPage,

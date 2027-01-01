@@ -28,7 +28,8 @@ void main() {
   late OnlineSourceLyrics port;
 
   setUp(() {
-    runner = FakePluginRunner()..answer(id, 'lyrics', lyricsAnswer(plain: 'w'));
+    runner = FakePluginRunner()
+      ..answer(id, 'music.lyrics', lyricsAnswer(plain: 'w'));
     queue = InstallRunQueue();
     locked = {};
     live = view();
@@ -134,7 +135,7 @@ void main() {
   });
 
   test('the caller\'s cancel is RunCancelled(caller)', () async {
-    runner.blockUntilCancelled(id, 'lyrics');
+    runner.blockUntilCancelled(id, 'music.lyrics');
     final cancel = RunCancel();
     final run = port.run(id, 'a', account: 'acc', cancel: cancel);
     await pumpEventQueue();

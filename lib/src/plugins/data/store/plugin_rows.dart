@@ -59,7 +59,10 @@ class PluginRows {
     const playsMusic = CustomExpression<bool>(
       'CASE WHEN json_valid($text) THEN '
       "NOT coalesce(json_type($text, '\$.script') = 'object', 0) "
+      "OR json_extract($text, '\$.script.\"music.stream\"') IS NOT NULL "
       "OR json_extract($text, '\$.script.stream') IS NOT NULL "
+      "OR (json_extract($text, '\$.script.\"music.search\"') IS NULL "
+      "AND json_extract($text, '\$.script.search') IS NULL) "
       'ELSE 1 END',
     );
     final query = _db.selectOnly(t)

@@ -66,7 +66,11 @@ void main() {
     final t = await h.addSongRow('a.flac');
     final old = await h.installLyrics('old');
     final w = await h.installLyrics('w', wordTimed: flag);
-    h.runner.answer(w, 'search', searchAnswer([searchItem(lyrics: _worded)]));
+    h.runner.answer(
+      w,
+      'lyrics.search',
+      searchAnswer([searchItem(lyrics: _worded)]),
+    );
     return (t: t, old: old, w: w);
   }
 
@@ -92,7 +96,7 @@ void main() {
     await seed(s.old);
     await playOn(s.t);
     await h.advance(const Duration(minutes: 1));
-    expect(h.runner.callsOf(s.w, 'search'), 1);
+    expect(h.runner.callsOf(s.w, 'lyrics.search'), 1);
     expect(h.runner.callsOf(s.old), 0);
   });
 
@@ -119,7 +123,7 @@ void main() {
       await h.advance(const Duration(seconds: 15));
       close();
       await h.advance(const Duration(seconds: 1));
-      expect(h.runner.callsOf(s.w, 'search'), 1);
+      expect(h.runner.callsOf(s.w, 'lyrics.search'), 1);
       expect(await written(s.w), taken);
     });
   }
@@ -127,10 +131,14 @@ void main() {
   group('the song is not asked about', () {
     test('when its lyrics were saved in this play', () async {
       final s = await setUpSong();
-      h.runner.answer(s.w, 'search', searchAnswer([searchItem(lyrics: _line)]));
+      h.runner.answer(
+        s.w,
+        'lyrics.search',
+        searchAnswer([searchItem(lyrics: _line)]),
+      );
       await playOn(s.t);
       // The one call is the automatic lookup that found them.
-      expect(h.runner.callsOf(s.w, 'search'), 1);
+      expect(h.runner.callsOf(s.w, 'lyrics.search'), 1);
     });
 
     test('without a length', () async {
@@ -170,13 +178,13 @@ void main() {
       final s = await setUpSong();
       final m = await h.installLyrics('m', wordTimed: true);
       final gate = Completer<void>();
-      h.runner.on(s.w, 'search', (_, _) async {
+      h.runner.on(s.w, 'lyrics.search', (_, _) async {
         await gate.future;
         return searchAnswer([]);
       });
       await seed(s.old);
       await playOn(s.t);
-      expect(h.runner.callsOf(s.w, 'search'), 1);
+      expect(h.runner.callsOf(s.w, 'lyrics.search'), 1);
       await h.container.read(lyricsAutoSearchProvider.notifier).set(false);
       gate.complete();
       await h.advance(const Duration(seconds: 15));
@@ -272,10 +280,10 @@ void main() {
       final w = await h.installLyrics('w', wordTimed: true);
       final src = await h.installStreamingSource('Tube', wordTimed: true);
       final t = await h.addRemoteSong(src, 'va');
-      h.runner.answer(w, 'search', searchAnswer([]));
+      h.runner.answer(w, 'lyrics.search', searchAnswer([]));
       await seed(old);
       await playOn(t);
-      expect(h.runner.callsOf(w, 'search'), 1);
+      expect(h.runner.callsOf(w, 'lyrics.search'), 1);
       expect(h.runner.callsOf(src), 0);
     });
   });
@@ -284,8 +292,12 @@ void main() {
     final s = await setUpSong();
     final m = await h.installLyrics('m', wordTimed: true);
     // `w` has nothing, so it is marked before `m` is asked and finds them.
-    h.runner.answer(s.w, 'search', searchAnswer([]));
-    h.runner.answer(m, 'search', searchAnswer([searchItem(lyrics: _worded)]));
+    h.runner.answer(s.w, 'lyrics.search', searchAnswer([]));
+    h.runner.answer(
+      m,
+      'lyrics.search',
+      searchAnswer([searchItem(lyrics: _worded)]),
+    );
     await seed(s.old);
     final seen = <TrackLyrics>[];
     h.container.listen(trackLyricsProvider(s.t), (_, v) => seen.add(v));
@@ -294,7 +306,7 @@ void main() {
     final before = seen.length;
     await h.advance(const Duration(seconds: 15));
     expect(await marks(), {s.w});
-    expect(h.runner.callsOf(m, 'search'), 1);
+    expect(h.runner.callsOf(m, 'lyrics.search'), 1);
     expect(seen, hasLength(before));
     expect(await written(m), isFalse);
   });
@@ -309,7 +321,7 @@ void main() {
       close = view(s.t);
       h.play(s.t);
       await h.advance(const Duration(seconds: 15));
-      expect(h.runner.callsOf(s.w, 'search'), 1);
+      expect(h.runner.callsOf(s.w, 'lyrics.search'), 1);
       expect(await written(s.w), isFalse);
     }
 
@@ -369,7 +381,7 @@ void main() {
       // A delete of no row tells nobody.
       await seed(s.w, seconds: 90);
       await playOn(s.t);
-      expect(h.runner.callsOf(s.w, 'search'), 1);
+      expect(h.runner.callsOf(s.w, 'lyrics.search'), 1);
       await h.container.read(pluginDataOpsProvider).clearSavedLyrics(s.w);
       h.play(await h.addSongRow('b.flac', title: 'Next'), entryId: 2);
       await h.advance(const Duration(seconds: 1));
@@ -387,7 +399,7 @@ void main() {
         await h.container.read(onlineLyricsCommandsProvider).reject(s.t);
         await h.advance(const Duration(seconds: 15));
         // The automatic lookup for the next candidate, not a second, quiet one.
-        expect(h.runner.callsOf(s.w, 'search'), 1);
+        expect(h.runner.callsOf(s.w, 'lyrics.search'), 1);
       },
     );
 
@@ -395,7 +407,7 @@ void main() {
       final s = await setUpSong();
       await seed(s.old);
       await playOn(s.t);
-      expect(h.runner.callsOf(s.w, 'search'), 1);
+      expect(h.runner.callsOf(s.w, 'lyrics.search'), 1);
       h.container.read(onlineLyricsCommandsProvider).onRejected(s.t);
       h.play(await h.addSongRow('b.flac', title: 'Next'), entryId: 2);
       await h.advance(const Duration(seconds: 1));
@@ -406,7 +418,7 @@ void main() {
   test('a mark survives a new run of the app; a new plugin is asked and '
       'clearing a plugin drops its mark only', () async {
     final s = await setUpSong();
-    h.runner.answer(s.w, 'search', searchAnswer([]));
+    h.runner.answer(s.w, 'lyrics.search', searchAnswer([]));
     await seed(s.old);
     final close = view(s.t);
     h.play(s.t);
@@ -419,21 +431,21 @@ void main() {
     addTearDown(later.dispose);
     later.listen(trackLyricsProvider(s.t), (_, _) {});
     await h.advance(const Duration(seconds: 15));
-    expect(h.runner.callsOf(s.w, 'search'), 1);
+    expect(h.runner.callsOf(s.w, 'lyrics.search'), 1);
 
     final n = await h.installLyrics('n', wordTimed: true);
-    h.runner.answer(n, 'search', searchAnswer([]));
+    h.runner.answer(n, 'lyrics.search', searchAnswer([]));
     h.play(s.t, entryId: 2);
     await h.advance(const Duration(seconds: 15));
-    expect(h.runner.callsOf(n, 'search'), 1);
-    expect(h.runner.callsOf(s.w, 'search'), 1);
+    expect(h.runner.callsOf(n, 'lyrics.search'), 1);
+    expect(h.runner.callsOf(s.w, 'lyrics.search'), 1);
     expect(await marks(), {s.w, n});
 
     await later.read(pluginDataOpsProvider).clearSavedLyrics(s.w);
     expect(await marks(), {n});
     h.play(s.t, entryId: 3);
     await h.advance(const Duration(seconds: 15));
-    expect(h.runner.callsOf(s.w, 'search'), 2);
-    expect(h.runner.callsOf(n, 'search'), 1);
+    expect(h.runner.callsOf(s.w, 'lyrics.search'), 2);
+    expect(h.runner.callsOf(n, 'lyrics.search'), 1);
   });
 }

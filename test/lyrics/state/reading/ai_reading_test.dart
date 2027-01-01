@@ -240,7 +240,7 @@ void main() {
       await t.useAi(small);
       t.show(id, _long);
       hand = HandRuns();
-      t.h.runner.on(small.installId, 'romanize', hand.call);
+      t.h.runner.on(small.installId, 'romanize.lines', hand.call);
       final sub = watch();
       final view = t.open(id);
       await t.run();
@@ -369,14 +369,14 @@ void main() {
       final view = t.open(id);
       await t.run();
       final hand = HandRuns();
-      t.h.runner.on(plugin.installId, 'romanize', hand.call);
+      t.h.runner.on(plugin.installId, 'romanize.lines', hand.call);
       t.c.read(readingCommandsProvider).rerun(id);
       await t.settle();
       view.close();
       await t.settle();
       hand.answer((_) => const RunOk('not json'));
       await t.settle();
-      t.h.runner.on(plugin.installId, 'romanize', (r, _) => romanized(r));
+      t.h.runner.on(plugin.installId, 'romanize.lines', (r, _) => romanized(r));
       await t.c
           .read(pluginConfigStoreProvider)
           .addCustomChoice(plugin.installId, 'model', 'm2');
@@ -507,7 +507,7 @@ void main() {
 
     test('an update in place keeps the choice', () async {
       await t.update(1);
-      t.h.runner.on(plugin.installId, 'romanize', (r, _) => romanized(r));
+      t.h.runner.on(plugin.installId, 'romanize.lines', (r, _) => romanized(r));
       watch();
       t.open(id);
       await t.run();
@@ -601,7 +601,7 @@ void main() {
       await t.useAi(small);
       t.show(id, _long);
       final hand = HandRuns();
-      t.h.runner.on(small.installId, 'romanize', hand.call);
+      t.h.runner.on(small.installId, 'romanize.lines', hand.call);
       final sub = watch();
       final view = t.open(id);
       await t.run();
@@ -614,7 +614,7 @@ void main() {
       expect(t.runs, hasLength(2), reason: 'chunk 3 not sent');
       expect(sub.read().map.keys, _long.take(20));
 
-      t.h.runner.on(small.installId, 'romanize', (r, _) => romanized(r));
+      t.h.runner.on(small.installId, 'romanize.lines', (r, _) => romanized(r));
       t.open(id);
       await t.run();
       expect(t.runs.map(sentLines), _chunks);
@@ -628,7 +628,7 @@ void main() {
         await t.useAi(small);
         t.show(id, _long);
         final hand = HandRuns();
-        t.h.runner.on(small.installId, 'romanize', hand.call);
+        t.h.runner.on(small.installId, 'romanize.lines', hand.call);
         watch();
         t.open(id);
         await t.run();
@@ -651,7 +651,7 @@ void main() {
       await t.useAi(small);
       t.show(id, _long);
       final hand = HandRuns();
-      t.h.runner.on(small.installId, 'romanize', hand.call);
+      t.h.runner.on(small.installId, 'romanize.lines', hand.call);
       final sub = watch();
       t.open(id);
       await t.run();
@@ -674,7 +674,7 @@ void main() {
       await t.useAi(small);
       t.show(id, _long);
       final hand = HandRuns();
-      t.h.runner.on(small.installId, 'romanize', hand.call);
+      t.h.runner.on(small.installId, 'romanize.lines', hand.call);
       watch();
       t.open(id);
       await t.run();
@@ -696,7 +696,7 @@ void main() {
           await t.useAi(small);
           t.show(id, _long);
           final hand = HandRuns();
-          t.h.runner.on(small.installId, 'romanize', hand.call);
+          t.h.runner.on(small.installId, 'romanize.lines', hand.call);
           final sub = watch();
           t.open(id);
           await t.run();
@@ -707,7 +707,11 @@ void main() {
           }
           await t.c.read(pluginRowsProvider).remove(small.installId);
           final again = await t.install(3, maxLines: 10);
-          t.h.runner.on(small.installId, 'romanize', (r, _) => romanized(r));
+          t.h.runner.on(
+            small.installId,
+            'romanize.lines',
+            (r, _) => romanized(r),
+          );
           await t.useAi(again);
           await t.run();
           if (midRun) {
@@ -723,7 +727,11 @@ void main() {
     }
 
     test('a failure does not try again by itself', () async {
-      t.h.runner.answer(plugin.installId, 'romanize', const RunOk('not json'));
+      t.h.runner.answer(
+        plugin.installId,
+        'romanize.lines',
+        const RunOk('not json'),
+      );
       watch();
       final view = t.open(id);
       await t.run();
@@ -745,7 +753,7 @@ void main() {
         final view = t.open(id);
         await t.run();
         final hand = HandRuns();
-        t.h.runner.on(small.installId, 'romanize', hand.call);
+        t.h.runner.on(small.installId, 'romanize.lines', hand.call);
         t.c.read(readingCommandsProvider).rerun(id);
         await t.settle();
         view.close();
@@ -769,7 +777,7 @@ void main() {
         final first = sub.read().madeAt;
         expect(first, t.h.clock.millisecondsSinceEpoch);
         final hand = HandRuns();
-        t.h.runner.on(plugin.installId, 'romanize', hand.call);
+        t.h.runner.on(plugin.installId, 'romanize.lines', hand.call);
         t.h.clock = t.h.clock.add(const Duration(minutes: 1));
         t.c.read(readingCommandsProvider).rerun(id);
         await t.settle();
@@ -802,7 +810,7 @@ void main() {
       await t.useAi(small);
       t.show(id, _long);
       final hand = HandRuns();
-      t.h.runner.on(small.installId, 'romanize', hand.call);
+      t.h.runner.on(small.installId, 'romanize.lines', hand.call);
       final sub = watch();
       t.open(id);
       await t.run();
@@ -827,7 +835,7 @@ void main() {
       await t.useAi(small);
       t.show(id, _long);
       final hand = HandRuns();
-      t.h.runner.on(small.installId, 'romanize', hand.call);
+      t.h.runner.on(small.installId, 'romanize.lines', hand.call);
       final sub = watch();
       t.open(id);
       await t.run();
@@ -838,7 +846,7 @@ void main() {
       expect(sub.read().status, isA<StatusFailed>());
       expect(sub.read().map.keys, _chunks[1]);
       expect(t.runs, hasLength(2));
-      t.h.runner.on(small.installId, 'romanize', (r, _) => romanized(r));
+      t.h.runner.on(small.installId, 'romanize.lines', (r, _) => romanized(r));
       t.c.read(trackAiReadingProvider(id).notifier).retry();
       await t.run();
       expect(t.runs.skip(2).expand(sentLines), [..._chunks[0], ..._chunks[2]]);
@@ -851,7 +859,7 @@ void main() {
       await t.useAi(small);
       t.show(id, _long);
       final hand = HandRuns();
-      t.h.runner.on(small.installId, 'romanize', hand.call);
+      t.h.runner.on(small.installId, 'romanize.lines', hand.call);
       final counts = <int>[];
       t.c.listen(
         trackAiReadingProvider(id),
@@ -895,7 +903,7 @@ void main() {
         await t.useAi(small);
         id = await t.song('a.flac', _long);
         final hand = HandRuns();
-        t.h.runner.on(small.installId, 'romanize', hand.call);
+        t.h.runner.on(small.installId, 'romanize.lines', hand.call);
         final sub = watch();
         t.open(id);
         await t.run();
@@ -921,7 +929,7 @@ void main() {
       await t.useAi(small);
       t.show(id, _long);
       final hand = HandRuns();
-      t.h.runner.on(small.installId, 'romanize', hand.call);
+      t.h.runner.on(small.installId, 'romanize.lines', hand.call);
       final sub = watch();
       t.open(id);
       await t.run();
@@ -946,7 +954,7 @@ void main() {
         await t.useAi(small);
         t.show(id, _long);
         final hand = HandRuns();
-        t.h.runner.on(small.installId, 'romanize', hand.call);
+        t.h.runner.on(small.installId, 'romanize.lines', hand.call);
         final sub = watch();
         final view = t.open(id);
         await t.run();
@@ -1005,7 +1013,7 @@ void main() {
           .read(pluginConfigStoreProvider)
           .addCustomChoice(plugin.installId, 'model', 'm2');
       await t.run();
-      t.h.runner.on(plugin.installId, 'romanize', HandRuns().call);
+      t.h.runner.on(plugin.installId, 'romanize.lines', HandRuns().call);
       t.c.read(readingCommandsProvider).rerun(id);
       await t.settle();
       expect(sub.read().status, isA<StatusLoading>());

@@ -209,9 +209,9 @@ class _World {
       'started=${r.started}',
     );
     for (final p in plugins) {
-      r.runner.on(p.id, 'search', (_, _) => _pend(plugin: true));
+      r.runner.on(p.id, 'lyrics.search', (_, _) => _pend(plugin: true));
       // A result without inline lyrics is fetched: an instrumental song.
-      r.runner.answer(p.id, 'lyrics', lyricsAnswer(instrumental: true));
+      r.runner.answer(p.id, 'lyrics.get', lyricsAnswer(instrumental: true));
     }
     r.sourceLyrics.on('own', (_) => _pend(plugin: false));
   }

@@ -36,7 +36,7 @@ void main() {
         'LRCLIB times out while the view is paused, back after $away s',
         () async {
           final gate = Completer<RunOutcome>();
-          h.runner.on(lrclib, 'search', (_, _) => gate.future);
+          h.runner.on(lrclib, 'lyrics.search', (_, _) => gate.future);
           h.play(local);
           final sub = h.container.listen(trackLyricsProvider(local), (_, _) {});
           await h.until(() => h.runner.callsOf(lrclib) == 1);
@@ -45,7 +45,7 @@ void main() {
           gate.complete(const RunFailed(RunFailReason.timeout));
           await _spin();
           h.clock = h.clock.add(Duration(seconds: away));
-          h.runner.answer(lrclib, 'search', found);
+          h.runner.answer(lrclib, 'lyrics.search', found);
           sub.resume();
           await _spin();
           for (final t in h.lookupTimers.where((t) => t.isActive).toList()) {
@@ -66,7 +66,7 @@ void main() {
       'LRCLIB misses while the view is paused: still not found back',
       () async {
         final gate = Completer<RunOutcome>();
-        h.runner.on(lrclib, 'search', (_, _) => gate.future);
+        h.runner.on(lrclib, 'lyrics.search', (_, _) => gate.future);
         h.play(local);
         final sub = h.container.listen(trackLyricsProvider(local), (_, _) {});
         await h.until(() => h.runner.callsOf(lrclib) == 1);
@@ -93,7 +93,7 @@ void main() {
       final on = ValueNotifier(true);
       TrackLyrics? shown;
       await tester.runAsync(() async {
-        h.runner.on(lrclib, 'search', (_, _) => gate.future);
+        h.runner.on(lrclib, 'lyrics.search', (_, _) => gate.future);
         h.play(local);
         await tester.pumpWidget(
           UncontrolledProviderScope(
@@ -125,7 +125,7 @@ void main() {
         gate.complete(const RunFailed(RunFailReason.timeout));
         await pumps();
         h.clock = h.clock.add(const Duration(minutes: 2));
-        h.runner.answer(lrclib, 'search', found);
+        h.runner.answer(lrclib, 'lyrics.search', found);
         on.value = true;
         await pumps();
         for (final t in h.lookupTimers.where((t) => t.isActive).toList()) {
@@ -144,7 +144,7 @@ void main() {
       ('a miss', searchAnswer([])),
     ]) {
       test('$name gives one walk and one run per source', () async {
-        h.runner.answer(lrclib, 'search', answer);
+        h.runner.answer(lrclib, 'lyrics.search', answer);
         h.play(local);
         final sub = h.container.listen(trackLyricsProvider(local), (_, _) {});
         await h.until(() => sub.read() is! LyricsSearching);
@@ -169,7 +169,7 @@ void main() {
           src,
           const RunUnavailable(RunUnavailableReason.notInstalled),
         );
-        h.runner.answer(lrclib, 'search', const RunBusy());
+        h.runner.answer(lrclib, 'lyrics.search', const RunBusy());
         h.play(remote);
         final sub = h.container.listen(trackLyricsProvider(remote), (_, _) {});
         await h.until(() => sub.read() is! LyricsLoading);

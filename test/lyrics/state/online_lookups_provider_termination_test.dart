@@ -77,8 +77,12 @@ class _World {
     for (final id in plugins) {
       final answer = _Answer.values[rnd.nextInt(_Answer.values.length)];
       answers[id] = answer;
-      h.runner.on(id, 'search', (_, _) => _answer(id, answer, plugin: true));
-      h.runner.answer(id, 'lyrics', lyricsAnswer(instrumental: true));
+      h.runner.on(
+        id,
+        'lyrics.search',
+        (_, _) => _answer(id, answer, plugin: true),
+      );
+      h.runner.answer(id, 'lyrics.get', lyricsAnswer(instrumental: true));
     }
     if (src != null) {
       final answer = _Answer.values[rnd.nextInt(_Answer.values.length)];

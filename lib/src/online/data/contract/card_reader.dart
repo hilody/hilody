@@ -90,13 +90,17 @@ List<CardRef> readCardArtists(Object? raw) {
   return List.unmodifiable(out);
 }
 
+/// `album: {id?, title}`, or the older `album` text with `albums[0]`.
 CardRef? _readAlbum(Map<Object?, Object?> raw) {
+  final album = raw['album'];
   final albums = raw['albums'];
-  final first = albums is List && albums.isNotEmpty && albums.first is Map
+  final first = album is Map
+      ? album
+      : albums is List && albums.isNotEmpty && albums.first is Map
       ? albums.first as Map
       : null;
   final name =
-      cleanedText(raw['album'], maxTitleRunes) ??
+      cleanedText(album, maxTitleRunes) ??
       (first == null ? null : cleanedText(first['title'], maxTitleRunes));
   if (name == null) return null;
   final id = first?['id'];

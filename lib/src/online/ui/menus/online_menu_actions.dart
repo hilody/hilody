@@ -184,7 +184,7 @@ class OnlineMenuActions {
   }
 
   /// Starts a radio from [seed] and says so when it did not work. [cancel]
-  /// ends the `related` run with the page the menu was opened on.
+  /// ends the `music.related` run with the page the menu was opened on.
   Future<void> radio(
     BuildContext context,
     OnlineCard seed,

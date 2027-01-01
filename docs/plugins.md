@@ -43,10 +43,15 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
 
 - **Raw manifest preservation.** `parseManifest` never re-encodes; storage keeps
   the original `plugin.json` text (leading BOM stripped) so unknown fields
-  survive for future versions. There are 6 plugin kinds (`lyrics`, `translate`,
-  `ai-translate`, `streaming`, `metadata`, `ai-chat`); legacy `type: seekbar` manifests are
-  refused as `UnsupportedKind('seekbar')` (seek bar skins moved to
-  [skins.md](skins.md)).
+  survive for future versions.
+- **Kinds.** `pluginKindOf` (`plugin_kind.dart`) is the one place a kind comes
+  from, for manifests and catalogs: the roles of the script names plus `usesAi`
+  ([Script names](plugin-host-api.md#script-names)). The six kinds (`lyrics`,
+  `translate`, `ai-translate`, `streaming`, `metadata`, `ai-chat`) are the app's
+  own words, stored in `plugins.kind`.
+- **Older form.** `old_script_names.dart` renames, in memory only, a manifest
+  written with `metadata.type` and one-word script names, and marks it
+  `oldForm`: its `lyrics.get` takes a bare id and it gets no `cacheStorage`.
 - **Untrusted `metadata.regexp`.** Compiles as a Dart `RegExp` (max 500 code
   points), but must never run unbounded on the UI isolate (see
   [online-sources.md](online-sources.md#ui-architecture-and-state-invariants)).
@@ -277,15 +282,15 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   `input`, `timeout`, `configAppend` (declared `text` input fields only, max
   1000 chars, appended with `\n`, never persisted or treated as user endpoint),
   `kinds` (enforces expected `PluginKind` set; mismatch -> `RunUnavailable(notInstalled)`),
-  `logInput` (default `true` for `search`/`lyrics`, `false` otherwise),
-  `logText` (default `true`; `false` for `song`), `stream`
+  `logInput` (default `true` for the music and lyrics searches and lyrics reads, `false` otherwise),
+  `logText` (default `true`; `false` for `info.search`), `stream`
   (`StreamOptions {idle, onEvent}`), `persistStorage` (default `true`; `false`
-  for `ai-chat`, `autocomplete` and `song`), `urgent` (priority admission, 5 s wait),
+  for `chat.reply`, `music.suggest` and `info.search`), `urgent` (priority admission, 5 s wait),
   `forPlayback` (default `false`; may use the reserved slot, 5 s wait),
-  `pausesOnRateLimit` (default `true`; `false` for streaming `lyrics` runs),
+  `pausesOnRateLimit` (default `true`; `false` for `music.lyrics` runs),
   and `webSession` (default `false`; `true` for every run the user starts,
-  never for a run the AI makes; `run_setup.dart` refuses it for `ai-translate`
-  and `ai-chat`).
+  never for a run the AI makes; `run_setup.dart` refuses it for a plugin that
+  uses AI).
 - **`RunGate` (`run_gate.dart`).** Shared leases per `installId` for runs;
   exclusive lease around install/update/repair/remove cancels active runs'
   `changed` token (`RunCancelled(pluginChanged)`), waits up to 2 s, and reopens
@@ -385,7 +390,7 @@ exhaustive switch. Other module docs link here instead of repeating this table.
 | `quota` | rate limited | `quota` | `rateLimited` | by `ai:<code>` |
 | `network` | network | network | `network` | network card |
 | `timeout` | network | network | `timeout` | timeout card |
-| `auth` | server | bad key | `authRequired` (`stream`) / `authFailed` (page) | by `ai:<code>` |
+| `auth` | server | bad key | `authRequired` (`music.stream`) / `authFailed` (page) | by `ai:<code>` |
 | `invalidOutput` | invalid | invalid response | `invalidOutput` | bad-request (fetch) / plugin error |
 | `gone`, `unsupported`, `restricted`, `live` | server | server | the same kind | by `ai:<code>` |
 | `blockedHost`, `notConsented` | server | server | `blockedHost` / `server` | host-not-allowed (fetch) / `ai:<code>` |
@@ -407,14 +412,15 @@ deleting a folder never bypasses the cap). `StreamingGate` enforces this on
 every streaming write (install, revive, update, repair, restore); existing slot
 holders may still update or repair.
 
-Only **playing** sources count. A streaming plugin without `script.stream` is
+Only **playing** sources count. A streaming plugin without `music.stream` is
 view only: it takes no slot, is never locked, and installs at any count. An
-update that adds `stream` passes the gate like a new install. Every caller of
+update that adds `music.stream` passes the gate like a new install. Every caller of
 the rule filters with the plugin row getter `takesMusicSlot`
 (`watchStreaming` answers the same in SQL, the sources list through
 `SourceEntry.playsMusic`); a stored manifest that cannot be read still counts.
-The store knows an entry is view only from its `browse-only` feature.
-An update that drops `stream` from a playing source is refused
+The store reads the same from the `scripts` of a catalog entry (an older entry
+from its `browse-only` feature).
+An update that drops `music.stream` from a playing source is refused
 (`InstallFailure.kindChange`), so its saved songs keep playing; the user removes
 the plugin to install the new package. A row whose manifest cannot be read can
 still be replaced.

@@ -22,7 +22,7 @@ import '../../domain/song_lookup/song_match.dart';
 
 final _log = Logger('library.song_lookup');
 
-const _script = 'song';
+const _script = 'info.search';
 
 /// The time limit of the script.
 const songLookupTimeout = Duration(seconds: 30);
@@ -31,7 +31,7 @@ const songLookupTimeout = Duration(seconds: 30);
 /// just before it was cancelled.
 const songLookupGap = Duration(seconds: 1);
 
-/// The installed metadata plugins that have a `song` script, as in [plugins].
+/// The installed metadata plugins that have an `info.search` script, as in [plugins].
 List<PluginRow> songPlugins(
   List<PluginRow> plugins,
   PluginManifest? Function(PluginRow) manifestOf,

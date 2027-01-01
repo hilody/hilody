@@ -51,7 +51,7 @@ void main() {
   tearDown(() => pauses.dispose());
 
   Future<String> enc(RunOutcome o) async {
-    fake.answer(_id, 'translate', o);
+    fake.answer(_id, 'translate.lines', o);
     return _enc(
       await runner.runChunk(
         installId: _id,

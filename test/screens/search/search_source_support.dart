@@ -103,10 +103,14 @@ Future<(SearchHost, FakePluginRunner)> pumpSourceSearch(
 }) async {
   final runner = FakePluginRunner();
   for (final id in [youtube, audius]) {
-    runner.answer(id, 'search', answer ?? sourceAnswer());
+    runner.answer(id, 'music.search', answer ?? sourceAnswer());
     // An opened album shows its error and stays; a plugin without the script
     // would count as gone and its page would leave.
-    runner.answer(id, 'album', const RunScriptError(RunErrorKind.server, 'm'));
+    runner.answer(
+      id,
+      'music.album',
+      const RunScriptError(RunErrorKind.server, 'm'),
+    );
   }
   final host = await pumpSearch(
     tester,

@@ -7,10 +7,10 @@ import 'package:hilody/src/online/domain/contract/home_answer.dart';
 import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
 
 final scripts = DeclaredScripts('inst', {
-  'search': 's.js',
-  'stream': 'stream.js',
-  'home': 'home.js',
-  'genre': 'genre.js',
+  'music.search': 's.js',
+  'music.stream': 'stream.js',
+  'music.home': 'home.js',
+  'music.genre': 'genre.js',
   'new': 'gen.js',
   'top': 'top.js',
   'dup1': 'two.js',
@@ -43,10 +43,10 @@ void main() {
 
   test('unusable scripts and titles are dropped', () {
     final r = read([
-      tab('a', 'stream'),
+      tab('a', 'music.stream'),
       tab('b', 'stream.js'),
-      tab('c', 'home'),
-      tab('d', 'genre'),
+      tab('c', 'music.home'),
+      tab('d', 'music.genre'),
       tab('e', 'undeclared'),
       tab('f', 'two.js'),
       tab('g', '../a.js'),
@@ -68,7 +68,7 @@ void main() {
 
   test('no usable tab throws', () {
     expect(
-      () => read([tab('a', 'stream')]),
+      () => read([tab('a', 'music.stream')]),
       throwsA(
         isA<OnlineOutputException>().having(
           (e) => e.reason,

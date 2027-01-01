@@ -28,7 +28,7 @@ import '../fixtures/zip_builders.dart';
 import 'remote_sources_support.dart';
 
 const _url = 'https://repo.example.com/plugins.json';
-const _viewOnly = {'search': 'search.js'};
+const _viewOnly = {'music.search': 'search.js'};
 
 void main() {
   group('Free with two playing sources and a view-only one', () {
@@ -177,6 +177,14 @@ void main() {
         (row.manifestJson, false),
         ('\uFEFF${row.manifestJson}', false),
         ('{"script":{"search":"s.js","stream":"t.js"}}', true),
+        ('{"script":{"search":"s.js"}}', false),
+        ('{"script":{"music.search":"s.js","music.stream":"t.js"}}', true),
+        ('{"script":{"music.search":"s.js"}}', false),
+        ('\uFEFF{"script":{"music.search":"s.js"}}', false),
+        // No search script of either form: it counts.
+        ('{"script":{}}', true),
+        ('{"script":{"tab":"t.js"}}', true),
+        ('{"script":["s.js"]}', true),
         // Unreadable or odd: still counted, as before.
         ('{}', true),
         ('{"script":"s.js"}', true),
@@ -238,7 +246,10 @@ void main() {
 
         await h.setCatalog(viewRepo, entry(2), url: viewUrl);
         h.zips['https://cdn.example.com/view/plugin.zip'] = validZip(
-          manifest: manifest(2, {'search': 'search.js', 'stream': 'stream.js'}),
+          manifest: manifest(2, {
+            'music.search': 'search.js',
+            'music.stream': 'stream.js',
+          }),
           extra: {'src/stream.js': 'x'},
         );
         final update = await h.actions.updater.update(view);

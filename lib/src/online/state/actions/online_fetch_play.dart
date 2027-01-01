@@ -44,7 +44,7 @@ List<OnlineCard> detailPlayCards(OnlineCardKind kind, OnlineDetail detail) => [
 ];
 
 /// Loads the playable cards of an album, playlist or artist card with one run
-/// of the plugin's `album` / `playlist` / `artist` script.
+/// of the plugin's `music.album` / `music.playlist` / `music.artist` script.
 class OnlineCardLoader {
   OnlineCardLoader(this._client, this._scripts);
 

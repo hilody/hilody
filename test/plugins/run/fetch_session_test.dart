@@ -295,7 +295,7 @@ void main() {
   test('a run request has no session unless it says so', () {
     final request = PluginRunRequest(
       installId: _id,
-      script: 'home',
+      script: 'music.home',
       timeout: Duration.zero,
     );
     expect(request.webSession, isFalse);
@@ -329,8 +329,8 @@ void main() {
       h = InstallHarness();
       final engine = FakePluginEngine((request, fetch) async {
         configs.add(request.config);
-        // No package format gets `cacheStorage` yet.
-        expect(request.cacheKey, isNull);
+        // A package with role names gets `cacheStorage`.
+        expect(request.cacheKey, isNotNull);
         final answer = await fetch(
           req('https://$_host/a', installId: request.installId),
         );
@@ -370,7 +370,7 @@ void main() {
     Future<void> run({required bool webSession}) => r.runner.run(
       PluginRunRequest(
         installId: demoPluginId,
-        script: 'search',
+        script: 'lyrics.search',
         timeout: const Duration(seconds: 30),
         webSession: webSession,
       ),
@@ -410,8 +410,8 @@ void main() {
 
   test('an AI plugin gets no session, whatever the caller asks', () async {
     for (final (manifest, script) in [
-      (aiManifest(), 'translate'),
-      (chatManifest(), 'chat'),
+      (aiManifest(), 'translate.lines'),
+      (chatManifest(), 'chat.reply'),
     ]) {
       final h = InstallHarness();
       addTearDown(h.dispose);
@@ -426,11 +426,14 @@ void main() {
       );
       addTearDown(r.dispose);
       final held = await h.prepareFile(
-        validZip(manifest: manifest, extra: {'src/$script.js': 'x'}),
+        validZip(
+          manifest: manifest,
+          extra: {'src/${script.split('.').first}.js': 'x'},
+        ),
       );
       final installed = await h.actions.installer.install(held.token);
       final id = (installed as Installed).installId;
-      if (script == 'chat') await h.config.setValue(id, 'apiKeys', 'k');
+      if (script == 'chat.reply') await h.config.setValue(id, 'apiKeys', 'k');
 
       await r.runner.run(
         PluginRunRequest(
@@ -494,7 +497,7 @@ void main() {
           .run(
             PluginRunRequest(
               installId: demoPluginId,
-              script: 'search',
+              script: 'lyrics.search',
               timeout: const Duration(seconds: 30),
               webSession: true,
             ),

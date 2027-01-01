@@ -37,7 +37,7 @@ void main() {
   /// Answers the runs in order; past the end of [fail] they translate.
   void script(List<RunOutcome?> fail) {
     var run = 0;
-    rig.runner.on(_a, 'translate', (request, _) {
+    rig.runner.on(_a, 'translate.lines', (request, _) {
       final i = run++;
       return (i < fail.length ? fail[i] : null) ?? translated(request);
     });
@@ -105,7 +105,7 @@ void main() {
   HandRuns handRig({Duration delay = const Duration(milliseconds: 1)}) {
     rigOf(delay: delay, parallel: 2, maxLines: 1);
     final hand = HandRuns();
-    rig.runner.on(_a, 'translate', hand.call);
+    rig.runner.on(_a, 'translate.lines', hand.call);
     rig.jobs.request(key, const JobRequest(lines: lines), view);
     return hand;
   }
@@ -186,7 +186,7 @@ void main() {
       'on', () async {
     rigOf(parallel: 2, maxLines: 1);
     final hand = HandRuns();
-    rig.runner.on(_a, 'translate', hand.call);
+    rig.runner.on(_a, 'translate.lines', hand.call);
     final other = keyOf(hashOf(['z']));
     rig.jobs.request(other, const JobRequest(lines: ['z']), view);
     await until(() => hand.running.length == 1);

@@ -38,8 +38,8 @@ final class NeedsNewerApp extends PackageProblem {
   const NeedsNewerApp(super.version);
 }
 
-/// `metadata.type` is not one this app runs; the detail is the type when it
-/// is a string, else empty.
+/// No role, or set of roles, that this app runs; the detail is an old
+/// `metadata.type` text when there is one, else empty.
 final class UnsupportedKind extends PackageProblem {
   const UnsupportedKind(super.type);
 }

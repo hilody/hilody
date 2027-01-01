@@ -62,23 +62,26 @@ Future<List<String>?> _rows(
 void main() {
   final cases = <String, (PluginManifest, List<String>)>{
     'a music source with only search and stream': (
-      _manifest(PluginKind.streaming, scripts: ['search', 'stream']),
+      _manifest(
+        PluginKind.streaming,
+        scripts: ['music.search', 'music.stream'],
+      ),
       ['Music source: Search music'],
     ),
     'a music source with everything': (
       _manifest(
         PluginKind.streaming,
         scripts: [
-          'search',
-          'stream',
-          'home',
-          'genre',
-          'album',
-          'playlist',
-          'artist',
-          'related',
-          'resolve',
-          'lyrics',
+          'music.search',
+          'music.stream',
+          'music.home',
+          'music.genre',
+          'music.album',
+          'music.playlist',
+          'music.artist',
+          'music.related',
+          'music.link',
+          'music.lyrics',
         ],
         regexp: 'example',
         lyrics: const LyricsSpec(wordTimed: true, romanized: true),
@@ -91,11 +94,17 @@ void main() {
       ],
     ),
     'resolve without a pattern opens no link': (
-      _manifest(PluginKind.streaming, scripts: ['search', 'stream', 'resolve']),
+      _manifest(
+        PluginKind.streaming,
+        scripts: ['music.search', 'music.stream', 'music.link'],
+      ),
       ['Music source: Search music'],
     ),
     'a view-only music source offers no radio': (
-      _manifest(PluginKind.streaming, scripts: ['search', 'home', 'related']),
+      _manifest(
+        PluginKind.streaming,
+        scripts: ['music.search', 'music.home', 'music.related'],
+      ),
       ['Music source: View only · Discover page'],
     ),
     'lyrics': (_manifest(PluginKind.lyrics), ['Lyrics: Find lyrics']),

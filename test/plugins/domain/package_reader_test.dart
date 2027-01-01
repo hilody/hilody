@@ -90,14 +90,14 @@ void main() {
 
   test('a script named by the manifest but missing is refused', () {
     final manifest = validManifest()
-      ..['script'] = {'search': 'search.js', 'lyrics': 'gone.js'};
+      ..['script'] = {'lyrics.search': 'search.js', 'lyrics.get': 'gone.js'};
     final problem = problemOfZip(validZip(manifest: manifest));
     expect(problem, isA<MissingScript>());
     expect(problem.detail, 'gone.js');
   });
 
   test('a manifest problem is returned as is', () {
-    final manifest = withMeta((m) => m['type'] = 'podcast');
+    final manifest = validManifest()..['script'] = {'tool.x': 'search.js'};
     expect(problemOfZip(validZip(manifest: manifest)), isA<UnsupportedKind>());
     final secret = withConfig({
       'key': {'title': 'Key', 'mode': 'input', 'format': 'secret'},

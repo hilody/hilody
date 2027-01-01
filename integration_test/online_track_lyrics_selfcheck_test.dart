@@ -84,7 +84,7 @@ Future<void> _run(WidgetTester tester) async {
   final world = await OnlineWorld.start();
   addTearDown(world.close);
   // The lyrics plugin: the automatic `search` carries the track's tags.
-  world.runner.on(_lyricsPlugin, 'search', (request, _) {
+  world.runner.on(_lyricsPlugin, 'lyrics.search', (request, _) {
     final input = request.input! as Map;
     final title = input['title']! as String;
     final artist = input['artist']! as String;
@@ -161,7 +161,7 @@ Future<void> _run(WidgetTester tester) async {
   const songs = PlayContext(PlayContextKind.songs);
   String? searched(String title) => [
     for (final c in world.runner.calls)
-      if (c.installId == _lyricsPlugin && c.script == 'search')
+      if (c.installId == _lyricsPlugin && c.script == 'lyrics.search')
         (c.input! as Map)['title']! as String,
   ].where((t) => t == title).firstOrNull;
 

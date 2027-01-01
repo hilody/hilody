@@ -30,7 +30,7 @@ void main() {
   testWidgets('a search-only source keeps the search root', (tester) async {
     final env = await pumpRoot(
       tester,
-      scripts: onlyScripts(['search', 'stream']),
+      scripts: onlyScripts(['music.search', 'music.stream']),
     );
     expect(find.byType(OnlineSearchRoot), findsOneWidget);
     expect(find.byType(SourcePage), findsNothing);
@@ -41,7 +41,7 @@ void main() {
   testWidgets('a genre-only source keeps the search root', (tester) async {
     final env = await pumpRoot(
       tester,
-      scripts: onlyScripts(['search', 'genre']),
+      scripts: onlyScripts(['music.search', 'music.genre']),
     );
     expect(find.byType(OnlineSearchRoot), findsOneWidget);
     expect(find.byType(SourcePage), findsNothing);

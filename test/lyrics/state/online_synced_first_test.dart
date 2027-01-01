@@ -35,8 +35,11 @@ void main() {
   const plainText = 'hello world';
   const syncedText = '[00:01.00] hello world';
 
-  void answerWith(String id, String lyrics) =>
-      h.runner.answer(id, 'search', searchAnswer([searchItem(lyrics: lyrics)]));
+  void answerWith(String id, String lyrics) => h.runner.answer(
+    id,
+    'lyrics.search',
+    searchAnswer([searchItem(lyrics: lyrics)]),
+  );
 
   /// The states one listener sees, as `kind:provider`.
   List<String> record(ProviderContainer c, [TrackId? track]) {
@@ -95,15 +98,15 @@ void main() {
     );
     expect(seen.where((s) => s == 'synced:$b'), hasLength(1));
     expect(wantedIdle(h.container), isFalse);
-    expect(h.runner.callsOf(a, 'search'), 1);
-    expect(h.runner.callsOf(b, 'search'), 1);
+    expect(h.runner.callsOf(a, 'lyrics.search'), 1);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 1);
 
     final c = h.newContainer();
     final again = record(c);
     await h.advance(const Duration(seconds: 5));
     expect(again.last, 'synced:$b');
-    expect(h.runner.callsOf(a, 'search'), 1);
-    expect(h.runner.callsOf(b, 'search'), 1);
+    expect(h.runner.callsOf(a, 'lyrics.search'), 1);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 1);
   });
 
   test('only plain answers: the first in list order stays, every source has '
@@ -118,14 +121,14 @@ void main() {
     final again = record(c);
     await h.advance(const Duration(seconds: 5));
     expect(again.last, 'plain:$a');
-    expect(h.runner.callsOf(a, 'search'), 1);
-    expect(h.runner.callsOf(b, 'search'), 1);
+    expect(h.runner.callsOf(a, 'lyrics.search'), 1);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 1);
   });
 
   test('a higher source that failed first and answers plain later does not '
       'take the place of the plain one on screen', () async {
     var firstTry = true;
-    h.runner.on(a, 'search', (_, _) {
+    h.runner.on(a, 'lyrics.search', (_, _) {
       if (firstTry) {
         firstTry = false;
         return const RunFailed(RunFailReason.timeout);
@@ -138,7 +141,7 @@ void main() {
     await h.advance(const Duration(seconds: 5));
     expect(seen.last, 'plain:$b');
     await h.advance(const Duration(seconds: 90));
-    expect(h.runner.callsOf(a, 'search'), 2);
+    expect(h.runner.callsOf(a, 'lyrics.search'), 2);
     expect(seen.last, 'plain:$b');
   });
 
@@ -147,7 +150,7 @@ void main() {
     answerWith(a, plainText);
     h.runner.answer(
       b,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(lyrics: syncedText, durationMs: 202000)]),
     );
     final c = await h.installLyrics('c');
@@ -194,18 +197,18 @@ void main() {
               .millisecondsSinceEpoch,
         );
     final last = await h.installLyrics('c');
-    h.runner.answer(last, 'search', searchAnswer([]));
+    h.runner.answer(last, 'lyrics.search', searchAnswer([]));
     record(h.container);
     h.play(t);
     await h.advance(const Duration(seconds: 5));
-    expect(h.runner.callsOf(last, 'search'), 1);
+    expect(h.runner.callsOf(last, 'lyrics.search'), 1);
     expect(h.runner.callsOf(b), 0);
   });
 
   test('an instrumental result first ends the search', () async {
-    h.runner.answer(a, 'search', searchAnswer([searchItem()]));
-    h.runner.answer(a, 'lyrics', lyricsAnswer(instrumental: true));
-    h.runner.blockUntilCancelled(b, 'search');
+    h.runner.answer(a, 'lyrics.search', searchAnswer([searchItem()]));
+    h.runner.answer(a, 'lyrics.get', lyricsAnswer(instrumental: true));
+    h.runner.blockUntilCancelled(b, 'lyrics.search');
     final seen = record(h.container);
     h.play(t);
     await h.advance(const Duration(seconds: 5));
@@ -216,32 +219,32 @@ void main() {
   test('an instrumental result after plain lyrics changes nothing and closes '
       'that source, the search goes on', () async {
     answerWith(a, plainText);
-    h.runner.answer(b, 'search', searchAnswer([searchItem()]));
-    h.runner.answer(b, 'lyrics', lyricsAnswer(instrumental: true));
+    h.runner.answer(b, 'lyrics.search', searchAnswer([searchItem()]));
+    h.runner.answer(b, 'lyrics.get', lyricsAnswer(instrumental: true));
     final c = await h.installLyrics('c');
     answerWith(c, syncedText);
     final seen = record(h.container);
     h.play(t);
     await h.advance(const Duration(seconds: 5));
     expect(seen.last, 'synced:$c');
-    expect(h.runner.callsOf(b, 'search'), 1);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 1);
     expect(wantedIdle(h.container), isFalse);
   });
 
   test('plain lyrics cached before: the sources without a row are asked '
       'once, their answers close them', () async {
     await cache(a, plain: plainText);
-    h.runner.answer(b, 'search', searchAnswer([]));
+    h.runner.answer(b, 'lyrics.search', searchAnswer([]));
     final seen = record(h.container);
     h.play(t);
     await h.advance(const Duration(seconds: 5));
     expect(seen.last, 'plain:$a');
     expect(h.runner.callsOf(a), 0);
-    expect(h.runner.callsOf(b, 'search'), 1);
+    expect(h.runner.callsOf(b, 'lyrics.search'), 1);
     final c = h.newContainer();
     record(c);
     await h.advance(const Duration(seconds: 5));
-    expect(h.runner.callsOf(b, 'search'), 1, reason: 'a miss closes it');
+    expect(h.runner.callsOf(b, 'lyrics.search'), 1, reason: 'a miss closes it');
   });
 
   test(
@@ -262,7 +265,7 @@ void main() {
       'tap is kept, the run is cancelled, nothing swaps in', () async {
     answerWith(a, plainText);
     final gate = Completer<RunOutcome>();
-    h.runner.on(b, 'search', (_, _) => gate.future);
+    h.runner.on(b, 'lyrics.search', (_, _) => gate.future);
     final seen = record(h.container);
     h.play(t);
     await h.until(() => seen.contains('plain:$a') && h.runner.callsOf(b) == 1);
@@ -283,7 +286,7 @@ void main() {
     () async {
       answerWith(a, plainText);
       final gate = Completer<RunOutcome>();
-      h.runner.on(b, 'search', (_, _) => gate.future);
+      h.runner.on(b, 'lyrics.search', (_, _) => gate.future);
       final seen = record(h.container);
       h.play(t);
       await h.until(

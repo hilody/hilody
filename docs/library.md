@@ -584,7 +584,7 @@ trio). Readers always use stored columns and never recompute keys. Changing
 Finds one song's information through a metadata plugin so it can be filled into
 a tag draft. Looking up never writes: only the edit screen's Save does.
 
-- **Sources:** every installed `metadata` plugin with a `song` script.
+- **Sources:** every installed `metadata` plugin with an `info.search` script.
   `songSourcesProvider` lists them in install order; there is no switch or user
   order. Settings › Library › "Nguồn thông tin bài"
   (`screens/settings/ui/library/song_sources_section.dart`) shows them to look

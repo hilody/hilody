@@ -32,7 +32,7 @@ extension HlsExpiryRig on HlsRig {
     Future<void> Function()? gate,
   }) {
     var moved = -1;
-    w.runner.on(w.installId, 'stream', (request, _) async {
+    w.runner.on(w.installId, 'music.stream', (request, _) async {
       final input = request.input;
       if (input is Map && input['fresh'] == true) {
         moved = math.min(moved + 1, dirs.length - 1);

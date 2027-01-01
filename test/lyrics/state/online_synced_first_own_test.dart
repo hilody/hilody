@@ -50,7 +50,7 @@ void main() {
       'swap; a replay asks nothing', () async {
     h.sourceLyrics.answer(src, lyricsAnswer(plain: 'own words'));
     final gate = Completer<RunOutcome>();
-    h.runner.on(lrclib, 'search', (_, _) => gate.future);
+    h.runner.on(lrclib, 'lyrics.search', (_, _) => gate.future);
     final seen = <String?>[];
     h.container.listen(trackLyricsProvider(track), (_, s) {
       seen.add(from(s));
@@ -68,7 +68,7 @@ void main() {
     await h.advance(const Duration(seconds: 5));
     expect(from(sub.read()), 'lrclib:synced');
     expect(h.sourceLyrics.callsOf(src), 1);
-    expect(h.runner.callsOf(lrclib, 'search'), 1);
+    expect(h.runner.callsOf(lrclib, 'lyrics.search'), 1);
   });
 
   test('LRCLIB synced already cached: it stays, the own source is asked once '
@@ -89,7 +89,7 @@ void main() {
       'its synced lyrics swap in', () async {
     h.runner.answer(
       lrclib,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(lyrics: 'lrclib words')]),
     );
     h.sourceLyrics.answerLyrics(src, '[00:01.00] own words');
@@ -108,7 +108,7 @@ void main() {
       'only after playback started', () async {
     h.runner.answer(
       lrclib,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(lyrics: 'lrclib words')]),
     );
     h.sourceLyrics.answerLyrics(src, '[00:01.00] own words');
@@ -135,7 +135,7 @@ void main() {
     );
     await h.advance(const Duration(minutes: 10));
     expect(h.sourceLyrics.callsOf(src), 1);
-    expect(h.runner.callsOf(lrclib, 'search'), 1);
+    expect(h.runner.callsOf(lrclib, 'lyrics.search'), 1);
   });
 
   test('tags that cannot be searched, own plain: it shows, no plugin is asked '
@@ -144,7 +144,7 @@ void main() {
         .write(const TracksCompanion(durationMs: Value(null)));
     h.runner.answer(
       lrclib,
-      'search',
+      'lyrics.search',
       searchAnswer([searchItem(lyrics: '[00:01.00] lrclib words')]),
     );
     h.sourceLyrics.answer(src, lyricsAnswer(plain: 'own words'));

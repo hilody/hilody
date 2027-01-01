@@ -2,12 +2,12 @@ import '../../domain/contract/declared_scripts.dart';
 import '../browse/browse_key.dart';
 
 /// Which plugin script a paged page runs. Sealed so a script that only the
-/// app may start (`genre`) can never be built from a route string.
+/// app may start (`music.genre`) can never be built from a route string.
 sealed class PagedScript {
   const PagedScript();
 }
 
-/// The plugin's `genre` script. Built only by `genrePageKey`.
+/// The plugin's `music.genre` script. Built only by `genrePageKey`.
 final class GenreScript extends PagedScript {
   const GenreScript();
 
@@ -38,9 +38,9 @@ typedef PagedKey = ({BrowseKey browse, PagedScript script, String input});
 
 /// The script name to run for [script], or null when it must not run: a
 /// declared key that is not one of the install's own declared scripts (a
-/// fixed script such as `stream` or `search`, an unknown or malformed name).
+/// fixed script such as `music.stream` or `music.search`, an unknown or malformed name).
 String? pagedScriptKey(DeclaredScripts scripts, PagedScript script) =>
     switch (script) {
-      GenreScript() => 'genre',
+      GenreScript() => 'music.genre',
       DeclaredScript(:final key) => scripts.resolve(key) == key ? key : null,
     };

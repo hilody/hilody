@@ -107,9 +107,9 @@ class _DbPluginDataOps implements PluginDataOps {
 /// The deletes of the Dữ liệu block. Tests override it with a fake.
 final pluginDataOpsProvider = Provider<PluginDataOps>(_DbPluginDataOps.new);
 
-/// Whether the plugin's manifest declares a `lyrics` script: a music source
+/// Whether the plugin's manifest declares a `music.lyrics` script: a music source
 /// that can give lyrics of its own songs. False while the status is not read,
 /// the plugin is gone or its manifest does not parse. One rule for the plugin
 /// page and the remove dialog.
 bool hasLyricsScript(PluginConfigStatus? status) =>
-    status?.manifest?.scripts.containsKey('lyrics') ?? false;
+    status?.manifest?.scripts.containsKey('music.lyrics') ?? false;

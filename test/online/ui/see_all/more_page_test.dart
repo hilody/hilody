@@ -304,7 +304,12 @@ void main() {
   });
 
   group('routes', () {
-    for (final script in ['genre', 'stream', 'search', '../x']) {
+    for (final script in [
+      'music.genre',
+      'music.stream',
+      'music.search',
+      '../x',
+    ]) {
       testWidgets('sc=$script leaves and runs nothing', (tester) async {
         final env = await openMore(
           tester,

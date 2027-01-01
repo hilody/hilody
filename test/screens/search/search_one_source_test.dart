@@ -40,7 +40,7 @@ void main() {
     expect(h.search.calls, isEmpty);
 
     await _enter(h);
-    expect(runner.callsOf(youtube, 'search'), 1);
+    expect(runner.callsOf(youtube, 'music.search'), 1);
     expect(find.text('Shivers 0'), findsOneWidget);
     expect(find.byType(AskRow), findsNothing);
     expect(h.history, [_typed]);
@@ -59,7 +59,7 @@ void main() {
     await h.type('galway girl');
     await tester.tap(find.byType(AskRow));
     await tester.pumpAndSettle();
-    expect(runner.callsOf(youtube, 'search'), 2);
+    expect(runner.callsOf(youtube, 'music.search'), 2);
     await h.end();
   });
 
@@ -114,7 +114,7 @@ void main() {
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         final held = Completer<RunOutcome>();
         final (h, runner) = await pumpSourceSearch(tester);
-        runner.on(youtube, 'search', (_, _) => held.future);
+        runner.on(youtube, 'music.search', (_, _) => held.future);
         await h.type('song');
         await tester.testTextInput.receiveAction(TextInputAction.search);
         await tester.pump();
@@ -157,7 +157,7 @@ void main() {
     expect(find.text('Không có mạng.'), findsOneWidget);
     expect(find.text('Chọn Thư viện để tìm nhạc trong máy.'), findsOneWidget);
 
-    runner.answer(youtube, 'search', const RunOk('{"items": []}'));
+    runner.answer(youtube, 'music.search', const RunOk('{"items": []}'));
     // Enter on the same text tries the failed search again.
     await _enter(h);
     expect(find.text('Không tìm thấy “shivers” trên YouTube.'), findsOneWidget);
@@ -199,14 +199,17 @@ void main() {
     expect(tester.getTopLeft(find.text(title)).dy, top);
     expect(_chip(tester, 'Album').selected, isTrue);
     expect(h.fieldFocus.hasFocus, isFalse);
-    expect(runner.calls.skip(runs).where((c) => c.script == 'search'), isEmpty);
+    expect(
+      runner.calls.skip(runs).where((c) => c.script == 'music.search'),
+      isEmpty,
+    );
     await h.end();
   });
 
   testWidgets('a late answer never shows under another place', (tester) async {
     final held = Completer<RunOutcome>();
     final (h, runner) = await pumpSourceSearch(tester);
-    runner.on(youtube, 'search', (_, _) => held.future);
+    runner.on(youtube, 'music.search', (_, _) => held.future);
     await h.type('song');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     // The grey frame of a search under way never settles.
@@ -274,7 +277,7 @@ void main() {
     expect(find.text('Đã ghim'), findsNothing);
     expect(runner.calls, hasLength(1));
 
-    runner.answer(youtube, 'search', sourceAnswer());
+    runner.answer(youtube, 'music.search', sourceAnswer());
     await tester.tap(byIconButton('Thử lại YouTube'));
     await tester.pumpAndSettle();
     expect(find.text('Không trả lời'), findsNothing);
@@ -343,7 +346,7 @@ void main() {
     final (h, runner) = await pumpSourceSearch(tester, place: 'all');
     runner.answer(
       youtube,
-      'search',
+      'music.search',
       const RunScriptError(RunErrorKind.server, 'm'),
     );
     tester.view.physicalSize = const Size(412, 500);
@@ -356,7 +359,7 @@ void main() {
     expect(position.offset, greaterThan(0));
     final top = tester.getTopLeft(find.text('Song 1')).dy;
 
-    runner.answer(youtube, 'search', sourceAnswer());
+    runner.answer(youtube, 'music.search', sourceAnswer());
     await _enter(h);
     // The line of the failed source above it has gone.
     expect(find.text('Không trả lời'), findsNothing);

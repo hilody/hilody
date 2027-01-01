@@ -58,7 +58,7 @@ class _Rows implements PluginRows {
 PluginRow _plugin(
   String id, {
   PluginKind kind = PluginKind.metadata,
-  Map<String, String> scripts = const {'song': 'song.js'},
+  Map<String, String> scripts = const {'info.search': 'song.js'},
   int updatedAt = 1,
 }) => PluginRow(
   installId: id,
@@ -69,7 +69,6 @@ PluginRow _plugin(
   manifestJson: jsonEncode({
     'metadata': {
       'apiVersion': 1,
-      'type': kind.wire,
       'name': id,
       'version': 3,
       'hosts': ['musicbrainz.org'],
@@ -77,7 +76,7 @@ PluginRow _plugin(
     'script': {
       ...scripts,
       for (final s in kind.requiredScripts)
-        if (s != 'song') s: '$s.js',
+        if (s != 'info.search') s: '$s.js',
     },
   }),
   packageSha256: 'x',
@@ -162,7 +161,7 @@ void main() {
     final r = s.runner.requests.single;
     expect(r.input, {'title': 'Hello', 'artist': 'Band'});
     expect(r.installId, 'mb');
-    expect(r.script, 'song');
+    expect(r.script, 'info.search');
     expect(r.kinds, {PluginKind.metadata});
     expect(r.urgent, isTrue);
     expect(r.timeout, const Duration(seconds: 30));
@@ -213,7 +212,7 @@ void main() {
       await s.answered(const RunOk('{"secret":1}', rateLimitSeen: wait)),
       isA<SongLookupPluginFailed>(),
     );
-    expect(s.runner.rejected, ['mb song song output must be an array']);
+    expect(s.runner.rejected, ['mb info.search song output must be an array']);
 
     expect(
       await s.answered(
@@ -288,7 +287,7 @@ void main() {
       const RunOk('[{"id":"1","title":"A","artists":["B"]},{"id":"2"}]'),
     );
     expect((result as SongLookupFound).candidates, hasLength(1));
-    expect(s.runner.rejected.single, startsWith('mb song result #2: '));
+    expect(s.runner.rejected.single, startsWith('mb info.search result #2: '));
   });
 
   testWidgets('an answer of broken items says why for each', (tester) async {
@@ -299,7 +298,7 @@ void main() {
       isA<SongLookupPluginFailed>(),
     );
     expect(s.runner.rejected, [
-      'mb song song output has no usable result; result #1: bad "title"',
+      'mb info.search song output has no usable result; result #1: bad "title"',
     ]);
   });
 

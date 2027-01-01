@@ -41,13 +41,13 @@ void main() {
 
   const page = RunOk('{"title":"Mix","tracks":[{"id":"a","title":"Song"}]}');
   final scripts = DeclaredScripts(id, {
-    'album': 'album.js',
-    'playlist': 'playlist.js',
-    'artist': 'artist.js',
+    'music.album': 'album.js',
+    'music.playlist': 'playlist.js',
+    'music.artist': 'artist.js',
   });
 
   Future<OnlineCard> albumTrack() async {
-    final runner = FakePluginRunner()..on(id, 'album', (_, _) => page);
+    final runner = FakePluginRunner()..on(id, 'music.album', (_, _) => page);
     final client = OnlineBrowseClient(
       runner,
       InstallRunQueue(),
@@ -132,7 +132,7 @@ void main() {
       final runner = FakePluginRunner()
         ..on(
           id,
-          'album',
+          'music.album',
           (_, _) => const RunOk('{"tracks":[{"id":"b","title":"More"}]}'),
         );
       final loader = SaveAllLoader(
@@ -152,7 +152,7 @@ void main() {
     },
   );
 
-  for (final script in ['playlist', 'artist']) {
+  for (final script in ['music.playlist', 'music.artist']) {
     test('$script titles never become track albums', () async {
       final runner = FakePluginRunner()..on(id, script, (_, _) => page);
       final client = OnlineBrowseClient(
@@ -160,7 +160,7 @@ void main() {
         InstallRunQueue(),
         () async => {},
       );
-      final load = script == 'playlist' ? client.playlist : client.artist;
+      final load = script == 'music.playlist' ? client.playlist : client.artist;
       final result = await load(
         scripts,
         'mix',
@@ -178,7 +178,7 @@ void main() {
     final gate = Completer<void>();
     addTearDown(gate.complete);
     var started = false;
-    final runner = FakePluginRunner()..on(id, 'album', (_, _) => page);
+    final runner = FakePluginRunner()..on(id, 'music.album', (_, _) => page);
     final client = OnlineBrowseClient(
       runner,
       InstallRunQueue(),
@@ -196,7 +196,7 @@ void main() {
   });
 
   test('refresh errors leave the page successful', () async {
-    final runner = FakePluginRunner()..on(id, 'album', (_, _) => page);
+    final runner = FakePluginRunner()..on(id, 'music.album', (_, _) => page);
     var started = false;
     final client = OnlineBrowseClient(
       runner,
@@ -228,7 +228,7 @@ void main() {
       final runner = FakePluginRunner()
         ..on(
           id,
-          'album',
+          'music.album',
           (_, _) => const RunOk(
             '{"title":"Record","tracks":[{"id":"a","title":"Song"},{"id":"b","title":"Other","album":"Original","albums":[{"id":"one","title":"Original"}]},{"id":"queue","title":"Queued"},{"id":"new","title":"New"}]}',
           ),
@@ -243,7 +243,7 @@ void main() {
       );
       Future<void> browse() async {
         await client.album(
-          DeclaredScripts(id, {'album': 'album.js'}),
+          DeclaredScripts(id, {'music.album': 'album.js'}),
           'record',
           cancel: RunCancel(),
           aiOptions: null,
@@ -291,7 +291,7 @@ void main() {
     final runner = FakePluginRunner()
       ..on(
         id,
-        'search',
+        'music.search',
         (_, _) =>
             const RunOk('{"items":[{"id":"a","title":"Song","album":"New"}]}'),
       );
@@ -320,7 +320,7 @@ void main() {
       }
 
       final runner = FakePluginRunner()
-        ..answerInOrder(id, 'album', [
+        ..answerInOrder(id, 'music.album', [
           const RunOk(
             '{"info":{"title":"Record"},"tracks":[{"id":"a","title":"Song","album":"Original","albums":[{"id":"one","title":"Original"}]}],"next":"more"}',
           ),
@@ -329,7 +329,7 @@ void main() {
       DetailState state = const DetailLoading();
       final loader = DetailLoader(
         client: OnlineBrowseClient(runner, InstallRunQueue(), () async => {}),
-        scripts: DeclaredScripts(id, {'album': 'album.js'}),
+        scripts: DeclaredScripts(id, {'music.album': 'album.js'}),
         key: albumKey,
         readState: () => state,
         writeState: (s) => state = s,

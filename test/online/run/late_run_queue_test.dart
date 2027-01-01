@@ -14,7 +14,7 @@ import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'support/late_runner.dart';
 
 const id = 'inst';
-final scripts = DeclaredScripts(id, {'home': 'home.js'});
+final scripts = DeclaredScripts(id, {'music.home': 'home.js'});
 
 final pageJson = RunOk(
   jsonEncode({
@@ -62,8 +62,11 @@ void main() {
         runner.finish(1, streamJson);
         expect(await home, isA<OnlineOk<HomeRead>>());
         expect(await stream, isA<OnlineOk>());
-        expect(runner.callsOf('home'), 1);
-        expect(runner.storageWrites.where((s) => s == 'home'), hasLength(1));
+        expect(runner.callsOf('music.home'), 1);
+        expect(
+          runner.storageWrites.where((s) => s == 'music.home'),
+          hasLength(1),
+        );
       },
     );
 
@@ -75,14 +78,24 @@ void main() {
         final stream = streams.stream(id, 'x');
         runner.finish(0, cutByToken);
         await pumpEventQueue();
-        expect(runner.calls.map((c) => c.script), ['home', 'stream']);
+        expect(runner.calls.map((c) => c.script), [
+          'music.home',
+          'music.stream',
+        ]);
         runner.finish(1, streamJson);
         await pumpEventQueue();
-        expect(runner.calls.map((c) => c.script), ['home', 'stream', 'home']);
+        expect(runner.calls.map((c) => c.script), [
+          'music.home',
+          'music.stream',
+          'music.home',
+        ]);
         runner.finish(2, pageJson);
         expect(await home, isA<OnlineOk<HomeRead>>());
         expect(await stream, isA<OnlineOk>());
-        expect(runner.storageWrites.where((s) => s == 'home'), hasLength(1));
+        expect(
+          runner.storageWrites.where((s) => s == 'music.home'),
+          hasLength(1),
+        );
       },
     );
 
@@ -99,7 +112,7 @@ void main() {
         runner.finish(1, streamJson);
         expect(await home, isA<OnlineAbandoned<HomeRead>>());
         await stream;
-        expect(runner.callsOf('home'), 1);
+        expect(runner.callsOf('music.home'), 1);
       },
     );
   });
@@ -116,8 +129,11 @@ void main() {
         runner.finish(1, streamJson);
         expect(await search, isA<OnlineOk<PageRead>>());
         await stream;
-        expect(runner.callsOf('search'), 1);
-        expect(runner.storageWrites.where((s) => s == 'search'), hasLength(1));
+        expect(runner.callsOf('music.search'), 1);
+        expect(
+          runner.storageWrites.where((s) => s == 'music.search'),
+          hasLength(1),
+        );
       },
     );
 
@@ -132,9 +148,9 @@ void main() {
         runner.finish(1, streamJson);
         await pumpEventQueue();
         expect(runner.calls.map((c) => c.script), [
-          'search',
-          'stream',
-          'search',
+          'music.search',
+          'music.stream',
+          'music.search',
         ]);
         runner.finish(2, pageJson);
         expect(await search, isA<OnlineOk<PageRead>>());

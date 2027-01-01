@@ -25,9 +25,9 @@ import '../../../support/test_app_paths.dart';
 
 Map<String, Object?> _streaming({required bool lyrics}) => streamingManifest(
   script: {
-    'search': 'search.js',
-    'stream': 'stream.js',
-    if (lyrics) 'lyrics': 'lyrics.js',
+    'music.search': 'search.js',
+    'music.stream': 'stream.js',
+    if (lyrics) 'music.lyrics': 'lyrics.js',
   },
 );
 

@@ -135,7 +135,7 @@ void main() {
 
       final e = (await events()).single;
       expect(e.kind, 'server');
-      expect(e.script, 'search');
+      expect(e.script, 'lyrics.search');
       expect(e.pluginName, 'Demo');
       expect(e.message, 'rejected ***');
       expect(e.console, ['using ***']);
@@ -355,7 +355,7 @@ void main() {
     test('a string input of a logged script is the query', () async {
       final engine = FakePluginEngine((_, _) async => scriptError('boom'));
       await start(engine: engine);
-      await r.runner.run(runRequest(script: 'lyrics', input: '42'));
+      await r.runner.run(runRequest(script: 'lyrics.get', input: '42'));
       expect((await events()).single.query, '42');
     });
   });
@@ -372,7 +372,7 @@ void main() {
       await r.runner.run(
         PluginRunRequest(
           installId: demoPluginId,
-          script: 'search',
+          script: 'lyrics.search',
           input: const {
             'lines': ['Translate this exact sentence please', 'ok'],
           },
@@ -415,7 +415,7 @@ void main() {
       await r.runner.run(
         PluginRunRequest(
           installId: demoPluginId,
-          script: 'search',
+          script: 'lyrics.search',
           timeout: const Duration(seconds: 5),
           configAppend: const {'apiKey': 'Please be formal'},
         ),
@@ -458,13 +458,13 @@ void main() {
       await r.runner.run(
         PluginRunRequest(
           installId: demoPluginId,
-          script: 'search',
+          script: 'lyrics.search',
           timeout: const Duration(seconds: 5),
         ),
       );
       final e = (await events()).single;
       expect(e.message, '…');
-      expect(e.script, 'search');
+      expect(e.script, 'lyrics.search');
       expect(e.requests.single.host, '…');
     });
   });
@@ -618,27 +618,31 @@ void main() {
       await start();
       r.runner.reportRejectedOutput(
         demoPluginId,
-        'search',
+        'lyrics.search',
         '3 of 20 results dropped: no title',
       );
       final e = (await eventsWhenWritten()).single;
       expect(e.kind, 'invalidResponse');
       expect(e.message, '3 of 20 results dropped: no title');
-      expect(e.script, 'search');
+      expect(e.script, 'lyrics.search');
       expect(e.query, isNull);
       expect(e.isFailure, isTrue);
     });
 
     test('goes through the same redaction', () async {
       await start();
-      r.runner.reportRejectedOutput(demoPluginId, 'search', 'bad $apiKey');
+      r.runner.reportRejectedOutput(
+        demoPluginId,
+        'lyrics.search',
+        'bad $apiKey',
+      );
       expect((await eventsWhenWritten()).single.message, 'bad ***');
     });
 
     test('a plugin that is not live writes nothing', () async {
       await start();
       final ghost = 'plugin-${'0' * 32}';
-      r.runner.reportRejectedOutput(ghost, 'search', 'x');
+      r.runner.reportRejectedOutput(ghost, 'lyrics.search', 'x');
       await r.runner.lastRejectionLogged;
       await h.logs.whenIdle();
       expect(await reader.readLog(ghost), isEmpty);
@@ -673,7 +677,7 @@ void main() {
         final e = (await eventsWhenWritten()).single;
         await sub.cancel();
         expect(e.kind, 'server');
-        expect(e.script, 'stream');
+        expect(e.script, 'music.stream');
         expect(e.message, 'proxy http-403 (cdn.example.test)');
         final app = lines.singleWhere((l) => l.startsWith('Proxy stream'));
         expect(app, contains('kind=server'));

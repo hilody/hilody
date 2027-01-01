@@ -12,7 +12,9 @@ SentPart _sent(
   callId: callId,
   state: state,
   installId: installId,
-  runs: [for (var i = 0; i < runCount; i++) const SentRun(script: 'search')],
+  runs: [
+    for (var i = 0; i < runCount; i++) const SentRun(script: 'music.search'),
+  ],
   rateLimited: rateLimited,
 );
 
