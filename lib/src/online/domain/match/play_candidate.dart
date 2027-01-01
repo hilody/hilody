@@ -223,6 +223,11 @@ List<PlayMatch<T>> rankPlayVersions<T>(
   }..remove('');
   final own = '${wanted.title}\n${wanted.album}\n${wanted.artist}';
   final base = songBaseKey(query.title);
+  // A take word in the song's own name ("Live Forever") says nothing about the
+  // recording, so there only the album and the channel tell.
+  final name = query.title.split(RegExp(r' - |[(\[]')).first.trim();
+  final named = _takeWords.where((w) => w.hasMatch(name)).toList();
+  final ownNotes = '${wanted.album.replaceAll(name, '')}\n${wanted.artist}';
   final ownPeople = _people(wanted.title, [wanted.artist], rules);
 
   final byCandidate = <SongCandidate, ({T item, bool doubtful})>{};
@@ -247,7 +252,10 @@ List<PlayMatch<T>> rankPlayVersions<T>(
       ...artists,
       ?_leadingArtist(theirs.title, wantedArtists),
     ], rules);
-    if (title != plain ||
+    final notes =
+        '${theirs.album.replaceAll(name, '')}\n${theirs.artists.join('\n')}';
+    if (named.any((w) => w.hasMatch(notes) && !w.hasMatch(ownNotes)) ||
+        title != plain ||
         people.length != ownPeople.length ||
         !people.containsAll(ownPeople)) {
       doubtful = true;

@@ -167,6 +167,20 @@ void main() {
     }
   });
 
+  test('a take word in the name of the song hides no other take', () {
+    const wanted = WantedSong(
+      title: 'Live Forever',
+      artist: 'Adele',
+      album: 'Live Forever - Single',
+      durationMs: 200000,
+    );
+    bool sure(String album) =>
+        _judge(_card('Live Forever', album: album), wanted: wanted).sure;
+    expect(sure('Live at the Hall'), isFalse);
+    expect(sure('Live Forever (Single)'), isTrue);
+    expect(sure(''), isTrue);
+  });
+
   group('a word inside another word says nothing', () {
     for (final album in [
       'Alive',
