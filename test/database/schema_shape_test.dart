@@ -61,6 +61,7 @@ void main() {
         'ai_skills',
         'ai_store_skills',
         'restore_pending',
+        'play_matches',
         'skins',
       }),
     );
@@ -185,6 +186,7 @@ void main() {
         'skins_repo_entry',
         'restore_pending_key',
         'restore_pending_track',
+        'play_matches_track',
       }),
     );
   });

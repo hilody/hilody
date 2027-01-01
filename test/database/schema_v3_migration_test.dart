@@ -715,6 +715,8 @@ void main() {
           'table:restore_pending',
           'index:restore_pending_key',
           'index:restore_pending_track',
+          'table:play_matches',
+          'index:play_matches_track',
         };
         // Changed in v5, and `plugins` in v11.
         const alteredObjects = {

@@ -113,7 +113,9 @@ void main() {
     expected
       ..remove('table:restore_pending')
       ..remove('index:restore_pending_key')
-      ..remove('index:restore_pending_track');
+      ..remove('index:restore_pending_track')
+      ..remove('table:play_matches')
+      ..remove('index:play_matches_track');
     expect(actual.keys.toSet(), expected.keys.toSet());
     expect(
       {

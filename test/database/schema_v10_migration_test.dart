@@ -30,6 +30,8 @@ const _new = [
   'table:restore_pending',
   'index:restore_pending_key',
   'index:restore_pending_track',
+  'table:play_matches',
+  'index:play_matches_track',
 ];
 
 /// Every version that has a frozen fixture.
