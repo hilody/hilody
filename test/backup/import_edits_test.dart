@@ -978,4 +978,31 @@ void main() {
       ],
     );
   });
+
+  test('a retry does not rewrite a line that still waits', () async {
+    await run(
+      backup({
+        BackupPart.sources: [_folderSource],
+        BackupPart.tracks: [
+          song('a', 'L-old', 'a.mp3'),
+          song('b', 'L-old', 'b.mp3'),
+        ],
+        BackupPart.songSpeeds: [
+          for (final uid in const ['a', 'b'])
+            {'track': uid, 'speed_pct': 75, 'updated_at': 1},
+        ],
+      }),
+    );
+    await scan(await folder('L-new'));
+    await db.customStatement(
+      'CREATE TRIGGER boom BEFORE UPDATE ON restore_pending '
+      "WHEN old.part = 'song_speeds' "
+      "BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+
+    await retry();
+
+    expect(await one('SELECT count(*) FROM song_speeds'), 1);
+    expect(await pendingCount(db).getSingle(), 1);
+  });
 }

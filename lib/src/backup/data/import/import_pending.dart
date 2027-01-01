@@ -221,7 +221,10 @@ Future<void> settle(
     await s.run(
       'UPDATE restore_pending SET track_ref = w.track, payload = w.payload '
       'FROM restore_wait AS w, json_each(?) AS j '
-      'WHERE j.key = w.n AND restore_pending.id = CAST(j.value AS INTEGER)',
+      'WHERE j.key = w.n AND restore_pending.id = CAST(j.value AS INTEGER) '
+      // A line that says the same is not written: it may hold long lyrics.
+      'AND (restore_pending.payload IS NOT w.payload '
+      'OR restore_pending.track_ref IS NOT w.track)',
       [rows],
     );
     return;
