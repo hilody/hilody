@@ -329,8 +329,14 @@ void main() {
       ('the song without the guest', _card('Hello', id: 'b')),
       ('the guest in a title', _card('Hello (feat. Z)', id: 'b')),
       ('another guest', _card('Hello', artists: ['Adele', 'Z'], id: 'b')),
+      ('one guest more', _card('Hello', artists: ['Adele', 'X', 'Z'], id: 'b')),
       ('a longer video of it', _card('Adele - Hello', ms: 290000, id: 'b')),
       ('a take of it', _card('Hello (Live)', id: 'b')),
+      (
+        'a video with more in its title',
+        _card('Hello Official Video', id: 'b'),
+      ),
+      ('a dash the rules do not cut at', _card('Adele – Hello', id: 'b')),
     ]) {
       test('is not sure beside $name', () {
         expect(sure([duet, rival]), isNot(contains('duet')));
@@ -345,11 +351,23 @@ void main() {
         'named by the album too',
         _card('Hello', artists: ['Adele', 'X'], album: 'Hello (with X)'),
       ),
+      (
+        'when the album names a guest the list does not',
+        _card('Hello', artists: ['Adele', 'X'], album: 'Hello (with Y)'),
+      ),
+      (
+        'named by the album without "feat."',
+        _card('Hello', artists: ['Adele', 'DJ X'], album: 'Hello (DJ X Edit)'),
+      ),
       ('on a remix', _card('Hello (Remix)', artists: ['Adele', 'X'])),
       ('4 seconds off', _card('Hello', artists: ['Adele', 'X'], ms: 204000)),
     ]) {
       test('is not sure $name', () => expect(sure([card]), isEmpty));
     }
+
+    test('is sure beside a take with more in its title', () {
+      expect(sure([duet, _card('Hello Live on TV', id: 'b')]), ['duet']);
+    });
 
     test('is not sure when the wanted song names two', () {
       const wanted = WantedSong(

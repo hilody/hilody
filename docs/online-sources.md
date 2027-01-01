@@ -229,11 +229,12 @@ uses it; a source that plays never does.
   judged, a result whose artist list names the wanted artist first and then more
   people is sure if everything else fits and no result of that answer with the
   same base title names the wanted artist with another lineup (the song without
-  the guest, another guest), at any length. Not for guests named in the title or
-  album, for one channel name, for a wanted song with two names, or for the
-  Library, which holds too few songs to show that no other lineup exists. A
-  source that answers only the guest version of a two-version song would still
-  be taken for sure.
+  the guest, another guest), at any length; a title that only holds the name
+  ("Hello Official Video") counts when it names no other take. Not for guests
+  named in the title or, in any form, in the album, for one channel name, for a
+  wanted song with two names, or for the Library, which holds too few songs to
+  show that no other lineup exists. A source that answers only the guest version
+  of a two-version song would still be taken for sure.
 - **"{title} | OFFICIAL MV | {artist}":** when only one part between the bars
   (`|`, `｜`) is more than advertising or the wanted artist, that part is the
   title. Such a version is offered, never sure.

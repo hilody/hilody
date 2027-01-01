@@ -270,6 +270,7 @@ List<PlayMatch<T>> rankPlayVersions<T>(
     final people = _people(title, [...artists, ?lead], rules);
     final samePeople =
         people.length == ownPeople.length && people.containsAll(ownPeople);
+    final album = _key(theirs.album);
     // Guests in a list of their own, after the wanted artist: not in the title
     // or the album, and not read out of one channel name.
     final listedGuests =
@@ -279,6 +280,7 @@ List<PlayMatch<T>> rankPlayVersions<T>(
         people.containsAll(ownPeople) &&
         ownPeople.containsAll(_people(title, [?lead], rules)) &&
         !_feat.hasMatch(_asFeat(theirs.album)) &&
+        !people.any((p) => !ownPeople.contains(p) && album.contains(p)) &&
         wantedArtists.contains(_key(artists.first));
     final notes =
         '${theirs.album.replaceAll(name, '')}\n${theirs.artists.join('\n')}';
@@ -295,7 +297,10 @@ List<PlayMatch<T>> rankPlayVersions<T>(
       version: version,
     );
     byCandidate[candidate] = (item: item, doubtful: doubtful);
-    if (people.containsAll(ownPeople) && songBaseKey(title) == base) {
+    // A video title may hold more than the name ("Hello Official Video").
+    if (people.containsAll(ownPeople) &&
+        (songBaseKey(title) == base ||
+            version.isEmpty && _key(title).contains(base))) {
       lineups.add(people);
     }
     if (listedGuests) guests[candidate] = people;
