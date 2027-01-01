@@ -11,6 +11,7 @@ import 'package:hilody/src/online/data/match/play_match_store.dart';
 import 'package:hilody/src/online/data/match/play_matcher.dart';
 import 'package:hilody/src/online/data/run/streaming_run_client.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/domain/match/play_candidate.dart';
 import 'package:hilody/src/online/domain/match/play_result.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
@@ -198,7 +199,9 @@ void main() {
     expect(await after(tester, future, [const Duration(seconds: 4)]), isNull);
     expect(runner.callsOf('b'), 0);
     final result = await after(tester, future, [const Duration(seconds: 1)]);
-    expect((result! as Matched).failed, ['a']);
+    final failed = (result! as Matched).failed;
+    expect(failed.keys, ['a']);
+    expect(failed['a']!.kind, OnlineFailureKind.timeout);
     expect(store.saved, ['b/s']);
     expect(runner.cancelled.single.installId, 'a');
   });
@@ -211,7 +214,7 @@ void main() {
     final result = await after(tester, match(['a', 'b']), [
       const Duration(seconds: 5),
     ]);
-    expect((result! as Unsure).failed, ['a']);
+    expect((result! as Unsure).failed.keys, ['a']);
   });
 
   testWidgets('the only answer is waited for past 5 s', (tester) async {
@@ -266,11 +269,57 @@ void main() {
     expect(await after(tester, match(['a']), []), isA<Offline>());
   });
 
+  testWidgets('without network and one not set up: offline, with why', (
+    tester,
+  ) async {
+    answer('a', const RunNeedsConfig(['Key']));
+    answer('b', _networkDown);
+    final result = await after(tester, match(['a', 'b']), []);
+    expect(
+      {
+        for (final e in (result! as Offline).failed.entries)
+          e.key: e.value.kind,
+      },
+      {'a': OnlineFailureKind.needsConfig, 'b': OnlineFailureKind.network},
+    );
+  });
+
+  testWidgets('nobody answered and one rests: rate limited', (tester) async {
+    final until = DateTime(2027, 1, 2);
+    answer('a', const RunNeedsConfig(['Key']));
+    answer('b', RunPaused(until));
+    final result = await after(tester, match(['a', 'b']), []);
+    expect((result! as RateLimited).until, until);
+  });
+
+  testWidgets('one answered: not found, whatever the others say', (
+    tester,
+  ) async {
+    answer('a', _networkDown);
+    answer('b', _nothing);
+    expect(await after(tester, match(['a', 'b']), []), isA<NotFound>());
+  });
+
+  testWidgets('a failure is not remembered for the session', (tester) async {
+    answer('a', _networkDown);
+    await after(tester, match(['a']), []);
+    await after(tester, match(['a']), []);
+    expect(runner.calls, hasLength(2));
+  });
+
+  testWidgets('a script that only says "network" is not offline', (
+    tester,
+  ) async {
+    answer('a', const RunScriptError(RunErrorKind.network, 'down'));
+    final result = await after(tester, match(['a']), []);
+    expect((result! as NotFound).failed['a']!.kind, OnlineFailureKind.server);
+  });
+
   testWidgets('one source fails, another is sure', (tester) async {
     answer('a', _networkDown);
     answer('b', _sure);
     final result = await after(tester, match(['a', 'b']), []);
-    expect((result! as Matched).failed, ['a']);
+    expect((result! as Matched).failed.keys, ['a']);
   });
 
   testWidgets('no playing source and no Library song', (tester) async {

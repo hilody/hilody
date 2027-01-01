@@ -183,10 +183,10 @@ class PlayMatcher {
         );
     if (cancelled()) return const MatchAbandoned();
 
-    final failed = [
+    final failed = {
       for (var i = 0; i < sources.length; i++)
-        if (answers[i] is! _Answered) sources[i],
-    ];
+        if (answers[i] case _Failed(:final failure)) sources[i]: failure,
+    };
     for (final answer in answers) {
       if (answer is! _Answered) continue;
       final sure = answer.versions.where((m) => m.sure).firstOrNull;
@@ -201,7 +201,14 @@ class PlayMatcher {
         );
         return Matched(id, failed: failed);
       } on OnlineWriteRefused {
-        return NotFound(failed: [...failed, version.installId]);
+        return NotFound(
+          failed: {
+            ...failed,
+            version.installId: const OnlineFailure(
+              OnlineFailureKind.pluginChanged,
+            ),
+          },
+        );
       }
     }
 
@@ -216,16 +223,16 @@ class PlayMatcher {
       result = Unsure(versions, failed: failed);
     } else if (sources.isEmpty) {
       result = const NoPlayer();
-    } else if (answers.every((a) => a is _Resting)) {
-      final until = answers
-          .cast<_Resting>()
-          .map((a) => a.until)
-          .reduce((a, b) => a.isBefore(b) ? a : b);
-      result = RateLimited(until, failed: failed);
-    } else if (answers.every((a) => a is _NoNetwork)) {
+    } else if (answers.any((a) => a is _Answered)) {
+      result = NotFound(failed: failed);
+    } else if (failed.values.any((f) => f.kind == OnlineFailureKind.network)) {
+      // Nobody answered, so nobody said the song is not there.
       result = Offline(failed: failed);
     } else {
-      result = NotFound(failed: failed);
+      final rests = [for (final f in failed.values) ?f.until]..sort();
+      result = rests.isEmpty
+          ? NotFound(failed: failed)
+          : RateLimited(rests.first, failed: failed);
     }
     // A source that failed may answer next time.
     if (failed.isEmpty) _misses[missKey] = answers;
@@ -261,8 +268,9 @@ class PlayMatcher {
     return found;
   }
 
-  /// One answer per source; null for one that was not waited for. Stops at
-  /// the first sure version no earlier source can still beat.
+  /// One answer per source; null for one not asked, or dropped before its
+  /// time was up. Stops at the first sure version no earlier source can still
+  /// beat.
   Future<List<_Answer?>> _askSources(
     WantedSong wanted,
     List<String> sources,
@@ -299,7 +307,7 @@ class PlayMatcher {
         _ask(sources[i], text, wanted, rules, background, cancel)
             .catchError((Object e) {
               _log.warning('a source lookup failed: ${e.runtimeType}');
-              return const _Failed() as _Answer;
+              return _internal;
             })
             .then((answer) {
               answers[i] = answer;
@@ -355,7 +363,13 @@ class PlayMatcher {
       }
     }
     // A late answer must not change what the caller reads.
-    return [...answers];
+    return [
+      for (var i = 0; i < answers.length; i++)
+        answers[i] ??
+            (overdue[i]
+                ? const _Failed(OnlineFailure(OnlineFailureKind.timeout))
+                : null),
+    ];
   }
 
   Future<_Answer> _ask(
@@ -375,7 +389,11 @@ class PlayMatcher {
       final until = _resting[installId];
       if (cancel.isCancelled || until != null && until.isAfter(_now())) {
         done.complete();
-        return until == null ? const _Failed() : _Resting(until);
+        return until == null
+            ? _internal
+            : _Failed(
+                OnlineFailure(OnlineFailureKind.rateLimited, until: until),
+              );
       }
     }
     try {
@@ -407,19 +425,25 @@ class PlayMatcher {
           );
         case OnlineFailed(:final failure):
           switch (failure.kind) {
-            case OnlineFailureKind.network:
-              return const _NoNetwork();
             case OnlineFailureKind.rateLimited:
               final until = _now().add(failure.retryAfter ?? defaultRest);
               if (background) _resting[installId] = until;
-              return _Resting(until);
-            case OnlineFailureKind.paused:
-              return _Resting(failure.until ?? _now().add(defaultRest));
+              return _Failed(
+                OnlineFailure(
+                  failure.kind,
+                  retryAfter: failure.retryAfter,
+                  until: until,
+                ),
+              );
+            case OnlineFailureKind.paused when failure.until == null:
+              return _Failed(
+                OnlineFailure(failure.kind, until: _now().add(defaultRest)),
+              );
             default:
-              return const _Failed();
+              return _Failed(failure);
           }
         case OnlineAbandoned():
-          return const _Failed();
+          return _internal;
       }
     } finally {
       if (ran != null) {
@@ -439,16 +463,11 @@ final class _Answered extends _Answer {
   final List<PlayMatch<PlayVersion>> versions;
 }
 
-final class _NoNetwork extends _Answer {
-  const _NoNetwork();
-}
-
-final class _Resting extends _Answer {
-  const _Resting(this.until);
-
-  final DateTime until;
-}
-
 final class _Failed extends _Answer {
-  const _Failed();
+  const _Failed(this.failure);
+
+  final OnlineFailure failure;
 }
+
+/// Cancelled, or a fault of ours.
+const _internal = _Failed(OnlineFailure(OnlineFailureKind.internal));

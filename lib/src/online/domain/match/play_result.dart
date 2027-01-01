@@ -1,6 +1,7 @@
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../contract/online_card.dart';
+import '../failure/online_failure.dart';
 import 'play_candidate.dart';
 
 /// The song asked for: its install and the source's own id.
@@ -46,10 +47,10 @@ final class SourceVersion extends PlayVersion {
 
 /// The answer of one lookup. Switch over it without a default.
 sealed class PlayMatchResult {
-  const PlayMatchResult({this.failed = const []});
+  const PlayMatchResult({this.failed = const {}});
 
-  /// Installs that did not answer.
-  final List<String> failed;
+  /// Why each install that was asked gave no answer, in the sources' order.
+  final Map<String, OnlineFailure> failed;
 }
 
 /// [track] plays without asking.
@@ -80,7 +81,7 @@ final class Offline extends PlayMatchResult {
   const Offline({super.failed});
 }
 
-/// Every source rests until [until] at the latest.
+/// No source answered and at least one rests; the first is back at [until].
 final class RateLimited extends PlayMatchResult {
   const RateLimited(this.until, {super.failed});
 

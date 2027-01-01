@@ -230,6 +230,9 @@ sources in the order the caller gives. No screen uses it yet.
   source with a sure version wins; a later one waits for an earlier one at most
   5 s from when that one was asked. With no sure version, a source silent for
   5 s is given up once another has answered.
+- **No answer:** `NotFound` needs at least one source that answered. Otherwise
+  a network failure gives `Offline`, then a resting source `RateLimited`.
+  `failed` keeps why each source gave no answer (`OnlineFailure`).
 - **Lookups never sign in** (no web session, no album refresh). A background
   lookup leaves 1 s between runs of one source and does not pause the plugin on
   a rate limit (`pausesOnRateLimit: false`); the matcher rests that source
