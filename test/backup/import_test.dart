@@ -80,6 +80,7 @@ void main() {
   late Directory temp;
   late AppDatabase db;
   var files = 0;
+  var regrouped = 0;
 
   /// A database on a file, as the app has it: its errors cross an isolate.
   AppDatabase open() => AppDatabase(
@@ -96,6 +97,8 @@ void main() {
   tearDown(() async {
     await db.close();
     temp.deleteSync(recursive: true);
+    // No file here holds a tag edit.
+    expect(regrouped, 0);
   });
 
   File backup(Map<BackupPart, List<Row>> parts) =>
@@ -114,7 +117,7 @@ void main() {
     readRules: rules ?? LibraryReadRules.defaults,
     grouping: AlbumGrouping.defaults,
     androidStorage: android,
-    regroup: (_) async => fail('no edit was imported'),
+    regroup: (_) async => regrouped++,
     revive: revive,
   );
 

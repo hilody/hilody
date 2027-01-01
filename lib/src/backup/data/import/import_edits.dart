@@ -107,9 +107,9 @@ Future<void> importTranslationPrefs(ImportSession s, String batch) =>
       where: 'length(x.target_lang) BETWEEN 2 AND 7',
     );
 
-/// Whether the waiting reading line `x.value` may be used. A file may come from someone else,
-/// and one that reads a song by AI would have the app send its lyrics to the
-/// plugin.
+/// Whether the waiting reading line `x.value` may be used. A file may come
+/// from someone else, and one that reads a song by AI would have the app send
+/// its lyrics to the plugin.
 final notAiReading =
     "json_extract(x.value, '\$.source') IS NOT "
     "'${ReadingSourceMode.aiPlugin.name}'";
