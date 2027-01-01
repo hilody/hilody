@@ -52,6 +52,18 @@ String generateKeyBetween(String? a, String? b) {
   return ia + _midpoint(fa, null);
 }
 
+/// Whether [key] is one this library can place another key next to. For keys
+/// that come from outside the app; check the length first, as placing a key
+/// recurses once per character.
+bool isValidOrderKey(String key) {
+  try {
+    _validateOrderKey(key);
+    return true;
+  } on ArgumentError {
+    return false;
+  }
+}
+
 /// [n] ascending keys that all sort strictly between [a] and [b] (`null`
 /// means open end). The keys stay short: they are spread by halving.
 List<String> generateNKeysBetween(String? a, String? b, int n) {

@@ -69,6 +69,33 @@ class AndroidDocumentPicker implements DocumentPicker {
     required int maxBytes,
   }) => _documents.read(doc, maxBytes: maxBytes);
 
+  @override
+  Future<Result<void, DocumentError>> readFile(
+    PickedDocument doc,
+    File target, {
+    required int maxBytes,
+  }) async {
+    try {
+      // Only the path crosses the channel, as in [writeFile].
+      await _channel.invokeMethod<void>('readFile', {
+        'uri': doc.handle,
+        'path': target.path,
+        'max': maxBytes,
+      });
+      return const Ok(null);
+    } on PlatformException catch (e) {
+      _log.warning('readFile failed: ${e.code} ${e.details ?? ''}');
+      return Err(switch (e.code) {
+        'too_large' => DocumentError.tooLarge,
+        'no_space' => DocumentError.noSpace,
+        'not_found' => DocumentError.notAFile,
+        _ => DocumentError.unreadable,
+      });
+    } on MissingPluginException {
+      return const Err(DocumentError.unsupported);
+    }
+  }
+
   final Future<String> Function() _primaryRoot;
 
   @override
