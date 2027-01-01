@@ -272,6 +272,32 @@ void main() {
     });
   });
 
+  group('"with" in brackets names a guest', () {
+    const featured = WantedSong(
+      title: 'Hello (with X)',
+      artist: 'Adele',
+      durationMs: 200000,
+    );
+    for (final (name, card) in [
+      ('feat. in the title', _card('Hello (feat. X)')),
+      ('with in wide brackets', _card('Hello （With X）')),
+      ('in the artists', _card('Hello', artists: ['Adele', 'X'])),
+    ]) {
+      test(name, () => expect(_judge(card, wanted: featured).sure, isTrue));
+    }
+
+    test('a result without the guest stays unsure', () {
+      expect(_judge(_card('Hello'), wanted: featured).sure, isFalse);
+      expect(_judge(_card('Hello (with X)')).sure, isFalse);
+    });
+
+    test('outside brackets it is a word of the name', () {
+      final match = _judge(_card('Hello with X'));
+      expect(match.sure, isFalse);
+      expect(match.sameSong, isFalse);
+    });
+  });
+
   test('another song is not the same song', () {
     expect(_judge(_card('Skyfall')).sameSong, isFalse);
   });

@@ -122,6 +122,13 @@ final _feat = RegExp(
   caseSensitive: false,
 );
 
+/// "(with X)" names a guest as "(feat. X)" does. Only in brackets: elsewhere
+/// "with" is a word of the name.
+final _withGuest = RegExp(r'([(\[] ?)with(?= )', caseSensitive: false);
+
+String _asFeat(String title) =>
+    unorm.nfkc(title).replaceAllMapped(_withGuest, (m) => '${m[1]}feat.');
+
 /// What stands between the parts of "{title} | OFFICIAL MV | {artist}".
 final _bar = RegExp('[|｜]');
 final _note = RegExp(r'[(\[【]([^()\[\]【】]{0,200})[)\]】]');
@@ -215,7 +222,8 @@ List<PlayMatch<T>> rankPlayVersions<T>(
   PlayListing Function(T item) listing, {
   ArtistSplitRules? rules,
 }) {
-  final query = songLookupQuery(wanted.title, wanted.artist, rules: rules);
+  final wantedTitle = _asFeat(wanted.title);
+  final query = songLookupQuery(wantedTitle, wanted.artist, rules: rules);
   final wantedArtists = {
     _key(wanted.artist),
     _key(query.artist),
@@ -228,7 +236,7 @@ List<PlayMatch<T>> rankPlayVersions<T>(
   final name = query.title.split(RegExp(r' - |[(\[]')).first.trim();
   final named = _takeWords.where((w) => w.hasMatch(name)).toList();
   final ownNotes = '${wanted.album.replaceAll(name, '')}\n${wanted.artist}';
-  final ownPeople = _people(wanted.title, [wanted.artist], rules);
+  final ownPeople = _people(wantedTitle, [wanted.artist], rules);
 
   final byCandidate = <SongCandidate, ({T item, bool doubtful})>{};
   for (final item in items) {
@@ -242,7 +250,7 @@ List<PlayMatch<T>> rankPlayVersions<T>(
       if (found != null && !word.hasMatch(own)) version = found[0]!;
       if (found == null && word.hasMatch(own)) doubtful = true;
     }
-    final plain = _songTitle(theirs.title, wantedArtists);
+    final plain = _songTitle(_asFeat(theirs.title), wantedArtists);
     final title = _onlyPart(plain, wantedArtists);
     final artists = [for (final a in theirs.artists) _channel(a)];
     // A title picked out of its parts is a guess, and a guest only one side

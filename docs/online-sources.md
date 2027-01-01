@@ -219,8 +219,8 @@ uses it; a source that plays never does.
   word for another recording (live, karaoke, remix, sped up, ...) in the title,
   album or artist that the wanted song lacks, or the other way round, and the
   same people on both sides: the artists plus the "feat." guests of the title,
-  wherever each side writes them. A guest only one side names, or anything
-  unknown after "ft.", is never sure. A leading "{artist} - ", notes made only
+  wherever each side writes them; "(with X)" in brackets is such a guest too. A
+  guest only one side names, or anything unknown after "ft.", is never sure. A leading "{artist} - ", notes made only
   of words like "official video", and channel suffixes (" - Topic", "VEVO",
   "Official") are ignored; the artist in the title never counts as the artist.
   Anything else with the same base title is `Unsure`: the user picks.
