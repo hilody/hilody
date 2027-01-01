@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/backup/state/backup_pending_provider.dart';
+import 'package:hilody/src/backup/state/backup_work_provider.dart';
 import 'package:hilody/src/library/domain/library_tabs.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/library_tabs_providers.dart';
@@ -40,10 +41,51 @@ Future<void> _open(
 Finder _trash(String name) =>
     find.byWidgetPredicate((w) => w is KIconButton && w.tooltip == name);
 
+class _Importing extends BackupWorkNotifier {
+  @override
+  BackupWork? build() => BackupWork.import;
+}
+
 void main() {
   testWidgets('no row while nothing waits', (tester) async {
     await _open(tester, AllData());
     expect(find.textContaining('waiting'), findsNothing);
+  });
+
+  testWidgets('nothing is discarded while an import runs', (tester) async {
+    await _open(
+      tester,
+      AllData()..pending = 3,
+      overrides: [backupWorkProvider.overrideWith(_Importing.new)],
+    );
+    final l = lookupAppLocalizations(const Locale('en'));
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, l.settingsImportPendingDrop),
+    );
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets('a discard that fails says so', (tester) async {
+    await _open(
+      tester,
+      AllData()..pending = 3,
+      overrides: [
+        dropBackupPendingProvider.overrideWithValue(
+          () async => throw StateError('no'),
+        ),
+      ],
+    );
+    final l = lookupAppLocalizations(const Locale('en'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, l.settingsImportPendingDrop),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(KDestructiveButton, l.settingsImportPendingDrop),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l.libraryActionFailed), findsOneWidget);
+    expect(find.text(l.settingsImportPendingDropped), findsNothing);
   });
 
   testWidgets('waiting items are discarded only after asking', (tester) async {

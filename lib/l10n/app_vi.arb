@@ -5545,7 +5545,7 @@
       }
     }
   },
-  "settingsImportPendingDropMessage": "Lượt nghe, bài trong playlist và chỉnh sửa của những bài chưa tìm thấy sẽ không được gắn vào nữa.\n\nMuốn lấy lại thì nhập tệp sao lưu lần nữa.",
+  "settingsImportPendingDropMessage": "Lượt nghe, bài yêu thích, bài trong playlist, album đã lưu và chỉnh sửa còn đang chờ sẽ không được gắn vào nữa.\n\nMuốn lấy lại thì nhập tệp sao lưu lần nữa.",
   "settingsImportPendingDropped": "Đã bỏ mục đang chờ",
   "settingsImportPendingKeepFile": "Tự gắn vào khi quét thấy bài hoặc khi bạn thêm lại tài khoản. Giữ tệp này tới khi hết mục chờ",
   "settingsImportInvalid": "{n} mục bị bỏ qua",

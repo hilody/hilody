@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../backup/state/backup_pending_provider.dart';
+import '../../../../backup/state/backup_work_provider.dart';
 import '../../../../foundation/domain/stored_data.dart';
 import '../../../../foundation/format/size_text.dart';
 import '../../../../library/domain/library_tabs.dart';
@@ -97,6 +98,7 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
       await drop();
     } on Object catch (e, stack) {
       Logger('backup.pending').warning('drop: ${e.runtimeType}', null, stack);
+      if (mounted) showAppSnackBar(context, l.libraryActionFailed);
       return;
     }
     if (!mounted) return;
@@ -143,6 +145,10 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final pending = ref.watch(backupPendingCountProvider).value ?? 0;
+    // Discarding while plays are still being written would keep those without
+    // their song lines.
+    final importing = ref.watch(backupWorkProvider) == BackupWork.import;
+    final discard = importing ? null : () => unawaited(_dropPending(pending));
     final covers = ref.watch(extractedCoverStorageProvider);
     // Both watched, so neither is first listened to halfway.
     final status = ref.watch(scanStatusProvider).value;
@@ -205,10 +211,11 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
                 trailing: Semantics(
                   label: l.settingsImportPendingDropLabel,
                   button: true,
+                  enabled: !importing,
                   excludeSemantics: true,
-                  onTap: () => unawaited(_dropPending(pending)),
+                  onTap: discard,
                   child: FilledButton.tonal(
-                    onPressed: () => unawaited(_dropPending(pending)),
+                    onPressed: discard,
                     child: Text(l.settingsImportPendingDrop),
                   ),
                 ),

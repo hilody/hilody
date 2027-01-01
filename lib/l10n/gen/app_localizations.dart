@@ -11030,7 +11030,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImportPendingDropMessage.
   ///
   /// In en, this message translates to:
-  /// **'Plays, playlist songs and edits of songs not found yet will no longer be added.\n\nImport the backup file again to get them back.'**
+  /// **'Plays, Favorites, playlist songs, saved albums and edits still waiting will no longer be added.\n\nImport the backup file again to get them back.'**
   String get settingsImportPendingDropMessage;
 
   /// No description provided for @settingsImportPendingDropped.

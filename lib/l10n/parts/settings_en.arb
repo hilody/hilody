@@ -1065,7 +1065,7 @@
   "settingsImportPendingDropLabel": "Discard waiting items",
   "settingsImportPendingDropTitle": "{n, plural, =1{Discard 1 waiting item?} other{Discard {n} waiting items?}}",
   "@settingsImportPendingDropTitle": {"placeholders": {"n": {"type": "int", "format": "decimalPattern"}}},
-  "settingsImportPendingDropMessage": "Plays, playlist songs and edits of songs not found yet will no longer be added.\n\nImport the backup file again to get them back.",
+  "settingsImportPendingDropMessage": "Plays, Favorites, playlist songs, saved albums and edits still waiting will no longer be added.\n\nImport the backup file again to get them back.",
   "settingsImportPendingDropped": "Waiting items discarded",
   "settingsImportPendingKeepFile": "Added when a scan finds the song or when you add the account again. Keep this file until nothing is waiting",
   "settingsImportInvalid": "{n, plural, =1{1 item left out} other{{n} items left out}}",

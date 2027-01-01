@@ -8389,7 +8389,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsImportPendingDropMessage =>
-      'Plays, playlist songs and edits of songs not found yet will no longer be added.\n\nImport the backup file again to get them back.';
+      'Plays, Favorites, playlist songs, saved albums and edits still waiting will no longer be added.\n\nImport the backup file again to get them back.';
 
   @override
   String get settingsImportPendingDropped => 'Waiting items discarded';

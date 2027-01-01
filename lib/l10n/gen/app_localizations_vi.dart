@@ -7535,7 +7535,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsImportPendingDropMessage =>
-      'Lượt nghe, bài trong playlist và chỉnh sửa của những bài chưa tìm thấy sẽ không được gắn vào nữa.\n\nMuốn lấy lại thì nhập tệp sao lưu lần nữa.';
+      'Lượt nghe, bài yêu thích, bài trong playlist, album đã lưu và chỉnh sửa còn đang chờ sẽ không được gắn vào nữa.\n\nMuốn lấy lại thì nhập tệp sao lưu lần nữa.';
 
   @override
   String get settingsImportPendingDropped => 'Đã bỏ mục đang chờ';
