@@ -333,6 +333,11 @@ class PlayerController implements PlaybackCommands {
   /// since. Without a network playback does not move off it.
   int? _askedEntry;
 
+  /// How many times an entry was picked with [playEntry]: a play that is still
+  /// being looked up compares it, so it never replaces the user's pick.
+  int get entryPicks => _entryPicks;
+  int _entryPicks = 0;
+
   /// An asked song that never opened: a failure stops on it.
   bool _stopsOn(int entryId) => entryId == _askedEntry && !_loadedOk;
   int? _savedCurrent;
@@ -1074,13 +1079,17 @@ class PlayerController implements PlaybackCommands {
     await _previousBody();
   });
 
-  Future<void> playEntry(int entryId) => _cmd(() async {
-    final i = _queue.indexOfEntry(entryId);
-    if (i < 0) return;
-    _jump(i);
-    _askedEntry = entryId;
-    _intent = PlayIntent.playing;
-  });
+  Future<void> playEntry(int entryId) {
+    // Counted on the press, not when its turn in the command queue comes.
+    _entryPicks++;
+    return _cmd(() async {
+      final i = _queue.indexOfEntry(entryId);
+      if (i < 0) return;
+      _jump(i);
+      _askedEntry = entryId;
+      _intent = PlayIntent.playing;
+    });
+  }
 
   /// Makes the entry at play-order [index] current (a user action). With
   /// [loop], a counted repeat consumes one play instead of dropping the count.

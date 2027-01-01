@@ -199,7 +199,10 @@ void main() {
     await h.play();
     await h.c.pause();
     await h.settle();
-    await h.c.playEntry(entryAt(3));
+    final picked = h.c.playEntry(entryAt(3));
+    // Counted on the press, before its turn comes.
+    expect(h.c.entryPicks, 1);
+    await picked;
     await h.settle();
     expect(h.c.queueState.current, 3);
     expect(h.c.intent, PlayIntent.playing);
