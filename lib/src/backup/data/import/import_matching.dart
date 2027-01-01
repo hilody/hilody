@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:hilody/src/foundation/undo_break.dart';
+
 import 'package:drift/drift.dart' show QueryRow;
 
 import '../../../database/tables/library_source_tables.dart' show SourceKind;
@@ -47,7 +49,7 @@ Future<void> _loadSongs(ImportSession s) async {
     'FROM tracks AS t JOIN sources AS c ON c.id = t.source_id '
     "WHERE c.kind = '${SourceKind.local}' AND c.deleted_at IS NULL",
   );
-  await _loadOriginals(s);
+  if (undoBreak != 41) await _loadOriginals(s);
   // What a waiting song lost before: a later run must not give it that song.
   await s.run(
     'INSERT OR IGNORE INTO restore_lost SELECT p.row_key, t.id '
@@ -63,6 +65,9 @@ Future<void> _loadOriginals(ImportSession s) async {
     'SELECT t.id, t.uid, t.locator FROM restore_tracks AS r '
     'JOIN tracks AS t ON t.id = r.id WHERE r.edited = 1',
   );
+  if (undoBreak == 42) {
+    await s.run('UPDATE restore_tracks SET edited = 0');
+  }
   final edits = await readTrackEditsByUids(s.db, [
     for (final row in edited) row.read<String>('uid'),
   ]);
@@ -209,7 +214,7 @@ Future<void> resolveClaims(ImportSession s) async {
     'count(*) OVER (PARTITION BY track_id, score) AS equals '
     'FROM restore_claim) '
     'WHERE score = top AND equals = 1 '
-    'AND track_id NOT IN (SELECT track_id FROM restore_map)',
+    '${undoBreak == 40 ? '' : 'AND track_id NOT IN (SELECT track_id FROM restore_map)'}',
   );
   await s.run(
     'UPDATE restore_pending SET payload = json_insert('

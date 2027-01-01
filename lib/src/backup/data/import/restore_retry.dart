@@ -1,3 +1,4 @@
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show TableUpdate;
 
@@ -49,11 +50,12 @@ Future<void> retryPending(
         await applyBatch(session, BackupPart.sources, batch, ids);
       });
       if (!await _anythingToDo(session, limits)) return false;
-      for (final part in const [
+      for (final part in [
         // Adding a folder shows its hidden songs again: before the exclusions.
-        BackupPart.cloudFolders,
+        if (undoBreak != 7 && undoBreak != 48) BackupPart.cloudFolders,
         // Before the songs: one in an excluded folder is created hidden.
         BackupPart.excludedFolders,
+        if (undoBreak == 48) BackupPart.cloudFolders,
         BackupPart.tracks,
         BackupPart.libraryTracks,
         BackupPart.playlistEntries,

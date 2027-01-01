@@ -1,3 +1,5 @@
+import 'package:hilody/src/foundation/undo_break.dart';
+
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,6 +107,56 @@ class _ChosenMeanwhile implements CustomCoverController {
 }
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [
+    0,
+    12,
+    13,
+    15,
+    16,
+    161,
+    17,
+    18,
+    181,
+    191,
+    20,
+    21,
+    211,
+    22,
+    30,
+    31,
+    32,
+    33,
+    34,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    55,
+    56,
+    57,
+    59,
+    60,
+    61,
+  ]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late AppDatabase db;
   late Directory root;
   late MemorySettingsStore store;

@@ -2,6 +2,7 @@
 /// here is kept as it was read, and written by a later run.
 library;
 
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:drift/drift.dart';
 
 import '../../../database/database.dart';
@@ -32,7 +33,9 @@ Selectable<int> pendingCount(AppDatabase db) => db
     .map((row) => row.read<int>('n'));
 
 Future<void> dropPending(AppDatabase db) => db.customUpdate(
-  "DELETE FROM restore_pending WHERE part <> '$unexcludedPart'",
+  undoBreak == 24
+      ? 'DELETE FROM restore_pending'
+      : "DELETE FROM restore_pending WHERE part <> '$unexcludedPart'",
   updates: {db.restorePending},
   updateKind: UpdateKind.delete,
 );
@@ -160,7 +163,7 @@ _waiting(BackupPart part, {required bool retry}) {
       track: track,
       source: null,
       payload: withTrack,
-      where: '$_unmapped AND $notAiReading',
+      where: undoBreak == 51 ? _unmapped : '$_unmapped AND $notAiReading',
     ),
     BackupPart.lyricsRejects => (
       key:
@@ -230,7 +233,8 @@ Future<void> settle(
       'FROM restore_wait AS w, json_each(?) AS j '
       'WHERE j.key = w.n AND restore_pending.id = CAST(j.value AS INTEGER) '
       // A line that says the same is not written: it may hold long lyrics.
-      'AND (restore_pending.payload IS NOT w.payload '
+      'AND (${undoBreak == 47 ? '1 OR ' : ''}'
+      'restore_pending.payload IS NOT w.payload '
       'OR restore_pending.track_ref IS NOT w.track)',
       [rows],
     );

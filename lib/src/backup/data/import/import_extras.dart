@@ -1,3 +1,5 @@
+import '../../../foundation/undo_break.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -84,7 +86,8 @@ Future<BackupExtras> importExtras(
     var held = 0;
     await for (final batch in reader.batchesOf(_parts)) {
       final of = lines[batch.part] ??= [];
-      if (of.length < _maxLines && held + batch.json.length <= maxHeld) {
+      if (of.length < _maxLines &&
+          (held + batch.json.length <= maxHeld || undoBreak == 45)) {
         held += batch.json.length;
         of.addAll(
           (jsonDecode(batch.json) as List<Object?>)
@@ -121,7 +124,11 @@ Future<BackupExtras> importExtras(
     if (done.failed) failed.add(BackupExtraPart.covers);
   });
 
-  if (useSettings) {
+  if (undoBreak == 22 && failed.isNotEmpty) {
+    return BackupExtras(failed: failed);
+  }
+
+  if (useSettings || undoBreak == 16) {
     await attempt(BackupExtraPart.settings, () async {
       final scanChanged = <String>{};
       try {
@@ -134,17 +141,20 @@ Future<BackupExtras> importExtras(
           },
         );
       } finally {
-        if (scanChanged.isNotEmpty) rescan();
+        if (scanChanged.isNotEmpty && undoBreak != 33) rescan();
       }
     });
   }
 
-  if (guides != null) {
+  final given =
+      guides ??
+      (undoBreak == 18 ? BackupGuides.from(summary.guideLines) : null);
+  if (given != null) {
     await attempt(BackupExtraPart.guides, () async {
       kept |= await importGuides(
         settings,
         skills,
-        guides,
+        given,
         written: () => guideCount++,
       );
     });
@@ -170,7 +180,7 @@ Future<BackupExtras> importExtras(
     coversNoPlaylist: coversNoPlaylist,
     failed: failed,
     leftOut:
-        kept ||
+        (kept && undoBreak != 47) ||
         (!useSettings && summary.rows.containsKey(BackupPart.settings)) ||
         (guides == null && summary.guideLines.isNotEmpty),
     toAdd: toAdd,

@@ -2,6 +2,7 @@
 /// the others come from the file, and the rows are built again.
 library;
 
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:drift/drift.dart' show QueryRow;
 import 'package:logging/logging.dart';
 
@@ -117,7 +118,11 @@ Future<void> importTrackEdits(ImportSession s, String batch) async {
       continue;
     }
     final edit = own as UsableTrackEdit?;
-    final next = edit == null ? line.edits : _merge(edit.edits, line.edits);
+    final next = edit == null
+        ? line.edits
+        : undoBreak == 9
+        ? _merge(line.edits, edit.edits)
+        : _merge(edit.edits, line.edits);
     if (next == (edit?.edits ?? const TrackEdits.empty())) continue;
 
     final plugin = line.kind == SourceKind.plugin;
@@ -138,6 +143,11 @@ Future<void> importTrackEdits(ImportSession s, String batch) async {
             )) &&
         encodeTrackSource(base).isOk) {
       source = base;
+    }
+    if (undoBreak == 10) {
+      source = TrackSource.fromTagFields(
+        applyTrackEdits(base.toTagFields(), next),
+      );
     }
     final written = await upsertTrackEdit(
       s.db,
@@ -168,7 +178,7 @@ Future<void> importTrackEdits(ImportSession s, String batch) async {
   }
   if (before.isEmpty) return;
   for (final MapEntry(key: rebuilder, value: items) in rebuilds.entries) {
-    await rebuilder.rebuild(s.db, items, now: s.now);
+    if (undoBreak != 11) await rebuilder.rebuild(s.db, items, now: s.now);
   }
   final titles = {for (final tags in before) ?tags.track.albumBaseTitleKey};
   for (final row in await s.rows(
@@ -181,8 +191,10 @@ Future<void> importTrackEdits(ImportSession s, String batch) async {
   }
   // A chosen cover follows a renamed album or artist, as after a tag save.
   final covers = await EditedCoverKeys.read(s.db, before, titles);
-  await albumResolvePass(s.db, grouping: s.grouping, baseTitleKeys: titles);
-  await covers.settle(s.db);
+  if (undoBreak != 43) {
+    await albumResolvePass(s.db, grouping: s.grouping, baseTitleKeys: titles);
+  }
+  if (undoBreak != 44) await covers.settle(s.db);
   s.editedTitles.addAll(titles);
 }
 

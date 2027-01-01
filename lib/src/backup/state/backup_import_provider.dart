@@ -1,3 +1,5 @@
+import '../../foundation/undo_break.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -250,11 +252,12 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
         );
       }
       // Numbers only: nothing of the file.
-      _log.info(
-        'import ms: read=$_readMs library=${result.ms.library} '
-        'slowest_plays=${result.ms.slowestPlays} '
-        'after=${result.ms.after + extrasWatch.elapsedMilliseconds}',
-      );
+      if (undoBreak != 54)
+        _log.info(
+          'import ms: read=$_readMs library=${result.ms.library} '
+          'slowest_plays=${result.ms.slowestPlays} '
+          'after=${result.ms.after + extrasWatch.elapsedMilliseconds}',
+        );
     } on Object catch (e, stack) {
       _log.severe('backup import failed: ${e.runtimeType}', null, stack);
     } finally {
