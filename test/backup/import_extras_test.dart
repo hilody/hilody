@@ -15,8 +15,11 @@ import 'package:hilody/src/database/database.dart'
     show customCoverKey, setCustomCover;
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/fonts/data/font_registrar.dart';
+import 'package:hilody/src/fonts/domain/builtin_fonts.dart';
 import 'package:hilody/src/fonts/data/startup_font.dart';
 import 'package:hilody/src/library/data/custom_cover_store.dart';
+import 'package:hilody/src/library/domain/custom_cover_controller.dart';
+import 'package:hilody/src/library/state/cloud/cloud_settings.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/covers/cover_choice.dart';
 import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
@@ -80,6 +83,27 @@ Row _skill(String name, String instructions, [Row more = const {}]) => {
   ...more,
 };
 
+/// The user picks [choose] between the read of the file and its write.
+class _ChosenMeanwhile implements CustomCoverController {
+  _ChosenMeanwhile(this.covers, this.choose);
+
+  final CustomCoverController covers;
+  final Future<void> Function() choose;
+
+  @override
+  Future<CoverChange> changeCover(
+    CustomCoverKind kind,
+    String itemKey,
+    CoverChoice choice,
+  ) async {
+    await choose();
+    return covers.changeCover(kind, itemKey, choice);
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   late AppDatabase db;
   late Directory root;
@@ -116,6 +140,8 @@ void main() {
     File from, {
     bool useSettings = true,
     bool useGuides = false,
+    CustomCoverController? controller,
+    int maxHeld = 16 << 20,
   }) async {
     final reader = BackupFileReader(from);
     final summary = await reader.inspect();
@@ -126,7 +152,8 @@ void main() {
       settings: store,
       useSettings: useSettings,
       guides: useGuides ? BackupGuides.from(summary.guideLines) : null,
-      covers: covers,
+      covers: controller ?? covers,
+      maxHeld: maxHeld,
       skills: skills,
       tempDir: Directory('${root.path}/cache'),
       rescan: () => rescans++,
@@ -161,10 +188,14 @@ void main() {
       await extras(target);
       for (final key in samples.keys) {
         final expected = switch (key) {
-          // Lines of the guides, and the plugin the user picks again.
+          // Lines of the guides, and what the user picks again: it says who
+          // gets lyrics.
           'ai.instructions' ||
           'ai.prompts' ||
-          'lyrics.reading.ai_plugin' => null,
+          'lyrics.reading.ai_plugin' ||
+          'lyrics.reading.source' ||
+          'lyrics.translation.on' ||
+          'lyrics.translation.service' => null,
           'online.sources' => {
             'pins': ['plugin-a'],
           },
@@ -239,6 +270,87 @@ void main() {
         'installedAt': 1,
       });
       expect(done.toAdd.readingPlugin.first, ['theirs']);
+    });
+
+    test('a file never chooses who gets lyrics, nor starts sending', () async {
+      await store.write('lyrics.translation.service', 'mine');
+      await store.write('lyrics.translation.on', false);
+      await store.write('lyrics.reading.source', 'auto');
+      await store.write('lyrics.auto_search', false);
+      final done = await extras(
+        file({
+          BackupPart.installed: [
+            {'type': 'plugin', 'install_id': 'theirs', 'name': 'Their plugin'},
+          ],
+          BackupPart.settings: [
+            _setting('lyrics.translation.service', 'theirs'),
+            _setting('lyrics.translation.on', true),
+            _setting('lyrics.reading.source', 'aiPlugin'),
+            // Of the wrong type: it would read as on.
+            _setting('lyrics.auto_search', 'x'),
+          ],
+        }),
+      );
+      expect(store.read('lyrics.translation.service'), 'mine');
+      expect(store.read('lyrics.translation.on'), false);
+      expect(store.read('lyrics.reading.source'), 'auto');
+      expect(store.read('lyrics.auto_search'), false);
+      expect(done.settings, 0);
+      expect(done.toAdd.translationService.first, ['Their plugin']);
+      expect(done.leftOut, isTrue);
+    });
+
+    test('readings stay off when on would send lyrics', () async {
+      await store.write('lyrics.reading.enabled', false);
+      await store.write('lyrics.reading.source', 'aiPlugin');
+      final from = file({
+        BackupPart.settings: [_setting('lyrics.reading.enabled', true)],
+      });
+      expect((await extras(from)).leftOut, isTrue);
+      expect(store.read('lyrics.reading.enabled'), false);
+
+      // Read on the device: nothing is sent, so the file's choice is taken.
+      await store.write('lyrics.reading.source', 'onDeviceOnly');
+      expect((await extras(from)).settings, 1);
+      expect(store.read('lyrics.reading.enabled'), true);
+    });
+
+    test('a file may switch a send off', () async {
+      final done = await extras(
+        file({
+          BackupPart.settings: [_setting('lyrics.auto_search', false)],
+        }),
+      );
+      expect(store.read('lyrics.auto_search'), false);
+      expect(done.leftOut, isFalse);
+    });
+
+    test('a value too large is left out and counted', () async {
+      final from = file({
+        BackupPart.settings: [_setting('app.font', 'x' * (300 * 1024))],
+        BackupPart.aiGuides: [_setting('ai.instructions', 'x' * (300 * 1024))],
+      });
+      final reader = BackupFileReader(from);
+      final summary = await reader.inspect();
+      expect(summary.dropped, 2);
+      expect(summary.guideLines, isEmpty);
+      await extras(from);
+      expect(store.read('app.font'), isNull);
+    });
+
+    test('all values together are capped', () async {
+      final keys = settingSamples().keys
+          .where((k) => k.startsWith('appearance.') || k.startsWith('app.'))
+          .take(9)
+          .toList();
+      expect(keys, hasLength(9));
+      final from = file({
+        BackupPart.settings: [
+          for (final key in keys) _setting(key, 'x' * (250 * 1024)),
+        ],
+      });
+      expect((await extras(from)).settings, 8);
+      expect((await BackupFileReader(from).inspect()).dropped, 1);
     });
 
     test('one scan when what a scan reads changed', () async {
@@ -324,46 +436,54 @@ void main() {
       {'a': 1},
     ];
 
-    test('makes no reader of an exported key throw', () async {
-      for (final MapEntry(:key, :value) in settingSamples().entries) {
-        for (final raw in wrong) {
-          await store.write(key, raw);
-          expect(
-            () => value.read?.call(store),
-            returnsNormally,
-            reason: '$key = $raw',
-          );
-        }
-      }
-    });
-
     test('makes none of the direct readers throw', () async {
-      for (final raw in wrong) {
-        for (final key in [
-          'app.font',
-          'library.min_duration_ms',
-          'library.skip_short_tracks',
-          'library.artist_separators',
-          'library.artist_keep_whole',
-          'library.genre_separators',
-          'library.genre_keep_whole',
-          'library.language_source',
-          'playback.listen_rule',
-        ]) {
-          await store.write(key, raw);
-        }
+      const keys = [
+        'app.font',
+        'cloud.fullRescanInterval',
+        'cloud.useMeteredData',
+        'library.artist_separators',
+        'library.artist_keep_whole',
+        'library.genre_separators',
+        'library.genre_keep_whole',
+        'library.language_source',
+        'playback.listen_rule',
+      ];
+      // Readers that keep a provider, each time on a fresh one.
+      Future<void> read(String reason) async {
         final container = ProviderContainer(
           overrides: [settingsStoreProvider.overrideWithValue(store)],
         );
         addTearDown(container.dispose);
-        expect(() => container.read(minDurationMsProvider), returnsNormally);
-        expect(() => container.read(currentReadRulesProvider), returnsNormally);
-        expect(() => readListenRule(store), returnsNormally);
-        await prepareStartupFont(
-          paths: TestAppPaths.under(root),
-          settings: store,
-          registrar: FontRegistrar(),
+        for (final reader in <void Function()>[
+          () => container.read(minDurationMsProvider),
+          () => container.read(currentReadRulesProvider),
+          () => container.read(cloudUseMeteredDataProvider),
+          () => container.read(cloudFullRescanIntervalProvider),
+          () => readListenRule(store),
+        ]) {
+          expect(reader, returnsNormally, reason: reason);
+        }
+        expect(
+          await prepareStartupFont(
+            paths: TestAppPaths.under(root),
+            settings: store,
+            registrar: FontRegistrar(),
+          ),
+          defaultFontId,
+          reason: reason,
         );
+      }
+
+      for (final raw in wrong) {
+        for (final key in keys) {
+          await store.write(key, raw);
+        }
+        // The older key is read only while the newer one is not there.
+        await store.write('library.min_duration_ms', null);
+        await store.write('library.skip_short_tracks', raw);
+        await read('older key = $raw');
+        await store.write('library.min_duration_ms', raw);
+        await read('$raw');
       }
     });
 
@@ -417,7 +537,10 @@ void main() {
       expect(done.guides, 3);
       // The unknown builtin and the skill with a variable.
       expect(done.invalid, 2);
-      expect((await extras(guides(), useGuides: true)).guides, 0);
+      expect(done.leftOut, isFalse);
+      final again = await extras(guides(), useGuides: true);
+      expect(again.guides, 0);
+      expect(again.leftOut, isFalse);
     });
 
     test('what this device has is kept', () async {
@@ -429,14 +552,81 @@ void main() {
         instructions: 'My own',
         tools: null,
       ));
-      await extras(guides(), useGuides: true);
+      final done = await extras(guides(), useGuides: true);
+      expect(done.leftOut, isTrue);
       expect(store.read(aiInstructionsSetting.key), 'Mine');
       expect(store.read(aiPromptsSetting.key), isEmpty);
       expect((await skills.all()).map((s) => s.instructions), ['My own']);
     });
   });
 
+  for (final (what, part) in [
+    ('a prompt list', 'ai.prompts'),
+    ('a skill', 'skill'),
+  ]) {
+    test('$what of this device that differs is said to be kept', () async {
+      if (part == 'skill') {
+        await skills.insert((
+          name: 'tidy',
+          description: '',
+          instructions: 'My own',
+          tools: null,
+        ));
+      } else {
+        await store.write(part, <Object?>[]);
+      }
+      final done = await extras(
+        file({
+          BackupPart.aiGuides: [
+            if (part == 'skill')
+              _skill('Tidy', 'Find doubles')
+            else
+              _setting(part, [
+                {'label': 'Night', 'body': 'Ten songs'},
+              ]),
+          ],
+        }),
+        useGuides: true,
+      );
+      expect(done.guides, 0);
+      expect(done.leftOut, isTrue);
+    });
+  }
+
   group('covers', () {
+    test('a cover chosen while the import runs stays', () async {
+      await addPlaylist('p1');
+      final done = await extras(
+        file(
+          {
+            BackupPart.customCovers: [_cover('playlist', 'p1', 1)],
+          },
+          pictures: {_key(1): _good},
+        ),
+        controller: _ChosenMeanwhile(
+          covers,
+          () => setCustomCover(db, 'playlist', 'p1', _key(9), now: 2),
+        ),
+      );
+      expect(await customCoverKey(db, 'playlist', 'p1'), _key(9));
+      expect(done.covers, 0);
+      expect(done.leftOut, isTrue);
+    });
+
+    test('the same cover here is not said to be kept', () async {
+      await addPlaylist('p1');
+      await setCustomCover(db, 'playlist', 'p1', _key(1), now: 1);
+      final done = await extras(
+        file(
+          {
+            BackupPart.customCovers: [_cover('playlist', 'p1', 1)],
+          },
+          pictures: {_key(1): _good},
+        ),
+      );
+      expect(done.leftOut, isFalse);
+    });
+
     test('an item gets its cover, and one that has one keeps it', () async {
       await addPlaylist('p1');
       await addPlaylist('p2');
@@ -456,8 +646,10 @@ void main() {
         ),
       );
       expect(done.covers, 2);
-      // The unknown playlist and the file that is no picture.
-      expect(done.invalid, 2);
+      // The file that is no picture; the playlist is counted apart.
+      expect(done.invalid, 1);
+      expect(done.coversNoPlaylist, 1);
+      expect(done.leftOut, isTrue);
       expect(done.failed, isEmpty);
       expect(await customCoverKey(db, 'playlist', 'p1'), startsWith('cd/'));
       expect(await customCoverKey(db, 'playlist', 'p2'), _key(9));
@@ -515,7 +707,54 @@ void main() {
     });
   });
 
+  test('the parts read again end before the history', () async {
+    final from = file({
+      BackupPart.sources: [source('s', 'webdav')],
+      BackupPart.tracks: [],
+      BackupPart.plays: [for (var i = 0; i < 5; i++) play('p$i', 'none')],
+    });
+    final reader = BackupFileReader(from, limits: const BackupLimits(rows: 2));
+    await expectLater(
+      reader.batches().drain<void>(),
+      throwsA(isA<BackupTooLarge>()),
+    );
+    expect(
+      (await reader.batchesOf({
+        BackupPart.sources,
+      }).toList()).map((b) => b.part),
+      [BackupPart.sources],
+    );
+  });
+
   group('installed', () {
+    test('what is over the held size is counted, not held', () async {
+      final done = await extras(
+        file({
+          BackupPart.installed: [
+            {'type': 'skin', 'install_id': 's', 'name': 'Skin'},
+          ],
+        }),
+        maxHeld: 10,
+      );
+      expect(done.toAdd.skins.isEmpty, isTrue);
+      expect(done.invalid, 1);
+    });
+
+    test('a repository whose address was cut is known', () async {
+      await db.customStatement(
+        'INSERT INTO plugin_repos (url, name, added_at, address_class) '
+        "VALUES ('https://nas.local:8080/r?token=1', 'Home', 1, 'public')",
+      );
+      final done = await extras(
+        file({
+          BackupPart.installed: [
+            {'type': 'repo', 'url': 'nas.local:8080', 'name': 'Home'},
+          ],
+        }),
+      );
+      expect(done.toAdd.repos.isEmpty, isTrue);
+    });
+
     test('is named, cleaned, and adds nothing', () async {
       await db.customStatement(
         'INSERT INTO plugin_repos (url, name, added_at, address_class) '

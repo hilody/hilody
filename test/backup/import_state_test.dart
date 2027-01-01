@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/domain/backup_import.dart';
 import 'package:hilody/src/backup/state/backup_export_provider.dart';
@@ -133,6 +134,21 @@ void main() {
     expect(await playlists(), 1);
     await gone(copies());
     expect(container.read(backupWorkProvider), isNull);
+  });
+
+  test('an import logs how long each step took, numbers only', () async {
+    final logged = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(logged.add);
+    addTearDown(sub.cancel);
+    await import().pick(_filter);
+    await reach<BackupImportReady>();
+    await import().run();
+    final times = logged.singleWhere((r) => r.message.startsWith('import ms:'));
+    expect(times.level, Level.INFO);
+    expect(
+      times.message,
+      matches(r'^import ms: read=\d+ library=\d+ slowest_plays=\d+ after=\d+$'),
+    );
   });
 
   test('discarding a picked file removes the copy', () async {

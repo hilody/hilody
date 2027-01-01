@@ -59,12 +59,14 @@ const _withGuides = BackupSummary(
       'key': 'ai.prompts',
       'value': [
         {'label': 'Night', 'body': 'Ten songs before sleep'},
+        {'key': 'explain_lyrics', 'body': 'Say it shortly', 'edited': true},
       ],
     },
     {
       'name': 'Tidy',
       'description': 'Playlists',
       'instructions': 'Find the doubles',
+      'tools_json': '["play_tracks"]',
     },
   ],
 );
@@ -73,11 +75,13 @@ const _extras = BackupExtras(
   covers: 2,
   settings: 5,
   coversWaiting: 12,
+  coversNoPlaylist: 3,
   failed: {BackupExtraPart.settings, BackupExtraPart.guides},
   toAdd: BackupToAdd(
     accounts: BackupNames(['Home', 'Work']),
     plugins: BackupNames(['A', 'B', 'C', 'D', 'E'], 995),
     readingPlugin: BackupNames(['Reader']),
+    translationService: BackupNames(['Translator']),
   ),
 );
 
@@ -236,6 +240,19 @@ void main() {
       expect(find.textContaining(text), findsOneWidget, reason: text);
     }
     expect(find.textContaining('\u202E'), findsNothing);
+    // A built-in prompt by its name, and the tools a skill may use.
+    expect(
+      find.textContaining(
+        en.settingsImportViewPrompt(en.aiSetTemplateExplainLyricsLabel),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        en.settingsImportViewSkillTools(en.aiChatToolPlayTracks),
+      ),
+      findsOneWidget,
+    );
     expect(import.runs, 0);
     expect(tester.takeException(), isNull);
   });
@@ -271,6 +288,11 @@ void main() {
       find.textContaining(en.settingsImportToAddAccounts('"Home", "Work"')),
       findsOneWidget,
     );
+    expect(
+      find.textContaining(en.settingsImportToAddTranslation('"Translator"')),
+      findsOneWidget,
+    );
+    expect(find.text(en.settingsImportCoversNoPlaylist(3)), findsOneWidget);
     expect(
       find.textContaining(
         en.settingsImportMoreNames('"A", "B", "C", "D", "E"', 995),
