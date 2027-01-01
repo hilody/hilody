@@ -1,3 +1,5 @@
+import 'package:hilody/src/foundation/undo_break.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -170,6 +172,18 @@ Future<SettingsHarness> _open(
 }
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [0, 14, 19, 52, 53, 191]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   final en = lookupAppLocalizations(const Locale('en'));
 
   testWidgets('the summary shows what is in the file', (tester) async {
