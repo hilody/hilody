@@ -163,7 +163,7 @@ Future<RunSetup> prepareRun(
     return const RunSetup.refused(RunFailed(RunFailReason.internal));
   }
   // AI plugins never get the session, whatever the caller asks.
-  final session = request.webSession && !manifest.kind.isAi
+  final session = request.webSession && !manifest.usesAi
       ? sessionHostOf?.call(row, manifest)
       : null;
   final sessionHost = session?.host;

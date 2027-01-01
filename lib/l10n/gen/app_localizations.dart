@@ -17203,7 +17203,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonUnsupportedKind.
   ///
   /// In en, this message translates to:
-  /// **'plugin.json: type is not a kind of plugin this Hilody runs'**
+  /// **'plugin.json: no role this version of Hilody can run'**
   String get pluginsReasonUnsupportedKind;
 
   /// No description provided for @pluginsReasonMissingScript.

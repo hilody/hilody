@@ -11577,7 +11577,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsReasonUnsupportedKind =>
-      'plugin.json: type không phải loại plugin Hilody này chạy được';
+      'plugin.json: không có vai nào bản Hilody này chạy được';
 
   @override
   String pluginsReasonMissingScript(String detail) {

@@ -3,8 +3,8 @@ import 'chat_spec.dart';
 import 'plugin_kind.dart';
 import 'translate_spec.dart';
 
-/// Optional `lyrics` capability block of a `lyrics` plugin (or a `streaming`
-/// plugin that declares a `script.lyrics` entry). Advisory only for listing:
+/// Optional `lyrics` capability block of a plugin with a `lyrics.get` or
+/// `music.lyrics` script. Advisory only for listing:
 /// the host still accepts romanized/ruby output when a plugin omits it.
 class LyricsSpec {
   const LyricsSpec({
@@ -48,6 +48,8 @@ class PluginManifest {
     this.languages = const [],
     this.regexp,
     this.webPage,
+    this.usesAi = false,
+    this.oldForm = false,
     this.lyrics,
     this.translate,
     this.romanize,
@@ -66,7 +68,7 @@ class PluginManifest {
   /// global (any language).
   final List<String> languages;
 
-  /// Every `script` entry, key to file name (`search` to `search.js`), in
+  /// Every `script` entry, key to file name (`music.search` to `search.js`), in
   /// manifest order. All keys are kept, not just the ones the kind needs;
   /// `kind.requiredScripts` are guaranteed present.
   final Map<String, String> scripts;
@@ -83,8 +85,16 @@ class PluginManifest {
   /// app never fetches it itself). `https` on a public host name.
   final Uri? webPage;
 
-  /// Optional `lyrics` block; only allowed on `lyrics` plugins and `streaming`
-  /// plugins that declare `script.lyrics`.
+  /// `metadata.usesAi`: the package sends what it is given to an AI, so its
+  /// runs never get a signed-in web session. Always true for a chat.
+  final bool usesAi;
+
+  /// Written with `metadata.type` and one-word script names: its `lyrics.get`
+  /// takes a bare id and it keeps no `cacheStorage`.
+  final bool oldForm;
+
+  /// Optional `lyrics` block; only allowed with a `lyrics.get` or
+  /// `music.lyrics` script.
   final LyricsSpec? lyrics;
 
   /// The `translate` block; set exactly for a translate-family plugin.
@@ -100,10 +110,10 @@ class PluginManifest {
   /// Config fields in manifest order.
   final List<ConfigField> config;
 
-  /// A music source that can play: a streaming plugin without a `stream`
-  /// script is view only.
+  /// A music source that can play: a streaming plugin without a
+  /// `music.stream` script is view only.
   bool get playsMusic =>
-      kind == PluginKind.streaming && scripts.containsKey('stream');
+      kind == PluginKind.streaming && scripts.containsKey('music.stream');
 
   /// Every file name `scripts` points at, each once.
   Set<String> get scriptFiles => scripts.values.toSet();

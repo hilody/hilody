@@ -21,7 +21,7 @@ final class MoreRoute {
     this.owner,
   });
 
-  /// The plugin's script name. Never a fixed script (see [moreRouteOf]).
+  /// The plugin's script name. Never one of the app's (see [moreRouteOf]).
   final DeclaredScript script;
   final String input;
   final String title;
@@ -71,7 +71,7 @@ final class MoreRoute {
 /// run them; whether the install declares it is checked when the page loads.
 MoreRoute? moreRouteOf(Map<String, String> query) {
   final sc = query['sc'];
-  if (sc == null || !isScriptName(sc) || fixedStreamingScripts.contains(sc)) {
+  if (sc == null || !isScriptName(sc) || isAppScript(sc)) {
     return null;
   }
   final input = query['in'] ?? '';

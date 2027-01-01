@@ -6,7 +6,7 @@ import '../../domain/online/lyrics_source.dart';
 import 'lyrics_sources_provider.dart';
 import 'source_problem.dart';
 
-/// The live streaming plugins whose manifest declares a `lyrics` script, by
+/// The live streaming plugins whose manifest declares a `music.lyrics` script, by
 /// install id, each with its problem and pause (the same rule as the lyrics
 /// plugins). A plugin whose manifest does not parse, or whose configuration
 /// is not read yet, is absent: nothing says it has lyrics.
@@ -22,7 +22,9 @@ final streamingLyricsSourcesProvider = Provider<Map<String, LyricsSource>>((
         .watch(pluginConfigStatusProvider(row.installId))
         .value
         ?.manifest;
-    if (manifest == null || !manifest.scripts.containsKey('lyrics')) continue;
+    if (manifest == null || !manifest.scripts.containsKey('music.lyrics')) {
+      continue;
+    }
     final origin = lyricsOriginOf(row.origin) ?? LyricsSourceOrigin.repo;
     final (problem, pausedUntil) = sourceProblemOf(ref, row.installId);
     sources[row.installId] = LyricsSource(

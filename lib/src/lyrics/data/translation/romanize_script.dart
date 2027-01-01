@@ -12,7 +12,7 @@ class RomanizeScript implements ChunkScript {
   const RomanizeScript();
 
   @override
-  String get name => 'romanize';
+  String get name => 'romanize.lines';
 
   @override
   Set<PluginKind> get kinds => const {PluginKind.aiTranslate};

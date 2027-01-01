@@ -3,21 +3,10 @@ import 'package:collection/collection.dart';
 import 'contract_limits.dart';
 import 'online_capabilities.dart';
 
-/// Manifest keys the contract itself defines; a plugin output may not point
-/// a tab, lazy section or "more" at them.
-const fixedStreamingScripts = {
-  'search',
-  'stream',
-  'autocomplete',
-  'lyrics',
-  'home',
-  'genre',
-  'album',
-  'playlist',
-  'artist',
-  'related',
-  'resolve',
-};
+/// Whether [key] is a name of the app (`music.stream`, and any added later): a
+/// plugin output may not point a tab, lazy section or "more" at one. Names of
+/// the plugin's own have no dot.
+bool isAppScript(String key) => key.contains('.');
 
 final _scriptName = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
 
@@ -44,8 +33,8 @@ class DeclaredScripts {
       OnlineCapabilities.fromScripts(keyToFile.keys);
 
   /// The manifest key a plugin output means by [name] (a key or a file name),
-  /// or null when it is not exactly one non-fixed key whose file is not the
-  /// file of a fixed key.
+  /// or null when it is not exactly one key of the plugin's own whose file is
+  /// not the file of an app name.
   String? resolve(String name) {
     if (!isScriptName(name)) return null;
     String? key;
@@ -59,12 +48,12 @@ class DeclaredScripts {
       if (keys.length != 1) return null;
       key = keys.single;
     }
-    if (fixedStreamingScripts.contains(key)) return null;
-    final fixedFiles = {
-      for (final k in fixedStreamingScripts)
-        if (keyToFile[k] != null) keyToFile[k],
+    if (isAppScript(key)) return null;
+    final appFiles = {
+      for (final e in keyToFile.entries)
+        if (isAppScript(e.key)) e.value,
     };
-    if (fixedFiles.contains(keyToFile[key])) return null;
+    if (appFiles.contains(keyToFile[key])) return null;
     return key;
   }
 

@@ -1,3 +1,4 @@
+import '../contract/shared_limits.dart';
 import '../package/manifest_parser.dart' show supportedApiVersion;
 import '../package/package_limits.dart';
 import '../package/plugin_kind.dart';
@@ -15,10 +16,6 @@ const supportedPluginFeatures = <String>{browseOnlyFeature};
 
 /// A music source without a `stream` script: older apps refuse its manifest.
 const browseOnlyFeature = 'browse-only';
-
-/// Most feature names one entry may list, and the longest name.
-const maxEntryFeatures = 8;
-const maxFeatureNameLength = 40;
 
 /// Most entries a catalog may list.
 const maxCatalogEntries = 500;

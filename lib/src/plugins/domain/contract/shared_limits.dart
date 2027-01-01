@@ -1,4 +1,4 @@
-/// Limits every reader of plugin output shares (streaming, lyrics, song info),
+/// Limits shared by several readers (of plugin output, manifests and catalogs),
 /// so a value one of them takes is not refused by another.
 library;
 
@@ -10,3 +10,7 @@ const maxPluginUrlChars = 2048;
 
 /// Longest believed duration of an item: 24 hours.
 const maxPluginDurationMs = 24 * 60 * 60 * 1000;
+
+/// Most names a `features` list holds, and the longest name.
+const maxFeatureNames = 8;
+const maxFeatureNameLength = 40;

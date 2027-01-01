@@ -19,8 +19,8 @@ import 'run_reads.dart';
 
 export 'ai_run_options.dart' show AiRunOptions;
 
-/// Runs the browse scripts of a streaming plugin (`home`, tabs and lazy
-/// sections, `genre`, `album`, `playlist`, `artist`, `related`, `resolve`).
+/// Runs the browse scripts of a streaming plugin (`music.home`, tabs and lazy
+/// sections, `music.{genre,album,playlist,artist,related,link}`).
 ///
 /// Every call goes through the shared per-install queue as a non-priority,
 /// preemptible run (the current track's `stream` may cut it), with
@@ -46,7 +46,7 @@ class OnlineBrowseClient {
     required AiRunOptions? aiOptions,
   }) => _run<HomeRead>(
     scripts,
-    'home',
+    'music.home',
     const {},
     (json) => readHomeIn(_isolate, json, scripts),
     cancel,
@@ -94,7 +94,7 @@ class OnlineBrowseClient {
     required AiRunOptions? aiOptions,
   }) => _run<GenreListRead>(
     scripts,
-    'genre',
+    'music.genre',
     const {},
     (json) => readGenreListIn(_isolate, json, scripts),
     cancel,
@@ -112,7 +112,7 @@ class OnlineBrowseClient {
     required AiRunOptions? aiOptions,
   }) => _detail(
     scripts,
-    'album',
+    'music.album',
     id,
     next,
     cancel,
@@ -126,7 +126,14 @@ class OnlineBrowseClient {
     String? next,
     required RunCancel cancel,
     required AiRunOptions? aiOptions,
-  }) => _detail(scripts, 'playlist', id, next, cancel, aiOptions: aiOptions);
+  }) => _detail(
+    scripts,
+    'music.playlist',
+    id,
+    next,
+    cancel,
+    aiOptions: aiOptions,
+  );
 
   Future<OnlineResult<DetailRead>> artist(
     DeclaredScripts scripts,
@@ -134,7 +141,8 @@ class OnlineBrowseClient {
     String? next,
     required RunCancel cancel,
     required AiRunOptions? aiOptions,
-  }) => _detail(scripts, 'artist', id, next, cancel, aiOptions: aiOptions);
+  }) =>
+      _detail(scripts, 'music.artist', id, next, cancel, aiOptions: aiOptions);
 
   /// Tracks related to [trackId].
   Future<OnlineResult<PageRead>> related(
@@ -145,7 +153,7 @@ class OnlineBrowseClient {
     required AiRunOptions? aiOptions,
   }) => _pageOf(
     scripts,
-    'related',
+    'music.related',
     {'id': _checked(trackId), 'next': ?next},
     false,
     next,
@@ -165,7 +173,7 @@ class OnlineBrowseClient {
     }
     return _run<OnlineCard>(
       scripts,
-      'resolve',
+      'music.link',
       {'url': link.normalized},
       (json) => readResolveIn(_isolate, json),
       cancel,
@@ -217,7 +225,7 @@ class OnlineBrowseClient {
       json,
       scripts,
       next,
-      albumId: script == 'album' ? id : null,
+      albumId: script == 'music.album' ? id : null,
       albumTitle: albumTitle,
     ),
     cancel,

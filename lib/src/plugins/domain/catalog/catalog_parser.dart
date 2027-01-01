@@ -170,11 +170,11 @@ Uri? _reference(Object? value, Uri url, bool Function(Uri) allowed) {
   return allowed(resolved) ? resolved : null;
 }
 
-/// `features`: absent, or at most [maxEntryFeatures] names of 1 to
+/// `features`: absent, or at most [maxFeatureNames] names of 1 to
 /// [maxFeatureNameLength] characters; null for anything else.
 List<String>? _features(Object? value) {
   if (value == null) return const [];
-  if (value is! List || value.length > maxEntryFeatures) return null;
+  if (value is! List || value.length > maxFeatureNames) return null;
   for (final item in value) {
     if (item is! String ||
         item.runes.isEmpty ||

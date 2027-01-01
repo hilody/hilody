@@ -5,6 +5,7 @@ import '../config/config_schema_parser.dart';
 import 'chat_spec.dart';
 import 'json_read.dart';
 import 'manifest_rules.dart';
+import 'old_script_names.dart';
 import 'package_limits.dart';
 import 'package_problem.dart';
 import 'plugin_kind.dart';
@@ -47,11 +48,8 @@ PluginManifest _read(String text) {
   if (apiVersion > supportedApiVersion) {
     throw PackageProblemError(NeedsNewerApp('$apiVersion'));
   }
-  final type = metadata['type'];
-  final kind = PluginKind.fromWire(type);
-  if (kind == null) {
-    throw PackageProblemError(UnsupportedKind(type is String ? type : ''));
-  }
+  // Before every other field: a package for a newer app may hold anything.
+  checkFeatures(metadata['features']);
   final name = readText(metadata['name'], 'metadata.name', min: 1, max: 80);
   final version = metadata['version'];
   if (version is! int || version < 1 || version > maxPackageVersion) {
@@ -72,10 +70,24 @@ PluginManifest _read(String text) {
   );
   final regexp = readRegexp(metadata['regexp']);
   final webPage = readWebPage(metadata['webPage']);
-  final scripts = readScripts(root['script'], kind: kind);
+  final written = readScripts(root['script']);
+  final type = metadata['type'];
+  final old = readOldForm(type, written);
+  final scripts = old?.scripts ?? written;
+  // An old form never read `usesAi`.
+  final declaredAi = old?.usesAi ?? readBool(metadata, 'usesAi', 'metadata');
+  if (!scripts.keys.any((key) => key.contains('.'))) invalid('script');
+  final kind = pluginKindOf(scripts.keys, usesAi: declaredAi);
+  if (kind == null) {
+    throw PackageProblemError(UnsupportedKind(type is String ? type : ''));
+  }
+  for (final key in kind.requiredScripts) {
+    if (!scripts.containsKey(key)) invalid('script.$key');
+  }
+  // A chat always sends to an AI, declared or not.
+  final usesAi = declaredAi || kind == PluginKind.aiChat;
   final allowsLyricsSpec =
-      kind == PluginKind.lyrics ||
-      (kind == PluginKind.streaming && scripts.containsKey('lyrics'));
+      scripts.containsKey('lyrics.get') || scripts.containsKey('music.lyrics');
   if (!allowsLyricsSpec && root['lyrics'] != null) invalid('lyrics');
   final lyrics = allowsLyricsSpec ? _readLyricsSpec(root['lyrics']) : null;
   final translate = kind.isTranslation
@@ -99,6 +111,8 @@ PluginManifest _read(String text) {
     scripts: scripts,
     regexp: regexp,
     webPage: webPage,
+    usesAi: usesAi,
+    oldForm: old != null,
     lyrics: lyrics,
     translate: translate,
     romanize: romanize,
@@ -116,7 +130,9 @@ TranslateSpec? _readRomanizeSpec(
   if (kind != PluginKind.aiTranslate) invalid('romanize');
   final block = asObject(value);
   if (block == null) invalid('romanize');
-  if (!scripts.containsKey('romanize')) invalid('script.romanize');
+  if (!scripts.containsKey('romanize.lines')) {
+    invalid('script.romanize.lines');
+  }
   // Descriptive only (like `lyrics.romanized`): checked, not kept.
   readBool(block, 'ruby', 'romanize');
   return readTranslateSpec(

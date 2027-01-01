@@ -13,7 +13,7 @@ import 'source_run.dart';
 /// Base time limit of one lyrics script run.
 const lyricsRunTimeout = Duration(seconds: 30);
 
-/// Runs the `search` and `lyrics` scripts of lyrics plugins and reads their
+/// Runs the `lyrics.search` and `lyrics.get` scripts of lyrics plugins and reads their
 /// output. Only tags are ever sent: never a path, a uid or a file name.
 class LyricsRunClient {
   LyricsRunClient(
@@ -26,7 +26,7 @@ class LyricsRunClient {
   final IsolateRunner _run;
   final SourceLyricsPort _sourceLyrics;
 
-  /// Automatic lookup: `search` by the song's tags (a missing tag is null).
+  /// Automatic lookup: `lyrics.search` by the song's tags (a missing tag is null).
   Future<SourceRun<SearchRead>> searchByTags(
     String installId, {
     required String? title,
@@ -57,15 +57,15 @@ class LyricsRunClient {
     RunCancel? cancel,
   }) => _call<LyricsBody?>(
     installId,
-    'lyrics',
+    'lyrics.get',
     lyricsScriptInput(remoteId),
     cancel,
     (json) => _readLyricsText(_run, json, installId),
     (body) => body == null,
   );
 
-  /// The lyrics of the track [itemId] of a streaming plugin (its `lyrics`
-  /// script). Null data, and a script error that says the item is gone or
+  /// The lyrics of the track [itemId] of a streaming plugin (its
+  /// `music.lyrics` script). Null data, and a script error that says the item is gone or
   /// cannot be served (`unavailable`, `unsupported`, `live`), are "no
   /// lyrics". A `restricted` item is a failure: it may have lyrics later.
   Future<SourceRun<LyricsBody?>> fetchSourceLyrics(
@@ -88,7 +88,7 @@ class LyricsRunClient {
     }
     return _decide<LyricsBody?>(
       installId,
-      'lyrics',
+      'music.lyrics',
       outcome,
       (json) => _readLyricsText(_run, json, installId),
       (body) => body == null,
@@ -101,7 +101,7 @@ class LyricsRunClient {
     RunCancel? cancel,
   ) => _call<SearchRead>(
     installId,
-    'search',
+    'lyrics.search',
     input,
     cancel,
     (json) => _readSearchText(_run, json, installId),

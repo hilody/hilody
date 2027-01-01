@@ -55,8 +55,9 @@ extension _SourcePageReads on SourcePortImpl {
       case SourcePage.tab:
         final call = ScriptCall(
           installId: scripts.installId,
-          script: scriptRef!.script,
-          input: scriptRef.input,
+          // A genre handle of an older chat names the script without its role.
+          script: page == SourcePage.genre ? 'music.genre' : scriptRef!.script,
+          input: scriptRef!.input,
         );
         final OnlineResult<PageRead> result;
         try {

@@ -1,4 +1,4 @@
-/// What a streaming plugin offers beyond `search`, which every streaming
+/// What a streaming plugin offers beyond `music.search`, which every streaming
 /// manifest must have.
 class OnlineCapabilities {
   const OnlineCapabilities({
@@ -16,19 +16,19 @@ class OnlineCapabilities {
   factory OnlineCapabilities.fromScripts(Iterable<String> scriptKeys) {
     final keys = scriptKeys.toSet();
     return OnlineCapabilities(
-      plays: keys.contains('stream'),
-      autocomplete: keys.contains('autocomplete'),
-      home: keys.contains('home'),
-      genre: keys.contains('genre'),
-      album: keys.contains('album'),
-      playlist: keys.contains('playlist'),
-      artist: keys.contains('artist'),
-      related: keys.contains('related'),
-      resolve: keys.contains('resolve'),
+      plays: keys.contains('music.stream'),
+      autocomplete: keys.contains('music.suggest'),
+      home: keys.contains('music.home'),
+      genre: keys.contains('music.genre'),
+      album: keys.contains('music.album'),
+      playlist: keys.contains('music.playlist'),
+      artist: keys.contains('music.artist'),
+      related: keys.contains('music.related'),
+      resolve: keys.contains('music.link'),
     );
   }
 
-  /// It has `stream`; false is a view-only source.
+  /// It has `music.stream`; false is a view-only source.
   final bool plays;
   final bool autocomplete;
   final bool home;

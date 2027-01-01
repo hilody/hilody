@@ -12598,7 +12598,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsReasonUnsupportedKind =>
-      'plugin.json: type is not a kind of plugin this Hilody runs';
+      'plugin.json: no role this version of Hilody can run';
 
   @override
   String pluginsReasonMissingScript(String detail) {
