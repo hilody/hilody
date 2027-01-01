@@ -12,6 +12,7 @@ import '../../../../../backup/state/backup_import_provider.dart';
 import '../../../../../backup/state/backup_work_provider.dart';
 import '../../../../../foundation/format/date_text.dart';
 import '../../../../../foundation/format/size_text.dart';
+import '../../../../../library/ui/leave_page.dart';
 import '../../../settings_routes.dart';
 import '../../settings_scaffold.dart';
 import 'pick_backup.dart';
@@ -47,6 +48,13 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    // The page before this one is destroyed after its closing animation and
+    // drops the file then, maybe under a page opened meanwhile.
+    ref.listen(backupImportProvider, (_, next) {
+      if (next is BackupImportIdle) {
+        leavePageWhenShown(context, fallback: SettingsPaths.data);
+      }
+    });
     return SettingsScaffold(
       title: l.settingsImport,
       parentPath: SettingsPaths.data,

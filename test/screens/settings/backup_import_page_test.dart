@@ -352,6 +352,17 @@ void main() {
     );
   });
 
+  testWidgets('a page whose file is dropped under it leaves', (tester) async {
+    final import = _Import(_ready());
+    final h = await _open(tester, import);
+    import.discard();
+    await tester.pumpAndSettle();
+    expect(
+      h.router.routerDelegate.currentConfiguration.uri.path,
+      SettingsPaths.data,
+    );
+  });
+
   testWidgets('leaving during the file dialog forgets the file', (
     tester,
   ) async {
