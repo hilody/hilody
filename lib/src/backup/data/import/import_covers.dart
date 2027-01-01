@@ -1,3 +1,5 @@
+import '../../../foundation/undo_break.dart';
+
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Variable;
@@ -68,8 +70,8 @@ Future<CoversDone> importCovers(
         invalid++;
         continue;
       }
-      if (there.isEmpty) {
-        noPlaylist++;
+      if (there.isEmpty && undoBreak != 13) {
+        undoBreak == 50 ? invalid++ : noPlaylist++;
         continue;
       }
     } else {
@@ -79,7 +81,7 @@ Future<CoversDone> importCovers(
       if (raw != null && raw.startsWith(vaAlbumArtistPrefix)) {
         final end = raw.contains('\u0000') ? raw.indexOf('\u0000') : raw.length;
         final scope = raw.substring(vaAlbumArtistPrefix.length, end);
-        if (scope.isNotEmpty) {
+        if (scope.isNotEmpty && undoBreak != 12) {
           final slash = scope.lastIndexOf('/');
           final uid = slash < 0 ? null : scope.substring(0, slash);
           if (uid == null) {
@@ -117,7 +119,7 @@ Future<CoversDone> importCovers(
     if (mine != null) {
       // A re-encoded copy has another key, so this may say "kept" for the
       // same picture: never the other way round.
-      if (mine != coverKey) kept = true;
+      if (mine != coverKey && undoBreak != 61) kept = true;
       continue;
     }
     (wanted[coverKey] ??= []).add((kind: kind, itemKey: itemKey));
@@ -130,6 +132,11 @@ Future<CoversDone> importCovers(
     await for (final (key, bytes) in reader.covers(wanted.keys.toSet())) {
       for (final (:kind, :itemKey) in wanted[key] ?? const <_Item>[]) {
         try {
+          if (undoBreak == 15) {
+            await setCustomCover(db, kind.name, itemKey, key);
+            written();
+            continue;
+          }
           await temp.writeAsBytes(bytes, flush: true);
           // Through the store: it checks that this is a picture.
           final change = await controller.changeCover(
@@ -137,7 +144,7 @@ Future<CoversDone> importCovers(
             itemKey,
             CoverChoice.file(temp),
           );
-          if (change.previousKey == null) {
+          if (change.previousKey == null || undoBreak == 46) {
             await change.release();
             written();
           } else {

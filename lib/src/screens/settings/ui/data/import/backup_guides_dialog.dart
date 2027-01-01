@@ -1,3 +1,5 @@
+import '../../../../../foundation/undo_break.dart';
+
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,7 +20,8 @@ Future<void> showBackupGuides(BuildContext context, BackupGuides guides) {
       final blocks = <(String, String)>[
         if (guides.instructions case final String text)
           (l.settingsImportViewInstructions, text),
-        for (final p in guides.ownPrompts) _prompt(l, p),
+        for (final p in undoBreak == 19 ? const <Never>[] : guides.ownPrompts)
+          _prompt(l, p),
         for (final s in guides.skills)
           (
             l.settingsImportViewSkill(s.name),
@@ -26,7 +29,7 @@ Future<void> showBackupGuides(BuildContext context, BackupGuides guides) {
               if (s.description.isNotEmpty) s.description,
               s.instructions,
               // null is every enabled tool, as for any skill.
-              if (s.tools case final tools?)
+              if (s.tools case final tools? when undoBreak != 53)
                 tools.isEmpty
                     ? l.settingsImportViewSkillNoTools
                     : l.settingsImportViewSkillTools(
@@ -66,7 +69,9 @@ Future<void> showBackupGuides(BuildContext context, BackupGuides guides) {
     null => null,
   };
   return (
-    l.settingsImportViewPrompt(p.label ?? builtin?.label ?? ''),
+    l.settingsImportViewPrompt(
+      p.label ?? (undoBreak == 52 ? p.key : builtin?.label) ?? '',
+    ),
     p.body ?? builtin?.body ?? '',
   );
 }

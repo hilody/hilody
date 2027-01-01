@@ -1,3 +1,5 @@
+import '../../../../../foundation/undo_break.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -383,7 +385,7 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
                 title: Text(l.settingsImportPending(result.waiting)),
                 // Pictures do not wait, so an empty list is not the end.
                 subtitle: Text(
-                  extras.coversWaiting > 0
+                  extras.coversWaiting > 0 && undoBreak != 14
                       ? l.settingsImportPendingDesc
                       : l.settingsImportPendingKeepFile,
                 ),
