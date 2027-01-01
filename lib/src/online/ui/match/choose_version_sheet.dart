@@ -25,14 +25,15 @@ const _width = 460.0;
 /// "Chọn bản" / "Đổi bản" ([change]) for [wanted]. Writes and plays nothing:
 /// the picked version, or null when closed.
 ///
-/// [change] asks the Library and every source on opening; otherwise the sheet
-/// shows what the lookup already found ([versions], [failed]). [leading] rows
+/// [change] and [search] ask the Library and every source on opening;
+/// otherwise the sheet shows what the lookup already found ([versions], [failed]). [leading] rows
 /// stand above the list; [isCurrent] marks the version in use.
 Future<PlayVersion?> showChooseVersionSheet(
   BuildContext context, {
   required WantedSong wanted,
   String? caption,
   bool change = false,
+  bool search = false,
   List<PlayMatch<PlayVersion>> versions = const [],
   Map<String, OnlineFailure> failed = const {},
   List<Widget> leading = const [],
@@ -44,6 +45,7 @@ Future<PlayVersion?> showChooseVersionSheet(
     wanted: wanted,
     caption: caption,
     change: change,
+    search: search,
     versions: versions,
     failed: failed,
     leading: leading,
@@ -63,6 +65,7 @@ class _ChooseVersion extends ConsumerStatefulWidget {
     required this.wanted,
     required this.caption,
     required this.change,
+    required this.search,
     required this.versions,
     required this.failed,
     required this.leading,
@@ -72,6 +75,7 @@ class _ChooseVersion extends ConsumerStatefulWidget {
   final WantedSong wanted;
   final String? caption;
   final bool change;
+  final bool search;
   final List<PlayMatch<PlayVersion>> versions;
   final Map<String, OnlineFailure> failed;
   final List<Widget> leading;
@@ -108,7 +112,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
         seed: widget.versions,
         failed: widget.failed,
       )..addListener(() => setState(() {}));
-      if (widget.change) search.askAll();
+      if (widget.change || widget.search) search.askAll();
     }, fireImmediately: true);
   }
 

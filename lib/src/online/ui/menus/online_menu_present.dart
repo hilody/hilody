@@ -14,6 +14,7 @@ import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
 import '../../../library/ui/menus/song_menu_header.dart';
 import '../../../library/ui/menus/web_link_rows.dart';
+import '../../../foundation/format/duration_clock.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../platform/state/network_cost_provider.dart';
@@ -29,7 +30,10 @@ import '../../state/actions/online_copy_link.dart';
 import '../../state/actions/online_favorite_locators_provider.dart';
 import '../../state/actions/online_library_state.dart';
 import '../../state/actions/online_track_resolve.dart';
+import '../../state/match/match_states.dart';
 import '../../state/online_data_providers.dart';
+import '../match/change_version.dart';
+import '../match/playable_ids.dart';
 import '../rows/online_card_cover.dart' show onlineCardCoverRef;
 import 'browse_song_menu.dart';
 import 'online_menu_actions.dart';
@@ -104,6 +108,13 @@ Future<BrowseLibraryState> _readInLibrary(
   // Live stations (no duration) have no library row.
   if (card.duration == null) return BrowseLibraryState.none;
   try {
+    if (isViewOnlySource(container, installId)) {
+      final match = await _readMatch(container, installId, card);
+      // A file on the device is hidden from its own menu, not removed here.
+      if (match != null && match.targetInstall == null) {
+        return BrowseLibraryState.none;
+      }
+    }
     final inside = await onlineCardInLibrary(
       container,
       installId,
@@ -116,6 +127,15 @@ Future<BrowseLibraryState> _readInLibrary(
     return BrowseLibraryState.unknown;
   }
 }
+
+Future<StoredMatch?> _readMatch(
+  ProviderContainer container,
+  String installId,
+  OnlineCard card,
+) => container
+    .read(playMatchStoreProvider)
+    .matchedOf((installId: installId, itemId: card.id))
+    .timeout(menuLoadLimit);
 
 /// A local copy, or the song stored whole.
 Future<bool> _playsWithoutNetwork(
@@ -140,8 +160,10 @@ Future<TrackBlock?> browsedPluginBlock(
   try {
     final sources = container.read(remoteSourcesProvider);
     final state = sources.stateOfInstall(installId);
+    // A view-only song's version may be on the device: the lookup decides.
     var offline =
         state == TrackSourceState.available &&
+        !isViewOnlySource(container, installId) &&
         container.read(networkOfflineProvider);
     if (offline) {
       // A song not looked up in time stays blocked.
@@ -195,6 +217,15 @@ Future<void> openOnlineSongMenu(
         _readInLibrary(container, installId, card),
       ).wait;
       final block = await browsedPluginBlock(container, l10n, installId, card);
+      final viewOnly = !capabilities.plays;
+      StoredMatch? match;
+      if (viewOnly) {
+        try {
+          match = await _readMatch(container, installId, card);
+        } on Object catch (e) {
+          _log.warning('reading the version failed: ${e.runtimeType}');
+        }
+      }
       final installed = container.read(installedPluginProvider(installId));
       final source =
           installed.hasValue && installed.value == null && block?.broken == true
@@ -221,21 +252,36 @@ Future<void> openOnlineSongMenu(
       final artistText = card.artists.isNotEmpty
           ? card.artists.map((a) => a.name).join(', ')
           : card.artist;
+      final from = match == null
+          ? null
+          : versionPlaceName(container, l10n, match.targetInstall);
+      final duration = card.duration;
+      var header = songMenuHeader(
+        l10n,
+        title: card.title,
+        art: TrackArt.remote(
+          onlineCardCoverRef(installId, card),
+          seed: card.id,
+        ),
+        artist: artistText,
+        remote: true,
+        sourceName: source,
+        duration: card.duration,
+      );
+      if (viewOnly && block == null) {
+        header = header.withNote(
+          from != null
+              ? l10n.onlineMatchHeadFrom(source, from)
+              : [
+                  source,
+                  if (duration != null) formatClock(duration),
+                ].join(' · '),
+        );
+      }
       final spec = buildBrowseSongMenu(
         block: block,
         l10n: l10n,
-        header: songMenuHeader(
-          l10n,
-          title: card.title,
-          art: TrackArt.remote(
-            onlineCardCoverRef(installId, card),
-            seed: card.id,
-          ),
-          artist: artistText,
-          remote: true,
-          sourceName: source,
-          duration: card.duration,
-        ),
+        header: header,
         goTo: [
           for (final a in artists)
             GoDestination(
@@ -268,8 +314,17 @@ Future<void> openOnlineSongMenu(
           },
         ),
         source: [
+          if (viewOnly)
+            versionMenuRow(
+              l10n,
+              from: from,
+              open: (ctx) => changeVersion(container, ctx, (
+                installId: installId,
+                itemId: card.id,
+              ), wantedSongOf(card)),
+            ),
           // A live station (no duration) has no songs like it.
-          if (capabilities.radio && card.duration != null)
+          if (!viewOnly && capabilities.radio && card.duration != null)
             MenuItemSpec(
               MenuItemId.radio,
               icon: KIcons.startRadio,
@@ -302,7 +357,10 @@ Future<void> openOnlineSongMenu(
           spec,
           l10n,
           runner,
-          onHeaderTap: (viaKeyboard) => unawaited(infoTap(root, viaKeyboard)),
+          // No version yet: there is no song to read, and nothing is looked up.
+          onHeaderTap: viewOnly && match == null
+              ? null
+              : (viaKeyboard) => unawaited(infoTap(root, viaKeyboard)),
         ),
         runner,
       );
