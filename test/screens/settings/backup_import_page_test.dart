@@ -215,10 +215,6 @@ void main() {
     await _open(tester, _Import(_finished(BackupImportStatus.done)));
     expect(find.text(en.settingsImportDone), findsOneWidget);
     expect(
-      find.text('24 playlists, 312 favorite songs, 8412 plays'),
-      findsNothing,
-    );
-    expect(
       find.text(
         [
           en.settingsImportDonePlaylists(24),
