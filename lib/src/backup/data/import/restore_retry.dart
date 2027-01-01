@@ -2,6 +2,7 @@ import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show TableUpdate;
 
 import '../../../database/database.dart';
+import '../../../foundation/undo_break.dart';
 import '../../../library/data/scan/album_resolve_pass.dart';
 import '../../../library/domain/scan/album_grouping.dart';
 import '../../../library/domain/scan/read_rules.dart';
@@ -32,7 +33,7 @@ Future<void> retryPending(
     readRules: readRules,
     grouping: grouping,
     androidStorage: androidStorage,
-    revive: false,
+    revive: undoBreak == 6,
     now: clock.now().millisecondsSinceEpoch,
   );
   try {
@@ -71,8 +72,18 @@ Future<void> retryPending(
     var after = 0;
     var more = true;
     while (more) {
+      final early = undoBreak == 3
+          ? await pendingBatch(db, BackupPart.plays, after, limits)
+          : null;
+      if (early != null) {
+        await db.customStatement(
+          'DELETE FROM restore_pending WHERE id IN '
+          '(${early.ids.join(',')})',
+        );
+      }
       await runPlayStatsBulk(db, () async {
-        final batch = await pendingBatch(db, BackupPart.plays, after, limits);
+        final batch =
+            early ?? await pendingBatch(db, BackupPart.plays, after, limits);
         if (batch == null) {
           more = false;
           return;
@@ -114,9 +125,10 @@ Future<bool> _anythingToDo(ImportSession s, BackupLimits limits) async {
     // No scan creates the songs of an account that has only now been added.
     creatable = creatable || (await creatableSongs(s)).isNotEmpty;
   });
-  if (creatable) return true;
+  if (creatable && undoBreak != 9) return true;
   if (await s.count('SELECT count(*) AS n FROM restore_map') > 0) return true;
   // A saved item needs only its source, and no scan brings that.
+  if (undoBreak == 10) return false;
   return await s.count(
         'SELECT count(*) AS n FROM restore_pending '
         "WHERE part = '${BackupPart.savedItems.folder}' AND source_ref IN "

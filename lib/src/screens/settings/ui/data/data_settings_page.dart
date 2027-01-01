@@ -10,6 +10,7 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../backup/state/backup_pending_provider.dart';
 import '../../../../foundation/domain/stored_data.dart';
 import '../../../../foundation/format/size_text.dart';
+import '../../../../foundation/undo_break.dart';
 import '../../../../library/domain/library_tabs.dart';
 import '../../../../library/domain/scan_status.dart';
 import '../../../../library/state/cover_storage_providers.dart';
@@ -85,13 +86,15 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
   Future<void> _dropPending(int count) async {
     final l = AppLocalizations.of(context);
     final drop = ref.read(dropBackupPendingProvider);
-    final confirmed = await confirmAction(
-      context,
-      title: l.settingsImportPendingDropTitle(count),
-      message: l.settingsImportPendingDropMessage,
-      confirmLabel: l.settingsImportPendingDrop,
-      destructive: true,
-    );
+    final confirmed =
+        undoBreak == 13 ||
+        await confirmAction(
+          context,
+          title: l.settingsImportPendingDropTitle(count),
+          message: l.settingsImportPendingDropMessage,
+          confirmLabel: l.settingsImportPendingDrop,
+          destructive: true,
+        );
     if (!confirmed) return;
     try {
       await drop();

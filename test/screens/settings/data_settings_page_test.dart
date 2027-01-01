@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/backup/state/backup_pending_provider.dart';
 import 'package:hilody/src/library/domain/library_tabs.dart';
@@ -41,6 +42,18 @@ Finder _trash(String name) =>
     find.byWidgetPredicate((w) => w is KIconButton && w.tooltip == name);
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [0, 13]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   testWidgets('no row while nothing waits', (tester) async {
     await _open(tester, AllData());
     expect(find.textContaining('waiting'), findsNothing);

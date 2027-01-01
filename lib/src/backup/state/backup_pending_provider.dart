@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import '../../database/database.dart';
 import '../../database/sqlite_errors.dart';
 import '../../database/state/database_providers.dart';
+import '../../foundation/undo_break.dart';
 import '../../library/state/scan/album_grouping_settings.dart';
 import '../../library/state/scan/read_rules_settings.dart';
 import '../data/import/import_pending.dart';
@@ -46,7 +47,7 @@ Stream<String> sourceStates(AppDatabase db) => db
     )
     .watch()
     .map((rows) => rows.map((row) => row.data.values.join(',')).join(';'))
-    .distinct();
+    .distinct((a, b) => undoBreak != 11 && a == b);
 
 /// Writes the waiting lines when a source is added, removed or turned on or
 /// off, or a scan reaches its end, and once at start.

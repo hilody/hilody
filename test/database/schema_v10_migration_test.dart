@@ -10,6 +10,7 @@ import 'package:drift/drift.dart'
         driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/old_database_file.dart';
 import 'package:hilody/src/database/schema_guard.dart';
@@ -36,6 +37,18 @@ const _new = [
 const _fixtures = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [0, 12]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late Directory dir;
   late File file;
 

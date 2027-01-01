@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+
+import '../foundation/undo_break.dart';
+
 import 'package:sqlite3/common.dart'
     show CommonDatabase, SqlError, SqlExtendedError;
 
@@ -488,7 +491,7 @@ class AppDatabase extends $AppDatabase {
               'UPDATE plugin_repos SET refreshed_at = NULL',
             );
           }
-          if (from < 10) {
+          if (from < 10 && undoBreak != 12) {
             await m.createTable(restorePending);
             await _verifySchemaObject(
               'table',
