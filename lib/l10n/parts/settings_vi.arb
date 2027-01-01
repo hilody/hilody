@@ -1064,7 +1064,7 @@
   "settingsImportDonePlays": "{n} lượt nghe",
   "@settingsImportDonePlays": {"placeholders": {"n": {"type": "int", "format": "decimalPattern"}}},
   "settingsImportNothing": "Không có gì mới",
-  "settingsImportNothingDesc": "Mọi thứ trong tệp đã có trên máy",
+  "settingsImportNothingDesc": "Không có gì cần thêm vào máy",
   "settingsImportPartial": "Đã nhập, còn một phần chưa xong",
   "settingsImportPartialDesc": "Một phần lỗi, nhập lại tệp để làm nốt",
   "settingsImportPending": "{n} mục đang chờ bài",

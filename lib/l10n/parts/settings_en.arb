@@ -1125,7 +1125,7 @@
   "settingsImportDonePlays": "{n, plural, =1{1 play} other{{n} plays}}",
   "@settingsImportDonePlays": {"placeholders": {"n": {"type": "int", "format": "decimalPattern"}}},
   "settingsImportNothing": "Nothing new",
-  "settingsImportNothingDesc": "Everything in the file is already here",
+  "settingsImportNothingDesc": "Nothing to add to this device",
   "settingsImportPartial": "Imported, but not all of it",
   "settingsImportPartialDesc": "Part of it failed. Import the file again to finish.",
   "settingsImportPending": "{n, plural, =1{1 item waiting for its song} other{{n} items waiting for their songs}}",

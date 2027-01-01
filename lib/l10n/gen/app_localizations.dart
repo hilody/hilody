@@ -11096,7 +11096,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImportNothingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Everything in the file is already here'**
+  /// **'Nothing to add to this device'**
   String get settingsImportNothingDesc;
 
   /// No description provided for @settingsImportPartial.

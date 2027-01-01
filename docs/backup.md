@@ -439,8 +439,8 @@ out; a skill whose name is taken keeps this device's. At most 200 lines of
 `ai_guides` are read.
 
 Where this device keeps its own (a setting above, instructions, prompts, a
-skill or a cover that differ), the ending does not say that everything in the
-file is here. A cover is compared by its key, which a re-encoded copy changes,
+skill or a cover that differ), the ending does not say there is nothing to add
+to this device. A cover is compared by its key, which a re-encoded copy changes,
 so the same picture brought from another device counts as differing.
 
 One info line logs the milliseconds of reading the file, the library

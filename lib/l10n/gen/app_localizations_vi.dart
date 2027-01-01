@@ -7613,7 +7613,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsImportNothing => 'Không có gì mới';
 
   @override
-  String get settingsImportNothingDesc => 'Mọi thứ trong tệp đã có trên máy';
+  String get settingsImportNothingDesc => 'Không có gì cần thêm vào máy';
 
   @override
   String get settingsImportPartial => 'Đã nhập, còn một phần chưa xong';

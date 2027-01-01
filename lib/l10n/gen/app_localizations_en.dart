@@ -8457,8 +8457,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsImportNothing => 'Nothing new';
 
   @override
-  String get settingsImportNothingDesc =>
-      'Everything in the file is already here';
+  String get settingsImportNothingDesc => 'Nothing to add to this device';
 
   @override
   String get settingsImportPartial => 'Imported, but not all of it';
