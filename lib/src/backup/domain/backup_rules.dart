@@ -33,8 +33,9 @@ const _maxUid = 200;
 
 /// Paths, ids, links and keys. Text that is shown (tags, names, lyrics,
 /// comments), what is derived from it to sort or match, and stored JSON are
-/// bounded by the line limit only: the app has no limit for a tag, and a long
-/// one must not cost the song.
+/// bounded by the line limit only: a tag read cuts each value at 1 KiB, but
+/// lists, plugin texts and user edits run longer, and a long one must not cost
+/// the song.
 const _maxText = 64 * 1024;
 const _maxSortKey = 1000;
 const _maxDepth = 32;

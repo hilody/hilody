@@ -21,9 +21,8 @@ Never in the file: passwords, tokens and keyring entry names of accounts, the
 device id, the size of the stream cache, plugin settings and storage, package
 content, permissions (of the AI and of plugin web pages), search history, chat
 text, the queue, caches, scan state (except `status` and `missing_since` of a
-song), and what the app can
-work out again (keys, search forms, the covers of the music files, the cached
-readings and translations of lyrics).
+song), and what the app can work out again (keys, search forms, the covers of
+the music files, the cached readings and translations of lyrics).
 
 The file is not secret-free. It holds:
 
@@ -229,9 +228,64 @@ Errors are `BackupException`s that hold no text of the file and no path:
 limit), `BackupNewerVersion`, and `BackupUnreadable`, which says
 nothing about the file (no space, the copy is gone, the reader stopped).
 
+## Importing
+
+`importBackup` (`data/import/`) takes the sources, songs, online songs of the
+Library, playlists, Favorites, saved items and history of a file. Nothing else
+in the file is imported yet. `test/backup/import_test.dart` holds the rules.
+
+Everything but the history is one transaction; the history follows, one
+`runPlayStatsBulk` per batch. A failure before it leaves the database as it
+was; a failure in it ends `partial`, and importing the same file again writes
+the rest without a play twice (`uid` is the key). Errors are logged by type and
+SQLite code only: a database error quotes the values it was writing.
+
+**Sources** are the same by `uid` and kind, else a remote one by kind, account
+and address (a plugin: its install id and account), a music folder by its
+path. A source removed here and alive in the file is left unknown. Created:
+the source of a plugin, when its `uid` is the one its install gives (no plugin
+is installed), and any source the file says was removed, with its mount off
+and no credentials. A music folder or an account not added here is not
+created.
+
+**Songs** are matched in order, each step only when it names exactly one:
+
+1. the same `uid`;
+2. the same source and `locator` (Android also without letter case, for music
+   folders);
+3. a file of a music folder with the same name and size, then the most folders
+   in common from the end;
+4. a file of a music folder with the same title, artist, album (as the files
+   have them, never edited ones) and a duration within 2 s.
+
+Steps 3 and 4 run only once every enabled music folder was scanned to the end,
+and never name a `missing` song or a song of a removed or remote source.
+
+**Created songs**: plugin songs and cloud songs of an account that is here
+(`remote`), songs of removed sources (`remote` stays, the others `hidden`),
+and songs of a music folder here that the old device had lost (`missing`, or
+`hidden` in an excluded or turned off folder; only once steps 3 and 4 could
+run). The rest wait for a scan. Name lists are written as the file has them;
+`raw_names` are split by the rules of this device. Cover and web links are kept
+for plugin songs only, and only `https` to a public host without a credential:
+such a cover is loaded from that host, which then sees the IP address.
+
+**Writing**: an existing row stays as it is; a removed one comes back when the
+user asked for the import. A playlist keeps the name it has here and gains the
+entries it lacks. Only user playlists and Favorites are taken. A Favorites
+entry gets the `uid` of the song on this device. A play keeps its
+`context_kind`; a `context_ref` that names a source of the old device is left
+empty. Lines whose song or source is not here are counted, not kept: scan and
+import the same file again.
+
+**A music folder under another path** (Android to Linux) is not recognised as
+the same source. Its files still match by name, but songs whose file is gone,
+excluded folders and saved items of that source are not brought over. No guess
+is made.
+
 ## Fields an import matches on
 
-Nothing is imported yet. These are the fields its matching and merge rules need.
+The fields the matching and merge rules need.
 
 | Rule | Fields | Part |
 |---|---|---|
