@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -37,14 +36,13 @@ void main() {
       r is InstallRefused ? r.failure : null;
 
   group('new install', () {
-    test('a file plugin: row, folder, consent = the package hosts', () async {
+    test('a file plugin: row and folder', () async {
       final held = await h.prepareFile(InstallHarness.zipOf());
       final result = await install(held);
 
       expect(result, isA<Installed>());
       expect((result as Installed).outcome, InstallOutcome.installed);
       final row = (await h.rows.liveById(demoId))!;
-      expect(jsonDecode(row.consentedHostsJson), ['music.example.com']);
       expect(row.packageSha256, held.sha256);
       expect(row.originKind, PluginOrigin.file);
       expect(await h.files.exists(row), isTrue);
@@ -129,10 +127,6 @@ void main() {
       expect((result as Installed).outcome, InstallOutcome.updated);
       final row = (await h.rows.liveById(demoId))!;
       expect(row.version, 4);
-      expect(jsonDecode(row.consentedHostsJson), [
-        'music.example.com',
-        'api.example.com',
-      ]);
       expect(row.packageDir, isNot(before.packageDir));
       final folders = await h.files.listFolders();
       expect([for (final f in folders) f.packageDir], [row.packageDir]);

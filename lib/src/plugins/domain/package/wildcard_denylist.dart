@@ -1,5 +1,5 @@
-/// Bases a wildcard may not use: shared-hosting suffixes under which anyone
-/// can register a name, so `*.<base>` would reach every tenant's site.
+/// Shared-hosting suffixes under which anyone can register a name: a name
+/// under one is nobody's own site.
 const deniedWildcardBases = {
   'workers.dev',
   'pages.dev',
@@ -40,8 +40,8 @@ bool _isCountryRegistry(String base) {
       _countryCode.hasMatch(labels[1]);
 }
 
-/// Whether a wildcard over [base] is refused: a shared-hosting suffix (or a
-/// name under one) or a country registry name.
+/// Whether the names under [base] belong to many owners: a shared-hosting
+/// suffix (or a name under one) or a country registry name.
 bool wildcardBaseDenied(String base) =>
     _isCountryRegistry(base) ||
     deniedWildcardBases.any((d) => base == d || base.endsWith('.$d'));

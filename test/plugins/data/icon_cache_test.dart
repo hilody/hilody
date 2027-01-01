@@ -55,7 +55,6 @@ void main() {
     name: slug,
     version: 1,
     apiVersion: 1,
-    hosts: const ['music.example.com'],
     path: Uri.parse('https://cdn.example.com/$slug.zip'),
     icon: Uri.parse('https://cdn.example.com/$slug.png'),
   );
@@ -104,7 +103,6 @@ void main() {
       name: 'x',
       version: 1,
       apiVersion: 1,
-      hosts: const ['a.example.com'],
       path: Uri.parse('https://cdn.example.com/x.zip'),
     );
     expect(await cache().catalogIcon(repo, noIcon), isNull);
@@ -263,7 +261,6 @@ void main() {
         packageSha256: 'a' * 64,
         origin: 'file',
         originLabel: 'demo.zip',
-        consentedHostsJson: '[]',
         installedAt: 1,
         updatedAt: 1,
       );

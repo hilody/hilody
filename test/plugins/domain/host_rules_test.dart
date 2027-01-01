@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/package/host_rules.dart';
+import 'package:hilody/src/plugins/domain/package/wildcard_denylist.dart';
 
 void main() {
   group('publicHostProblem', () {
@@ -54,132 +55,27 @@ void main() {
     }
   });
 
-  group('hostPatternProblem', () {
-    for (final pattern in [
-      'googlevideo.com',
-      '*.googlevideo.com',
-      '*.a.b.example.com',
-      '*.xn--p1ai.example.com',
-    ]) {
-      test('accepts $pattern', () {
-        expect(hostPatternProblem(pattern), isNull);
-      });
-    }
-
-    for (final pattern in [
-      '*',
-      '*.com',
-      '*.local',
-      '*.1.2.3',
-      'a.*.b.com',
-      '*foo.com',
-      '**.a.com',
-      '*.',
-      '*.*.a.com',
-      'a.com*',
-      '*.localhost',
-      '*.api.localhost',
-      '*.127.0.0.1',
-      '*.-a.com',
-      '*.Example.com',
-      '*.a.com:443',
-      '',
-    ]) {
-      test('refuses "$pattern"', () {
-        expect(hostPatternProblem(pattern), isNotNull);
-      });
-    }
-  });
-
-  group('hostListProblem', () {
-    test('a plain list passes with or without wildcards allowed', () {
-      for (final allowed in [true, false]) {
-        expect(
-          hostListProblem([
-            'www.youtube.com',
-            'youtubei.googleapis.com',
-          ], wildcardsAllowed: allowed),
-          isNull,
-        );
-      }
-    });
-
-    test('wildcards up to the cap pass when allowed', () {
-      expect(
-        hostListProblem([
-          'www.youtube.com',
-          for (var i = 0; i < maxHostWildcards; i++) '*.h$i.example.com',
-        ], wildcardsAllowed: true),
-        isNull,
-      );
-    });
-
-    test('any wildcard is refused when wildcards are not allowed', () {
-      for (final wildcard in ['*.googlevideo.com', '*.ytimg.com']) {
-        final found = hostListProblem([
-          'www.youtube.com',
-          wildcard,
-        ], wildcardsAllowed: false);
-        expect(found?.entry, wildcard);
-        expect(found?.reason, HostRefusal.wildcardNotAllowed);
-      }
-    });
-
-    test('the first refused entry is reported', () {
-      final cases = <List<String>, (String, HostRefusal)>{
-        ['www.youtube.com', '*.googlevideo.com']: (
-          '*.googlevideo.com',
-          HostRefusal.wildcardNotAllowed,
-        ),
-        ['a.com', '*', '*.b.com']: ('*', HostRefusal.badWildcard),
-        ['a.com', 'b..com']: ('b..com', HostRefusal.notPublic),
-      };
-      for (final MapEntry(key: hosts, value: (entry, reason))
-          in cases.entries) {
-        final found = hostListProblem(hosts, wildcardsAllowed: false);
-        expect(found?.entry, entry, reason: '$hosts');
-        expect(found?.reason, reason, reason: '$hosts');
-      }
-    });
-
-    test('a malformed entry is refused even when wildcards are allowed', () {
-      for (final bad in ['*.com', 'a.*.b.com', '*foo.com', '127.0.0.1']) {
-        final found = hostListProblem(['a.com', bad], wildcardsAllowed: true);
-        expect(found?.entry, bad);
-        expect(
-          found?.reason,
-          bad.contains('*') ? HostRefusal.badWildcard : HostRefusal.notPublic,
-        );
-      }
-    });
-
-    test('a wildcard over a shared-hosting suffix is refused', () {
+  group('wildcardBaseDenied', () {
+    test('a shared-hosting suffix is denied', () {
       expect(deniedWildcardBases, hasLength(22));
       for (final base in deniedWildcardBases) {
-        final found = hostListProblem(['*.$base'], wildcardsAllowed: true);
-        expect(found?.entry, '*.$base');
-        expect(found?.reason, HostRefusal.sharedHostingWildcard);
+        expect(wildcardBaseDenied(base), isTrue, reason: base);
       }
     });
 
-    test('a wildcard over a country registry name is refused', () {
+    test('a country registry name is denied', () {
       for (final base in ['co.uk', 'com.vn', 'com.br', 'or.jp', 'ac.nz']) {
-        final found = hostListProblem(['*.$base'], wildcardsAllowed: true);
-        expect(found?.reason, HostRefusal.sharedHostingWildcard, reason: base);
+        expect(wildcardBaseDenied(base), isTrue, reason: base);
       }
     });
 
-    test('a wildcard over a vendor name under a registry stays allowed', () {
+    test('a vendor name under a registry is not', () {
       for (final base in ['vendor.co.jp', 'vendor.com.vn', 'example.com']) {
-        expect(
-          hostListProblem(['*.$base'], wildcardsAllowed: true),
-          isNull,
-          reason: base,
-        );
+        expect(wildcardBaseDenied(base), isFalse, reason: base);
       }
     });
 
-    test('a wildcard under a multi-tenant suffix is refused', () {
+    test('a name under a multi-tenant suffix is denied', () {
       for (final base in [
         's3.amazonaws.com',
         'bucket.s3.amazonaws.com',
@@ -190,93 +86,8 @@ void main() {
         'googleusercontent.com',
         'lh3.googleusercontent.com',
       ]) {
-        final found = hostListProblem(['*.$base'], wildcardsAllowed: true);
-        expect(found?.reason, HostRefusal.sharedHostingWildcard, reason: base);
+        expect(wildcardBaseDenied(base), isTrue, reason: base);
       }
-    });
-
-    test('a plain host under a shared-hosting suffix stays allowed', () {
-      expect(
-        hostListProblem(['someone.github.io'], wildcardsAllowed: false),
-        isNull,
-      );
-    });
-
-    test('the first wildcard over the cap is refused', () {
-      final found = hostListProblem([
-        for (var i = 0; i < maxHostWildcards; i++) '*.h$i.example.com',
-        'plain.com',
-        '*.over.example.com',
-      ], wildcardsAllowed: true);
-      expect(found?.entry, '*.over.example.com');
-      expect(found?.reason, HostRefusal.tooManyWildcards);
-    });
-
-    test('a repeated wildcard counts once toward the cap', () {
-      expect(
-        hostListProblem([
-          '*.a.com',
-          for (var i = 1; i < maxHostWildcards; i++) '*.h$i.example.com',
-          '*.a.com',
-        ], wildcardsAllowed: true),
-        isNull,
-      );
-    });
-  });
-
-  group('HostPattern.matches', () {
-    final wildcard = HostPattern.tryParse('*.googlevideo.com')!;
-    final plain = HostPattern.tryParse('www.youtube.com')!;
-
-    final wildcardTable = {
-      'rr1---sn-x.googlevideo.com': true,
-      'RR1.GoogleVideo.com': true,
-      'a.googlevideo.com': true,
-      'googlevideo.com': false,
-      'a.b.googlevideo.com': false,
-      'evilgooglevideo.com': false,
-      'googlevideo.com.evil.com': false,
-      'rr1.googlevideo.com.': false,
-      '-a.googlevideo.com': false,
-      'a-.googlevideo.com': false,
-      '${'a' * 63}.googlevideo.com': true,
-      '${'a' * 64}.googlevideo.com': false,
-      '*.googlevideo.com': false,
-      'a_b.googlevideo.com': false,
-      '.googlevideo.com': false,
-      '': false,
-    };
-    for (final MapEntry(key: host, value: allowed) in wildcardTable.entries) {
-      test('wildcard ${allowed ? 'matches' : 'refuses'} "$host"', () {
-        expect(wildcard.matches(host), allowed);
-      });
-    }
-
-    test('a plain entry matches exactly, case-insensitively', () {
-      expect(plain.matches('www.youtube.com'), isTrue);
-      expect(plain.matches('WWW.YouTube.com'), isTrue);
-      expect(plain.matches('m.youtube.com'), isFalse);
-      expect(plain.matches('www.youtube.com.'), isFalse);
-      expect(plain.matches(''), isFalse);
-    });
-
-    test('an entry that is not a valid pattern does not parse', () {
-      for (final entry in [
-        '*.com',
-        '*.workers.dev',
-        'a.*.b.com',
-        '*foo.com',
-        '*',
-        '127.0.0.1',
-        'localhost',
-      ]) {
-        expect(HostPattern.tryParse(entry), isNull, reason: entry);
-      }
-    });
-
-    test('isWildcard tells the two kinds apart', () {
-      expect(wildcard.isWildcard, isTrue);
-      expect(plain.isWildcard, isFalse);
     });
   });
 }

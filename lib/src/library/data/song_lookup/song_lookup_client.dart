@@ -416,8 +416,8 @@ class SongLookupClient {
         return const SongLookupPluginUpdated();
       case RunUnavailable(reason: RunUnavailableReason.notInstalled):
         return const SongLookupPluginRemoved();
-      // No config is allowed on a metadata plugin. A stopped lookup never gets
-      // here, so a cancel by the caller means the runtime was reset.
+      // A plugin that still needs setup is reported as failed. A stopped lookup
+      // never gets here, so a cancel by the caller means the runtime was reset.
       case RunCancelled(reason: RunCancelReason.caller) ||
           RunUnavailable() ||
           RunNeedsConfig():

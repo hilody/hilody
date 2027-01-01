@@ -73,17 +73,14 @@ class PluginDraft {
     required this.manifestJson,
     required this.packageDir,
     required this.packageSha256,
-    required this.consentedHosts,
     this.author,
   });
 
   /// A draft of [package], whose files were written to the folder
-  /// [packageDir]. [consentedHosts] defaults to the package's own hosts
-  /// (installing or updating is the consent to them).
+  /// [packageDir].
   factory PluginDraft.fromPackage(
     PluginPackage package, {
     required String packageDir,
-    Iterable<String>? consentedHosts,
   }) {
     final manifest = package.manifest;
     return PluginDraft(
@@ -95,7 +92,6 @@ class PluginDraft {
       manifestJson: package.manifestText,
       packageDir: packageDir,
       packageSha256: package.sha256,
-      consentedHosts: List.unmodifiable(consentedHosts ?? manifest.hosts),
     );
   }
 
@@ -111,7 +107,6 @@ class PluginDraft {
   /// The package folder name (`v<version>-<epochMs>`).
   final String packageDir;
   final String packageSha256;
-  final List<String> consentedHosts;
 }
 
 /// How [PluginRows.installOrRevive] ended.

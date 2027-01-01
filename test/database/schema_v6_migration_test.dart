@@ -198,22 +198,18 @@ void main() {
       }
     }
 
-    test(
-      'fresh database opens at v10 with track_edits and passes reopen',
-      () async {
-        expect(AppDatabase.currentSchemaVersion, 10);
-        final fresh = AppDatabase.file(file);
-        expect(await userVersionOf(fresh), 10);
-        expect((await dumpSchema(fresh)).keys, containsAll(_v6Objects));
-        await fresh.verifySchemaMatchesReference();
-        await fresh.close();
+    test('fresh database opens with track_edits and passes reopen', () async {
+      final fresh = AppDatabase.file(file);
+      expect(await userVersionOf(fresh), AppDatabase.currentSchemaVersion);
+      expect((await dumpSchema(fresh)).keys, containsAll(_v6Objects));
+      await fresh.verifySchemaMatchesReference();
+      await fresh.close();
 
-        final reopened = AppDatabase.file(file);
-        addTearDown(reopened.close);
-        expect(await userVersionOf(reopened), 10);
-        expect((await dumpSchema(reopened)).keys, containsAll(_v6Objects));
-      },
-    );
+      final reopened = AppDatabase.file(file);
+      addTearDown(reopened.close);
+      expect(await userVersionOf(reopened), AppDatabase.currentSchemaVersion);
+      expect((await dumpSchema(reopened)).keys, containsAll(_v6Objects));
+    });
 
     test(
       'frozen schema_v5 fixture equals reference schema minus later objects',
@@ -225,6 +221,7 @@ void main() {
             (k, _) =>
                 _v6Objects.contains(k) ||
                 _v7Altered.contains(k) ||
+                k == 'table:plugins' ||
                 _v8Objects.contains(k) ||
                 _v9Objects.contains(k) ||
                 _v10Objects.contains(k),
@@ -243,7 +240,9 @@ void main() {
         addTearDown(rawDb.close);
         expect(
           await dumpSchema(rawDb)
-            ..removeWhere((k, _) => _v7Altered.contains(k)),
+            ..removeWhere(
+              (k, _) => _v7Altered.contains(k) || k == 'table:plugins',
+            ),
           expected,
         );
       },
@@ -388,8 +387,10 @@ void main() {
                 '!isOldSchemaError',
               ),
               predicate(
-                (Object e) => e.toString().contains('(v5 -> v10)'),
-                'mentions (v5 -> v10)',
+                (Object e) => e.toString().contains(
+                  '(v5 -> v${AppDatabase.currentSchemaVersion})',
+                ),
+                'mentions both versions',
               ),
             ),
           ),
@@ -509,7 +510,7 @@ void main() {
 
       // Simulate an older v5 build whose schemaVersion is 5 trying to open a
       // v6 database file (exercising the downgrade guard in onUpgrade as well
-      // as the configureConnection check for v11 > currentSchemaVersion).
+      // as the configureConnection check for a version above currentSchemaVersion).
       final v5Build = _OlderV5BuildDatabase(NativeDatabase(file));
       addTearDown(v5Build.close);
       await expectLater(
@@ -524,16 +525,18 @@ void main() {
 
       // Also verify configureConnection refuses user_version > currentSchemaVersion
       // before touching journal_mode.
-      final v11File = File('${dir.path}/v11.db');
-      final rawV11 = sqlite.sqlite3.open(v11File.path);
+      final newerFile = File('${dir.path}/newer.db');
+      final rawNewer = sqlite.sqlite3.open(newerFile.path);
       try {
-        rawV11
+        rawNewer
           ..execute('PRAGMA journal_mode = DELETE')
-          ..execute('PRAGMA user_version = 11');
+          ..execute(
+            'PRAGMA user_version = ${AppDatabase.currentSchemaVersion + 1}',
+          );
       } finally {
-        rawV11.close();
+        rawNewer.close();
       }
-      final v6Build = AppDatabase.file(v11File);
+      final v6Build = AppDatabase.file(newerFile);
       addTearDown(v6Build.close);
       await expectLater(
         v6Build.openedConnection(),
@@ -544,10 +547,13 @@ void main() {
           ),
         ),
       );
-      expect(File('${v11File.path}-wal').existsSync(), isFalse);
+      expect(File('${newerFile.path}-wal').existsSync(), isFalse);
       final checkV6 = sqlite.sqlite3.open(file.path);
       try {
-        expect(checkV6.select('PRAGMA user_version').first['user_version'], 10);
+        expect(
+          checkV6.select('PRAGMA user_version').first['user_version'],
+          AppDatabase.currentSchemaVersion,
+        );
         expect(
           (checkV6.select('PRAGMA journal_mode').first['journal_mode']!
                   as String)

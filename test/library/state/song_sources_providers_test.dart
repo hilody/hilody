@@ -42,7 +42,6 @@ PluginRow _plugin(String id, {String origin = 'repo', bool song = true}) =>
       }),
       packageSha256: 'x',
       origin: origin,
-      consentedHostsJson: '[]',
       installedAt: 1,
       updatedAt: 1,
     );

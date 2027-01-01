@@ -24,7 +24,6 @@ PluginRow _row(String id, {String kind = 'ai-chat', int? removedAt}) =>
       manifestJson: '{}',
       packageSha256: 'a' * 64,
       origin: 'file',
-      consentedHostsJson: '[]',
       installedAt: 1,
       updatedAt: 1,
       removedAt: removedAt,

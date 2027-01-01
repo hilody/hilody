@@ -82,7 +82,6 @@ PluginRow _plugin(
   }),
   packageSha256: 'x',
   origin: 'file',
-  consentedHostsJson: '[]',
   installedAt: 7,
   updatedAt: updatedAt,
 );

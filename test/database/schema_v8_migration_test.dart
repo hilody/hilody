@@ -109,7 +109,7 @@ void main() {
       await db.verifySchemaMatchesReference();
       await db.close();
       final after = withRaw(snapshot);
-      expect(after['version'], 10);
+      expect(after['version'], AppDatabase.currentSchemaVersion);
       for (final table in _kept) {
         expect(after[table], before[table], reason: table);
       }
@@ -120,7 +120,6 @@ void main() {
   for (final version in _fixtures) {
     test('v$version upgrades keeping its rows, then opens again', () async {
       final before = seed(version);
-      expect(AppDatabase.currentSchemaVersion, 10);
       await upgradeAndCheck(before);
     });
   }
@@ -135,6 +134,8 @@ void main() {
       ..remove('table:restore_pending')
       ..remove('index:restore_pending_key')
       ..remove('index:restore_pending_track');
+    // Changed in v11.
+    expected.remove('table:plugins');
     seed(7);
     final actual = withRaw(
       (raw) => {

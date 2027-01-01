@@ -42,7 +42,6 @@ class PluginManifest {
     required this.kind,
     required this.name,
     required this.version,
-    required this.hosts,
     required this.scripts,
     this.author = '',
     this.description = '',
@@ -62,11 +61,6 @@ class PluginManifest {
   final int version;
   final String author;
   final String description;
-
-  /// Lower-case, deduplicated host entries (plain names; `*.` wildcards for
-  /// a streaming plugin only), each already passed `hostListProblem`. May be
-  /// empty. For information: a script's requests are not limited to them.
-  final List<String> hosts;
 
   /// Normalized language keys the plugin serves (`vie`, `zho`); empty means
   /// global (any language).

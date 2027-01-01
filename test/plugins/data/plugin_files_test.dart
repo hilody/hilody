@@ -7,7 +7,6 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/plugins/data/store/plugin_files.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_package.dart';
 
-import '../domain/plugin_test_support.dart';
 import '../fixtures/zip_builders.dart';
 import 'store_test_support.dart';
 
@@ -25,7 +24,6 @@ PluginRow _rowAt(String id, String? dir) => PluginRow(
   packageSha256: 'a' * 64,
   origin: 'file',
   originLabel: 'demo.zip',
-  consentedHostsJson: '[]',
   installedAt: 1,
   updatedAt: 1,
 );
@@ -164,17 +162,6 @@ void main() {
         );
       },
     );
-
-    test('a stored bad web page is dropped, the package still reads', () async {
-      final dir = await files.write(id, packageOf());
-      final text = jsonEncode(withMeta((m) => m['webPage'] = '/abc'));
-      File('${folder(dir).path}/plugin.json').writeAsStringSync(text);
-      final stored = await files.readPackage(
-        _rowAt(id, dir).copyWith(manifestJson: text),
-      );
-      expect(stored.manifest.name, 'Demo');
-      expect(stored.manifest.webPage, isNull);
-    });
 
     test('is cached per folder; a failure is not cached', () async {
       final dir = await files.write(id, packageOf());

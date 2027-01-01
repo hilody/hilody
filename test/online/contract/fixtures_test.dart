@@ -8,52 +8,6 @@ import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
 import 'package:hilody/src/online/domain/contract/stream_answer.dart';
 import 'package:hilody/src/online/domain/tracks/cover_rule.dart';
-import 'package:hilody/src/plugins/domain/package/host_rules.dart';
-
-/// Hosts of each plugin's manifest, copied from
-/// `hilody-plugins/src/streaming/<slug>/plugin.json` (tests never read the
-/// plugins clone). Re-copy them when a plugin changes its hosts.
-const _manifestHosts = <String, List<String>>{
-  // audius, plugin version 4
-  'audius': [
-    'api.audius.co',
-    'audius.co',
-    '*.audius.co',
-    '*.eeba4a6ca56a0d87af802270217c2a51.r2.cloudflarestorage.com',
-    'validator.eeba4a6ca56a0d87af802270217c2a51.r2.cloudflarestorage.com',
-  ],
-  // jamendo, plugin version 1
-  'jamendo': [
-    'api.jamendo.com',
-    '*.jamendo.com',
-    'prod-1.storage.jamendo.com',
-    'usercontent.jamendo.com',
-    'mp3d.jamendo.com',
-    'jamen.do',
-  ],
-  // youtube, plugin version 3
-  'youtube': ['www.youtube.com', 'i.ytimg.com', '*.googlevideo.com'],
-  // bilibili, plugin version 3
-  'bilibili': [
-    'api.bilibili.com',
-    'www.bilibili.com',
-    '*.akamaized.net',
-    '*.bilivideo.com',
-    '*.bilivideo.cn',
-  ],
-  // soundcloud, plugin version 7
-  'soundcloud': [
-    'soundcloud.com',
-    '*.soundcloud.com',
-    'api-v2.soundcloud.com',
-    'api.soundcloud.com',
-    '*.sndcdn.com',
-    '*.media-streaming.soundcloud.cloud',
-    '*.soundcloud.cloud',
-  ],
-  // zingmp3-source, plugin version 3
-  'zingmp3-source': ['zingmp3.vn', '*.zingmp3.vn', '*.zmdcdn.me'],
-};
 
 const _containers = <String, Set<StreamContainer>>{
   'audius': {StreamContainer.mp3},
@@ -69,10 +23,8 @@ String _read(String slug, String script) =>
     File('test/online/fixtures/$slug/$script.json').readAsStringSync();
 
 void main() {
-  for (final slug in _manifestHosts.keys) {
+  for (final slug in _containers.keys) {
     group('$slug fixtures', () {
-      final hosts = _manifestHosts[slug]!;
-
       test('search reads with sections and track cards', () {
         final read = readSearchOutput(_read(slug, 'search'));
         if (slug == 'jamendo') {
@@ -94,15 +46,11 @@ void main() {
         }
       });
 
-      test('stream reads as a playable answer on a covered host', () {
+      test('stream reads as a playable answer', () {
         final read = readStreamOutput(_read(slug, 'stream'));
         expect(read, isA<StreamPlayable>());
         final answer = (read as StreamPlayable).answer;
         expect(_containers[slug], contains(answer.container));
-        expect(
-          hosts.any((h) => HostPattern.tryParse(h)!.matches(answer.url.host)),
-          isTrue,
-        );
         expect(answer.url.query, 'fixture=1');
       });
 
@@ -140,7 +88,7 @@ void main() {
   }
 
   test('the first track card id of each search is a plain id', () {
-    for (final slug in _manifestHosts.keys) {
+    for (final slug in _containers.keys) {
       final read = readSearchOutput(_read(slug, 'search'));
       final first = [for (final s in read.page.sections) ...s.cards]
           .firstWhere((c) => c.kind == OnlineCardKind.track);

@@ -116,7 +116,7 @@ class PluginRows {
   };
 
   /// Adds a plugin, or brings a tombstone back as a fresh install (new
-  /// source, new consented hosts, empty config, `installed_at` = now).
+  /// source, empty config, `installed_at` = now).
   /// A live row is left alone ([PluginInstallWrite.alreadyLive]). Throws
   /// [ArgumentError] for an id, folder, hash or source that has the wrong
   /// shape, or a manifest over its cap; nothing is written then.
@@ -153,7 +153,6 @@ class PluginRows {
                 repoUrl: Value(source.repoUrl),
                 repoSlug: Value(source.repoSlug),
                 originLabel: Value(source.label),
-                consentedHostsJson: jsonEncode(draft.consentedHosts),
                 installedAt: now,
                 updatedAt: now,
               ),
@@ -254,10 +253,8 @@ class PluginRows {
     if (cached != null && cached.updatedAt == row.updatedAt) {
       return cached.manifest;
     }
-    final manifest = parseManifest(
-      row.manifestJson,
-      stored: true,
-    ).fold<PluginManifest?>((m) => m, (_) => null);
+    final manifest = parseManifest(row.manifestJson)
+        .fold<PluginManifest?>((m) => m, (_) => null);
     if (manifest == null) _log.warning('A stored plugin.json does not parse');
     _manifests[row.installId] = (updatedAt: row.updatedAt, manifest: manifest);
     return manifest;
@@ -276,7 +273,6 @@ class PluginRows {
         manifestJson: Value(draft.manifestJson),
         packageDir: Value(draft.packageDir),
         packageSha256: Value(draft.packageSha256),
-        consentedHostsJson: Value(jsonEncode(draft.consentedHosts)),
         updatedAt: Value(updatedAt),
       );
 

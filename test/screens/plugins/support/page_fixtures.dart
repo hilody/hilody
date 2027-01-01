@@ -40,7 +40,6 @@ PluginRow pageRow({
     'link' => 'https://files.example.com/dl/demo.zip',
     _ => null,
   },
-  consentedHostsJson: '[]',
   installedAt: 1762041600000,
   updatedAt: 1762041600000,
 );

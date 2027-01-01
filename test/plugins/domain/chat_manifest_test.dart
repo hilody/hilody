@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 
 import 'chat_test_support.dart';
@@ -11,7 +10,6 @@ void main() {
     expect(manifest.chat, isNotNull);
     expect(manifest.translate, isNull);
     expect(PluginKind.aiChat.isTranslation, isFalse);
-    expect(PluginKind.aiChat.allowsWildcardHosts, isFalse);
   });
 
   test('chat block on a lyrics plugin refused', () {
@@ -31,14 +29,6 @@ void main() {
       chatManifest((j) => j['script'] = {'translate': 'translate.js'}),
       'script.chat',
     );
-  });
-
-  test('wildcard hosts refused on ai-chat', () {
-    final problem = problemOf(
-      chatManifest((j) => (j['metadata']! as Map)['hosts'] = ['*.example.com']),
-    );
-    expect(problem, isA<WildcardHostNotAllowed>());
-    expect(problem.detail, '*.example.com');
   });
 
   test('model field missing refused as config.model', () {

@@ -51,7 +51,6 @@ Catalog _catalog({
       name: 'Keep Me',
       version: 1,
       apiVersion: 1,
-      hosts: const ['example.com'],
       path: Uri.parse('https://cdn.example.com/keep.zip'),
     ),
   ],

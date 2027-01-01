@@ -103,7 +103,6 @@ Map<String, Object?> _encodeEntry(CatalogEntry e) => {
   'name': e.name,
   'version': e.version,
   'apiVersion': e.apiVersion,
-  'hosts': e.hosts,
   'path': e.path.toString(),
   if (e.icon != null) 'icon': e.icon.toString(),
   'description': e.description,

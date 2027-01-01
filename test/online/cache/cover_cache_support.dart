@@ -17,10 +17,10 @@ import 'package:hilody/src/online/data/cache/cover_names.dart';
 import 'package:hilody/src/online/data/cache/online_cover_cache.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 
 import '../../database/support/test_db.dart';
 import '../../playback/support/manual_open_clock.dart';
-import '../proxy/support/world_rows.dart';
 import '../proxy/hls/support/hls_upstream.dart';
 import '../tracks/tracks_test_support.dart';
 
@@ -70,7 +70,7 @@ class ScriptedImporter implements CoverImporter {
 }
 
 /// Plugin rows whose reads a test can make fail.
-class FlakyRows extends WorldRows {
+class FlakyRows extends PluginRows {
   FlakyRows(super.db, {super.clock});
 
   var liveThrows = false;

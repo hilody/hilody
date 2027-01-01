@@ -3,9 +3,7 @@ import 'dart:typed_data';
 
 import '../../../foundation/result.dart';
 import '../contract/shared_limits.dart';
-import '../package/host_rules.dart';
 import '../package/json_read.dart';
-import '../package/manifest_rules.dart';
 import '../package/package_limits.dart';
 import '../package/package_problem.dart';
 import '../package/plugin_languages.dart';
@@ -22,7 +20,7 @@ final _slug = RegExp(r'^[a-z0-9_-]{1,64}$');
 /// for bad JSON or shape, a missing name, more than [maxCatalogEntries]
 /// entries, or a non-empty `data` of which no entry is usable. An entry that
 /// is not valid is dropped and counted in [Catalog.dropped]: the entry rules
-/// are those of the manifest (name, version, hosts, text cleaning) plus the
+/// are those of the manifest (name, version, text cleaning) plus the
 /// slug rule, an `https` / `http` `path` of at most [maxPluginUrlChars] characters once
 /// absolute, and `sha256` / `size` when present. A bad `icon` only drops the
 /// icon; a bad `languages` means global.
@@ -101,8 +99,7 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
   if (slug is! String || !_slug.hasMatch(slug)) return null;
   final type = json['type'];
   if (type is! String) return null;
-  // An unknown type is kept (see `needsNewerApp`); its host rules cannot be
-  // known, so it may list wildcards (still public names only).
+  // An unknown type is kept (see `needsNewerApp`).
   final kind = PluginKind.fromWire(type);
   final name = _text(json['name'], min: 1, max: 80);
   final version = json['version'];
@@ -112,10 +109,6 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
     return null;
   }
   if (apiVersion is! int || apiVersion < 1) return null;
-  final hosts = _hosts(
-    json['hosts'],
-    wildcardsAllowed: kind?.allowsWildcardHosts ?? true,
-  );
   final features = _features(json['features']);
   final author = _text(json['author'], max: 80, optional: true);
   final description = _text(
@@ -124,10 +117,7 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
     optional: true,
     keepNewlines: true,
   );
-  if (hosts == null ||
-      features == null ||
-      author == null ||
-      description == null) {
+  if (features == null || author == null || description == null) {
     return null;
   }
   final path = _reference(json['path'], url, allowed);
@@ -148,7 +138,6 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
     name: name,
     version: version,
     apiVersion: apiVersion,
-    hosts: hosts,
     path: path,
     icon: iconField == null ? null : _reference(iconField, url, allowed),
     description: description,
@@ -194,21 +183,6 @@ List<String>? _features(Object? value) {
     }
   }
   return List<String>.unmodifiable(value);
-}
-
-List<String>? _hosts(Object? value, {required bool wildcardsAllowed}) {
-  if (value == null) return const [];
-  if (value is! List || value.length > maxHosts) return null;
-  final hosts = <String>{};
-  for (final item in value) {
-    if (item is! String) return null;
-    hosts.add(item.trim().toLowerCase());
-  }
-  final problem = hostListProblem(
-    hosts.toList(),
-    wildcardsAllowed: wildcardsAllowed,
-  );
-  return problem == null ? List.unmodifiable(hosts) : null;
 }
 
 /// Same cleaning and length rules as the manifest fields. Null when the

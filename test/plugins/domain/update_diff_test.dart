@@ -28,7 +28,6 @@ PluginPackage _package(Map<String, Object?> manifest) =>
 CatalogEntry _entry({
   PluginKind? kind = PluginKind.lyrics,
   int version = 3,
-  List<String> hosts = const ['music.example.com'],
   String? sha256,
   int? size,
 }) => CatalogEntry(
@@ -37,7 +36,6 @@ CatalogEntry _entry({
   name: 'Demo',
   version: version,
   apiVersion: 1,
-  hosts: hosts,
   path: Uri.parse('https://r.example.com/demo.zip'),
   sha256: sha256,
   size: size,
@@ -111,9 +109,7 @@ void main() {
     });
 
     test('works from a catalog entry and from a package alike', () {
-      final entry = UpdateCandidate.fromEntry(
-        _entry(version: 5, hosts: ['new.example.com']),
-      );
+      final entry = UpdateCandidate.fromEntry(_entry(version: 5));
       final fromEntry = diffUpdate(
         installedVersion: 3,
         installedKind: PluginKind.lyrics,
@@ -142,7 +138,7 @@ void main() {
       expect(catalogMatches(_entry(), package), isEmpty);
     });
 
-    test('kind and version differences; other hosts are no difference', () {
+    test('kind and version differences', () {
       final package = _package(validManifest());
       expect(catalogMatches(_entry(kind: PluginKind.translate), package), [
         CatalogMismatch.kind,
@@ -153,10 +149,6 @@ void main() {
       expect(catalogMatches(_entry(version: 4), package), [
         CatalogMismatch.version,
       ]);
-      expect(
-        catalogMatches(_entry(hosts: ['other.example.com']), package),
-        isEmpty,
-      );
     });
 
     test('sha256 and size are compared only when the entry gives them', () {

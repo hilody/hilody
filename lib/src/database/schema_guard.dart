@@ -125,6 +125,28 @@ const Set<String> _v10SchemaObjects = {
   'index:restore_pending_track',
 };
 
+/// Definition of `plugins` before schema v11 dropped `consented_hosts_json`;
+/// the same text from v1 to v10.
+const Map<String, SchemaObject> _v11AlteredBaselineObjects = {
+  'table:plugins': (
+    table: 'plugins',
+    sql:
+        'CREATE TABLE "plugins" ("install_id" TEXT NOT NULL, "kind" TEXT NOT '
+        'NULL, "name" TEXT NOT NULL, "author" TEXT NULL, "version" INTEGER '
+        'NOT NULL, "api_version" INTEGER NOT NULL, "manifest_json" TEXT NOT '
+        'NULL, "package_dir" TEXT NULL, "package_sha256" TEXT NOT NULL, '
+        '"origin" TEXT NOT NULL CHECK("origin" IN (\'repo\', \'file\', \'link\')), '
+        '"repo_url" TEXT NULL, "repo_slug" TEXT NULL, "origin_label" TEXT '
+        'NULL, "consented_hosts_json" TEXT NOT NULL, "installed_at" INTEGER '
+        'NOT NULL, "updated_at" INTEGER NOT NULL, "removed_at" INTEGER NULL, '
+        'PRIMARY KEY ("install_id"), CONSTRAINT plugins_origin_repo CHECK '
+        '((origin = \'repo\' AND repo_url IS NOT NULL AND repo_slug IS NOT '
+        'NULL) OR (origin <> \'repo\' AND repo_url IS NULL AND repo_slug IS '
+        'NULL)), CONSTRAINT plugins_origin_link CHECK (origin <> \'link\' OR '
+        'origin_label IS NOT NULL))',
+  ),
+};
+
 /// Verified migration plan returned by [preflightBaseline].
 typedef MigrationPlan = ({
   List<({String name, SchemaObject expected})> missingIndexes,
@@ -255,6 +277,7 @@ Future<MigrationPlan> preflightBaseline(
   final alteredObjects = <String, SchemaObject>{
     if (from < 5) ..._v5AlteredBaselineObjects,
     if (from >= 5 && from < 7) ..._v7AlteredBaselineObjects,
+    if (from < 11) ..._v11AlteredBaselineObjects,
   };
   final missingIndexes = <({String name, SchemaObject expected})>[];
   final incompatible = <String>[];

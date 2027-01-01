@@ -45,7 +45,6 @@ CatalogEntry entryOf(
   name: name ?? slug,
   version: 3,
   apiVersion: 1,
-  hosts: const [],
   path: Uri.parse('https://x.example.com/$slug.zip'),
   author: author,
   languages: languages,
@@ -68,7 +67,6 @@ PluginRow liveRow(
   packageSha256: 'a' * 64,
   origin: origin,
   originLabel: origin == 'file' ? '$name.zip' : null,
-  consentedHostsJson: '[]',
   installedAt: 1,
   updatedAt: 1,
 );

@@ -74,7 +74,11 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   `ai_plugin` and `ai_plugin_installed_at` to `track_reading_prefs` with
   `ALTER TABLE`, keeping the song choices, and `< 8` creates `ai_skills`, and `< 9` creates
   `ai_store_skills` and sets `plugin_repos.refreshed_at` to NULL so stored
-  catalogs are read again). A read-only
+  catalogs are read again, `< 10` creates `restore_pending` with
+  `restore_pending_key` and `restore_pending_track`, and `< 11` drops
+  `plugins.consented_hosts_json` with `ALTER TABLE ... DROP COLUMN`; the table
+  is not rebuilt, because `plugin_data` refers to its rows with
+  `ON DELETE RESTRICT`). A read-only
   `preflightBaseline` compares the file with the supported baseline and refuses
   case-insensitive name collisions with the objects it creates; known additive
   gaps (missing indexes) are repaired and the new tables/indexes created inside

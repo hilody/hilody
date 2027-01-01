@@ -22,21 +22,15 @@ const supportedApiVersion = 1;
 /// Stops at the first problem and returns it as the single list item. Whether
 /// the script files exist is checked by the caller against the unpacked
 /// package.
-///
-/// [stored] is for a manifest already installed: a bad `metadata.webPage` is
-/// then dropped instead of refused, so the plugin keeps working.
-Result<PluginManifest, List<PackageProblem>> parseManifest(
-  String text, {
-  bool stored = false,
-}) {
+Result<PluginManifest, List<PackageProblem>> parseManifest(String text) {
   try {
-    return Ok(_read(text, stored: stored));
+    return Ok(_read(text));
   } on PackageProblemError catch (e) {
     return Err([e.problem]);
   }
 }
 
-PluginManifest _read(String text, {required bool stored}) {
+PluginManifest _read(String text) {
   final Object? json;
   try {
     json = jsonDecode(text.startsWith('\uFEFF') ? text.substring(1) : text);
@@ -63,7 +57,6 @@ PluginManifest _read(String text, {required bool stored}) {
   if (version is! int || version < 1 || version > maxPackageVersion) {
     invalid('metadata.version');
   }
-  final hosts = readHosts(metadata['hosts'], kind: kind);
   final author = readText(
     metadata['author'],
     'metadata.author',
@@ -78,12 +71,7 @@ PluginManifest _read(String text, {required bool stored}) {
     keepNewlines: true,
   );
   final regexp = readRegexp(metadata['regexp']);
-  Uri? webPage;
-  try {
-    webPage = readWebPage(metadata['webPage']);
-  } on PackageProblemError {
-    if (!stored) rethrow;
-  }
+  final webPage = readWebPage(metadata['webPage']);
   final scripts = readScripts(root['script'], kind: kind);
   final allowsLyricsSpec =
       kind == PluginKind.lyrics ||
@@ -97,8 +85,6 @@ PluginManifest _read(String text, {required bool stored}) {
   final isChat = kind == PluginKind.aiChat;
   if (!isChat && root['chat'] != null) invalid('chat');
   final chat = isChat ? readChatSpec(root['chat']) : null;
-  // Older app versions refuse a metadata plugin with `config`.
-  if (kind == PluginKind.metadata && root['config'] != null) invalid('config');
   final config = readConfigSchema(root['config']);
   if (kind == PluginKind.aiTranslate) requireTuneFields(config);
   if (chat != null) requireChatFields(config, chat);
@@ -109,7 +95,6 @@ PluginManifest _read(String text, {required bool stored}) {
     version: version,
     author: author,
     description: description,
-    hosts: hosts,
     languages: parsePluginLanguages(metadata['languages']),
     scripts: scripts,
     regexp: regexp,

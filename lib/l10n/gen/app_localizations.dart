@@ -17128,12 +17128,6 @@ abstract class AppLocalizations {
   /// **'Reasons'**
   String get pluginsProblemReasons;
 
-  /// No description provided for @pluginsProblemHostsNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Plugins may only declare public domain names (https).'**
-  String get pluginsProblemHostsNote;
-
   /// No description provided for @pluginsProblemNewerTitle.
   ///
   /// In en, this message translates to:
@@ -17211,36 +17205,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'plugin.json: type is not a kind of plugin this Hilody runs'**
   String get pluginsReasonUnsupportedKind;
-
-  /// No description provided for @pluginsReasonBadHost.
-  ///
-  /// In en, this message translates to:
-  /// **'hosts: “{detail}” is not a public domain name'**
-  String pluginsReasonBadHost(String detail);
-
-  /// No description provided for @pluginsReasonBadWildcard.
-  ///
-  /// In en, this message translates to:
-  /// **'hosts: “{detail}” is not a valid wildcard: write *. and then a public domain name'**
-  String pluginsReasonBadWildcard(String detail);
-
-  /// No description provided for @pluginsReasonWildcardNotAllowed.
-  ///
-  /// In en, this message translates to:
-  /// **'hosts: “{detail}”: only music source plugins may use a wildcard host'**
-  String pluginsReasonWildcardNotAllowed(String detail);
-
-  /// No description provided for @pluginsReasonSharedHosting.
-  ///
-  /// In en, this message translates to:
-  /// **'hosts: “{detail}” covers a shared-hosting domain, where anyone can get a subdomain'**
-  String pluginsReasonSharedHosting(String detail);
-
-  /// No description provided for @pluginsReasonTooManyWildcards.
-  ///
-  /// In en, this message translates to:
-  /// **'hosts: “{detail}” is over the limit of {max} wildcard hosts'**
-  String pluginsReasonTooManyWildcards(String detail, int max);
 
   /// No description provided for @pluginsReasonMissingScript.
   ///

@@ -17,7 +17,6 @@ PluginRow _row(String id, String kind, {int? removedAt}) => PluginRow(
   manifestJson: '{}',
   packageSha256: 'a' * 64,
   origin: 'file',
-  consentedHostsJson: '[]',
   installedAt: 1,
   updatedAt: 1,
   removedAt: removedAt,

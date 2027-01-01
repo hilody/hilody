@@ -109,22 +109,14 @@ void main() {
       expect(await slugsOf(id), ['old']);
     });
 
-    test('an entry with a reserved host is left out and logged', () async {
+    test('an invalid entry is left out and logged', () async {
       final id = await addRepo('a.example.com');
       final logged = <String>[];
       final sub = Logger.root.onRecord.listen((r) => logged.add(r.message));
       addTearDown(sub.cancel);
       final good = jsonDecode(utf8.decode(catalogBytes(['good']))) as Map;
       final bad = jsonDecode(
-        utf8.decode(
-          catalogBytes(
-            ['bad'],
-            over: {
-              'hosts': ['*.example'],
-              'type': 'streaming',
-            },
-          ),
-        ),
+        utf8.decode(catalogBytes(['bad'], over: {'size': 0})),
       ) as Map;
       (good['data'] as List).addAll(bad['data'] as List);
       fetcher.answer = (_) async => served(utf8.encode(jsonEncode(good)));

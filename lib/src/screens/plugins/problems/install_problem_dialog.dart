@@ -21,12 +21,6 @@ Future<bool> showInstallProblem(BuildContext context, InstallProblem problem) {
             : l10n.pluginsProblemPluginBody(problem.subject),
         reasonsTitle: l10n.pluginsProblemReasons,
         reasons: reasons,
-        after: hasHostReason(problem)
-            ? Text(
-                l10n.pluginsProblemHostsNote,
-                style: Theme.of(context).textTheme.bodySmall,
-              )
-            : null,
       );
     // The plugin uses an API (or a type) this app does not know: no reasons.
     case InstallProblemKind.newerApp:

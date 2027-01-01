@@ -346,7 +346,6 @@ void main() {
         manifestJson: manifestJson,
         packageSha256: 'a' * 64,
         origin: 'repo',
-        consentedHostsJson: '["old.example.com"]',
         installedAt: 1,
         updatedAt: 1,
       );

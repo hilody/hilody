@@ -122,7 +122,7 @@ class AppDatabase extends $AppDatabase {
   /// Current schema version supported by this build; shared with
   /// [configureConnection] so newer databases are refused before persistent
   /// pragmas run.
-  static const int currentSchemaVersion = 10;
+  static const int currentSchemaVersion = 11;
 
   final bool _isReferenceDatabase;
 
@@ -500,6 +500,17 @@ class AppDatabase extends $AppDatabase {
                 index.entityName,
                 plan.expectedObjects['index:${index.entityName}']!,
               );
+            }
+          }
+          if (from < 11) {
+            final expected = plan.expectedObjects['table:plugins']!;
+            // Dropped in place: rebuilding the table would delete its rows,
+            // which `plugin_data` refers to with ON DELETE RESTRICT.
+            if (!await _matchesSchemaObject('table', 'plugins', expected)) {
+              await customStatement(
+                'ALTER TABLE "plugins" DROP COLUMN "consented_hosts_json"',
+              );
+              await _verifySchemaObject('table', 'plugins', expected);
             }
           }
         });

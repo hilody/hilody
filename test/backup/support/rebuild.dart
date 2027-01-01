@@ -97,7 +97,6 @@ Future<void> rebuild(AppDatabase db, Map<String, List<Row>> lines) async {
           'api_version': 1,
           'manifest_json': '{}',
           'package_sha256': 'x',
-          'consented_hosts_json': '[]',
           'installed_at': 0,
           'updated_at': 0,
         },
