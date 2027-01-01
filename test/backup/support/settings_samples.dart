@@ -257,4 +257,5 @@ Map<String, SettingSample> settingSamples() => {
   }),
   'playback.seek_skin_random': _flip(seekSkinRandomSetting),
   'playback.seek_skin_random_builtins': _flip(seekSkinRandomBuiltinsSetting),
+  'playback.preload_next': _flip(preloadNextSetting),
 };

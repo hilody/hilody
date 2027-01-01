@@ -48,7 +48,7 @@ extension StreamStoreUpkeep on StreamStore {
         final copy = p.withoutExtension(e.path); // <item>.<code>
         final entry = await _entryAt('${p.withoutExtension(copy)}.json');
         if (entry != null && copy.endsWith('.${entry.code}')) {
-          bytes += entry.ranges.length;
+          bytes += entry.ranges.length - entry.padding;
         } else if (enabled) {
           // Left by a clear. In another window's folder it is not stored yet.
           try {
@@ -81,7 +81,7 @@ extension StreamStoreUpkeep on StreamStore {
       if (held && total - freed <= cap) break;
       for (final copy in await _evictionOrder(held: held)) {
         if (freed >= total - _target(cap)) break;
-        freed += copy.ranges.length;
+        freed += copy.bytes;
       }
     }
     return freed;
@@ -113,7 +113,7 @@ extension StreamStoreUpkeep on StreamStore {
         final slot = copy._slot;
         // Both may have changed while an earlier song was being deleted.
         if (slot.holds > 0 || !identical(slot.current, copy)) continue;
-        freed += copy.ranges.length;
+        freed += copy.bytes;
         await _retire(slot);
       }
     }

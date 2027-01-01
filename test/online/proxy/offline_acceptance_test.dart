@@ -39,9 +39,6 @@ class _LatePort implements RemotePlayback {
   RemoteFailure? startLost(Uri uri) => target.startLost(uri);
 
   @override
-  void prepare(Uri uri) => target.prepare(uri);
-
-  @override
   bool dropCached(Uri uri) => target.dropCached(uri);
 }
 

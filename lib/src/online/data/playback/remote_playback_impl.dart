@@ -20,7 +20,6 @@ import '../../../playback/data/stream_proxy/loopback_listener.dart';
 import '../../../playback/data/stream_proxy/network_wake.dart';
 import '../proxy/playthroughs.dart';
 import '../proxy/plugin_stream_cache.dart';
-import '../proxy/prepare_flow.dart';
 import '../proxy/proxy_handler.dart';
 import '../../../playback/data/stream_proxy/proxy_routes.dart';
 import '../../../playback/data/stream_proxy/proxy_limits.dart';
@@ -234,17 +233,6 @@ class OnlineRemotePlayback implements RemotePlayback {
   RemoteFailure? startLost(Uri uri) {
     final key = canonicalProxyUrl(uri.toString());
     return key == null ? null : playthroughs.startLost(key);
-  }
-
-  /// Warms [uri] without serving it; the engine's open adopts it.
-  @override
-  void prepare(Uri uri) {
-    if (_closed || !listener.isUp) return;
-    PrepareFlow(playthroughs)
-        .run(uri)
-        .catchError(
-          (Object e) => _log.warning('prepare failed (${e.runtimeType})'),
-        );
   }
 
   @override

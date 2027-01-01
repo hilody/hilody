@@ -71,6 +71,7 @@ Future<HlsOpenResult> openHls(
   required DateTime Function() clock,
   required CancelToken cancel,
   required Duration Function() left,
+  void Function()? onNoStore,
 }) async {
   final site = view.site;
   final started = Stopwatch()..start();
@@ -82,6 +83,7 @@ Future<HlsOpenResult> openHls(
     clock: clock,
     cancel: cancel,
     left: left,
+    onNoStore: onNoStore,
   );
   final LoadedMedia load;
   switch (loaded) {
@@ -110,6 +112,7 @@ Future<HlsOpenResult> openHls(
     cap: limits.maxInitBytes,
     deadline: budget,
     cancel: cancel,
+    onNoStore: onNoStore,
   );
   if (got is! WholeOk) {
     return Err(

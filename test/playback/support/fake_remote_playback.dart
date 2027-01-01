@@ -43,7 +43,6 @@ class FakeRemotePlayback implements RemotePlayback {
   final refs = <RemoteTrackRef>[];
   int urlForCalls = 0;
   int openOptionsCalls = 0;
-  int prepareCalls = 0;
   final abandonedFutures = <Future<void>>[];
   int abandonedCount = 0;
 
@@ -98,9 +97,6 @@ class FakeRemotePlayback implements RemotePlayback {
     if (boom != null) throw boom;
     return lost[uri] ?? lostFallback;
   }
-
-  @override
-  void prepare(Uri uri) => prepareCalls++;
 
   /// URIs that play a bad stored copy; each answers `dropCached` true once.
   final badCopies = <Uri>{};

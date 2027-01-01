@@ -5,10 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/data/stream_cache/stream_store.dart';
+import 'package:hilody/src/playback/data/stream_proxy/playthrough.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/player_ready.dart';
@@ -17,23 +20,32 @@ import 'package:hilody/src/playback/state/stream_store_provider.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
 import '../stream_cache/store_harness.dart';
+import '../stream_proxy/support/cache_harness.dart';
 import '../support/controller_harness.dart';
+import '../support/opened_stores.dart';
+
+class _Network implements NetworkCost {
+  final events = StreamController<NetworkCostLevel>.broadcast();
+  @override
+  NetworkCostLevel current = NetworkCostLevel.unmetered;
+  @override
+  Stream<NetworkCostLevel> get changes => events.stream;
+  @override
+  Future<void> dispose() async {}
+}
 
 void main() {
   late Directory root;
   late MemorySettingsStore settings;
-  late _OpenedStores opened;
+  late OpenedStores opened;
 
   setUp(() async {
-    opened = _OpenedStores();
+    opened = OpenedStores();
     root = await Directory.systemTemp.createTemp('store');
     settings = MemorySettingsStore();
   });
   tearDown(() async {
-    // A container closes its store without waiting, and closing still writes.
-    for (final store in opened.stores) {
-      await store.close();
-    }
+    await opened.close();
     await root.delete(recursive: true);
   });
 
@@ -78,6 +90,90 @@ void main() {
     expect(store.enabled, isFalse);
     await store.close();
   });
+
+  test('the next song is fetched only when switched on, on a free network '
+      'and with the cache on', () async {
+    final network = _Network();
+    final c = container([networkCostProvider.overrideWithValue(network)]);
+    final store = c.read(streamStoreProvider);
+    await store.ready;
+    final filler = c.read(nextFillerProvider);
+    expect(filler.allowed(), isTrue);
+
+    for (final level in NetworkCostLevel.values) {
+      network.current = level;
+      expect(filler.allowed(), level == NetworkCostLevel.unmetered);
+    }
+    network.current = NetworkCostLevel.unmetered;
+
+    await writeSetting(settings, preloadNextSetting, false);
+    expect(filler.allowed(), isFalse);
+    await writeSetting(settings, preloadNextSetting, true);
+    expect(filler.allowed(), isTrue);
+
+    await setMb(0);
+    await applied(store);
+    expect(filler.allowed(), isFalse);
+  });
+
+  for (final (name, stop) in <(String, Future<void> Function(_Network))>[
+    (
+      'the network turns metered',
+      (network) async {
+        network.current = NetworkCostLevel.metered;
+        network.events.add(network.current);
+      },
+    ),
+    (
+      'it is switched off',
+      (_) => writeSetting(settings, preloadNextSetting, false),
+    ),
+  ]) {
+    test('a download ahead stops when $name', () {
+      // The wait before a download is skipped: nothing here waits for time.
+      const wait = Duration(seconds: 2);
+      return runZoned(
+        () async {
+          final network = _Network();
+          final c = container([networkCostProvider.overrideWithValue(network)]);
+          final store = c.read(streamStoreProvider);
+          await store.ready;
+          final filler = c.read(nextFillerProvider);
+          expect(filler.settle, wait);
+
+          final data = patternedMp3(64 << 10);
+          final hub = CacheHub(RangeServer(data), cacheLimits);
+          final gate = Completer<void>();
+          final background = RangeServer(data)..hold = gate.future;
+          final next = cachePlaythrough(store, hub, background: background);
+          await openFrom(store, hub, next);
+          next.opened.complete(const OpenDone());
+          next.refs = 1;
+          filler.watch(next);
+          while (background.asked.isEmpty) {
+            await pumpEventQueue();
+          }
+
+          await stop(network);
+          await pumpEventQueue();
+          gate.complete();
+          await pumpEventQueue();
+          expect(background.cancelled, isTrue);
+          next.end();
+          c.dispose();
+          await store.close();
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) =>
+              parent.createTimer(
+                zone,
+                duration == wait ? Duration.zero : duration,
+                callback,
+              ),
+        ),
+      );
+    });
+  }
 
   test('a stored limit that is not on offer reads as the default', () {
     for (final odd in [-1, 700, 1 << 40, 512.5, '512', true, null]) {
@@ -277,13 +373,4 @@ void main() {
       for (final i in [0, 3, 2, 1]) uid[h.tracks[i].value],
     ]);
   });
-}
-
-final class _OpenedStores extends ProviderObserver {
-  final stores = <StreamStore>[];
-
-  @override
-  void didAddProvider(ProviderObserverContext context, Object? value) {
-    if (value is StreamStore) stores.add(value);
-  }
 }

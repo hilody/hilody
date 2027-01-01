@@ -171,6 +171,18 @@ final Setting<List<ClearedRange>> clearedRangesSetting =
       ],
     );
 
+/// Settings key `playback.preload_next`, default on: with the stream cache on,
+/// the next song is downloaded ahead on a network that costs nothing.
+final Setting<bool> preloadNextSetting = Setting<bool>(
+  'playback.preload_next',
+  true,
+  decode: (json) {
+    if (json is bool) return json;
+    throw FormatException('Not a bool: $json');
+  },
+  encode: (v) => v,
+);
+
 /// Settings key `playback.history_enabled`, default on. Off: no new listen is
 /// written to the play log; the rows already there stay.
 final Setting<bool> historyEnabledSetting = Setting<bool>(
