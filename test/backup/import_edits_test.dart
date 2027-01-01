@@ -17,6 +17,7 @@ import 'package:hilody/src/library/data/edits/track_edits_service.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
+import 'package:hilody/src/library/data/scan/album_resolve_pass.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
@@ -26,6 +27,7 @@ import 'package:hilody/src/lyrics/data/online/reject_store.dart';
 import 'package:hilody/src/lyrics/data/reading/reading_prefs_store.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_prefs_store.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/edits/plugin_track_rebuilder.dart';
 import 'package:hilody/src/playback/data/db_song_speed_store.dart';
@@ -746,6 +748,11 @@ void main() {
     expect(await one('SELECT count(*) FROM lyrics_rejects'), 1);
   });
 
+  Future<int> found(String word) async => await one(
+    'SELECT count(*) FROM track_search '
+    "WHERE track_search MATCH '$word'",
+  ) as int;
+
   test('a copy that was excluded leaves the one file here alone', () async {
     final old = openTestDb();
     addTearDown(old.close);
@@ -873,5 +880,66 @@ void main() {
     expect((await run(renamed())).waiting, greaterThan(0));
 
     expect(await one('SELECT rating FROM tracks'), isNull);
+  });
+
+  test('a renamed album stays one album and keeps its cover', () async {
+    final here = await folder('L-new');
+    final ids = [
+      await track(here, 'f/a.mp3'),
+      await track(here, 'f/b.mp3', {'artist': 'Bob'}),
+    ];
+    await db.customStatement(
+      "UPDATE track_artists SET artist_key = 'bob', artist_name = 'Bob' "
+      'WHERE track_id = ?',
+      [ids.last],
+    );
+    await scanned(here);
+    // The keys and the grouping a scan gives.
+    final rebuilder = TagTrackRebuilder(() => _rules);
+    final stored = await readStoredTags(db, ids);
+    await rebuilder.rebuild(db, [
+      for (final tags in stored.values)
+        TrackRebuild(
+          stored: tags,
+          base: rebuilder.capture(tags),
+          edits: const TrackEdits.empty(),
+        ),
+    ], now: 1);
+    await albumResolvePass(db);
+    Future<Set<String>> albums() async => {
+      for (final row in await all(
+        'SELECT album_artist_key, album_title_key FROM tracks',
+      ))
+        AlbumKey(
+          row['album_artist_key']! as String,
+          row['album_title_key']! as String,
+        ).encode(),
+    };
+    final before = (await albums()).single;
+    await insertRow(db, 'custom_covers', {
+      'kind': 'album',
+      'item_key': before,
+      'cover_key': 'ab/${'c' * 32}',
+      'updated_at': 1,
+    });
+
+    await run(
+      backup({
+        BackupPart.sources: [_folderSource],
+        BackupPart.tracks: [
+          song('a', 'L-old', 'f/a.mp3'),
+          song('b', 'L-old', 'f/b.mp3'),
+        ],
+        BackupPart.trackEdits: [
+          for (final uid in const ['a', 'b'])
+            _editLine(uid, {TrackEditField.album: 'Renamed'}),
+        ],
+      }),
+    );
+
+    final after = (await albums()).single;
+    expect(after, isNot(before));
+    expect(await one('SELECT item_key FROM custom_covers'), after);
+    expect(await found('renamed'), 2);
   });
 }
