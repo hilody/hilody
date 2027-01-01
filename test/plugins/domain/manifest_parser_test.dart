@@ -319,19 +319,15 @@ void main() {
       );
     });
 
-    test('refuses config, which can open addresses outside hosts', () {
-      for (final config in [
-        <String, Object?>{},
-        {
-          'server': {'title': 'S', 'mode': 'input', 'format': 'url'},
-        },
-      ]) {
-        expectInvalid(metadataManifest((j) => j['config'] = config), 'config');
-      }
-      expect(
-        parseOk(metadataManifest((j) => j['config'] = null)).config,
-        isEmpty,
-      );
+    test('may have a settings form', () {
+      final config = parseOk(
+        metadataManifest(
+          (j) => j['config'] = {
+            'server': {'title': 'S', 'mode': 'input', 'format': 'url'},
+          },
+        ),
+      ).config;
+      expect(config.single.key, 'server');
     });
   });
 

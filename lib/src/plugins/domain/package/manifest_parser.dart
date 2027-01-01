@@ -85,8 +85,6 @@ PluginManifest _read(String text) {
   final isChat = kind == PluginKind.aiChat;
   if (!isChat && root['chat'] != null) invalid('chat');
   final chat = isChat ? readChatSpec(root['chat']) : null;
-  // Older app versions refuse a metadata plugin with `config`.
-  if (kind == PluginKind.metadata && root['config'] != null) invalid('config');
   final config = readConfigSchema(root['config']);
   if (kind == PluginKind.aiTranslate) requireTuneFields(config);
   if (chat != null) requireChatFields(config, chat);
