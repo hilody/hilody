@@ -40,6 +40,11 @@ class ImportSession {
   int favorites = 0;
   int savedItems = 0;
   int savedItemTracks = 0;
+
+  /// Rows written for what the user set per song, tag edits included.
+  int songSettings = 0;
+  int excludedFolders = 0;
+  int cloudFolders = 0;
   int unmatched = 0;
   int invalid = 0;
 
@@ -82,6 +87,7 @@ const _temporary = [
   'restore_items',
   'restore_wait',
   'restore_due',
+  'restore_accounts',
 ];
 
 /// The TEMP tables of a run. They live in memory, so they hold what matching
@@ -120,6 +126,9 @@ Future<void> createImportTables(ImportSession s) async {
         'track TEXT, source TEXT, payload TEXT)',
     // The waiting plays a retry can write.
     'CREATE TEMP TABLE restore_due (id INTEGER PRIMARY KEY)',
+    // Accounts of the file, and whether its folders are taken.
+    'CREATE TEMP TABLE restore_accounts (source_id INTEGER PRIMARY KEY, '
+        'take INTEGER NOT NULL)',
   ]) {
     await s.run(sql);
   }

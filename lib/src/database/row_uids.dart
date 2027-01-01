@@ -73,6 +73,9 @@ const favoritesPlaylistUid = 'favorites';
 String favoriteEntryUid(String playlistUid, String trackUid) =>
     stableUid('fav', [playlistUid, trackUid]);
 
+/// Uid of a kept copy of lyrics: `pin:` + hash(track uid).
+String lyricsPinUid(String trackUid) => stableUid('pin', [trackUid]);
+
 /// Uid of a saved item: `saved:` + hash(source uid, kind, remote id).
 String savedItemUid(String sourceUid, String kind, String remoteId) =>
     stableUid('saved', [sourceUid, kind, remoteId]);

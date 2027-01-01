@@ -7,6 +7,7 @@ import '../../../library/domain/scan/album_grouping.dart';
 import '../../../library/domain/scan/read_rules.dart';
 import '../../domain/backup_format.dart';
 import 'import_apply.dart';
+import 'import_edits.dart';
 import 'import_matching.dart';
 import 'import_pending.dart';
 import 'import_plays.dart';
@@ -46,11 +47,23 @@ Future<void> retryPending(
       });
       if (!await _anythingToDo(session, limits)) return false;
       for (final part in const [
+        // Adding a folder shows its hidden songs again: before the exclusions.
+        BackupPart.cloudFolders,
+        // Before the songs: one in an excluded folder is created hidden.
+        BackupPart.excludedFolders,
         BackupPart.tracks,
         BackupPart.libraryTracks,
         BackupPart.playlistEntries,
         BackupPart.savedItems,
         BackupPart.savedItemTracks,
+        BackupPart.trackUser,
+        BackupPart.trackEdits,
+        BackupPart.songSpeeds,
+        BackupPart.trackLyricsChoices,
+        BackupPart.lyricsPins,
+        BackupPart.lyricsRejects,
+        BackupPart.trackReadingPrefs,
+        BackupPart.trackTranslationPrefs,
       ]) {
         await _each(db, part, limits, (batch, ids) async {
           await _recall(session, part, batch);
@@ -137,11 +150,14 @@ Future<bool> _anythingToDo(ImportSession s, BackupLimits limits) async {
   });
   if (creatable) return true;
   if (await s.count('SELECT count(*) AS n FROM restore_map') > 0) return true;
-  // A saved item needs only its source, and no scan brings that.
+  // A saved item or a folder needs only its source, and no scan brings that.
+  final folders = folderParts.map((p) => "'${p.folder}'").join(', ');
   return await s.count(
-        'SELECT count(*) AS n FROM restore_pending '
-        "WHERE part = '${BackupPart.savedItems.folder}' AND source_ref IN "
-        '(SELECT uid FROM restore_source WHERE source_id IS NOT NULL)',
+        'SELECT count(*) AS n FROM restore_pending AS p '
+        'JOIN restore_source AS o ON o.uid = p.source_ref '
+        'AND o.source_id IS NOT NULL '
+        "WHERE p.part = '${BackupPart.savedItems.folder}' "
+        'OR (p.part IN ($folders) AND o.removed = 0)',
       ) >
       0;
 }

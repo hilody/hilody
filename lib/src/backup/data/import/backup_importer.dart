@@ -22,7 +22,8 @@ import 'import_tables.dart';
 final _log = Logger('backup.import');
 
 /// Imports the file [reader] reads: sources, songs, Library, playlists,
-/// Favorites, saved items and history. Other parts are passed over.
+/// Favorites, saved items, history, what was set per song and the excluded and
+/// cloud folders. Other parts are passed over.
 ///
 /// Everything but the history is one transaction. The history follows, one
 /// transaction per batch: a large one would hold the only connection too long.
@@ -73,6 +74,9 @@ Future<BackupImportResult> importBackup(
       savedItems: session.savedItems,
       savedItemTracks: session.savedItemTracks,
       plays: plays,
+      songSettings: session.songSettings,
+      excludedFolders: session.excludedFolders,
+      cloudFolders: session.cloudFolders,
     ),
     unmatched: session.unmatched + unmatchedPlays + droppedPlays,
     invalid: session.invalid,

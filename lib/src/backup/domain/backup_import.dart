@@ -77,6 +77,9 @@ class BackupImportCounts {
     this.savedItems = 0,
     this.savedItemTracks = 0,
     this.plays = 0,
+    this.songSettings = 0,
+    this.excludedFolders = 0,
+    this.cloudFolders = 0,
   });
 
   final int sources;
@@ -97,6 +100,12 @@ class BackupImportCounts {
   final int savedItemTracks;
   final int plays;
 
+  /// Changes to what is set per song: rating, lyrics offset, exclusion, tag
+  /// edit, speed, lyrics and reading choices. One song may count several times.
+  final int songSettings;
+  final int excludedFolders;
+  final int cloudFolders;
+
   int get total =>
       sources +
       songs +
@@ -105,7 +114,10 @@ class BackupImportCounts {
       playlistEntries +
       savedItems +
       savedItemTracks +
-      plays;
+      plays +
+      songSettings +
+      excludedFolders +
+      cloudFolders;
 }
 
 class BackupImportResult {

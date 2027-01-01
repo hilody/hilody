@@ -133,6 +133,39 @@ _waiting(BackupPart part, {required bool retry}) {
                 'WHERE m.uid = ${_field('track')})'
           : _unmapped,
     ),
+    // One line per song; a reject is one per refused result.
+    BackupPart.trackUser ||
+    BackupPart.trackEdits ||
+    BackupPart.songSpeeds ||
+    BackupPart.trackLyricsChoices ||
+    BackupPart.lyricsPins ||
+    BackupPart.trackReadingPrefs ||
+    BackupPart.trackTranslationPrefs => (
+      key: _field('track'),
+      track: track,
+      source: null,
+      payload: withTrack,
+      where: _unmapped,
+    ),
+    BackupPart.lyricsRejects => (
+      key:
+          'json_array(${_field('track')}, ${_field('provider_id')}, '
+          '${_field('remote_id')})',
+      track: track,
+      source: null,
+      payload: withTrack,
+      where: _unmapped,
+    ),
+    // Waits while its source is not here, or is removed.
+    BackupPart.excludedFolders || BackupPart.cloudFolders => (
+      key: uid,
+      track: null,
+      source: _field('source'),
+      payload: 'x.value',
+      where:
+          '${_field('source')} NOT IN (SELECT uid FROM restore_source '
+          'WHERE source_id IS NOT NULL AND removed = 0)',
+    ),
     _ => null,
   };
 }
@@ -166,7 +199,7 @@ Future<void> settle(
         jsonList(await foreignContexts(s, batch)).value,
     ],
   );
-  if (part != BackupPart.tracks && part != BackupPart.sources) {
+  if (!_serving.contains(part.folder)) {
     s.waiting += await s.count('SELECT count(*) AS n FROM restore_wait');
   }
   if (ids != null) {
