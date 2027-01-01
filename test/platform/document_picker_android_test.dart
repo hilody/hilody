@@ -58,6 +58,40 @@ void main() {
           .setMockMethodCallHandler(channel, null);
     });
 
+    test('readFile sends the target path and names its failures', () async {
+      const doc = PickedDocument(name: 'b.zip', handle: 'content://d');
+      MethodCall? sent;
+      handler = (call) async {
+        sent = call;
+        return null;
+      };
+      expect(
+        await picker.readFile(doc, File('/cache/c.zip'), maxBytes: 9),
+        isA<Ok<void, DocumentError>>(),
+      );
+      expect(sent!.method, 'readFile');
+      expect(sent!.arguments, {
+        'uri': 'content://d',
+        'path': '/cache/c.zip',
+        'max': 9,
+      });
+      for (final (code, error) in const [
+        ('too_large', DocumentError.tooLarge),
+        ('no_space', DocumentError.noSpace),
+        ('io', DocumentError.unreadable),
+      ]) {
+        handler = (_) async => throw PlatformException(code: code);
+        expect(
+          await picker.readFile(doc, File('/cache/c.zip'), maxBytes: 9),
+          isA<Err<void, DocumentError>>().having(
+            (e) => e.error,
+            'error',
+            error,
+          ),
+        );
+      }
+    });
+
     test('cancel returns null', () async {
       handler = (_) async => null;
       expect(await picker.openDocument(_filter), isNull);

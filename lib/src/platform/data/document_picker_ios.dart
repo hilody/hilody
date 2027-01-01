@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../../foundation/disk_full.dart';
 import '../../foundation/result.dart';
 import '../domain/document_picker.dart';
 import 'document_channel.dart';
@@ -30,6 +31,29 @@ class IosDocumentPicker implements DocumentPicker {
     PickedDocument doc, {
     required int maxBytes,
   }) => _documents.read(doc, maxBytes: maxBytes);
+
+  // shortcut: iOS takes the whole document in memory through [read]; copy it
+  // piece by piece once import is checked on an iPhone.
+  @override
+  Future<Result<void, DocumentError>> readFile(
+    PickedDocument doc,
+    File target, {
+    required int maxBytes,
+  }) async {
+    switch (await read(doc, maxBytes: maxBytes)) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(:final value):
+        try {
+          await target.writeAsBytes(value, flush: true);
+          return const Ok(null);
+        } on FileSystemException catch (e) {
+          return Err(
+            isDiskFull(e) ? DocumentError.noSpace : DocumentError.unreadable,
+          );
+        }
+    }
+  }
 
   @override
   DocumentExport get exportDocument => _export;

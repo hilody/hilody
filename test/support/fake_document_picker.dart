@@ -13,7 +13,7 @@ import 'package:hilody/src/platform/domain/document_picker.dart';
 /// `setUp`: outside one `addTearDown` is a usage error, and in `setUpAll` the
 /// failure lands on `(tearDownAll)`, charged to the group.
 ///
-/// Handlers: [onOpen], [onCreate], [onRead], [onWrite], [onWriteFile],
+/// Handlers: [onOpen], [onCreate], [onRead], [onReadFile], [onWrite], [onWriteFile],
 /// [onDiscard] (which answers [discardResult]). The
 /// plain fake never enforces `maxBytes`: [onRead] returns what its handler
 /// returns, so a test can prove the app's own size cap with a reader that
@@ -30,6 +30,7 @@ class FakeDocumentPicker implements DocumentPicker {
   }
 
   /// Reads, writes and discards in memory; open and create stay strict.
+  /// `readFile` writes the bytes of the handle to its target.
   /// [files] by handle (fill with [put]); a missing handle is `unreadable`,
   /// a file over `maxBytes` is `tooLarge` (the real picker's contract).
   /// [writeResult] other than `Ok` records nothing; [writeThrows] is thrown
@@ -41,6 +42,13 @@ class FakeDocumentPicker implements DocumentPicker {
       if (bytes == null) return const Err(DocumentError.unreadable);
       if (bytes.length > maxBytes) return const Err(DocumentError.tooLarge);
       return Ok(bytes);
+    };
+    onReadFile = (doc, target, maxBytes) async {
+      final bytes = files[doc.handle];
+      if (bytes == null) return const Err(DocumentError.unreadable);
+      if (bytes.length > maxBytes) return const Err(DocumentError.tooLarge);
+      target.writeAsBytesSync(bytes);
+      return const Ok(null);
     };
     onWrite = (target, bytes) async {
       if (writeThrows != null) throw writeThrows!;
@@ -61,6 +69,12 @@ class FakeDocumentPicker implements DocumentPicker {
     int maxBytes,
   )?
   onRead;
+  Future<Result<void, DocumentError>> Function(
+    PickedDocument doc,
+    File target,
+    int maxBytes,
+  )?
+  onReadFile;
   Future<Result<void, DocumentError>> Function(
     SaveTarget target,
     Uint8List bytes,
@@ -142,6 +156,17 @@ class FakeDocumentPicker implements DocumentPicker {
     reads++;
     lastMaxBytes = maxBytes;
     return handler(doc, maxBytes);
+  }
+
+  @override
+  Future<Result<void, DocumentError>> readFile(
+    PickedDocument doc,
+    File target, {
+    required int maxBytes,
+  }) async {
+    final handler = onReadFile ?? _strict('readFile');
+    lastMaxBytes = maxBytes;
+    return handler(doc, target, maxBytes);
   }
 
   @override

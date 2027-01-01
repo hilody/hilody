@@ -30,8 +30,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Single-document access through the Storage Access Framework (channel
- * `hilody/documents`): open and create dialogs, bounded read, write of bytes
- * or of a file (read back), discard.
+ * `hilody/documents`): open and create dialogs, bounded read into memory or
+ * into a file, write of bytes or of a file (read back), discard.
  *
  * This is a process-level object: the engine is cached and outlives any one
  * activity, so the pending dialog request lives here, not in an activity. The
@@ -47,6 +47,8 @@ object DocumentChannel {
     private const val ORPHAN_CHECK_MS = 2000L
 
     private const val PROVIDER_DEADLINE_MS = 30_000L
+    // A whole document is copied, maybe from a slow provider.
+    private const val COPY_DEADLINE_MS = 10 * 60_000L
 
     // No queue: a call never waits behind a stalled provider, and when every
     // thread is stuck the next one is refused at once.
@@ -150,7 +152,7 @@ object DocumentChannel {
                 }
                 launch(intent, result)
             }
-            "read", "write", "writeFile", "discard" -> io(context, call, result)
+            "read", "readFile", "write", "writeFile", "discard" -> io(context, call, result)
             else -> result.notImplemented()
         }
     }
@@ -239,7 +241,8 @@ object DocumentChannel {
                 } catch (e: NotOpened) {
                     fail("not_opened", e)
                 } catch (e: FileNotFoundException) {
-                    fail("not_found", e)
+                    // A full storage can also show as a file that cannot be made.
+                    fail(if (isNoSpace(e)) "no_space" else "not_found", e)
                 } catch (e: SecurityException) {
                     fail("permission", e)
                 } catch (e: Throwable) {
@@ -306,10 +309,19 @@ object DocumentChannel {
             return
         }
         // A write or delete is not cut short: an error answer would not stop it.
-        val deadline = if (call.method == "read") PROVIDER_DEADLINE_MS else null
+        val deadline = when (call.method) {
+            "read" -> PROVIDER_DEADLINE_MS
+            "readFile" -> COPY_DEADLINE_MS
+            else -> null
+        }
         background(result, deadline) { signal ->
             when (call.method) {
                 "read" -> readBounded(context, uri, (call.argument<Number>("max") ?: 0).toLong(), signal)
+                "readFile" -> {
+                    val path = call.argument<String>("path") ?: throw FileNotFoundException("missing path")
+                    copyBounded(context, uri, File(path), (call.argument<Number>("max") ?: 0).toLong(), signal)
+                    null
+                }
                 "write" -> {
                     val bytes = call.argument<ByteArray>("bytes") ?: ByteArray(0)
                     openForWrite(context, uri).use { it.write(bytes) }
@@ -384,6 +396,32 @@ object DocumentChannel {
         open()
     } catch (e: Exception) {
         throw NotOpened(e)
+    }
+
+    /** Copies [uri] into [target], at most [max] bytes, 64 KiB at a time. No half file stays. */
+    private fun copyBounded(context: Context, uri: Uri, target: File, max: Long, signal: CancellationSignal) {
+        var copied = false
+        try {
+            val stream = context.contentResolver.openAssetFileDescriptor(uri, "r", signal)?.createInputStream()
+                ?: throw FileNotFoundException("no input stream")
+            stream.use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        signal.throwIfCanceled()
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        total += n
+                        if (total > max) throw TooLarge()
+                        output.write(buffer, 0, n)
+                    }
+                }
+            }
+            copied = true
+        } finally {
+            if (!copied) target.delete()
+        }
     }
 
     /** At most [max] bytes; one byte more is [TooLarge], so nothing bigger crosses the channel. */

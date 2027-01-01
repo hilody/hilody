@@ -27,6 +27,13 @@ class UnsupportedDocumentPicker implements DocumentPicker {
   }) async => const Err(DocumentError.unsupported);
 
   @override
+  Future<Result<void, DocumentError>> readFile(
+    PickedDocument doc,
+    File target, {
+    required int maxBytes,
+  }) async => const Err(DocumentError.unsupported);
+
+  @override
   Future<Result<void, DocumentError>> write(
     SaveTarget target,
     Uint8List bytes,
