@@ -459,7 +459,7 @@ mod all_tests {
     fn all_lists_hold_each_variant_once() {
         assert_unique(FetchOutcome::ALL, 8);
         assert_unique(ScriptStatus::ALL, 9);
-        assert_unique(ErrorKind::ALL, 9);
+        assert_unique(ErrorKind::ALL, 11);
         assert_unique(FetchFailureKind::ALL, 7);
         assert_unique(StreamOp::ALL, 3);
     }
