@@ -84,7 +84,7 @@ Future<void> importPlaylists(ImportSession s, String batch) async {
       ]),
     );
     if (added.isEmpty) continue;
-    s.playlists++;
+    if (uid != favoritesPlaylistUid) s.playlists++;
     final source = line.readNullable<int>('source_id');
     final locator = line.readNullable<String>('origin_locator');
     if (source == null || locator == null) continue;

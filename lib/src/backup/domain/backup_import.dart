@@ -85,7 +85,7 @@ class BackupImportCounts {
   final int songs;
   final int libraryTracks;
 
-  /// Favorites included when the device had none.
+  /// The user's own, not Favorites.
   final int playlists;
 
   /// Favorites included.

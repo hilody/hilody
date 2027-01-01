@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -135,15 +134,9 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
   }
 
   /// What came in with this import.
-  String _added(
-    AppLocalizations l,
-    BackupImportCounts counts,
-    BackupSummary summary,
-  ) {
-    // Favorites counts as a playlist on a device that had none.
-    final playlists = min(counts.playlists, summary.userPlaylists);
+  String _added(AppLocalizations l, BackupImportCounts counts) {
     return [
-      if (playlists > 0) l.settingsImportDonePlaylists(playlists),
+      if (counts.playlists > 0) l.settingsImportDonePlaylists(counts.playlists),
       if (counts.favorites > 0) l.settingsImportDoneFavorites(counts.favorites),
       if (counts.plays > 0) l.settingsImportDonePlays(counts.plays),
     ].join(', ');
@@ -237,7 +230,7 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
         l.settingsImportNothing,
         whole && !_skipsParts(summary) ? l.settingsImportNothingDesc : null,
       ),
-      _ => (l.settingsImportDone, _added(l, result.counts, summary)),
+      _ => (l.settingsImportDone, _added(l, result.counts)),
     };
     return [
       Semantics(

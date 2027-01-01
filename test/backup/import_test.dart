@@ -1137,6 +1137,8 @@ void main() {
     });
     final first = (await run(file)).counts;
     expect((first.playlistEntries, first.favorites), (2, 1));
+    // Favorites is new to the device and is not one of the user's playlists.
+    expect(first.playlists, 1);
 
     await db.customStatement('UPDATE playlist_entries SET deleted_at = 5');
     final again = (await run(file)).counts;

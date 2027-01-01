@@ -223,7 +223,7 @@ void main() {
           BackupImportStatus.done,
           unmatched: 9,
           counts: const BackupImportCounts(
-            playlists: 25,
+            playlists: 2,
             playlistEntries: 400,
             favorites: 300,
             plays: 8000,
@@ -235,8 +235,8 @@ void main() {
     expect(
       find.text(
         [
-          // Favorites is one of the 25 lists.
-          en.settingsImportDonePlaylists(24),
+          // What came in, not what the file holds.
+          en.settingsImportDonePlaylists(2),
           en.settingsImportDoneFavorites(300),
           en.settingsImportDonePlays(8000),
         ].join(', '),
