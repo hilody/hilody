@@ -119,9 +119,10 @@ Future<void> createImportTables(ImportSession s) async {
     'CREATE INDEX temp.restore_tracks_file '
         'ON restore_tracks (name, size_bytes)',
     'CREATE INDEX temp.restore_tracks_title ON restore_tracks (title)',
-    // Song uid of the file to the song of this device.
+    // Song uid of the file to the song of this device. `claimed`: found by its
+    // file name or tags, so it may be a copy of that song.
     'CREATE TEMP TABLE restore_map (uid TEXT PRIMARY KEY, '
-        'track_id INTEGER NOT NULL)',
+        'track_id INTEGER NOT NULL, claimed INTEGER NOT NULL DEFAULT 0)',
     // Songs found by file or tags, not handed out yet.
     'CREATE TEMP TABLE restore_claim (uid TEXT PRIMARY KEY, '
         'track_id INTEGER NOT NULL, score INTEGER NOT NULL)',

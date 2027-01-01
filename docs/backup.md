@@ -279,8 +279,8 @@ time end as folders added together. The price: of two copies on the old device
 of which this one keeps only one, the other waits for good; *Discard* removes
 it. Song lines of music folders that share name and size, or the tags, with a
 waiting one are kept with it, as they still claim their own file. A song line
-no other line names is not in the file at all: a copy that has data and was
-excluded may then take the file of a copy that has none, and hide it.
+no other line names is not in the file at all: a copy that has data may then
+take the file of a copy that has none.
 
 A song edited on this device is compared in step 4 by the names of its file,
 kept in `track_edits.source`, so a second import finds the song the first one
@@ -319,7 +319,7 @@ All in the library transaction; a line whose song or source is not here waits.
 | Part | Rule against what the device has |
 |---|---|
 | `track_user` | rating and lyrics offset each by their own time, the later wins, and its time is kept when the values are the same |
-| `excluded_at` | added to a song that is not `remote` and not excluded; never to one restored on this device |
+| `excluded_at` | added to a song found by step 1 or 2 that is not `remote` and not excluded; never to one restored on this device. A song found by step 3 or 4 may be the copy the user keeps: it stays in sight, and the exclusion is dropped, not kept waiting |
 | `song_speeds`, `track_lyrics_choices`, `track_reading_prefs`, `track_translation_prefs`, `lyrics_pins` | the later `updated_at` wins the row |
 | `lyrics_rejects` | added; a key that is there stays |
 | `track_edits` | a field edited here stays, the others and the album id come from the file |

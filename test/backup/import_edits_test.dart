@@ -1022,4 +1022,40 @@ void main() {
     expect(await one('SELECT status FROM tracks'), 'hidden');
     expect(await folders(), hasLength(1));
   });
+
+  for (final (found, path, excludedAt) in const [
+    ('name', 'B/x.mp3', null),
+    ('path', 'A/x.mp3', 50),
+  ]) {
+    for (final retried in const [false, true]) {
+      test('a song found by its $found keeps to the exclusion rule'
+          '${retried ? ' on a retry' : ''}', () async {
+        final file = backup({
+          BackupPart.sources: [_folderSource],
+          BackupPart.tracks: [
+            song('t', 'L-old', 'A/x.mp3', {'size_bytes': 9}),
+          ],
+          BackupPart.trackUser: [
+            {'track': 't', 'excluded_at': 50},
+          ],
+        });
+        Future<void> addSong() async {
+          final here = await folder('L-new');
+          await track(here, path, {'size_bytes': 9});
+          await scanned(here);
+        }
+
+        if (!retried) await addSong();
+        final result = await run(file);
+        if (retried) {
+          await addSong();
+          await retry();
+        }
+
+        expect(await one('SELECT excluded_at FROM tracks'), excludedAt);
+        expect(result.invalid, 0);
+        expect(await pendingCount(db).getSingle(), 0);
+      });
+    }
+  }
 }

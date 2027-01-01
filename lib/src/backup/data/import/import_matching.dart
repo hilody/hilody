@@ -109,11 +109,11 @@ Future<void> loadSongLines(ImportSession s, String batch) async {
 /// The same row: the same uid, or the same path in the same source.
 Future<void> matchSameSongs(ImportSession s) async {
   await s.run(
-    'INSERT OR IGNORE INTO restore_map SELECT b.uid, t.id '
+    'INSERT OR IGNORE INTO restore_map (uid, track_id) SELECT b.uid, t.id '
     'FROM restore_batch AS b JOIN tracks AS t ON t.uid = b.uid',
   );
   await s.run(
-    'INSERT OR IGNORE INTO restore_map SELECT b.uid, t.id '
+    'INSERT OR IGNORE INTO restore_map (uid, track_id) SELECT b.uid, t.id '
     'FROM restore_batch AS b '
     'JOIN restore_source AS s ON s.uid = b.source_uid '
     'JOIN tracks AS t ON t.source_id = s.source_id '
@@ -129,7 +129,8 @@ Future<void> matchSongs(ImportSession s) async {
   // Android's shared storage does not tell letter case apart.
   if (s.androidStorage) {
     await s.run(
-      'INSERT OR IGNORE INTO restore_map SELECT b.uid, min(r.id) '
+      'INSERT OR IGNORE INTO restore_map (uid, track_id) '
+      'SELECT b.uid, min(r.id) '
       'FROM restore_batch AS b $_ofFolder '
       'JOIN restore_tracks AS r ON r.source_id = s.source_id '
       'AND r.lk = lower(b.locator) '
@@ -202,7 +203,7 @@ Future<void> _claim(
 /// waiting line remembers what they lost.
 Future<void> resolveClaims(ImportSession s) async {
   await s.run(
-    'INSERT OR IGNORE INTO restore_map SELECT uid, track_id FROM '
+    'INSERT OR IGNORE INTO restore_map SELECT uid, track_id, 1 FROM '
     '(SELECT uid, track_id, score, '
     'max(score) OVER (PARTITION BY track_id) AS top, '
     'count(*) OVER (PARTITION BY track_id, score) AS equals '

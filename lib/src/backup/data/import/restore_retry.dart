@@ -170,7 +170,7 @@ Future<bool> _anythingToDo(ImportSession s, BackupLimits limits) async {
 Future<void> _recall(ImportSession s, BackupPart part, String batch) async {
   if (part == BackupPart.tracks) return;
   await s.run(
-    'INSERT OR IGNORE INTO restore_map '
+    'INSERT OR IGNORE INTO restore_map (uid, track_id) '
     'SELECT x.track, t.id FROM ${lines(['track'])} AS x '
     'JOIN tracks AS t ON t.uid = x.track',
     [batch],

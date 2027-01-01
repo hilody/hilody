@@ -15,7 +15,9 @@ const songOfLine =
 const _maxLyricsBytes = 1024 * 1024;
 
 /// The rating and the lyrics offset each go by their own time. An exclusion has
-/// none: it is added, but never to a song restored here ([unexcludedPart]).
+/// none: it is added, but never to a song restored here ([unexcludedPart]), nor
+/// to one found by its file name or tags: hiding the copy the user keeps is
+/// worse than showing an excluded one again.
 Future<void> importTrackUser(ImportSession s, String batch) async {
   final from = lines([
     'track',
@@ -53,6 +55,7 @@ Future<void> importTrackUser(ImportSession s, String batch) async {
     'UPDATE tracks SET excluded_at = w.at, updated_at = ? '
     'FROM (SELECT m.track_id, min(x.excluded_at) AS at '
     'FROM $from AS x $songOfLine WHERE x.excluded_at IS NOT NULL '
+    'AND m.claimed = 0 '
     'GROUP BY m.track_id) AS w '
     'WHERE tracks.id = w.track_id AND tracks.excluded_at IS NULL '
     "AND tracks.status <> '${TrackStatus.remote}' "
