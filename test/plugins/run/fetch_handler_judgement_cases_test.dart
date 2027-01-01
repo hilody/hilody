@@ -42,7 +42,7 @@ void main() {
         ),
         limiter: PluginLimiter(spacing: Duration.zero),
       );
-      final ctx = streamJob(manifest: c.manifest);
+      final ctx = streamJob();
       final reply = await handler.handle(
         EngineFetchRequest(
           installId: c.installId,

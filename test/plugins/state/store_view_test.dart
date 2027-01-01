@@ -403,13 +403,29 @@ void main() {
       },
     );
 
-    test('searching the installed host finds the plugin', () async {
-      final c = _container(renamedFixture());
-      c
-          .read(storeFilterProvider.notifier)
-          .set(const StoreFilter(query: 'old.example'));
-      final view = await _view(c);
+    test('a declared host is not searched, in a repository or not', () async {
+      final fixture = renamedFixture();
+      final c = _container(
+        StoreFixture(
+          items: fixture.items,
+          live: [
+            ...fixture.live,
+            fixture.live.single.copyWith(installId: 'id-from-file'),
+          ],
+          repos: fixture.repos,
+        ),
+      );
+      final filter = c.read(storeFilterProvider.notifier);
+
+      filter.set(const StoreFilter(query: 'old installed'));
+      var view = await _view(c);
       expect(_names(view.updates), ['Old Installed Name']);
+      expect(_names(view.installed), ['Old Installed Name']);
+
+      filter.set(const StoreFilter(query: 'old.example'));
+      view = await _view(c);
+      expect(view.updates, isEmpty);
+      expect(view.installed, isEmpty);
     });
 
     test('installed rows sort by installed name, not catalog name', () async {

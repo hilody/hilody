@@ -25,7 +25,7 @@ typedef _Plugin = ({
   String kind,
   String? regexp,
   bool resolve,
-  List<String> hosts,
+  String? webPage,
 });
 
 _Plugin _plugin(
@@ -33,8 +33,8 @@ _Plugin _plugin(
   String kind = 'streaming',
   String? regexp = _match,
   bool resolve = true,
-  List<String> hosts = const ['music.example.com'],
-}) => (id: id, kind: kind, regexp: regexp, resolve: resolve, hosts: hosts);
+  String? webPage = 'https://music.example.com/',
+}) => (id: id, kind: kind, regexp: regexp, resolve: resolve, webPage: webPage);
 
 class _Rows extends Fake implements PluginRows {
   _Rows(this.plugins);
@@ -51,7 +51,9 @@ class _Rows extends Fake implements PluginRows {
         if (p.resolve) 'resolve': 'r.js',
       },
     );
-    (json['metadata']! as Map<String, Object?>)['hosts'] = p.hosts;
+    if (p.webPage != null) {
+      (json['metadata']! as Map<String, Object?>)['webPage'] = p.webPage;
+    }
     if (p.regexp != null) {
       (json['metadata']! as Map<String, Object?>)['regexp'] = p.regexp;
     }
@@ -131,26 +133,30 @@ void main() {
     expect([for (final t in found) t.locked], [false, true]);
   });
 
-  test('a host outside the declared ones is not its own site', () async {
-    final found = await _targets([
-      _plugin('a', hosts: ['other.example.com']),
-      _plugin('b', hosts: ['*.example.com']),
-      // Declaring nothing means every link is asked about.
-      _plugin('c', hosts: const []),
-    ]);
-    expect([for (final t in found) t.ownSite], [false, true, false]);
+  Future<bool> own(String url, String? webPage) async => (await _targets([
+    _plugin('a', regexp: '.', webPage: webPage),
+  ], url: url)).single.ownSite;
+
+  test('the site of the web page and names under it are its own', () async {
+    const page = 'https://www.youtube.com/';
+    expect(await own('https://youtube.com/watch', page), isTrue);
+    expect(await own('https://m.youtube.com/watch', page), isTrue);
+    expect(await own('https://music.youtube.com/watch', page), isTrue);
+    expect(
+      await own('https://youtube.com/x', 'https://m.youtube.com/'),
+      isTrue,
+    );
+    expect(await own('https://notyoutube.com/x', page), isFalse);
+    expect(await own('https://youtube.com.evil.com/x', page), isFalse);
   });
 
-  test('a mobile host counts as the bare and the www one', () async {
-    Future<bool> own(String url, String declared) async => (await _targets([
-      _plugin('a', hosts: [declared]),
-    ], url: url)).single.ownSite;
+  test('without a web page every link is asked about', () async {
+    expect(await own('https://music.example.com/x', null), isFalse);
+  });
 
-    const mobile = 'https://m.youtube.com/watch?v=x';
-    expect(await own(mobile, 'youtube.com'), isTrue);
-    expect(await own(mobile, 'www.youtube.com'), isTrue);
-    expect(await own(mobile, 'music.youtube.com'), isFalse);
-    expect(await own('https://youtube.com/x', 'm.youtube.com'), isFalse);
+  test('a dropped prefix never leaves a suffix others share', () async {
+    expect(await own('https://x.co/a', 'https://m.co/'), isFalse);
+    expect(await own('https://abc.com.vn/a', 'https://www.com.vn/'), isFalse);
   });
 
   test('a link that is not a public web one runs no pattern', () async {

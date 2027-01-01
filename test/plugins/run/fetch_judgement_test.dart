@@ -9,12 +9,8 @@ import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 
 import 'support/fetch_judgement_cases.dart';
 
-JobContext _job({Set<String> manifest = const {judgementHost}}) => JobContext(
-  installId: judgementInstallId,
-  job: 1,
-  cancel: RunCancel(),
-  manifestHosts: manifest,
-);
+JobContext _job() =>
+    JobContext(installId: judgementInstallId, job: 1, cancel: RunCancel());
 
 EngineFetchRequest _req(
   String url, {
@@ -38,7 +34,7 @@ void main() {
       test(c.name, () async {
         final verdict = await judgeFetch(
           _req(c.url, installId: c.installId, headers: c.headers),
-          _job(manifest: c.manifest),
+          _job(),
           _limiter(),
         );
         switch (verdict) {
@@ -65,18 +61,6 @@ void main() {
     expect(verdict.headers, {'accept': 'x/y'});
     expect(verdict.method, 'GET');
   });
-
-  test(
-    'a wildcard host with a trailing dot is reported as the pattern',
-    () async {
-      final verdict = await judgeFetch(
-        _req('https://secret123.example.com./a'),
-        _job(manifest: const {'*.example.com'}),
-        _limiter(),
-      );
-      expect((verdict as AllowedFetch).reportedHost, '*.example.com');
-    },
-  );
 
   test(
     'a cancelled token given by the caller abandons the spacing wait',

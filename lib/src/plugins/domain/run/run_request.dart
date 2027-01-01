@@ -72,8 +72,8 @@ class PluginRunRequest {
   final bool logInput;
 
   /// False: the logs keep only the failure kind, status codes, durations and
-  /// the hosts the manifest declares: no input, console, stack, error message,
-  /// method, path or other host.
+  /// the masked host names: no input, console, stack, error message, method or
+  /// path.
   final bool logText;
 
   /// Non-null: a streaming run (own admission slot, 300 s wall, events to

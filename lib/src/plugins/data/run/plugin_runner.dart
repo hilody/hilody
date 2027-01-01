@@ -281,7 +281,6 @@ class PluginRunner {
       installId: id,
       job: job,
       cancel: jobCancel,
-      manifestHosts: prepared.manifestHosts,
       sessionHost: prepared.sessionHost,
       // A run without a session never asks.
       sessionAllowed: prepared.sessionAllowed ?? () => false,
@@ -356,8 +355,24 @@ class PluginRunner {
         running,
         deadlineHit.future.then((_) => null),
       ]);
-      final contactedHosts = context.contactedHosts;
-      final hostsMore = context.hostsMore;
+      final redactor = redactorFor(
+        request: request,
+        prepared: prepared,
+        context: context,
+        storageAfter: result?.storageJson,
+      );
+      // The one way a host name leaves the run. A host label may carry a
+      // secret: after mask overflow or without a redactor no name is reported.
+      // Best effort otherwise: a run that ends without handing back its storage
+      // (timeout, out of memory, cancel) leaves what it just saved unknown.
+      final sent = context.contactedHosts;
+      final contactedHosts = redactor == null || context.maskOverflow
+          ? const <String>[]
+          : List<String>.unmodifiable({
+              for (final host in sent) redactor.host(host, hideInput: false),
+            });
+      final hostsMore =
+          context.hostsMore || (contactedHosts.isEmpty && sent.isNotEmpty);
       final outcome = result == null
           ? RunFailed(
               RunFailReason.timeout,
@@ -399,6 +414,7 @@ class PluginRunner {
           prepared: prepared,
           context: context,
           outcome: outcome,
+          redactor: redactor,
           result: result,
         );
       }

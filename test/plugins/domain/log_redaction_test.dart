@@ -156,6 +156,42 @@ void main() {
       expect(r.text('key mxm_token'), 'key mxm_token');
     });
 
+    test('tokens inside a stored JSON string are hidden', () {
+      final r = LogRedactor(
+        storageJsons: [
+          jsonEncode({
+            's': jsonEncode({
+              'auth': [
+                {'token': 'FreshSecret1234'},
+              ],
+              'id': 'abc',
+            }),
+            'quoted': jsonEncode('QuotedSecret99'),
+            'broken': '{"token":"never-closed',
+            'deep': '${'[' * 20000}${']' * 20000}',
+          }),
+        ],
+      );
+      expect(r.host('freshsecret1234.example.com'), '***.example.com');
+      expect(r.text('q QuotedSecret99 abc auth'), 'q *** abc auth');
+    });
+
+    test('names in a cached page do not hide the server name', () {
+      final r = LogRedactor(
+        storageJsons: [
+          jsonEncode({
+            'page': jsonEncode({
+              'tracks': [
+                {'artist': 'NhacCuaTui', 'site': 'www.nhaccuatui.com'},
+              ],
+            }),
+          }),
+        ],
+      );
+      expect(r.host('graph.nhaccuatui.com'), 'graph.nhaccuatui.com');
+      expect(r.host('www.nhaccuatui.com'), 'www.nhaccuatui.com');
+    });
+
     test('a configAppend value and a header value', () {
       final r = redactor(
         append: ['Dich sang tieng Viet thoai mai'],
@@ -195,6 +231,23 @@ void main() {
     });
   });
 
+  test('a value is hidden in a host whatever its case', () {
+    final out = redactor(append: ['MyTenant']).apply(
+      event(
+        requests: const [
+          RunLogRequest(
+            method: 'GET',
+            host: 'mytenant.example.com',
+            path: '/',
+            status: 200,
+            ms: 1,
+          ),
+        ],
+      ),
+    );
+    expect(out.requests.single.host, '***.example.com');
+  });
+
   group('input of a script whose input is not logged', () {
     final input = {
       'lines': ['Hello darling how are you', 'short'],
@@ -216,7 +269,7 @@ void main() {
       expect(out.console, ['sent ***']);
     });
 
-    test('every input string of 8 or more characters is hidden', () {
+    test('every input string of 4 or more characters is hidden', () {
       final r = redactor(hiddenInput: input);
       final out = r.apply(
         event(
@@ -227,7 +280,7 @@ void main() {
       );
       expect(out.message, 'bad prompt: ***');
       expect(out.stack, 'for *** by ***');
-      expect(out.console, ['***', 'short ok']);
+      expect(out.console, ['***', '*** ok']);
     });
 
     test('nothing of the input is hidden when it is logged', () {

@@ -11957,8 +11957,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsMenuLogsDesktop => 'Open log folder';
 
   @override
-  String get pluginsSearchHint =>
-      'Search name, author, repository, host, #type';
+  String get pluginsSearchHint => 'Search name, author, repository, #type';
 
   @override
   String get pluginsSearchClear => 'Clear';

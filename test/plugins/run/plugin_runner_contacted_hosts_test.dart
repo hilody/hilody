@@ -8,7 +8,6 @@ import 'package:hilody/src/plugins/data/net/plugin_http.dart';
 import 'package:hilody/src/plugins/data/run/fetch_handler.dart';
 import 'package:hilody/src/plugins/data/run/plugin_limiter.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
-import 'package:hilody/src/plugins/domain/install/install_id.dart';
 import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
@@ -223,71 +222,152 @@ void main() {
     expect(timedOut.hostsMore, isFalse);
   });
 
-  test('wildcard manifest host reports only pattern on success and failure; exact and user-saved hosts stay as is', () async {
-    final streamId = fileInstallId('YouTube', null);
-    final manifest =
-        streamingManifest(hosts: const ['api.example.com', '*.example.com'])
-          ..['config'] = {
-            'apiKey': {'title': 'API key', 'mode': 'input', 'format': 'text'},
-            'serverUrl': {'title': 'Server', 'mode': 'input', 'format': 'url'},
-          };
-    const secret = 'tenantsecret99';
-
-    final engine = FakePluginEngine();
+  /// Installs the demo plugin with the settings [values], each a text input
+  /// (an `url` one for a value that is a URL).
+  Future<void> startWith(
+    Map<String, String> values, {
+    required FakePluginEngine engine,
+    PluginFetchHandler? fetchHandler,
+  }) async {
     await start(
       engine: engine,
-      fetchHandler: httpHandler(),
-      manifest: manifest,
-      extra: const {'src/stream.js': 'function execute(id) { return id; }'},
+      fetchHandler: fetchHandler ?? httpHandler(),
+      manifest: withConfig({
+        for (final e in values.entries)
+          e.key: {
+            'title': e.key,
+            'mode': 'input',
+            'format': e.value.startsWith('https://') ? 'url' : 'text',
+          },
+      }),
     );
-    await h.config.setValue(streamId, 'apiKey', secret);
-    await h.config.setValue(
-      streamId,
-      'serverUrl',
-      'https://my.selfhost.org:8443/api',
-    );
+    for (final e in values.entries) {
+      await h.actions.configWrites.setValue(demoPluginId, e.key, e.value);
+    }
+  }
 
-    // 1. Success: wildcard subdomain containing config secret -> only pattern
-    engine.script = (_, fetch) async {
-      await fetch(
-        _fetchReq('https://$secret.example.com/search', installId: streamId),
-      );
-      await fetch(_fetchReq('https://api.example.com/v1', installId: streamId));
-      await fetch(
-        _fetchReq('https://my.selfhost.org:8443/api/q', installId: streamId),
-      );
-      return FakePluginEngine.okResult();
-    };
-    final ok = await r.runner.run(runRequest(installId: streamId));
-    expect(ok, isA<RunOk>());
-    expect(ok.contactedHosts, [
-      '*.example.com',
-      'api.example.com',
-      'my.selfhost.org',
+  FakePluginEngine fetching(List<String> urls, {String? storageJson}) =>
+      FakePluginEngine((_, fetch) async {
+        for (final url in urls) {
+          await fetch(_fetchReq(url));
+        }
+        return EngineResult(
+          status: EngineStatus.ok,
+          outputJson: '[]',
+          storageJson: storageJson,
+        );
+      });
+
+  test('full hosts are reported with the saved values hidden', () async {
+    final engine = fetching(const [
+      'https://MyTenant99.example.com/search',
+      'https://api.example.com/v1',
+      'https://my.selfhost.org:8443/api/q',
     ]);
-    expect(ok.contactedHosts.join(','), isNot(contains(secret)));
-
-    // 2. Failure (RunScriptError): still only pattern, never the secret
-    engine.script = (_, fetch) async {
-      await fetch(
-        _fetchReq('https://$secret.example.com/fail', installId: streamId),
-      );
-      return const EngineResult(
-        status: EngineStatus.scriptError,
-        errorKind: EngineErrorKind.server,
-        errorMessage: 'boom',
-      );
-    };
-    final err = await r.runner.run(runRequest(installId: streamId));
-    expect(err, isA<RunScriptError>());
-    expect(err.contactedHosts, ['*.example.com']);
-    expect(err.contactedHosts.join(','), isNot(contains(secret)));
+    await startWith({
+      'tenant': 'MyTenant99',
+      'server': 'https://my.selfhost.org:8443/api',
+    }, engine: engine);
+    final outcome = await r.runner.run(runRequest());
+    expect(outcome.contactedHosts, [
+      '***.example.com',
+      'api.example.com',
+      '***',
+    ]);
+    expect(outcome.hostsMore, isFalse);
   });
+
+  test('a typed search word stays in the reported name', () async {
+    await start(
+      engine: fetching(const ['https://music.youtube.com/search']),
+      fetchHandler: httpHandler(),
+    );
+    final outcome = await r.runner.run(
+      runRequest(input: {'query': 'youtube'}, logInput: false),
+    );
+    expect(outcome.contactedHosts, ['music.youtube.com']);
+  });
+
+  test('a saved value is hidden even when it was also typed', () async {
+    await startWith({
+      'tenant': 'youtube',
+    }, engine: fetching(const ['https://music.youtube.com/search']));
+    final outcome = await r.runner.run(
+      runRequest(input: {'query': 'youtube'}, logInput: false),
+    );
+    expect(outcome.contactedHosts, ['music.***.com']);
+  });
+
+  test('a value the run itself stored is hidden too', () async {
+    final engine = fetching(const [
+      'https://fresh-session-1234.example.com/a',
+    ], storageJson: '{"session":"Fresh-Session-1234"}');
+    await start(engine: engine, fetchHandler: httpHandler());
+    final outcome = await r.runner.run(runRequest());
+    expect(outcome.contactedHosts, ['***.example.com']);
+  });
+
+  test('a token the run stored inside JSON text is hidden too', () async {
+    final engine = fetching(const [
+      'https://fresh-session-1234.example.com/a',
+    ], storageJson: r'{"s":"{\"token\":\"Fresh-Session-1234\"}"}');
+    await start(engine: engine, fetchHandler: httpHandler());
+    final outcome = await r.runner.run(runRequest());
+    expect(outcome.contactedHosts, ['***.example.com']);
+  });
+
+  test('hosts that read the same once hidden are reported once', () async {
+    final engine = fetching(const [
+      'https://first-tenant.example.com/a',
+      'https://second-tenant.example.com/a',
+    ]);
+    await startWith({
+      'a': 'first-tenant',
+      'b': 'second-tenant',
+    }, engine: engine);
+    final outcome = await r.runner.run(runRequest());
+    expect(outcome.contactedHosts, ['***.example.com']);
+    expect(outcome.hostsMore, isFalse);
+  });
+
+  test('after mask overflow no host is named, only that some were', () async {
+    var send = true;
+    final handler = RecordingFetchHandler((req, ctx) async {
+      ctx.addMask([for (var i = 0; i < 300; i++) 'secret-value-$i']);
+      if (send) ctx.recordContactedHost('a.example.com');
+      return EngineFetchResponse.failure(EngineFetchOutcome.network);
+    });
+    await start(
+      engine: fetching(const ['https://a.example.com/a']),
+      fetchHandler: handler,
+    );
+    final sent = await r.runner.run(runRequest());
+    expect(sent.contactedHosts, isEmpty);
+    expect(sent.hostsMore, isTrue);
+
+    send = false;
+    final none = await r.runner.run(runRequest());
+    expect(none.hostsMore, isFalse);
+  });
+
+  test(
+    'a saved URL that does not decode hides the hosts, not the run',
+    () async {
+      await startWith({
+        'server': 'https://my.selfhost.org/api?a=%FF',
+      }, engine: fetching(const ['https://my.selfhost.org/api']));
+      final outcome = await r.runner.run(runRequest());
+      expect(outcome, isA<RunOk>());
+      expect(outcome.contactedHosts, isEmpty);
+      expect(outcome.hostsMore, isTrue);
+    },
+  );
 
   test('a host the manifest does not declare is reported by name', () async {
     final engine = FakePluginEngine((_, fetch) async {
       await fetch(_fetchReq('https://Other.Example.org/a'));
       await fetch(_fetchReq('http://192.168.1.20:4533/rest'));
+      await fetch(_fetchReq('https://other.example.org./b'));
       return FakePluginEngine.okResult();
     });
     await start(engine: engine, fetchHandler: httpHandler());
@@ -298,12 +378,6 @@ void main() {
   test('contactedHosts uses its own distinct-host cap with hostsMore', () async {
     const cap = JobContext.maxContactedHosts;
     final hosts = [for (var i = 0; i < cap + 2; i++) 'h$i.example.com'];
-    // Manifest allows at most 20 hosts; remaining distinct hosts come from a
-    // user-saved URL list endpoint.
-    final manifest = withMeta((m) => m['hosts'] = hosts.take(20).toList())
-      ..['config'] = {
-        'mirrors': {'title': 'Mirrors', 'mode': 'list', 'format': 'url'},
-      };
     var distinctCount = cap;
     var repeatLast = 0;
     final engine = FakePluginEngine((_, fetch) async {
@@ -315,14 +389,7 @@ void main() {
       }
       return FakePluginEngine.okResult();
     });
-    await start(
-      engine: engine,
-      fetchHandler: httpHandler(),
-      manifest: manifest,
-    );
-    await h.config.setValue(demoPluginId, 'mirrors', [
-      for (final host in hosts.skip(20)) 'https://$host',
-    ]);
+    await start(engine: engine, fetchHandler: httpHandler());
 
     // At cap with >100 total requests to the same hosts: hostsMore stays false.
     repeatLast = 105;

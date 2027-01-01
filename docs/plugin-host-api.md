@@ -197,7 +197,7 @@ default). Returns the typed JSON value, read-only, as a fresh copy per call.
 [Signed-in requests](#signed-in-requests).
 Never include secrets or input in logs, errors, or URL paths; the app masks
 selected values on a best-effort basis only (selects/toggles excluded, short
-strings survive, hidden-input masking starts at 8 UTF-16 units).
+strings survive, hidden-input masking starts at 4 UTF-16 units).
 
 ### `localStorage`
 
@@ -790,8 +790,8 @@ ignore the fields.
 
 **Run:** an urgent run with a 30 s timeout that logs no input or script text and
 keeps no `localStorage` between calls; logs hold only the failure kind, status
-code, duration and hosts declared in `metadata.hosts`. `console` output, the
-stack, error messages, request methods and paths, and other hosts are not kept,
+code, duration and host names, with the secrets the app knows masked. `console`
+output, the stack, error messages, and request methods and paths are not kept,
 so debug a script with `tools/` in the plugin repository. A new run starts at
 least
 1 s after the previous one ended or was cancelled; space the requests within one

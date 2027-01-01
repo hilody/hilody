@@ -5,7 +5,6 @@ import 'package:logging/logging.dart';
 import '../../domain/logs/run_log_event.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../../domain/net/plugin_fetch_rules.dart';
-import '../../domain/package/host_rules.dart';
 import '../../domain/run/plugin_engine.dart';
 import '../../domain/run/web_session.dart';
 import '../net/plugin_http.dart';
@@ -23,10 +22,9 @@ class JobContext {
     required this.installId,
     required this.job,
     required this.cancel,
-    required Set<String> manifestHosts,
     this.sessionHost,
     this.sessionAllowed = _never,
-  }) : manifestHosts = Set.unmodifiable(manifestHosts);
+  });
 
   final String installId;
 
@@ -36,10 +34,6 @@ class JobContext {
   /// Cancelled when the run is stopped for any reason (caller, plugin change,
   /// deadline): the handler answers every pending and later fetch `abandoned`.
   final RunCancel cancel;
-
-  /// Hosts the manifest declares: they only shape what is reported as
-  /// contacted, never what may be reached.
-  final Set<String> manifestHosts;
 
   /// The one host this run may send cookies to; null: none.
   final String? sessionHost;
@@ -96,10 +90,12 @@ class JobContext {
   bool hostsMore = false;
 
   /// Records [host] as actually contacted (called from the transport right
-  /// before request bytes go out). Normalizes to lower-case, ignores empty
+  /// before request bytes go out). Normalizes to lower-case without the final
+  /// dot, ignores empty
   /// values, deduplicates in first-seen order, and caps at [maxContactedHosts].
   void recordContactedHost(String host) {
-    final normalized = host.toLowerCase();
+    // `a.example.com.` is the same host as `a.example.com`.
+    final normalized = host.toLowerCase().replaceFirst(RegExp(r'\.$'), '');
     if (normalized.isEmpty || _contactedHostSet.contains(normalized)) return;
     if (_contactedHosts.length >= maxContactedHosts) {
       hostsMore = true;
@@ -109,8 +105,8 @@ class JobContext {
     _contactedHosts.add(normalized);
   }
 
-  /// Distinct non-empty hosts (or wildcard manifest patterns) of requests
-  /// actually sent in this run, in first-seen order.
+  /// Distinct non-empty hosts of requests actually sent in this run, in
+  /// first-seen order, not yet masked.
   List<String> get contactedHosts =>
       _contactedHosts.isEmpty ? const [] : List.unmodifiable(_contactedHosts);
 }
@@ -131,7 +127,6 @@ final class AllowedFetch extends FetchJudgement {
     required this.headers,
     required this.body,
     required this.timeLeft,
-    required this.reportedHost,
     this.session = false,
   });
 
@@ -145,10 +140,6 @@ final class AllowedFetch extends FetchJudgement {
 
   /// What is left of the request's deadline after the spacing wait.
   final Duration timeLeft;
-
-  /// Host to record as contacted when bytes go out: the `*.base` pattern when
-  /// only a wildcard manifest entry matches, else the exact host.
-  final String reportedHost;
 
   /// The request carries the site cookies: an allowed `GET` over `https` to
   /// [JobContext.sessionHost].
@@ -247,25 +238,8 @@ Future<FetchJudgement> judgeFetch(
     headers: requested.headers,
     body: request.body,
     timeLeft: left,
-    reportedHost: _reportedHost(url, context.manifestHosts),
     session: session,
   );
-}
-
-/// What a request to [url] is reported as: a declared host is itself; a host
-/// only a wildcard covers is reported as the `*.base` pattern, since its label
-/// may carry a value of the plugin's settings.
-String _reportedHost(Uri url, Set<String> manifestHosts) {
-  // `a.example.com.` is the same host as `a.example.com`.
-  final host = url.host.toLowerCase().replaceFirst(RegExp(r'\.$'), '');
-  if (manifestHosts.contains(host)) return host;
-  for (final entry in manifestHosts) {
-    final pattern = HostPattern.tryParse(entry);
-    if (pattern != null && pattern.isWildcard && pattern.matches(host)) {
-      return pattern.entry;
-    }
-  }
-  return host;
 }
 
 /// Notes what an answer tells the run: a 429 / 503 sets

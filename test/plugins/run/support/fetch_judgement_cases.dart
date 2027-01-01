@@ -17,7 +17,6 @@ class FetchJudgementCase {
     this.expected,
     this.installId = judgementInstallId,
     this.headers = const [],
-    this.manifest = const {judgementHost},
   });
 
   final String name;
@@ -25,7 +24,6 @@ class FetchJudgementCase {
   final EngineFetchOutcome? expected;
   final String installId;
   final List<(String, String)> headers;
-  final Set<String> manifest;
 }
 
 const fetchJudgementCases = <FetchJudgementCase>[
@@ -33,11 +31,6 @@ const fetchJudgementCases = <FetchJudgementCase>[
   FetchJudgementCase(
     'host not declared by the manifest',
     'https://unlisted.example.test/a',
-  ),
-  FetchJudgementCase(
-    'no declared host at all',
-    'https://repo.example.test/a',
-    manifest: {},
   ),
   FetchJudgementCase('a port', 'https://my.server.example:8443/api'),
   FetchJudgementCase('ip literal', 'https://192.168.1.5/'),

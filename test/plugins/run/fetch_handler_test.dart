@@ -44,13 +44,8 @@ void main() {
         limiter: limiter ?? PluginLimiter(spacing: Duration.zero),
       );
 
-  JobContext job({Set<String> manifest = const {_host}, RunCancel? cancel}) =>
-      JobContext(
-        installId: _id,
-        job: 1,
-        cancel: cancel ?? RunCancel(),
-        manifestHosts: manifest,
-      );
+  JobContext job({RunCancel? cancel}) =>
+      JobContext(installId: _id, job: 1, cancel: cancel ?? RunCancel());
 
   EngineFetchRequest req(
     String url, {
@@ -163,10 +158,7 @@ void main() {
 
     test('an undeclared host with a port is reached', () async {
       server.handler = (r) async => r.response.close();
-      final r = await handler().handle(
-        req('https://$_host:8443/'),
-        job(manifest: const {}),
-      );
+      final r = await handler().handle(req('https://$_host:8443/'), job());
       expect(r.outcome, EngineFetchOutcome.ok);
       expect(server.requests, hasLength(1));
     });
@@ -175,7 +167,7 @@ void main() {
       resolver.answers['localhost'] = ['127.0.0.1'];
       final h = overPlain();
       for (final url in ['http://127.0.0.1/', 'http://localhost/']) {
-        final r = await h.handle(req(url), job(manifest: const {}));
+        final r = await h.handle(req(url), job());
         expect(r.outcome, EngineFetchOutcome.ok, reason: url);
       }
       expect(plain.requests, hasLength(2));
@@ -544,16 +536,6 @@ void main() {
       }
       expect(ctx.requests, hasLength(100));
     });
-  });
-
-  test('a snapshot is not changed by later changes of its sources', () {
-    final manifest = {_host};
-    final ctx = job(manifest: manifest);
-    // The live plugin changes after the run started.
-    manifest
-      ..clear()
-      ..add('new.example.test');
-    expect(ctx.manifestHosts, {_host});
   });
 
   test('a connect timeout is a network failure for the plugin', () async {

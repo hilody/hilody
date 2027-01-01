@@ -9,16 +9,19 @@ const redactionMask = '***';
 /// What replaces a path segment that looks like a token.
 const _segmentMask = '…';
 
-/// Shortest user-entered config value that is hidden (shorter ones would
-/// blank ordinary words of a message).
+/// Shortest user-entered config value or hidden run input that is hidden
+/// (shorter ones would blank ordinary words of a message).
 const _minConfigLength = 4;
 
-/// Shortest value of the other sources (storage, headers, run input, tokens of
-/// a multi-value setting) that is hidden.
+/// Shortest value of the other sources (storage, headers, tokens of a
+/// multi-value setting) that is hidden.
 const _minOtherLength = 8;
 
 /// Shortest path segment of token characters that is hidden.
 const _minSegmentLength = 16;
+
+/// How many times a stored string is read as JSON inside another one.
+const _maxJsonDepth = 3;
 
 final _tokenSplit = RegExp(r'[\s,;]+');
 final _lineSplit = RegExp(r'\r?\n');
@@ -47,22 +50,43 @@ class LogRedactor {
     Iterable<String> storageJsons = const [],
     Iterable<String> headerSecrets = const [],
     Object? hiddenInput,
-  }) : _secrets = _build(
+  }) : _saved = _build(
          userEnteredStrings(schema, storedConfig).followedBy(configAppend),
          storageJsons,
          headerSecrets,
-         hiddenInput,
-       );
+       ),
+       _typed = _encoded(_inputValues(hiddenInput));
 
-  /// Longest first, so overlapping secrets are hidden whole.
-  final List<String> _secrets;
+  /// What the app holds on to: settings, storage and headers.
+  final List<String> _saved;
+
+  /// What the user typed into this run, when it must not be logged.
+  final List<String> _typed;
+
+  late final List<String> _secrets = [..._saved, ..._typed];
 
   /// [text] with every known secret replaced by [redactionMask].
-  String text(String text) {
+  String text(String text) => _mask(text, _secrets);
+
+  /// [host] through [text], ignoring case: a URL lowercases its host, so a
+  /// value typed as `MyTenant` shows there as `mytenant`. Without
+  /// [hideInput] only the saved values are hidden: a search word such as
+  /// `music` must not blank part of the name shown back to the user.
+  String host(String host, {bool hideInput = true}) =>
+      _mask(host.toLowerCase(), hideInput ? _lowerSecrets : _lowerSaved);
+
+  late final List<String> _lowerSecrets = _lower(_secrets);
+  late final List<String> _lowerSaved = _lower(_saved);
+
+  static List<String> _lower(List<String> secrets) => [
+    for (final secret in secrets) secret.toLowerCase(),
+  ];
+
+  static String _mask(String text, List<String> secrets) {
     // Spans of every secret on the original text, merged, so the tail of a
     // second secret that overlaps the first is hidden too.
     final spans = <(int, int)>[];
-    for (final secret in _secrets) {
+    for (final secret in secrets) {
       var at = text.indexOf(secret);
       while (at >= 0) {
         spans.add((at, at + secret.length));
@@ -126,7 +150,7 @@ class LogRedactor {
     console: [for (final line in event.console) text(line)],
     requests: [
       for (final r in event.requests)
-        r.copyWith(host: text(r.host), path: path(r.path)),
+        r.copyWith(host: host(r.host), path: path(r.path)),
     ],
   );
 }
@@ -159,7 +183,6 @@ List<String> _build(
   Iterable<String> config,
   Iterable<String> storageJsons,
   Iterable<String> headerSecrets,
-  Object? hiddenInput,
 ) {
   final values = <String>{};
   for (final value in config) {
@@ -170,24 +193,30 @@ List<String> _build(
     }
   }
   for (final json in storageJsons) {
-    for (final value in storageStrings(json)) {
+    for (final value in storageStrings(json).expand(_withJsonStrings)) {
       if (value.length >= _minOtherLength) values.add(value);
     }
   }
   for (final value in headerSecrets) {
     if (value.isNotEmpty) values.add(value);
   }
-  for (final value in _stringLeaves(hiddenInput, keys: false)) {
-    if (value.length >= _minOtherLength) values.add(value);
+  return _encoded(values);
+}
+
+/// The whole strings and lines of a run input that are long enough to hide.
+Iterable<String> _inputValues(Object? input) sync* {
+  for (final value in _stringLeaves(input, keys: false)) {
+    if (value.length >= _minConfigLength) yield value;
     for (final line in value.split(_lineSplit)) {
-      if (line.length >= _minOtherLength) values.add(line);
+      if (line.length >= _minConfigLength) yield line;
     }
   }
-  final all = <String>{
-    for (final v in values) ...[v, Uri.encodeComponent(v), Uri.encodeFull(v)],
-  };
-  return all.toList()..sort((a, b) => b.length.compareTo(a.length));
 }
+
+/// [values] as written and percent-encoded, each once.
+List<String> _encoded(Iterable<String> values) => {
+  for (final v in values) ...[v, Uri.encodeComponent(v), Uri.encodeFull(v)],
+}.toList();
 
 final _hostOfUrl = RegExp(r'^https?://(?:[^/?#@]*@)?([^/?#:]+)');
 
@@ -229,6 +258,38 @@ Iterable<String> storageStrings(String json, {bool nestedKeys = false}) {
     return values.expand((v) => _stringLeaves(v, keys: nestedKeys));
   } on FormatException {
     return const [];
+  }
+}
+
+final _tokenLike = RegExp(r'^(?=.*[0-9])[A-Za-z0-9_.~+/=|%-]+$');
+
+// [stored] and the token-like strings inside it when it is JSON text:
+// `localStorage` holds only strings, so a script saves its tokens with
+// `JSON.stringify`. Scripts cache whole pages the same way, and an artist named
+// like the service must not hide its server name. A loop, not recursion: the
+// nesting is the script's choice.
+Iterable<String> _withJsonStrings(String stored) sync* {
+  final pending = <(Object?, int)>[(stored, 0)];
+  while (pending.isNotEmpty) {
+    final (value, depth) = pending.removeLast();
+    switch (value) {
+      case String():
+        if (depth == 0 || _tokenLike.hasMatch(value)) yield value;
+        if (depth < _maxJsonDepth &&
+            (value.startsWith('{') ||
+                value.startsWith('[') ||
+                value.startsWith('"'))) {
+          try {
+            pending.add((jsonDecode(value), depth + 1));
+          } on FormatException {
+            // Not JSON after all: the whole text is already a secret.
+          }
+        }
+      case List():
+        pending.addAll([for (final v in value) (v, depth)]);
+      case Map():
+        pending.addAll([for (final v in value.values) (v, depth)]);
+    }
   }
 }
 
