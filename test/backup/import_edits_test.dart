@@ -14,6 +14,7 @@ import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/row_uids.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/edits/track_edits_service.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
@@ -793,5 +794,84 @@ void main() {
     await retry();
     await run(file);
     await untouched();
+  });
+
+  /// A file whose one song is here under another name, edited on the old
+  /// device.
+  File renamed({Row more = const {}}) => backup({
+    BackupPart.sources: [_folderSource],
+    BackupPart.tracks: [
+      song('a', 'L-old', 'old.mp3', {
+        'title': 'Same',
+        'artist': 'Ann',
+        'album': 'Alb',
+        'duration_ms': 3000,
+        ...more,
+      }),
+    ],
+    BackupPart.trackUser: [
+      {'track': 'a', 'rating': 80, 'rating_updated_at': 100},
+    ],
+    BackupPart.trackEdits: [
+      _editLine('a', {TrackEditField.title: 'New'}),
+    ],
+    BackupPart.plays: [play('h', 'a')],
+  });
+
+  Future<int> namedSame() async {
+    final here = await folder('L-new');
+    final id = await track(here, 'renamed.mp3', {
+      'title': 'Same',
+      'duration_ms': 3000,
+    });
+    await scanned(here);
+    return id;
+  }
+
+  for (final status in const ['present', 'missing']) {
+    test('a $status song renamed by an import is found again', () async {
+      await namedSame();
+      final file = renamed(more: {'status': status});
+      expect((await run(file)).waiting, 0);
+      expect(await one('SELECT title FROM tracks'), 'New');
+      final before = await snapshot();
+
+      final again = await run(file);
+
+      expect(again.status, BackupImportStatus.nothingNew);
+      expect(again.waiting, 0);
+      expect(await snapshot(), before);
+    });
+  }
+
+  test('history lost after a rename is written by the next import', () async {
+    await namedSame();
+    final file = renamed();
+    await db.customStatement(
+      'CREATE TRIGGER boom BEFORE INSERT ON play_log '
+      "BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+    expect((await run(file)).status, BackupImportStatus.partial);
+    expect(await one('SELECT title FROM tracks'), 'New');
+    await db.customStatement('DROP TRIGGER boom');
+
+    expect((await run(file)).status, BackupImportStatus.done);
+
+    expect(await one('SELECT count(*) FROM play_log'), 1);
+  });
+
+  test('a song edited without its original names is not found', () async {
+    final id = await namedSame();
+    await upsertTrackEdit(
+      db,
+      trackUid: await one('SELECT uid FROM tracks WHERE id = $id') as String,
+      edits: TrackEdits({TrackEditField.title: 'Same'}),
+      sourceKind: 'file',
+      now: 1,
+    );
+
+    expect((await run(renamed())).waiting, greaterThan(0));
+
+    expect(await one('SELECT rating FROM tracks'), isNull);
   });
 }

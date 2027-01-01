@@ -4,6 +4,8 @@ import 'package:drift/drift.dart' show QueryRow;
 
 import '../../../database/tables/library_source_tables.dart' show SourceKind;
 import '../../../database/tables/library_track_tables.dart' show TrackStatus;
+import '../../../library/data/edits/track_edits_store.dart';
+import '../backup_reader.dart' show originalNames;
 import 'import_session.dart';
 
 /// The name of the file of a path, in SQL.
@@ -45,11 +47,44 @@ Future<void> _loadSongs(ImportSession s) async {
     'FROM tracks AS t JOIN sources AS c ON c.id = t.source_id '
     "WHERE c.kind = '${SourceKind.local}' AND c.deleted_at IS NULL",
   );
+  await _loadOriginals(s);
   // What a waiting song lost before: a later run must not give it that song.
   await s.run(
     'INSERT OR IGNORE INTO restore_lost SELECT p.row_key, t.id '
     "FROM restore_pending AS p, json_each(p.payload, '\$.lost') AS j "
     "JOIN tracks AS t ON t.uid = j.value WHERE p.part = 'tracks'",
+  );
+}
+
+/// A song edited here is known by the names of its file, as a line of a backup
+/// is; without them it is not matched by its tags.
+Future<void> _loadOriginals(ImportSession s) async {
+  final edited = await s.rows(
+    'SELECT t.id, t.uid, t.locator FROM restore_tracks AS r '
+    'JOIN tracks AS t ON t.id = r.id WHERE r.edited = 1',
+  );
+  final edits = await readTrackEditsByUids(s.db, [
+    for (final row in edited) row.read<String>('uid'),
+  ]);
+  final originals = <String, List<String?>>{};
+  for (final row in edited) {
+    if (edits[row.read<String>('uid')] case UsableTrackEdit(:final source?)) {
+      final names = originalNames(source, row.read<String>('locator'));
+      originals['${row.read<int>('id')}'] = [
+        names.title,
+        names.artist,
+        names.album,
+      ];
+    }
+  }
+  if (originals.isEmpty) return;
+  await s.run(
+    'UPDATE restore_tracks SET edited = 0, '
+    "title = json_extract(j.value, '\$[0]'), "
+    "artist = json_extract(j.value, '\$[1]'), "
+    "album = json_extract(j.value, '\$[2]') "
+    'FROM json_each(?) AS j WHERE restore_tracks.id = CAST(j.key AS INTEGER)',
+    [jsonEncode(originals)],
   );
 }
 

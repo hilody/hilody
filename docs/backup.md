@@ -280,6 +280,12 @@ of which this one keeps only one, the other waits for good; *Discard* removes
 it. Song lines of music folders that share name and size, or the tags, with a
 waiting one are kept with it, as they still claim their own file.
 
+A song edited on this device is compared in step 4 by the names of its file,
+kept in `track_edits.source`, so a second import finds the song the first one
+renamed; without them it is left out of step 4. A song found by step 3 or 4 and
+then hidden by an excluded folder of the same file is not found by name again:
+its later lines wait.
+
 **Created songs**: plugin songs and cloud songs of an account that is here
 (`remote`), songs of removed sources (`remote` stays, the others `hidden`),
 and songs of a music folder here that the old device had lost (`missing`, or
