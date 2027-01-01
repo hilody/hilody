@@ -17,11 +17,12 @@ const _writable =
 /// entries, which would date a new song by the entry.
 Future<void> importLibraryTracks(ImportSession s, String batch) async {
   final from = lines(['track', 'added_at']);
+  // The `+` keeps SQLite from walking every online song in each batch.
   s.libraryTracks += await s.write(
     'UPDATE tracks SET in_library = 1, added_at = w.added_at, updated_at = ? '
     'FROM (SELECT m.track_id, min(x.added_at) AS added_at '
     'FROM $from AS x $_mapped GROUP BY m.track_id) AS w '
-    "WHERE tracks.id = w.track_id AND tracks.status = 'remote' "
+    "WHERE tracks.id = w.track_id AND +tracks.status = 'remote' "
     'AND tracks.in_library = 0',
     [s.now, batch],
   );
