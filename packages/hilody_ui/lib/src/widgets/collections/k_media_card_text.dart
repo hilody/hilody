@@ -47,6 +47,7 @@ class KMediaCardText extends StatelessWidget {
     this.titleLabel,
     this.titleLines = 1,
     this.titleWraps = false,
+    this.line3Splits = false,
     this.line2,
     this.line3,
     this.line3Leading,
@@ -62,6 +63,9 @@ class KMediaCardText extends StatelessWidget {
 
   /// See [KMediaCard.titleWraps].
   final bool titleWraps;
+
+  /// See [KMediaCard.line3Splits].
+  final bool line3Splits;
 
   final String? line2;
   final String? line3;
@@ -192,6 +196,39 @@ class KMediaCardText extends StatelessWidget {
             line2: short ? null : line2,
             line3: short ? line2 : null,
             line3Leading: line3Leading,
+            barColor: barColor,
+            ink: ink,
+            soft: soft,
+            line3Color: line3Color,
+            line3Strong: line3Strong,
+          );
+        },
+      );
+    }
+    final split = line3?.indexOf(' · ') ?? -1;
+    if (line3Splits &&
+        split > 0 &&
+        titleLines == 1 &&
+        line3Leading == null &&
+        scaler.scale(KMediaCardMetrics.lineSize) > KMediaCardMetrics.lineSize) {
+      return LayoutBuilder(
+        builder: (context, box) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: line3,
+              style: DefaultTextStyle.of(context).style.merge(lineStyle),
+            ),
+            maxLines: 1,
+            textScaler: scaler,
+            textDirection: Directionality.of(context),
+          )..layout(maxWidth: box.maxWidth);
+          final short = painter.didExceedMaxLines;
+          painter.dispose();
+          return KMediaCardText(
+            title: title,
+            titleLabel: titleLabel,
+            line2: short ? line3!.substring(0, split) : line2,
+            line3: short ? line3!.substring(split + 3) : line3,
             barColor: barColor,
             ink: ink,
             soft: soft,

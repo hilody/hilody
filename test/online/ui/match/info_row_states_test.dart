@@ -67,6 +67,29 @@ void main() {
     expect(matcher.lookups, hasLength(1));
   });
 
+  testWidgets('large text: "tap to choose" moves to a line of its own', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      readyPage(loadedFlat(songs(1))),
+      withRouter: true,
+      width: 360,
+      textScale: 2,
+      overrides: matchOverrides(matcher, commands),
+    );
+    await tester.tap(find.text('Blinding Lights 0'));
+    await tester.pump();
+    matcher.lookups.single.answer(Unsure([version('yt', 'Hello', ms: 260000)]));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Chưa chắc đúng bản'), findsOneWidget);
+    expect(find.text('chạm để chọn'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a version picked for a tapped row is stored and plays', (
     tester,
   ) async {
