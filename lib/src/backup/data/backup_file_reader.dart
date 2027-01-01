@@ -45,7 +45,8 @@ class BackupFileReader {
   /// after earlier batches, so the caller writes in a transaction it can undo.
   Stream<BackupBatch> batches() => batchesOf(BackupPart.values.toSet());
 
-  /// [batches] of [parts] only; the other lines are checked all the same.
+  /// [batches] of [parts] only, for a file [inspect] already passed: it ends
+  /// after the last of [parts] and unpacks no picture.
   Stream<BackupBatch> batchesOf(Set<BackupPart> parts) =>
       _run(_Want(parts: parts))
           .where((m) => m is BackupBatch)
@@ -117,7 +118,9 @@ Future<void> _work((SendPort, String, BackupLimits, int, _Want) start) async {
     final items = switch (want.covers) {
       final Set<String> keys => reading.covers(File(path), keys),
       null =>
-        reading.read(File(path)).where((b) => want.parts.contains(b.part)),
+        reading
+            .read(File(path), want.parts)
+            .where((b) => want.parts.contains(b.part)),
     };
     for (final Object item in items) {
       replies.send(('item', item, inbox.sendPort));
@@ -148,6 +151,13 @@ Future<void> _work((SendPort, String, BackupLimits, int, _Want) start) async {
     inbox.close();
   }
 }
+
+/// A line of `settings` or `ai_guides`. The largest the app makes grows by
+/// under 100 bytes per playlist or prompt edit.
+const _maxSettingBytes = 256 * 1024;
+
+/// All lines of `settings` and `ai_guides` of a file together.
+const _maxSettingsBytes = 2 * 1024 * 1024;
 
 final _chunkName = RegExp(r'^([a-z_]+)/(\d{4,9})\.ndjson$');
 final _coverName = RegExp(r'^covers/(.+)\.jpg$');
@@ -186,7 +196,7 @@ class _Reading {
 
   final _editedSongs = <String>{};
   final _guideLines = <Map<String, Object?>>[];
-  int _guideBytes = 0;
+  int _settingBytes = 0;
 
   BackupSummary summary() {
     final createdAt = _manifest['createdAt'];
@@ -235,7 +245,10 @@ class _Reading {
     return file.readAsBytesSync();
   }
 
-  Iterable<BackupBatch> read(File file) sync* {
+  /// Every part when [wanted] is empty, else up to the last one of [wanted].
+  Iterable<BackupBatch> read(File file, Set<BackupPart> wanted) sync* {
+    final whole = wanted.isEmpty || wanted.length == BackupPart.values.length;
+    var left = wanted.length;
     final entries = _entries(_bytes(file));
     final counts = _readManifest(entries[backupManifestName]!);
 
@@ -248,7 +261,7 @@ class _Reading {
           when isCoverKey(key)) {
         // Checked now, so a damaged picture is found before anything is
         // written.
-        _unpack(header);
+        if (whole) _unpack(header);
         _covers.add(key);
       }
     }
@@ -270,6 +283,13 @@ class _Reading {
             _dropped++;
             continue;
           }
+          final text = jsonEncode(line);
+          // With the comma or bracket after it.
+          final size = utf8.encode(text).length + 1;
+          if (!_fits(part, size)) {
+            _dropped++;
+            continue;
+          }
           _rows[part] = (_rows[part] ?? 0) + 1;
           if (part == BackupPart.playlistEntries &&
               line['playlist'] == favoritesPlaylistUid) {
@@ -280,10 +300,7 @@ class _Reading {
               line['kind'] == null) {
             _userPlaylists++;
           }
-          final text = jsonEncode(line);
-          // With the comma or bracket after it.
-          final size = utf8.encode(text).length + 1;
-          _note(part, line, size);
+          _note(part, line);
           if (batch.isNotEmpty &&
               (batch.length >= _limits.batchRows ||
                   bytes + size > _limits.batchBytes)) {
@@ -302,23 +319,31 @@ class _Reading {
       if (batch.isNotEmpty) {
         yield BackupBatch(part, '[${batch.join(',')}]', batch.length);
       }
+      if (wanted.contains(part) && --left == 0) return;
     }
   }
 
+  /// Settings and guides are held whole, and the settings are read again at
+  /// every start of the app: one value, then all of them, are capped.
+  bool _fits(BackupPart part, int size) {
+    if (part != BackupPart.settings && part != BackupPart.aiGuides) return true;
+    if (size > _maxSettingBytes || _settingBytes + size > _maxSettingsBytes) {
+      return false;
+    }
+    if (part == BackupPart.aiGuides && _guideLines.length >= 200) return false;
+    _settingBytes += size;
+    return true;
+  }
+
   /// What the summary keeps of a line that passed.
-  void _note(BackupPart part, Map<String, Object?> line, int size) {
+  void _note(BackupPart part, Map<String, Object?> line) {
     switch (part) {
       case BackupPart.trackEdits ||
           BackupPart.lyricsPins ||
           BackupPart.trackLyricsChoices:
         _editedSongs.add(line['track']! as String);
-      // Held and shown whole, so capped: far above what a user writes.
-      case BackupPart.aiGuides
-          when _guideLines.length < 200 && _guideBytes + size <= 1 << 20:
-        _guideLines.add(line);
-        _guideBytes += size;
       case BackupPart.aiGuides:
-        _dropped++;
+        _guideLines.add(line);
       default:
     }
   }
