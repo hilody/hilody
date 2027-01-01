@@ -3,6 +3,7 @@ import '../../../database/database.dart';
 import '../../../platform/domain/settings_store.dart';
 import '../../domain/backup_extras.dart';
 import '../../domain/backup_format.dart';
+import '../../domain/shareable_link.dart';
 import 'import_extras.dart';
 
 const _shown = 5;
@@ -32,7 +33,7 @@ Future<BackupToAdd> findToAdd(
       'install_id',
       await here('SELECT install_id AS k FROM ai_store_skills'),
     ),
-    'repo': ('url', await here('SELECT url AS k FROM plugin_repos')),
+    'repo': ('url', await _repoUrls(here)),
   };
 
   final missing = <String, List<Object?>>{};
@@ -63,12 +64,17 @@ Future<BackupToAdd> findToAdd(
   }
 
   final reading = <Object?>[];
+  final translation = <Object?>[];
   for (final line in lines[BackupPart.settings] ?? _none) {
-    if (line['key'] != 'lyrics.reading.ai_plugin') continue;
-    if (line['value'] case {'id': final String id}) {
-      final mine = settings.read('lyrics.reading.ai_plugin');
-      if (mine is Map && mine['id'] == id) continue;
-      reading.add(pluginNames[id] ?? id);
+    final key = line['key']! as String;
+    switch ((key, line['value'])) {
+      case ('lyrics.reading.ai_plugin', {'id': final String id}):
+        final mine = settings.read(key);
+        if (mine is Map && mine['id'] == id) continue;
+        reading.add(pluginNames[id] ?? id);
+      case ('lyrics.translation.service', final String id):
+        if (settings.read(key) == id) continue;
+        translation.add(pluginNames[id] ?? id);
     }
   }
 
@@ -79,7 +85,17 @@ Future<BackupToAdd> findToAdd(
     skills: _names(missing['skill']),
     repos: _names(missing['repo']),
     readingPlugin: _names(reading),
+    translationService: _names(translation),
   );
+}
+
+/// The addresses this device has, each also as a file cuts one that may hold a
+/// token: the server only.
+Future<Set<Object?>> _repoUrls(
+  Future<Set<Object?>> Function(String sql) here,
+) async {
+  final urls = await here('SELECT url AS k FROM plugin_repos');
+  return {...urls, for (final url in urls) shareableLink(url! as String)};
 }
 
 /// One clean line each, so a name cannot pass for words of the app.

@@ -14,9 +14,17 @@ final _log = Logger('backup.import');
 
 typedef _Item = ({CustomCoverKind kind, String itemKey});
 
-/// [waiting]: left out for a source that is not here. [invalid]: left out for
-/// good. [failed]: at least one could not be written.
-typedef CoversDone = ({int waiting, int invalid, bool failed});
+/// [waiting]: left out for a source that is not here. [noPlaylist]: of a
+/// playlist this device does not have. [invalid]: left out for good. [kept]:
+/// an item kept another cover than the file's. [failed]: at least one could
+/// not be written.
+typedef CoversDone = ({
+  int waiting,
+  int noPlaylist,
+  int invalid,
+  bool kept,
+  bool failed,
+});
 
 /// Gives the items of the file their chosen cover. An item that has one keeps
 /// it; an album with no song yet gets its cover all the same.
@@ -31,7 +39,16 @@ Future<CoversDone> importCovers(
 }) async {
   var waiting = 0;
   var invalid = 0;
+  var noPlaylist = 0;
+  var kept = false;
   var failed = false;
+  CoversDone done() => (
+    waiting: waiting,
+    noPlaylist: noPlaylist,
+    invalid: invalid,
+    kept: kept,
+    failed: failed,
+  );
   final byUid = {for (final s in sources) s['uid']! as String: s};
   final ids = <String, int?>{};
   // Picture to the items that show it.
@@ -47,8 +64,12 @@ Future<CoversDone> importCovers(
             variables: [Variable(itemKey)],
           )
           .get();
-      if (there.isEmpty || itemKey == favoritesPlaylistUid) {
+      if (itemKey == favoritesPlaylistUid) {
         invalid++;
+        continue;
+      }
+      if (there.isEmpty) {
+        noPlaylist++;
         continue;
       }
     } else {
@@ -91,16 +112,18 @@ Future<CoversDone> importCovers(
         continue;
       }
     }
-    if (await customCoverKey(db, kind.name, itemKey) != null) continue;
-    (wanted[line['cover_key']! as String] ??= []).add((
-      kind: kind,
-      itemKey: itemKey,
-    ));
+    final coverKey = line['cover_key']! as String;
+    final mine = await customCoverKey(db, kind.name, itemKey);
+    if (mine != null) {
+      // A re-encoded copy has another key, so this may say "kept" for the
+      // same picture: never the other way round.
+      if (mine != coverKey) kept = true;
+      continue;
+    }
+    (wanted[coverKey] ??= []).add((kind: kind, itemKey: itemKey));
   }
 
-  if (wanted.isEmpty) {
-    return (waiting: waiting, invalid: invalid, failed: failed);
-  }
+  if (wanted.isEmpty) return done();
   await tempDir.create(recursive: true);
   final temp = File('${tempDir.path}/import-cover');
   try {
@@ -114,8 +137,14 @@ Future<CoversDone> importCovers(
             itemKey,
             CoverChoice.file(temp),
           );
-          await change.release();
-          written();
+          if (change.previousKey == null) {
+            await change.release();
+            written();
+          } else {
+            // Chosen while this import ran: the user's picture stays.
+            await change.undo();
+            kept = true;
+          }
         } on FormatException {
           invalid++;
         } on Object catch (e, stack) {
@@ -127,5 +156,5 @@ Future<CoversDone> importCovers(
   } finally {
     if (await temp.exists()) await temp.delete();
   }
-  return (waiting: waiting, invalid: invalid, failed: failed);
+  return done();
 }

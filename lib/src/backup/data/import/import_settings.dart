@@ -20,13 +20,41 @@ const scanSettings = {
   'library.skip_short_tracks',
 };
 
+/// Keys that choose who receives lyrics, or start sending them: picking is the
+/// user's consent, so this device keeps its own.
+const _consentSettings = {
+  'lyrics.reading.ai_plugin',
+  'lyrics.translation.on',
+  'lyrics.translation.service',
+};
+
+/// Whether [value] would make the app send something by itself that it does
+/// not send now.
+bool _startsSending(SettingsStore store, String key, Object? value) =>
+    switch (key) {
+      // Both are on unless switched off, and a value of the wrong type reads
+      // as on.
+      'lyrics.auto_search' => value != false && store.read(key) == false,
+      'lyrics.reading.enabled' =>
+        value != false &&
+            store.read(key) == false &&
+            store.read('lyrics.reading.source') == 'aiPlugin',
+      'lyrics.reading.source' =>
+        value == 'aiPlugin' && store.read(key) != value,
+      _ => false,
+    };
+
 /// Replaces the settings of this device with those of the file. A value the
 /// app does not understand reads as the default, so none is checked here.
-Future<void> importSettings(
+///
+/// True when a value of the file was not taken and no reminder of the result
+/// names it.
+Future<bool> importSettings(
   SettingsStore store,
   List<Map<String, Object?>> lines, {
   required void Function(String key) written,
 }) async {
+  var kept = false;
   for (final line in lines) {
     final key = line['key']! as String;
     // Never a key outside the exported ones: that is how no file gives an AI
@@ -37,10 +65,18 @@ Future<void> importSettings(
     }
     var value = line['value'];
     final old = store.read(key);
+    if (_consentSettings.contains(key)) {
+      // The two plugins are named by the result instead.
+      if (key == 'lyrics.translation.on' && (value == true) != (old == true)) {
+        kept = true;
+      }
+      continue;
+    }
+    if (_startsSending(store, key, value)) {
+      kept = true;
+      continue;
+    }
     switch (key) {
-      // Picking it is agreeing to send lyrics to it.
-      case 'lyrics.reading.ai_plugin':
-        continue;
       // Only the pins: when this device used each source stays.
       case 'online.sources':
         if (value case {'pins': final List<Object?> pins}) {
@@ -61,20 +97,27 @@ Future<void> importSettings(
     await store.write(key, value);
     written(key);
   }
+  return kept;
 }
 
 /// Adds the AI guides of the file without replacing any of this device:
 /// instructions and prompts only when none were saved here, a skill only when
 /// its name is free.
-Future<void> importGuides(
+///
+/// True when this device kept its own of something the file has differently.
+Future<bool> importGuides(
   SettingsStore store,
   SkillStore skills,
   BackupGuides guides, {
   required void Function() written,
 }) async {
+  var kept = false;
   Future<void> fill(String key, Object value) async {
     final old = store.read(key);
-    if (old != null && old != '') return;
+    if (old != null && old != '') {
+      if (jsonEncode(old) != jsonEncode(value)) kept = true;
+      return;
+    }
     await store.write(key, value);
     written();
   }
@@ -93,5 +136,19 @@ Future<void> importGuides(
       tools: skill.tools,
     ), showInSlash: skill.showInSlash);
     if (result is SkillWritten) written();
+    if (result is SkillNameTaken) {
+      final name = skill.name.toLowerCase();
+      kept |= (await skills.all()).any(
+        (mine) =>
+            mine.name.toLowerCase() == name &&
+            jsonEncode([mine.description, mine.instructions, mine.tools]) !=
+                jsonEncode([
+                  skill.description,
+                  skill.instructions,
+                  skill.tools,
+                ]),
+      );
+    }
   }
+  return kept;
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Variable;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 
 import '../../../ai/data/skill_store.dart';
@@ -33,6 +34,9 @@ const _parts = {
 // file the app wrote.
 const _maxLines = 10000;
 
+/// Most text of [_parts] held at once. What is over it is counted as left out.
+const _maxHeld = 16 << 20;
+
 /// Writes what comes after the library transaction: chosen covers, then the
 /// settings when [useSettings], then [guides] when given. Each fails on its
 /// own and is named in the result. Never throws.
@@ -47,10 +51,13 @@ Future<BackupExtras> importExtras(
   required SkillStore skills,
   required Directory tempDir,
   required void Function() rescan,
+  @visibleForTesting int maxHeld = _maxHeld,
 }) async {
   final failed = <BackupExtraPart>{};
   var coverCount = 0;
   var coversWaiting = 0;
+  var coversNoPlaylist = 0;
+  var kept = false;
   var settingCount = 0;
   var guideCount = 0;
   var invalid = guides?.invalid ?? 0;
@@ -74,13 +81,17 @@ Future<BackupExtras> importExtras(
 
   final ImportLines lines = {};
   try {
+    var held = 0;
     await for (final batch in reader.batchesOf(_parts)) {
       final of = lines[batch.part] ??= [];
-      if (of.length < _maxLines) {
+      if (of.length < _maxLines && held + batch.json.length <= maxHeld) {
+        held += batch.json.length;
         of.addAll(
           (jsonDecode(batch.json) as List<Object?>)
               .cast<Map<String, Object?>>(),
         );
+      } else {
+        invalid += batch.rows;
       }
     }
   } on Object catch (e, stack) {
@@ -104,6 +115,8 @@ Future<BackupExtras> importExtras(
       written: () => coverCount++,
     );
     coversWaiting = done.waiting;
+    coversNoPlaylist = done.noPlaylist;
+    kept |= done.kept;
     invalid += done.invalid;
     if (done.failed) failed.add(BackupExtraPart.covers);
   });
@@ -112,7 +125,7 @@ Future<BackupExtras> importExtras(
     await attempt(BackupExtraPart.settings, () async {
       final scanChanged = <String>{};
       try {
-        await importSettings(
+        kept |= await importSettings(
           settings,
           lines[BackupPart.settings] ?? const [],
           written: (key) {
@@ -128,7 +141,12 @@ Future<BackupExtras> importExtras(
 
   if (guides != null) {
     await attempt(BackupExtraPart.guides, () async {
-      await importGuides(settings, skills, guides, written: () => guideCount++);
+      kept |= await importGuides(
+        settings,
+        skills,
+        guides,
+        written: () => guideCount++,
+      );
     });
   }
 
@@ -149,17 +167,19 @@ Future<BackupExtras> importExtras(
     guides: guideCount,
     invalid: invalid,
     coversWaiting: coversWaiting,
+    coversNoPlaylist: coversNoPlaylist,
     failed: failed,
     leftOut:
+        kept ||
         (!useSettings && summary.rows.containsKey(BackupPart.settings)) ||
         (guides == null && summary.guideLines.isNotEmpty),
     toAdd: toAdd,
   );
 }
 
-/// Whether this device has the source of a file's line, alive, under its own
-/// number: by uid, else a remote one by its address, a music folder by its
-/// path.
+/// The number on this device of the source of a file's line, null when it has
+/// none: by uid, else a remote one by its address, a music folder by its path.
+/// A removed source counts, after a live one.
 Future<int?> deviceSourceId(AppDatabase db, Map<String, Object?> line) async {
   final kind = line['kind']! as String;
   Future<int?> first(String where, List<String> args) async {

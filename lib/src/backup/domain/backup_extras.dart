@@ -23,6 +23,7 @@ class BackupToAdd {
     this.skills = const BackupNames(),
     this.repos = const BackupNames(),
     this.readingPlugin = const BackupNames(),
+    this.translationService = const BackupNames(),
   });
 
   final BackupNames accounts;
@@ -37,6 +38,9 @@ class BackupToAdd {
   /// it, so the user picks it again.
   final BackupNames readingPlugin;
 
+  /// The plugin that translated lyrics, for the same reason.
+  final BackupNames translationService;
+
   bool get isEmpty => [
     accounts,
     plugins,
@@ -44,6 +48,7 @@ class BackupToAdd {
     skills,
     repos,
     readingPlugin,
+    translationService,
   ].every((names) => names.isEmpty);
 }
 
@@ -54,6 +59,7 @@ class BackupExtras {
     this.guides = 0,
     this.invalid = 0,
     this.coversWaiting = 0,
+    this.coversNoPlaylist = 0,
     this.failed = const {},
     this.leftOut = false,
     this.toAdd = const BackupToAdd(),
@@ -71,10 +77,14 @@ class BackupExtras {
   /// do not wait: the file has to be imported again.
   final int coversWaiting;
 
+  /// Pictures of playlists this device does not have.
+  final int coversNoPlaylist;
+
   /// Parts that could not be written; the others were.
   final Set<BackupExtraPart> failed;
 
-  /// The file has settings or guides the user did not take.
+  /// The file has something this device does not have as the file has it:
+  /// settings or guides the user did not take, or an own one that was kept.
   final bool leftOut;
   final BackupToAdd toAdd;
 
