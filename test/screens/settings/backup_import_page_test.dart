@@ -131,6 +131,16 @@ void main() {
     expect(find.text('24'), findsOneWidget);
     expect(find.text('312'), findsOneWidget);
     expect(find.text('8,412'), findsOneWidget);
+    // A screen reader hears that the file was read.
+    expect(
+      find.ancestor(
+        of: find.text('hilody-backup-2026-12-25.zip'),
+        matching: find.byWidgetPredicate(
+          (w) => w is Semantics && (w.properties.liveRegion ?? false),
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining(en.settingsImportSkippedParts), findsNothing);
     expect(import.runs, 0);
     await tester.tap(find.text(en.settingsImportStart));

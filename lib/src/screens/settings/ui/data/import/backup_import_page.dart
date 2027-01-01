@@ -168,22 +168,26 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
           tone: KInlineNoticeTone.error,
           message: l.settingsImportFailed,
         ),
-      SetupCard(
-        children: [
-          SetupRowFrame(
-            leading: const Icon(KIcons.fileImport),
-            title: Text(ready.name),
-            subtitle: Text(
-              [
-                if (created != null)
-                  l.settingsImportCreated(
-                    dayText(DateTime.fromMillisecondsSinceEpoch(created)),
-                  ),
-                formatBytes(ready.bytes, l.localeName),
-              ].join(' · '),
+      // Says that the reading ended.
+      Semantics(
+        liveRegion: true,
+        child: SetupCard(
+          children: [
+            SetupRowFrame(
+              leading: const Icon(KIcons.fileImport),
+              title: Text(ready.name),
+              subtitle: Text(
+                [
+                  if (created != null)
+                    l.settingsImportCreated(
+                      dayText(DateTime.fromMillisecondsSinceEpoch(created)),
+                    ),
+                  formatBytes(ready.bytes, l.localeName),
+                ].join(' · '),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       if (holds.isNotEmpty)
         SetupSection(
