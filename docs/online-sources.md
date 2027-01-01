@@ -213,13 +213,15 @@ remembered in `play_matches`, then the Library (no network), then the playing
 sources in the order the caller gives. No screen uses it yet.
 
 - **Sure means no doubt** (`rankPlayVersions`): same title and artist as
-  `rankSongMatches` sees them, both lengths known and at most 3 s apart, and no
+  `rankSongMatches` sees them, both lengths known and at most 3 s apart, no
   word for another recording (live, karaoke, remix, sped up, ...) in the title,
-  album or artist that the wanted song lacks, or the other way round. A leading
-  "{artist} - ", notes made only of words like "official video", and channel
-  suffixes (" - Topic", "VEVO", "Official") are ignored; the artist in the
-  title never counts as the artist. Anything else with the same base title is
-  `Unsure`: the user picks.
+  album or artist that the wanted song lacks, or the other way round, and the
+  same people on both sides: the artists plus the "feat." guests of the title,
+  wherever each side writes them. A guest only one side names, or anything
+  unknown after "ft.", is never sure. A leading "{artist} - ", notes made only
+  of words like "official video", and channel suffixes (" - Topic", "VEVO",
+  "Official") are ignored; the artist in the title never counts as the artist.
+  Anything else with the same base title is `Unsure`: the user picks.
 - **Order and time:** the first source is asked alone. After 5 s, or an answer
   without a sure version, the others are asked, 3 at a time. The earliest
   source with a sure version wins; a later one waits for an earlier one at most

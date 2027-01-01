@@ -3,6 +3,8 @@
 /// user's choice.
 library;
 
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
+
 import '../../../foundation/text/text_fold.dart';
 import '../../../library/domain/scan/artist_split.dart';
 import '../../../library/domain/song_lookup/song_candidate.dart';
@@ -98,6 +100,14 @@ const _harmless = {
 };
 
 final _spaces = RegExp(r'\s+');
+
+/// The "feat." parts [rankSongMatches] leaves out of a title before comparing:
+/// bracketed, or from "feat." to the end.
+final _feat = RegExp(
+  r'[(\[] ?(?:feat|ft|featuring)\b\.?([^)\]]{0,300})[)\]]| (?:feat|ft)\. (.*)$',
+  caseSensitive: false,
+);
+
 final _note = RegExp(r'[(\[【]([^()\[\]【】]{0,200})[)\]】]');
 final _notWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 final _channelSuffix = RegExp(
@@ -126,15 +136,22 @@ String _channel(String name) {
 
 String _key(String text) => foldDiacritics(songExactKey(text));
 
+/// The "{artist} - " that opens [title], when it names the wanted artist.
+String? _leadingArtist(String title, Set<String> wantedArtists) {
+  final text = title.replaceAll(_spaces, ' ').trim();
+  final dash = text.indexOf(' - ');
+  if (dash <= 0) return null;
+  final name = text.substring(0, dash);
+  return wantedArtists.contains(_key(name)) ? name : null;
+}
+
 /// [title] as a source writes it, without the parts that only advertise it:
 /// a leading "{artist} - " of the wanted artist, and notes made of [_harmless]
 /// words.
 String _songTitle(String title, Set<String> wantedArtists) {
   var text = title.replaceAll(_spaces, ' ').trim();
-  final dash = text.indexOf(' - ');
-  if (dash > 0 && wantedArtists.contains(_key(text.substring(0, dash)))) {
-    text = text.substring(dash + 3);
-  }
+  final lead = _leadingArtist(text, wantedArtists);
+  if (lead != null) text = text.substring(lead.length + 3);
   text = text.replaceAllMapped(_note, (m) => _onlyHarmless(m[1]!) ? '' : m[0]!);
   final bar = text.indexOf('|');
   if (bar > 0 && _onlyHarmless(text.substring(bar + 1))) {
@@ -142,6 +159,23 @@ String _songTitle(String title, Set<String> wantedArtists) {
   }
   text = text.replaceAll(_spaces, ' ').trim();
   return text.isEmpty ? title : text;
+}
+
+/// Everyone [artists] and the "feat." parts of [title] name. Whatever else
+/// follows an unbracketed "feat." comes along, so it reads as a stranger.
+Set<String> _people(
+  String title,
+  Iterable<String> artists,
+  ArtistSplitRules? rules,
+) {
+  final plain = unorm.nfkc(title).replaceAll(_spaces, ' ');
+  return {
+    for (final value in [
+      ...artists,
+      for (final m in _feat.allMatches(plain)) m[1] ?? m[2]!,
+    ])
+      for (final name in splitForCompare(value, rules)) _key(name),
+  };
 }
 
 /// [items] judged against [wanted]: sure ones first, then as
@@ -160,28 +194,40 @@ List<PlayMatch<T>> rankPlayVersions<T>(
   }..remove('');
   final own = '${wanted.title}\n${wanted.album}\n${wanted.artist}';
   final base = songBaseKey(query.title);
+  final ownPeople = _people(wanted.title, [wanted.artist], rules);
 
-  final byCandidate = <SongCandidate, ({T item, bool missingTake})>{};
+  final byCandidate = <SongCandidate, ({T item, bool doubtful})>{};
   for (final item in items) {
     final theirs = listing(item);
     final said =
         '${theirs.title}\n${theirs.album}\n${theirs.artists.join('\n')}';
     var version = '';
-    var missingTake = false;
+    var doubtful = false;
     for (final word in _takeWords) {
       final found = word.firstMatch(said);
       if (found != null && !word.hasMatch(own)) version = found[0]!;
-      if (found == null && word.hasMatch(own)) missingTake = true;
+      if (found == null && word.hasMatch(own)) doubtful = true;
+    }
+    final title = _songTitle(theirs.title, wantedArtists);
+    final artists = [for (final a in theirs.artists) _channel(a)];
+    // A guest only one side names is another recording.
+    // The artist cut from the front of the title still names its people.
+    final people = _people(title, [
+      ...artists,
+      ?_leadingArtist(theirs.title, wantedArtists),
+    ], rules);
+    if (people.length != ownPeople.length || !people.containsAll(ownPeople)) {
+      doubtful = true;
     }
     byCandidate[SongCandidate(
       id: '${byCandidate.length}',
-      title: _songTitle(theirs.title, wantedArtists),
-      artists: [for (final a in theirs.artists) _channel(a)],
+      title: title,
+      artists: artists,
       durationMs: theirs.durationMs,
       version: version,
     )] = (
       item: item,
-      missingTake: missingTake,
+      doubtful: doubtful,
     );
   }
 
@@ -196,7 +242,7 @@ List<PlayMatch<T>> rankPlayVersions<T>(
         byCandidate[match.candidate]!.item,
         sure:
             match.level == SongMatchLevel.match &&
-            !byCandidate[match.candidate]!.missingTake,
+            !byCandidate[match.candidate]!.doubtful,
         sameSong: songBaseKey(match.candidate.title) == base,
         match: match,
       ),

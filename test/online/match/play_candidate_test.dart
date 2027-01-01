@@ -9,6 +9,7 @@ typedef _Card = ({String id, PlayListing listing});
 _Card _card(
   String title, {
   String artist = 'Adele',
+  List<String>? artists,
   String album = '',
   int? ms = 200000,
   String id = 'a',
@@ -16,7 +17,7 @@ _Card _card(
   id: id,
   listing: PlayListing(
     title: title,
-    artists: [artist],
+    artists: artists ?? [artist],
     album: album,
     durationMs: ms,
   ),
@@ -122,6 +123,56 @@ void main() {
     final match = _judge(_card('Hello | Cover by me'));
     expect(match.sure, isFalse);
     expect(match.sameSong, isFalse);
+  });
+
+  group('a guest only one side names is never sure', () {
+    const featured = WantedSong(
+      title: 'Hello (feat. X)',
+      artist: 'Adele',
+      durationMs: 200000,
+    );
+    const duet = WantedSong(
+      title: 'Hello',
+      artist: 'Adele & X',
+      durationMs: 200000,
+    );
+    for (final (name, wanted, card) in [
+      ('in brackets, the result', _hello, _card('Hello (feat. X)')),
+      ('in wide brackets', _hello, _card('Hello （feat. X）')),
+      ('without brackets', _hello, _card('Hello ft. X')),
+      ('in brackets, the wanted song', featured, _card('Hello')),
+      ('in the artists', _hello, _card('Hello', artists: ['Adele', 'X'])),
+      ('before the singer', _hello, _card('Hello', artists: ['X', 'Adele'])),
+      ('a singer is missing', duet, _card('Hello')),
+      ('more after the guest', featured, _card('Hello ft. X (Radio Edit)')),
+    ]) {
+      test(name, () {
+        final match = _judge(card, wanted: wanted);
+        expect(match.sure, isFalse);
+        expect(match.sameSong, isTrue);
+      });
+    }
+  });
+
+  group('the same guests written elsewhere are sure', () {
+    const featured = WantedSong(
+      title: 'Hello (feat. X)',
+      artist: 'Adele',
+      durationMs: 200000,
+    );
+    const duet = WantedSong(
+      title: 'Hello',
+      artist: 'Adele & X',
+      durationMs: 200000,
+    );
+    for (final (name, wanted, card) in [
+      ('title to artists', featured, _card('Hello', artists: ['Adele', 'X'])),
+      ('artists to title', duet, _card('Hello (feat. X)')),
+      ('both in the title', featured, _card('Hello ft. X')),
+      ('before the title', duet, _card('Adele, X - Hello')),
+    ]) {
+      test(name, () => expect(_judge(card, wanted: wanted).sure, isTrue));
+    }
   });
 
   test('another song is not the same song', () {
