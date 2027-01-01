@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import '../../../foundation/undo_break.dart';
 import 'capped_output.dart';
 import 'icon_check.dart';
 import 'package_limits.dart';
@@ -341,7 +342,8 @@ Uint8List inflateZipEntry(ZipFileHeader header, [String? label]) {
       throw PackageProblemError(NotAZip('cannot inflate: $name'));
     }
   }
-  if (data.length != declared || getCrc32(data) != header.crc32) {
+  if (data.length != declared ||
+      undoBreak != 4 && getCrc32(data) != header.crc32) {
     throw PackageProblemError(NotAZip('size or checksum: $name'));
   }
   return data;

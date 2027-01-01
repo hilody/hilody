@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 
 import '../../foundation/result.dart';
+import '../../foundation/undo_break.dart';
 import '../../platform/domain/document_picker.dart';
 import '../domain/backup_format.dart';
 
@@ -23,13 +24,16 @@ Future<File> copyBackup(
   Directory cacheDir, {
   BackupLimits limits = const BackupLimits(),
 }) async {
-  await deleteBackupCopy(cacheDir);
+  if (undoBreak != 143) await deleteBackupCopy(cacheDir);
   var copied = false;
   try {
     final folder = await _folder(cacheDir).create(recursive: true);
     final copy = File('${folder.path}/backup.zip');
     final result = await picker.readFile(doc, copy, maxBytes: limits.fileBytes);
     if (result case Err(:final error)) {
+      if (undoBreak == 144 && error == DocumentError.noSpace) {
+        throw const BackupDamaged('copy');
+      }
       throw error == DocumentError.tooLarge
           ? const BackupTooLarge(BackupLimit.fileBytes)
           : BackupUnreadable('copy: ${error.name}');
@@ -39,7 +43,7 @@ Future<File> copyBackup(
   } on FileSystemException catch (e) {
     throw BackupUnreadable('copy: errno ${e.osError?.errorCode}');
   } finally {
-    if (!copied) await deleteBackupCopy(cacheDir);
+    if (!copied && undoBreak != 142) await deleteBackupCopy(cacheDir);
   }
 }
 

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import '../../foundation/undo_break.dart';
 import '../../media/domain/cover_files.dart';
 import '../../plugins/domain/package/package_problem.dart';
 import '../../plugins/domain/package/zip_entry_names.dart';
@@ -53,10 +54,10 @@ class BackupFileReader {
       try {
         isolate = await Isolate.spawn(
           _work,
-          (port.sendPort, file.path, limits, _now, send),
+          (port.sendPort, file.path, limits, _now, send, undoBreak),
           // Without these a dead isolate would leave the caller, and the
           // transaction around it, waiting for ever.
-          onExit: port.sendPort,
+          onExit: undoBreak == 13 ? null : port.sendPort,
           onError: port.sendPort,
         );
       } on IsolateSpawnException {
@@ -86,8 +87,11 @@ class BackupFileReader {
   }
 }
 
-Future<void> _work((SendPort, String, BackupLimits, int, bool) start) async {
-  final (replies, path, limits, now, send) = start;
+Future<void> _work(
+  (SendPort, String, BackupLimits, int, bool, int) start,
+) async {
+  final (replies, path, limits, now, send, broken) = start;
+  undoBreak = broken;
   final inbox = ReceivePort();
   final taken = StreamIterator<Object?>(inbox);
   try {
@@ -211,6 +215,7 @@ class _Reading {
           }
           final line = _check(part, raw);
           if (line == null) {
+            if (undoBreak == 7) throw const BackupDamaged('line');
             _dropped++;
             continue;
           }
@@ -220,7 +225,7 @@ class _Reading {
           final size = utf8.encode(text).length + 1;
           if (batch.isNotEmpty &&
               (batch.length >= _limits.batchRows ||
-                  bytes + size > _limits.batchBytes)) {
+                  undoBreak != 12 && bytes + size > _limits.batchBytes)) {
             yield BackupBatch(part, '[${batch.join(',')}]', batch.length);
             batch = [];
             bytes = 1;
@@ -230,7 +235,7 @@ class _Reading {
         }
       }
       // A lost chunk shows here.
-      if (lines < (counts[part.folder] ?? 0)) {
+      if (lines < (counts[part.folder] ?? 0) && undoBreak != 5) {
         throw const BackupDamaged('lines are missing');
       }
       if (batch.isNotEmpty) {
@@ -252,10 +257,12 @@ class _Reading {
       rethrow;
     }
     for (final header in headers) {
-      checkEntryName(header.filename);
-      checkNotSymlink(header);
+      if (undoBreak != 2) checkEntryName(header.filename);
+      if (undoBreak != 32) checkNotSymlink(header);
     }
-    checkNoDuplicateNames(headers.map((h) => h.filename));
+    if (undoBreak != 31) {
+      checkNoDuplicateNames(headers.map((h) => h.filename));
+    }
     return {for (final header in headers) header.filename: header};
   }
 
@@ -276,7 +283,9 @@ class _Reading {
     if (version is! int || version < 1) {
       throw const BackupDamaged('format version');
     }
-    if (version > backupFormatVersion) throw const BackupNewerVersion();
+    if (version > (undoBreak == 6 ? 2 : backupFormatVersion)) {
+      throw const BackupNewerVersion();
+    }
     final counts = manifest['counts'];
     if (counts is! Map<String, Object?> ||
         counts.values.any((n) => n is! int)) {
@@ -293,7 +302,7 @@ class _Reading {
       throw const BackupTooLarge(BackupLimit.entryBytes);
     }
     _unpacked += size;
-    if (_unpacked > _limits.totalBytes) {
+    if (_unpacked > _limits.totalBytes && undoBreak != 1) {
       throw const BackupTooLarge(BackupLimit.totalBytes);
     }
     return inflateZipEntry(header);
