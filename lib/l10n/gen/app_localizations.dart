@@ -10731,7 +10731,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackupExportDesc.
   ///
   /// In en, this message translates to:
-  /// **'Playlists, listening history and your edits in one file'**
+  /// **'Playlists, listening history, your edits and settings in one file'**
   String get settingsBackupExportDesc;
 
   /// No description provided for @settingsBackupChoose.
@@ -10781,6 +10781,18 @@ abstract class AppLocalizations {
   /// **'Tags, lyrics, chosen covers, excluded songs'**
   String get settingsBackupEditsDesc;
 
+  /// No description provided for @settingsBackupSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsBackupSettings;
+
+  /// No description provided for @settingsBackupSettingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'App settings, AI instructions and skills, lists of plugins and accounts'**
+  String get settingsBackupSettingsDesc;
+
   /// No description provided for @settingsBackupCountFailed.
   ///
   /// In en, this message translates to:
@@ -10792,6 +10804,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The file holds song names. Cloud songs come with the server address and user name. Songs on this device come with folder paths.'**
   String get settingsBackupContents;
+
+  /// No description provided for @settingsBackupSettingsContents.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings come with the server addresses and user names of your cloud accounts, repository addresses and the AI instructions you wrote.'**
+  String get settingsBackupSettingsContents;
 
   /// No description provided for @settingsBackupNoAudio.
   ///
@@ -10874,7 +10892,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackupTooLargeError.
   ///
   /// In en, this message translates to:
-  /// **'The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history.'**
+  /// **'The backup is larger than 512 MB, so it was not exported. Leave out a part and export again.'**
   String get settingsBackupTooLargeError;
 
   /// No description provided for @settingsStreamSection.

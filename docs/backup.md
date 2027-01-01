@@ -12,18 +12,16 @@ skips what it does not know.
 
 `domain/backup_columns.dart` names every column of every table: exported in a
 part, or omitted with a reason. `domain/backup_settings.dart` does the same for
-every settings key. A key that is not listed as exported never leaves the
-device. `test/backup/coverage_test.dart` fails for an undeclared table, column
-or key.
-
-A part marked `written: false` in `BackupPart` has its columns declared but is
-not written yet. No settings are written yet. A written part goes above
-`tracks` in that enum: `tracks` and `sources` hold what the parts before them
-named.
+every settings key. A key that is not listed as exported is never read, so it
+never leaves the device. `test/backup/coverage_test.dart` fails for an
+undeclared table, column or key. A new part goes above `tracks` in
+`BackupPart`: `tracks` and `sources` hold what the parts before them named.
 
 Never in the file: passwords, tokens and keyring entry names of accounts, the
-device id, plugin settings and storage, chat text, the queue, caches, scan
-state (except `status` and `missing_since` of a song), and what the app can
+device id, the size of the stream cache, plugin settings and storage, package
+content, permissions (of the AI and of plugin web pages), search history, chat
+text, the queue, caches, scan state (except `status` and `missing_since` of a
+song), and what the app can
 work out again (keys, search forms, the covers of the music files, the cached
 readings and translations of lyrics).
 
@@ -31,18 +29,29 @@ The file is not secret-free. It holds:
 
 - account names, server addresses and folder paths; a path often holds the
   user name of the computer;
-- which plugins the user uses (`provider_id`, `provider_name`, `ai_plugin`);
+- for some sources, the account number and the display name of the user as the
+  account name, and chat titles as names of cloud folders;
+- which plugins, skins, skills and repositories the user has, and which
+  plugins are used (`provider_id`, `provider_name`, `ai_plugin`);
+- the user's AI instructions, prompts and own skills, as typed;
 - listening history and playlist names;
 - the user's own changes: tags, lyrics they kept, pictures they chose, folders
   they excluded;
 - song ids and links as a plugin or server gave them. An id or a path that is
   itself a token cannot be told apart and is written as it is.
 
-A lyrics id of a plugin (`remote_id`) that is a link with a query, a fragment
-or a login is cut to its host, since any of them may be a token. Such a line no
-longer names one result, and two `lyrics_rejects` lines of one song may then
-share `track`, `provider_id` and `remote_id`: a reader keeps both
-`content_hash`es.
+### Links
+
+A link with a query, a fragment or a login is cut to its host and port, since any of
+them may be a token (`shareableLink`): repository addresses (`url`,
+`repo_url`) and the lyrics id of a plugin (`remote_id`). Any other address
+stays whole, a token in its path included. Of the link a plugin was installed
+from, the host and port only stay in `origin_label`: a shared link may hold a token
+anywhere.
+
+A cut `remote_id` no longer names one result, and two `lyrics_rejects` lines of
+one song may then share `track`, `provider_id` and `remote_id`: a reader keeps
+both `content_hash`es.
 
 ## File layout
 
@@ -67,6 +76,10 @@ track_translation_prefs/0001.ndjson
 excluded_folders/0001.ndjson
 covers/ab/0123456789abcdef0123456789abcdef.jpg
 custom_covers/0001.ndjson
+cloud_folders/0001.ndjson
+settings/0001.ndjson
+ai_guides/0001.ndjson
+installed/0001.ndjson
 tracks/0001.ndjson
 sources/0001.ndjson
 manifest.json
@@ -99,6 +112,17 @@ manifest.json
   stored as it is (1024 px JPEG). Lines that share a picture share the entry.
   A line whose picture is gone, empty, unreadable or over the entry limit is
   left out.
+- A `settings` line is `{"key", "value"}`, the stored JSON of one exported key.
+  A key never changed has no line. `online.sources` holds its `pins` only, and
+  `lyrics.reading.ai_plugin` the `id` of the plugin only: when it was installed
+  belongs to the device.
+- `ai_guides` holds the lines of `ai.instructions` and `ai.prompts`, in the same
+  form, then one line per own skill (no `key`). No chat engine is needed to
+  write them.
+- An `installed` line says by `type` what it is: `plugin`, `skin`, `skill`
+  (from a repository) or `repo`. Removed plugins and skins are not listed. The
+  `name` of a skin comes from its manifest. A plugin with `origin` `link` holds
+  the host and port of its link in `origin_label`.
 - `sources.mount_root` is the folder of a local source on the exporting device.
 - `tracks.artists`, `album_artists`, `composers` and `genres` are the names as
   the app holds them, in order. A reader takes a list as it is and never splits
@@ -119,6 +143,7 @@ manifest.json
 | `playlists` | `playlists`, `playlist_entries` (live, no saved queues); `library_tracks` (online songs in the Library); `saved_items` (live) and their `saved_item_tracks`, removed ones included |
 | `history` | `plays` (live rows, skips included) |
 | `edits` | `track_user` (rating, lyrics offset, excluded songs; a cleared value keeps its time); `track_edits` of songs still in the library table; `song_speeds`, `track_lyrics_choices`, `lyrics_pins`, `lyrics_rejects`, `track_reading_prefs`, `track_translation_prefs`; `excluded_folders` (live); `custom_covers` and their pictures (no covers of saved queues or removed playlists) |
+| `settings` | `cloud_folders` (live ones of live accounts); `settings`; `ai_guides`; `installed`. `sources` then lists every live cloud account, also one with no song or folder |
 
 `tracks` and `sources` hold what those parts name, removed sources included
 (`deleted_at`), so history, Favorites and edits survive a removed folder, account or
@@ -136,7 +161,7 @@ as `mb_album_id`. The `_unsave` key is removed from `snapshot_json`.
 `exportBackup` reads one batch per statement by rowid and holds no
 transaction (`track_user` takes a range of the table per batch, so no statement
 walks all of it; a batch of `lyrics_pins` or `track_edits` is bounded by the
-length of its texts too): the app has one connection. Rows that change meanwhile may or may
+bytes of its texts too): the app has one connection. Rows that change meanwhile may or may
 not be in the file, and a line may name a song removed meanwhile, which a
 reader drops. Children whose parent line was not written are left out.
 
@@ -185,6 +210,10 @@ No importer exists yet. These are the fields its matching and merge rules need.
 | Saved item identity | `source`, `kind`, `remote_id` | `saved_items` |
 | Removed from a saved item | `deleted_at`, `kept` | `saved_item_tracks` |
 | The later change wins | `rating_updated_at`, `lyrics_offset_updated_at` | `track_user` |
+| Same chosen cloud folder | `source`, `folder_key` | `cloud_folders` |
+| Same setting | `key` | `settings`, `ai_guides` |
+| Same own skill | `name` | `ai_guides` |
+| What to install again | `type`, `name`, `install_id`, `origin`, `origin_label`, `repo_url`, `repo_slug`, `id`, `skill_id`, `url` | `installed` |
 | The later change wins | `updated_at` | `track_edits`, `song_speeds`, `track_lyrics_choices`, `lyrics_pins`, `track_*_prefs`, `custom_covers`, `excluded_folders` |
 | Put an edit back, or undo it | `edits`, `source`, `source_kind`, `version` | `track_edits` |
 | Same rejected result | `track`, `provider_id`, `remote_id`, `content_hash` | `lyrics_rejects` |

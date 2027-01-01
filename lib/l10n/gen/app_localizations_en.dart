@@ -8146,7 +8146,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackupExportDesc =>
-      'Playlists, listening history and your edits in one file';
+      'Playlists, listening history, your edits and settings in one file';
 
   @override
   String get settingsBackupChoose => 'Pick what to export';
@@ -8227,11 +8227,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tags, lyrics, chosen covers, excluded songs';
 
   @override
+  String get settingsBackupSettings => 'Settings';
+
+  @override
+  String get settingsBackupSettingsDesc =>
+      'App settings, AI instructions and skills, lists of plugins and accounts';
+
+  @override
   String get settingsBackupCountFailed => 'Could not count';
 
   @override
   String get settingsBackupContents =>
       'The file holds song names. Cloud songs come with the server address and user name. Songs on this device come with folder paths.';
+
+  @override
+  String get settingsBackupSettingsContents =>
+      'Settings come with the server addresses and user names of your cloud accounts, repository addresses and the AI instructions you wrote.';
 
   @override
   String get settingsBackupNoAudio =>
@@ -8292,7 +8303,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackupTooLargeError =>
-      'The backup is larger than 512 MB, so it was not exported. Leave out a part, such as Listening history.';
+      'The backup is larger than 512 MB, so it was not exported. Leave out a part and export again.';
 
   @override
   String get settingsStreamSection => 'Streamed music';
