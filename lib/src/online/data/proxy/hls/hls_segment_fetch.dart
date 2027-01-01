@@ -88,6 +88,7 @@ class SegmentFetcher {
     required this.limits,
     required this.clock,
     this.decrypt = decryptAes128Cbc,
+    this.onNoStore,
     DecryptRunner? runDecrypt,
   }) : runDecrypt = runDecrypt ?? _decryptOffThread;
 
@@ -102,6 +103,10 @@ class SegmentFetcher {
   final ProxyLimits limits;
   final OpenClock clock;
   final SegmentDecryptor decrypt;
+
+  /// Called for a segment answer that may not be stored, before its bytes are
+  /// handed out.
+  final void Function()? onNoStore;
 
   /// Runs [decrypt] for one segment; exists for tests to hold a decrypt.
   final DecryptRunner runDecrypt;
@@ -147,6 +152,7 @@ class SegmentFetcher {
       headDeadline: limits.chunkHeadDeadline,
       cancel: cancel,
       takeRequest: takeRequest,
+      onNoStore: onNoStore,
     );
     if (cancel.isCancelled) return const SegmentCut.cancelled();
     switch (got) {

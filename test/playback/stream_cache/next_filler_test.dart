@@ -548,6 +548,50 @@ void main() {
       expect(background.asked, isNotEmpty);
     });
 
+    for (final (name, prepare)
+        in <(String, Future<void> Function(CacheSession))>[
+          (
+            'a flattened stream',
+            (s) => s.acceptSlots(
+              Uint8List(8),
+              total: 100,
+              format: 'mov',
+              clock: hub.clock,
+              answerWithin: cacheLimits.openDeadline,
+            ),
+          ),
+          ('a song that may not be stored', (s) async => s.forbid()),
+        ]) {
+      test('keeps its turn after $name', () async {
+        final background = await heard(toEnd: true);
+        final flat = Playthrough(
+          url: 'flat',
+          origin: const CloudOrigin('uid'),
+          gen: 1,
+          itemId: 'flat',
+          limits: cacheLimits,
+          clock: hub.clock,
+          onCut: (_, _, _) {},
+          onEnded: (_) {},
+        );
+        flat.cacheSession = CacheSession(
+          store,
+          StreamKey(StreamRoute.cloud, 'uid', 'flat'),
+          trackUid: 'flat',
+        );
+        await prepare(flat.cacheSession!);
+        filler.watch(flat);
+        flat.opened.complete(const OpenDone());
+        flat.refs = 1;
+        flat.bodySentToEnd(flat.bodyStarted(0));
+        flat.end();
+
+        await idle();
+
+        expect(background.asked, isNotEmpty);
+      });
+    }
+
     test('is left when it was skipped', () async {
       final background = await heard(toEnd: false);
       await idle();

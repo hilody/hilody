@@ -118,7 +118,7 @@ class StreamStore {
 
   /// Bytes stored by the current copies.
   int get totalBytes =>
-      _slots.values.fold(0, (sum, s) => sum + (s.current?.ranges.length ?? 0));
+      _slots.values.fold(0, (sum, s) => sum + (s.current?.bytes ?? 0));
 
   Future<void> _at(String step) => _pause?.call(step) ?? Future.value();
 
@@ -153,6 +153,7 @@ class StreamStore {
           found.entry.info,
           found.entry.ranges,
           found.lastUsed,
+          padding: found.entry.padding,
         ).._live = true;
       }
       _scanned = true;
@@ -372,20 +373,48 @@ class StreamStore {
     final end = offset + bytes.length;
     if (!_accepts(copy) || offset < 0 || end > copy.info.total) return false;
     if (copy.ranges.missing(offset, end).isEmpty) return false;
+    return _queue(copy, bytes.length, () => _write(copy, offset, bytes));
+  }
+
+  /// One slot of a flattened stream: [segment] and [free] at [start], the rest
+  /// up to [end] a hole that reads as zeros. The slot is marked present only
+  /// once both are written. A slot stored already is compared instead: other
+  /// bytes are another file, so the copy is dropped. So is one whose bytes on
+  /// disk would pass [limit].
+  bool writeSlot(
+    StreamCopy copy,
+    int start,
+    Uint8List segment,
+    Uint8List free,
+    int end, {
+    required int limit,
+  }) {
+    final used = start + segment.length + free.length;
+    if (!_accepts(copy) || start < 0 || used > end || end > copy.info.total) {
+      return false;
+    }
+    return _queue(
+      copy,
+      segment.length,
+      () => _writeSlot(copy, start, segment, free, end, limit),
+    );
+  }
+
+  bool _queue(StreamCopy copy, int length, Future<void> Function() work) {
     // Taking each piece that fits again would keep every other one; a slow
     // disk is to leave one large hole, not many small ones.
     if (_pending <= maxPendingBytes ~/ 2) _backlogged = false;
-    if (_backlogged || _pending + bytes.length > maxPendingBytes) {
+    if (_backlogged || _pending + length > maxPendingBytes) {
       _backlogged = true;
       return false;
     }
-    _pending += bytes.length;
+    _pending += length;
     unawaited(
       copy._slot.chain.run(() async {
         try {
-          await _write(copy, offset, bytes);
+          await work();
         } finally {
-          _pending -= bytes.length;
+          _pending -= length;
         }
       }),
     );
@@ -453,6 +482,58 @@ class StreamStore {
       _log.warning('stream cache write failed: ${e.osError?.errorCode}');
       copy._failed = true;
     }
+    await _wrote(copy);
+  }
+
+  Future<void> _writeSlot(
+    StreamCopy copy,
+    int start,
+    Uint8List segment,
+    Uint8List free,
+    int end,
+    int limit,
+  ) async {
+    try {
+      await _at('write');
+      if (copy._dead || copy._failed || _cap <= 0) return;
+      final writer = await _writerOf(copy);
+      if (writer == null) return;
+      final used = segment.length + free.length;
+      if (copy.ranges.missing(start, end).isEmpty) {
+        await writer.setPosition(start);
+        final stored = await writer.read(used);
+        if (stored.length != used ||
+            !listEquals(
+              Uint8List.sublistView(stored, 0, segment.length),
+              segment,
+            ) ||
+            !listEquals(Uint8List.sublistView(stored, segment.length), free)) {
+          _discard(copy);
+        }
+        return;
+      }
+      if (copy.bytes + used > limit) return _discard(copy);
+      // The full length from the first slot on: a hole at the end of the file
+      // would otherwise read short.
+      if (await writer.length() < copy.info.total) {
+        await writer.truncate(copy.info.total);
+      }
+      await writer.setPosition(start);
+      await writer.writeFrom(segment);
+      await writer.writeFrom(free);
+      copy.ranges.add(start, end);
+      copy._padding += end - start - used;
+      copy._uncommitted += used;
+      _sinceSpaceCheck += used;
+    } on FileSystemException catch (e) {
+      _log.warning('stream cache write failed: ${e.osError?.errorCode}');
+      copy._failed = true;
+    }
+    await _wrote(copy);
+  }
+
+  /// Commits and keeps within the limits after new bytes.
+  Future<void> _wrote(StreamCopy copy) async {
     // A whole song at once: the app may be killed before the next one plays.
     if (copy._uncommitted >= commitEveryBytes ||
         (copy._uncommitted > 0 && copy.ranges.covers(copy.info.total))) {
@@ -497,6 +578,7 @@ class StreamStore {
         code: copy.code,
         info: copy.info,
         ranges: copy.ranges,
+        padding: copy.padding,
       ).write(temp);
       await _at('commit.rename');
       if (await _own() && !copy._dead) {

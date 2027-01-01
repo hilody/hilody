@@ -62,7 +62,7 @@ class PluginUpstreamOpener implements UpstreamOpener {
       now: now,
     );
     if (result case Ok(value: final ChunkOpen chunk)) {
-      if (_forbidsStoring(chunk.handle.headers)) onNoStore?.call();
+      if (forbidsStoring(chunk.handle.headers)) onNoStore?.call();
       return Ok(
         core.ChunkOpen(
           _PluginBody(chunk.handle, site, chunk.total),
@@ -77,12 +77,6 @@ class PluginUpstreamOpener implements UpstreamOpener {
     return result;
   }
 }
-
-bool _forbidsStoring(List<(String, String)> headers) => headers.any(
-  (h) =>
-      h.$1 == 'cache-control' &&
-      h.$2.split(',').any((d) => d.trim().toLowerCase() == 'no-store'),
-);
 
 class _PluginBody implements UpstreamBody {
   _PluginBody(this.handle, this.site, this.totalLength);
