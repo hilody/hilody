@@ -27,7 +27,8 @@ class ImportSession {
   /// Albums the new songs belong to, regrouped once at the end.
   final albumTitles = <String>{};
 
-  /// Whether every enabled music folder was scanned to the end once, so that
+  /// Whether there is an enabled music folder and every one was scanned to the
+  /// end once, so that
   /// "the one song that looks like this" is not just the first one scanned.
   bool foldersScanned = false;
 
@@ -80,6 +81,7 @@ const _temporary = [
   'restore_fav',
   'restore_items',
   'restore_wait',
+  'restore_due',
 ];
 
 /// The TEMP tables of a run. They live in memory, so they hold what matching
@@ -116,6 +118,8 @@ Future<void> createImportTables(ImportSession s) async {
     // The lines of one batch that wait.
     'CREATE TEMP TABLE restore_wait (n INTEGER PRIMARY KEY, k TEXT, '
         'track TEXT, source TEXT, payload TEXT)',
+    // The waiting plays a retry can write.
+    'CREATE TEMP TABLE restore_due (id INTEGER PRIMARY KEY)',
   ]) {
     await s.run(sql);
   }

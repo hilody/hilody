@@ -785,6 +785,7 @@ void main() {
   });
 
   test('a removed folder and account come back removed', () async {
+    await folder('L-new', '/music');
     final account = sourceUidForRemote('webdav', 'gone', _oldDav);
     final file = backup({
       BackupPart.sources: [
@@ -813,9 +814,10 @@ void main() {
     expect(await one('SELECT count(*) FROM playlist_entries'), 2);
     expect(
       await one('SELECT count(*) FROM sources WHERE deleted_at IS NULL'),
-      0,
+      1,
     );
     expect(await all('SELECT enabled, root FROM source_mounts'), [
+      {'enabled': 1, 'root': '/music'},
       {'enabled': 0, 'root': '/sd'},
       {'enabled': 0, 'root': null},
     ]);
@@ -944,6 +946,7 @@ void main() {
   });
 
   test('tag values marked raw are split as this device reads them', () async {
+    await folder('L-new', '/music');
     await run(
       rules: splitting,
       backup({

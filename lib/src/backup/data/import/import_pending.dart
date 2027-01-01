@@ -216,14 +216,24 @@ Future<void> prunePending(AppDatabase db) async {
   );
 }
 
+/// Puts in `restore_due` the waiting plays whose song is found now, by the
+/// index on the song: the others are neither read nor rewritten.
+Future<void> loadDuePlays(ImportSession s) => s.run(
+  'INSERT INTO restore_due SELECT id FROM restore_pending '
+  'WHERE track_ref IN (SELECT uid FROM restore_map) '
+  "AND +part = '${BackupPart.plays.folder}'",
+);
+
 /// The next waiting lines of [part] after the row [after], as the batch of a
 /// file: at most as many rows and bytes, or one longer line. Null when none.
+/// With [due], only the rows of `restore_due`.
 Future<({String json, List<int> ids})?> pendingBatch(
   AppDatabase db,
   BackupPart part,
   int after,
-  BackupLimits limits,
-) async {
+  BackupLimits limits, {
+  bool due = false,
+}) async {
   final ids = <int>[];
   var bytes = 1;
   for (final row
@@ -231,9 +241,14 @@ Future<({String json, List<int> ids})?> pendingBatch(
           .customSelect(
             // The `+` walks the ids once instead of sorting the part for
             // every batch.
-            'SELECT id, length(CAST(payload AS BLOB)) AS size '
-            'FROM restore_pending WHERE id > ? AND +part = ? '
-            'ORDER BY id LIMIT ?',
+            due
+                ? 'SELECT p.id, length(CAST(p.payload AS BLOB)) AS size '
+                      'FROM restore_due AS d '
+                      'CROSS JOIN restore_pending AS p ON p.id = d.id '
+                      'WHERE d.id > ? AND p.part = ? ORDER BY d.id LIMIT ?'
+                : 'SELECT id, length(CAST(payload AS BLOB)) AS size '
+                      'FROM restore_pending WHERE id > ? AND +part = ? '
+                      'ORDER BY id LIMIT ?',
             variables: [
               Variable(after),
               Variable(part.folder),

@@ -14,26 +14,31 @@ const _ofFolder =
     'JOIN restore_source AS s ON s.uid = b.source_uid '
     "AND s.kind = '${SourceKind.local}'";
 
-/// Reads the songs of the music folders, once, before any song is created.
-Future<void> loadDeviceSongs(ImportSession s) async {
-  await s.run(
-    'INSERT INTO restore_tracks '
-    'SELECT t.id, t.source_id, lower(t.locator), ${_fileName('t.rel_path')}, '
-    't.rel_path, t.size_bytes, t.title, t.artist, t.album, t.duration_ms, '
-    'EXISTS (SELECT 1 FROM track_edits AS e WHERE e.track_uid = t.uid), '
-    "t.status IN ('${TrackStatus.missing}', '${TrackStatus.hidden}') "
-    'FROM tracks AS t JOIN sources AS c ON c.id = t.source_id '
-    "WHERE c.kind = '${SourceKind.local}' AND c.deleted_at IS NULL",
-  );
+/// Reads the songs of the music folders, once, before any song is created, and
+/// whether those folders were scanned. [songs] false when no line can match one.
+Future<void> loadDeviceSongs(ImportSession s, {bool songs = true}) async {
+  if (songs) await _loadSongs(s);
+  // None turned on is none scanned: the first one is still to come.
   s.foldersScanned =
       await s.count(
-        'SELECT count(*) AS n FROM source_mounts AS m '
+        'SELECT count(*) > 0 AND count(m.last_scan_at) = count(*) AS n '
+        'FROM source_mounts AS m '
         'JOIN sources AS c ON c.id = m.source_id '
         "WHERE c.kind = '${SourceKind.local}' AND c.deleted_at IS NULL "
-        'AND m.enabled = 1 AND m.last_scan_at IS NULL',
+        'AND m.enabled = 1',
       ) ==
-      0;
+      1;
 }
+
+Future<void> _loadSongs(ImportSession s) => s.run(
+  'INSERT INTO restore_tracks '
+  'SELECT t.id, t.source_id, lower(t.locator), ${_fileName('t.rel_path')}, '
+  't.rel_path, t.size_bytes, t.title, t.artist, t.album, t.duration_ms, '
+  'EXISTS (SELECT 1 FROM track_edits AS e WHERE e.track_uid = t.uid), '
+  "t.status IN ('${TrackStatus.missing}', '${TrackStatus.hidden}') "
+  'FROM tracks AS t JOIN sources AS c ON c.id = t.source_id '
+  "WHERE c.kind = '${SourceKind.local}' AND c.deleted_at IS NULL",
+);
 
 /// Puts the song lines of [batch] in `restore_batch`.
 Future<void> loadSongLines(ImportSession s, String batch) async {

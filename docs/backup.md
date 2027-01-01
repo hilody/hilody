@@ -263,8 +263,8 @@ created.
    have them, never edited ones) and a duration within 2 s. A song without an
    artist is not matched this way.
 
-Steps 3 and 4 run only once every enabled music folder was scanned to the end,
-and never name a `missing` or `hidden` song (no file to play) or a song of a
+Steps 3 and 4 run only once at least one music folder is enabled and every
+enabled one was scanned to the end, and never name a `missing` or `hidden` song (no file to play) or a song of a
 removed or remote source.
 
 **Created songs**: plugin songs and cloud songs of an account that is here
@@ -272,9 +272,8 @@ removed or remote source.
 and songs of a music folder here that the old device had lost (`missing`, or
 `hidden` in an excluded or turned off folder; only once steps 3 and 4 could
 run). Songs of a removed music folder wait for steps 3 and 4 as well. The rest
-wait for a scan. While this device has no music folder yet, the songs of a
-folder removed on the old device are created hidden at once, as they were
-there. Name lists are written as the file has them; `raw_names` are split by
+wait for a scan, so an import made before any folder is added ends as one made
+after its scan. Name lists are written as the file has them; `raw_names` are split by
 the rules of this device. Cover and web links are kept for plugin songs only,
 and only `https` to a public host without a credential: such a cover is loaded
 from that host, which then sees the IP address.
@@ -305,14 +304,17 @@ their folder is on and when it was last scanned, by value (a cloud sync writes
 its cursor all the time), waits 2 s of quiet, and runs the writers of an import
 with nothing brought back that was removed since. It writes nothing unless a
 song is found or can be created (an account just added) or a saved item got its
-source. It never runs beside an export or an import, and an export or import
+source. The songs of the device are read only when a line of a music folder
+waits, and of the history only the plays whose song is found. It never runs beside an export or an import, and an export or import
 asked for meanwhile waits for it.
 
 A line is removed in the transaction that writes it, history batch by batch, so
 a run that stops half way is finished by the next. An entry of a playlist
 removed meanwhile is dropped, and clearing history also clears the waiting
-plays of that time. *Data and storage* counts the user's waiting lines and can
-discard them all.
+plays of that time. While a Favorites line waits, taking a heart back (or the
+cleanup of removed entries) keeps the removed Favorites entry as a tombstone, so
+the retry does not write it again. *Data and storage* counts the user's waiting
+lines and can discard them all, except while an import runs.
 
 - A song added to the Library and taken out again before its waiting line is
   written is added again: the Library keeps no trace of a removal.

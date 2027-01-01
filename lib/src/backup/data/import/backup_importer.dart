@@ -114,7 +114,6 @@ Future<BackupImportResult> importBackup(
       more = await batches.moveNext();
     }
     await prunePending(db);
-    db.notifyUpdates({const TableUpdate('restore_pending')});
     // Importing again creates the songs again and writes their plays.
     if (droppedPlays > 0) return result(BackupImportStatus.partial);
     final done = result(BackupImportStatus.done);
@@ -135,6 +134,8 @@ Future<BackupImportResult> importBackup(
         // Rolled back: the counts of the transaction are of nothing.
         : BackupImportResult(BackupImportStatus.failed, error: cause);
   } finally {
+    // Also when the history failed: the lines of the library part wait.
+    db.notifyUpdates({const TableUpdate('restore_pending')});
     await batches.cancel();
     try {
       await dropImportTables(session);

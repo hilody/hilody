@@ -38,8 +38,9 @@ Future<void> retryPending(
   try {
     final wrote = await db.transaction(() async {
       await createImportTables(session);
-      await loadDeviceSongs(session);
       await prunePending(db);
+      // Only a song of a music folder is matched against those of this device.
+      await loadDeviceSongs(session, songs: await _waitsForFolder(session));
       await _each(db, BackupPart.sources, limits, (batch, ids) async {
         await applyBatch(session, BackupPart.sources, batch, ids);
       });
@@ -67,24 +68,36 @@ Future<void> retryPending(
       return true;
     });
     if (!wrote) return;
-    // One transaction per batch, its lines read, written and removed together.
-    var after = 0;
-    var more = true;
-    while (more) {
-      await runPlayStatsBulk(db, () async {
-        final batch = await pendingBatch(db, BackupPart.plays, after, limits);
-        if (batch == null) {
-          more = false;
-          return;
-        }
-        after = batch.ids.last;
-        await _recall(session, BackupPart.plays, batch.json);
-        await importPlays(session, batch.json);
-        await settle(session, BackupPart.plays, batch.json, batch.ids);
-      });
+    try {
+      await loadDuePlays(session);
+      // One transaction per batch, its lines read, written and removed
+      // together.
+      var after = 0;
+      var more = true;
+      while (more) {
+        await runPlayStatsBulk(db, () async {
+          final batch = await pendingBatch(
+            db,
+            BackupPart.plays,
+            after,
+            limits,
+            due: true,
+          );
+          if (batch == null) {
+            more = false;
+            return;
+          }
+          after = batch.ids.last;
+          await _recall(session, BackupPart.plays, batch.json);
+          await importPlays(session, batch.json);
+          await settle(session, BackupPart.plays, batch.json, batch.ids);
+        });
+      }
+      await prunePending(db);
+    } finally {
+      // The library part is written even when the history fails.
+      db.notifyUpdates({const TableUpdate('restore_pending')});
     }
-    await prunePending(db);
-    db.notifyUpdates({const TableUpdate('restore_pending')});
   } finally {
     await dropImportTables(session);
   }
@@ -104,6 +117,14 @@ Future<void> _each(
     await body(batch.json, batch.ids);
   }
 }
+
+Future<bool> _waitsForFolder(ImportSession s) async =>
+    await s.count(
+      'SELECT count(*) AS n FROM restore_pending '
+      "WHERE part = '${BackupPart.sources.folder}' "
+      "AND json_extract(payload, '\$.kind') = '${SourceKind.local}'",
+    ) >
+    0;
 
 /// Whether a run would write anything. Reads only.
 Future<bool> _anythingToDo(ImportSession s, BackupLimits limits) async {
