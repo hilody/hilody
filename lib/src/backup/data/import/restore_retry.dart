@@ -26,6 +26,7 @@ Future<void> retryPending(
   required LibraryReadRules readRules,
   required AlbumGrouping grouping,
   required bool androidStorage,
+  required Future<void> Function(Set<String> titles) regroup,
   BackupLimits limits = const BackupLimits(),
 }) async {
   if (!await hasPending(db)) return;
@@ -34,6 +35,7 @@ Future<void> retryPending(
     readRules: readRules,
     grouping: grouping,
     androidStorage: androidStorage,
+    regroup: regroup,
     revive: false,
     now: clock.now().millisecondsSinceEpoch,
   );

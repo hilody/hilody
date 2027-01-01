@@ -65,6 +65,7 @@ void main() {
     readRules: LibraryReadRules.defaults,
     grouping: AlbumGrouping.defaults,
     androidStorage: false,
+    regroup: (_) async => fail('no edit was imported'),
   );
 
   Future<void> retry({
@@ -75,6 +76,7 @@ void main() {
     readRules: LibraryReadRules.defaults,
     grouping: AlbumGrouping.defaults,
     androidStorage: false,
+    regroup: (_) async => fail('no edit was imported'),
     limits: limits,
   );
 

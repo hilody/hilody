@@ -216,6 +216,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
       final settings = ref.read(settingsStoreProvider);
       final covers = ref.read(customCoverControllerProvider);
       final skills = ref.read(aiSkillStoreProvider);
+      final albums = ref.read(albumGroupingRunnerProvider);
       final tempDir = ref.read(appPathsProvider).cacheDir;
       result = await importBackup(
         db,
@@ -223,6 +224,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
         readRules: ref.read(currentReadRulesProvider),
         grouping: ref.read(currentAlbumGroupingProvider),
         androidStorage: Platform.isAndroid,
+        regroup: (titles) => albums.run(baseTitleKeys: titles),
         cloudFolders: useSettings,
       );
       final extrasWatch = clock.stopwatch()..start();

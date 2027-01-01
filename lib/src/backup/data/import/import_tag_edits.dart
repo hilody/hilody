@@ -191,11 +191,7 @@ Future<void> importTrackEdits(ImportSession s, String batch) async {
 Future<void> regroupEdited(ImportSession s) async {
   if (s.editedTitles.isEmpty) return;
   try {
-    await albumResolvePass(
-      s.db,
-      grouping: s.grouping,
-      baseTitleKeys: s.editedTitles,
-    );
+    await s.regroup(s.editedTitles);
   } on Object catch (e) {
     // The rows were grouped in the transaction.
     _log.warning('regrouping after an import failed: ${e.runtimeType}');

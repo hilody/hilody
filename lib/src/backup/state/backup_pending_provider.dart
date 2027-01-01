@@ -69,6 +69,8 @@ final backupRetryProvider = Provider<void>((ref) {
         readRules: ref.read(currentReadRulesProvider),
         grouping: ref.read(currentAlbumGroupingProvider),
         androidStorage: Platform.isAndroid,
+        regroup: (titles) =>
+            ref.read(albumGroupingRunnerProvider).run(baseTitleKeys: titles),
         limits: ref.read(backupLimitsProvider),
       );
     } on Object catch (e, stack) {

@@ -11,6 +11,7 @@ class ImportSession {
     required this.readRules,
     required this.grouping,
     required this.androidStorage,
+    required this.regroup,
     required this.revive,
     required this.now,
     this.takeCloudFolders = true,
@@ -20,6 +21,9 @@ class ImportSession {
   final LibraryReadRules readRules;
   final AlbumGrouping grouping;
   final bool androidStorage;
+
+  /// Groups the albums of these title keys again.
+  final Future<void> Function(Set<String> titles) regroup;
 
   /// Whether a row the user removed comes back.
   final bool revive;
@@ -36,8 +40,8 @@ class ImportSession {
   final editedTitles = <String>{};
 
   /// Whether there is an enabled music folder and every one was scanned to the
-  /// end once, so that
-  /// "the one song that looks like this" is not just the first one scanned.
+  /// end once, so that "the one song that looks like this" is not just the
+  /// first one scanned.
   bool foldersScanned = false;
 
   int sources = 0;

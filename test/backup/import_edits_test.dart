@@ -89,6 +89,17 @@ void main() {
   File backup(Map<BackupPart, List<Row>> parts) =>
       backupOf(File('${temp.path}/${files++}.zip'), parts);
 
+  final regrouped = <Set<String>>[];
+  setUp(regrouped.clear);
+  Future<void> regroup(Set<String> titles) async {
+    regrouped.add(titles);
+    await albumResolvePass(
+      db,
+      grouping: AlbumGrouping.defaults,
+      baseTitleKeys: titles,
+    );
+  }
+
   Future<BackupImportResult> run(File file, {bool cloudFolders = true}) =>
       importBackup(
         db,
@@ -96,6 +107,7 @@ void main() {
         readRules: _rules,
         grouping: AlbumGrouping.defaults,
         androidStorage: false,
+        regroup: regroup,
         cloudFolders: cloudFolders,
       );
 
@@ -104,6 +116,7 @@ void main() {
     readRules: _rules,
     grouping: AlbumGrouping.defaults,
     androidStorage: false,
+    regroup: regroup,
   );
 
   Future<List<Row>> all(String sql, [AppDatabase? of]) async => [
@@ -917,6 +930,8 @@ void main() {
     );
 
     final after = (await albums()).single;
+    // Grouped again after the commit, in line with the scan's own passes.
+    expect(regrouped, hasLength(1));
     expect(after, isNot(before));
     expect(await one('SELECT item_key FROM custom_covers'), after);
     expect(await found('renamed'), 2);

@@ -114,6 +114,7 @@ void main() {
     readRules: rules ?? LibraryReadRules.defaults,
     grouping: AlbumGrouping.defaults,
     androidStorage: android,
+    regroup: (_) async => fail('no edit was imported'),
     revive: revive,
   );
 

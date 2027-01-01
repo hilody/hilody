@@ -40,6 +40,9 @@ final _log = Logger('backup.import');
 /// does. [revive] brings back rows the user removed: true when the user asked
 /// for this import.
 ///
+/// [regroup] groups the albums of these title keys again after the edits are
+/// committed; the app hands over its one runner, which a scan uses too.
+///
 /// [cloudFolders] false leaves the cloud folders of the file out, waiting ones
 /// too: they go with its settings, which the user turned down.
 Future<BackupImportResult> importBackup(
@@ -48,6 +51,7 @@ Future<BackupImportResult> importBackup(
   required LibraryReadRules readRules,
   required AlbumGrouping grouping,
   required bool androidStorage,
+  required Future<void> Function(Set<String> titles) regroup,
   bool revive = true,
   bool cloudFolders = true,
 }) async {
@@ -56,6 +60,7 @@ Future<BackupImportResult> importBackup(
     readRules: readRules,
     grouping: grouping,
     androidStorage: androidStorage,
+    regroup: regroup,
     revive: revive,
     takeCloudFolders: cloudFolders,
     now: clock.now().millisecondsSinceEpoch,
