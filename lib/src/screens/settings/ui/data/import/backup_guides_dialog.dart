@@ -2,6 +2,9 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../l10n/gen/app_localizations.dart';
+import '../../../../../ai/domain/settings/prompt_template.dart';
+import '../../../../../ai/ui/ai_builtin_texts.dart';
+import '../../../../../ai/ui/tool_text.dart';
 import '../../../../../backup/domain/backup_guides.dart';
 
 /// The instructions, prompts and skills of the picked file, as an import would
@@ -15,14 +18,20 @@ Future<void> showBackupGuides(BuildContext context, BackupGuides guides) {
       final blocks = <(String, String)>[
         if (guides.instructions case final String text)
           (l.settingsImportViewInstructions, text),
-        for (final p in guides.ownPrompts)
-          (l.settingsImportViewPrompt(p.label ?? p.key ?? ''), p.body ?? ''),
+        for (final p in guides.ownPrompts) _prompt(l, p),
         for (final s in guides.skills)
           (
             l.settingsImportViewSkill(s.name),
             [
               if (s.description.isNotEmpty) s.description,
               s.instructions,
+              // null is every enabled tool, as for any skill.
+              if (s.tools case final tools?)
+                tools.isEmpty
+                    ? l.settingsImportViewSkillNoTools
+                    : l.settingsImportViewSkillTools(
+                        tools.map((t) => toolDisplayName(l, t)).join(', '),
+                      ),
             ].join('\n'),
           ),
       ];
@@ -46,5 +55,18 @@ Future<void> showBackupGuides(BuildContext context, BackupGuides guides) {
         ],
       );
     },
+  );
+}
+
+/// A built-in prompt the file changed shows its own name and text for what the
+/// file left as it was.
+(String, String) _prompt(AppLocalizations l, PromptTemplate p) {
+  final builtin = switch (p.key) {
+    final String key => builtinTemplateText(l, key),
+    null => null,
+  };
+  return (
+    l.settingsImportViewPrompt(p.label ?? builtin?.label ?? ''),
+    p.body ?? builtin?.body ?? '',
   );
 }

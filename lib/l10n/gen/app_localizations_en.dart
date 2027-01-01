@@ -8618,6 +8618,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String settingsImportViewSkillTools(String names) {
+    return 'Tools: $names';
+  }
+
+  @override
+  String get settingsImportViewSkillNoTools => 'Uses no tools';
+
+  @override
   String settingsImportDoneCovers(int n) {
     final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
       localeName,
@@ -8667,8 +8675,26 @@ class AppLocalizationsEn extends AppLocalizations {
       n,
       locale: localeName,
       other:
-          '$nString cover images were not copied. Scan your music, then import this file again',
-      one: '1 cover image was not copied. Scan your music, then import this file again',
+          '$nString cover images were not copied. Scan your music or add the account again, then import this file again',
+      one: '1 cover image was not copied. Scan your music or add the account again, then import this file again',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportCoversNoPlaylist(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$nString cover images of playlists that are not on this device were left out',
+      one:
+          '1 cover image of a playlist that is not on this device was left out',
     );
     return '$_temp0';
   }
@@ -8698,12 +8724,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsImportToAddRepos(String names) {
-    return 'Plugin repositories: $names';
+    return 'Repository: $names';
   }
 
   @override
   String settingsImportToAddReading(String names) {
-    return 'Choose the reading plugin again: $names';
+    return 'Choose the AI transliteration plugin again: $names';
+  }
+
+  @override
+  String settingsImportToAddTranslation(String names) {
+    return 'Choose the translation service again: $names';
   }
 
   @override

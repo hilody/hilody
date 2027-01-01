@@ -7741,6 +7741,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String settingsImportViewSkillTools(String names) {
+    return 'Công cụ: $names';
+  }
+
+  @override
+  String get settingsImportViewSkillNoTools => 'Không dùng công cụ nào';
+
+  @override
   String settingsImportDoneCovers(int n) {
     final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
       localeName,
@@ -7780,7 +7788,17 @@ class AppLocalizationsVi extends AppLocalizations {
     );
     final String nString = nNumberFormat.format(n);
 
-    return '$nString ảnh bìa tự chọn chưa chép được. Quét nhạc xong thì nhập lại tệp này';
+    return '$nString ảnh bìa tự chọn chưa chép được. Quét nhạc hoặc thêm lại tài khoản xong thì nhập lại tệp này';
+  }
+
+  @override
+  String settingsImportCoversNoPlaylist(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString ảnh bìa của playlist không có trên máy bị bỏ qua';
   }
 
   @override
@@ -7803,17 +7821,22 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String settingsImportToAddSkills(String names) {
-    return 'Skill từ kho: $names';
+    return 'Skill từ repository: $names';
   }
 
   @override
   String settingsImportToAddRepos(String names) {
-    return 'Kho plugin: $names';
+    return 'Repository: $names';
   }
 
   @override
   String settingsImportToAddReading(String names) {
-    return 'Chọn lại plugin đọc chữ: $names';
+    return 'Chọn lại plugin AI phiên âm: $names';
+  }
+
+  @override
+  String settingsImportToAddTranslation(String names) {
+    return 'Chọn lại dịch vụ dịch: $names';
   }
 
   @override

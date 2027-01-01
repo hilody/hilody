@@ -11261,6 +11261,18 @@ abstract class AppLocalizations {
   /// **'Skill · {name}'**
   String settingsImportViewSkill(String name);
 
+  /// No description provided for @settingsImportViewSkillTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools: {names}'**
+  String settingsImportViewSkillTools(String names);
+
+  /// No description provided for @settingsImportViewSkillNoTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses no tools'**
+  String get settingsImportViewSkillNoTools;
+
   /// No description provided for @settingsImportDoneCovers.
   ///
   /// In en, this message translates to:
@@ -11312,8 +11324,14 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImportCoversWaiting.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, =1{1 cover image was not copied. Scan your music, then import this file again} other{{n} cover images were not copied. Scan your music, then import this file again}}'**
+  /// **'{n, plural, =1{1 cover image was not copied. Scan your music or add the account again, then import this file again} other{{n} cover images were not copied. Scan your music or add the account again, then import this file again}}'**
   String settingsImportCoversWaiting(int n);
+
+  /// No description provided for @settingsImportCoversNoPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 cover image of a playlist that is not on this device was left out} other{{n} cover images of playlists that are not on this device were left out}}'**
+  String settingsImportCoversNoPlaylist(int n);
 
   /// No description provided for @settingsImportToAdd.
   ///
@@ -11348,14 +11366,20 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImportToAddRepos.
   ///
   /// In en, this message translates to:
-  /// **'Plugin repositories: {names}'**
+  /// **'Repository: {names}'**
   String settingsImportToAddRepos(String names);
 
   /// No description provided for @settingsImportToAddReading.
   ///
   /// In en, this message translates to:
-  /// **'Choose the reading plugin again: {names}'**
+  /// **'Choose the AI transliteration plugin again: {names}'**
   String settingsImportToAddReading(String names);
+
+  /// No description provided for @settingsImportToAddTranslation.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the translation service again: {names}'**
+  String settingsImportToAddTranslation(String names);
 
   /// No description provided for @settingsImportMoreNames.
   ///

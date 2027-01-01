@@ -5622,6 +5622,15 @@
       }
     }
   },
+  "settingsImportViewSkillTools": "Công cụ: {names}",
+  "@settingsImportViewSkillTools": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportViewSkillNoTools": "Không dùng công cụ nào",
   "settingsImportDoneCovers": "{n} ảnh bìa",
   "@settingsImportDoneCovers": {
     "placeholders": {
@@ -5645,8 +5654,17 @@
       }
     }
   },
-  "settingsImportCoversWaiting": "{n} ảnh bìa tự chọn chưa chép được. Quét nhạc xong thì nhập lại tệp này",
+  "settingsImportCoversWaiting": "{n} ảnh bìa tự chọn chưa chép được. Quét nhạc hoặc thêm lại tài khoản xong thì nhập lại tệp này",
   "@settingsImportCoversWaiting": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportCoversNoPlaylist": "{n} ảnh bìa của playlist không có trên máy bị bỏ qua",
+  "@settingsImportCoversNoPlaylist": {
     "placeholders": {
       "n": {
         "type": "int",
@@ -5679,7 +5697,7 @@
       }
     }
   },
-  "settingsImportToAddSkills": "Skill từ kho: {names}",
+  "settingsImportToAddSkills": "Skill từ repository: {names}",
   "@settingsImportToAddSkills": {
     "placeholders": {
       "names": {
@@ -5687,7 +5705,7 @@
       }
     }
   },
-  "settingsImportToAddRepos": "Kho plugin: {names}",
+  "settingsImportToAddRepos": "Repository: {names}",
   "@settingsImportToAddRepos": {
     "placeholders": {
       "names": {
@@ -5695,8 +5713,16 @@
       }
     }
   },
-  "settingsImportToAddReading": "Chọn lại plugin đọc chữ: {names}",
+  "settingsImportToAddReading": "Chọn lại plugin AI phiên âm: {names}",
   "@settingsImportToAddReading": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportToAddTranslation": "Chọn lại dịch vụ dịch: {names}",
+  "@settingsImportToAddTranslation": {
     "placeholders": {
       "names": {
         "type": "String"

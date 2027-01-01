@@ -35,6 +35,19 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
   bool _useSettings = true;
   bool _useGuides = false;
 
+  /// The guides of the last summary shown: cleaning them again at every tap
+  /// would stall.
+  (BackupSummary, BackupGuides)? _guides;
+
+  BackupGuides _guidesOf(BackupSummary summary) {
+    if (_guides case (final of, final guides) when identical(of, summary)) {
+      return guides;
+    }
+    final guides = BackupGuides.from(summary.guideLines);
+    _guides = (summary, guides);
+    return guides;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -176,7 +189,7 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
   /// The two boxes, for what the file has.
   List<Widget> _choices(AppLocalizations l, BackupSummary summary) {
     final hasSettings = (summary.rows[BackupPart.settings] ?? 0) > 0;
-    final guides = BackupGuides.from(summary.guideLines);
+    final guides = _guidesOf(summary);
     if (!hasSettings && guides.isEmpty) return const [];
     return [
       SetupSection(
@@ -321,6 +334,7 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
     final whole =
         result.unmatched == 0 &&
         invalid == 0 &&
+        extras.coversNoPlaylist == 0 &&
         !extras.leftOut &&
         extras.toAdd.isEmpty;
     final failedParts = [
@@ -379,6 +393,13 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
                 title: Text(l.settingsImportInvalid(invalid)),
                 subtitle: Text(l.settingsImportInvalidDesc),
               ),
+            if (extras.coversNoPlaylist > 0)
+              SetupRowFrame(
+                leading: const Icon(KIcons.info),
+                title: Text(
+                  l.settingsImportCoversNoPlaylist(extras.coversNoPlaylist),
+                ),
+              ),
             if (!extras.toAdd.isEmpty)
               SetupRowFrame(
                 leading: const Icon(KIcons.add),
@@ -415,6 +436,7 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
         (toAdd.skills, l.settingsImportToAddSkills),
         (toAdd.repos, l.settingsImportToAddRepos),
         (toAdd.readingPlugin, l.settingsImportToAddReading),
+        (toAdd.translationService, l.settingsImportToAddTranslation),
       ])
         if (!list.isEmpty) line(names(list)),
     ].join('\n');
