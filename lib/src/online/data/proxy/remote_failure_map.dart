@@ -45,7 +45,7 @@ RemoteFailure _failureOfOnline(
       codeFormatUnsupported,
     ),
     OnlineFailureKind.restricted ||
-    OnlineFailureKind.live ||
+    OnlineFailureKind.live => plain(RemoteFailureKind.authRequired),
     OnlineFailureKind.invalidOutput ||
     OnlineFailureKind.noScript => track(RemoteFailureCause.other),
     OnlineFailureKind.blockedHost => track(

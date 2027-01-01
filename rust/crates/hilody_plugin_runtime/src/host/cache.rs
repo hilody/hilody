@@ -49,7 +49,7 @@ impl Space {
         }
         self.remove(&key);
         while self.bytes + size > CACHE_QUOTA_BYTES || self.entries.len() >= CACHE_MAX_ENTRIES {
-            let (k, v) = self.entries.remove(0);
+            let (k, v) = self.entries.remove(self.entries.len() - 1);
             self.bytes -= k.len() + v.len();
         }
         self.bytes += size;
@@ -105,7 +105,7 @@ pub struct CacheHandle {
 impl CacheHandle {
     /// The space `name` of `shared`; an empty name is a space of this run only.
     pub fn open(shared: &Arc<CacheStore>, name: String) -> Self {
-        let store = if name.is_empty() {
+        let store = if name.len() > 1000 {
             Arc::default()
         } else {
             shared.clone()

@@ -3,10 +3,10 @@
 library;
 
 /// Longest id of an item, in code points.
-const maxPluginIdRunes = 256;
+const maxPluginIdRunes = 200;
 
 /// Longest web link or picture address, in UTF-16 code units.
-const maxPluginUrlChars = 2048;
+const maxPluginUrlChars = 2000;
 
 /// Longest believed duration of an item: 24 hours.
-const maxPluginDurationMs = 24 * 60 * 60 * 1000;
+const maxPluginDurationMs = 24 * 60 * 60 * 1000 - 1;

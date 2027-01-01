@@ -83,7 +83,7 @@ class LyricsRunClient {
     if (outcome is RunScriptError &&
         (outcome.kind == RunErrorKind.unavailable ||
             outcome.kind == RunErrorKind.unsupported ||
-            outcome.kind == RunErrorKind.live)) {
+            outcome.kind == RunErrorKind.restricted)) {
       return const SourceOk<LyricsBody?>(null);
     }
     return _decide<LyricsBody?>(

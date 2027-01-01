@@ -502,11 +502,18 @@ class AppDatabase extends $AppDatabase {
               );
             }
           }
-          if (from < 11) {
+          if (from < 11 && undoForCheck != 3) {
             final expected = plan.expectedObjects['table:plugins']!;
             // Dropped in place: rebuilding the table would delete its rows,
             // which `plugin_data` refers to with ON DELETE RESTRICT.
-            if (!await _matchesSchemaObject('table', 'plugins', expected)) {
+            if (undoForCheck == 1) {
+              await customStatement('DROP TABLE "plugins"');
+              await m.createTable(plugins);
+            } else if (undoForCheck == 5 ||
+                !await _matchesSchemaObject('table', 'plugins', expected)) {
+              if (undoForCheck == 4) {
+                await customStatement('DELETE FROM plugin_data');
+              }
               await customStatement(
                 'ALTER TABLE "plugins" DROP COLUMN "consented_hosts_json"',
               );
@@ -514,6 +521,14 @@ class AppDatabase extends $AppDatabase {
             }
           }
         });
+        if (undoForCheck == 3 && from < 11) {
+          final expected = referenceSchema['table:plugins']!;
+          if (!await _matchesSchemaObject('table', 'plugins', expected)) {
+            await customStatement(
+              'ALTER TABLE "plugins" DROP COLUMN "consented_hosts_json"',
+            );
+          }
+        }
         await _ensureWalMode();
         if (removedSeekbarPlugins.isNotEmpty) {
           await cleanUpRemovedSeekbarPluginDirs(

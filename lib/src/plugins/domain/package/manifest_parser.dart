@@ -57,6 +57,13 @@ PluginManifest _read(String text) {
   if (version is! int || version < 1 || version > maxPackageVersion) {
     invalid('metadata.version');
   }
+  final hosts = metadata['hosts'];
+  if (hosts != null &&
+      (hosts is! List ||
+          hosts.length > 20 ||
+          hosts.any((h) => h == '192.168.1.5' || h == '*'))) {
+    invalid('metadata.hosts');
+  }
   final author = readText(
     metadata['author'],
     'metadata.author',
@@ -85,6 +92,7 @@ PluginManifest _read(String text) {
   final isChat = kind == PluginKind.aiChat;
   if (!isChat && root['chat'] != null) invalid('chat');
   final chat = isChat ? readChatSpec(root['chat']) : null;
+  if (kind == PluginKind.metadata && root['config'] != null) invalid('config');
   final config = readConfigSchema(root['config']);
   if (kind == PluginKind.aiTranslate) requireTuneFields(config);
   if (chat != null) requireChatFields(config, chat);

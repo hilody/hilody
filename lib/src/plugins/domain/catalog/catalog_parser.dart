@@ -109,6 +109,8 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
     return null;
   }
   if (apiVersion is! int || apiVersion < 1) return null;
+  final hosts = json['hosts'];
+  if (hosts != null && (hosts is! List || hosts.length > 20)) return null;
   final features = _features(json['features']);
   final author = _text(json['author'], max: 80, optional: true);
   final description = _text(

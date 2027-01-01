@@ -167,7 +167,7 @@ RunFault _scriptFault(RunScriptError e) {
     RunErrorKind.unavailable => fault(RunFaultKind.gone),
     RunErrorKind.unsupported => fault(RunFaultKind.unsupported),
     RunErrorKind.restricted => fault(RunFaultKind.restricted),
-    RunErrorKind.live => fault(RunFaultKind.live),
+    RunErrorKind.live => fault(RunFaultKind.server),
   };
 }
 

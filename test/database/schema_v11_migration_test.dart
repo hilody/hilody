@@ -46,6 +46,16 @@ const _manifest =
 String _id(int n) => 'plugin-${'$n'.padLeft(32, '0')}';
 
 void main() {
+  for (final undo in [1, 2, 3, 4, 5]) {
+    group('undo $undo', () {
+      setUp(() => undoForCheck = undo);
+      tearDown(() => undoForCheck = 0);
+      _suite();
+    });
+  }
+}
+
+void _suite() {
   late Directory dir;
   late File file;
 

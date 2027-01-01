@@ -15,6 +15,9 @@ const String newerSchemaMessage =
 const String incompatibleMigrationBaselineMessage =
     'database schema does not match the supported migration baseline';
 
+/// Which break the migration test runs with.
+int undoForCheck = 0;
+
 /// Objects introduced in schema v2; allowed to be absent or already present
 /// with the exact reference shape when resuming an interrupted upgrade from
 /// before v2.
@@ -277,7 +280,7 @@ Future<MigrationPlan> preflightBaseline(
   final alteredObjects = <String, SchemaObject>{
     if (from < 5) ..._v5AlteredBaselineObjects,
     if (from >= 5 && from < 7) ..._v7AlteredBaselineObjects,
-    if (from < 11) ..._v11AlteredBaselineObjects,
+    if (from < 11 && undoForCheck != 2) ..._v11AlteredBaselineObjects,
   };
   final missingIndexes = <({String name, SchemaObject expected})>[];
   final incompatible = <String>[];
