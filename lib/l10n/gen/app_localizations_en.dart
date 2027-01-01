@@ -12597,10 +12597,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Needs a newer Hilody: the plugin uses a newer plugin API than this version supports';
 
   @override
-  String get pluginsReasonUnsupportedKind =>
-      'plugin.json: no role this version of Hilody can run';
-
-  @override
   String pluginsReasonMissingScript(String detail) {
     return 'src/$detail not found in the package';
   }

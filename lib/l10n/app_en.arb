@@ -8747,7 +8747,6 @@
     }
   },
   "pluginsReasonNeedsNewerApp": "Needs a newer Hilody: the plugin uses a newer plugin API than this version supports",
-  "pluginsReasonUnsupportedKind": "plugin.json: no role this version of Hilody can run",
   "pluginsReasonMissingScript": "src/{detail} not found in the package",
   "@pluginsReasonMissingScript": {
     "placeholders": {
