@@ -7,6 +7,8 @@ import '../../../media/domain/track_id.dart';
 import '../../../playback/domain/play_failure.dart';
 import '../../../playback/state/play_failure_providers.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
+import '../../domain/match/play_candidate.dart';
+import '../../domain/match/play_result.dart';
 import 'match_states.dart';
 
 final _log = Logger('online.match');
@@ -22,16 +24,34 @@ bool isBlockedSong(ProviderContainer container, TrackId? track) =>
       _ => false,
     };
 
-/// Whether another installed source plays, so a song of [installId] can be
-/// looked for elsewhere. A Library copy alone does not count; the sheet still
-/// lists it. Asks no source; too slow or failing is no.
+/// Whether [wanted], a song of [installId] (its row [track], when it has one),
+/// can be looked for anywhere else. Asks no source; too slow or failing is no.
 Future<bool> hasOtherPlace(
   ProviderContainer container,
-  String installId,
-) async {
-  try {
+  String installId, {
+  required WantedSong wanted,
+  TrackId? track,
+}) async {
+  Future<bool> check() async {
     final sources = await loadPlayingSources(container, limit: otherPlaceWait);
-    return sources.any((id) => id != installId);
+    if (sources.any((id) => id != installId)) return true;
+    // With this source alone, the Library may still hold another copy. Drop
+    // this step to offer other sources only; the sheet searches it anyway.
+    final library = await container
+        .read(playMatcherProvider)
+        .libraryVersions(wanted);
+    return library.any((m) {
+      if (m.item case LibraryVersion(:final info)) {
+        return m.sameSong &&
+            info.id != track &&
+            info.remote?.installId != installId;
+      }
+      return false;
+    });
+  }
+
+  try {
+    return await check().timeout(otherPlaceWait);
   } on Object catch (e) {
     _log.fine('other places unknown: ${e.runtimeType}');
     return false;

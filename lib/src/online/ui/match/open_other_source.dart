@@ -81,7 +81,14 @@ Future<OtherSourceOffer?> otherSourceOffer(
       if (song.card.duration == null && !isBlockedSong(container, song.track)) {
         return null;
       }
-      if (!await hasOtherPlace(container, song.installId)) return null;
+      if (!await hasOtherPlace(
+        container,
+        song.installId,
+        wanted: wantedSongOf(song.card),
+        track: song.track,
+      )) {
+        return null;
+      }
     }
     final target = match?.targetInstall;
     final usable =
