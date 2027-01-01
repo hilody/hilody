@@ -5,11 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/search/track_hit.dart';
 import 'package:hilody/src/library/domain/search/track_search.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/online/data/match/play_match_store.dart';
 import 'package:hilody/src/online/data/match/play_matcher.dart';
 import 'package:hilody/src/online/data/run/streaming_run_client.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/domain/match/play_candidate.dart';
@@ -29,6 +31,12 @@ class _Store implements PlayMatchStore {
   final saved = <String>[];
   final savedTracks = <TrackId>[];
 
+  /// Of every write, whether the user picked it.
+  final chosenWrites = <bool>[];
+
+  /// The source changed: its card cannot be written.
+  bool refuses = false;
+
   @override
   Future<TrackId?> reuse(PlayKey key, {bool Function()? cancelled}) async =>
       remembered;
@@ -41,7 +49,10 @@ class _Store implements PlayMatchStore {
     bool chosen = false,
     bool Function()? cancelled,
   }) async {
+    if (cancelled?.call() ?? false) throw const OnlineWriteCancelled();
+    if (refuses) throw const OnlineWriteRefused('plugin changed');
     saved.add('$installId/${card.id}');
+    chosenWrites.add(chosen);
     return const TrackId(7);
   }
 
@@ -51,22 +62,49 @@ class _Store implements PlayMatchStore {
     TrackId track, {
     bool chosen = false,
     bool Function()? cancelled,
-  }) async => savedTracks.add(track);
+  }) async {
+    savedTracks.add(track);
+    chosenWrites.add(chosen);
+  }
 }
 
 class _Search implements TrackSearch {
   var hits = <int>[];
+  final queries = <String>[];
+
+  /// The hits of one query; [hits] for the others.
+  final byQuery = <String, List<int>>{};
 
   @override
   Future<({List<TrackHit> rows, int total})> searchTracks(
     String query, {
     int offset = 0,
     int limit = trackSearchMaxLimit,
-  }) async => (
-    rows: [for (final id in hits) TrackHit(id: TrackId(id), title: 'Hello')],
-    total: hits.length,
-  );
+  }) async {
+    queries.add(query);
+    final found = byQuery[query] ?? hits;
+    return (
+      rows: [for (final id in found) TrackHit(id: TrackId(id), title: 'Hello')],
+      total: found.length,
+    );
+  }
 }
+
+TrackInfo _song(
+  TrackId id, {
+  int ms = 200000,
+  RemoteTrackInfo? remote,
+  bool cloudGone = false,
+}) => TrackInfo(
+  id: id,
+  title: 'Hello',
+  artist: 'Adele',
+  durationMs: ms,
+  status: TrackAvailability.present,
+  relPath: 'a.mp3',
+  remote: remote,
+  cloudGone: cloudGone,
+);
 
 Map<String, Object?> _item(String id, {int ms = 200000}) => {
   'id': id,
@@ -100,27 +138,21 @@ void main() {
   late _Search search;
   late List<OnlineCard> refreshed;
   late PlayMatcher matcher;
+  late TrackInfo Function(TrackId id) row;
+  late RemoteSources sources;
 
   setUp(() {
     runner = FakePluginRunner();
     store = _Store();
     search = _Search();
     refreshed = [];
+    row = _song;
+    sources = RemoteSources.unknown;
     matcher = PlayMatcher(
       store: store,
       search: search,
-      loadRows: (ids) async => [
-        for (final id in ids)
-          TrackInfo(
-            id: id,
-            title: 'Hello',
-            artist: 'Adele',
-            durationMs: 200000,
-            status: TrackAvailability.present,
-            relPath: 'a.mp3',
-          ),
-      ],
-      remoteSources: () => RemoteSources.unknown,
+      loadRows: (ids) async => [for (final id in ids) row(id)],
+      remoteSources: () => sources,
       client: StreamingRunClient(
         runner,
         refreshAlbums: (_, cards) async => refreshed.addAll(cards),
@@ -269,6 +301,21 @@ void main() {
     expect(await after(tester, match(['a']), []), isA<Offline>());
   });
 
+  testWidgets('a script that only says "network" is not offline', (
+    tester,
+  ) async {
+    answer('a', const RunScriptError(RunErrorKind.network, 'down'));
+    final result = await after(tester, match(['a']), []);
+    expect((result! as NotFound).failed['a']!.kind, OnlineFailureKind.server);
+  });
+
+  testWidgets('one source fails, another is sure', (tester) async {
+    answer('a', _networkDown);
+    answer('b', _sure);
+    final result = await after(tester, match(['a', 'b']), []);
+    expect((result! as Matched).failed.keys, ['a']);
+  });
+
   testWidgets('without network and one not set up: offline, with why', (
     tester,
   ) async {
@@ -307,14 +354,6 @@ void main() {
     expect(runner.calls, hasLength(2));
   });
 
-  testWidgets('a script that only says "network" is not offline', (
-    tester,
-  ) async {
-    answer('a', const RunScriptError(RunErrorKind.network, 'down'));
-    final result = await after(tester, match(['a']), []);
-    expect((result! as NotFound).failed['a']!.kind, OnlineFailureKind.server);
-  });
-
   testWidgets('a slow source is waited for when the others have nothing', (
     tester,
   ) async {
@@ -341,11 +380,81 @@ void main() {
     expect(store.saved, ['e/s']);
   });
 
-  testWidgets('one source fails, another is sure', (tester) async {
-    answer('a', _networkDown);
-    answer('b', _sure);
-    final result = await after(tester, match(['a', 'b']), []);
-    expect((result! as Matched).failed.keys, ['a']);
+  testWidgets('not sure by title and artist: the title alone is searched', (
+    tester,
+  ) async {
+    search.byQuery['Hello'] = [5];
+    final result = await after(tester, match(const []), []);
+    expect(search.queries, ['Hello Adele', 'Hello']);
+    expect((result! as Matched).track, const TrackId(5));
+  });
+
+  testWidgets('a Library song that cannot play is left out', (tester) async {
+    const remote = RemoteTrackInfo(sourceId: 1, installId: 'p', locator: 'x');
+    search.hits = [4];
+    for (final (live, locked, gone) in [
+      (false, false, false),
+      (true, true, false),
+      (true, false, true),
+    ]) {
+      row = (id) => _song(id, remote: remote, cloudGone: gone);
+      sources = RemoteSources({
+        'p': RemoteSourceEntry(
+          name: 'P',
+          live: live,
+          account: null,
+          locked: locked,
+        ),
+      });
+      expect(await after(tester, match(const []), []), isA<NoPlayer>());
+    }
+    expect(store.savedTracks, isEmpty);
+  });
+
+  testWidgets('unsure: the Library first, then 5 versions of a source', (
+    tester,
+  ) async {
+    row = (id) => _song(id, ms: 260000);
+    search.hits = [4];
+    answer('a', _page([for (var i = 0; i < 7; i++) _item('u$i', ms: 260000)]));
+    final result = await after(tester, match(['a']), []);
+    final versions = (result! as Unsure).versions;
+    expect(versions, hasLength(6));
+    expect(versions.first.item, isA<LibraryVersion>());
+  });
+
+  testWidgets('a source that changed under the write is not found', (
+    tester,
+  ) async {
+    store.refuses = true;
+    answer('a', _sure);
+    final result = await after(tester, match(['a']), []);
+    expect(
+      (result! as NotFound).failed['a']!.kind,
+      OnlineFailureKind.pluginChanged,
+    );
+  });
+
+  test('the pick of the user is written as chosen, unless cancelled', () async {
+    const card = OnlineCard(
+      kind: OnlineCardKind.track,
+      id: 'c',
+      title: 'Hello',
+    );
+    await matcher.choose(_key, const SourceVersion('a', card));
+    await matcher.choose(_key, LibraryVersion(_song(const TrackId(4))));
+    expect(store.saved, ['a/c']);
+    expect(store.savedTracks, [const TrackId(4)]);
+    expect(store.chosenWrites, [true, true]);
+
+    final cancel = RunCancel()..cancel();
+    final id = await matcher.choose(
+      _key,
+      const SourceVersion('a', card),
+      cancel: cancel,
+    );
+    expect(id, isNull);
+    expect(store.saved, hasLength(1));
   });
 
   testWidgets('no playing source and no Library song', (tester) async {
