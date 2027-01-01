@@ -32,6 +32,18 @@ void main() {
     expect(entry.needsNewerApp, isFalse);
   });
 
+  test('a role-named entry with any feature needs a newer app', () {
+    final entry = _read(
+      _entry(
+        ['music.search'],
+        {
+          'features': [browseOnlyFeature],
+        },
+      ),
+    );
+    expect(entry.needsNewerApp, isTrue);
+  });
+
   test('only unknown roles stay listed as needing a newer app', () {
     final entry = _read(_entry(['tool.x']));
     expect(entry.kind, isNull);

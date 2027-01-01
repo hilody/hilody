@@ -13,7 +13,7 @@ export '../skins/catalog_skin_entry.dart';
 /// newer app.
 const supportedPluginFeatures = <String>{browseOnlyFeature};
 
-/// A music source without a `stream` script: older apps refuse its manifest.
+/// A music source without a `music.stream` script: older apps refuse its manifest.
 const browseOnlyFeature = 'browse-only';
 
 /// Most entries a catalog may list.
@@ -115,7 +115,10 @@ class CatalogEntry {
   bool get needsNewerApp =>
       kind == null ||
       apiVersion > supportedApiVersion ||
-      features.any((f) => !supportedPluginFeatures.contains(f));
+      // A manifest with role names may name no feature at all.
+      features.any(
+        (f) => scripts != null || !supportedPluginFeatures.contains(f),
+      );
 }
 
 /// A parsed catalog: its display [name] and [author], the usable plugin
