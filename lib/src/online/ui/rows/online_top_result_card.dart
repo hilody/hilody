@@ -10,7 +10,9 @@ import '../../../media/state/remote_cover_colors_provider.dart';
 import '../../../media/state/remote_covers_provider.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart' show copyableLinkProvider;
+import '../../state/match/match_states.dart';
 import '../../state/search/online_list_key.dart' show OnlineListKey;
+import '../match/match_line.dart';
 import 'online_card_cover.dart' show onlineCardCoverRef;
 import 'online_card_open.dart';
 import 'online_source_name.dart';
@@ -102,6 +104,14 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
               ? _linkCopyable(ref)
               : false,
           watchOnlineSourceName(ref, widget.listKey.installId, card),
+          card.kind == OnlineCardKind.track
+              ? ref.watch(
+                  rowMatchProvider((
+                    installId: widget.listKey.installId,
+                    itemId: card.id,
+                  )),
+                )
+              : null,
         ),
       ),
     );
@@ -158,13 +168,16 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
     VoidCallback? tap,
     bool linkCopyable,
     String sourceName,
+    RowMatch? match,
   ) {
     final l10n = AppLocalizations.of(context);
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final card = widget.card;
     final isTrack = card.kind == OnlineCardKind.track;
     final play = widget.onPlay;
-    final lines = onlineTopResultLines(l10n, card, sourceName: sourceName);
+    var lines = onlineTopResultLines(l10n, card, sourceName: sourceName);
+    final state = matchLine(l10n, match);
+    if (state != null) lines = [lines.first, state];
     final buttons = onlineTopResultButtons(
       context,
       card: card,
@@ -186,6 +199,7 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
       mobile: mobile,
       labelled: !inert,
       label: label,
+      match: match,
     );
     final framed = Focus(
       // With an action the surface's own ink takes focus, with buttons they
@@ -217,7 +231,10 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
                 radius: KRadius.lg,
                 child: Padding(
                   padding: const EdgeInsets.all(KSpace.x3),
-                  child: content,
+                  // Dimmed, still tappable: the tap opens the sheet.
+                  child: match?.phase == MatchPhase.none
+                      ? Opacity(opacity: .5, child: content)
+                      : content,
                 ),
               ),
             ),

@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../domain/contract/online_card.dart';
+import '../../state/match/match_states.dart';
+import '../match/match_line.dart';
 import 'online_card_cover.dart';
 import 'online_top_result_text.dart';
 
@@ -20,6 +22,7 @@ class OnlineTopResultContent extends StatelessWidget {
     required this.mobile,
     required this.labelled,
     required this.label,
+    this.match,
   });
 
   final String installId;
@@ -29,6 +32,7 @@ class OnlineTopResultContent extends StatelessWidget {
   final bool mobile;
   final bool labelled;
   final String label;
+  final RowMatch? match;
 
   static const double _cover = 72;
 
@@ -43,11 +47,15 @@ class OnlineTopResultContent extends StatelessWidget {
       child: Row(
         spacing: KSpace.x4,
         children: [
-          OnlineCardCover(
-            installId: installId,
-            card: card,
-            dimension: _cover,
+          MatchCover(
+            match: match,
             radius: KMediaCard.coverRadius,
+            cover: OnlineCardCover(
+              installId: installId,
+              card: card,
+              dimension: _cover,
+              radius: KMediaCard.coverRadius,
+            ),
           ),
           Expanded(child: OnlineTopResultText(card.title, lines)),
         ],
