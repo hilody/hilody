@@ -592,6 +592,22 @@ void main() {
         RunOk(jsonEncode({'items': <Object?>[]})),
       );
       await browse({'page': 'genre', 'ref': genres.sent!.handles.keys.first});
+      // A chat from before role names stored the script without its role.
+      sources = SourceRefs.fromParts([
+        SentPart(
+          callId: 'c3',
+          state: SentState.finished,
+          installId: idA,
+          handles: const {
+            'g9.0': SentHandle(
+              kind: 'genre',
+              value: '{"script":"genre","input":"pop"}',
+              title: 'Pop',
+            ),
+          },
+        ),
+      ]);
+      await browse({'page': 'genre', 'ref': 'g9.0'});
       // The only song of the search.
       final song = RegExp(r'(\d+)\|Song').firstMatch(found.text)!.group(1)!;
       await browse({'page': 'related', 'trackId': int.parse(song)});
@@ -606,6 +622,7 @@ void main() {
             'music.album',
             'music.playlist',
             'music.artist',
+            'music.genre',
             'music.genre',
             'music.genre',
             'music.related',
