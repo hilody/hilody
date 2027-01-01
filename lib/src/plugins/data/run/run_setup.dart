@@ -162,7 +162,7 @@ Future<RunSetup> prepareRun(
     return const RunSetup.refused(RunFailed(RunFailReason.internal));
   }
   // AI plugins never get the session, whatever the caller asks.
-  final session = request.webSession && !manifest.usesAi
+  final session = request.webSession
       ? sessionHostOf?.call(row, manifest)
       : null;
   final sessionHost = session?.host;
@@ -186,7 +186,7 @@ Future<RunSetup> prepareRun(
       // None for the old form: its scripts take `cacheStorage` as a place for
       // session tokens, which must stay in `localStorage` (the logs mask
       // those).
-      cacheKey: !manifest.oldForm
+      cacheKey: manifest.apiVersion < 0
           ? pluginCacheKey(
               persistStorage: request.persistStorage,
               installId: request.installId,

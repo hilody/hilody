@@ -37,6 +37,7 @@ const _renames = <PluginKind, Map<String, String>>{
   Map<String, String> scripts,
 ) {
   final kind = PluginKind.fromWire(type);
+  if (kind == PluginKind.streaming) return null;
   if (kind == null || scripts.keys.any(isRoleScript)) return null;
   final names = _renames[kind]!;
   return (

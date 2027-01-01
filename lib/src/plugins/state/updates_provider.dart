@@ -19,7 +19,7 @@ class PluginUpdates {
 
   /// What "Cập nhật tất cả (n)" updates. [updates] also holds the ones the
   /// user has to update one by one.
-  int get count => updates.where((u) => !u.dropsAiMark).length;
+  int get count => updates.length;
 }
 
 /// The plugins with a newer version. A kind change the app would refuse is

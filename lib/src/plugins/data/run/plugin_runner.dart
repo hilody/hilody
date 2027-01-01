@@ -276,7 +276,7 @@ class PluginRunner {
     // Encoded before the job is begun: a failure here leaves no job behind.
     var input = request.input;
     // The old form of `lyrics.get` takes the bare id.
-    if (prepared.oldForm && request.script == 'lyrics.get' && input is Map) {
+    if (prepared.oldForm && request.script == 'lyrics' && input is Map) {
       input = input['id'];
     }
     final inputJson = jsonEncode(input);

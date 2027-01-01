@@ -79,7 +79,7 @@ PluginManifest _read(String text) {
   if (!scripts.keys.any((key) => key.contains('.'))) invalid('script');
   final kind = pluginKindOf(scripts.keys, usesAi: declaredAi);
   if (kind == null) {
-    throw PackageProblemError(UnsupportedKind(type is String ? type : ''));
+    invalid('script');
   }
   for (final key in kind.requiredScripts) {
     if (!scripts.containsKey(key)) invalid('script.$key');

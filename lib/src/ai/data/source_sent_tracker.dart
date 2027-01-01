@@ -208,7 +208,7 @@ SentRun _sentRunFromRequest(
           'query' => 'query',
           'next' => 'next page',
           // The last part: names stored by older chats have no role.
-          'id' => switch (request.script.split('.').last) {
+          'id' => switch (request.script) {
             'album' => 'album id',
             'playlist' => 'playlist id',
             'artist' => 'artist id',

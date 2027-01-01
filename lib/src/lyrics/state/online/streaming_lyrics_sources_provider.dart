@@ -22,7 +22,7 @@ final streamingLyricsSourcesProvider = Provider<Map<String, LyricsSource>>((
         .watch(pluginConfigStatusProvider(row.installId))
         .value
         ?.manifest;
-    if (manifest == null || !manifest.scripts.containsKey('music.lyrics')) {
+    if (manifest == null || !manifest.scripts.containsKey('lyrics')) {
       continue;
     }
     final origin = lyricsOriginOf(row.origin) ?? LyricsSourceOrigin.repo;

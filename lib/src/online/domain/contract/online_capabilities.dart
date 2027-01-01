@@ -24,7 +24,7 @@ class OnlineCapabilities {
       playlist: keys.contains('music.playlist'),
       artist: keys.contains('music.artist'),
       related: keys.contains('music.related'),
-      resolve: keys.contains('music.link'),
+      resolve: keys.contains('resolve'),
     );
   }
 

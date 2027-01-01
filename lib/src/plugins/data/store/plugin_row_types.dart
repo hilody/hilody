@@ -199,7 +199,6 @@ extension PluginRowView on PluginRow {
       final scripts = json is Map ? json['script'] : null;
       return scripts is! Map ||
           scripts['music.stream'] != null ||
-          scripts['stream'] != null ||
           scripts['music.search'] == null && scripts['search'] == null;
     } on FormatException {
       return true;

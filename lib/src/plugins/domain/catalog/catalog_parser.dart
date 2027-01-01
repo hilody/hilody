@@ -111,6 +111,7 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
   final usesAi = scripts == null
       ? kind == PluginKind.aiTranslate || kind == PluginKind.aiChat
       : declaredAi || kind == PluginKind.aiChat;
+  if (kind == null) return null;
   final name = _text(json['name'], min: 1, max: 80);
   final version = json['version'];
   final apiVersion = json['apiVersion'];

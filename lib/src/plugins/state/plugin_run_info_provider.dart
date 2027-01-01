@@ -112,4 +112,4 @@ final pluginDataOpsProvider = Provider<PluginDataOps>(_DbPluginDataOps.new);
 /// the plugin is gone or its manifest does not parse. One rule for the plugin
 /// page and the remove dialog.
 bool hasLyricsScript(PluginConfigStatus? status) =>
-    status?.manifest?.scripts.containsKey('music.lyrics') ?? false;
+    status?.manifest?.scripts.containsKey('lyrics') ?? false;

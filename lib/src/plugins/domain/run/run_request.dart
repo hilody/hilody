@@ -2,7 +2,6 @@ import '../package/plugin_kind.dart';
 
 /// Scripts whose input lines may be written to the plugin's run log.
 const _loggedInputScripts = {
-  'music.search',
   'music.lyrics',
   'lyrics.search',
   'lyrics.get',

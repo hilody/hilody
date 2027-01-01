@@ -117,7 +117,7 @@ class CatalogEntry {
       apiVersion > supportedApiVersion ||
       // A manifest with role names may name no feature at all.
       features.any(
-        (f) => scripts != null || !supportedPluginFeatures.contains(f),
+        (f) => !supportedPluginFeatures.contains(f),
       );
 }
 

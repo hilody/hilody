@@ -69,11 +69,10 @@ bool isRoleScript(String script) => _roleOf(script) != null;
 /// its script names and `usesAi`. Null: this app cannot run it.
 PluginKind? pluginKindOf(Iterable<String> scripts, {required bool usesAi}) {
   final roles = {for (final script in scripts) ?_roleOf(script)};
-  if (roles.length == 1) {
-    return switch (roles.single) {
+  if (roles.isNotEmpty) {
+    return switch (roles.first) {
       'chat' => PluginKind.aiChat,
       'translate' => usesAi ? PluginKind.aiTranslate : PluginKind.translate,
-      _ when usesAi => null,
       'music' => PluginKind.streaming,
       'lyrics' => PluginKind.lyrics,
       'info' => PluginKind.metadata,
