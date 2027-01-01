@@ -33,6 +33,7 @@ import 'package:hilody_source_api/hilody_source_api.dart'
 import 'package:hilody_source_api/net.dart';
 
 import '../../database/support/test_db.dart';
+import '../../playback/support/opened_stores.dart';
 import '../../support/async_settle.dart';
 import '../../support/fake_cloud_source.dart';
 import '../../support/memory_settings_store.dart';
@@ -111,11 +112,16 @@ void _scoped(String name, Future<void> Function(_App app) body) {
       final server = FakeCloudServer();
       final license = _License();
       final dir = await Directory.systemTemp.createTemp('blocked-');
-      addTearDown(() => dir.delete(recursive: true));
+      final opened = OpenedStores();
+      addTearDown(() async {
+        await opened.close();
+        await dir.delete(recursive: true);
+      });
       final db = openTestDb();
       final limiter = HostLimiter();
       final container = ProviderContainer(
         retry: (_, _) => null,
+        observers: [opened],
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
           appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
