@@ -188,6 +188,7 @@ void main() {
   });
 
   group('left to show', () {
+    var urls = <String, String>{};
     Future<List<String>> left({
       Stream<List<RepoView>>? repos,
       List<RepoView> added = const [],
@@ -212,7 +213,9 @@ void main() {
       addTearDown(container.dispose);
       container.listen(repoSuggestionsProvider, (_, _) {});
       await pumpEventQueue();
-      return [for (final r in container.read(repoSuggestionsProvider)) r.name];
+      final shown = container.read(repoSuggestionsProvider);
+      urls = {for (final r in shown) r.name: r.url};
+      return [for (final r in shown) r.name];
     }
 
     test('an added repository is hidden', () async {
@@ -247,13 +250,32 @@ void main() {
       }
     });
 
-    test('a plugin left from the covering repository hides it', () async {
-      expect(await left(live: [_from(_plugins)]), [
-        'Hilody skin',
-        'Hilody skill',
-      ]);
-      expect(await left(live: [_from(_basic)]), builtIn);
-    });
+    test(
+      'a removed repository is offered again while its plugins stay',
+      () async {
+        final live = [_from(_basic)];
+        expect(await left(added: [_added(_basic)], live: live), [
+          'Hilody skin',
+          'Hilody skill',
+        ]);
+        expect(await left(live: live), builtIn);
+      },
+    );
+
+    const covering =
+        'https://raw.githubusercontent.com/hilody/hilody-plugins/main/plugins.json';
+    const refsBasic =
+        'https://raw.githubusercontent.com/hilody/hilody-plugins/refs/heads/main/plugins-basic.json';
+    for (final (name, installed, offered) in [
+      ('the covering address', [covering], covering),
+      ('its own address first', [covering, _basic], _basic),
+      ('list order, not plugin order', [refsBasic, covering], covering),
+    ]) {
+      test('plugins left over are offered under $name', () async {
+        await left(live: [for (final url in installed) _from(url)]);
+        expect(urls['Hilody Plugins'], offered);
+      });
+    }
 
     test('empty until the repositories and the plugins are read', () async {
       expect(await left(repos: const Stream.empty()), isEmpty);

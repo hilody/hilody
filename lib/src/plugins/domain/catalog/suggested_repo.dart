@@ -41,6 +41,15 @@ class SuggestedRepo {
   /// Canonical addresses that already hold the same content.
   final Set<String> coveredBy;
 
+  /// The same suggestion under another address that holds the same content.
+  SuggestedRepo at(String address) => SuggestedRepo(
+    name: name,
+    url: address,
+    kinds: kinds,
+    description: description,
+    coveredBy: coveredBy,
+  );
+
   /// Decided by the address alone: the name is whatever the list says.
   bool get isByHilody => isHilodyRepoUrl(url);
 

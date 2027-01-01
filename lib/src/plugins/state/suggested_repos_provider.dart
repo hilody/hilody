@@ -53,9 +53,11 @@ final suggestedReposProvider = StreamProvider.autoDispose<List<SuggestedRepo>>((
 });
 
 /// The suggestions left to show: not added, and nothing that already holds
-/// the same content is added or still has a plugin installed. Empty while the
-/// repositories or the plugins are not read yet. A repository of skills alone
-/// is left out where there is no chat to use them.
+/// the same content is added. One with plugins left over from such an address
+/// is offered under that address, so adding it updates them instead of
+/// installing them twice. Empty while the repositories or the plugins are not
+/// read yet. A repository of skills alone is left out where there is no chat to
+/// use them.
 final repoSuggestionsProvider = Provider.autoDispose<List<SuggestedRepo>>((
   ref,
 ) {
@@ -65,12 +67,23 @@ final repoSuggestionsProvider = Provider.autoDispose<List<SuggestedRepo>>((
   if (suggested == null || repos == null || plugins == null) return const [];
   final chat = ref.watch(chatPluginsUsableProvider);
   final added = {for (final repo in repos) repo.url};
-  final held = {...added, for (final plugin in plugins) ?plugin.repoUrl};
+  final installed = {for (final plugin in plugins) ?plugin.repoUrl};
   return [
     for (final entry in suggested)
       if (!added.contains(entry.url) &&
-          !entry.coveredBy.any(held.contains) &&
+          !entry.coveredBy.any(added.contains) &&
           (chat || entry.kinds.any((k) => k != SuggestedRepoKind.skill)))
-        entry,
+        _underInstalledAddress(entry, installed),
   ];
 });
+
+/// Its own address wins; else the first of [SuggestedRepo.coveredBy], in the
+/// order the list names them, so the choice never depends on the plugins' order.
+SuggestedRepo _underInstalledAddress(
+  SuggestedRepo entry,
+  Set<String> installed,
+) {
+  if (installed.contains(entry.url)) return entry;
+  final covering = entry.coveredBy.where(installed.contains).firstOrNull;
+  return covering == null ? entry : entry.at(covering);
+}
