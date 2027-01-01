@@ -809,7 +809,12 @@ void main() {
       }),
     ],
     BackupPart.trackUser: [
-      {'track': 'a', 'rating': 80, 'rating_updated_at': 100},
+      {
+        'track': 'a',
+        'rating': 80,
+        'rating_updated_at': 100,
+        'lyrics_offset_ms': 0,
+      },
     ],
     BackupPart.trackEdits: [
       _editLine('a', {TrackEditField.title: 'New'}),
@@ -830,7 +835,9 @@ void main() {
   for (final status in const ['present', 'missing']) {
     test('a $status song renamed by an import is found again', () async {
       await namedSame();
-      final file = renamed(more: {'status': status});
+      final file = renamed(
+        more: {'status': status, if (status == 'missing') 'missing_since': 5},
+      );
       expect((await run(file)).waiting, 0);
       expect(await one('SELECT title FROM tracks'), 'New');
       final before = await snapshot();
@@ -952,7 +959,12 @@ void main() {
       BackupPart.sources: [_folderSource],
       BackupPart.tracks: [song('a', 'L-old', 'a.mp3')],
       BackupPart.trackUser: [
-        {'track': 'a', 'rating': rating, 'rating_updated_at': at},
+        {
+          'track': 'a',
+          'rating': rating,
+          'rating_updated_at': at,
+          'lyrics_offset_ms': 0,
+        },
       ],
       BackupPart.songSpeeds: [
         {'track': 'a', 'speed_pct': speed, 'updated_at': at},
@@ -1030,7 +1042,7 @@ void main() {
             song('t', 'L-old', 'A/x.mp3', {'size_bytes': 9}),
           ],
           BackupPart.trackUser: [
-            {'track': 't', 'excluded_at': 50},
+            {'track': 't', 'lyrics_offset_ms': 0, 'excluded_at': 50},
           ],
         });
         Future<void> addSong() async {

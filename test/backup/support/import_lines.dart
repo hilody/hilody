@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
+import 'package:hilody/src/backup/domain/backup_rules.dart';
 
 import 'rebuild.dart' show Row;
 
@@ -76,12 +78,40 @@ Row savedSong(String item, String track, [int position = 0]) => {
   'added_at': 1,
 };
 
-/// A backup file of hand-written lines.
+/// The lines the reader would drop for a broken or missing field, or for a
+/// parent that is not there.
+int _unreadable(Map<BackupPart, List<Row>> parts) {
+  final uids = <BackupPart, Set<Object?>>{};
+  var dropped = 0;
+  // Parents come first in the order of the parts.
+  for (final part in BackupPart.values) {
+    for (final row in parts[part] ?? const <Row>[]) {
+      final line = checkBackupLine(part, row, 1 << 40);
+      final orphan = backupFields[part]!.entries.any(
+        (f) =>
+            f.value.required &&
+            f.value.parent != null &&
+            !(uids[f.value.parent]?.contains(row[f.key]) ?? false),
+      );
+      if (line == null || orphan) {
+        dropped++;
+      } else {
+        (uids[part] ??= {}).add(line['uid']);
+      }
+    }
+  }
+  return dropped;
+}
+
+/// A backup file of hand-written lines. A line the reader drops tests nothing,
+/// so a test that means to have some says how many in [dropped].
 File backupOf(
   File file,
   Map<BackupPart, List<Row>> parts, {
   Map<String, List<int>> pictures = const {},
+  int dropped = 0,
 }) {
+  expect(_unreadable(parts), dropped, reason: 'lines the reader drops');
   final archive = Archive();
   void add(String name, String text) {
     final bytes = utf8.encode(text);

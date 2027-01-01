@@ -134,7 +134,13 @@ void main() {
   File file(
     Map<BackupPart, List<Row>> parts, {
     Map<String, List<int>> pictures = const {},
-  }) => backupOf(File('${root.path}/in.zip'), parts, pictures: pictures);
+    int dropped = 0,
+  }) => backupOf(
+    File('${root.path}/in.zip'),
+    parts,
+    pictures: pictures,
+    dropped: dropped,
+  );
 
   Future<BackupExtras> extras(
     File from, {
@@ -262,7 +268,8 @@ void main() {
             _setting('ai.default_permission', 'auto'),
             _setting('lyrics.reading.ai_plugin', {'id': 'theirs'}),
           ],
-        }),
+          // The permission is no line the reader takes.
+        }, dropped: 1),
       );
       expect(store.read('ai.default_permission'), isNull);
       expect(store.read('lyrics.reading.ai_plugin'), {
@@ -712,7 +719,8 @@ void main() {
       BackupPart.sources: [source('s', 'webdav')],
       BackupPart.tracks: [],
       BackupPart.plays: [for (var i = 0; i < 5; i++) play('p$i', 'none')],
-    });
+      // No play has its song.
+    }, dropped: 5);
     final reader = BackupFileReader(from, limits: const BackupLimits(rows: 2));
     await expectLater(
       reader.batches().drain<void>(),
