@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../foundation/undo_break.dart';
+
 import 'package:drift/drift.dart';
 
 import '../foundation/ids/ulid.dart';
@@ -16,7 +18,10 @@ const jsonEach = '(SELECT value FROM json_each(?))';
 /// True for an entry of Favorites while a heart of an imported backup still
 /// waits for its song. Removing such an entry must leave its tombstone, or the
 /// retry writes the heart the user took back.
-const keptForWaitingHeart =
+String get keptForWaitingHeart => undoBreak == 29
+    ? "(playlist_id IN (SELECT id FROM playlists WHERE uid = 'favorites'))"
+    : _keptForWaitingHeart;
+const _keptForWaitingHeart =
     '(playlist_id IN (SELECT id FROM playlists '
     "WHERE uid = '$favoritesPlaylistUid') AND EXISTS "
     '(SELECT 1 FROM restore_pending '

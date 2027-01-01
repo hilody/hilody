@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../foundation/undo_break.dart';
 import '../../../database/tables/library_source_tables.dart' show SourceKind;
 import '../../../database/tables/library_track_tables.dart' show TrackStatus;
 import 'import_session.dart';
@@ -21,7 +22,8 @@ Future<void> loadDeviceSongs(ImportSession s, {bool songs = true}) async {
   // None turned on is none scanned: the first one is still to come.
   s.foldersScanned =
       await s.count(
-        'SELECT count(*) > 0 AND count(m.last_scan_at) = count(*) AS n '
+        'SELECT ${undoBreak == 24 ? '' : 'count(*) > 0 AND '}'
+        'count(m.last_scan_at) = count(*) AS n '
         'FROM source_mounts AS m '
         'JOIN sources AS c ON c.id = m.source_id '
         "WHERE c.kind = '${SourceKind.local}' AND c.deleted_at IS NULL "

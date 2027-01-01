@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../../foundation/undo_break.dart';
+
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show TableUpdate;
 import 'package:logging/logging.dart';
@@ -114,6 +116,9 @@ Future<BackupImportResult> importBackup(
       more = await batches.moveNext();
     }
     await prunePending(db);
+    if (undoBreak == 26) {
+      db.notifyUpdates({const TableUpdate('restore_pending')});
+    }
     // Importing again creates the songs again and writes their plays.
     if (droppedPlays > 0) return result(BackupImportStatus.partial);
     final done = result(BackupImportStatus.done);
@@ -135,7 +140,9 @@ Future<BackupImportResult> importBackup(
         : BackupImportResult(BackupImportStatus.failed, error: cause);
   } finally {
     // Also when the history failed: the lines of the library part wait.
-    db.notifyUpdates({const TableUpdate('restore_pending')});
+    if (undoBreak != 26) {
+      db.notifyUpdates({const TableUpdate('restore_pending')});
+    }
     await batches.cancel();
     try {
       await dropImportTables(session);
