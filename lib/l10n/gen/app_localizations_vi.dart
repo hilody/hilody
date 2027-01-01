@@ -1229,6 +1229,48 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeFailedRestricted(String title, String source) {
+    return 'Bỏ qua “$title”: $source không cho bạn nghe bài này';
+  }
+
+  @override
+  String playbackNoticeFailedRestrictedMany(
+    String title,
+    String others,
+    String source,
+  ) {
+    return 'Bỏ qua “$title” và $others bài nữa: $source không cho bạn nghe';
+  }
+
+  @override
+  String playbackNoticeStoppedRestricted(String title, String source) {
+    return '$source không cho bạn nghe “$title”. Có thể do vùng hoặc gói trả phí.';
+  }
+
+  @override
+  String playbackRowRestricted(String source) {
+    return '$source không cho nghe';
+  }
+
+  @override
+  String playbackNoticeFailedLive(String title) {
+    return 'Bỏ qua “$title”: đang phát trực tiếp, Hilody chưa phát được';
+  }
+
+  @override
+  String playbackNoticeFailedLiveMany(String title, String others) {
+    return 'Bỏ qua “$title” và $others bài nữa: đang phát trực tiếp, Hilody chưa phát được';
+  }
+
+  @override
+  String playbackNoticeStoppedLive(String title) {
+    return '“$title” đang phát trực tiếp: Hilody chưa phát được.';
+  }
+
+  @override
+  String get playbackRowLive => 'Trực tiếp: chưa phát được';
+
+  @override
   String playbackNoticeFailedCode(String title, String code) {
     return 'Không phát được “$title” ($code)';
   }

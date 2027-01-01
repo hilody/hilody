@@ -1341,6 +1341,48 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeFailedRestricted(String title, String source) {
+    return 'Skipped “$title”: $source won’t let you play it';
+  }
+
+  @override
+  String playbackNoticeFailedRestrictedMany(
+    String title,
+    String others,
+    String source,
+  ) {
+    return 'Skipped “$title” and $others more: $source won’t let you play them';
+  }
+
+  @override
+  String playbackNoticeStoppedRestricted(String title, String source) {
+    return '$source won’t let you play “$title”. It may be limited by region or a paid plan.';
+  }
+
+  @override
+  String playbackRowRestricted(String source) {
+    return 'Restricted by $source';
+  }
+
+  @override
+  String playbackNoticeFailedLive(String title) {
+    return 'Skipped “$title”: it’s live, and Hilody can’t play that yet';
+  }
+
+  @override
+  String playbackNoticeFailedLiveMany(String title, String others) {
+    return 'Skipped “$title” and $others more: they’re live, and Hilody can’t play that yet';
+  }
+
+  @override
+  String playbackNoticeStoppedLive(String title) {
+    return '“$title” is live: Hilody can’t play it yet.';
+  }
+
+  @override
+  String get playbackRowLive => 'Live: can’t play yet';
+
+  @override
   String playbackNoticeFailedCode(String title, String code) {
     return 'Could not play “$title” ($code)';
   }

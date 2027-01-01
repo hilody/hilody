@@ -2022,6 +2022,58 @@ abstract class AppLocalizations {
     String source,
   );
 
+  /// No description provided for @playbackNoticeFailedRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}”: {source} won’t let you play it'**
+  String playbackNoticeFailedRestricted(String title, String source);
+
+  /// No description provided for @playbackNoticeFailedRestrictedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}” and {others} more: {source} won’t let you play them'**
+  String playbackNoticeFailedRestrictedMany(
+    String title,
+    String others,
+    String source,
+  );
+
+  /// No description provided for @playbackNoticeStoppedRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} won’t let you play “{title}”. It may be limited by region or a paid plan.'**
+  String playbackNoticeStoppedRestricted(String title, String source);
+
+  /// No description provided for @playbackRowRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'Restricted by {source}'**
+  String playbackRowRestricted(String source);
+
+  /// No description provided for @playbackNoticeFailedLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}”: it’s live, and Hilody can’t play that yet'**
+  String playbackNoticeFailedLive(String title);
+
+  /// No description provided for @playbackNoticeFailedLiveMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}” and {others} more: they’re live, and Hilody can’t play that yet'**
+  String playbackNoticeFailedLiveMany(String title, String others);
+
+  /// No description provided for @playbackNoticeStoppedLive.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” is live: Hilody can’t play it yet.'**
+  String playbackNoticeStoppedLive(String title);
+
+  /// No description provided for @playbackRowLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live: can’t play yet'**
+  String get playbackRowLive;
+
   /// No description provided for @playbackNoticeFailedCode.
   ///
   /// In en, this message translates to:

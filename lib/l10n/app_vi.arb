@@ -745,6 +745,78 @@
       }
     }
   },
+  "playbackNoticeFailedRestricted": "Bỏ qua “{title}”: {source} không cho bạn nghe bài này",
+  "@playbackNoticeFailedRestricted": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedRestrictedMany": "Bỏ qua “{title}” và {others} bài nữa: {source} không cho bạn nghe",
+  "@playbackNoticeFailedRestrictedMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRestricted": "{source} không cho bạn nghe “{title}”. Có thể do vùng hoặc gói trả phí.",
+  "@playbackNoticeStoppedRestricted": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackRowRestricted": "{source} không cho nghe",
+  "@playbackRowRestricted": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedLive": "Bỏ qua “{title}”: đang phát trực tiếp, Hilody chưa phát được",
+  "@playbackNoticeFailedLive": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedLiveMany": "Bỏ qua “{title}” và {others} bài nữa: đang phát trực tiếp, Hilody chưa phát được",
+  "@playbackNoticeFailedLiveMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedLive": "“{title}” đang phát trực tiếp: Hilody chưa phát được.",
+  "@playbackNoticeStoppedLive": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackRowLive": "Trực tiếp: chưa phát được",
   "playbackNoticeFailedCode": "Không phát được “{title}” ({code})",
   "@playbackNoticeFailedCode": {
     "placeholders": {

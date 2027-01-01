@@ -176,6 +176,44 @@ void main() {
       expect(noticeText(en, bare), 'Could not play “Song”');
     });
 
+    test('a restricted or live song has its own words and no retry', () {
+      for (final (cause, kind, one, many, stopped) in [
+        (
+          RemoteFailureCause.restricted,
+          PlayFailureKind.restricted,
+          'Bỏ qua “Song”: Audius không cho bạn nghe bài này',
+          'Bỏ qua “Song” và 1 bài nữa: Audius không cho bạn nghe',
+          'Audius không cho bạn nghe “Song”. Có thể do vùng hoặc gói trả phí.',
+        ),
+        (
+          RemoteFailureCause.live,
+          PlayFailureKind.live,
+          'Bỏ qua “Song”: đang phát trực tiếp, Hilody chưa phát được',
+          'Bỏ qua “Song” và 1 bài nữa: đang phát trực tiếp, Hilody chưa phát được',
+          '“Song” đang phát trực tiếp: Hilody chưa phát được.',
+        ),
+      ]) {
+        TrackFailed skipped(int count) => TrackFailed(
+          'Song',
+          sourceName: 'Audius',
+          cause: cause,
+          count: count,
+        );
+        final stop = StoppedAtFailure(
+          'Song',
+          PlayFailure(kind, sourceName: 'Audius', cause: cause),
+          inRow: 1,
+          next: () {},
+        );
+        expect(noticeText(vi, skipped(1)), one);
+        expect(noticeText(vi, skipped(2)), many);
+        expect(noticeText(vi, stop), stopped);
+        expect(noticeText(en, skipped(1)), contains('Song'));
+        expect(noticeAction(stop), NoticeAction.next);
+        expect(noticeSecondAction(stop), isNull);
+      }
+    });
+
     test('paused notices', () {
       final offline = PausedOffline(retry: () {});
       expect(

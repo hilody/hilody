@@ -55,6 +55,47 @@ Future<void> _settle(Harness h) async {
 }
 
 void main() {
+  group('a source that will not play the song', () {
+    for (final (cause, kind) in [
+      (RemoteFailureCause.restricted, PlayFailureKind.restricted),
+      (RemoteFailureCause.live, PlayFailureKind.live),
+    ]) {
+      test('${kind.name}: the asked song stops, with no retry', () async {
+        final port = FakeRemotePlayback()
+          ..fallback = _failure(RemoteFailureKind.track, cause: cause);
+        final h = await _make(port);
+        h.engine.failEveryRemoteLoad = true;
+
+        await h.play();
+        await _settle(h);
+
+        final stop = h.notices.single as StoppedAtFailure;
+        expect(stop.failure.kind, kind);
+        expect(stop.retry, isNull);
+        expect(h.engine.remoteLoads, 1);
+        expect(h.c.queueState.current, 0);
+      });
+
+      test('${kind.name}: three in a row stop playback', () async {
+        final port = FakeRemotePlayback()
+          ..fallback = _failure(RemoteFailureKind.track, cause: cause);
+        final h = await _make(port, remote: 5);
+        await h.playUnasked();
+        await _settle(h);
+        for (var i = 0; i < 3; i++) {
+          h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+          await _settle(h);
+        }
+
+        final skipped = h.notices.whereType<TrackFailed>().last;
+        expect((skipped.cause, skipped.count), (cause, 2));
+        final stop = h.notices.last as StoppedAtFailure;
+        expect((stop.failure.kind, stop.inRow), (kind, 3));
+        expect(h.c.queueState.current, 2);
+      });
+    }
+  });
+
   group('offline pause', () {
     test('200 entries, every load fails: one load, one notice', () async {
       final port = FakeRemotePlayback()

@@ -42,12 +42,12 @@ void main() {
           // One track's failure: the queue goes on, the source is not stopped.
           OnlineFailureKind.restricted: (
             RemoteFailureKind.track,
-            RemoteFailureCause.other,
+            RemoteFailureCause.restricted,
             null,
           ),
           OnlineFailureKind.live: (
             RemoteFailureKind.track,
-            RemoteFailureCause.other,
+            RemoteFailureCause.live,
             null,
           ),
           OnlineFailureKind.invalidOutput: (

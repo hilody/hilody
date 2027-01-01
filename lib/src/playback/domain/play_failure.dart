@@ -5,6 +5,8 @@ enum PlayFailureKind {
   fileMissing,
   fileUnreadable,
   gone,
+  restricted,
+  live,
   format,
   refused,
   busy,
