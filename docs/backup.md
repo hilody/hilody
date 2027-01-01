@@ -252,7 +252,9 @@ reading choices) and the excluded and cloud folders; what comes after is in
 
 The first batch is read before the transaction opens, so unpacking the file
 holds up nothing else. Everything but the history is one transaction; the history follows, one
-`runPlayStatsBulk` per batch. A failure before it leaves the database as it
+`runPlayStatsBulk` per batch. Inside them, never await the database once per
+song: each answer waits for its turn on the UI isolate behind the frames being
+drawn (7 ms on a laptop), while the import holds the only connection. A failure before it leaves the database as it
 was; a failure in it ends `partial`, and importing the same file again writes
 the rest without a play twice (`uid` is the key). It ends `partial` too when
 the cleanup of lost songs removed one before its plays were written. Errors are logged by type and

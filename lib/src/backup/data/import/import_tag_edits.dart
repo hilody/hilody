@@ -107,6 +107,7 @@ Future<void> importTrackEdits(ImportSession s, String batch) async {
     for (final tags in stored.values) tags.track.uid,
   ]);
   final rebuilds = <TrackRebuilder, List<TrackRebuild>>{};
+  final rows = <EncodedTrackEdit>[];
   final before = <StoredTags>[];
   for (final MapEntry(key: id, value: line) in wanted.entries) {
     final tags = stored[id]!;
@@ -139,8 +140,7 @@ Future<void> importTrackEdits(ImportSession s, String batch) async {
         encodeTrackSource(base).isOk) {
       source = base;
     }
-    final written = await upsertTrackEdit(
-      s.db,
+    final row = encodeTrackEdit(
       trackUid: tags.track.uid,
       edits: next,
       source: source,
@@ -156,9 +156,12 @@ Future<void> importTrackEdits(ImportSession s, String batch) async {
       sourceForCap: base.toTagFields(),
       existingExtraTags: tags.details?.extraTags,
     );
-    if (written is Err) {
-      s.invalid++;
-      continue;
+    switch (row) {
+      case Err():
+        s.invalid++;
+        continue;
+      case Ok(:final value):
+        rows.add(value);
     }
     (rebuilds[rebuilder] ??= []).add(
       TrackRebuild(stored: tags, base: base, edits: next),
@@ -167,6 +170,7 @@ Future<void> importTrackEdits(ImportSession s, String batch) async {
     s.songSettings++;
   }
   if (before.isEmpty) return;
+  await writeTrackEdits(s.db, rows);
   for (final MapEntry(key: rebuilder, value: items) in rebuilds.entries) {
     await rebuilder.rebuild(s.db, items, now: s.now);
   }

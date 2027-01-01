@@ -192,9 +192,17 @@ Future<void> updateTrackEditSource(
   if (changed > 0) db.notifyUpdates({const TableUpdate('track_edits')});
 }
 
-/// Inserts or updates a `track_edits` row inside the caller's transaction.
-Future<Result<void, TrackEditsEncodeError>> upsertTrackEdit(
-  DatabaseConnectionUser db, {
+/// The encoded values of one `track_edits` row, ready for [writeTrackEdits].
+typedef EncodedTrackEdit = ({
+  String trackUid,
+  String edits,
+  String? source,
+  String sourceKind,
+  int updatedAt,
+});
+
+/// Checks and encodes one `track_edits` row; an error writes nothing.
+Result<EncodedTrackEdit, TrackEditsEncodeError> encodeTrackEdit({
   required String trackUid,
   required TrackEdits edits,
   TrackSource? source,
@@ -202,7 +210,7 @@ Future<Result<void, TrackEditsEncodeError>> upsertTrackEdit(
   required int now,
   TagFields? sourceForCap,
   String? existingExtraTags,
-}) async {
+}) {
   if (!TrackEditSourceKind.values.contains(sourceKind)) {
     throw ArgumentError.value(sourceKind, 'sourceKind', 'unknown source kind');
   }
@@ -222,28 +230,72 @@ Future<Result<void, TrackEditsEncodeError>> upsertTrackEdit(
     }
     encodedSource = (sourceRes as Ok<String, TrackEditsEncodeError>).value;
   }
-  final editsJson = (encodedEdits as Ok<String, TrackEditsEncodeError>).value;
-  await db.customInsert(
-    'INSERT INTO track_edits '
-    '(track_uid, edits, source, source_kind, version, updated_at) '
-    'VALUES (?, ?, ?, ?, ?, ?) '
-    'ON CONFLICT (track_uid) DO UPDATE SET '
-    'edits = excluded.edits, '
-    'source = excluded.source, '
-    'source_kind = excluded.source_kind, '
-    'version = excluded.version, '
-    'updated_at = excluded.updated_at',
-    variables: [
-      Variable.withString(trackUid),
-      Variable.withString(editsJson),
-      Variable<String>(encodedSource),
-      Variable.withString(sourceKind),
-      Variable.withInt(trackEditsCodecVersion),
-      Variable.withInt(now),
-    ],
+  return Ok((
+    trackUid: trackUid,
+    edits: (encodedEdits as Ok<String, TrackEditsEncodeError>).value,
+    source: encodedSource,
+    sourceKind: sourceKind,
+    updatedAt: now,
+  ));
+}
+
+/// Inserts or updates [rows] in one call to the database, inside the caller's
+/// transaction.
+Future<void> writeTrackEdits(
+  DatabaseConnectionUser db,
+  List<EncodedTrackEdit> rows,
+) => db.batch((batch) {
+  for (final row in rows) {
+    batch.customStatement(
+      'INSERT INTO track_edits '
+      '(track_uid, edits, source, source_kind, version, updated_at) '
+      'VALUES (?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT (track_uid) DO UPDATE SET '
+      'edits = excluded.edits, '
+      'source = excluded.source, '
+      'source_kind = excluded.source_kind, '
+      'version = excluded.version, '
+      'updated_at = excluded.updated_at',
+      [
+        row.trackUid,
+        row.edits,
+        row.source,
+        row.sourceKind,
+        trackEditsCodecVersion,
+        row.updatedAt,
+      ],
+      const [TableUpdate('track_edits')],
+    );
+  }
+});
+
+/// Inserts or updates a `track_edits` row inside the caller's transaction.
+Future<Result<void, TrackEditsEncodeError>> upsertTrackEdit(
+  DatabaseConnectionUser db, {
+  required String trackUid,
+  required TrackEdits edits,
+  TrackSource? source,
+  required String sourceKind,
+  required int now,
+  TagFields? sourceForCap,
+  String? existingExtraTags,
+}) async {
+  final row = encodeTrackEdit(
+    trackUid: trackUid,
+    edits: edits,
+    source: source,
+    sourceKind: sourceKind,
+    now: now,
+    sourceForCap: sourceForCap,
+    existingExtraTags: existingExtraTags,
   );
-  db.notifyUpdates({const TableUpdate('track_edits')});
-  return const Ok(null);
+  switch (row) {
+    case Err(:final error):
+      return Err(error);
+    case Ok(:final value):
+      await writeTrackEdits(db, [value]);
+      return const Ok(null);
+  }
 }
 
 /// Deletes a `track_edits` row by [trackUid], notifying listeners if removed.
