@@ -6,7 +6,7 @@ import 'import_session.dart';
 const importedPlayDevice = 'backup';
 
 /// Writes one batch of history. The caller wraps it in `runPlayStatsBulk`.
-Future<({int plays, int unmatched})> importPlays(
+Future<({int plays, int unmatched, int dropped})> importPlays(
   ImportSession s,
   String batch,
 ) async {
@@ -44,7 +44,14 @@ Future<({int plays, int unmatched})> importPlays(
     'WHERE x.track NOT IN (SELECT uid FROM restore_map)',
     [batch],
   );
-  return (plays: plays, unmatched: unmatched);
+  // A lost song cleaned up since it was matched: nothing held it until now.
+  final dropped = await s.count(
+    'SELECT count(*) AS n FROM $from AS x '
+    'JOIN restore_map AS m ON m.uid = x.track '
+    'WHERE m.track_id NOT IN (SELECT id FROM tracks)',
+    [batch],
+  );
+  return (plays: plays, unmatched: unmatched, dropped: dropped);
 }
 
 /// The context refs of [batch] that name a source of the exporting device: a

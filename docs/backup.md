@@ -238,7 +238,8 @@ The first batch is read before the transaction opens, so unpacking the file
 holds up nothing else. Everything but the history is one transaction; the history follows, one
 `runPlayStatsBulk` per batch. A failure before it leaves the database as it
 was; a failure in it ends `partial`, and importing the same file again writes
-the rest without a play twice (`uid` is the key). Errors are logged by type and
+the rest without a play twice (`uid` is the key). It ends `partial` too when
+the cleanup of lost songs removed one before its plays were written. Errors are logged by type and
 SQLite code only: a database error quotes the values it was writing.
 
 **Sources** are the same by `uid` and kind, else a remote one by kind, account

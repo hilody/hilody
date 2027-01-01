@@ -51,8 +51,9 @@ enum BackupImportStatus {
   /// Nothing was written: the device already holds what could be taken.
   nothingNew,
 
-  /// The library part is in, some of the history is not. Importing the same
-  /// file again writes the rest.
+  /// The library part is in, some of the history is not: writing it failed, or
+  /// a lost song was cleaned up before its plays came. Importing the same file
+  /// again writes the rest.
   partial,
 
   /// Nothing was changed.

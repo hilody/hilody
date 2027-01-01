@@ -11,6 +11,7 @@ import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/domain/backup_import.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/row_uids.dart';
+import 'package:hilody/src/database/track_gc.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
@@ -567,6 +568,37 @@ void main() {
     expect(await one('SELECT count(*) FROM play_log'), 2);
     expect(await one('SELECT play_count FROM play_stats'), 2);
     expect(await one('SELECT device_id FROM play_log LIMIT 1'), 'backup');
+  });
+
+  test('a lost song cleaned up before its plays is partial', () async {
+    await folder('L-new', '/music');
+    const lost = {'status': 'missing', 'missing_since': 5};
+    final file = backup({
+      BackupPart.sources: [_oldFolder],
+      BackupPart.tracks: [
+        song('t1', 'L-old', 'a.mp3', lost),
+        song('t2', 'L-old', 'b.mp3', lost),
+      ],
+      BackupPart.plays: [play('h1', 't1'), play('h2', 't2')],
+    });
+    const small = BackupLimits(batchRows: 1);
+
+    final first = await run(
+      file,
+      reader: _WatchedReader(
+        file,
+        limits: small,
+        betweenPlays: () =>
+            collectOrphanTracks(db, now: DateTime.now().millisecondsSinceEpoch),
+      ),
+    );
+    expect(first.status, BackupImportStatus.partial);
+    expect((first.counts.plays, first.unmatched), (1, 1));
+
+    final second = await run(file, limits: small);
+    expect(second.status, BackupImportStatus.done);
+    expect((second.counts.songs, second.counts.plays), (1, 1));
+    expect(await one('SELECT count(*) FROM play_log'), 2);
   });
 
   /// A lost folder of the old device, its song in a playlist.

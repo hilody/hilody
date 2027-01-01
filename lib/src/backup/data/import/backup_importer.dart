@@ -52,7 +52,8 @@ Future<BackupImportResult> importBackup(
   final batches = StreamIterator(reader.batches());
   var committed = false;
   var plays = 0;
-  var lostPlays = 0;
+  var unmatchedPlays = 0;
+  var droppedPlays = 0;
 
   BackupImportResult result(
     BackupImportStatus status, [
@@ -69,7 +70,7 @@ Future<BackupImportResult> importBackup(
       savedItemTracks: session.savedItemTracks,
       plays: plays,
     ),
-    unmatched: session.unmatched + lostPlays,
+    unmatched: session.unmatched + unmatchedPlays + droppedPlays,
     invalid: session.invalid,
     error: error,
   );
@@ -113,9 +114,12 @@ Future<BackupImportResult> importBackup(
         () => importPlays(session, batch),
       );
       plays += done.plays;
-      lostPlays += done.unmatched;
+      unmatchedPlays += done.unmatched;
+      droppedPlays += done.dropped;
       more = await batches.moveNext();
     }
+    // Importing again creates the songs again and writes their plays.
+    if (droppedPlays > 0) return result(BackupImportStatus.partial);
     final done = result(BackupImportStatus.done);
     return done.counts.total == 0
         ? result(BackupImportStatus.nothingNew)
