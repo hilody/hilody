@@ -50,7 +50,7 @@ class PluginTrackRebuilder implements TrackRebuilder {
   }) async {
     final rules = _readRules();
     final grouping = _grouping();
-    final names = <TrackNamesEntry>[];
+    final rebuilt = <RebuiltTrack>[];
     for (final item in items) {
       final track = item.stored.track;
       final language = languageKey(item.base.detectedLanguage);
@@ -68,17 +68,16 @@ class PluginTrackRebuilder implements TrackRebuilder {
         locator: track.locator,
       );
       final extraTags = item.stored.details?.extraTags;
-      await writeRebuiltTrack(
-        db,
-        item.stored,
+      rebuilt.add((
+        stored: item.stored,
         columns: edited.row,
         comment: editedCardComment(item.edits),
         extraTags: canWriteCardRefs(extraTags)
             ? editedCardExtraTags(extraTags, item.edits)
             : extraTags,
-      );
-      names.add((trackId: track.id, names: edited.names, fresh: false));
+        names: edited.names,
+      ));
     }
-    await writeRebuiltNames(db, names);
+    await writeRebuiltTracks(db, rebuilt);
   }
 }
