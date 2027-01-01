@@ -12983,6 +12983,62 @@
   "onlineMenuBarNoFavoriteAll": "Mở trang để thích từng bài",
   "onlinePageBarNoFavoriteAll": "Bấm ♥ ở từng bài trong trang",
   "onlineMenuBarLoading": "Đang tải bài",
+  "onlineMatchChoose": "Chọn bản",
+  "onlineMatchChange": "Đổi bản",
+  "onlineMatchFinding": "Đang tìm bản phát được…",
+  "onlineMatchFrom": "Phát từ {source}",
+  "@onlineMatchFrom": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchFromLibrary": "Phát từ bản trong Thư viện",
+  "onlineMatchUnsure": "Chưa chắc đúng bản · chạm để chọn",
+  "onlineMatchNone": "Không thấy bản phát được",
+  "onlineMatchNoneBody": "Không thấy bản phát được nào.",
+  "onlineMatchOtherVersions": "Có thể là bản khác",
+  "onlineMatchNoPlayerTitle": "Chưa có nguồn phát nhạc",
+  "onlineMatchNoPlayerBody": "{source} chỉ cho xem bài. Cài thêm một nguồn phát được để nghe.",
+  "@onlineMatchNoPlayerBody": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchGetSource": "Cài nguồn",
+  "onlineMatchLater": "Để sau",
+  "onlineMatchCaptionPick": "Chưa chắc bản nào đúng. Bạn chọn một bản, lần sau Hilody phát bản đó.",
+  "onlineMatchCaptionChange": "Hilody nhớ bản bạn chọn cho bài này.",
+  "onlineMatchCaptionNone": "Sửa tên bài rồi tìm lại, hoặc thêm nguồn nhạc.",
+  "onlineMatchSearchHint": "Tìm bản khác",
+  "onlineMatchSearching": "Đang tìm ở {sources}…",
+  "@onlineMatchSearching": {
+    "placeholders": {
+      "sources": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchNoAnswer": "{source} không trả lời",
+  "@onlineMatchNoAnswer": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchNote": "{source} chỉ để xem. Chạm một bài, Hilody tìm bài đó trong Thư viện và các nguồn khác rồi phát.",
+  "@onlineMatchNote": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchNoteClose": "Đóng ghi chú",
   "cloudTitle": "Đám mây",
   "cloudConnect": "Kết nối server",
   "cloudChoose": "Chọn loại server của bạn.",
