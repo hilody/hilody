@@ -7360,6 +7360,171 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bản sao lưu lớn hơn 512 MB nên chưa xuất được. Bỏ bớt một phần rồi xuất lại.';
 
   @override
+  String get settingsImport => 'Nhập từ tệp';
+
+  @override
+  String get settingsImportDesc => 'Gộp vào dữ liệu đang có, không xoá gì';
+
+  @override
+  String get settingsImportReading => 'Đang đọc tệp';
+
+  @override
+  String get settingsImportRunning => 'Đang nhập';
+
+  @override
+  String get settingsImportKeepUsing => 'Bạn vẫn nghe nhạc và dùng app được';
+
+  @override
+  String settingsImportCreated(String date) {
+    return 'Tạo ngày $date';
+  }
+
+  @override
+  String get settingsImportHolds => 'Có trong tệp';
+
+  @override
+  String get settingsImportPlaylists => 'Playlist';
+
+  @override
+  String get settingsImportFavorites => 'Bài yêu thích';
+
+  @override
+  String get settingsImportPlays => 'Lượt nghe';
+
+  @override
+  String get settingsImportSkippedParts =>
+      'Bản này chưa nhập chỉnh sửa và cài đặt trong tệp.';
+
+  @override
+  String get settingsImportNote =>
+      'Nhập là gộp thêm: không xoá gì trên máy, nhập lại cùng tệp không bị trùng.';
+
+  @override
+  String get settingsImportStart => 'Nhập';
+
+  @override
+  String get settingsImportWaitExport => 'Đang xuất, xong rồi mới nhập được.';
+
+  @override
+  String get settingsBackupWaitImport => 'Đang nhập, xong rồi mới xuất được.';
+
+  @override
+  String get settingsImportChooseOther => 'Chọn tệp khác';
+
+  @override
+  String get settingsImportDamagedTitle => 'Không đọc được tệp này';
+
+  @override
+  String get settingsImportDamaged =>
+      'Tệp bị hỏng hoặc chép chưa xong. Dữ liệu trên máy không đổi.';
+
+  @override
+  String get settingsImportNewerTitle => 'Tệp này từ bản Hilody mới hơn';
+
+  @override
+  String get settingsImportNewer =>
+      'Cập nhật Hilody rồi nhập lại. Dữ liệu trên máy không đổi.';
+
+  @override
+  String get settingsImportTooLargeTitle => 'Tệp quá lớn';
+
+  @override
+  String get settingsImportTooLarge =>
+      'Bản sao lưu của Hilody không lớn hơn 512 MB. Có thể bạn đã chọn nhầm tệp.';
+
+  @override
+  String get settingsImportUnreadableTitle => 'Không đọc được tệp';
+
+  @override
+  String get settingsImportUnreadable =>
+      'Kiểm tra chỗ trống rồi chọn lại. Dữ liệu trên máy không đổi.';
+
+  @override
+  String get settingsImportNotBackupTitle =>
+      'Đây không phải bản sao lưu của Hilody';
+
+  @override
+  String get settingsImportNotBackup =>
+      'Chọn tệp có tên bắt đầu bằng hilody-backup.';
+
+  @override
+  String get settingsImportFailed =>
+      'Nhập không thành công. Dữ liệu trên máy vẫn như trước.';
+
+  @override
+  String get settingsImportDone => 'Đã nhập xong';
+
+  @override
+  String settingsImportDonePlaylists(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString playlist';
+  }
+
+  @override
+  String settingsImportDoneFavorites(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString bài yêu thích';
+  }
+
+  @override
+  String settingsImportDonePlays(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString lượt nghe';
+  }
+
+  @override
+  String get settingsImportNothing => 'Không có gì mới';
+
+  @override
+  String get settingsImportNothingDesc => 'Mọi thứ trong tệp đã có trên máy';
+
+  @override
+  String get settingsImportPartial => 'Đã nhập, còn một phần chưa xong';
+
+  @override
+  String get settingsImportPartialDesc =>
+      'Một phần lỗi, nhập lại tệp để làm nốt';
+
+  @override
+  String settingsImportUnmatched(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString mục chưa tìm thấy bài';
+  }
+
+  @override
+  String get settingsImportUnmatchedDesc =>
+      'Quét nhạc xong thì nhập lại tệp này';
+
+  @override
+  String settingsImportInvalid(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString mục bị bỏ qua';
+  }
+
+  @override
+  String get settingsImportInvalidDesc => 'Dữ liệu trong tệp không hợp lệ';
+
+  @override
   String get settingsStreamSection => 'Nhạc nghe trực tuyến';
 
   @override

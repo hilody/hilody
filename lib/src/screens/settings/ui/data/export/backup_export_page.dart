@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../../l10n/gen/app_localizations.dart';
 import '../../../../../backup/domain/backup_format.dart';
 import '../../../../../backup/state/backup_export_provider.dart';
+import '../../../../../backup/state/backup_work_provider.dart';
 import '../../../../../foundation/format/size_text.dart';
 import '../../../../../platform/domain/document_picker.dart';
 import '../../../settings_routes.dart';
@@ -133,8 +134,9 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
           onTap: () => _toggle(choice),
         );
     final theme = Theme.of(context);
+    final importing = ref.watch(backupWorkProvider) == BackupWork.import;
     final start = FilledButton(
-      onPressed: _choices.isEmpty ? null : () => _start(l),
+      onPressed: _choices.isEmpty || importing ? null : () => _start(l),
       child: Text(l.settingsBackupStart),
     );
     return [
@@ -192,6 +194,7 @@ class _BackupExportPageState extends ConsumerState<BackupExportPage> {
           ),
         ),
       ),
+      if (importing) Text(l.settingsBackupWaitImport),
       // The full width of a phone; at the end of the column in a window.
       if (FormFactor.of(context) == FormFactor.mobile)
         start

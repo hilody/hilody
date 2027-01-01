@@ -8180,6 +8180,204 @@ class AppLocalizationsEn extends AppLocalizations {
       'The backup is larger than 512 MB, so it was not exported. Leave out a part and export again.';
 
   @override
+  String get settingsImport => 'Import from a file';
+
+  @override
+  String get settingsImportDesc => 'Adds to what is here, removes nothing';
+
+  @override
+  String get settingsImportReading => 'Reading the file';
+
+  @override
+  String get settingsImportRunning => 'Importing';
+
+  @override
+  String get settingsImportKeepUsing =>
+      'You can keep listening and using the app';
+
+  @override
+  String settingsImportCreated(String date) {
+    return 'Made on $date';
+  }
+
+  @override
+  String get settingsImportHolds => 'In the file';
+
+  @override
+  String get settingsImportPlaylists => 'Playlists';
+
+  @override
+  String get settingsImportFavorites => 'Favorite songs';
+
+  @override
+  String get settingsImportPlays => 'Plays';
+
+  @override
+  String get settingsImportSkippedParts =>
+      'This version does not import the edits and settings in the file yet.';
+
+  @override
+  String get settingsImportNote =>
+      'Importing only adds: nothing here is removed, and the same file twice adds nothing twice.';
+
+  @override
+  String get settingsImportStart => 'Import';
+
+  @override
+  String get settingsImportWaitExport =>
+      'An export is running. Import when it is done.';
+
+  @override
+  String get settingsBackupWaitImport =>
+      'An import is running. Export when it is done.';
+
+  @override
+  String get settingsImportChooseOther => 'Choose another';
+
+  @override
+  String get settingsImportDamagedTitle => 'This file cannot be read';
+
+  @override
+  String get settingsImportDamaged =>
+      'The file is damaged or was not copied completely. Nothing on this device changed.';
+
+  @override
+  String get settingsImportNewerTitle => 'This file is from a newer Hilody';
+
+  @override
+  String get settingsImportNewer =>
+      'Update Hilody and import it again. Nothing on this device changed.';
+
+  @override
+  String get settingsImportTooLargeTitle => 'The file is too large';
+
+  @override
+  String get settingsImportTooLarge =>
+      'A Hilody backup is never over 512 MB. You may have picked the wrong file.';
+
+  @override
+  String get settingsImportUnreadableTitle => 'Could not read the file';
+
+  @override
+  String get settingsImportUnreadable =>
+      'Check the free space and pick it again. Nothing on this device changed.';
+
+  @override
+  String get settingsImportNotBackupTitle => 'This is not a Hilody backup';
+
+  @override
+  String get settingsImportNotBackup =>
+      'Pick a file whose name starts with hilody-backup.';
+
+  @override
+  String get settingsImportFailed =>
+      'The import did not work. Your data is as it was.';
+
+  @override
+  String get settingsImportDone => 'Import finished';
+
+  @override
+  String settingsImportDonePlaylists(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString playlists',
+      one: '1 playlist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportDoneFavorites(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString favorite songs',
+      one: '1 favorite song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportDonePlays(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString plays',
+      one: '1 play',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsImportNothing => 'Nothing new';
+
+  @override
+  String get settingsImportNothingDesc =>
+      'Everything in the file is already here';
+
+  @override
+  String get settingsImportPartial => 'Imported, but not all of it';
+
+  @override
+  String get settingsImportPartialDesc =>
+      'Part of it failed. Import the file again to finish.';
+
+  @override
+  String settingsImportUnmatched(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString items have no song yet',
+      one: '1 item has no song yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsImportUnmatchedDesc =>
+      'Import this file again once the music scan is done';
+
+  @override
+  String settingsImportInvalid(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString items left out',
+      one: '1 item left out',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsImportInvalidDesc => 'That data in the file is not valid';
+
+  @override
   String get settingsStreamSection => 'Streamed music';
 
   @override
