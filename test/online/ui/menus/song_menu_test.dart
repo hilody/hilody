@@ -740,6 +740,15 @@ void main() {
 
         Future<void> openMenu() async {
           await tester.tap(find.byIcon(KIcons.moreVert));
+          // The menu reads the database several times, then looks for another
+          // place to play, itself capped by a timer.
+          await pumpUntil(
+            tester,
+            () => find.byType(KMenuActionBar).evaluate().isNotEmpty,
+            step: const Duration(milliseconds: 10),
+            maxFake: const Duration(seconds: 2),
+            what: 'the song menu',
+          );
           await settleIo(tester, andSettle: true);
         }
 
