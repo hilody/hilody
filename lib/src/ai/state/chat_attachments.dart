@@ -62,8 +62,20 @@ class ChatAttachmentsNotifier extends Notifier<ChatAttachments> {
   String nameFor(ChipPart chip) {
     final base = mentionBase(chip);
     if (chip.kind == ChipKind.nowPlaying) return base;
+    // A renamed playlist gets a new name, unless the draft uses the old one:
+    // one thing is not named twice in a message.
+    final written = {
+      for (final span in findMentions(
+        ref.read(composerDraftProvider).text,
+        state.names,
+      ))
+        span.name,
+    };
     for (final e in state.named.entries) {
-      if (sameChip(e.value, chip)) return e.key;
+      if (sameChip(e.value, chip) && written.contains(e.key)) return e.key;
+    }
+    for (final e in state.named.entries) {
+      if (sameChip(e.value, chip) && mentionBase(e.value) == base) return e.key;
     }
     if (chip.kind != ChipKind.songs) {
       return freeMention(
@@ -76,13 +88,6 @@ class ChatAttachmentsNotifier extends Notifier<ChatAttachments> {
     }
     // A selection's name is short lived: it is taken only while the draft
     // still uses it. A song or album of that name keeps it.
-    final written = {
-      for (final span in findMentions(
-        ref.read(composerDraftProvider).text,
-        state.names,
-      ))
-        span.name,
-    };
     return freeMention(base, (n) {
       final held = state.named[n];
       return written.contains(n) ||
@@ -134,6 +139,16 @@ class ChatAttachmentsNotifier extends Notifier<ChatAttachments> {
       state.attached,
       List.unmodifiable(suggestions),
     );
+  }
+
+  /// `@selected` was typed out by hand: it means the songs selected now, the
+  /// ones the "@" list shows.
+  void renewSelected() {
+    final now = state.suggestions
+        .where((c) => c.kind == ChipKind.songs)
+        .firstOrNull;
+    if (now == null) return;
+    _setNamed({...state.named}..[selectedMention] = now);
   }
 
   /// Called by the session once a send of every chip was accepted: drops the

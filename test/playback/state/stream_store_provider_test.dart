@@ -22,6 +22,7 @@ import '../../support/test_app_paths.dart';
 import '../stream_cache/store_harness.dart';
 import '../stream_proxy/support/cache_harness.dart';
 import '../support/controller_harness.dart';
+import '../support/opened_stores.dart';
 
 class _Network implements NetworkCost {
   final events = StreamController<NetworkCostLevel>.broadcast();
@@ -36,18 +37,15 @@ class _Network implements NetworkCost {
 void main() {
   late Directory root;
   late MemorySettingsStore settings;
-  late _OpenedStores opened;
+  late OpenedStores opened;
 
   setUp(() async {
-    opened = _OpenedStores();
+    opened = OpenedStores();
     root = await Directory.systemTemp.createTemp('store');
     settings = MemorySettingsStore();
   });
   tearDown(() async {
-    // A container closes its store without waiting, and closing still writes.
-    for (final store in opened.stores) {
-      await store.close();
-    }
+    await opened.close();
     await root.delete(recursive: true);
   });
 
@@ -375,13 +373,4 @@ void main() {
       for (final i in [0, 3, 2, 1]) uid[h.tracks[i].value],
     ]);
   });
-}
-
-final class _OpenedStores extends ProviderObserver {
-  final stores = <StreamStore>[];
-
-  @override
-  void didAddProvider(ProviderObserverContext context, Object? value) {
-    if (value is StreamStore) stores.add(value);
-  }
 }
