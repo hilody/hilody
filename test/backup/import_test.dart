@@ -647,6 +647,32 @@ void main() {
     expect(result.unmatched, 1);
   });
 
+  for (final status in const ['missing', 'hidden']) {
+    test('a $status song here is never found by name or tags', () async {
+      final here = await folder('L-new', '/music');
+      const tags = {'title': 'Same', 'artist': 'Ann', 'duration_ms': 3000};
+      await track(here, 'b/song.mp3', {'size_bytes': 5, 'status': status});
+      await track(here, 'b/other.mp3', {...tags, 'status': status});
+
+      final result = await run(
+        backup({
+          BackupPart.sources: [_oldFolder],
+          BackupPart.tracks: [
+            song('t1', 'L-old', 'a/song.mp3', {'size_bytes': 5}),
+            song('t2', 'L-old', 'a/renamed.mp3', tags),
+          ],
+          BackupPart.playlists: [playlist('p1')],
+          BackupPart.playlistEntries: [
+            entry('e1', 'p1', 't1'),
+            entry('e2', 'p1', 't2'),
+          ],
+        }),
+      );
+      expect(await entries(), isEmpty);
+      expect(result.unmatched, 2);
+    });
+  }
+
   test('a lost song is not created before the search by name', () async {
     await folder('L-new', '/music');
     await folder('two', '/two', scanned: false);

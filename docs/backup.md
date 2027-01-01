@@ -262,7 +262,8 @@ created.
    artist is not matched this way.
 
 Steps 3 and 4 run only once every enabled music folder was scanned to the end,
-and never name a `missing` song or a song of a removed or remote source.
+and never name a `missing` or `hidden` song (no file to play) or a song of a
+removed or remote source.
 
 **Created songs**: plugin songs and cloud songs of an account that is here
 (`remote`), songs of removed sources (`remote` stays, the others `hidden`),

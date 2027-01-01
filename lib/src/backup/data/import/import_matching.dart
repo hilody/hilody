@@ -1,4 +1,5 @@
 import '../../../database/tables/library_source_tables.dart' show SourceKind;
+import '../../../database/tables/library_track_tables.dart' show TrackStatus;
 import 'import_session.dart';
 
 /// The name of the file of a path, in SQL.
@@ -18,7 +19,7 @@ Future<void> loadDeviceSongs(ImportSession s) async {
     'SELECT t.id, t.source_id, lower(t.locator), ${_fileName('t.rel_path')}, '
     't.rel_path, t.size_bytes, t.title, t.artist, t.album, t.duration_ms, '
     'EXISTS (SELECT 1 FROM track_edits AS e WHERE e.track_uid = t.uid), '
-    "t.status = 'missing' "
+    "t.status IN ('${TrackStatus.missing}', '${TrackStatus.hidden}') "
     'FROM tracks AS t JOIN sources AS c ON c.id = t.source_id '
     "WHERE c.kind = '${SourceKind.local}' AND c.deleted_at IS NULL",
   );
