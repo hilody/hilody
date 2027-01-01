@@ -4,6 +4,7 @@ import '../../../ai/data/skill_store.dart';
 import '../../../platform/domain/settings_store.dart';
 import '../../domain/backup_guides.dart';
 import '../../domain/backup_settings.dart';
+import 'import_off.dart';
 
 /// The exported keys that change what a scan of the music folders reads.
 /// Grouping and duplicate hiding apply themselves when their key changes.
@@ -28,21 +29,13 @@ const _consentSettings = {
   'lyrics.translation.service',
 };
 
-/// Whether [value] would make the app send something by itself that it does
-/// not send now.
+/// Whether [value] is not taken: it switches on what is off here, or hands
+/// the lyrics to an AI.
 bool _startsSending(SettingsStore store, String key, Object? value) =>
-    switch (key) {
-      // Both are on unless switched off, and a value of the wrong type reads
-      // as on.
-      'lyrics.auto_search' => value != false && store.read(key) == false,
-      'lyrics.reading.enabled' =>
-        value != false &&
-            store.read(key) == false &&
-            store.read('lyrics.reading.source') == 'aiPlugin',
-      'lyrics.reading.source' =>
-        value == 'aiPlugin' && store.read(key) != value,
-      _ => false,
-    };
+    turnsBackOn(store, key, value) ||
+    (key == 'lyrics.reading.source' &&
+        value == 'aiPlugin' &&
+        store.read(key) != value);
 
 /// Replaces the settings of this device with those of the file. A value the
 /// app does not understand reads as the default, so none is checked here.

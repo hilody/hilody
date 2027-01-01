@@ -221,6 +221,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
       result = await importBackup(
         db,
         reader,
+        settings: ref.read(settingsStoreProvider),
         readRules: ref.read(currentReadRulesProvider),
         grouping: ref.read(currentAlbumGroupingProvider),
         androidStorage: Platform.isAndroid,

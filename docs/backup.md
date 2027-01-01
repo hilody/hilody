@@ -325,12 +325,19 @@ All in the library transaction; a line whose song or source is not here waits.
 |---|---|
 | `track_user` | rating and lyrics offset each by their own time, the later wins, and its time is kept when the values are the same |
 | `excluded_at` | added to a song found by step 1 or 2 that is not `remote` and not excluded; never to one restored on this device. A song found by step 3 or 4 may be the copy the user keeps: it stays in sight, and the exclusion is dropped, not kept waiting |
-| `song_speeds`, `track_lyrics_choices`, `track_reading_prefs`, `track_translation_prefs`, `lyrics_pins` | the later `updated_at` wins the row |
+| `song_speeds`, `track_lyrics_choices`, `track_reading_prefs`, `track_translation_prefs`, `lyrics_pins` | the later `updated_at` wins the row, but for what is off here (below) |
 | `lyrics_rejects` | added; a key that is there stays |
 | `track_edits` | a field edited here stays, the others and the album id come from the file |
 | `excluded_folders` | applied only when the device has no row for the folder, a removed one included |
 | `cloud_folders` | taken only by an account with no folder row here, a removed one included |
 
+- What is off here stays off, per song too, and such a line is neither kept
+  waiting nor counted as invalid: lyrics turned off for a song stay off; a
+  reading turned off (`enabled`, `style` = `off`) stays off; a reading line
+  without a `source` leaves the one chosen here; and the style of a language
+  switched off in Settings is not taken, unless the song already shows that
+  language. The last is judged by the settings of this device when the line is
+  written, a waiting line included.
 - A time ahead of this device counts as the time of each import, so a row from
   a device whose clock ran fast wins again at every import of that file, over a
   change made here in between.
@@ -413,13 +420,16 @@ this device's. No value is checked, as `readSetting` reads an unknown one as
 the default and logs the key only. `online.sources` adds the pins of the file
 and keeps `used`.
 
-A file never chooses who receives the user's data, nor starts a send.
+A file never chooses who receives the user's data, nor starts a send, and what
+is switched off on this device stays off (`data/import/import_off.dart`).
 `lyrics.reading.ai_plugin`, `lyrics.translation.service` and
 `lyrics.translation.on` are never written; the two plugins are named for the
-user to pick again. `lyrics.reading.source` is not set to `aiPlugin`,
-`lyrics.auto_search` is not switched back on, and `lyrics.reading.enabled` is
-not switched on while this device reads with an AI plugin. When a key a scan reads changed, the music
-folders are scanned once. No permission key is exported, and none is taken.
+user to pick again. `lyrics.reading.source` is not set to `aiPlugin`.
+`lyrics.auto_search`, `lyrics.reading.enabled` and the three
+`lyrics.reading.*_style` keys that are off here are not switched on, so turning
+one on again on the old device does not carry over. When a key a scan reads
+changed, the music folders are scanned once. No permission key is exported, and
+none is taken.
 
 **AI instructions, prompts and skills** (box off by default): only what
 `BackupGuides` keeps, cleaned, which is also what the page shows before the

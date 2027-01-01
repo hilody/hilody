@@ -65,6 +65,7 @@ void main() {
   }) => importBackup(
     into ?? db,
     BackupFileReader(file, limits: limits),
+    settings: MemorySettingsStore(),
     readRules: LibraryReadRules.defaults,
     grouping: AlbumGrouping.defaults,
     androidStorage: false,
@@ -76,6 +77,7 @@ void main() {
     BackupLimits limits = const BackupLimits(),
   }) => retryPending(
     of ?? db,
+    settings: MemorySettingsStore(),
     readRules: LibraryReadRules.defaults,
     grouping: AlbumGrouping.defaults,
     androidStorage: false,

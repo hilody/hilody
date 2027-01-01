@@ -10,6 +10,7 @@ import '../../../database/sqlite_errors.dart';
 import '../../../library/data/scan/album_resolve_pass.dart';
 import '../../../library/domain/scan/album_grouping.dart';
 import '../../../library/domain/scan/read_rules.dart';
+import '../../../platform/domain/settings_store.dart';
 import '../../domain/backup_format.dart';
 import '../../domain/backup_import.dart';
 import '../backup_file_reader.dart';
@@ -48,6 +49,7 @@ final _log = Logger('backup.import');
 Future<BackupImportResult> importBackup(
   AppDatabase db,
   BackupFileReader reader, {
+  required SettingsStore settings,
   required LibraryReadRules readRules,
   required AlbumGrouping grouping,
   required bool androidStorage,
@@ -57,6 +59,7 @@ Future<BackupImportResult> importBackup(
 }) async {
   final session = ImportSession(
     db,
+    settings: settings,
     readRules: readRules,
     grouping: grouping,
     androidStorage: androidStorage,

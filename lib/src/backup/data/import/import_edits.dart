@@ -5,6 +5,7 @@ import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import '../../../lyrics/domain/reading/reading_prefs.dart';
 import '../../domain/backup_format.dart';
+import 'import_off.dart';
 import 'import_session.dart';
 
 /// The song of this device a line `x` names: `m` its match, `t` its row.
@@ -76,6 +77,8 @@ Future<void> _keepLater(
   Map<String, String> derived = const {},
   String join = '',
   String where = 'true',
+  Map<String, String> merge = const {},
+  String updates = 'true',
 }) async {
   final columns = {for (final f in fields) f: 'x.$f', ...derived};
   s.songSettings += await s.write(
@@ -84,9 +87,9 @@ Future<void> _keepLater(
     'FROM ${lines(['track', 'updated_at', ...fields])} AS x $songOfLine $join '
     'WHERE $where ORDER BY x.n '
     'ON CONFLICT (track_id) DO UPDATE SET '
-    '${[for (final c in columns.keys) '$c = excluded.$c'].join(', ')}, '
+    '${[for (final c in columns.keys) '$c = ${merge[c] ?? 'excluded.$c'}'].join(', ')}, '
     'updated_at = excluded.updated_at '
-    'WHERE excluded.updated_at > $table.updated_at',
+    'WHERE excluded.updated_at > $table.updated_at AND $updates',
     [batch],
   );
 }
@@ -94,8 +97,13 @@ Future<void> _keepLater(
 Future<void> importSongSpeeds(ImportSession s, String batch) =>
     _keepLater(s, batch, 'song_speeds', fields: ['speed_pct']);
 
-Future<void> importLyricsChoices(ImportSession s, String batch) =>
-    _keepLater(s, batch, 'track_lyrics_choices', fields: ['mode']);
+Future<void> importLyricsChoices(ImportSession s, String batch) => _keepLater(
+  s,
+  batch,
+  'track_lyrics_choices',
+  fields: ['mode'],
+  updates: lyricsChoiceUpdates,
+);
 
 Future<void> importTranslationPrefs(ImportSession s, String batch) =>
     _keepLater(
@@ -115,15 +123,20 @@ final notAiReading =
     "'${ReadingSourceMode.aiPlugin.name}'";
 
 /// No file chooses the AI plugin of a song: the one chosen here stays.
-Future<void> importReadingPrefs(ImportSession s, String batch) => _keepLater(
-  s,
-  batch,
-  'track_reading_prefs',
-  fields: ['enabled', 'style', 'source'],
-  where:
-      'coalesce(x.enabled, x.style, x.source) IS NOT NULL AND '
-      "x.source IS NOT '${ReadingSourceMode.aiPlugin.name}'",
-);
+Future<void> importReadingPrefs(ImportSession s, String batch) {
+  final style = fileReadingStyle(s.settings);
+  return _keepLater(
+    s,
+    batch,
+    'track_reading_prefs',
+    fields: ['enabled', 'style', 'source'],
+    derived: {'style': style},
+    where:
+        'coalesce(x.enabled, $style, x.source) IS NOT NULL AND '
+        "x.source IS NOT '${ReadingSourceMode.aiPlugin.name}'",
+    merge: readingMerge,
+  );
+}
 
 Future<void> importLyricsPins(ImportSession s, String batch) async {
   // The uid of a kept copy is made from the song as this device knows it.

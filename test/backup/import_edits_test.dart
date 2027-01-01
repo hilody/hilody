@@ -75,11 +75,13 @@ Row _folderLine(String from, String key) => {
 void main() {
   late Directory temp;
   late AppDatabase db;
+  late MemorySettingsStore settings;
   var files = 0;
 
   setUp(() {
     temp = Directory.systemTemp.createTempSync('edits');
     db = openTestDb();
+    settings = MemorySettingsStore();
   });
   tearDown(() async {
     await db.close();
@@ -104,6 +106,7 @@ void main() {
       importBackup(
         db,
         BackupFileReader(file),
+        settings: settings,
         readRules: _rules,
         grouping: AlbumGrouping.defaults,
         androidStorage: false,
@@ -113,6 +116,7 @@ void main() {
 
   Future<void> retry() => retryPending(
     db,
+    settings: settings,
     readRules: _rules,
     grouping: AlbumGrouping.defaults,
     androidStorage: false,
@@ -1113,4 +1117,112 @@ void main() {
       ],
     );
   });
+
+  test('a file never switches on what is off for a song', () async {
+    final here = await folder('L-new');
+    const locators = ['a.mp3', 'b.mp3', 'c.mp3', 'd.mp3'];
+    final ids = [
+      for (final locator in locators) TrackId(await track(here, locator)),
+    ];
+    await scanned(here);
+    final prefs = ReadingPrefsStore(db);
+    for (final (id, mine) in [
+      (
+        ids[0],
+        const TrackReadingOverride(source: ReadingSourceMode.onDeviceOnly),
+      ),
+      (ids[1], const TrackReadingOverride(enabled: false)),
+      (ids[2], const TrackReadingOverride(style: 'off')),
+    ]) {
+      await prefs.setOverride(id, mine, now: 100);
+    }
+    await setLyricsOff(db, ids[3], now: 100);
+
+    final result = await run(
+      backup({
+        BackupPart.sources: [_folderSource],
+        BackupPart.tracks: [
+          for (final locator in locators) song(locator, 'L-old', locator),
+        ],
+        BackupPart.trackReadingPrefs: [
+          {'track': 'a.mp3', 'style': 'romajiOnly', 'updated_at': 500},
+          {'track': 'b.mp3', 'enabled': 1, 'updated_at': 500},
+          {'track': 'c.mp3', 'style': 'romajiOnly', 'updated_at': 500},
+        ],
+        BackupPart.trackLyricsChoices: [
+          {'track': 'd.mp3', 'mode': 'file', 'updated_at': 500},
+        ],
+      }),
+    );
+
+    expect((result.invalid, result.waiting), (0, 0));
+    expect(await pendingCount(db).getSingle(), 0);
+    expect(
+      await all(
+        'SELECT p.enabled, p.style, p.source FROM track_reading_prefs AS p '
+        'JOIN tracks AS t ON t.id = p.track_id ORDER BY t.locator',
+      ),
+      [
+        {'enabled': null, 'style': 'romajiOnly', 'source': 'onDeviceOnly'},
+        {'enabled': 0, 'style': null, 'source': null},
+        {'enabled': null, 'style': 'off', 'source': null},
+      ],
+    );
+    expect(await all('SELECT mode, updated_at FROM track_lyrics_choices'), [
+      {'mode': 'off', 'updated_at': 100},
+    ]);
+  });
+
+  for (final retried in const [false, true]) {
+    test('a song style of a language off here is not taken'
+        '${retried ? ' on a retry' : ''}', () async {
+      await settings.write('lyrics.reading.ja_style', 'off');
+      Future<void> addSongs() async {
+        final here = await folder('L-new');
+        await track(here, 'a.mp3');
+        await track(here, 'b.mp3');
+        final shown = TrackId(await track(here, 'c.mp3'));
+        await scanned(here);
+        await ReadingPrefsStore(db).setOverride(
+          shown,
+          const TrackReadingOverride(style: 'furiganaOnly'),
+          now: 100,
+        );
+      }
+
+      final file = backup({
+        BackupPart.sources: [_folderSource],
+        BackupPart.tracks: [
+          for (final uid in const ['a', 'b', 'c'])
+            song(uid, 'L-old', '$uid.mp3'),
+        ],
+        BackupPart.trackReadingPrefs: [
+          for (final (uid, style) in const [
+            ('a', 'romajiOnly'),
+            ('b', 'pinyinUnder'),
+            ('c', 'romajiOnly'),
+          ])
+            {'track': uid, 'style': style, 'updated_at': 500},
+        ],
+      });
+      if (!retried) await addSongs();
+      await run(file);
+      if (retried) {
+        await addSongs();
+        await retry();
+      }
+
+      expect(
+        await all(
+          'SELECT t.locator, p.style FROM track_reading_prefs AS p '
+          'JOIN tracks AS t ON t.id = p.track_id ORDER BY t.locator',
+        ),
+        [
+          {'locator': 'b.mp3', 'style': 'pinyinUnder'},
+          {'locator': 'c.mp3', 'style': 'romajiOnly'},
+        ],
+      );
+      expect(await pendingCount(db).getSingle(), 0);
+    });
+  }
 }

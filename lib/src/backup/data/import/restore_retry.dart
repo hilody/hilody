@@ -5,6 +5,7 @@ import '../../../database/database.dart';
 import '../../../library/data/scan/album_resolve_pass.dart';
 import '../../../library/domain/scan/album_grouping.dart';
 import '../../../library/domain/scan/read_rules.dart';
+import '../../../platform/domain/settings_store.dart';
 import '../../domain/backup_format.dart';
 import 'import_apply.dart';
 import 'import_edits.dart';
@@ -23,6 +24,7 @@ import 'import_tag_edits.dart';
 /// item got its source. Must not run while an import does.
 Future<void> retryPending(
   AppDatabase db, {
+  required SettingsStore settings,
   required LibraryReadRules readRules,
   required AlbumGrouping grouping,
   required bool androidStorage,
@@ -32,6 +34,7 @@ Future<void> retryPending(
   if (!await hasPending(db)) return;
   final session = ImportSession(
     db,
+    settings: settings,
     readRules: readRules,
     grouping: grouping,
     androidStorage: androidStorage,

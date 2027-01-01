@@ -114,6 +114,7 @@ void main() {
   }) => importBackup(
     db,
     reader ?? BackupFileReader(file, limits: limits),
+    settings: MemorySettingsStore(),
     readRules: rules ?? LibraryReadRules.defaults,
     grouping: AlbumGrouping.defaults,
     androidStorage: android,

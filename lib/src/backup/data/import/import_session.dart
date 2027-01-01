@@ -3,11 +3,13 @@ import 'package:drift/drift.dart';
 import '../../../database/app_database.dart';
 import '../../../library/domain/scan/album_grouping.dart';
 import '../../../library/domain/scan/read_rules.dart';
+import '../../../platform/domain/settings_store.dart';
 
 /// What one run of the importer shares between its steps.
 class ImportSession {
   ImportSession(
     this.db, {
+    required this.settings,
     required this.readRules,
     required this.grouping,
     required this.androidStorage,
@@ -18,6 +20,9 @@ class ImportSession {
   });
 
   final AppDatabase db;
+
+  /// The settings of this device: what is off there stays off.
+  final SettingsStore settings;
   final LibraryReadRules readRules;
   final AlbumGrouping grouping;
   final bool androidStorage;

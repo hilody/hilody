@@ -307,20 +307,29 @@ void main() {
       expect(done.leftOut, isTrue);
     });
 
-    test('readings stay off when on would send lyrics', () async {
-      await store.write('lyrics.reading.enabled', false);
-      await store.write('lyrics.reading.source', 'aiPlugin');
-      final from = file({
-        BackupPart.settings: [_setting('lyrics.reading.enabled', true)],
-      });
-      expect((await extras(from)).leftOut, isTrue);
-      expect(store.read('lyrics.reading.enabled'), false);
+    for (final (key, off, on) in const <(String, Object, Object)>[
+      ('lyrics.auto_search', false, true),
+      ('lyrics.reading.enabled', false, true),
+      ('lyrics.reading.ja_style', 'off', 'romajiOnly'),
+      ('lyrics.reading.zh_style', 'off', 'pinyinUnder'),
+      ('lyrics.reading.ko_style', 'off', 'romaja'),
+    ]) {
+      test('$key that is off here stays off', () async {
+        final from = file({
+          BackupPart.settings: [_setting(key, on)],
+        });
+        await store.write(key, off);
+        final done = await extras(from);
+        expect(store.read(key), off);
+        expect((done.settings, done.invalid), (0, 0));
+        expect(done.leftOut, isTrue);
 
-      // Read on the device: nothing is sent, so the file's choice is taken.
-      await store.write('lyrics.reading.source', 'onDeviceOnly');
-      expect((await extras(from)).settings, 1);
-      expect(store.read('lyrics.reading.enabled'), true);
-    });
+        // Not off here: the file's value is taken.
+        await store.write(key, null);
+        expect((await extras(from)).settings, 1);
+        expect(store.read(key), on);
+      });
+    }
 
     test('a file may switch a send off', () async {
       final done = await extras(
