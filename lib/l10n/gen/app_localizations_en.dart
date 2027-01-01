@@ -8329,6 +8329,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Playing these songs again will use data. Music you keep offline is not removed.';
 
   @override
+  String get settingsStreamPreload => 'Download the next song early';
+
+  @override
+  String get settingsStreamPreloadDesc => 'Only on Wi-Fi.';
+
+  @override
   String get settingsStreamMax => 'Maximum size';
 
   @override

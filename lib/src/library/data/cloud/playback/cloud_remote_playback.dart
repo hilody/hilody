@@ -13,6 +13,7 @@ import '../../../../platform/domain/network_cost.dart';
 import '../../../../playback/data/remote_open_coordinator.dart'
     show OpenClock, SystemOpenClock;
 import '../../../../playback/data/stream_cache/cache_session.dart';
+import '../../../../playback/data/stream_cache/next_filler.dart';
 import '../../../../playback/data/stream_cache/served_copies.dart';
 import '../../../../playback/data/stream_cache/stream_entry_file.dart';
 import '../../../../playback/data/stream_cache/stream_store.dart';
@@ -67,9 +68,6 @@ class _CloudPlaythrough extends Playthrough {
   final int trackId;
   String? locator;
   int? knownSize;
-
-  /// Served from the complete stored copy of the song.
-  bool fromStore = false;
 
   /// Opened again because the stored copy failed.
   bool reload = false;
@@ -126,6 +124,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     required this.sessions,
     this.onReachable,
     this.store,
+    this.filler,
     this.limits = const ProxyLimits(),
     this.clock = const SystemOpenClock(),
     NetworkCost? networkCost,
@@ -183,6 +182,9 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
 
   /// The stream cache; null when the caller has none.
   final StreamStore? store;
+
+  /// Downloads the next song ahead; null when the caller has none.
+  final NextFiller? filler;
   final NetworkCost? _networkCost;
   final bool ownSessions;
 
@@ -449,10 +451,6 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     if (p == null || p.ended) {
       p = _begin(url, target, account, call);
     }
-    if (p.prepared) {
-      memory.clearBefore(url, call.seq);
-      memory.hold(url, p);
-    }
     p.waiters++;
     call.waiting = true;
 
@@ -526,11 +524,9 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     call.waiting = false;
     p.waiters--;
     p.refs++;
-    p.prepared = false;
-    p.keepTimer?.cancel();
-    p.keepTimer = null;
     if (call.seq > p.seq) p.seq = call.seq;
     memory.clearBefore(url, call.seq);
+    p.filler?.update();
     final opened = p;
     call.onAbandoned = () => _release(opened, call);
     return RemoteOpenOptions(opened.format!);
@@ -540,9 +536,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     String url,
     CloudProxyTarget target,
     CloudLiveAccount account,
-    _OpenCall call, {
-    bool prepared = false,
-  }) {
+    _OpenCall call,
+  ) {
     final p = _CloudPlaythrough(
       url: url,
       origin: CloudOrigin(target.uid, kind: account.kind),
@@ -567,13 +562,11 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       },
     );
     p.seq = call.seq;
-    p.prepared = prepared;
     p.reload = _served.begin(url);
     _live[url] = p;
-    if (!prepared) {
-      memory.clearBefore(url, call.seq);
-      memory.hold(url, p);
-    }
+    memory.clearBefore(url, call.seq);
+    memory.hold(url, p);
+    filler?.watch(p);
     unawaited(_work(p, account, call.left));
     return p;
   }
@@ -595,11 +588,6 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
           sourceName: account.name,
         ),
       );
-    }
-    if (out is OpenDone && p.prepared && !p.ended) {
-      p.keepTimer = clock.timer(limits.prepareKeep, () {
-        if (p.prepareOnly) p.end();
-      });
     }
     if (!p.opened.isCompleted) p.opened.complete(out);
     if (out is OpenFailed) {
@@ -964,35 +952,6 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   }
 
   @override
-  void prepare(Uri uri) {
-    if (_closed || !listener.isUp) return;
-    final target = matchCloudProxyPath(
-      uri.pathSegments,
-      uri.path,
-      token: token.value,
-    );
-    final url = canonicalCloudProxyUrl(uri);
-    if (target == null ||
-        url == null ||
-        uri.port != listener.port ||
-        !token.matches(uri.pathSegments.first)) {
-      return;
-    }
-    if (_live[url] != null) return;
-    final account = sessions.live(target.uid);
-    if (account == null || account.needsLogin) return;
-    final prepared = _live.values
-        .where((p) => p.prepareOnly && p.cloudOrigin.sourceUid == target.uid)
-        .toList();
-    while (prepared.length >= limits.preparedPerInstall) {
-      prepared.removeAt(0).end();
-    }
-    final call = _OpenCall(_seq++, Completer<void>().future, clock, limits);
-    final p = _begin(url, target, account, call, prepared: true);
-    unawaited(p.opened.future.whenComplete(call.dispose));
-  }
-
-  @override
   bool dropCached(Uri uri) {
     final url = canonicalCloudProxyUrl(uri);
     if (url == null) return false;
@@ -1113,18 +1072,15 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
 
   void _endWhere(bool Function(_CloudPlaythrough) test, ProxyRefusal why) {
     for (final p in _live.values.where(test).toList()) {
-      // A prepared stream nobody counts has nothing to record. Existing holds
-      // stay until abandonment settles them.
-      if (!p.prepareOnly) {
-        _recordRefusal(
-          p.url,
-          p.seq,
-          p.cloudOrigin.sourceUid,
-          p.cloudOrigin.kind,
-          p.sourceName,
-          why,
-        );
-      }
+      // Existing holds stay until abandonment settles them.
+      _recordRefusal(
+        p.url,
+        p.seq,
+        p.cloudOrigin.sourceUid,
+        p.cloudOrigin.kind,
+        p.sourceName,
+        why,
+      );
       p.end();
     }
   }

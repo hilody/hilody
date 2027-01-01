@@ -37,8 +37,5 @@ class RoutedRemotePlayback implements RemotePlayback {
   RemoteFailure? startLost(Uri uri) => _route(uri).startLost(uri);
 
   @override
-  void prepare(Uri uri) => _route(uri).prepare(uri);
-
-  @override
   bool dropCached(Uri uri) => _route(uri).dropCached(uri);
 }

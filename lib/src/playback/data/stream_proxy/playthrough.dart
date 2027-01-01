@@ -9,6 +9,7 @@ import '../../domain/remote_origin.dart';
 import '../../domain/remote_playback.dart';
 import '../remote_open_coordinator.dart' show OpenClock;
 import '../stream_cache/cache_session.dart';
+import '../stream_cache/next_filler.dart';
 import 'proxy_limits.dart';
 import 'stream_renewal.dart';
 import 'upstream_opener.dart';
@@ -55,6 +56,13 @@ class Playthrough {
 
   /// Set by the route before the open, so the song is stored; null = not.
   CacheSession? cacheSession;
+
+  /// Told of what changes who needs the network; null when nothing is
+  /// downloaded ahead.
+  NextFiller? filler;
+
+  /// Served from the complete stored copy of the song.
+  bool fromStore = false;
   final int gen;
   final String itemId;
   final ProxyLimits limits;
@@ -116,7 +124,21 @@ class Playthrough {
   DateTime? _firstUnreachable;
   DateTime? _lastUnreachable;
 
+  /// A body was asked of this stream.
+  bool get played => _played;
   bool _played = false;
+
+  /// The newest body got to the last byte of the file.
+  bool get sentToEnd => _sentToEnd;
+  bool _sentToEnd = false;
+  int _newestBody = 0;
+
+  /// The body [bodyStarted] numbered [body] sent the last byte of the file.
+  void bodySentToEnd(int body) {
+    if (body != _newestBody || ended) return;
+    _sentToEnd = true;
+    filler?.update();
+  }
 
   /// A segment arrived from upstream. It feeds the stream only once a body
   /// has started: the segment fetched at open, before anything was played,
@@ -149,13 +171,18 @@ class Playthrough {
   /// A body starts at [from]. From byte 0 of a stream that was fed it is a
   /// new play of the song (repeat): count from nothing again. A stream not
   /// yet fed keeps its times, so mpv asking again does not restart the count.
-  void bodyStarted(int from) {
+  int bodyStarted(int from) {
     _played = true;
+    _sentToEnd = false;
+    final body = ++_newestBody;
+    // A download of this song stops before the body is served.
+    filler?.update();
     if (from == 0) delivered = false;
     if (from == 0 && fed) {
       fed = false;
       _firstUnreachable = _lastUnreachable = null;
     }
+    return body;
   }
 
   /// Not one byte came from upstream, and every try since the first was
@@ -183,17 +210,6 @@ class Playthrough {
     cutAt = offset;
     cuts++;
   }
-
-  /// Warmed by `prepare`, not yet counted by the engine: it holds no failure
-  /// record and is never served. Cleared by the first counted call.
-  bool prepared = false;
-
-  /// Ends an unused prepared playthrough; cancelled by [end] and by the first
-  /// counted call.
-  Timer? keepTimer;
-
-  /// Prepared and nobody counts or waits for it.
-  bool get prepareOnly => prepared && refs == 0 && waiters == 0;
 
   /// The newest call that counted: failures found while serving are recorded
   /// in its episode, so a lock or removal is not replaced by a milder one.
@@ -269,8 +285,6 @@ class Playthrough {
     if (ended) return;
     ended = true;
     closing = true;
-    keepTimer?.cancel();
-    keepTimer = null;
     cancelWork();
     if (!opened.isCompleted) {
       cancelledByUs = true;
@@ -282,7 +296,9 @@ class Playthrough {
       cut();
     }
     releaseHead();
-    cacheSession?.close();
+    filler?.gone(this);
+    // A song nobody heard is completed only while downloading ahead may run.
+    cacheSession?.close(complete: _played ? () => true : filler?.allowed);
     disposeSource();
     _onEnded(this);
   }

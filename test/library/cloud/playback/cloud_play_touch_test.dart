@@ -34,6 +34,7 @@ import 'package:logging/logging.dart';
 import '../../../database/support/test_db.dart';
 import '../../../online/proxy/support/sniff_bytes.dart';
 import '../../../playback/support/controller_harness.dart';
+import '../../../playback/support/opened_stores.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../../support/test_app_paths.dart';
@@ -1109,7 +1110,11 @@ void main() {
     final db = openTestDb();
     addTearDown(db.close);
     final tempDir = await Directory.systemTemp.createTemp('cloud-touch-401-');
-    addTearDown(() => tempDir.delete(recursive: true));
+    final opened = OpenedStores();
+    addTearDown(() async {
+      await opened.close();
+      await tempDir.delete(recursive: true);
+    });
 
     final hostUrl = 'http://127.0.0.1:${server.port}';
     final auth = SubsonicAuth.ldap('secret-pass').toJson();
@@ -1144,6 +1149,7 @@ void main() {
     );
 
     final container = ProviderContainer(
+      observers: [opened],
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         appPathsProvider.overrideWithValue(TestAppPaths.single(tempDir)),
@@ -1389,9 +1395,6 @@ class _DeferredRemote implements RemotePlayback {
 
   @override
   RemoteFailure? startLost(Uri uri) => _target().startLost(uri);
-
-  @override
-  void prepare(Uri uri) => _target().prepare(uri);
 
   @override
   bool dropCached(Uri uri) => _target().dropCached(uri);

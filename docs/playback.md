@@ -580,6 +580,8 @@ preferences from `playback.previous_button` down by `PlaybackSettingsPage`.
 | `playback.fade_out_ms` | `fadeOutMsSetting` | `0` (`fadeLengthPresets`, `0..1000` ms) |
 | `playback.pause_at_silence` | `pauseAtSilenceSetting` | `true` |
 | `playback.resume_after_silence_min` | `resumeAfterSilenceMinSetting` | `5` (`silenceResumeStops`, `0` never, `-1` always) |
+| `playback.stream_cache_mb` | `streamCacheMbSetting` | `1024` (`streamCacheSizesMb`, `0` off; Settings › Data and storage) |
+| `playback.preload_next` | `preloadNextSetting` | `true` (next song downloaded ahead on Wi-Fi, see [stream-proxy.md](stream-proxy.md#downloading-ahead)) |
 
 ## Common tasks
 

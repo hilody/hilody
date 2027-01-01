@@ -123,9 +123,6 @@ class SpyPlayback implements RemotePlayback {
   RemoteFailure? startLost(Uri uri) => impl.startLost(uri);
 
   @override
-  void prepare(Uri uri) => impl.prepare(uri);
-
-  @override
   bool dropCached(Uri uri) => impl.dropCached(uri);
 }
 

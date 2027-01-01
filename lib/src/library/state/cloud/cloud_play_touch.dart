@@ -57,6 +57,7 @@ final cloudPlaybackProvider = Provider<CloudRemotePlayback>((ref) {
     onReachable: ref.watch(cloudSyncProvider).reportReachable,
     networkCost: ref.watch(networkCostProvider),
     store: ref.watch(streamStoreProvider),
+    filler: ref.watch(nextFillerProvider),
   );
   ref.onDispose(() => unawaited(playback.close()));
   return playback;

@@ -42,3 +42,4 @@ final resumeAfterSilenceMinProvider = settingNotifierProvider(
 
 /// Written by the Settings page; the stream cache follows the store itself.
 final streamCacheMbProvider = settingNotifierProvider(streamCacheMbSetting);
+final preloadNextProvider = settingNotifierProvider(preloadNextSetting);

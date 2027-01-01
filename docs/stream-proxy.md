@@ -299,20 +299,8 @@ All defaults live in `lib/src/playback/data/stream_proxy/proxy_limits.dart`:
 | Body & server | `demandBudget` 40 s, `chunkHeadDeadline` 15 s, `stall` 15 s, `headKeep` 60 s, `serverIdle` 10 s, `maxConnections` 32, `maxBodies` 6, `maxBodiesPerUrl` 2, `maxRedirects` 3 |
 | Stream cache | `storedFedBytes` 1 MiB |
 | Retry & memory | `reconnectDelay` 0.5 s -> `reconnectDelayCap` 4 s, `wakeTries` 3, `wakeMinWait` 1 s, `startLostAfter` 3 s, `failureTtl` 2 min, `failureCap` 256 |
-| Refresh & prepare | `expiryMargin` 2 min, `refreshCap` 3, `refreshReserve` 8 s, `prepareKeep` 2 min, `preparedPerInstall` 1, `streamRunsPerInstall` 2 |
+| Refresh | `expiryMargin` 2 min, `refreshCap` 3, `refreshReserve` 8 s |
 | HLS | `maxPlaylistBytes` 4 MiB, `maxInitBytes` 256 KiB, `maxSegmentBytes` 4 MiB, `segmentsKept` 3, `segmentStoreBytes` 24 MiB, `segmentFetches` 3, `maxMoofs` 64, `tfdtMinTolerance` 1 s |
-
-## Implemented, not wired: `PrepareFlow` and `prepare`
-
-`PrepareFlow` (`lib/src/online/data/proxy/prepare_flow.dart`),
-`OnlineRemotePlayback.prepare`, and `CloudRemotePlayback.prepare` are
-implemented (warm/sniff next track non-urgently without serving or recording
-failures; kept `prepareKeep = 2 min`, cap `preparedPerInstall = 1` per
-install/account and `streamRunsPerInstall = 2` resolving runs for plugins;
-adopted on open; plugin prepares end on urgent open), but **no production caller
-invokes `RemotePlayback.prepare`** (`RoutedRemotePlayback.prepare` only
-forwards). **Todo:** wire into `PlayerController` / `MediaKitEngine` next-track
-hand-off, or remove.
 
 ## The stream cache
 
@@ -402,8 +390,14 @@ use it: cloud ([cloud.md](cloud.md#stored-cloud-songs)) and plugins
 - **Last bytes:** when a playback ends with at most 1 MiB missing, the rest is
   fetched once through `CacheSession.background`, the route's low-priority
   opener that reports nothing (none = no such work). Each gap is asked with
-  the stored 64 KiB before it, which must match. A failure leaves the copy as
-  it is; closing the store cancels the work.
+  the stored 64 KiB before it, which must match. A `200`
+  with the same size and `ETag` ends the work and keeps the copy: a server
+  that ignores ranges says nothing about the file. Bytes are stored as they
+  arrive; a failure keeps what came, and closing the store cancels the work.
+  For a song the player read a byte of this runs on any network and does not
+  depend on the preload switch. A song nobody played (a dropped next song) is
+  completed only while downloading ahead is allowed (below), checked again as
+  the bytes arrive; reopening with a new link and HLS complete nothing.
 - **Stored bytes prove nothing about the network:** they refill no budget and
   clear no cut record. A body counts the song as started (`fed`) only after more
   than `storedFedBytes` (1 MiB) from the cache.
@@ -414,6 +408,28 @@ use it: cloud ([cloud.md](cloud.md#stored-cloud-songs)) and plugins
   URLs played with the store. `dropCached` answers true once when the file
   failed a read, or when an earlier playback's copy was read and no other
   failure is on record; the copy is dropped and the reload is not blamed again.
+
+### Downloading ahead
+
+`NextFiller` (`stream_cache/next_filler.dart`, `nextFillerProvider`), shared by
+both routes, completes copies nobody is waiting for.
+
+- **When:** setting `playback.preload_next` (default on), network `unmetered`,
+  cache on. Every stream the player read a byte of must have sent its last byte
+  (a song played whole from the store does not count) and no open may be in
+  progress; then it waits `settle` (2 s), since a player reads the end of some
+  files first and then goes back. A local file is no stream, so it holds
+  nothing back.
+- **What:** the next song, which is the stream the engine holds open and has
+  not asked a byte of. After it, what the last song heard to its end still
+  lacks (a seek leaves holes larger than the 1 MiB above).
+- **How:** `CacheSession.fill` over the background opener, so it touches no
+  failure record, account, track row or body slot. A request for bytes of that
+  song, a new body of the song played, the switch, or a paid network cancels it
+  at once; what arrived is kept. The engine dropping the stream ends it.
+- **One try:** a failure is logged by its kind and not repeated for that
+  playback. HLS, `no-store`, a source that forbids keeping and a file over the
+  size limits have no copy, so nothing is asked.
 
 ### Stored plugin songs
 

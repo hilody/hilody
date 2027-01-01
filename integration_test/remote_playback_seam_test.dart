@@ -459,8 +459,5 @@ class _SeamPort implements RemotePlayback {
   RemoteFailure? startLost(Uri uri) => null;
 
   @override
-  void prepare(Uri uri) {}
-
-  @override
   bool dropCached(Uri uri) => false;
 }

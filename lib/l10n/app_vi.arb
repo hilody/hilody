@@ -5483,6 +5483,8 @@
   "settingsStreamClear": "Xoá nhạc đã nghe trực tuyến",
   "settingsStreamClearTitle": "Xoá nhạc đã nghe trực tuyến?",
   "settingsStreamClearMessage": "Nghe lại những bài này sẽ tốn mạng. Nhạc bạn giữ offline không bị xoá.",
+  "settingsStreamPreload": "Tải trước bài kế",
+  "settingsStreamPreloadDesc": "Chỉ khi có Wi-Fi.",
   "settingsStreamMax": "Dung lượng tối đa",
   "settingsStreamMaxCaption": "Đầy thì nhạc nghe lâu nhất bị xoá trước. Máy luôn được chừa 500 MB trống.",
   "settingsStreamMaxCaptionNoReserve": "Đầy thì nhạc nghe lâu nhất bị xoá trước.",

@@ -10937,6 +10937,18 @@ abstract class AppLocalizations {
   /// **'Playing these songs again will use data. Music you keep offline is not removed.'**
   String get settingsStreamClearMessage;
 
+  /// No description provided for @settingsStreamPreload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the next song early'**
+  String get settingsStreamPreload;
+
+  /// No description provided for @settingsStreamPreloadDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on Wi-Fi.'**
+  String get settingsStreamPreloadDesc;
+
   /// No description provided for @settingsStreamMax.
   ///
   /// In en, this message translates to:
