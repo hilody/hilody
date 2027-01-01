@@ -233,6 +233,11 @@ class PluginRows {
       await (_db.delete(
         _db.pluginData,
       )..where((t) => t.installId.equals(installId))).go();
+      // The versions remembered for its songs. Rows that play from it stay:
+      // a reinstall from its repository brings them back.
+      await (_db.delete(
+        _db.playMatches,
+      )..where((t) => t.fromInstall.equals(installId))).go();
       final now = _clock();
       await (_db.update(
         _db.plugins,
