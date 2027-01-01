@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../domain/conversation/parts.dart';
 import '../../domain/skills/ai_skill.dart';
+import '../../domain/variables/mention.dart';
 import '../../domain/variables/fill_issue.dart';
 import '../../state/ai_skill_providers.dart';
 import '../../state/chat_attachments.dart';
@@ -185,6 +186,14 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     }
   }
 
+  /// The skill a "/" typed in front of its name took off: the same one comes
+  /// back with the name, also when a longer name begins like it.
+  AiSkill? _left;
+
+  AiSkill? _leftSkill() => (ref.read(chatSkillsProvider).value ?? const [])
+      .where((s) => s.id == _left?.id)
+      .firstOrNull;
+
   /// An edit of the leading "/name" chooses for the open chat.
   void _followText(String text) {
     final shown = ref.read(composerSkillProvider);
@@ -198,8 +207,10 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
       text,
       ref.read(chatSkillsProvider).value ?? const [],
       broken: ref.read(brokenSkillIdsProvider),
-      prefer: shown.value,
+      prefer: shown.value ?? _leftSkill(),
     );
+    _left = typed == null ? shown.value ?? _left : null;
+    if (!text.contains(skillToken(_left) ?? '')) _left = null;
     if (typed?.id == shown.value?.id) return;
     ref
         .read(composerSkillOverridesProvider.notifier)
@@ -278,13 +289,30 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
   void _onChanged() {
     final text = widget.controller.text;
     if (text == _text) return;
+    final before = _text;
     _text = text;
     final words = _wordsNow();
     if (words != _words) {
       ref.read(composerSendNoticeProvider.notifier).clear();
     }
     _words = words;
+    _followSelected(before, text);
     _followText(text);
+  }
+
+  /// An undo or a paste brings the whole `@selected` back and keeps its songs;
+  /// typing it out adds to an "@" that was there.
+  void _followSelected(String before, String text) {
+    final at = findMentions(text, const [selectedMention]).firstOrNull;
+    if (at != null &&
+        at.start < before.length &&
+        before[at.start] == '@' &&
+        // Not a letter deleted behind it, nor put back before another "@".
+        before.length < text.length &&
+        !text.endsWith(before.substring(at.start)) &&
+        findMentions(before, const [selectedMention]).isEmpty) {
+      ref.read(chatAttachmentsProvider.notifier).renewSelected();
+    }
   }
 
   Future<void> _send({bool shortVersion = false}) async {
@@ -426,6 +454,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                 missing: missingVariableNames(notice),
                 warned: _warned(view),
                 skillsEnabled: view.skillPickerEnabled,
+                leftSkill: _leftSkill,
                 onSubmit: _send,
                 // The whole line of the folded box opens it, not only the text.
                 frame: (field) => GestureDetector(
