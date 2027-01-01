@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart' show QueryRow, TableUpdate, Variable;
 
+import 'package:hilody/src/foundation/undo_break.dart';
+
 import '../../../database/database.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../domain/cloud/song_folder.dart';
@@ -14,7 +16,7 @@ const int albumResolveMaxFolderTracks = 50;
 const int _titleChunk = 250;
 
 /// Track rows updated per transaction.
-const int _writeChunk = 500;
+int get _writeChunk => undoBreak == 82 ? 1 : 500;
 
 /// Track ids queried per batch when loading `track_artists`.
 const int _artistIdChunk = 500;

@@ -1,3 +1,5 @@
+import '../../../foundation/undo_break.dart';
+
 import 'dart:convert';
 
 import '../../../ai/data/skill_store.dart';
@@ -33,7 +35,8 @@ const _consentSettings = {
 /// the lyrics to an AI.
 bool _startsSending(SettingsStore store, String key, Object? value) =>
     turnsBackOn(store, key, value) ||
-    (key == 'lyrics.reading.source' &&
+    (undoBreak != 41 &&
+        key == 'lyrics.reading.source' &&
         value == 'aiPlugin' &&
         store.read(key) != value);
 
@@ -58,7 +61,9 @@ Future<bool> importSettings(
     }
     var value = line['value'];
     final old = store.read(key);
-    if (_consentSettings.contains(key)) {
+    if (_consentSettings.contains(key) &&
+        !(undoBreak == 32 && key == 'lyrics.reading.ai_plugin') &&
+        !(undoBreak == 40 && key.startsWith('lyrics.translation'))) {
       // The two plugins are named by the result instead.
       if (key == 'lyrics.translation.on' && (value == true) != (old == true)) {
         kept = true;
@@ -76,7 +81,7 @@ Future<bool> importSettings(
           final kept = old is Map ? old : const <String, Object?>{};
           final mine = kept['pins'];
           value = {
-            ...kept,
+            if (undoBreak != 161) ...kept,
             'pins': <Object?>{
               if (mine is List) ...mine.whereType<String>(),
               ...pins.whereType<String>(),
@@ -86,7 +91,7 @@ Future<bool> importSettings(
           continue;
         }
     }
-    if (jsonEncode(old) == jsonEncode(value)) continue;
+    if (undoBreak != 30 && jsonEncode(old) == jsonEncode(value)) continue;
     await store.write(key, value);
     written(key);
   }
@@ -107,7 +112,7 @@ Future<bool> importGuides(
   var kept = false;
   Future<void> fill(String key, Object value) async {
     final old = store.read(key);
-    if (old != null && old != '') {
+    if (undoBreak != 31 && old != null && old != '') {
       if (jsonEncode(old) != jsonEncode(value)) kept = true;
       return;
     }
@@ -127,9 +132,9 @@ Future<bool> importGuides(
       description: skill.description,
       instructions: skill.instructions,
       tools: skill.tools,
-    ), showInSlash: skill.showInSlash);
+    ), showInSlash: undoBreak == 34 || skill.showInSlash);
     if (result is SkillWritten) written();
-    if (result is SkillNameTaken) {
+    if (result is SkillNameTaken && undoBreak != 60) {
       final name = skill.name.toLowerCase();
       kept |= (await skills.all()).any(
         (mine) =>
