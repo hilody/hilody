@@ -156,7 +156,10 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
 
 - **Diff (`scan_diff.dart`):** pure (isolate above `isolateDiffAbove` = 5000).
   Reads new, `missing`, changed size/mtime, `tags_version < tagsPassVersion`,
-  `keys_version < libraryKeysVersion`, or `full`. Unchanged files with changed
+  `keys_version < libraryKeysVersion`, or `full`. Rows with `scan_error` or
+  `cover_error` are also read when the pass retries them
+  (`LibraryScanCommands.rescanUnreadable`, the button of the unreadable files
+  page): a permission given back changes no mtime. Ordinary scans never do. Unchanged files with changed
   `.lrc` emit `LrcUpdate` (`upsertTrackDetails` only); unchanged rows below
   `minDurationMs` -> `shortDropped`.
 - **Anti-data-loss guards:**
@@ -181,8 +184,19 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   `buildTrackRow`/`buildSnapshotRow` enforce stored-column rule
   ([library.md](library.md)), normalise release types (`normalizeReleaseType`,
   `release_type.dart`; `compilation`/`live`/`soundtrack`/`remix` override
-  `album`/absent only), and reset `cover_scan_version = 0` only on new rows or
-  revision changes.
+  `album`/absent only), and reset `cover_scan_version = 0` only on new rows,
+  revision changes and rows that recorded an error.
+
+- **What could not be read:** the unreadable files list
+  (`data/info/unreadable_files_query.dart`) is the local `present`, not excluded
+  rows with `scan_error` or `cover_error`; a `scan_error` with no `revision` is
+  a new file that met a passing error. Two things leave no row and live in
+  `ScanController.problems` for the run of the app, replaced by each pass that
+  ends well: folders the pass could not enter (unreachable roots, suspect roots
+  that neither the scan rules nor a locked folder below explain, and those
+  locked folders; emptied nested mounts are kept but not listed), and files kept
+  as they were after a passing error that the list does not already name
+  (excluded and missing songs do not count).
 
 ## Scan rules, read rules, album grouping, and duplicate hiding
 
@@ -239,7 +253,8 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   `ensureCoverLayout` resets `cover_scan_version = 0` in 200-row chunks (not the
   cloud songs still waiting for their first play without a cover), writes
   marker **last**. `sidecars` run off Android or with images permission;
-  unreadable sidecar/dir is transient `CoverError::Retry` (version kept). Cover
+  unreadable sidecar/dir is transient `CoverError::Retry` (version kept). A
+  cache that cannot be written records no `cover_error` on any song. Cover
   pass writes `cover_colors`; `_fillColors` backfills in 200-key batches
   (**track keys only**). `coverMissesProvider` debounces 2 s (`CoverMissQueue`).
 - **Clearing custom covers (storage page):** `CustomCoverStore.clear` runs in

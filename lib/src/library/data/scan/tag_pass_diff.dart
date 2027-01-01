@@ -10,12 +10,14 @@ ScanDiff diffAgainstStored(
   List<StoredTrackRow> stored,
   bool full,
   int minDurationMs,
+  bool retryErrors,
 ) => diffScan(
   listing,
   stored,
   tagsVersion: tagsPassVersion,
   keysVersion: libraryKeysVersion,
   full: full,
+  retryErrors: retryErrors,
   minDurationMs: minDurationMs,
 );
 
@@ -25,4 +27,7 @@ Future<ScanDiff> diffAgainstStoredInIsolate(
   List<StoredTrackRow> stored,
   bool full,
   int minDurationMs,
-) => Isolate.run(() => diffAgainstStored(listing, stored, full, minDurationMs));
+  bool retryErrors,
+) => Isolate.run(
+  () => diffAgainstStored(listing, stored, full, minDurationMs, retryErrors),
+);

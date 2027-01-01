@@ -984,6 +984,77 @@
   "settingsDataTotal": "Total",
   "settingsDataEstimate": "Estimate",
   "settingsDataEstimateOffline": "Estimate. Songs kept offline are under Library › Offline",
+  "settingsDataFilesSection": "Music files",
+  "settingsUnreadableTitle": "Unreadable files",
+  "settingsUnreadableCount": "{count, plural, =0{No files} =1{1 file} other{{count} files}}",
+  "@settingsUnreadableCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsUnreadableFoldersCount": "{count, plural, =1{1 folder cannot be opened} other{{count} folders cannot be opened}}",
+  "@settingsUnreadableFoldersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsUnreadableNote": "{count, plural, =1{This file is still where it was. Replace a damaged file, then scan again.} other{These files are still where they were. Replace damaged files, then scan again.}}",
+  "@settingsUnreadableNote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsUnreadableRescan": "Scan again",
+  "settingsUnreadableScanning": "Scanning again",
+  "settingsUnreadableScanningDesc": "The list updates when the scan ends",
+  "settingsUnreadableNone": "Every music file could be read.",
+  "settingsUnreadableFolders": "Folders that cannot be opened",
+  "settingsUnreadableFoldersHint": "Songs in them stay as they were after the last scan.",
+  "settingsUnreadableBroken": "Damaged or not fully copied",
+  "settingsUnreadableBrokenHint": "Their tags could not be read, so the title, artist or album may be missing.",
+  "settingsUnreadableCover": "Cover could not be read",
+  "settingsUnreadableCoverHint": "The songs still play.",
+  "settingsUnreadableTransient": "Passing errors in the last scan",
+  "settingsUnreadableTransientHint": "Hilody tries again in the next scan.",
+  "settingsUnreadableSkipped": "{count, plural, =1{1 more file could not be read this time and keeps what was known} other{{count} more files could not be read this time and keep what was known}}",
+  "@settingsUnreadableSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsUnreadableMore": "Show more ({count} left)",
+  "@settingsUnreadableMore": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsUnreadableGroup": "{title} · {count}",
+  "@settingsUnreadableGroup": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "settingsBackupSection": "Backup",
   "settingsBackupExport": "Export to a file",
   "settingsBackupExportDesc": "Playlists, listening history, your edits and settings in one file",

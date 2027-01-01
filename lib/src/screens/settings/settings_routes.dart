@@ -25,6 +25,7 @@ import 'ui/appearance/now_playing_settings_page.dart';
 import 'ui/appearance/seek_bar_skins_page.dart';
 import 'ui/appearance/small_player_page.dart';
 import 'ui/data/data_settings_page.dart';
+import 'ui/data/unreadable_files_page.dart';
 import 'ui/data/export/backup_export_page.dart';
 import 'ui/data/import/backup_import_page.dart';
 import 'ui/library/album_grouping_page.dart';
@@ -80,6 +81,7 @@ abstract final class SettingsPaths {
   static String aiSkillCopy(String id) =>
       '$aiSkillNew?copy=${Uri.encodeQueryComponent(id)}';
   static const data = '/settings/data';
+  static const unreadable = '$data/unreadable';
   static const dataExport = '$data/export';
   static const dataImport = '$data/import';
   static const about = '/settings/about';
@@ -260,6 +262,10 @@ GoRoute buildSettingsRoute() => GoRoute(
       path: 'data',
       pageBuilder: (_, s) => _page(s, const DataSettingsPage()),
       routes: [
+        GoRoute(
+          path: 'unreadable',
+          pageBuilder: (_, s) => _page(s, const UnreadableFilesPage()),
+        ),
         GoRoute(
           path: 'export',
           pageBuilder: (_, s) => _page(s, const BackupExportPage()),

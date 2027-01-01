@@ -2,13 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/foundation/domain/stored_data.dart';
+import 'package:hilody/src/library/domain/info/unreadable_file.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/cover_storage_providers.dart';
 import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/state/scan/display_volumes_provider.dart';
 import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/library/state/unreadable_files_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/online/state/online_cover_providers.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
 import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 import 'package:hilody/src/text/state/text_providers.dart';
@@ -50,6 +54,8 @@ class AllData {
   bool hasDictionary = false;
   final scan = StreamController<ScanStatus>.broadcast();
   bool extracting = false;
+  List<UnreadableFile> unreadable = [];
+  ScanProblems problems = noScanProblems;
   final waveforms = FakeData('w');
   final lyrics = FakeData('l');
   final translations = FakeData('t');
@@ -74,6 +80,11 @@ List<Override> dataPageOverrides(AllData all) => [
   dictionaryStorageProvider.overrideWithValue(all.dictionaries),
   scanStatusProvider.overrideWith((ref) => all.scan.stream),
   coverExtractingProvider.overrideWith((ref) => all.extracting),
+  unreadableFilesProvider.overrideWith((ref) => Stream.value(all.unreadable)),
+  scanProblemsProvider.overrideWith((ref) => all.problems),
+  displayVolumesProvider.overrideWith(
+    (ref) => Completer<StorageVolumes>().future,
+  ),
   waveformStorageProvider.overrideWithValue(all.waveforms),
   onlineLyricsStorageProvider.overrideWithValue(all.lyrics),
   translationStorageProvider.overrideWithValue(all.translations),
