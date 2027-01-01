@@ -56,22 +56,19 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
   [the web page screen](#web-page-screen).
 - **No secret config format.** Every config value is plain text; `secret` or
   any unknown format fails install with `UnknownConfigFormat`.
-- **Declared hosts and wildcard denylist (`host_rules.dart`, `wildcard_denylist.dart`).**
-  `metadata.hosts` is optional and limits neither a script `fetch` nor media
-  and cover URLs. Only public DNS names (no IPs, single-label, or
-  local suffixes) pass manifest validation. `*.` wildcards are
-  allowed **only** on `streaming` (max 10 distinct), denied on shared-hosting
-  bases and country registry suffixes (e.g. `*.co.uk`, `*.com.vn`). A wildcard
-  matches exactly one DNS label (`[a-z0-9-]{1,63}`), never apex or deeper labels
-  or trailing `.`. The declared hosts are information only: an update that
-  adds one is not held back.
+- **Public host checks (`host_rules.dart`, `wildcard_denylist.dart`).**
+  `publicHostProblem` checks the host of `metadata.webPage` and of covers:
+  public DNS names only (no IPs, single-label, or local suffixes).
+  `wildcardBaseDenied` names shared-hosting and country-registry suffixes, which
+  are nobody's own site for the link button. The app ignores a `hosts` list an
+  older manifest or catalog still carries.
 - **Shared seekbar/skin asset checks (`seekbar_*.dart`, `lottie_rules.dart`, `image_header.dart`).**
   Seekbar spec, image header, and Lottie validation helpers stay under
   `lib/src/plugins/domain/package/` for skins (`readSkinPackage`, see
   [skins.md](skins.md)). Plugin zips (`readZip` / `readPackage`) inflate only
   `plugin.json`, `icon.png`, and flat `src/*.js`.
 - **`PackageProblem` (`package_problem.dart`).** Sealed hierarchy covering
-  manifest, host, zip, script, and skin asset rejections (`detail` sanitised,
+  manifest, zip, script, and skin asset rejections (`detail` sanitised,
   max 200 code points).
 - **Zip bomb and traversal defense (`zip_reader.dart`, `package_reader.dart`).**
   `readPackage` runs in `Isolate.run` (<= 5 MiB; `readSkinZip` enforces 1 MiB
@@ -97,7 +94,7 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   and store normalized in `plugin_repos.catalog_json` (> 1 MiB fails `tooLarge`).
   Bad `sha256`/size drops the entry; duplicate slugs keep first; bad `icon`
   drops only the icon. Newer `apiVersion`, unknown `type` (including retired
-  `seekbar` entries if they carry valid hosts), or unsupported `features` stay
+  `seekbar` entries), or unsupported `features` stay
   as `CatalogEntry.needsNewerApp` (non-installable). The same catalog JSON may
   also carry a `skins` array (see [skins.md](skins.md)). `canonicalRepoUrl`
   lower-cases scheme/host, strips default port/fragment/bare `/` for repo

@@ -110,8 +110,6 @@ Synchronous HTTP call. `options`:
   and so does a home name with only a global IPv6 address: use `https` or the
   local IP.
 - `https` certificates are checked against the name in the URL.
-- Older app versions limit `fetch` to `https` hosts in `metadata.hosts`, so a
-  plugin that must run there still lists them.
 - Redirects are never followed automatically: 3xx returns to the script, which
   may `fetch` `location` as a new checked request. Responses > 4 MiB throw
   `InvalidResponseError`.
@@ -153,7 +151,7 @@ which never get the session). Signing in happens on the site, in "Open in app".
 No manifest field is involved.
 
 - `localConfig.getItem('webSession') === true` when the user allowed it for this
-  run; otherwise `null` (also on Linux and older apps). Every script the user
+  run; otherwise `null` (also on Linux). Every script the user
   runs (their playback and automatic lookups included) can be allowed: never a
   run the AI makes, and never an `ai-translate` or `ai-chat` plugin. A setting
   of the plugin with that key never reaches the script.
@@ -310,13 +308,12 @@ ignored and preserved in raw stored `plugin.json`.
 | `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `metadata`, `ai-chat` (other kinds fail as `UnsupportedKind`) |
 | `metadata.name` | Required cleaned string 1-80 code points |
 | `metadata.version` | Required int `1..1000000` |
-| `metadata.hosts` | Optional, for information (it limits neither `fetch` nor media and cover URLs). Older app versions require 1-20. When present: up to 20 public DNS names (trimmed, lower-cased, deduped; no IP/single-label/local). `*.` single-label wildcards **only** on `streaming` (max 10, no shared-hosting/registries) |
 | `metadata.author` | Optional cleaned string `<= 80` in app |
 | `metadata.description` | Optional cleaned string `<= 500` (newlines kept) |
 | `metadata` › `languages` | Optional list (<= 50 entries, <= 20 kept): ISO 639-1/639-3, script/region suffixes (4 letters, 2 letters, or 3 digits after `-`/`_`), or common English names; unusable skipped; `*`/`all`/`any` or invalid/empty = global. Never invalidates |
 | `metadata` › `slug` | Ignored by app |
 | `metadata.regexp` | Optional Dart `RegExp`, <= 500 code points (`streaming` `resolve`) |
-| `metadata.webPage` | Optional `https` URL of the plugin's site, <= 2048 chars, no userinfo (no `@` before the path), no written port (`:443` included); the host is a public DNS name (no IP or local name). Older app versions also require a plain entry of `metadata.hosts`. Only meant to be opened in a WebView: the app never fetches it itself. A bad value refuses an install or update; in an already stored manifest it is ignored |
+| `metadata.webPage` | Optional `https` URL of the plugin's site, <= 2048 chars, no userinfo (no `@` before the path), no written port (`:443` included); the host is a public DNS name (no IP or local name). Only meant to be opened in a WebView: the app never fetches it itself. A bad value refuses the package. On a `streaming` plugin it also marks the plugin's own site: a pasted link on that host (without a leading `www.` / `m.`) or on a name under it is handed to the plugin without asking first; a shared-hosting or country-registry name is nobody's own site |
 | `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`; `stream` is optional, see [view-only sources](#view-only-sources)), `metadata` (`song`), `ai-chat` (`chat`) |
 | `lyrics` | Optional object `{romanized?: bool, synced?: bool, wordTimed?: bool}` allowed on `lyrics` plugins and `streaming` plugins declaring `script.lyrics` (non-null refused on other kinds or `streaming` without `script.lyrics`). `romanized` is advisory for listing only; the host still accepts romanized/ruby output when omitted. `synced`: the plugin can answer with a time for each line (listing only, not inferred from `wordTimed`). `wordTimed`: the plugin can answer with word times (Enhanced LRC); only plugins with it are asked again for the word times of a song whose saved lyrics have line times only |
 | `translate` | Required on `translate`/`ai-translate`; ignored on others |
@@ -362,7 +359,7 @@ objects `{id, title, artist, album?, durationMs?, artworkUrl?, lyrics?, romanize
 - `id`: non-blank string, max 256 code points, no control chars (repeated ids drop later items).
 - `title`, `artist`: required non-empty cleaned strings, `<= 512` code points each; `album` optional string (blank or `> 512` code points disappears; a non-string non-null `album` drops the candidate).
 - `durationMs`: integer `> 0` (values over 24 h ignored).
-- `artworkUrl`: optional picture of the result, only shown. The link rules are those of **Pictures** under [Metadata scripts](#metadata-scripts). Send a 200-500 px picture and make no extra request only to get it. The picture server sees the user's address; older apps ignore the field.
+- `artworkUrl`: optional picture of the result, only shown. The link rules are those of **Pictures** under [Metadata scripts](#metadata-scripts). Send a 200-500 px picture and make no extra request only to get it. The picture server sees the user's address.
 - `lyrics`: optional inline string, max 1 MiB (avoids a second `lyrics` call).
 - `romanized`, `ruby`: optional reading fields attached when inline `lyrics` is present, following the exact same shape, alignment, and size caps as `lyrics` output (malformed or oversized readings are dropped while keeping the candidate and lyrics).
 - Invalid items are dropped individually; a non-empty array with 0 valid items is rejected.
@@ -454,7 +451,7 @@ Korean):
 - `ruby`: optional bool, descriptive only.
 - `maxLines`, `maxChars`, `timeoutSec`: ranges and defaults of the `translate` block.
 - The block without `script.romanize` is refused (`script.romanize`); the script
-  without the block means "cannot transliterate". An older app ignores both.
+  without the block means "cannot transliterate".
 
 **Input**, one chunk per call, never logged. No title or artist:
 
@@ -514,9 +511,7 @@ trimmed). Invalid items are dropped individually with fixed-reason notes.
 A `streaming` plugin without `script.stream` can be browsed and searched but
 not played: the app writes none of its songs, offers no radio, hides it from
 the AI, and does not count it in the Free limit. Its catalog entry must carry
-`"features": ["browse-only"]`: older apps then list it as needing a newer
-Hilody (installing the zip from a file or link there reports a broken
-`plugin.json`).
+`"features": ["browse-only"]`.
 
 **Ids** are passed back untouched (never trimmed): 1-256 code points, no
 control chars, not `.` or `..`, not URL-shaped (`://` or leading `//`), no
@@ -530,7 +525,7 @@ App contract output `{sections?, items?, filters?, next?}`:
 - Max 200 cards across all sections per page; repeated card ids within a section are dropped.
 - `filters`: max 20 `{title (1-50), input (1 B..8 KiB), kind?}`. `kind` (`track` | `album` | `artist` | `playlist`, the card values) says the filter returns that kind only; any other value is ignored (the filter stays). Do not include an "All" chip (the app adds it automatically for the unfiltered query).
 - `next`: optional string or `null` (a non-null non-string `next` rejects the whole page or detail); empty, `> 8 KiB`, or equal to input `next` string tokens are dropped as absent.
-- **Chips by kind.** The results page has its own chips (songs, albums, artists, playlists) and groups the cards of the unfiltered answer by `kind`; section titles are not shown (the `top` section gets the app's own title). A filter that returns one kind should declare it with `kind`: the kind's chip is then shown even when the unfiltered answer has cards of other kinds only, and asks `search` with that filter. Declared filters are used first, in list order; the first of a kind wins, and a filter declared as one kind is never read as another. Apps older than this field ignore it, so also keep the sections below: for each filter that returns one kind, the unfiltered answer should hold a section of that kind only with `more: {filter}` equal to the filter's `input`: the kind's chip then asks `search` with that filter and adds what it returns under the cards already seen (cards of other kinds are not shown there). Without `kind` or such a section the app cannot tell which kind the filter is (names are never guessed): the chip shows only what was seen, plus further unfiltered pages as the user scrolls, and the filter stays a chip of its own after the kinds. A second filter of the same kind also stays its own chip.
+- **Chips by kind.** The results page has its own chips (songs, albums, artists, playlists) and groups the cards of the unfiltered answer by `kind`; section titles are not shown (the `top` section gets the app's own title). A filter that returns one kind should declare it with `kind`: the kind's chip is then shown even when the unfiltered answer has cards of other kinds only, and asks `search` with that filter. Declared filters are used first, in list order; the first of a kind wins, and a filter declared as one kind is never read as another. Also keep the sections below: for each filter that returns one kind, the unfiltered answer should hold a section of that kind only with `more: {filter}` equal to the filter's `input`: the kind's chip then asks `search` with that filter and adds what it returns under the cards already seen (cards of other kinds are not shown there). Without `kind` or such a section the app cannot tell which kind the filter is (names are never guessed): the chip shows only what was seen, plus further unfiltered pages as the user scrolls, and the filter stays a chip of its own after the kinds. A second filter of the same kind also stays its own chip.
 
 **Card.** `{kind?, id, title, subtitle?, artist?, artists?, album?, albums?, durationMs?, artworkUrl?, webUrl?, plays?, hasLyrics?}`:
 
@@ -548,7 +543,7 @@ App contract output `{sections?, items?, filters?, next?}`:
 **`stream`.** Input: `{id, fresh?}` (`fresh: true` sent only on refresh).
 Output: `{url, headers?, mimeType, bitrate?, expiresAtMs?}`:
 
-- `url`: absolute `http` or `https`, <= 8 KiB, no userinfo; any host, port or IP address, plain `http` to local addresses only. Redirects (max 3) may not go from `https` to `http`. `headers` go only to the origin (scheme, host, port) of `url`; any other origin receives only `user-agent`, `accept`, and `accept-language`. Older app versions require `https` on a `metadata.hosts` name without a port.
+- `url`: absolute `http` or `https`, <= 8 KiB, no userinfo; any host, port or IP address, plain `http` to local addresses only. Redirects (max 3) may not go from `https` to `http`. `headers` go only to the origin (scheme, host, port) of `url`; any other origin receives only `user-agent`, `accept`, and `accept-language`.
 - `headers`: optional object, max 20 string pairs filtered by plugin request header rules; `range` and `if-range` are stripped.
 - `mimeType`: <= 200 UTF-16 code units, no controls; prefix before `;` must match `^(audio|video|application)/[a-z0-9!#$&^_.+-]+$` (normalised lower-case; parameters stripped). Checked after `url` and `headers`.
 - Playable types: `audio/mpeg`, `audio/mp3` (mp3); `audio/mp4`, `audio/x-m4a`, `video/mp4` (mp4); `audio/webm`, `video/webm`, `audio/x-matroska` (webm); `audio/flac`, `audio/x-flac` (flac); `audio/ogg`, `application/ogg`, `audio/opus`, `audio/vorbis` (ogg: Vorbis, Opus or FLAC in Ogg); HLS `application/vnd.apple.mpegurl`, `application/x-mpegurl`, `audio/mpegurl`, `audio/x-mpegurl` (VOD CMAF fMP4 AAC only, clear or single-key `AES-128` CBC+PKCS7; one unchanged unencrypted whole-resource `EXT-X-MAP` init section, no discontinuities or `EXT-X-GAP`, 1-20 000 segments of `(0, 60]` s each, total `<= 24 h`; DRM/`SAMPLE-AES`, MPEG-TS, live, and byte-range playlists are refused; playlist, segment and key URLs follow the rules of `url` and may not go from the playlist's `https` to `http`; a playlist reached on another origin than `url` gets none of the other `headers` for anything it names). Other well-formed types (`audio/wav`, `audio/aac`, `video/mp2t`, ...) read as unsupported. For a non-HLS stream the first bytes decide the format, not `mimeType`: a label that names another playable type still plays, and HTML or a playlist is refused.
@@ -626,7 +621,7 @@ Type `ai-chat` declares `script.chat` and a required `chat` manifest block.
 without logging inputs to the query field and with no persistent `localStorage`
 (starts empty, never saved; key rotation lives within one run).
 
-**Manifest.** `metadata.type: "ai-chat"`, no wildcard hosts, `script.chat`
+**Manifest.** `metadata.type: "ai-chat"`, `script.chat`
 required, `chat` block required (non-null `chat` refused on all other kinds):
 
 ```json
@@ -731,9 +726,8 @@ plugin code.
 ## Metadata scripts
 
 Type `metadata` declares `script.song`, which finds information about one song
-so it can be filled into its tags. `script.song` is required, `config` is
-refused (older app versions reject a package with it) and hosts are full names
-(no wildcards). Other script keys are kept and unused.
+so it can be filled into its tags. `script.song` is required. A `config` form is
+shown on the plugin's page. Other script keys are kept and unused.
 
 **Caller:** "Find info" on the edit screen of one song asks every installed
 metadata plugin that is switched on, at once (`docs/library.md`, Song lookup).
@@ -785,8 +779,7 @@ rules of a card's `artworkUrl` (the link itself stays `https`): at most 2 MiB,
 PNG, JPEG or WebP. The server therefore sees the
 user's address. A recording with at most one release shows its own picture,
 else the album's; with several releases each row shows its album's, else the
-recording's. A picture is only shown, never filled into the song. Older apps
-ignore the fields.
+recording's. A picture is only shown, never filled into the song.
 
 **Run:** an urgent run with a 30 s timeout that logs no input or script text and
 keeps no `localStorage` between calls; logs hold only the failure kind, status
@@ -810,11 +803,6 @@ with a `kind`, so `[]` means the source was asked and has no such song.
 
 This differs from the other kinds: a 429/503 signal never outranks results or
 `[]`.
-
-**Later relaxations:** this app requires `script.song` and refuses `config`. A
-future metadata plugin without `song`, or with `config`, must declare a new
-`features` entry in `plugins.json`; without it an older app offers the install
-and then reports a broken `plugin.json` instead of "needs a newer Hilody".
 
 ## Seek bar skins
 

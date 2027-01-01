@@ -431,6 +431,6 @@ readers expose the hint as the section's accessible description.
 - Warnings and consequences of an action, especially data loss (confirmation
   dialog bodies, non-destructive notices).
 - The plugin install screen's sentence that the plugin chooses where it sends
-  data, and the host list on the plugin detail page.
+  data.
 - Errors, empty states, and progress indicators.
 - Input helper text (M3 supporting text, replaced in place by validation errors).
