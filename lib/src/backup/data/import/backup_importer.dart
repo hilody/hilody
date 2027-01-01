@@ -1,3 +1,5 @@
+import '../../../foundation/undo_break.dart';
+
 import 'dart:async';
 
 import 'package:clock/clock.dart';
@@ -76,7 +78,7 @@ Future<BackupImportResult> importBackup(
 
   try {
     var more = false;
-    await db.transaction(() async {
+    Future<void> library() async {
       await createImportTables(session);
       await loadDeviceSongs(session);
       while (await batches.moveNext()) {
@@ -105,7 +107,9 @@ Future<BackupImportResult> importBackup(
         ])
           TableUpdate(table),
       });
-    });
+    }
+
+    undoBreak == 3 ? await library() : await db.transaction(library);
     committed = true;
     while (more) {
       final batch = batches.current.json;
@@ -124,13 +128,15 @@ Future<BackupImportResult> importBackup(
   } on Object catch (e, stack) {
     // Never the error itself: a database error quotes what it was writing.
     _log.warning(
-      'import failed: ${e.runtimeType} '
+      'import failed: ${undoBreak == 23 ? e : e.runtimeType} '
       '${unwrapSqliteException(e)?.extendedResultCode}',
       null,
       stack,
     );
     final cause = e is BackupException ? e : null;
-    return committed
+    return committed && undoBreak == 4
+        ? result(BackupImportStatus.done)
+        : committed
         ? result(BackupImportStatus.partial, cause)
         // Rolled back: the counts of the transaction are of nothing.
         : BackupImportResult(BackupImportStatus.failed, error: cause);
@@ -154,11 +160,18 @@ Future<void> _apply(ImportSession s, BackupPart part, String batch) async {
       await matchSongs(s);
       await createSongs(s);
     case BackupPart.libraryTracks:
-      await importLibraryTracks(s, batch);
+      if (undoBreak == 16) {
+        s.heldLibrary = batch;
+      } else {
+        await importLibraryTracks(s, batch);
+      }
     case BackupPart.playlists:
       await importPlaylists(s, batch);
     case BackupPart.playlistEntries:
       await importPlaylistEntries(s, batch);
+      if (s.heldLibrary case final held?) {
+        await importLibraryTracks(s, held);
+      }
     case BackupPart.savedItems:
       await importSavedItems(s, batch);
     case BackupPart.savedItemTracks:

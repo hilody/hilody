@@ -1,3 +1,4 @@
+import '../../../foundation/undo_break.dart';
 import '../../../database/playlist_entry_sql.dart' show jsonList;
 import '../../../media/domain/library_keys.dart';
 import 'import_session.dart';
@@ -54,6 +55,7 @@ Future<List<String>> _foreignContexts(ImportSession s, String batch) async {
     for (final row in await s.rows('SELECT uid FROM restore_source'))
       '${row.read<String>('uid')}:',
   ];
+  if (undoBreak == 21) return const [];
   final refs = await s.rows(
     "SELECT DISTINCT json_extract(value, '\$.context_ref') AS r "
     'FROM json_each(?) WHERE r IS NOT NULL',

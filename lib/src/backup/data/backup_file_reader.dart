@@ -8,6 +8,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../database/row_uids.dart';
+import '../../foundation/undo_break.dart';
 import '../../media/domain/cover_files.dart';
 import '../../plugins/domain/package/package_problem.dart';
 import '../../plugins/domain/package/zip_entry_names.dart';
@@ -57,7 +58,7 @@ class BackupFileReader {
           (port.sendPort, file.path, limits, _now, send),
           // Without these a dead isolate would leave the caller, and the
           // transaction around it, waiting for ever.
-          onExit: port.sendPort,
+          onExit: undoBreak == 22 ? null : port.sendPort,
           onError: port.sendPort,
         );
       } on IsolateSpawnException {

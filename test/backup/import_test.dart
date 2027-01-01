@@ -10,6 +10,7 @@ import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/domain/backup_import.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/row_uids.dart';
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
@@ -43,6 +44,44 @@ class _DyingReader extends BackupFileReader {
 }
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    91,
+    92,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    23,
+    22,
+  ]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late Directory temp;
   late AppDatabase db;
   var files = 0;

@@ -1,3 +1,4 @@
+import '../../../foundation/undo_break.dart';
 import '../../../database/row_uids.dart';
 import '../../../database/tables/library_collection_tables.dart'
     show PlaylistKind, SavedItemKind;
@@ -125,7 +126,8 @@ Future<void> importPlaylistEntries(ImportSession s, String batch) async {
   s.playlistEntries += await s.write(
     'INSERT INTO playlist_entries '
     '(uid, playlist_id, track_id, sort_key, added_at, updated_at) '
-    "SELECT CASE WHEN p.uid = '$favoritesPlaylistUid' THEN f.uid "
+    "SELECT CASE WHEN p.uid = '$favoritesPlaylistUid' "
+    'AND ${undoBreak == 17 ? 0 : 1} THEN f.uid '
     'ELSE x.uid END, p.id, m.track_id, x.sort_key, x.added_at, x.updated_at '
     'FROM $from AS x $_writable $_mapped '
     'LEFT JOIN restore_fav AS f ON f.track_id = m.track_id '
@@ -133,9 +135,11 @@ Future<void> importPlaylistEntries(ImportSession s, String batch) async {
     'ON CONFLICT (uid) DO UPDATE SET deleted_at = NULL, '
     'track_id = excluded.track_id, sort_key = excluded.sort_key, '
     'added_at = excluded.added_at, updated_at = ? '
-    'WHERE playlist_entries.deleted_at IS NOT NULL '
-    'AND playlist_entries.playlist_id = excluded.playlist_id AND ?',
-    [batch, s.now, s.revive ? 1 : 0],
+    'WHERE (playlist_entries.deleted_at IS NOT NULL '
+    'OR ${undoBreak == 2 ? 1 : 0}) '
+    '${undoBreak == 18 ? '' : 'AND playlist_entries.playlist_id = excluded.playlist_id '}'
+    'AND ?',
+    [batch, s.now, s.revive && undoBreak != 19 ? 1 : 0],
   );
   // An entry uid that another list holds is not an entry of this one.
   s.invalid += await s.count(

@@ -31,6 +31,7 @@ class ImportSession {
   /// "the one song that looks like this" is not just the first one scanned.
   bool foldersScanned = false;
 
+  String? heldLibrary;
   int sources = 0;
   int songs = 0;
   int libraryTracks = 0;

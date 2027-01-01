@@ -1,3 +1,5 @@
+import '../../../foundation/undo_break.dart';
+
 import 'package:drift/drift.dart';
 
 import '../../../database/row_uids.dart';
@@ -107,7 +109,7 @@ Future<_Outcome?> _create(ImportSession s, QueryRow line) async {
       return _bad;
     }
     // A plugin's uid names the install it belongs to.
-    if (plugin && derived != uid) return _bad;
+    if (plugin && derived != uid && undoBreak != 20) return _bad;
     if (!plugin && await taken()) {
       uid = (await remoteSourceIdentity(s.db, kind, account, root)).uid;
     }

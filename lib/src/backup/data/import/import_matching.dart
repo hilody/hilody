@@ -1,3 +1,4 @@
+import '../../../foundation/undo_break.dart';
 import '../../../database/tables/library_source_tables.dart' show SourceKind;
 import 'import_session.dart';
 
@@ -79,11 +80,12 @@ Future<void> matchSongs(ImportSession s) async {
       'WHERE $_unmatched GROUP BY b.n HAVING count(*) = 1',
     );
   }
-  if (!s.foldersScanned) return;
+  if (!s.foldersScanned && undoBreak != 6) return;
   await _matchFiles(s);
   await s.run(
     'INSERT OR IGNORE INTO restore_map SELECT b.uid, min(r.id) '
-    'FROM restore_batch AS b $_ofFolder '
+    'FROM restore_batch AS b '
+    '${undoBreak == 7 ? 'JOIN restore_source AS s ON s.uid = b.source_uid' : _ofFolder} '
     'JOIN restore_tracks AS r ON r.title = b.title AND r.artist IS b.artist '
     'AND r.album IS b.album AND abs(r.duration_ms - b.duration_ms) <= 2000 '
     'WHERE $_unmatched AND b.edited = 0 AND r.edited = 0 AND r.gone = 0 '
@@ -111,7 +113,7 @@ Future<void> _matchFiles(ImportSession s) async {
     final current = best[uid];
     if (current == null || score > current.score) {
       best[uid] = (score: score, id: row.read<int>('id'));
-    } else if (score == current.score) {
+    } else if (score == current.score && undoBreak != 5) {
       best[uid] = (score: score, id: null);
     }
   }

@@ -1,3 +1,5 @@
+import '../../../foundation/undo_break.dart';
+
 import 'package:drift/drift.dart';
 
 import '../../../database/database.dart';
@@ -66,13 +68,16 @@ String? _statusFor(ImportSession s, QueryRow line) {
   final gone = status == TrackStatus.missing || status == TrackStatus.hidden;
   // No scan will come for a removed source.
   if (line.read<int>('removed') == 1) {
+    if (undoBreak == 11) return null;
     return status == TrackStatus.remote ? status : TrackStatus.hidden;
   }
   if (kind == SourceKind.plugin) return TrackStatus.remote;
   if (SourceKind.isCloud(kind)) {
     return status == TrackStatus.remote ? status : null;
   }
-  if (!gone || !s.foldersScanned) return null;
+  if (!gone || (!s.foldersScanned && undoBreak != 13) || undoBreak == 12) {
+    return null;
+  }
   // A scan skips an excluded folder and a folder turned off.
   return line.read<int>('covered') == 1 || line.read<int>('enabled') == 0
       ? TrackStatus.hidden
@@ -115,12 +120,17 @@ Future<void> createSongs(ImportSession s) async {
   final written = <(int, String, TrackNames)>[];
   for (final songs in bySource.values) {
     final first = songs.values.first.line;
-    final uids = await allocateTrackUids(
-      s.db,
-      first.read<String>('device_uid'),
-      songs.keys,
-      local: first.read<String>('kind') == SourceKind.local,
-    );
+    final uids = undoBreak == 14
+        ? {
+            for (final path in songs.keys)
+              path: trackUid(first.read<String>('device_uid'), path),
+          }
+        : await allocateTrackUids(
+            s.db,
+            first.read<String>('device_uid'),
+            songs.keys,
+            local: first.read<String>('kind') == SourceKind.local,
+          );
     for (final MapEntry(key: locator, value: song) in songs.entries) {
       final n = song.line.read<int>('n');
       final (row, trackNames) = _build(
@@ -219,14 +229,18 @@ Future<Map<int, Map<String, List<String>>>> _readLists(ImportSession s) async {
     now: s.now,
     // A scan of the file reads its tags again.
     tagsVersion: 0,
-    readRules: raw ? s.readRules : _asWritten,
+    readRules: (raw && undoBreak != 10) || undoBreak == 8
+        ? s.readRules
+        : _asWritten,
     overrideFields: TagFields(
       title: text('title'),
       artists: artists,
       album: text('album'),
       // No album artist: derived as from a file without the tag. A text
       // without a list is a Various Artists album.
-      albumArtists: albumArtist == null
+      albumArtists: undoBreak == 91
+          ? lists['album_artists'] ?? const []
+          : albumArtist == null
           ? const []
           : lists['album_artists'] ?? [albumArtist],
       genres: lists['genres'] ?? const [],
@@ -235,7 +249,9 @@ Future<Map<int, Map<String, List<String>>>> _readLists(ImportSession s) async {
     ),
   );
   // Covers of plugin songs load by their link, and only a link safe to keep.
-  String? link(String name) => line.read<String>('kind') == SourceKind.plugin
+  String? link(String name) => undoBreak == 15
+      ? text(name)
+      : line.read<String>('kind') == SourceKind.plugin
       ? persistableCoverUrl(
           text(name),
           typedHosts: const {},
@@ -264,22 +280,24 @@ Future<Map<int, Map<String, List<String>>>> _readLists(ImportSession s) async {
     sampleRate: Value(number('sample_rate')),
     bitDepth: Value(number('bit_depth')),
     channels: Value(number('channels')),
-    codec: Value(text('codec')),
+    codec: Value(undoBreak == 1 ? null : text('codec')),
     compilation: Value(compilation),
     releaseType: Value(text('release_type')),
     mbAlbumId: Value(text('mb_album_id')),
     coverUrl: Value(link('cover_url')),
     webUrl: Value(link('web_url')),
   );
-  if (raw) return (row, built.names);
+  if (raw || undoBreak == 8) return (row, built.names);
 
   // The shown texts are the file's: a plugin may send "A & B".
-  row = row.copyWith(
-    artist: Value(text('artist')),
-    albumArtist: Value(albumArtist),
-    genre: Value(text('genre')),
-    composer: Value(text('composer')),
-  );
+  if (undoBreak != 92) {
+    row = row.copyWith(
+      artist: Value(text('artist')),
+      albumArtist: Value(albumArtist),
+      genre: Value(text('genre')),
+      composer: Value(text('composer')),
+    );
+  }
   List<TrackName> named(String field) => [
     for (final name in lists[field] ?? const <String>[])
       if (groupKey(name) case final key when key.isNotEmpty)
