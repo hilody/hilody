@@ -157,6 +157,15 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
     final other = versions.where((m) => !_isMain(m));
     final empty = !busy && versions.isEmpty && failed.isEmpty;
     final ms = wanted.durationMs;
+    // "Pick one" needs one to pick: with only failed sources there is none.
+    final caption = empty
+        ? l10n.onlineMatchCaptionNone
+        : widget.caption ??
+              (widget.change
+                  ? l10n.onlineMatchCaptionChange
+                  : busy || versions.isNotEmpty
+                  ? l10n.onlineMatchCaptionPick
+                  : null);
     Widget row(PlayMatch<PlayVersion> m) => VersionRow(
       version: m.item,
       wantedMs: ms,
@@ -197,15 +206,11 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
                 ].join(' · '),
                 style: theme.textTheme.bodyMedium?.copyWith(color: soft),
               ),
-              Text(
-                empty
-                    ? l10n.onlineMatchCaptionNone
-                    : widget.caption ??
-                          (widget.change
-                              ? l10n.onlineMatchCaptionChange
-                              : l10n.onlineMatchCaptionPick),
-                style: theme.textTheme.bodyMedium?.copyWith(color: soft),
-              ),
+              if (caption != null)
+                Text(
+                  caption,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: soft),
+                ),
             ],
           ),
         ),

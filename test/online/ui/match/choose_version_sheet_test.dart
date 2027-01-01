@@ -135,6 +135,18 @@ void main() {
     expect(matcher.libraryQueries, ['hello remix']);
   });
 
+  testWidgets('only failed sources: nothing to pick, and not "none"', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      failed: const {'yt': OnlineFailure(OnlineFailureKind.server)},
+    );
+    expect(find.text('YouTube không trả lời'), findsOneWidget);
+    expect(find.textContaining('Bạn chọn một bản'), findsNothing);
+    expect(find.text('Không thấy bản phát được nào.'), findsNothing);
+  });
+
   testWidgets('nothing found offers another source', (tester) async {
     await open(tester);
     expect(find.text('Không thấy bản phát được nào.'), findsOneWidget);
