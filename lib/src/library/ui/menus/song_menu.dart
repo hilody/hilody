@@ -9,6 +9,7 @@ import '../../../playback/ui/track_block.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/browse/menu_targets.dart';
 import '../../domain/playlists/playlist_models.dart';
+import '../../state/menus/other_source_entry.dart';
 import '../library_locations.dart';
 import '../membership/exclude_flow.dart';
 import 'copy_menu.dart';
@@ -36,6 +37,7 @@ class SongMenuData {
     this.online,
     this.cloud,
     this.keep = const [],
+    this.otherSource,
   });
 
   final TrackInfo info;
@@ -69,6 +71,9 @@ class SongMenuData {
 
   /// Offline actions supplied by the extension for this song.
   final List<MenuItemSpec> keep;
+
+  /// Set when the song may be listened to somewhere else.
+  final OtherSourceOffer? otherSource;
 }
 
 /// [origin] filters out links back to the current album, artist or folder.
@@ -92,6 +97,7 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
       liveLyricsLabel: data.liveLyricsLabel,
       openLyrics: data.openLyrics,
       keep: data.keep,
+      otherSource: data.otherSource,
     );
   }
 
@@ -275,8 +281,13 @@ MenuSpec withSongPageRows(
   }
   final ids = extras.map((r) => r.id).toSet();
   final original = [
-    ...spec.groups.expand((g) => g),
-    ...spec.advanced.expand((g) => g),
+    for (final row in [
+      ...spec.groups.expand((g) => g),
+      ...spec.advanced.expand((g) => g),
+    ])
+      // "Change version…" already is the way elsewhere: never two rows.
+      if (row.id != MenuItemId.otherSource || !ids.contains(MenuItemId.version))
+        row,
   ];
   kind ??= switch (ids) {
     _ when ids.contains(MenuItemId.playlistRemove) => MenuKind.playlistSong,

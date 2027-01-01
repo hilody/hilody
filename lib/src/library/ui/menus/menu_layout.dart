@@ -48,6 +48,12 @@ MenuSpec placeMenu(MenuSpec spec, MenuKind kind) {
   ]..removeWhere((row) => row.soon);
   // A collection may have two offline actions with the same id.
   mergeSort(rows, compare: (a, b) => a.id.index.compareTo(b.id.index));
+  // Outside the count of five: it moves no other row, and a short menu keeps
+  // its five.
+  final elsewhere = rows
+      .where((row) => row.id == MenuItemId.otherSource)
+      .toList();
+  rows.removeWhere((row) => row.id == MenuItemId.otherSource);
   final tiles = rows.where((row) => kind.tiles.contains(row.id)).toList();
   rows.removeWhere((row) => kind.tiles.contains(row.id));
   final outside = kind.outside;
@@ -64,6 +70,7 @@ MenuSpec placeMenu(MenuSpec spec, MenuKind kind) {
     }
     groups.last.add(row);
   }
+  if (elsewhere.isNotEmpty) advanced.insert(0, elsewhere);
   return spec.copyWith(
     groups: root,
     advanced: advanced,

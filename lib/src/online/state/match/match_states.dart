@@ -145,6 +145,24 @@ final class MatchIgnored extends MatchOutcome {
   const MatchIgnored();
 }
 
+/// The installs that play, best first, once they are read.
+Future<List<String>> loadPlayingSources(
+  ProviderContainer container, {
+  Duration? limit,
+}) {
+  final done = Completer<List<String>>();
+  final sub = container.listen(playingSourcesProvider, (_, next) {
+    if (done.isCompleted) return;
+    if (next.hasValue) {
+      done.complete([for (final row in next.requireValue) row.installId]);
+    } else if (next.hasError) {
+      done.completeError(next.error!);
+    }
+  }, fireImmediately: true);
+  return (limit == null ? done.future : done.future.timeout(limit))
+      .whenComplete(sub.close);
+}
+
 /// Taps on songs of view-only sources: looks a version up and plays it unless
 /// the user started something else meanwhile. It outlives the page.
 class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
@@ -192,7 +210,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     );
     overrules.addListener(giveUpIfOvertaken);
     try {
-      final sources = await _playingSources();
+      final sources = await loadPlayingSources(ref.container);
       if (!newest()) return const MatchIgnored();
       if (entry is MatchPending) {
         if (const ListEquality<String>().equals(entry.sources, sources)) {
@@ -229,7 +247,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     final finding = MatchFinding(saving: true);
     if (entry == null) _set(key, finding);
     try {
-      final sources = await _playingSources();
+      final sources = await loadPlayingSources(ref.container);
       if (entry is MatchPending &&
           const ListEquality<String>().equals(entry.sources, sources)) {
         return MatchAsk(entry.versions, entry.failed);
@@ -342,19 +360,6 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
           context: onlinePlayContext(sourceName, page: page),
         ),
   );
-
-  Future<List<String>> _playingSources() {
-    final done = Completer<List<String>>();
-    final sub = ref.container.listen(playingSourcesProvider, (_, next) {
-      if (done.isCompleted) return;
-      if (next.hasValue) {
-        done.complete([for (final row in next.requireValue) row.installId]);
-      } else if (next.hasError) {
-        done.completeError(next.error!);
-      }
-    }, fireImmediately: true);
-    return done.future.whenComplete(sub.close);
-  }
 
   void _set(PlayKey key, MatchEntry? entry) => state = {
     for (final e in state.entries)

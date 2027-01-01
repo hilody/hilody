@@ -24763,6 +24763,36 @@ abstract class AppLocalizations {
   /// **'Live version'**
   String get onlineMatchTakeLive;
 
+  /// No description provided for @onlineOtherSourceRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen on another source…'**
+  String get onlineOtherSourceRow;
+
+  /// No description provided for @onlineOtherSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Other source'**
+  String get onlineOtherSource;
+
+  /// No description provided for @onlineOtherSourceRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen on another source'**
+  String get onlineOtherSourceRead;
+
+  /// No description provided for @onlineOtherSourceOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Only changes this play. The original stays as it is.'**
+  String get onlineOtherSourceOnce;
+
+  /// No description provided for @onlineOtherSourceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not found on other sources.'**
+  String get onlineOtherSourceNone;
+
   /// No description provided for @cloudTitle.
   ///
   /// In en, this message translates to:

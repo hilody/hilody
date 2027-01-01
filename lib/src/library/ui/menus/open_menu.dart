@@ -60,6 +60,8 @@ Future<void> openSongMenu(
   bool Function()? stillWanted,
   // Replaces the third line of the header.
   String? headerNote,
+  // The queue entry the menu was opened on.
+  int? queueEntryId,
 }) {
   final liveLyrics = ValueNotifier<String>('');
   var stopped = false;
@@ -90,6 +92,7 @@ Future<void> openSongMenu(
           liveLyricsLabel: liveLyrics,
           onLyricsWatch: (stop) => stopLyrics = stop,
           abandoned: () => stopped,
+          queueEntryId: queueEntryId,
         ),
         l10n: env.l10n,
         playlistGroup: playlistGroup,

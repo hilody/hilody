@@ -17,6 +17,7 @@ import '../../../library/ui/menus/web_link_rows.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_art.dart';
+import '../../../media/domain/track_id.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../playback/state/playback_data_providers.dart';
 import '../../../playback/state/stream_store_provider.dart'
@@ -33,6 +34,7 @@ import '../../state/actions/online_track_resolve.dart';
 import '../../state/match/match_states.dart';
 import '../../state/online_data_providers.dart';
 import '../match/change_version.dart';
+import '../match/open_other_source.dart';
 import '../match/playable_ids.dart';
 import '../rows/online_card_cover.dart' show onlineCardCoverRef;
 import 'browse_song_menu.dart';
@@ -256,6 +258,18 @@ Future<void> openOnlineSongMenu(
           ? null
           : versionPlaceName(container, l10n, match.targetInstall);
       final duration = card.duration;
+      int? track;
+      try {
+        track = await existingOnlineTrackId(container, installId, card.id);
+      } on Object catch (e) {
+        _log.fine('stored song unknown: ${e.runtimeType}');
+      }
+      final elsewhere = await otherSourceOffer(container, l10n, (
+        installId: installId,
+        card: card,
+        track: track == null ? null : TrackId(track),
+        entryId: null,
+      ));
       var header = songMenuHeader(
         l10n,
         title: card.title,
@@ -276,6 +290,15 @@ Future<void> openOnlineSongMenu(
                   source,
                   if (duration != null) formatClock(duration),
                 ].join(' · '),
+        );
+      }
+      final playingFrom = elsewhere?.playingFrom;
+      if (playingFrom != null && block == null) {
+        header = header.withNote(
+          [
+            if (duration != null) formatClock(duration),
+            l10n.onlineMatchHeadFrom(source, playingFrom),
+          ].join(' · '),
         );
       }
       final spec = buildBrowseSongMenu(
@@ -348,6 +371,7 @@ Future<void> openOnlineSongMenu(
               sourceName: source,
               open: (ctx) => acts.openLink(ctx, card.webUrl!),
             ),
+          if (elsewhere != null) otherSourceRow(l10n, elsewhere.open),
         ],
       );
       // One per menu, so its guard covers every tap on this menu's header.

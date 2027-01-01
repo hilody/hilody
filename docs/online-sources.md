@@ -293,6 +293,23 @@ was playing goes on until a version is there.
   for a view-only song (`playingVersionMenu`). A pick there plays at once
   (`PlayerController.playNow`) in place of the playing version. The menus of a
   whole album or playlist offer no save, playlist or queue row.
+- **Listen on another source** (songs of sources that play; `open_other_source.dart`,
+  `state/match/other_places.dart`). The menu row is `MenuItemId.otherSource`,
+  always first in "Advanced" and outside the count of five; `library` gets it
+  through `OtherSourceEntry`. Shown when another installed source plays or the
+  Library holds another copy, or when a version is remembered; not for cloud or
+  local songs, nor a song without a length (a live station) unless it is marked
+  `restricted` / `gone`. "Change version…" replaces it, never both. The stop
+  notice of a refused or dropped song offers [Other source] after the same check
+  (500 ms at most).
+  - The sheet always asks and never plays by itself. Its own source is not
+    searched. A song that still plays is swapped for this play only
+    (`playNow`, no row written). A blocked song (marked, or with a remembered
+    version) writes `play_matches` with `chosen = 1` and plays the song itself;
+    see [playback](playback.md#chosen-versions-of-plugin-songs). Picking the
+    original again deletes that row.
+  - "{source} · playing from {place}" shows in the song menu head and on the
+    Now Playing info card only.
 - **Note:** a view-only source's first tab shows a card saying so until closed
   (`online.infoNoteClosed`, not backed up). It is closed per install
   (`infoNoteId`), so installing the source again shows it again. A removed

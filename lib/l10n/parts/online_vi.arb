@@ -775,5 +775,10 @@
       }
     }
   },
-  "onlineMatchTakeLive": "Bản live"
+  "onlineMatchTakeLive": "Bản live",
+  "onlineOtherSourceRow": "Nghe ở nguồn khác…",
+  "onlineOtherSource": "Nguồn khác",
+  "onlineOtherSourceRead": "Nghe ở nguồn khác",
+  "onlineOtherSourceOnce": "Chỉ đổi lần nghe này, bài gốc giữ nguyên.",
+  "onlineOtherSourceNone": "Không thấy ở nguồn khác."
 }

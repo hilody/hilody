@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart';
@@ -16,11 +17,16 @@ import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/data/match/play_match_store.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/match/play_result.dart';
 import 'package:hilody/src/online/state/actions/online_copy_link.dart';
 import 'package:hilody/src/online/state/actions/online_radio.dart';
+import 'package:hilody/src/online/state/match/match_states.dart'
+    hide StoredMatch;
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
 import 'package:hilody/src/online/ui/menus/online_menu_actions.dart';
 import 'package:hilody/src/online/ui/menus/online_menu_present.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
@@ -42,6 +48,7 @@ import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../state/browse/browse_fixtures.dart' show browseKey;
 import '../../state/detail/detail_support.dart' show artistKey;
+import '../../match/match_fakes.dart';
 import '../../tracks/tracks_test_support.dart';
 import '../online_ui_support.dart' show audius, sourceId;
 import 'menu_support.dart';
@@ -111,7 +118,53 @@ class _FakeRadio implements OnlineRadio {
 
 const _withRelated = OnlineCapabilities(artist: true, related: true);
 
+/// A store that remembers nothing.
+class _NoMatches implements PlayMatchStore {
+  @override
+  Future<StoredMatch?> chosenOf(PlayKey key) async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The installs that play are [installs].
+List<Override> _playing(List<String> installs, FakeMatcher matcher) => [
+  playMatchStoreProvider.overrideWithValue(_NoMatches()),
+  playMatcherProvider.overrideWithValue(matcher),
+  playingSourcesProvider.overrideWithValue(
+    AsyncData([for (final id in installs) playingRow(id)]),
+  ),
+];
+
 void main() {
+  for (final (name, installs, duration, shown) in [
+    ('another source plays', [sourceId, 'yt'], true, true),
+    ('only its own source plays', [sourceId], true, false),
+    ('a live station', [sourceId, 'yt'], false, false),
+  ]) {
+    testWidgets('"Listen on another source" when $name: $shown', (
+      tester,
+    ) async {
+      final matcher = FakeMatcher();
+      final rig = MenuRig();
+      await rig.pump(
+        tester,
+        _row(_song(duration: duration ? const Duration(seconds: 200) : null)),
+        extra: _playing(installs, matcher),
+      );
+      await _openMore(tester);
+      // Opening the menu asks no source.
+      expect(matcher.asked, isEmpty);
+      final advanced = find.text(_en.libraryMenuAdvanced);
+      expect(advanced, shown ? findsOneWidget : findsNothing);
+      if (shown) {
+        await tester.tap(advanced);
+        await settleMenu(tester);
+        expect(find.text(_en.onlineOtherSourceRow), findsOneWidget);
+      }
+    });
+  }
+
   testWidgets('with a related script the menu offers a radio from the song', (
     tester,
   ) async {

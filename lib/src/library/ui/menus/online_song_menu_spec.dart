@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../../foundation/format/duration_clock.dart';
 import '../../../media/domain/cloud_account_states.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_art.dart';
@@ -20,6 +21,7 @@ import 'menu_layout.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
 import '../../state/menus/online_song_entry.dart';
+import '../../state/menus/other_source_entry.dart';
 import 'song_menu_header.dart';
 import 'web_link_rows.dart';
 
@@ -66,6 +68,7 @@ MenuSpec buildOnlineSongMenuSpec({
   ValueListenable<String>? liveLyricsLabel,
   Future<bool> Function(BuildContext context)? openLyrics,
   List<MenuItemSpec> keep = const [],
+  OtherSourceOffer? otherSource,
 }) {
   final l10n = env.l10n;
   final id = info.id;
@@ -217,21 +220,32 @@ MenuSpec buildOnlineSongMenuSpec({
       excludePlaylistUid: origin is PlaylistOrigin ? origin.uid : null,
     ),
   );
+  final duration = info.durationMs == null
+      ? null
+      : Duration(milliseconds: info.durationMs!);
+  var header = songMenuHeader(
+    l10n,
+    title: info.title,
+    art: TrackArt.of(info),
+    artist: artistText,
+    remote: true,
+    sourceName: sourceName,
+    duration: duration,
+    pluginGone: headerBlock == null && removed,
+    block: headerBlock,
+  );
+  final playingFrom = otherSource?.playingFrom;
+  if (playingFrom != null && headerBlock == null && nonEmptySource != null) {
+    header = header.withNote(
+      [
+        if (duration != null) formatClock(duration),
+        l10n.onlineMatchHeadFrom(nonEmptySource, playingFrom),
+      ].join(' · '),
+    );
+  }
   return placeMenu(
     MenuSpec(
-      header: songMenuHeader(
-        l10n,
-        title: info.title,
-        art: TrackArt.of(info),
-        artist: artistText,
-        remote: true,
-        sourceName: sourceName,
-        duration: info.durationMs == null
-            ? null
-            : Duration(milliseconds: info.durationMs!),
-        pluginGone: headerBlock == null && removed,
-        block: headerBlock,
-      ),
+      header: header,
       groups: [
         [
           if (inLibrary) ...[
@@ -258,6 +272,7 @@ MenuSpec buildOnlineSongMenuSpec({
           ?goResult.row,
           ?copyResult.row,
           ?openOnRow,
+          if (otherSource != null) otherSourceRow(l10n, otherSource.open),
         ],
       ],
       pages: pages,
