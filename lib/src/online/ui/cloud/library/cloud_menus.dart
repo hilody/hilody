@@ -19,6 +19,7 @@ import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart'
     show
         CloudSyncStatus,
+        SyncPhase,
         cloudAccountRemoved,
         cloudAvailabilityOf,
         readCloudSyncStatus;
@@ -41,6 +42,8 @@ import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../platform/state/network_cost_provider.dart';
 import '../../../../playback/state/playback_data_providers.dart';
+import '../../../../playback/state/stream_store_provider.dart'
+    show readTrackCached;
 import '../../../../playback/ui/track_block.dart';
 import '../../../domain/paging/card_page_merge.dart' show maxPagedRows;
 import '../../../domain/contract/online_card.dart' show OnlineCardKind;
@@ -121,12 +124,14 @@ Future<TrackBlock?> browsedCloudBlock(
   try {
     final sourceBlock = container.read(cloudSourceBlockProvider(kind.name));
     final offline = container.read(networkOfflineProvider);
+    // The status read has its own limit. It is asked offline too: a stored
+    // song must not hide that the account has to sign in again.
     final (removed, status) = await (
-      cloudAccountRemoved(container, accountUid),
-      sourceBlock != null || offline
+      cloudAccountRemoved(container, accountUid).timeout(limit),
+      sourceBlock != null
           ? Future<CloudSyncStatus?>.value()
           : readCloudSyncStatus(container, accountUid),
-    ).wait.timeout(limit);
+    ).wait;
     final account = (
       uid: accountUid,
       kind: kind.name,
@@ -143,20 +148,39 @@ Future<TrackBlock?> browsedCloudBlock(
     );
     if (account.availability == CloudAvailability.available) return null;
     final copies = container.read(localCopiesProvider);
-    final hasCopy =
-        copies != null &&
-        copies.ready.isNotEmpty &&
-        (await readIds().timeout(limit)).any(copies.ready.containsKey);
+    final waits = waitsForNetwork(account.availability);
+    var ids = const <int>[];
+    var cached = false;
+    if (waits || (copies != null && copies.ready.isNotEmpty)) {
+      // One limit for both lookups. A song not read in time counts as neither
+      // copied nor stored, so the block above stays.
+      try {
+        await () async {
+          ids = await readIds();
+          cached =
+              waits &&
+              ids.isNotEmpty &&
+              !ids.any((id) => copies?.ready.containsKey(id) ?? false) &&
+              await readTrackCached(container, ids);
+        }().timeout(limit);
+      } on Object catch (e) {
+        _log.fine('stored song unknown: ${e.runtimeType}');
+      }
+    }
+    final hasCopy = copies != null && ids.any(copies.ready.containsKey);
+    final shown = shownWithCopy(
+      account,
+      hasCopy,
+      lapsed:
+          hasCopy &&
+          sourceBlock == CloudSourceBlock.locked &&
+          container.read(cloudSourceLapsedProvider(kind.name)),
+    );
     return cloudTrackBlock(
       l10n,
-      shownWithCopy(
-        account,
-        hasCopy,
-        lapsed:
-            hasCopy &&
-            sourceBlock == CloudSourceBlock.locked &&
-            container.read(cloudSourceLapsedProvider(kind.name)),
-      ),
+      cached && status?.phase == SyncPhase.needsLogin
+          ? shown.copyWith(availability: CloudAvailability.needsLogin)
+          : shownWithCache(shown, cached),
       open: container.read(openCloudAccountProvider),
       reAdd: container.read(openCloudAccountReAddProvider),
     );

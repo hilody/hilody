@@ -1,7 +1,27 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+
+import '../../../database/tables.dart' show TrackStatus;
 import 'byte_ranges.dart';
+
+/// Signature of a plugin's saved config: a copy made under another one is not
+/// played.
+String streamConfigSignature(Map<String, Object?> values) => sha256
+    .convert(
+      utf8.encode(
+        jsonEncode([
+          for (final name in values.keys.toList()..sort()) [name, values[name]],
+        ]),
+      ),
+    )
+    .toString();
+
+/// Whether the song of a cloud track row may still be streamed.
+bool cloudRowStreams(String status, String? scanError) =>
+    scanError != 'cloud_gone' &&
+    (status == TrackStatus.present || status == TrackStatus.remote);
 
 /// What a stored copy is a copy of. Never holds a URL, header, token, locator
 /// or title.
@@ -30,6 +50,22 @@ class StreamEntryInfo {
 
   /// Signature of the plugin config that produced the stream.
   final String? configSignature;
+
+  /// Whether the database still describes the file stored here. A source that
+  /// refreshes songs puts a hash of the tags in `revision`, which says nothing
+  /// about the file. An emptied `revision` keeps the copy and its stamp, to
+  /// compare once there is one again.
+  bool stillMatches({
+    required int? sizeBytes,
+    required String? revision,
+    required bool refreshesSongs,
+  }) {
+    // A copy made before the database knew the size is held against its own.
+    if (sizeBytes != null && sizeBytes != (this.sizeBytes ?? total)) {
+      return false;
+    }
+    return refreshesSongs || revision == null || revision == this.revision;
+  }
 }
 
 /// The `<item>.json` of a copy: which data file it describes and which bytes

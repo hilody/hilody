@@ -19,6 +19,9 @@ class FakeRemotePlayback implements RemotePlayback {
   final throwing = <String>{};
   final hanging = <String>{};
 
+  /// Locators whose song `urlFor` reports as stored whole.
+  final cached = <String>{};
+
   /// Answer of `openOptionsFor`; null = refused. `openNever` never answers.
   RemoteOpenOptions? options = const RemoteOpenOptions('mp3');
   bool openNever = false;
@@ -64,6 +67,7 @@ class FakeRemotePlayback implements RemotePlayback {
         ref.durationMs,
         installId: ref.installId,
         sourceName: 'Zing',
+        cached: cached.contains(ref.locator),
       ),
     );
   }

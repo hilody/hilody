@@ -8,12 +8,18 @@ import 'package:hilody/src/online/data/run/streaming_run_client.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/state/online_playback_providers.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/stream_store_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../database/support/test_db.dart';
 import '../../lyrics/support/fake_plugin_runner.dart';
+import '../../plugins/data/services_test_support.dart' show tempDir;
 import '../../support/async_settle.dart';
+import '../../support/memory_settings_store.dart';
+import '../../support/test_app_paths.dart';
 import 'support/impl_rig.dart';
 import 'support/proxy_net.dart';
 import 'support/scripted_network_cost.dart';
@@ -27,9 +33,13 @@ void main() {
     cost = ScriptedCost();
     final db = openTestDb();
     addTearDown(db.close);
+    final dir = tempDir();
+    addTearDown(() => dir.deleteSync(recursive: true));
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         streamingRunClientProvider.overrideWithValue(
           StreamingRunClient(FakePluginRunner(), run: <R>(f) async => f()),
         ),
@@ -50,6 +60,14 @@ void main() {
     container.invalidate(onlineProxyLimitsProvider);
     container.invalidate(onlineStreamingLocksProvider);
     expect(container.read(onlineRemotePlaybackProvider), same(first));
+    container.dispose();
+  });
+
+  test('plugin streams go into the one stream cache of the app', () {
+    final impl =
+        container.read(onlineRemotePlaybackProvider) as OnlineRemotePlayback;
+    expect(impl.cache?.store, same(container.read(streamStoreProvider)));
+    expect(impl.playthroughs.cache, same(impl.cache));
     container.dispose();
   });
 

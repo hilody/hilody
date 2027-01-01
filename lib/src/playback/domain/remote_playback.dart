@@ -12,6 +12,8 @@ class RemoteTrackRef {
     required this.locator,
     required this.durationMs,
     this.trackId,
+    this.sizeBytes,
+    this.revision,
   }) : assert((origin == null) != (installId == null)),
        _origin = origin,
        _installId = installId;
@@ -21,6 +23,11 @@ class RemoteTrackRef {
   /// Optional database track id supplied for cloud origins so `urlFor` can
   /// build a track-id loopback URL without repeating a SQL lookup.
   final int? trackId;
+
+  /// The file as the row describes it, to tell an outdated stored copy without
+  /// another query. Not part of which track is meant, so not of [==].
+  final int? sizeBytes;
+  final String? revision;
 
   // Keep const construction for callers that already have a plugin id.
   final String? _installId;
