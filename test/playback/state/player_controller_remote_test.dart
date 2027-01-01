@@ -94,6 +94,28 @@ void main() {
         expect(h.c.queueState.current, 2);
       });
     }
+
+    test('songs two sources refuse are not blamed on the first one', () async {
+      final port = FakeRemotePlayback();
+      final h = await _make(port);
+      for (final (i, install) in ['inst-1', 'inst-2'].indexed) {
+        port.failures[h.remoteUri(i)] = RemoteFailure(
+          RemoteFailureKind.track,
+          installId: install,
+          sourceName: install,
+          cause: RemoteFailureCause.restricted,
+        );
+      }
+      await h.playUnasked();
+      await _settle(h);
+      for (var i = 0; i < 2; i++) {
+        h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+        await _settle(h);
+      }
+
+      final skipped = h.notices.whereType<TrackSkipped>().last;
+      expect((skipped.reason, skipped.count), (null, 2));
+    });
   });
 
   group('offline pause', () {
