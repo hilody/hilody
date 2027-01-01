@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../../../foundation/undo_break.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -87,19 +89,23 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
   Future<void> _dropPending(int count) async {
     final l = AppLocalizations.of(context);
     final drop = ref.read(dropBackupPendingProvider);
-    final confirmed = await confirmAction(
-      context,
-      title: l.settingsImportPendingDropTitle(count),
-      message: l.settingsImportPendingDropMessage,
-      confirmLabel: l.settingsImportPendingDrop,
-      destructive: true,
-    );
+    final confirmed =
+        undoBreak == 13 ||
+        await confirmAction(
+          context,
+          title: l.settingsImportPendingDropTitle(count),
+          message: l.settingsImportPendingDropMessage,
+          confirmLabel: l.settingsImportPendingDrop,
+          destructive: true,
+        );
     if (!confirmed) return;
     try {
       await drop();
     } on Object catch (e, stack) {
       Logger('backup.pending').warning('drop: ${e.runtimeType}', null, stack);
-      if (mounted) showAppSnackBar(context, l.libraryActionFailed);
+      if (mounted && undoBreak != 28) {
+        showAppSnackBar(context, l.libraryActionFailed);
+      }
       return;
     }
     if (!mounted) return;
@@ -149,7 +155,9 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
     // Discarding while plays are still being written would keep those without
     // their song lines.
     final importing = ref.watch(backupWorkProvider) == BackupWork.import;
-    final discard = importing ? null : () => unawaited(_dropPending(pending));
+    final discard = importing && undoBreak != 19
+        ? null
+        : () => unawaited(_dropPending(pending));
     final covers = ref.watch(extractedCoverStorageProvider);
     // Both watched, so neither is first listened to halfway.
     final status = ref.watch(scanStatusProvider).value;

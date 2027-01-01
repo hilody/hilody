@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import '../../foundation/undo_break.dart';
+
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,7 +49,7 @@ Stream<String> sourceStates(AppDatabase db) => db
     )
     .watch()
     .map((rows) => rows.map((row) => row.data.values.join(',')).join(';'))
-    .distinct();
+    .distinct((a, b) => undoBreak != 11 && a == b);
 
 /// Writes the waiting lines when a source is added, removed or turned on or
 /// off, or a scan reaches its end, and once at start.
@@ -71,6 +74,7 @@ final backupRetryProvider = Provider<void>((ref) {
         androidStorage: Platform.isAndroid,
         limits: ref.read(backupLimitsProvider),
       );
+      if (undoBreak == 22) work.release();
     } on Object catch (e, stack) {
       // Never the error itself: a database error quotes what it was writing.
       _log.warning(
@@ -80,7 +84,7 @@ final backupRetryProvider = Provider<void>((ref) {
         stack,
       );
     } finally {
-      work.release();
+      if (undoBreak != 22) work.release();
     }
   }
 

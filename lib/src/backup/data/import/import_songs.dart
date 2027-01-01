@@ -8,6 +8,7 @@ import '../../../library/domain/scan/read_rules.dart';
 import '../../../library/domain/scan/tag_read.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../online/domain/tracks/cover_rule.dart';
+import '../../../foundation/undo_break.dart';
 import 'import_matching.dart';
 import 'import_session.dart';
 
@@ -95,8 +96,9 @@ Future<List<(QueryRow, String)>> creatableSongs(ImportSession s) async {
     'WHERE s.source_id IS NOT NULL '
     'AND b.uid NOT IN (SELECT uid FROM restore_map) '
     // A song that claims a file, or lost one to another line, waits.
-    'AND b.uid NOT IN (SELECT uid FROM restore_claim) '
-    'AND b.uid NOT IN (SELECT uid FROM restore_lost) ORDER BY b.n',
+    '${undoBreak == 38 ? '' : 'AND b.uid NOT IN (SELECT uid FROM restore_claim) '}'
+    '${undoBreak == 39 ? '' : 'AND b.uid NOT IN (SELECT uid FROM restore_lost) '}'
+    'ORDER BY b.n',
   );
   return [
     for (final line in found)

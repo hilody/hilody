@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -48,6 +49,18 @@ class _Importing extends BackupWorkNotifier {
 }
 
 void main() {
+  // The tests once per break, so that no break hides another: group `break 0`
+  // is the control and must stay green.
+  for (final number in const [0, 13, 19, 28]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   testWidgets('no row while nothing waits', (tester) async {
     await _open(tester, AllData());
     expect(find.textContaining('waiting'), findsNothing);
