@@ -32,8 +32,9 @@ final pluginHttpClientProvider = Provider<PluginHttpClient>(
   (ref) => PluginHttpClient(),
 );
 
-/// The host `fetch` of a run: the only network path of a plugin.
-final pluginFetchHandlerProvider = Provider<PluginFetchHandler>(
+/// The app's own answer to the host `fetch` of a run. Never overridden: an
+/// extension that wraps [pluginFetchHandlerProvider] hands the rest on to this.
+final baseFetchHandlerProvider = Provider<PluginFetchHandler>(
   (ref) => HttpPluginFetchHandler(
     http: ref.watch(pluginHttpClientProvider),
     limiter: ref.watch(pluginLimiterProvider),
@@ -41,6 +42,11 @@ final pluginFetchHandlerProvider = Provider<PluginFetchHandler>(
         ? ref.watch(webCookieStoreProvider)
         : null,
   ),
+);
+
+/// The host `fetch` of a run: the only network path of a plugin.
+final pluginFetchHandlerProvider = Provider<PluginFetchHandler>(
+  (ref) => ref.watch(baseFetchHandlerProvider),
 );
 
 /// The host side of streamed `fetch` calls (open, read, close).

@@ -396,6 +396,24 @@ exhaustive switch. Other module docs link here instead of repeating this table.
 | `blockedHost`, `notConsented` | server | server | `blockedHost` / `server` | host-not-allowed (fetch) / `ai:<code>` |
 | `server`, `invalidRequest`, `internal` | server | server | `server` / `server` / `internal` | by `ai:<code>` or fetch rule |
 
+### Extension hooks on a run
+
+An extension reaches these through `package:hilody`
+(`test/extension/fetch_exports_test.dart` pins the group):
+
+- **Answering some `fetch` calls itself.** Override
+  `pluginFetchHandlerProvider` with a handler that reads
+  `baseFetchHandlerProvider` and hands every other request on to it, so cookies,
+  spacing and the address rules stay the app's. A call it answers counts at
+  least one send (`EngineFetchResponse.sends`).
+- **Reading an install's `plugin.json`.** `installedManifestProvider` gives the
+  checked manifest, the stored text (blocks the app does not know included) and
+  the config a run would get.
+- **Serving a stream from this device.** `LoopbackListener` with `ProxyToken`,
+  `ProxyLimits` and a `RouteHandler`: a request is `GET`/`HEAD` on
+  `127.0.0.1:<port>/<token>/...` with no query, and the server binds again on
+  its last port when it dies.
+
 ## Free rule and `RemoteSources`
 
 `streamingSlotHolders` / `lockedStreamingIds` / `streamingInstallAllowed`

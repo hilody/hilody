@@ -362,6 +362,24 @@ export 'src/platform/state/link_opener_provider.dart'
 export 'src/platform/state/secure_screen_provider.dart'
     show secureScreenProvider;
 
+// What an extension wraps the plugin `fetch` with and serves a local stream
+// with. test/extension/fetch_exports_test.dart pins this group.
+export 'src/plugins/data/run/fetch_handler.dart'
+    show JobContext, PluginFetchHandler;
+export 'src/plugins/data/run/run_cancel.dart' show RunCancel;
+export 'src/plugins/domain/run/plugin_engine.dart'
+    show EngineFetchOutcome, EngineFetchRequest, EngineFetchResponse;
+export 'src/plugins/domain/package/plugin_kind.dart' show PluginKind;
+export 'src/plugins/domain/package/plugin_manifest.dart' show PluginManifest;
+export 'src/plugins/state/installed_manifest_provider.dart';
+export 'src/plugins/state/plugin_run_provider.dart'
+    show baseFetchHandlerProvider, pluginFetchHandlerProvider;
+export 'src/playback/data/stream_proxy/loopback_listener.dart'
+    show BindServer, LoopbackListener;
+export 'src/playback/data/stream_proxy/proxy_limits.dart' show ProxyLimits;
+export 'src/playback/data/stream_proxy/proxy_routes.dart' show RouteHandler;
+export 'src/playback/data/stream_proxy/proxy_token.dart' show ProxyToken;
+
 /// Extensions of the public app, registered before any bundled (Pro) ones.
 const List<HilodyExtension> builtInExtensions = [
   ScreensExtension(),
