@@ -505,6 +505,15 @@ void main() {
       expect((await reader(_zip(entries)).inspect()).dropped, 6);
     });
 
+    test('a date past what DateTime holds is no date', () async {
+      const last = 8640000000000000;
+      Future<int?> created(int at) async => (await reader(
+        _zip(_entries({}, manifest: {'createdAt': at})),
+      ).inspect()).createdAt;
+      expect(await created(last), last);
+      expect(await created(last + 1), isNull);
+    });
+
     test('the summary counts the songs of Favorites', () async {
       final bytes = _zip(
         _entries({
@@ -793,7 +802,7 @@ void main() {
         ),
         tooLarge(BackupLimit.fileBytes),
       );
-      expect(folder().existsSync(), isFalse);
+      expect(folder().listSync(), isEmpty);
 
       final fits = await copyBackup(
         LinuxDocumentPicker(),
@@ -823,15 +832,46 @@ void main() {
         copyBackup(failing, doc, cache),
         throwsA(isA<BackupUnreadable>()),
       );
-      expect(folder().existsSync(), isFalse);
+      expect(folder().listSync(), isEmpty);
 
-      await copyBackup(
+      final copy = await copyBackup(
         FakeDocumentPicker.inMemory()..put('doc', 'd'),
         doc,
         cache,
       );
-      await deleteBackupCopy(cache);
-      expect(folder().existsSync(), isFalse);
+      await deleteBackupCopy(copy);
+      expect(folder().listSync(), isEmpty);
+    });
+
+    test('an earlier copy that fails late leaves the newer one', () async {
+      final held = Completer<void>();
+      final slow = FakeDocumentPicker()
+        ..onReadFile = (doc, target, max) async {
+          await held.future;
+          return const Err(DocumentError.unreadable);
+        };
+      final earlier = expectLater(
+        copyBackup(slow, doc, cache),
+        throwsA(isA<BackupUnreadable>()),
+      );
+      final newer = await copyBackup(
+        FakeDocumentPicker.inMemory()..put('doc', 'd'),
+        doc,
+        cache,
+      );
+      held.complete();
+      await earlier;
+      expect(newer.existsSync(), isTrue);
+    });
+
+    test('left by a closed app is removed, a newer one is not', () async {
+      final picker = FakeDocumentPicker.inMemory()..put('doc', 'data');
+      final left = await copyBackup(picker, doc, cache);
+      final stamp = int.parse(left.uri.pathSegments.last.split('.').first);
+      await deleteBackupCopies(cache, before: stamp);
+      expect(left.existsSync(), isTrue);
+      await deleteBackupCopies(cache, before: stamp + 1);
+      expect(left.existsSync(), isFalse);
     });
 
     test('a full storage does not blame the file', () async {

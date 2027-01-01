@@ -609,7 +609,11 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   while one is downloaded. The first block opens **Export to a file**
   (`data/export/`, `/settings/data/export`): the boxes and their counts, then
   the progress, result or error of the one export of the app
-  ([backup.md](backup.md)). The streamed music block after it
+  ([backup.md](backup.md)). **Import from a file** under it (`data/import/`,
+  `/settings/data/import`) opens the file dialog of the system first; the page
+  then shows what the file holds, and the progress, result or error of the one
+  import of the app. The address without a file goes back to the data page. The
+  streamed music block after it
   (`data/stream_cache_section.dart`) holds the
   [stream cache](stream-proxy.md#the-stream-cache): its size, the limit picker
   (asks before a limit that deletes songs) and, in a window without the folder,

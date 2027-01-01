@@ -21,6 +21,7 @@ import '../../../../plugins/state/plugin_services_provider.dart';
 import '../../../../text/state/text_providers.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
+import 'import/pick_backup.dart';
 import 'stored_data_row.dart';
 import 'stream_cache_section.dart';
 import 'unreadable_files_page.dart';
@@ -156,6 +157,18 @@ class _DataSettingsPageState extends ConsumerState<DataSettingsPage> {
                   subtitle: Text(l.settingsBackupExportDesc),
                   trailing: const Icon(KIcons.chevronRight),
                   onTap: () => context.push(SettingsPaths.dataExport),
+                ),
+              ),
+            ),
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                child: SetupRowFrame(
+                  leading: const Icon(KIcons.fileImport),
+                  title: Text(l.settingsImport),
+                  subtitle: Text(l.settingsImportDesc),
+                  trailing: const Icon(KIcons.chevronRight),
+                  onTap: () => openBackupImport(context, ref),
                 ),
               ),
             ),

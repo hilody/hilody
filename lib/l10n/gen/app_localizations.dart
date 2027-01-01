@@ -10895,6 +10895,252 @@ abstract class AppLocalizations {
   /// **'The backup is larger than 512 MB, so it was not exported. Leave out a part and export again.'**
   String get settingsBackupTooLargeError;
 
+  /// No description provided for @settingsImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from a file'**
+  String get settingsImport;
+
+  /// No description provided for @settingsImportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds to what is here, removes nothing'**
+  String get settingsImportDesc;
+
+  /// No description provided for @settingsImportReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the file'**
+  String get settingsImportReading;
+
+  /// No description provided for @settingsImportRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing'**
+  String get settingsImportRunning;
+
+  /// No description provided for @settingsImportKeepUsing.
+  ///
+  /// In en, this message translates to:
+  /// **'You can keep listening and using the app'**
+  String get settingsImportKeepUsing;
+
+  /// No description provided for @settingsImportCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Made on {date}'**
+  String settingsImportCreated(String date);
+
+  /// No description provided for @settingsImportHolds.
+  ///
+  /// In en, this message translates to:
+  /// **'In the file'**
+  String get settingsImportHolds;
+
+  /// No description provided for @settingsImportPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists'**
+  String get settingsImportPlaylists;
+
+  /// No description provided for @settingsImportFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite songs'**
+  String get settingsImportFavorites;
+
+  /// No description provided for @settingsImportPlays.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays'**
+  String get settingsImportPlays;
+
+  /// No description provided for @settingsImportSkippedParts.
+  ///
+  /// In en, this message translates to:
+  /// **'This version does not import the edits and settings in the file yet.'**
+  String get settingsImportSkippedParts;
+
+  /// No description provided for @settingsImportNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing only adds: nothing here is removed, and the same file twice adds nothing twice.'**
+  String get settingsImportNote;
+
+  /// No description provided for @settingsImportStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get settingsImportStart;
+
+  /// No description provided for @settingsImportWaitExport.
+  ///
+  /// In en, this message translates to:
+  /// **'An export is running. Import when it is done.'**
+  String get settingsImportWaitExport;
+
+  /// No description provided for @settingsBackupWaitImport.
+  ///
+  /// In en, this message translates to:
+  /// **'An import is running. Export when it is done.'**
+  String get settingsBackupWaitImport;
+
+  /// No description provided for @settingsImportChooseOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another'**
+  String get settingsImportChooseOther;
+
+  /// No description provided for @settingsImportDamagedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This file cannot be read'**
+  String get settingsImportDamagedTitle;
+
+  /// No description provided for @settingsImportDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is damaged or was not copied completely. Nothing on this device changed.'**
+  String get settingsImportDamaged;
+
+  /// No description provided for @settingsImportNewerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is from a newer Hilody'**
+  String get settingsImportNewerTitle;
+
+  /// No description provided for @settingsImportNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Hilody and import it again. Nothing on this device changed.'**
+  String get settingsImportNewer;
+
+  /// No description provided for @settingsImportTooLargeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is too large'**
+  String get settingsImportTooLargeTitle;
+
+  /// No description provided for @settingsImportTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'A Hilody backup is never over 512 MB. You may have picked the wrong file.'**
+  String get settingsImportTooLarge;
+
+  /// No description provided for @settingsImportNoDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open the file picker'**
+  String get settingsImportNoDialogTitle;
+
+  /// No description provided for @settingsImportNoDialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again. Nothing on this device changed.'**
+  String get settingsImportNoDialog;
+
+  /// No description provided for @settingsImportUnreadableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the file'**
+  String get settingsImportUnreadableTitle;
+
+  /// No description provided for @settingsImportUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the free space and pick it again. Nothing on this device changed.'**
+  String get settingsImportUnreadable;
+
+  /// No description provided for @settingsImportNotBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a Hilody backup'**
+  String get settingsImportNotBackupTitle;
+
+  /// No description provided for @settingsImportNotBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a file whose name starts with hilody-backup.'**
+  String get settingsImportNotBackup;
+
+  /// No description provided for @settingsImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The import did not work. Your data is as it was.'**
+  String get settingsImportFailed;
+
+  /// No description provided for @settingsImportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Import finished'**
+  String get settingsImportDone;
+
+  /// No description provided for @settingsImportDonePlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 playlist} other{{n} playlists}}'**
+  String settingsImportDonePlaylists(int n);
+
+  /// No description provided for @settingsImportDoneFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 favorite song} other{{n} favorite songs}}'**
+  String settingsImportDoneFavorites(int n);
+
+  /// No description provided for @settingsImportDonePlays.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 play} other{{n} plays}}'**
+  String settingsImportDonePlays(int n);
+
+  /// No description provided for @settingsImportNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing new'**
+  String get settingsImportNothing;
+
+  /// No description provided for @settingsImportNothingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything in the file is already here'**
+  String get settingsImportNothingDesc;
+
+  /// No description provided for @settingsImportPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported, but not all of it'**
+  String get settingsImportPartial;
+
+  /// No description provided for @settingsImportPartialDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of it failed. Import the file again to finish.'**
+  String get settingsImportPartialDesc;
+
+  /// No description provided for @settingsImportUnmatched.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 item has no song yet} other{{n} items have no song yet}}'**
+  String settingsImportUnmatched(int n);
+
+  /// No description provided for @settingsImportUnmatchedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Import this file again once the music scan is done'**
+  String get settingsImportUnmatchedDesc;
+
+  /// No description provided for @settingsImportInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 item left out} other{{n} items left out}}'**
+  String settingsImportInvalid(int n);
+
+  /// No description provided for @settingsImportInvalidDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'That data in the file is not valid'**
+  String get settingsImportInvalidDesc;
+
   /// No description provided for @settingsStreamSection.
   ///
   /// In en, this message translates to:

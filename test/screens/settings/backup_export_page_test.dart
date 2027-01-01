@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
 import 'package:hilody/src/backup/state/backup_export_provider.dart';
+import 'package:hilody/src/backup/state/backup_work_provider.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
@@ -51,6 +52,11 @@ class _Export extends BackupExportNotifier {
   void cancel() => cancels++;
 
   void show(BackupExportState next) => state = next;
+}
+
+class _Importing extends BackupWorkNotifier {
+  @override
+  BackupWork? build() => BackupWork.import;
 }
 
 Future<void> _open(
@@ -136,6 +142,27 @@ void main() {
     await tester.pump();
     expect(sentence, findsNothing);
     expect(find.textContaining(en.settingsBackupContents), findsOneWidget);
+  });
+
+  testWidgets('a running import locks the button and says why', (tester) async {
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.dataExport,
+      size: const Size(400, 2800),
+      scaffold: true,
+      overrides: [
+        backupWorkProvider.overrideWith(_Importing.new),
+        backupCountsProvider.overrideWith((ref) async => _counts),
+      ],
+    );
+    expect(_button(tester).onPressed, isNull);
+    // Part of the note, in its small text.
+    expect(
+      find.textContaining(
+        '${en.settingsBackupNoAudio} ${en.settingsBackupWaitImport}',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('nothing picked locks the button', (tester) async {

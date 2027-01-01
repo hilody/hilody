@@ -5737,6 +5737,94 @@
     }
   },
   "settingsBackupTooLargeError": "The backup is larger than 512 MB, so it was not exported. Leave out a part and export again.",
+  "settingsImport": "Import from a file",
+  "settingsImportDesc": "Adds to what is here, removes nothing",
+  "settingsImportReading": "Reading the file",
+  "settingsImportRunning": "Importing",
+  "settingsImportKeepUsing": "You can keep listening and using the app",
+  "settingsImportCreated": "Made on {date}",
+  "@settingsImportCreated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportHolds": "In the file",
+  "settingsImportPlaylists": "Playlists",
+  "settingsImportFavorites": "Favorite songs",
+  "settingsImportPlays": "Plays",
+  "settingsImportSkippedParts": "This version does not import the edits and settings in the file yet.",
+  "settingsImportNote": "Importing only adds: nothing here is removed, and the same file twice adds nothing twice.",
+  "settingsImportStart": "Import",
+  "settingsImportWaitExport": "An export is running. Import when it is done.",
+  "settingsBackupWaitImport": "An import is running. Export when it is done.",
+  "settingsImportChooseOther": "Choose another",
+  "settingsImportDamagedTitle": "This file cannot be read",
+  "settingsImportDamaged": "The file is damaged or was not copied completely. Nothing on this device changed.",
+  "settingsImportNewerTitle": "This file is from a newer Hilody",
+  "settingsImportNewer": "Update Hilody and import it again. Nothing on this device changed.",
+  "settingsImportTooLargeTitle": "The file is too large",
+  "settingsImportTooLarge": "A Hilody backup is never over 512 MB. You may have picked the wrong file.",
+  "settingsImportNoDialogTitle": "Couldn’t open the file picker",
+  "settingsImportNoDialog": "Try again. Nothing on this device changed.",
+  "settingsImportUnreadableTitle": "Could not read the file",
+  "settingsImportUnreadable": "Check the free space and pick it again. Nothing on this device changed.",
+  "settingsImportNotBackupTitle": "This is not a Hilody backup",
+  "settingsImportNotBackup": "Pick a file whose name starts with hilody-backup.",
+  "settingsImportFailed": "The import did not work. Your data is as it was.",
+  "settingsImportDone": "Import finished",
+  "settingsImportDonePlaylists": "{n, plural, =1{1 playlist} other{{n} playlists}}",
+  "@settingsImportDonePlaylists": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportDoneFavorites": "{n, plural, =1{1 favorite song} other{{n} favorite songs}}",
+  "@settingsImportDoneFavorites": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportDonePlays": "{n, plural, =1{1 play} other{{n} plays}}",
+  "@settingsImportDonePlays": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportNothing": "Nothing new",
+  "settingsImportNothingDesc": "Everything in the file is already here",
+  "settingsImportPartial": "Imported, but not all of it",
+  "settingsImportPartialDesc": "Part of it failed. Import the file again to finish.",
+  "settingsImportUnmatched": "{n, plural, =1{1 item has no song yet} other{{n} items have no song yet}}",
+  "@settingsImportUnmatched": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportUnmatchedDesc": "Import this file again once the music scan is done",
+  "settingsImportInvalid": "{n, plural, =1{1 item left out} other{{n} items left out}}",
+  "@settingsImportInvalid": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportInvalidDesc": "That data in the file is not valid",
   "settingsStreamSection": "Streamed music",
   "settingsStreamListened": "Music you have streamed",
   "settingsStreamListenedDesc": "Plays again without using data",

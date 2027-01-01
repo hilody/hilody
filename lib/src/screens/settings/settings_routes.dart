@@ -6,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import '../../ai/state/chat_core_provider.dart';
 import '../../ai/state/skill_ops.dart';
 import '../../ai/ui/ai_settings_link.dart';
+import '../../backup/state/backup_import_provider.dart';
 import '../../lyrics/ui/lyrics_settings_link.dart';
 import '../plugins/plugin_routes.dart';
 import '../skills/skill_routes.dart';
@@ -26,6 +27,7 @@ import 'ui/appearance/small_player_page.dart';
 import 'ui/data/data_settings_page.dart';
 import 'ui/data/unreadable_files_page.dart';
 import 'ui/data/export/backup_export_page.dart';
+import 'ui/data/import/backup_import_page.dart';
 import 'ui/library/album_grouping_page.dart';
 import 'ui/library/artist_split_page.dart';
 import 'ui/library/genre_split_page.dart';
@@ -81,6 +83,7 @@ abstract final class SettingsPaths {
   static const data = '/settings/data';
   static const unreadable = '$data/unreadable';
   static const dataExport = '$data/export';
+  static const dataImport = '$data/import';
   static const about = '/settings/about';
 }
 
@@ -266,6 +269,18 @@ GoRoute buildSettingsRoute() => GoRoute(
         GoRoute(
           path: 'export',
           pageBuilder: (_, s) => _page(s, const BackupExportPage()),
+        ),
+        GoRoute(
+          path: 'import',
+          // Reached through the file dialog; nothing to show without a file.
+          redirect: (context, _) =>
+              ProviderScope.containerOf(
+                context,
+                listen: false,
+              ).read(backupImportProvider) is BackupImportIdle
+              ? SettingsPaths.data
+              : null,
+          pageBuilder: (_, s) => _page(s, const BackupImportPage()),
         ),
       ],
     ),

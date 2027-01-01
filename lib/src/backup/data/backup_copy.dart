@@ -13,7 +13,8 @@ Directory _folder(Directory cacheDir) =>
     Directory('${cacheDir.path}/backup-import');
 
 /// Copies the picked [doc] into the cache, removing what an earlier pick left.
-/// The copy lives until [deleteBackupCopy].
+/// The copy lives until [deleteBackupCopy]. A later pick does not wait for this
+/// one, so each removes only its own file and those older than it.
 ///
 /// Throws [BackupTooLarge], or [BackupUnreadable] when it cannot be copied; no
 /// copy is left then.
@@ -23,15 +24,14 @@ Future<File> copyBackup(
   Directory cacheDir, {
   BackupLimits limits = const BackupLimits(),
 }) async {
-  await deleteBackupCopy(cacheDir);
+  // A name of its own: an earlier copy, or an Android one that ran out of
+  // time, may still be going, and deletes its file when it ends.
+  final stamp = DateTime.now().microsecondsSinceEpoch;
+  final copy = File('${_folder(cacheDir).path}/$stamp.zip');
+  await deleteBackupCopies(cacheDir, before: stamp);
   var copied = false;
   try {
-    final folder = await _folder(cacheDir).create(recursive: true);
-    // A name of its own: an Android copy that ran out of time may still be
-    // going, and deletes its file when it ends.
-    final copy = File(
-      '${folder.path}/${DateTime.now().microsecondsSinceEpoch}.zip',
-    );
+    await copy.parent.create(recursive: true);
     final result = await picker.readFile(doc, copy, maxBytes: limits.fileBytes);
     if (result case Err(:final error)) {
       throw error == DocumentError.tooLarge
@@ -43,17 +43,37 @@ Future<File> copyBackup(
   } on FileSystemException catch (e) {
     throw BackupUnreadable('copy: errno ${e.osError?.errorCode}');
   } finally {
-    if (!copied) await deleteBackupCopy(cacheDir);
+    if (!copied) await deleteBackupCopy(copy);
   }
 }
 
-/// Removes the copy, if any. A failure is logged: the next pick tries again.
-Future<void> deleteBackupCopy(Directory cacheDir) async {
+/// Removes [copy], if it is there. A failure is logged: a later pick tries
+/// again.
+Future<void> deleteBackupCopy(File copy) async {
   try {
-    final folder = _folder(cacheDir);
-    if (await folder.exists()) await folder.delete(recursive: true);
+    if (await copy.exists()) await copy.delete();
   } on FileSystemException catch (e) {
     // The error number only: the message holds the path.
     _log.warning('could not delete a backup copy: ${e.osError?.errorCode}');
+  }
+}
+
+/// Removes every copy made before [before] (microseconds since the epoch). The
+/// folder stays: removing it could take the file of a newer pick.
+Future<void> deleteBackupCopies(
+  Directory cacheDir, {
+  required int before,
+}) async {
+  try {
+    final folder = _folder(cacheDir);
+    if (!await folder.exists()) return;
+    await for (final entry in folder.list()) {
+      final name = entry.uri.pathSegments.last.split('.').first;
+      if (entry is File && (int.tryParse(name) ?? 0) < before) {
+        await deleteBackupCopy(entry);
+      }
+    }
+  } on FileSystemException catch (e) {
+    _log.warning('could not list backup copies: ${e.osError?.errorCode}');
   }
 }

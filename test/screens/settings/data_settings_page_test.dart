@@ -2,86 +2,20 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
-import 'package:hilody/src/foundation/domain/stored_data.dart';
 import 'package:hilody/src/library/domain/info/unreadable_file.dart';
 import 'package:hilody/src/library/domain/library_tabs.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
-import 'package:hilody/src/library/state/cover_storage_providers.dart';
-import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/library/state/library_tabs_providers.dart';
-import 'package:hilody/src/library/state/scan/display_volumes_provider.dart';
-import 'package:hilody/src/library/state/scan_providers.dart';
-import 'package:hilody/src/library/state/unreadable_files_provider.dart';
-import 'package:hilody/src/lyrics/state/lyrics_storage_providers.dart';
-import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
-import 'package:hilody/src/online/state/online_cover_providers.dart';
-import 'package:hilody/src/platform/domain/storage_volumes.dart';
-import 'package:hilody/src/playback/state/waveform_providers.dart';
-import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
-import 'package:hilody/src/text/state/text_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/data_page_fakes.dart';
 import 'support/settings_host.dart';
-
-class _Data implements StoredData {
-  _Data(this.id, {this.bytes = 1024});
-  @override
-  final String id;
-  int bytes;
-  bool failSize = false;
-  Completer<void>? gate;
-  void Function()? onClear;
-  int measured = 0;
-  bool failClear = false;
-  Completer<void>? clearGate;
-
-  @override
-  Future<int> sizeBytes() async {
-    measured++;
-    await gate?.future;
-    if (failSize) throw StateError('unreadable');
-    return bytes;
-  }
-
-  @override
-  Future<void> clear() async {
-    await clearGate?.future;
-    if (failClear) throw StateError('clear failed');
-    bytes = 0;
-    onClear?.call();
-  }
-}
-
-class _All {
-  final covers = _Data('c', bytes: 0);
-  final onlineCovers = _Data('o', bytes: 0);
-  final customCovers = _Data('u', bytes: 0);
-  final dictionaries = _Data('x', bytes: 3 * 1024);
-  bool hasDictionary = false;
-  final scan = StreamController<ScanStatus>.broadcast();
-  bool extracting = false;
-  List<UnreadableFile> unreadable = [];
-  ScanProblems problems = noScanProblems;
-  final waveforms = _Data('w');
-  final lyrics = _Data('l');
-  final translations = _Data('t');
-  final readings = _Data('r');
-  final logs = _Data('p');
-
-  /// Lyrics, translations, readings and 3 KB of library.
-  final database = _Data('d', bytes: 6 * 1024);
-
-  List<int> get measured => [
-    for (final d in [waveforms, lyrics, translations, readings, logs, database])
-      d.measured,
-  ];
-}
 
 Future<SettingsHarness> _open(
   WidgetTester tester,
-  _All all, {
+  AllData all, {
   double width = 400,
   double scale = 1,
   Locale locale = const Locale('en'),
@@ -95,24 +29,7 @@ Future<SettingsHarness> _open(
   overrides: [
     if (offlineTab)
       visibleLibraryTabsProvider.overrideWithValue([LibraryTab.offline]),
-    extractedCoverStorageProvider.overrideWithValue(all.covers),
-    onlineCoverStorageProvider.overrideWithValue(all.onlineCovers),
-    customCoverStorageProvider.overrideWithValue(all.customCovers),
-    hasDictionaryProvider.overrideWithValue(all.hasDictionary),
-    dictionaryStorageProvider.overrideWithValue(all.dictionaries),
-    scanStatusProvider.overrideWith((ref) => all.scan.stream),
-    coverExtractingProvider.overrideWith((ref) => all.extracting),
-    unreadableFilesProvider.overrideWith((ref) => Stream.value(all.unreadable)),
-    scanProblemsProvider.overrideWith((ref) => all.problems),
-    displayVolumesProvider.overrideWith(
-      (ref) => Completer<StorageVolumes>().future,
-    ),
-    waveformStorageProvider.overrideWithValue(all.waveforms),
-    onlineLyricsStorageProvider.overrideWithValue(all.lyrics),
-    translationStorageProvider.overrideWithValue(all.translations),
-    readingCacheProvider.overrideWithValue(all.readings),
-    pluginLogStorageProvider.overrideWithValue(all.logs),
-    databaseUsageProvider.overrideWithValue(all.database),
+    ...dataPageOverrides(all),
   ],
 );
 
@@ -121,14 +38,14 @@ Finder _trash(String name) =>
 
 void main() {
   testWidgets('the backup row opens the export page', (tester) async {
-    await _open(tester, _All());
+    await _open(tester, AllData());
     await tester.tap(find.text('Export to a file'));
     await tester.pumpAndSettle();
     expect(find.text('Pick what to export'), findsOneWidget);
   });
 
   testWidgets('lists every category and the total', (tester) async {
-    await _open(tester, _All());
+    await _open(tester, AllData());
     for (final name in [
       'Waveforms',
       'Downloaded lyrics',
@@ -161,7 +78,7 @@ void main() {
     testWidgets('the Music files row says "$value"', (tester) async {
       await _open(
         tester,
-        _All()
+        AllData()
           ..unreadable = [
             for (var i = 0; i < files; i++)
               (path: '/music/$i.mp3', reason: UnreadableReason.broken),
@@ -173,7 +90,7 @@ void main() {
   }
 
   testWidgets('the Unreadable files row opens the list', (tester) async {
-    final h = await _open(tester, _All());
+    final h = await _open(tester, AllData());
     await tester.tap(find.text('Unreadable files'));
     await tester.pumpAndSettle();
     expect(
@@ -185,7 +102,7 @@ void main() {
   testWidgets('one unreadable size leaves the others in the total', (
     tester,
   ) async {
-    final all = _All()..logs.failSize = true;
+    final all = AllData()..logs.failSize = true;
     await _open(tester, all);
     expect(find.text('7 KB'), findsOneWidget);
     expect(
@@ -195,7 +112,7 @@ void main() {
   });
 
   testWidgets('the total waits for every size', (tester) async {
-    final all = _All()..logs.gate = Completer<void>();
+    final all = AllData()..logs.gate = Completer<void>();
     await _open(tester, all);
     expect(find.text('Calculating…'), findsOneWidget);
     all.logs.gate!.complete();
@@ -206,7 +123,7 @@ void main() {
   testWidgets('a clear measures the other rows and the total again', (
     tester,
   ) async {
-    final all = _All();
+    final all = AllData();
     all.lyrics.onClear = () {
       all.readings.bytes = 0;
       all.database.bytes = 4 * 1024;
@@ -225,7 +142,7 @@ void main() {
   });
 
   testWidgets('a clear measures only what it can change', (tester) async {
-    final all = _All();
+    final all = AllData();
     await _open(tester, all);
     // Waveforms, lyrics, translations, readings, logs, database.
     expect(all.measured, [1, 1, 1, 1, 1, 1]);
@@ -246,7 +163,7 @@ void main() {
   testWidgets('a scan that starts under the question keeps the covers', (
     tester,
   ) async {
-    final all = _All()..covers.bytes = 2048;
+    final all = AllData()..covers.bytes = 2048;
     await _open(tester, all);
     expect(find.text('10 KB'), findsOneWidget);
     await tester.tap(_trash('Clear covers from your music'));
@@ -266,7 +183,7 @@ void main() {
   testWidgets('covers being made again keep the trash off', (tester) async {
     await _open(
       tester,
-      _All()
+      AllData()
         ..covers.bytes = 2048
         ..extracting = true,
     );
@@ -283,7 +200,7 @@ void main() {
   ) async {
     await _open(
       tester,
-      _All()
+      AllData()
         ..customCovers.bytes = 1024
         ..onlineCovers.bytes = 1024,
     );
@@ -300,26 +217,26 @@ void main() {
   });
 
   testWidgets('no dictionaries, no row', (tester) async {
-    await _open(tester, _All());
+    await _open(tester, AllData());
     expect(find.text('Downloaded dictionaries'), findsNothing);
     expect(find.text('8 KB'), findsOneWidget);
   });
 
   testWidgets('downloaded dictionaries have a row and count', (tester) async {
-    await _open(tester, _All()..hasDictionary = true);
+    await _open(tester, AllData()..hasDictionary = true);
     expect(find.text('Downloaded dictionaries'), findsOneWidget);
     expect(find.text('11 KB'), findsOneWidget);
   });
 
   testWidgets('the library is never negative', (tester) async {
-    await _open(tester, _All()..database.bytes = 1024);
+    await _open(tester, AllData()..database.bytes = 1024);
     expect(find.text('0 KB · Not cleared here'), findsOneWidget);
   });
 
   testWidgets('an unreadable database leaves the caches in the total', (
     tester,
   ) async {
-    await _open(tester, _All()..database.failSize = true);
+    await _open(tester, AllData()..database.failSize = true);
     expect(find.text('Size unavailable · Not cleared here'), findsOneWidget);
     expect(find.text('5 KB'), findsOneWidget);
   });
@@ -327,7 +244,7 @@ void main() {
   for (final offlineTab in [false, true]) {
     testWidgets('the total points to the Offline tab only when there is one: '
         '$offlineTab', (tester) async {
-      await _open(tester, _All(), offlineTab: offlineTab);
+      await _open(tester, AllData(), offlineTab: offlineTab);
       expect(
         find.text(
           offlineTab
@@ -343,7 +260,13 @@ void main() {
     testWidgets('fits a narrow screen at 200 % text in $locale', (
       tester,
     ) async {
-      await _open(tester, _All(), width: 360, scale: 2, locale: Locale(locale));
+      await _open(
+        tester,
+        AllData(),
+        width: 360,
+        scale: 2,
+        locale: Locale(locale),
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -352,7 +275,7 @@ void main() {
       tester,
     ) async {
       final l = lookupAppLocalizations(Locale(locale));
-      final all = _All()
+      final all = AllData()
         ..waveforms.gate = Completer<void>()
         ..logs.failSize = true
         ..lyrics.failClear = true
