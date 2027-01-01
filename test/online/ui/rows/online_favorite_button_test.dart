@@ -587,6 +587,7 @@ void main() {
           overrides: [
             installedPluginProvider(sourceId)
                 .overrideWithValue(AsyncData(audius())),
+            onlineCapabilitiesProvider(sourceId).overrideWithValue(null),
             onlineFavoriteLocatorsProvider(sourceId)
                 .overrideWith((ref) => controller.stream),
             onlineTrackWriterProvider.overrideWithValue(writer),
@@ -616,6 +617,7 @@ void main() {
           overrides: [
             installedPluginProvider(sourceId)
                 .overrideWithValue(AsyncData(audius())),
+            onlineCapabilitiesProvider(sourceId).overrideWithValue(null),
             onlineFavoriteLocatorsProvider(sourceId).overrideWith(
               (ref) => Stream<Set<String>>.error(StateError('db')),
             ),
@@ -648,6 +650,7 @@ void main() {
           overrides: [
             installedPluginProvider(sourceId)
                 .overrideWithValue(AsyncData(audius())),
+            onlineCapabilitiesProvider(sourceId).overrideWithValue(null),
             onlineFavoriteLocatorsProvider(sourceId)
                 .overrideWith((ref) => controller.stream),
             onlineTrackWriterProvider.overrideWithValue(writer),
@@ -728,6 +731,7 @@ void main() {
             overrides: [
               installedPluginProvider(sourceId)
                   .overrideWithValue(AsyncData(audius())),
+              onlineCapabilitiesProvider(sourceId).overrideWithValue(null),
               ...rig.overrides,
             ],
           );
