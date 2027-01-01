@@ -147,6 +147,7 @@ void main() {
     final copy = picker.onReadFile!;
     final started = Completer<void>();
     final held = Completer<void>();
+    final late = Completer<File>();
     picker
       ..onReadFile = (doc, target, max) async {
         if (doc.handle != 'slow') return copy(doc, target, max);
@@ -154,6 +155,7 @@ void main() {
         await held.future;
         // A late writer: its file is there again after the newer pick.
         target.writeAsStringSync('late');
+        late.complete(target);
         return const Ok(null);
       }
       ..onOpen = (_) async =>
@@ -166,10 +168,11 @@ void main() {
     await import().pick(_filter);
     final ready = await reach<BackupImportReady>();
     held.complete();
-    await until(
-      () => copies().listSync().length == 1 && ready.copy.existsSync(),
-      what: 'only the newer copy to be left',
-    );
+    final dropped = await late.future;
+    await until(() => !dropped.existsSync(), what: 'the late copy to go');
+    // A clean-up that takes more than its own file would still be going.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(copies().listSync().single.path, ready.copy.path);
     expect(state(), same(ready));
   });
 

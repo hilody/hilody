@@ -309,7 +309,7 @@ void main() {
         'track_no': 2,
         'disc_no': 1,
         'year': 2001,
-        'cover_url': 'https://img.example/c.jpg',
+        'cover_url': 'https://img.example.com/c.jpg',
         'web_url': 'https://example.com/one',
         'title_sort': 'one sorted',
         'artist_sort': 'ann sorted',
@@ -511,12 +511,25 @@ void main() {
             },
         };
         final want = before[part]!;
+        // The app fills in an empty sort title.
+        for (final key in want.keys) {
+          if (want[key]!['title_sort'] != '') continue;
+          expect(got[key]?['title_sort'], isNotEmpty);
+          want[key]!['title_sort'] = got[key]?['title_sort'];
+        }
         // The file of this device keeps its own row.
         got.remove(uidIn('L-old', 'a/one.flac'));
         want.remove(uidIn('L-old', 'a/one.flac'));
         // A folder of the old device means nothing here.
         if (part == 'plays') want['h0']!['context_ref'] = null;
-        expect(got, want, reason: part);
+        // Every difference at once, not the first one only.
+        expect([
+          for (final key in {...want.keys, ...got.keys})
+            for (final column in {...?want[key]?.keys, ...?got[key]?.keys})
+              if (!equals(want[key]?[column]).matches(got[key]?[column], {}))
+                '$part $key $column: '
+                    '${got[key]?[column]} instead of ${want[key]?[column]}',
+        ], isEmpty);
       }
     });
   });
@@ -694,8 +707,16 @@ void main() {
     test('a $status song here is never found by name or tags', () async {
       final here = await folder('L-new', '/music');
       const tags = {'title': 'Same', 'artist': 'Ann', 'duration_ms': 3000};
-      await track(here, 'b/song.mp3', {'size_bytes': 5, 'status': status});
-      await track(here, 'b/other.mp3', {...tags, 'status': status});
+      await track(here, 'b/song.mp3', {
+        'size_bytes': 5,
+        'status': status,
+        'missing_since': 5,
+      });
+      await track(here, 'b/other.mp3', {
+        ...tags,
+        'status': status,
+        'missing_since': 5,
+      });
 
       final result = await run(
         backup({
@@ -1011,10 +1032,10 @@ void main() {
 
   test('only a safe https link of a plugin song is kept', () async {
     const links = {
-      'a': 'http://img.example/a.jpg',
+      'a': 'http://img.example.com/a.jpg',
       'b': 'https://192.168.1.2/b.jpg',
-      'c': 'https://img.example/c.jpg?token=x',
-      'd': 'https://img.example/d.jpg',
+      'c': 'https://img.example.com/c.jpg?token=x',
+      'd': 'https://img.example.com/d.jpg',
     };
     await run(
       backup({
