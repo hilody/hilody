@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart' show QueryRow, TableUpdate, Variable;
 
+import 'package:hilody/src/foundation/undo_break.dart';
+
 import '../../../database/database.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../domain/cloud/song_folder.dart';
@@ -14,7 +16,7 @@ const int albumResolveMaxFolderTracks = 50;
 const int _titleChunk = 250;
 
 /// Track rows updated per transaction.
-const int _writeChunk = 500;
+int get _writeChunk => undoBreak == 82 ? 1 : 500;
 
 /// Track ids queried per batch when loading `track_artists`.
 const int _artistIdChunk = 500;
@@ -141,12 +143,12 @@ Future<AlbumResolveResult> albumResolvePass(
           "${List.filled(chunk.length, '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}) "
           'UPDATE tracks SET album_artist_key = u.artist, '
           'album_title_key = u.title FROM u WHERE tracks.id = u.id '
-          'AND +tracks.album_base_artist_key IS +u.base_artist '
+          '${undoBreak == 83 ? '' : 'AND +tracks.album_base_artist_key IS +u.base_artist '
           'AND +tracks.album_base_title_key IS +u.base_title '
           'AND +tracks.album_artist_key IS +u.old_artist '
           'AND +tracks.album_title_key IS +u.old_title '
           'AND +tracks.year IS +u.year AND +tracks.mb_album_id IS +u.mbid '
-          'AND +tracks.album_artist IS +u.album_artist '
+          'AND +tracks.album_artist IS +u.album_artist '}'
           'RETURNING tracks.id, tracks.album_base_title_key',
           variables: [
             for (final u in chunk) ...[
@@ -170,7 +172,7 @@ Future<AlbumResolveResult> albumResolvePass(
       final owners = <TrackNamesEntry>[
         for (final u in chunk)
           if (u.owners case final names?
-              when written.contains((u.read.id, u.read.baseTitleKey)))
+              when undoBreak == 84 || (undoBreak == 85 ? written.any((w) => w.$1 == u.read.id) : written.contains((u.read.id, u.read.baseTitleKey))))
             (
               trackId: u.read.id,
               names: TrackNames({TrackNameTable.albumArtists: names}),

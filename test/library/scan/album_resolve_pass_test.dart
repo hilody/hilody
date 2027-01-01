@@ -1,3 +1,4 @@
+import 'package:hilody/src/foundation/undo_break.dart';
 import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
@@ -33,6 +34,16 @@ class _SaveMeanwhile extends ScanYield {
 }
 
 void main() {
+  for (final number in const [0, 83, 84, 85]) {
+    group('break $number:', () {
+      setUp(() => undoBreak = number);
+      tearDown(() => undoBreak = 0);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late AppDatabase db;
   late ScanFolder localFolder;
 
