@@ -185,8 +185,9 @@ extension PluginRowView on PluginRow {
 
   /// Whether this row is a music source that can play: only those count for
   /// the Free rule. A stored manifest that cannot be read still counts; only a
-  /// readable `script` map without `stream` does not. `watchStreaming` answers
-  /// the same in SQL.
+  /// readable `script` map with `music.search` and no `music.stream` (or the
+  /// old `search` and no `stream`) does not. `watchStreaming` answers the same
+  /// in SQL.
   bool get takesMusicSlot {
     if (pluginKind != PluginKind.streaming) return false;
     try {
@@ -196,13 +197,16 @@ extension PluginRowView on PluginRow {
             : manifestJson,
       );
       final scripts = json is Map ? json['script'] : null;
-      return scripts is! Map || scripts['stream'] != null;
+      return scripts is! Map ||
+          scripts['music.stream'] != null ||
+          scripts['stream'] != null ||
+          scripts['music.search'] == null && scripts['search'] == null;
     } on FormatException {
       return true;
     }
   }
 
-  /// A music source without `stream`: it has no song to keep.
+  /// A music source without a stream script: it has no song to keep.
   bool get isViewOnly => pluginKind == PluginKind.streaming && !takesMusicSlot;
 
   /// The install source; null only for a row the CHECKs would have refused.

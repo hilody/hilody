@@ -177,6 +177,14 @@ void main() {
         (row.manifestJson, false),
         ('\uFEFF${row.manifestJson}', false),
         ('{"script":{"search":"s.js","stream":"t.js"}}', true),
+        ('{"script":{"search":"s.js"}}', false),
+        ('{"script":{"music.search":"s.js","music.stream":"t.js"}}', true),
+        ('{"script":{"music.search":"s.js"}}', false),
+        ('\uFEFF{"script":{"music.search":"s.js"}}', false),
+        // No search script of either form: it counts.
+        ('{"script":{}}', true),
+        ('{"script":{"tab":"t.js"}}', true),
+        ('{"script":["s.js"]}', true),
         // Unreadable or odd: still counted, as before.
         ('{}', true),
         ('{"script":"s.js"}', true),
