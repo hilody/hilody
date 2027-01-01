@@ -2,7 +2,6 @@ import 'package:logging/logging.dart';
 
 import '../repos/catalog_cache.dart';
 import '../../domain/install/install_result.dart';
-import '../store/plugin_row_types.dart';
 import '../store/plugin_repo_rows.dart';
 import '../store/plugin_rows.dart';
 import 'plugin_activity.dart';

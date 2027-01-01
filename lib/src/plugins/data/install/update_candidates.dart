@@ -2,7 +2,6 @@ import '../../../database/tables.dart';
 import '../../domain/catalog/catalog.dart';
 import '../../domain/install/install_result.dart';
 import '../../domain/install/update_diff.dart';
-import '../../domain/package/plugin_kind.dart';
 import '../repos/catalog_cache.dart';
 import '../store/plugin_row_types.dart';
 
