@@ -143,7 +143,21 @@ final class MatchIgnored extends MatchOutcome {
 /// the user started something else meanwhile. It outlives the page.
 class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
   @override
-  Map<PlayKey, MatchEntry> build() => const {};
+  Map<PlayKey, MatchEntry> build() {
+    // What was learnt about a source's songs goes when the source goes.
+    final sources = ref.container.listen(remoteSourcesProvider, (before, now) {
+      bool removed(PlayKey key) =>
+          before?.nameOf(key.installId) != null &&
+          now.stateOfInstall(key.installId) == TrackSourceState.removed;
+      if (!state.keys.any(removed)) return;
+      state = {
+        for (final e in state.entries)
+          if (!removed(e.key)) e.key: e.value,
+      };
+    });
+    ref.onDispose(sources.close);
+    return const {};
+  }
 
   Future<MatchOutcome> play(
     PlayKey key,

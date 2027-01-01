@@ -283,7 +283,9 @@ was playing goes on until a version is there.
   (`PlayerController.playNow`) in place of the playing version. The menus of a
   whole album or playlist offer no save, playlist or queue row.
 - **Note:** a view-only source's first tab shows a card saying so until closed
-  (`online.infoNoteClosed`, not backed up).
+  (`online.infoNoteClosed`, not backed up). It is closed per install
+  (`infoNoteId`), so installing the source again shows it again. A removed
+  source also takes the "not sure" and "not found" rows of the session.
 
 ## Remote cover cache and colours
 

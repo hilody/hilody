@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/state/play/play_requests.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -15,6 +18,17 @@ import 'match_fakes.dart';
 
 const PlayKey _a = (installId: 'view', itemId: 'a');
 const PlayKey _b = (installId: 'view', itemId: 'b');
+
+RemoteSources _installed({required bool live}) => RemoteSources({
+  _a.installId: RemoteSourceEntry(
+    name: 'Apple Music',
+    live: live,
+    account: null,
+    locked: false,
+  ),
+});
+
+final _sources = StateProvider<RemoteSources>((_) => _installed(live: true));
 
 void main() {
   late FakeMatcher matcher;
@@ -32,6 +46,7 @@ void main() {
         playbackCommandsProvider.overrideWithValue(commands),
         playOverrulesProvider.overrideWithValue(overrules),
         playingSourcesProvider.overrideWithValue(AsyncData([playingRow('yt')])),
+        remoteSourcesProvider.overrideWith((ref) => ref.watch(_sources)),
       ],
     );
     addTearDown(container.dispose);
@@ -59,6 +74,19 @@ void main() {
     final call = commands.calls.single as PlayTracksCall;
     expect(call.tracks, [const TrackId(1)]);
     expect(call.context.label, 'Apple Music');
+    expect(entry(_a), isNull);
+  });
+
+  test('a removed source takes what was learnt about its songs', () async {
+    final asked = tap(_a);
+    await pumpEventQueue();
+    matcher.lookups.single.answer(Unsure([version('yt', 'Hello', ms: 260000)]));
+    await asked;
+    expect(entry(_a), isA<MatchPending>());
+
+    container.read(_sources.notifier).state = _installed(live: false);
+    await pumpEventQueue();
+
     expect(entry(_a), isNull);
   });
 

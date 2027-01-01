@@ -333,7 +333,10 @@ void main() {
     await tester.tap(iconButton(KIcons.close));
     await tester.pumpAndSettle();
     expect(note, findsNothing);
-    expect(settings.read('online.infoNoteClosed'), ['another', 'audius']);
+    expect(settings.read('online.infoNoteClosed'), [
+      'another',
+      startsWith('audius@'),
+    ]);
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(SourceTabPager)),

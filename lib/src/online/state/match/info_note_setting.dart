@@ -8,8 +8,8 @@ import '../../../platform/state/settings_providers.dart';
 
 final _log = Logger('online.match');
 
-/// Settings key `online.infoNoteClosed`: the view-only sources whose note the
-/// user closed.
+/// Settings key `online.infoNoteClosed`: the view-only installs whose note the
+/// user closed, as [infoNoteId].
 final Setting<List<String>> onlineInfoNoteClosedSetting = Setting(
   'online.infoNoteClosed',
   const [],
@@ -19,16 +19,24 @@ final Setting<List<String>> onlineInfoNoteClosedSetting = Setting(
   encode: (ids) => ids,
 );
 
+/// One install of a source: installing it again shows its note again, also
+/// when nothing saw it gone.
+String infoNoteId(String installId, int installedAt) =>
+    '$installId@$installedAt';
+
 class OnlineInfoNoteClosed extends SettingNotifier<List<String>> {
   OnlineInfoNoteClosed() : super(onlineInfoNoteClosedSetting);
 
-  void close(String installId) {
-    if (!state.contains(installId)) _write([...state, installId]);
+  void close(String id) {
+    if (!state.contains(id)) _write([...state, id]);
   }
 
   /// Drops the sources that are no longer [installed].
   void keepOnly(Set<String> installed) {
-    final kept = [...state.where(installed.contains)];
+    final kept = [
+      for (final id in state)
+        if (installed.contains(id.split('@').first)) id,
+    ];
     if (kept.length != state.length) _write(kept);
   }
 
