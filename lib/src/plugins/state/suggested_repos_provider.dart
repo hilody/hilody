@@ -68,12 +68,18 @@ final repoSuggestionsProvider = Provider.autoDispose<List<SuggestedRepo>>((
   final chat = ref.watch(chatPluginsUsableProvider);
   final added = {for (final repo in repos) repo.url};
   final installed = {for (final plugin in plugins) ?plugin.repoUrl};
-  return [
+  final left = [
     for (final entry in suggested)
       if (!added.contains(entry.url) &&
           !entry.coveredBy.any(added.contains) &&
           (chat || entry.kinds.any((k) => k != SuggestedRepoKind.skill)))
         _underInstalledAddress(entry, installed),
+  ];
+  // Two entries can end up under one address: adding it once answers both.
+  final urls = <String>{};
+  return [
+    for (final entry in left)
+      if (urls.add(entry.url)) entry,
   ];
 });
 

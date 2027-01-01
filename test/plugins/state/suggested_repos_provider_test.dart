@@ -194,11 +194,12 @@ void main() {
       List<RepoView> added = const [],
       List<PluginRow> live = const [],
       bool pluginsRead = true,
+      List<SuggestedRepo> list = testSuggestedRepos,
     }) async {
       final container = ProviderContainer(
         overrides: [
           suggestedReposProvider.overrideWith(
-            (ref) => Stream<List<SuggestedRepo>>.value(testSuggestedRepos),
+            (ref) => Stream<List<SuggestedRepo>>.value(list),
           ),
           repoViewsProvider.overrideWithValue(
             repos == null ? AsyncData(added) : const AsyncLoading(),
@@ -276,6 +277,18 @@ void main() {
         expect(urls['Hilody Plugins'], offered);
       });
     }
+
+    test('two entries under one address are offered once', () async {
+      const other = SuggestedRepo(
+        name: 'Other plugins',
+        url: 'https://example.com/other.json',
+        kinds: {SuggestedRepoKind.plugin},
+        coveredBy: {covering},
+      );
+      final list = [...testSuggestedRepos, other];
+      expect(await left(list: list), [...builtIn, 'Other plugins']);
+      expect(await left(list: list, live: [_from(covering)]), builtIn);
+    });
 
     test('empty until the repositories and the plugins are read', () async {
       expect(await left(repos: const Stream.empty()), isEmpty);
