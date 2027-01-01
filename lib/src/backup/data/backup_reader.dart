@@ -11,6 +11,7 @@ import '../../database/tables/library_track_edits_tables.dart'
 import '../../database/tables/library_track_tables.dart' show TrackStatus;
 import '../../database/tables/plugin_tables.dart' show PluginOriginValues;
 import '../../foundation/path/posix_path.dart';
+import '../../foundation/undo_break.dart';
 import '../../library/data/edits/track_edits_store.dart';
 import '../../library/domain/scan/release_type.dart';
 import '../../library/domain/tags/extra_tags.dart' show extraTagsVersion;
@@ -282,8 +283,10 @@ class BackupReader {
             .customSelect(
               "SELECT json_extract(payload, '\$.id') AS id FROM "
               '(SELECT value AS payload FROM json_each(?)) WHERE '
-              '$songFileKey IN (SELECT k FROM backup_song_keys) OR '
-              '$songTagKey IN (SELECT k FROM backup_song_keys)',
+              '${undoBreak == 47 ? '0' : songFileKey} IN '
+              '(SELECT k FROM backup_song_keys) OR '
+              '${undoBreak == 48 ? '0' : songTagKey} IN '
+              '(SELECT k FROM backup_song_keys)',
               variables: [Variable(jsonEncode(songs))],
             )
             .get();
@@ -314,7 +317,7 @@ class BackupReader {
     ]);
     return [
       for (final row in rows)
-        if (edits[row['uid']] case final edit?)
+        if (edits[row['uid']] case final edit? when undoBreak != 51)
           _originals({...row}, edit)
         else
           row,

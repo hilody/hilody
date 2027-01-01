@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../foundation/undo_break.dart';
 import '../../database/database.dart' show runPlayStatsBulk;
 import '../../foundation/ids/ulid.dart';
 import '../../media/domain/play_context.dart';
@@ -76,10 +77,12 @@ class PlayLogWriter {
       if (to != null) '$playedAt < ?',
     ];
     return runPlayStatsBulk(_db, () async {
-      final gone = await _db.customUpdate(
-        'DELETE FROM restore_pending WHERE ${waiting.join(' AND ')}',
-        variables: vars,
-      );
+      final gone = undoBreak == 4
+          ? 0
+          : await _db.customUpdate(
+              'DELETE FROM restore_pending WHERE ${waiting.join(' AND ')}',
+              variables: vars,
+            );
       if (gone > 0) _db.notifyUpdates({const TableUpdate('restore_pending')});
       return _db.customUpdate(
         'DELETE FROM play_log WHERE ${where.join(' AND ')}',

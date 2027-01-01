@@ -1,3 +1,4 @@
+import '../../../foundation/undo_break.dart';
 import '../../domain/backup_format.dart';
 import 'import_library.dart';
 import 'import_matching.dart';
@@ -15,7 +16,9 @@ Future<void> applyBatch(
   List<int>? ids,
 ]) async {
   // Every song line is read by now: the parts after them use the matches.
-  if (part != BackupPart.sources && part != BackupPart.tracks) {
+  if (undoBreak != 44 &&
+      part != BackupPart.sources &&
+      part != BackupPart.tracks) {
     await resolveClaims(s);
   }
   switch (part) {
@@ -24,6 +27,7 @@ Future<void> applyBatch(
     case BackupPart.tracks:
       await loadSongLines(s, batch);
       await matchSongs(s);
+      if (undoBreak == 46) await resolveClaims(s);
       await createSongs(s);
     case BackupPart.libraryTracks:
       await importLibraryTracks(s, batch);

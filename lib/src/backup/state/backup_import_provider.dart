@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import '../../foundation/undo_break.dart';
+
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -176,7 +179,7 @@ class BackupImportNotifier extends Notifier<BackupImportState> {
     final work = ref.read(backupWorkProvider.notifier);
     if (ref.read(backupWorkProvider) == BackupWork.export) return;
     state = const BackupImportRunning();
-    if (work.retrying case final retry?) await retry;
+    if (work.retrying case final retry? when undoBreak != 21) await retry;
     if (!ref.mounted) return;
     if (!work.take(BackupWork.import)) {
       state = ready;

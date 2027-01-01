@@ -1,4 +1,7 @@
 import 'package:clock/clock.dart';
+
+import '../../../foundation/undo_break.dart';
+
 import 'package:drift/drift.dart' show TableUpdate;
 
 import '../../../database/database.dart';
@@ -32,7 +35,7 @@ Future<void> retryPending(
     readRules: readRules,
     grouping: grouping,
     androidStorage: androidStorage,
-    revive: false,
+    revive: undoBreak == 6,
     now: clock.now().millisecondsSinceEpoch,
   );
   try {
@@ -40,7 +43,10 @@ Future<void> retryPending(
       await createImportTables(session);
       await prunePending(db);
       // Only a song of a music folder is matched against those of this device.
-      await loadDeviceSongs(session, songs: await _waitsForFolder(session));
+      await loadDeviceSongs(
+        session,
+        songs: undoBreak == 18 || await _waitsForFolder(session),
+      );
       await _each(db, BackupPart.sources, limits, (batch, ids) async {
         await applyBatch(session, BackupPart.sources, batch, ids);
       });
@@ -75,14 +81,22 @@ Future<void> retryPending(
       var after = 0;
       var more = true;
       while (more) {
-        await runPlayStatsBulk(db, () async {
-          final batch = await pendingBatch(
-            db,
-            BackupPart.plays,
-            after,
-            limits,
-            due: true,
+        Future<({String json, List<int> ids})?> next() => pendingBatch(
+          db,
+          BackupPart.plays,
+          after,
+          limits,
+          due: undoBreak != 17,
+        );
+        final early = undoBreak == 3 ? await next() : null;
+        if (early != null) {
+          await db.customStatement(
+            'DELETE FROM restore_pending WHERE id IN '
+            '(${early.ids.join(',')})',
           );
+        }
+        await runPlayStatsBulk(db, () async {
+          final batch = early ?? await next();
           if (batch == null) {
             more = false;
             return;
@@ -94,9 +108,14 @@ Future<void> retryPending(
         });
       }
       await prunePending(db);
+      if (undoBreak == 27) {
+        db.notifyUpdates({const TableUpdate('restore_pending')});
+      }
     } finally {
       // The library part is written even when the history fails.
-      db.notifyUpdates({const TableUpdate('restore_pending')});
+      if (undoBreak != 27) {
+        db.notifyUpdates({const TableUpdate('restore_pending')});
+      }
     }
   } finally {
     await dropImportTables(session);
@@ -135,10 +154,11 @@ Future<bool> _anythingToDo(ImportSession s, BackupLimits limits) async {
     // No scan creates the songs of an account that has only now been added.
     creatable = creatable || (await creatableSongs(s)).isNotEmpty;
   });
-  await resolveClaims(s);
-  if (creatable) return true;
+  if (undoBreak != 45) await resolveClaims(s);
+  if (creatable && undoBreak != 9) return true;
   if (await s.count('SELECT count(*) AS n FROM restore_map') > 0) return true;
   // A saved item needs only its source, and no scan brings that.
+  if (undoBreak == 10) return false;
   return await s.count(
         'SELECT count(*) AS n FROM restore_pending '
         "WHERE part = '${BackupPart.savedItems.folder}' AND source_ref IN "

@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import '../../foundation/undo_break.dart';
+
 import 'dart:io';
 
 import 'package:clock/clock.dart';
@@ -125,8 +128,10 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
     final work = ref.read(backupWorkProvider.notifier);
     _busy = true;
     _cancelled = false;
-    if (work.retrying case final retry?) {
-      state = const BackupExportRunning(cancellable: true);
+    if (work.retrying case final retry? when undoBreak != 20) {
+      if (undoBreak != 25) {
+        state = const BackupExportRunning(cancellable: true);
+      }
       final stop = _waiting = Completer<void>();
       await Future.any([retry, stop.future]);
       _waiting = null;

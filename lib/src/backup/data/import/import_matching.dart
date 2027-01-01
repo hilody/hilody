@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show QueryRow;
 
+import '../../../foundation/undo_break.dart';
 import '../../../database/tables/library_source_tables.dart' show SourceKind;
 import '../../../database/tables/library_track_tables.dart' show TrackStatus;
 import 'import_session.dart';
@@ -26,7 +27,8 @@ Future<void> loadDeviceSongs(ImportSession s, {bool songs = true}) async {
   // None turned on is none scanned: the first one is still to come.
   s.foldersScanned =
       await s.count(
-        'SELECT count(*) > 0 AND count(m.last_scan_at) = count(*) AS n '
+        'SELECT ${undoBreak == 24 ? '' : 'count(*) > 0 AND '}'
+        'count(m.last_scan_at) = count(*) AS n '
         'FROM source_mounts AS m '
         'JOIN sources AS c ON c.id = m.source_id '
         "WHERE c.kind = '${SourceKind.local}' AND c.deleted_at IS NULL "
@@ -46,11 +48,13 @@ Future<void> _loadSongs(ImportSession s) async {
     "WHERE c.kind = '${SourceKind.local}' AND c.deleted_at IS NULL",
   );
   // What a waiting song lost before: a later run must not give it that song.
-  await s.run(
-    'INSERT OR IGNORE INTO restore_lost SELECT p.row_key, t.id '
-    "FROM restore_pending AS p, json_each(p.payload, '\$.lost') AS j "
-    "JOIN tracks AS t ON t.uid = j.value WHERE p.part = 'tracks'",
-  );
+  if (undoBreak != 34) {
+    await s.run(
+      'INSERT OR IGNORE INTO restore_lost SELECT p.row_key, t.id '
+      "FROM restore_pending AS p, json_each(p.payload, '\$.lost') AS j "
+      "JOIN tracks AS t ON t.uid = j.value WHERE p.part = 'tracks'",
+    );
+  }
 }
 
 /// Puts the song lines of [batch] in `restore_batch`.
@@ -112,10 +116,11 @@ Future<void> matchSongs(ImportSession s) async {
     'FROM restore_batch AS b $_ofFolder '
     'JOIN restore_tracks AS r ON r.title = b.title AND r.artist = b.artist '
     'AND r.album IS b.album AND abs(r.duration_ms - b.duration_ms) <= 2000 '
-    'WHERE $_unmatched '
+    'WHERE $_unmatched ${undoBreak == 50 ? 'AND $_notLost' : ''} '
     'AND b.edited = 0 AND r.edited = 0 AND r.gone = 0 '
     'GROUP BY b.n HAVING count(*) = 1) AS f '
-    'WHERE NOT EXISTS (SELECT 1 FROM restore_lost AS l '
+    'WHERE ${undoBreak == 36 ? '1 OR ' : ''}NOT EXISTS ('
+    'SELECT 1 FROM restore_lost AS l '
     'WHERE l.uid = f.uid AND l.track_id = f.id)',
   );
   await _claim(s, {
@@ -128,11 +133,12 @@ Future<void> matchSongs(ImportSession s) async {
 /// in common from the end. A tie names nothing.
 Future<void> _claimFiles(ImportSession s) async {
   final candidates = await s.rows(
-    'SELECT b.uid, b.rel_path AS wanted, r.id, r.rel_path, $_notLost AS free '
+    'SELECT b.uid, b.rel_path AS wanted, r.id, r.rel_path, ${undoBreak == 35 ? '1' : _notLost} AS free '
     'FROM restore_batch AS b $_ofFolder '
     'JOIN restore_tracks AS r ON r.name = ${fileName('b.rel_path')} '
     'AND r.size_bytes = b.size_bytes '
-    'WHERE $_unmatched AND r.gone = 0',
+    'WHERE $_unmatched AND r.gone = 0 '
+    '${undoBreak == 49 ? 'AND $_notLost' : ''}',
   );
   final best = <String, ({int score, int? id})>{};
   for (final row in candidates) {
@@ -181,19 +187,22 @@ Future<void> resolveClaims(ImportSession s) async {
     'max(score) OVER (PARTITION BY track_id) AS top, '
     'count(*) OVER (PARTITION BY track_id, score) AS equals '
     'FROM restore_claim) '
-    'WHERE score = top AND equals = 1 '
-    'AND track_id NOT IN (SELECT track_id FROM restore_map)',
+    'WHERE ${undoBreak == 30 ? '1' : 'score = top'} '
+    'AND ${undoBreak == 31 ? '1' : 'equals = 1'} '
+    '${undoBreak == 32 ? '' : 'AND track_id NOT IN (SELECT track_id FROM restore_map)'}',
   );
-  await s.run(
-    'UPDATE restore_pending SET payload = json_insert('
-    "json_insert(payload, '\$.lost', json('[]')), '\$.lost[#]', t.uid) "
-    'FROM restore_claim AS c JOIN tracks AS t ON t.id = c.track_id '
-    "WHERE restore_pending.part = 'tracks' "
-    'AND restore_pending.row_key = c.uid '
-    'AND c.uid NOT IN (SELECT uid FROM restore_map) '
-    'AND NOT EXISTS (SELECT 1 FROM '
-    "json_each(restore_pending.payload, '\$.lost') WHERE value = t.uid)",
-  );
+  if (undoBreak != 33) {
+    await s.run(
+      'UPDATE restore_pending SET payload = json_insert('
+      "json_insert(payload, '\$.lost', json('[]')), '\$.lost[#]', t.uid) "
+      'FROM restore_claim AS c JOIN tracks AS t ON t.id = c.track_id '
+      "WHERE restore_pending.part = 'tracks' "
+      'AND restore_pending.row_key = c.uid '
+      'AND c.uid NOT IN (SELECT uid FROM restore_map) '
+      'AND NOT EXISTS (SELECT 1 FROM '
+      "json_each(restore_pending.payload, '\$.lost') WHERE value = t.uid)",
+    );
+  }
   await s.run('DELETE FROM restore_claim');
 }
 
