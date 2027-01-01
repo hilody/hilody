@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/data/stream_proxy/loopback_listener.dart';
 import 'package:hilody/src/online/data/proxy/playthroughs.dart';
+import 'package:hilody/src/online/data/proxy/plugin_stream_cache.dart';
 import 'package:hilody/src/online/data/proxy/proxy_handler.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
@@ -59,6 +60,7 @@ class HlsRig {
     ProxyLimits limits = hlsRigLimits,
     OpenClock clock = const SystemOpenClock(),
     NetworkCost? cost,
+    PluginStreamCache? cache,
   }) async {
     final up = await HlsUpstream.start();
     final w = await ProxyWorld.start(limits: limits, clock: clock, cost: cost);
@@ -84,6 +86,7 @@ class HlsRig {
       clock: w.clock,
       limits: limits,
       wake: w.wake,
+      cache: cache,
       onCut: (p, offset, failure) =>
           w.cuts.add((url: p.url, offset: offset, failure: failure)),
     );

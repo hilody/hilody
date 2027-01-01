@@ -109,6 +109,7 @@ class RemoteStream extends Playable {
     String? installId,
     RemoteOrigin? origin,
     required this.sourceName,
+    this.cached = false,
   }) : assert((origin == null) != (installId == null)),
        _origin = origin,
        _installId = installId;
@@ -121,6 +122,10 @@ class RemoteStream extends Playable {
   RemoteOrigin get origin => _origin ?? PluginOrigin(_installId!);
   String get installId => (origin as PluginOrigin).installId;
   final String sourceName;
+
+  /// The whole song is stored on this device, so it plays without the
+  /// network. Not part of the identity: it is the same stream either way.
+  final bool cached;
 
   @override
   bool operator ==(Object other) =>

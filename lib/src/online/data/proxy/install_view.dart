@@ -1,4 +1,5 @@
-import '../../../database/tables.dart' show PluginRow;
+import '../../../database/row_uids.dart';
+import '../../../database/tables.dart' show PluginRow, SourceKind;
 import '../../../plugins/data/store/plugin_row_types.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/package/plugin_manifest.dart';
@@ -25,6 +26,10 @@ class InstallView {
 
   /// `sources.account` of the install's source row.
   final String? account;
+
+  /// `sources.uid` of the install, whether or not its row exists yet.
+  String get sourceUid =>
+      sourceUidForRemote(SourceKind.plugin, account, installId);
 
   /// What an upstream request of this install is judged against.
   UpstreamSite get site => UpstreamSite(installId: installId, sourceName: name);

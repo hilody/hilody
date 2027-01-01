@@ -22,15 +22,24 @@ import '../support/controller_harness.dart';
 void main() {
   late Directory root;
   late MemorySettingsStore settings;
+  late _OpenedStores opened;
 
   setUp(() async {
+    opened = _OpenedStores();
     root = await Directory.systemTemp.createTemp('store');
     settings = MemorySettingsStore();
   });
-  tearDown(() => root.delete(recursive: true));
+  tearDown(() async {
+    // A container closes its store without waiting, and closing still writes.
+    for (final store in opened.stores) {
+      await store.close();
+    }
+    await root.delete(recursive: true);
+  });
 
   ProviderContainer container([List<Override> more = const []]) {
     final c = ProviderContainer(
+      observers: [opened],
       overrides: [
         settingsStoreProvider.overrideWithValue(settings),
         appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
@@ -268,4 +277,13 @@ void main() {
       for (final i in [0, 3, 2, 1]) uid[h.tracks[i].value],
     ]);
   });
+}
+
+final class _OpenedStores extends ProviderObserver {
+  final stores = <StreamStore>[];
+
+  @override
+  void didAddProvider(ProviderObserverContext context, Object? value) {
+    if (value is StreamStore) stores.add(value);
+  }
 }

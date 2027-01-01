@@ -2,24 +2,34 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:drift/drift.dart' show TableUpdateQuery, innerJoin;
+import 'package:flutter/foundation.dart' show setEquals, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import '../../database/database.dart';
 import '../../database/state/database_providers.dart';
+import '../../extension/state/extension_providers.dart';
+import '../../extension/state/extension_registry.dart';
+import '../../foundation/async/serial_chain.dart';
 import '../../foundation/domain/stored_data.dart';
 import '../../platform/domain/setting.dart';
 import '../../platform/state/platform_providers.dart';
 import '../../platform/state/settings_providers.dart';
+import '../../plugins/state/plugin_store_providers.dart';
+import '../data/stream_cache/stream_entry_file.dart';
 import '../data/stream_cache/stream_store.dart';
 import '../domain/playback_settings.dart';
 import 'playback_providers.dart';
 import 'player_ready.dart';
 
+final _log = Logger('playback.stream_cache');
+
 /// The one stream cache of the app, also while it is off (a limit of zero
 /// stores nothing and empties the folder). Only the main isolate may read it
-/// (the folder lock works within one isolate). Nothing waits for its opening
-/// scan: until that ends, songs play from the network.
+/// (the folder lock works within one isolate). Until its opening scan ends,
+/// songs play from the network.
 final streamStoreProvider = Provider<StreamStore>((ref) {
   // Read, not watched: a new limit goes into the same store. Another store
   // would not get the folder, and playback would be rebuilt mid-song.
@@ -46,6 +56,142 @@ final streamStoreProvider = Provider<StreamStore>((ref) {
   });
   return store;
 });
+
+/// `tracks.id` of the songs stored whole that an open would still play: rows
+/// and menus show them as playable without the network. One query each time the
+/// set of stored songs changes, none while there are none.
+final cachedTrackIdsProvider = StreamProvider.autoDispose<Set<int>>((ref) {
+  final store = ref.watch(streamStoreProvider);
+  final db = ref.watch(appDatabaseProvider);
+  final configs = ref.watch(pluginConfigStoreProvider);
+  final registry = ref.watch(extensionRegistryProvider);
+  final out = StreamController<Set<int>>();
+  final work = SerialChain();
+  Set<String>? asked;
+  Set<int>? sent;
+  Future<void> refresh() async {
+    if (out.isClosed) return;
+    final songs = store.wholeSongs();
+    final codes = songs.keys.toSet();
+    if (setEquals(asked, codes)) return;
+    asked = codes;
+    var ids = <int>{};
+    try {
+      if (songs.isNotEmpty) {
+        ids = await _playableTracks(
+          db,
+          store,
+          (install) async => (await configs.read(install)).values,
+          registry,
+          songs.values.toSet(),
+        );
+      }
+    } on Object catch (e) {
+      _log.warning('stored songs unread: ${e.runtimeType}');
+      // Rows keep what they show until the next change asks again.
+      asked = null;
+      ids = sent ?? ids;
+    }
+    if (!out.isClosed && !setEquals(sent, ids)) out.add(sent = ids);
+  }
+
+  void later() => unawaited(work.run(refresh));
+  final changes = store.changes.listen((_) => later());
+  // A rescanned file or a changed plugin setting outdates copies without the
+  // store changing.
+  final rows = db
+      .tableUpdates(TableUpdateQuery.onAllTables([db.pluginData, db.tracks]))
+      .listen((_) {
+        asked = null;
+        later();
+      });
+  unawaited(store.ready.then((_) => later()));
+  ref.onDispose(() {
+    unawaited(changes.cancel());
+    unawaited(rows.cancel());
+    unawaited(out.close());
+  });
+  return out.stream;
+});
+
+/// Of the tracks [uids] name, those whose copy the open would take: the rules
+/// of the cloud and plugin routes, over one query.
+Future<Set<int>> _playableTracks(
+  AppDatabase db,
+  StreamStore store,
+  Future<Map<String, Object?>> Function(String installId) config,
+  ExtensionRegistry registry,
+  Set<String> uids,
+) async {
+  final query =
+      db.select(db.tracks).join([
+          innerJoin(db.sources, db.sources.id.equalsExp(db.tracks.sourceId)),
+        ])
+        ..where(db.tracks.uid.isIn(uids))
+        ..where(db.sources.deletedAt.isNull());
+  final signatures = <String, String>{};
+  final ids = <int>{};
+  for (final row in await query.get()) {
+    final track = row.readTable(db.tracks);
+    final source = row.readTable(db.sources);
+    final plugin = source.kind == SourceKind.plugin;
+    // By the locator as it is now: a moved song has another key.
+    final copy = store.whole(
+      StreamKey(
+        plugin ? StreamRoute.plugin : StreamRoute.cloud,
+        source.uid,
+        track.locator,
+      ),
+    );
+    if (copy == null) continue;
+    final bool plays;
+    if (plugin) {
+      final install = source.root;
+      if (install == null) continue;
+      plays =
+          copy.info.configSignature ==
+          (signatures[install] ??= streamConfigSignature(
+            await config(install),
+          ));
+    } else {
+      plays =
+          cloudRowStreams(track.status, track.scanError) &&
+          copy.info.stillMatches(
+            sizeBytes: track.sizeBytes,
+            revision: track.revision,
+            refreshesSongs:
+                registry
+                    .cloudSource(source.kind)
+                    ?.source
+                    .traits
+                    .refreshesSongs ??
+                false,
+          );
+    }
+    if (plays) ids.add(track.id);
+  }
+  return ids;
+}
+
+/// [cachedTrackIdsProvider] once, for the menus: whether any of [ids] is in it.
+Future<bool> readTrackCached(
+  ProviderContainer container,
+  Iterable<int> ids, {
+  Duration limit = const Duration(milliseconds: 500),
+}) async {
+  final hold = container.listen(cachedTrackIdsProvider, (_, _) {});
+  try {
+    final cached = await container
+        .read(cachedTrackIdsProvider.future)
+        .timeout(limit);
+    return ids.any(cached.contains);
+  } on Object catch (e) {
+    _log.fine('stored songs unknown: ${e.runtimeType}');
+    return false;
+  } finally {
+    hold.close();
+  }
+}
 
 /// The stream cache as stored data: its size, clearing it and its state.
 class StreamCacheStorage implements StoredData {

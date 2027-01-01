@@ -119,10 +119,25 @@ class CacheSession {
   /// Size of the file being stored; null when this playback stores nothing.
   int? get total => _total;
 
+  /// The stored copy of the song, when it was made under [configSignature].
+  /// Any other stays on disk until a new one replaces it, and is never read.
+  StreamCopy? get current {
+    final copy = store.lookup(key);
+    return copy?.info.configSignature == configSignature ? copy : null;
+  }
+
+  /// Drops a copy of another config, for a song that will not be stored again.
+  void dropOutdated() {
+    final copy = store.lookup(key);
+    if (copy != null && copy.info.configSignature != configSignature) {
+      unawaited(store.dropCopy(copy));
+    }
+  }
+
   /// Takes the stored copy of the song, when it is complete and its file
   /// opens.
   Future<bool> useStored() async {
-    final copy = store.lookup(key);
+    final copy = current;
     if (copy == null || !copy.ranges.covers(copy.info.total)) return false;
     final reader = await store.openReader(copy);
     if (reader == null) return false;
@@ -165,6 +180,13 @@ class CacheSession {
     unawaited(drop ? store.dropCopy(copy) : store.closeCopy(copy));
   }
 
+  /// The source forbids keeping the song: nothing more of this playback is
+  /// stored, and what was stored before is dropped.
+  void forbid() {
+    _giveUp(drop: false);
+    unawaited(store.drop(key));
+  }
+
   /// Before the first byte, takes the partial copy an earlier playback left,
   /// if upstream still sends the same bytes right before its first gap.
   /// Another file drops it. A track failure for those bytes leaves it unused,
@@ -199,7 +221,7 @@ class CacheSession {
       );
       return cancel.isCancelled ? const Err(null) : const Ok(null);
     }
-    final copy = store.lookup(key);
+    final copy = current;
     if (copy == null) {
       _looked = true;
       return const Ok(null);
@@ -235,9 +257,10 @@ class CacheSession {
           same = value != null;
       }
     }
-    if (_closed) {
+    // A refusal to store may have arrived with the answer just checked.
+    if (_closed || _off) {
       unawaited(reader?.close());
-      return const Err(null);
+      return _closed ? const Err(null) : const Ok(null);
     }
     _looked = true;
     // The check went over the current link.
@@ -387,7 +410,10 @@ class CacheSession {
       if (_waiting != null) await _askForResumed(clock, answerWithin);
       return;
     }
-    if (total > maxFileBytes || total > store.capBytes ~/ 2) return;
+    if (total > maxFileBytes || total > store.capBytes ~/ 2) {
+      dropOutdated();
+      return;
+    }
     _total = total;
     _waiting = [];
     final copy = await _newCopy(total, format, clock, answerWithin);
