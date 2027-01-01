@@ -265,8 +265,7 @@ void main() {
       TrackReadingOverride(
         enabled: true,
         style: readingStyleNames.first,
-        source: ReadingSourceMode.aiPlugin,
-        aiPlugin: (installId: 'ai', installedAt: 5),
+        source: ReadingSourceMode.onDeviceOnly,
       ),
       now: 800,
     );
@@ -322,7 +321,7 @@ void main() {
       ),
       await song(
         'track_reading_prefs',
-        'x.enabled, x.style, x.source, x.ai_plugin, x.updated_at',
+        'x.enabled, x.style, x.source, x.updated_at',
       ),
       await song('track_translation_prefs', 'x.target_lang, x.updated_at'),
       await all(
@@ -346,20 +345,6 @@ void main() {
         ),
     ];
   }
-
-  Future<void> installAiPlugin() => insertRow(db, 'plugins', {
-    'install_id': 'ai',
-    'kind': 'lyrics',
-    'name': 'AI',
-    'version': 1,
-    'api_version': 1,
-    'manifest_json': '{}',
-    'package_sha256': 'sum',
-    'consented_hosts_json': '[]',
-    'origin': 'file',
-    'installed_at': 77,
-    'updated_at': 1,
-  });
 
   /// The files of the old folder, found here by a scan.
   Future<void> scan(int sourceId) async {
@@ -393,7 +378,6 @@ void main() {
       expect(rows.single.values, everyElement(isNotNull));
     }
     final file = await exported(old);
-    await installAiPlugin();
     await scan(await folder('L-new'));
     await account('W-new');
 
@@ -402,10 +386,6 @@ void main() {
     expect((result.invalid, result.waiting), (0, 0));
     expect(await state(db), want);
     expect((result.counts.excludedFolders, result.counts.cloudFolders), (1, 1));
-    expect(
-      await one('SELECT ai_plugin_installed_at FROM track_reading_prefs'),
-      77,
-    );
     expect(
       await one('SELECT uid FROM lyrics_pins'),
       lyricsPinUid('here-1-a.mp3'),
@@ -420,7 +400,6 @@ void main() {
     final old = await oldDevice();
     final want = await state(old);
     final file = await exported(old);
-    await installAiPlugin();
     expect((await run(file)).waiting, greaterThan(0));
 
     final here = await folder('L-new');
@@ -1058,4 +1037,53 @@ void main() {
       });
     }
   }
+
+  test('a file never has the lyrics of a song sent to an AI', () async {
+    final here = await folder('L-new');
+    final a = TrackId(await track(here, 'a.mp3'));
+    await track(here, 'b.mp3');
+    await scanned(here);
+    await ReadingPrefsStore(db).setOverride(
+      a,
+      const TrackReadingOverride(source: ReadingSourceMode.onDeviceOnly),
+      now: 100,
+    );
+    Row reading(String track, ReadingSourceMode source) => {
+      'track': track,
+      'enabled': 1,
+      'source': source.name,
+      'ai_plugin': 'ai',
+      'updated_at': 500,
+    };
+
+    final result = await run(
+      backup({
+        BackupPart.sources: [_folderSource],
+        BackupPart.tracks: [
+          song('a', 'L-old', 'a.mp3'),
+          song('b', 'L-old', 'b.mp3'),
+          song('c', 'L-old', 'c.mp3'),
+        ],
+        BackupPart.trackReadingPrefs: [
+          reading('a', ReadingSourceMode.aiPlugin),
+          reading('b', ReadingSourceMode.auto),
+          // Its song is not here.
+          reading('c', ReadingSourceMode.aiPlugin),
+        ],
+      }),
+    );
+
+    expect((result.invalid, result.waiting), (0, 0));
+    expect(await pendingCount(db).getSingle(), 0);
+    expect(
+      await all(
+        'SELECT t.locator, p.source, p.ai_plugin FROM track_reading_prefs AS p '
+        'JOIN tracks AS t ON t.id = p.track_id ORDER BY t.locator',
+      ),
+      [
+        {'locator': 'a.mp3', 'source': 'onDeviceOnly', 'ai_plugin': null},
+        {'locator': 'b.mp3', 'source': 'auto', 'ai_plugin': null},
+      ],
+    );
+  });
 }

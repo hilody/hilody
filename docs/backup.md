@@ -335,9 +335,13 @@ All in the library transaction; a line whose song or source is not here waits.
   in `restore_pending` (`part = 'unexcluded'`, `row_key` the song `uid`), and no
   file excludes that song again. The user can still exclude it by hand. A song
   restored before this mark existed has none, so one import can exclude it.
-- A reading choice of an AI plugin takes the install time of the plugin on this
-  device; without the plugin the choice is left out. A `lyrics_pins` `uid` is
-  made from the song of this device.
+- A file may come from someone else, so none may have the app send lyrics or
+  song names somewhere the user did not choose here. A reading line that reads
+  by an AI plugin (`source` = `aiPlugin`) is dropped: not written, not kept
+  waiting, not counted as invalid. No line sets `ai_plugin`. The other per-song
+  parts only narrow what is done, or pick a language for the translation
+  service already chosen here. A `lyrics_pins` `uid` is made from the song of
+  this device.
 - Edited songs are built again by the `TrackRebuilder` of their source, their
   albums regrouped, and a chosen cover follows a renamed album or artist.
   `TrackEditsService.save` is not used: it would ask which album to join. The

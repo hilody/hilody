@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import '../../../database/database.dart';
 import '../../../database/playlist_entry_sql.dart' show jsonList;
 import '../../domain/backup_format.dart';
+import 'import_edits.dart' show notAiReading;
 import 'import_matching.dart' show fileName;
 import 'import_plays.dart';
 import 'import_session.dart';
@@ -147,13 +148,19 @@ _waiting(BackupPart part, {required bool retry}) {
     BackupPart.songSpeeds ||
     BackupPart.trackLyricsChoices ||
     BackupPart.lyricsPins ||
-    BackupPart.trackReadingPrefs ||
     BackupPart.trackTranslationPrefs => (
       key: _field('track'),
       track: track,
       source: null,
       payload: withTrack,
       where: _unmapped,
+    ),
+    BackupPart.trackReadingPrefs => (
+      key: _field('track'),
+      track: track,
+      source: null,
+      payload: withTrack,
+      where: '$_unmapped AND $notAiReading',
     ),
     BackupPart.lyricsRejects => (
       key:

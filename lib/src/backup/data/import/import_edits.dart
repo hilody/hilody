@@ -3,6 +3,7 @@ library;
 
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
+import '../../../lyrics/domain/reading/reading_prefs.dart';
 import '../../domain/backup_format.dart';
 import 'import_session.dart';
 
@@ -106,21 +107,22 @@ Future<void> importTranslationPrefs(ImportSession s, String batch) =>
       where: 'length(x.target_lang) BETWEEN 2 AND 7',
     );
 
-/// The chosen AI plugin is the install of this device; without it the choice
-/// is left out.
+/// Whether the waiting reading line `x.value` may be used. A file may come from someone else,
+/// and one that reads a song by AI would have the app send its lyrics to the
+/// plugin.
+final notAiReading =
+    "json_extract(x.value, '\$.source') IS NOT "
+    "'${ReadingSourceMode.aiPlugin.name}'";
+
+/// No file chooses the AI plugin of a song: the one chosen here stays.
 Future<void> importReadingPrefs(ImportSession s, String batch) => _keepLater(
   s,
   batch,
   'track_reading_prefs',
-  fields: ['enabled', 'style', 'source', 'ai_plugin'],
-  derived: {
-    'ai_plugin': 'p.install_id',
-    'ai_plugin_installed_at': 'p.installed_at',
-  },
-  join:
-      'LEFT JOIN plugins AS p ON p.install_id = x.ai_plugin '
-      'AND p.removed_at IS NULL',
-  where: 'coalesce(x.enabled, x.style, x.source, p.install_id) IS NOT NULL',
+  fields: ['enabled', 'style', 'source'],
+  where:
+      'coalesce(x.enabled, x.style, x.source) IS NOT NULL AND '
+      "x.source IS NOT '${ReadingSourceMode.aiPlugin.name}'",
 );
 
 Future<void> importLyricsPins(ImportSession s, String batch) async {
