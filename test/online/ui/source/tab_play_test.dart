@@ -162,6 +162,13 @@ void main() {
         ]),
       ),
       play: play,
+      // A shelf plays under the plugin's name, so it needs the row.
+      overrides: [
+        installedPluginProvider('audius')
+            .overrideWithValue(AsyncData(audius())),
+        onlineCapabilitiesProvider('audius')
+            .overrideWithValue(const OnlineCapabilities()),
+      ],
     );
     await tester.tap(find.text('Blinding Lights 0'));
     await tester.drag(find.text('Save Your Tears 1'), const Offset(-2000, 0));
