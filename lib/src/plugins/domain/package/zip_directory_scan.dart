@@ -29,7 +29,7 @@ PackageProblemError _notZip(String reason) =>
 ///
 /// - zip64 and multi-disk archives (a plugin of at most 5 MiB never needs
 ///   them);
-/// - more than [maxZipEntries] entries (`TooManyEntries`), counted on the end
+/// - more than [maxEntries] entries (`TooManyEntries`), counted on the end
 ///   record first and again while walking, stopping at the first record over
 ///   the cap;
 /// - a walk that does not end exactly at the announced count and size;
@@ -42,7 +42,7 @@ PackageProblemError _notZip(String reason) =>
 ///   or flags.
 ///
 /// Throws [PackageProblemError]: `NotAZip` unless stated.
-int scanZipDirectory(Uint8List bytes) {
+int scanZipDirectory(Uint8List bytes, {int maxEntries = maxZipEntries}) {
   final data = ByteData.sublistView(bytes);
   final end = _findEndRecord(bytes, data);
   if (end < 0) throw _notZip('no end record');
@@ -62,14 +62,14 @@ int scanZipDirectory(Uint8List bytes) {
   if (thisDisk != 0 || directoryDisk != 0 || diskEntries != total) {
     throw _notZip('multi-disk');
   }
-  if (total > maxZipEntries) throw const PackageProblemError(TooManyEntries());
+  if (total > maxEntries) throw const PackageProblemError(TooManyEntries());
   if (offset + size > end) throw _notZip('directory out of range');
 
   var position = offset;
   var walked = 0;
   final ranges = <(int, int)>[];
   while (position < offset + size) {
-    if (walked >= maxZipEntries) {
+    if (walked >= maxEntries) {
       throw const PackageProblemError(TooManyEntries());
     }
     if (position + 46 > offset + size ||

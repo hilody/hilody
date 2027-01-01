@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/backup/data/backup_exporter.dart';
+import 'package:hilody/src/backup/data/backup_file_reader.dart';
 import 'package:hilody/src/backup/data/backup_reader.dart';
 import 'package:hilody/src/backup/domain/backup_columns.dart';
 import 'package:hilody/src/backup/domain/backup_format.dart';
@@ -16,6 +17,7 @@ import 'package:hilody/src/database/tables/library_cover_tables.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/plugins/domain/package/zip_directory_scan.dart';
 
 import '../database/support/test_db.dart';
 import '../support/memory_settings_store.dart';
@@ -422,7 +424,7 @@ final Map<String, List<Row>> _expected = {
       'uid': 'pe-1',
       'playlist': 'pl-1',
       'track': 'trk-1',
-      'sort_key': 'a',
+      'sort_key': 'a0',
       'added_at': 10,
       'updated_at': 11,
     },
@@ -430,7 +432,7 @@ final Map<String, List<Row>> _expected = {
       'uid': 'pe-2',
       'playlist': 'favorites',
       'track': 'trk-3',
-      'sort_key': 'a',
+      'sort_key': 'a0',
       'added_at': 20,
       'updated_at': 21,
     },
@@ -438,7 +440,7 @@ final Map<String, List<Row>> _expected = {
       'uid': 'pe-3',
       'playlist': 'pl-1',
       'track': 'trk-2',
-      'sort_key': 'b',
+      'sort_key': 'a1',
       'added_at': 30,
       'updated_at': 31,
     },
@@ -823,9 +825,9 @@ Future<void> _fill(AppDatabase db) async {
     'updated_at': at + 1,
     'deleted_at': deletedAt,
   });
-  await entry('pe-1', road, t1, 'a', 10);
-  await entry('pe-2', favorites, t3, 'a', 20);
-  await entry('pe-3', road, t2, 'b', 30);
+  await entry('pe-1', road, t1, 'a0', 10);
+  await entry('pe-2', favorites, t3, 'a0', 20);
+  await entry('pe-3', road, t2, 'a1', 30);
   await entry('pe-removed', road, t5, 'c', 40, 41);
   await entry('pe-queue', queue, t5, 'a', 50);
   await entry('pe-gone', gone, t5, 'a', 60);
@@ -1355,6 +1357,37 @@ void main() {
       lines['sources']!.map((l) => l['uid']),
       unorderedEquals(['src-local', 'src-plugin', 'src-cover']),
     );
+  });
+
+  test('a file with every box passes the zip directory scan', () async {
+    await _fill(db);
+    await export();
+
+    expect(scanZipDirectory(target.readAsBytesSync()), unzip(target).length);
+    expect(
+      unzip(target).keys.where((n) => n.startsWith('covers/')),
+      isNotEmpty,
+    );
+  });
+
+  test('a reader takes every line the app writes, unchanged', () async {
+    await _fill(db);
+    await export();
+    final reader = BackupFileReader(target);
+
+    final summary = await reader.inspect();
+    expect(summary.dropped, 0);
+    expect(summary.choices, BackupChoice.values.toSet());
+    expect(summary.createdAt, 12345);
+    expect(summary.appVersion, '9.9.9');
+
+    final read = <String, List<Row>>{};
+    await for (final batch in reader.batches()) {
+      (read[batch.part.folder] ??= []).addAll(
+        (jsonDecode(batch.json) as List<Object?>).cast<Row>(),
+      );
+    }
+    expect(read, _lines(_expected));
   });
 
   test('songs of removed sources keep their song and source lines', () async {

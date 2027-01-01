@@ -90,6 +90,13 @@ class SkinSelfcheckFilePicker implements DocumentPicker {
   }) async => null;
 
   @override
+  Future<Result<void, DocumentError>> readFile(
+    PickedDocument doc,
+    File target, {
+    required int maxBytes,
+  }) async => const Err(DocumentError.unsupported);
+
+  @override
   Future<Result<Uint8List, DocumentError>> read(
     PickedDocument doc, {
     required int maxBytes,

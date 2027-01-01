@@ -50,7 +50,7 @@ the map below).
 | [docs/lyrics-translation.md](lyrics-translation.md) | Lyrics translation chunking, caching, translation plugins | done |
 | [docs/ai.md](ai.md) | AI chat engine (`lib/src/ai/` domain, data, state) | done |
 | [docs/ai-ui.md](ai-ui.md) | AI chat UI surfaces, Ask AI entries, AI settings | done |
-| [docs/backup.md](backup.md) | `backup/` file format, what goes in, writer, fields an import matches on | done |
+| [docs/backup.md](backup.md) | `backup/` file format, what goes in, writer, reader and its rules, fields an import matches on | done |
 | [docs/fonts.md](fonts.md) | Font selection, catalog downloads, custom font imports | done |
 
 ## Old to new name map
