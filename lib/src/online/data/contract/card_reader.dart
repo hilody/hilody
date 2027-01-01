@@ -94,9 +94,7 @@ List<CardRef> readCardArtists(Object? raw) {
 CardRef? _readAlbum(Map<Object?, Object?> raw) {
   final album = raw['album'];
   final albums = raw['albums'];
-  final first = album is Map
-      ? album
-      : albums is List && albums.isNotEmpty && albums.first is Map
+  final first = albums is List && albums.isNotEmpty && albums.first is Map
       ? albums.first as Map
       : null;
   final name =

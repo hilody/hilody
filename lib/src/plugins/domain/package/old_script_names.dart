@@ -16,7 +16,6 @@ const _renames = <PluginKind, Map<String, String>>{
     'playlist': 'music.playlist',
     'related': 'music.related',
     'autocomplete': 'music.suggest',
-    'resolve': 'music.link',
     'lyrics': 'music.lyrics',
   },
   PluginKind.lyrics: {'search': 'lyrics.search', 'lyrics': 'lyrics.get'},

@@ -117,7 +117,7 @@ class PluginInstaller {
     // Dropping `stream` would leave the saved songs of a playing source dead.
     // A row whose manifest cannot be read can still be replaced.
     if (live != null &&
-        (_rows.manifestOf(live)?.playsMusic ?? false) &&
+        (_rows.manifestOf(live)?.scripts.containsKey('stream') ?? false) &&
         !held.package.manifest.playsMusic) {
       return const InstallRefused(InstallFailure.kindChange);
     }

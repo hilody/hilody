@@ -6,6 +6,7 @@ const _loggedInputScripts = {
   'music.lyrics',
   'lyrics.search',
   'lyrics.get',
+  'info.search',
 };
 
 /// Longest `configAppend` value, in characters.

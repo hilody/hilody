@@ -87,7 +87,7 @@ String _sentBody(
 
   final pageField = field('page');
   // The last part: names stored by older chats have no role.
-  final verb = run?.script.split('.').last;
+  final verb = run?.script;
   final isHome = pageArg == 'home' || verb == 'home' || pageField == 'home';
   if (isHome) {
     return isRunning

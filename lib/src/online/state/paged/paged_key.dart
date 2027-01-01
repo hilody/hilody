@@ -41,6 +41,6 @@ typedef PagedKey = ({BrowseKey browse, PagedScript script, String input});
 /// fixed script such as `music.stream` or `music.search`, an unknown or malformed name).
 String? pagedScriptKey(DeclaredScripts scripts, PagedScript script) =>
     switch (script) {
-      GenreScript() => 'music.genre',
+      GenreScript() => 'genre',
       DeclaredScript(:final key) => scripts.resolve(key) == key ? key : null,
     };

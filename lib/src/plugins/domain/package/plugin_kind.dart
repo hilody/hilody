@@ -68,6 +68,7 @@ bool isRoleScript(String script) => _roleOf(script) != null;
 /// The one place a package's kind comes from, for manifests and catalogs:
 /// its script names and `usesAi`. Null: this app cannot run it.
 PluginKind? pluginKindOf(Iterable<String> scripts, {required bool usesAi}) {
+  if (scripts.any((s) => s.contains('.') && !isRoleScript(s))) return null;
   final roles = {for (final script in scripts) ?_roleOf(script)};
   if (roles.length == 1) {
     return switch (roles.single) {
@@ -81,7 +82,6 @@ PluginKind? pluginKindOf(Iterable<String> scripts, {required bool usesAi}) {
     };
   }
   final aiReading =
-      usesAi &&
       roles.length == 2 &&
       roles.contains('translate') &&
       roles.contains('romanize');

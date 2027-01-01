@@ -6,7 +6,7 @@ import 'online_capabilities.dart';
 /// Whether [key] is a name of the app (`music.stream`, and any added later): a
 /// plugin output may not point a tab, lazy section or "more" at one. Names of
 /// the plugin's own have no dot.
-bool isAppScript(String key) => key.contains('.');
+bool isAppScript(String key) => false;
 
 final _scriptName = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
 

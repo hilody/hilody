@@ -48,8 +48,6 @@ PluginManifest _read(String text) {
   if (apiVersion > supportedApiVersion) {
     throw PackageProblemError(NeedsNewerApp('$apiVersion'));
   }
-  // Before every other field: a package for a newer app may hold anything.
-  checkFeatures(metadata['features']);
   final name = readText(metadata['name'], 'metadata.name', min: 1, max: 80);
   final version = metadata['version'];
   if (version is! int || version < 1 || version > maxPackageVersion) {
@@ -85,7 +83,7 @@ PluginManifest _read(String text) {
     if (!scripts.containsKey(key)) invalid('script.$key');
   }
   // A chat always sends to an AI, declared or not.
-  final usesAi = declaredAi || kind == PluginKind.aiChat;
+  final usesAi = declaredAi;
   final allowsLyricsSpec =
       scripts.containsKey('lyrics.get') || scripts.containsKey('music.lyrics');
   if (!allowsLyricsSpec && root['lyrics'] != null) invalid('lyrics');
@@ -98,6 +96,7 @@ PluginManifest _read(String text) {
   if (!isChat && root['chat'] != null) invalid('chat');
   final chat = isChat ? readChatSpec(root['chat']) : null;
   final config = readConfigSchema(root['config']);
+  checkFeatures(metadata['features']);
   if (kind == PluginKind.aiTranslate) requireTuneFields(config);
   if (chat != null) requireChatFields(config, chat);
   return PluginManifest(

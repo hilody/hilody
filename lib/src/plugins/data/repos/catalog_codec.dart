@@ -100,9 +100,7 @@ String encodeCatalog(Catalog catalog) => encodeCatalogChecked(catalog).json;
 
 Map<String, Object?> _encodeEntry(CatalogEntry e) => {
   'slug': e.slug,
-  if (e.scripts == null) 'type': e.kind?.wire ?? 'unknown',
-  'scripts': ?e.scripts,
-  if (e.scripts != null && e.usesAi) 'usesAi': true,
+  'type': e.kind?.wire ?? 'unknown',
   'name': e.name,
   'version': e.version,
   'apiVersion': e.apiVersion,
