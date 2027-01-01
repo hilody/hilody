@@ -36,6 +36,39 @@ void main() {
     expect(rig.originals, [(songRow, null)]);
   });
 
+  testWidgets('a saved song of another source is one row', (tester) async {
+    final found = version('yt', 'Hello');
+    rig.matcher
+      ..library = [saved(found)]
+      ..answers['yt'] = (versions: [found], failure: null);
+    await rig.open(tester);
+    expect(find.textContaining('YouTube · 3:20'), findsOneWidget);
+    expect(find.textContaining('Thư viện'), findsNothing);
+  });
+
+  for (final fromLibrary in [false, true]) {
+    testWidgets('the remembered ${fromLibrary ? 'Library row' : 'version'} of '
+        'an online song stands once', (tester) async {
+      final found = version('yt', 'Hello');
+      final row = saved(found);
+      final info = (row.item as LibraryVersion).info;
+      rig.store
+        ..chosen = (
+          track: info.id,
+          targetInstall: fromLibrary ? null : 'yt',
+          targetItemId: fromLibrary ? null : info.relPath,
+        )
+        ..chosenInfo = info;
+      rig.matcher
+        ..library = [row]
+        ..answers['yt'] = (versions: [found], failure: null);
+      await rig.open(tester);
+      expect(find.textContaining('Đang dùng · YouTube'), findsOneWidget);
+      expect(find.textContaining('YouTube · 3:20'), findsOneWidget);
+      expect(find.textContaining('Thư viện'), findsNothing);
+    });
+  }
+
   testWidgets('closing plays nothing', (tester) async {
     rig.matcher.answers['yt'] = (versions: const [], failure: null);
     await rig.open(tester);

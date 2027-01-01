@@ -113,7 +113,10 @@ class OtherSourceRig {
     playMatcherProvider.overrideWithValue(matcher),
     onlineTrackWriterProvider.overrideWithValue(writer),
     trackRowLoaderProvider.overrideWithValue(
-      (ids) async => [if (ids.contains(songRow)) songInfo],
+      (ids) async => [
+        if (ids.contains(songRow)) songInfo,
+        if (store.chosenInfo case final info? when ids.contains(info.id)) info,
+      ],
     ),
     playFailuresProvider.overrideWithValue({
       if (failure case final kind?) songRow: PlayFailure(kind),

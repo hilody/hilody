@@ -18,6 +18,7 @@ import '../../state/source/playing_sources_provider.dart';
 import '../states/failure_style.dart';
 import '../states/online_plugin_links.dart';
 import '../states/rate_length.dart';
+import 'open_other_source.dart' show otherSongOf;
 import 'version_row.dart';
 
 const _width = 460.0;
@@ -64,6 +65,9 @@ Future<PlayVersion?> showChooseVersionSheet(
   ),
 );
 
+/// A listed row: what a tap gives, the answer it is told by and its group.
+typedef _Found = ({PlayVersion item, PlayMatch<PlayVersion> match, bool main});
+
 /// Words of another take that are said as "Bản live".
 final _liveWords = RegExp(
   '^(?:live|concert|ao vivo|en vivo|ライブ|라이브)',
@@ -84,6 +88,22 @@ bool _isMain(PlayMatch<PlayVersion> m) =>
     m.sameSong &&
         m.match.reasons.length == 1 &&
         m.match.reasons.single == SongMatchReason.durationUnknown;
+
+/// [version] as listed: an online song saved in the Library is its source's.
+PlayVersion _asListed(PlayVersion version) {
+  if (version case LibraryVersion(:final info)) {
+    if (otherSongOf(info) case final song?) {
+      return SourceVersion(song.installId, song.card);
+    }
+  }
+  return version;
+}
+
+/// Equal for two versions that are one recording.
+Object? _recording(PlayVersion version) => switch (_asListed(version)) {
+  LibraryVersion(:final info) => info.id,
+  SourceVersion(:final installId, :final card) => (installId, card.id),
+};
 
 class _ChooseVersion extends ConsumerStatefulWidget {
   const _ChooseVersion({
@@ -192,19 +212,41 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
   }
 
   /// Not a row already pinned, nor a Library copy of an excluded source.
-  bool _listed(PlayMatch<PlayVersion> m) => switch (m.item) {
-    LibraryVersion(:final info) =>
-      !widget.exclude.contains(info.remote?.installId) &&
-          !widget.pinned.any(
-            (p) => p is LibraryVersion && p.info.id == info.id,
-          ),
-    SourceVersion(:final installId, :final card) => !widget.pinned.any(
-      (p) =>
-          p is SourceVersion &&
-          p.installId == installId &&
-          p.card.id == card.id,
-    ),
-  };
+  bool _listed(PlayMatch<PlayVersion> m) {
+    if (m.item case LibraryVersion(:final info)
+        when widget.exclude.contains(info.remote?.installId)) {
+      return false;
+    }
+    final recording = _recording(m.item);
+    return !widget.pinned.any((p) => _recording(p) == recording);
+  }
+
+  bool _isCurrent(PlayVersion version) =>
+      widget.isCurrent?.call(version) ?? false;
+
+  /// One row per recording, at the place it was first found. The source's
+  /// answer takes over the Library's; a tap still gives the one in use.
+  List<_Found> _merged(Iterable<PlayMatch<PlayVersion>> versions) {
+    final byRecording = <Object?, List<PlayMatch<PlayVersion>>>{};
+    for (final m in versions) {
+      if (_listed(m)) (byRecording[_recording(m.item)] ??= []).add(m);
+    }
+    return [
+      for (final same in byRecording.values)
+        () {
+          final best =
+              same.where((m) => m.item is SourceVersion).firstOrNull ??
+              same.first;
+          return (
+            item:
+                same.map((m) => m.item).where(_isCurrent).firstOrNull ??
+                best.item,
+            match: best,
+            main: same.any(_isMain),
+          );
+        }(),
+    ];
+  }
 
   String _name(String installId) =>
       ref.read(remoteSourcesProvider).nameOf(installId) ?? '';
@@ -230,14 +272,11 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
     final soft = theme.colorScheme.onSurfaceVariant;
     final wanted = widget.wanted;
     final search = _search;
-    final versions = [
-      for (final m in search?.versions ?? widget.versions)
-        if (_listed(m)) m,
-    ];
+    final versions = _merged(search?.versions ?? widget.versions);
     final failed = search?.failed ?? widget.failed;
     final busy = search == null || search.busy;
-    final main = versions.where(_isMain);
-    final other = versions.where((m) => !_isMain(m));
+    final main = versions.where((v) => v.main);
+    final other = versions.where((v) => !v.main);
     final empty = !busy && versions.isEmpty && failed.isEmpty;
     final ms = wanted.durationMs;
     // "Pick one" needs one to pick: with only failed sources there is none.
@@ -260,16 +299,16 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
       skipTraversal: true,
       onKeyEvent: identical(version, first) ? _onFirstRowKey : null,
       child: VersionRow(
-        version: version,
+        version: _asListed(version),
         take: take,
         wantedMs: wantedMs,
-        current: widget.isCurrent?.call(version) ?? false,
+        current: _isCurrent(version),
         onTap: () => Navigator.of(context).pop(version),
       ),
     );
-    Widget found(PlayMatch<PlayVersion> m) => row(
-      m.item,
-      take: _takeName(l10n, m.match.candidate.version),
+    Widget found(_Found v) => row(
+      v.item,
+      take: _takeName(l10n, v.match.match.candidate.version),
       wantedMs: ms,
     );
     Widget inset(Widget child) => Padding(

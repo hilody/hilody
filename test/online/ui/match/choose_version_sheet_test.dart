@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/domain/match/play_candidate.dart';
 import 'package:hilody/src/online/domain/match/play_result.dart';
@@ -26,6 +28,7 @@ void main() {
     List<String> sources = const ['yt'],
     List<PlayMatch<PlayVersion>> versions = const [],
     Map<String, OnlineFailure> failed = const {},
+    bool Function(PlayVersion version)? isCurrent,
     double width = 412,
     double textScale = 1,
   }) async {
@@ -65,6 +68,7 @@ void main() {
                   change: change,
                   versions: versions,
                   failed: failed,
+                  isCurrent: isCurrent,
                 ),
                 child: const Text('open'),
               ),
@@ -93,6 +97,90 @@ void main() {
     await tester.tap(find.text('Hello (Live)'));
     await tester.pumpAndSettle();
     expect(picked, same(live.item));
+  });
+
+  // As "Đổi bản" tells it for a remembered Library row.
+  bool inUse(PlayVersion v) =>
+      v is LibraryVersion && v.info.id == const TrackId(3);
+
+  testWidgets('a saved online song and its source are one row, in use once', (
+    tester,
+  ) async {
+    final found = version('yt', 'Hello', ms: 201000);
+    final row = saved(found, sure: false);
+    matcher.library = [row];
+    matcher.answers['yt'] = (versions: [found], failure: null);
+    await open(tester, change: true, isCurrent: inUse);
+    expect(find.text('Hello'), findsOneWidget);
+    expect(find.textContaining('Đang dùng · YouTube'), findsOneWidget);
+    expect(find.textContaining('Thư viện'), findsNothing);
+    // The source is sure of it, whatever the Library's words say.
+    expect(find.text('Có thể là bản khác'), findsNothing);
+    await tester.tap(find.text('Hello'));
+    await tester.pumpAndSettle();
+    expect(picked, same(row.item));
+  });
+
+  testWidgets('a late source answer joins the row already shown', (
+    tester,
+  ) async {
+    final found = version('yt', 'Hello', ms: 201000);
+    matcher.library = [saved(found)];
+    await open(tester, sources: ['yt'], change: true);
+    expect(find.textContaining('YouTube · 3:21'), findsOneWidget);
+    // From the sheet's title: the sheet itself shrinks with the spinner gone.
+    double at() =>
+        tester.getTopLeft(find.text('Hello')).dy -
+        tester.getTopLeft(find.text('Đổi bản')).dy;
+    final before = at();
+    matcher.late['yt']!.complete((versions: [found], failure: null));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello'), findsOneWidget);
+    expect(at(), before);
+    await tester.tap(find.text('Hello'));
+    await tester.pumpAndSettle();
+    expect(picked, same(found.item));
+  });
+
+  testWidgets('a failed source keeps the saved row', (tester) async {
+    final row = saved(version('yt', 'Hello', ms: 201000));
+    matcher.library = [row];
+    matcher.answers['yt'] = (
+      versions: const [],
+      failure: const OnlineFailure(OnlineFailureKind.server),
+    );
+    await open(tester, change: true);
+    expect(find.textContaining('YouTube · 3:21'), findsOneWidget);
+    await tester.tap(find.text('Hello'));
+    await tester.pumpAndSettle();
+    expect(picked, same(row.item));
+  });
+
+  testWidgets('a file on the device stays a Library row of its own', (
+    tester,
+  ) async {
+    final found = version('yt', 'Hello', ms: 201000);
+    matcher.library = [
+      PlayMatch<PlayVersion>(
+        const LibraryVersion(
+          TrackInfo(
+            id: TrackId(4),
+            title: 'Hello',
+            artist: 'Adele',
+            durationMs: 201000,
+            status: TrackAvailability.present,
+            relPath: 'hello.mp3',
+          ),
+        ),
+        sure: true,
+        sameSong: true,
+        match: found.match,
+      ),
+    ];
+    matcher.answers['yt'] = (versions: [found], failure: null);
+    await open(tester, change: true);
+    expect(find.text('Hello'), findsNWidgets(2));
+    expect(find.textContaining('Thư viện · 3:21'), findsOneWidget);
   });
 
   testWidgets('retry asks the failed source alone', (tester) async {
