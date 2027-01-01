@@ -261,16 +261,20 @@ Iterable<String> storageStrings(String json, {bool nestedKeys = false}) {
   }
 }
 
-// [stored] and the strings inside it when it is JSON text: `localStorage` holds
-// only strings, so a script saves its tokens with `JSON.stringify`. A loop, not
-// recursion: the nesting is the script's choice.
+final _tokenLike = RegExp(r'^(?=.*[0-9])[A-Za-z0-9_.~+/=|%-]+$');
+
+// [stored] and the token-like strings inside it when it is JSON text:
+// `localStorage` holds only strings, so a script saves its tokens with
+// `JSON.stringify`. Scripts cache whole pages the same way, and an artist named
+// like the service must not hide its server name. A loop, not recursion: the
+// nesting is the script's choice.
 Iterable<String> _withJsonStrings(String stored) sync* {
   final pending = <(Object?, int)>[(stored, 0)];
   while (pending.isNotEmpty) {
     final (value, depth) = pending.removeLast();
     switch (value) {
       case String():
-        yield value;
+        if (depth == 0 || _tokenLike.hasMatch(value)) yield value;
         if (depth < _maxJsonDepth &&
             (value.startsWith('{') ||
                 value.startsWith('[') ||

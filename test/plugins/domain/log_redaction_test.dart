@@ -176,6 +176,22 @@ void main() {
       expect(r.text('q QuotedSecret99 abc auth'), 'q *** abc auth');
     });
 
+    test('names in a cached page do not hide the server name', () {
+      final r = LogRedactor(
+        storageJsons: [
+          jsonEncode({
+            'page': jsonEncode({
+              'tracks': [
+                {'artist': 'NhacCuaTui', 'site': 'www.nhaccuatui.com'},
+              ],
+            }),
+          }),
+        ],
+      );
+      expect(r.host('graph.nhaccuatui.com'), 'graph.nhaccuatui.com');
+      expect(r.host('www.nhaccuatui.com'), 'www.nhaccuatui.com');
+    });
+
     test('a configAppend value and a header value', () {
       final r = redactor(
         append: ['Dich sang tieng Viet thoai mai'],
