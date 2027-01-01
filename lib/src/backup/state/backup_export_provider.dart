@@ -115,8 +115,12 @@ class BackupExportNotifier extends Notifier<BackupExportState> {
   }) async {
     if (_busy || choices.isEmpty) return;
     final work = ref.read(backupWorkProvider.notifier);
-    if (!work.take(BackupWork.export)) return;
     _busy = true;
+    if (work.retrying case final retry?) await retry;
+    if (!ref.mounted || !work.take(BackupWork.export)) {
+      _busy = false;
+      return;
+    }
     _cancelled = false;
     state = const BackupExportIdle();
 

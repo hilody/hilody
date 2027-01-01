@@ -56,7 +56,8 @@ class PlayLogWriter {
   /// Deletes the live rows whose `played_at` is in `[from, to)` (a missing side
   /// is open, none at all is the whole log) and returns how many went.
   /// `play_stats` is recomputed for the tracks touched, in the same
-  /// transaction.
+  /// transaction. Imported plays of the range that still wait for their song
+  /// go too.
   Future<int> deleteRange({int? from, int? to}) {
     final where = ['deleted_at IS NULL'];
     final vars = <Variable>[];
@@ -68,12 +69,22 @@ class PlayLogWriter {
       where.add('played_at < ?');
       vars.add(Variable.withInt(to));
     }
-    return runPlayStatsBulk(
-      _db,
-      () => _db.customUpdate(
+    const playedAt = "json_extract(payload, '\$.played_at')";
+    final waiting = [
+      "part = 'plays'",
+      if (from != null) '$playedAt >= ?',
+      if (to != null) '$playedAt < ?',
+    ];
+    return runPlayStatsBulk(_db, () async {
+      final gone = await _db.customUpdate(
+        'DELETE FROM restore_pending WHERE ${waiting.join(' AND ')}',
+        variables: vars,
+      );
+      if (gone > 0) _db.notifyUpdates({const TableUpdate('restore_pending')});
+      return _db.customUpdate(
         'DELETE FROM play_log WHERE ${where.join(' AND ')}',
         variables: vars,
-      ),
-    );
+      );
+    });
   }
 }

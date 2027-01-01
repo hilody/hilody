@@ -5524,8 +5524,8 @@
   "settingsImportNothingDesc": "Mọi thứ trong tệp đã có trên máy",
   "settingsImportPartial": "Đã nhập, còn một phần chưa xong",
   "settingsImportPartialDesc": "Một phần lỗi, nhập lại tệp để làm nốt",
-  "settingsImportUnmatched": "{n} mục chưa tìm thấy bài",
-  "@settingsImportUnmatched": {
+  "settingsImportPending": "{n} mục đang chờ bài",
+  "@settingsImportPending": {
     "placeholders": {
       "n": {
         "type": "int",
@@ -5533,7 +5533,21 @@
       }
     }
   },
-  "settingsImportUnmatchedDesc": "Quét nhạc xong thì nhập lại tệp này",
+  "settingsImportPendingDesc": "Tự gắn vào khi quét thấy bài, hoặc khi bạn thêm lại tài khoản",
+  "settingsImportPendingDrop": "Bỏ",
+  "settingsImportPendingDropLabel": "Bỏ mục đang chờ",
+  "settingsImportPendingDropTitle": "Bỏ {n} mục đang chờ?",
+  "@settingsImportPendingDropTitle": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsImportPendingDropMessage": "Lượt nghe, bài trong playlist và chỉnh sửa của những bài chưa tìm thấy sẽ không được gắn vào nữa.\n\nMuốn lấy lại thì nhập tệp sao lưu lần nữa.",
+  "settingsImportPendingDropped": "Đã bỏ mục đang chờ",
+  "settingsImportPendingKeepFile": "Tự gắn vào khi quét thấy bài hoặc khi bạn thêm lại tài khoản. Giữ tệp này tới khi hết mục chờ",
   "settingsImportInvalid": "{n} mục bị bỏ qua",
   "@settingsImportInvalid": {
     "placeholders": {

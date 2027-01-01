@@ -260,11 +260,11 @@ class _BackupImportPageState extends ConsumerState<BackupImportPage> {
                   ? null
                   : Text(message),
             ),
-            if (result.unmatched > 0)
+            if (result.waiting > 0)
               SetupRowFrame(
                 leading: const Icon(KIcons.clock),
-                title: Text(l.settingsImportUnmatched(result.unmatched)),
-                subtitle: Text(l.settingsImportUnmatchedDesc),
+                title: Text(l.settingsImportPending(result.waiting)),
+                subtitle: Text(l.settingsImportPendingKeepFile),
               ),
             if (invalid > 0)
               SetupRowFrame(

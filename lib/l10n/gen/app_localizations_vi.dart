@@ -7504,18 +7504,45 @@ class AppLocalizationsVi extends AppLocalizations {
       'Một phần lỗi, nhập lại tệp để làm nốt';
 
   @override
-  String settingsImportUnmatched(int n) {
+  String settingsImportPending(int n) {
     final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
       localeName,
     );
     final String nString = nNumberFormat.format(n);
 
-    return '$nString mục chưa tìm thấy bài';
+    return '$nString mục đang chờ bài';
   }
 
   @override
-  String get settingsImportUnmatchedDesc =>
-      'Quét nhạc xong thì nhập lại tệp này';
+  String get settingsImportPendingDesc =>
+      'Tự gắn vào khi quét thấy bài, hoặc khi bạn thêm lại tài khoản';
+
+  @override
+  String get settingsImportPendingDrop => 'Bỏ';
+
+  @override
+  String get settingsImportPendingDropLabel => 'Bỏ mục đang chờ';
+
+  @override
+  String settingsImportPendingDropTitle(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return 'Bỏ $nString mục đang chờ?';
+  }
+
+  @override
+  String get settingsImportPendingDropMessage =>
+      'Lượt nghe, bài trong playlist và chỉnh sửa của những bài chưa tìm thấy sẽ không được gắn vào nữa.\n\nMuốn lấy lại thì nhập tệp sao lưu lần nữa.';
+
+  @override
+  String get settingsImportPendingDropped => 'Đã bỏ mục đang chờ';
+
+  @override
+  String get settingsImportPendingKeepFile =>
+      'Tự gắn vào khi quét thấy bài hoặc khi bạn thêm lại tài khoản. Giữ tệp này tới khi hết mục chờ';
 
   @override
   String settingsImportInvalid(int n) {

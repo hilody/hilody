@@ -8346,7 +8346,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Part of it failed. Import the file again to finish.';
 
   @override
-  String settingsImportUnmatched(int n) {
+  String settingsImportPending(int n) {
     final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
       localeName,
     );
@@ -8355,15 +8355,48 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$nString items have no song yet',
-      one: '1 item has no song yet',
+      other: '$nString items waiting for their songs',
+      one: '1 item waiting for its song',
     );
     return '$_temp0';
   }
 
   @override
-  String get settingsImportUnmatchedDesc =>
-      'Import this file again once the music scan is done';
+  String get settingsImportPendingDesc =>
+      'Added when a scan finds the song, or when you add the account again';
+
+  @override
+  String get settingsImportPendingDrop => 'Discard';
+
+  @override
+  String get settingsImportPendingDropLabel => 'Discard waiting items';
+
+  @override
+  String settingsImportPendingDropTitle(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Discard $nString waiting items?',
+      one: 'Discard 1 waiting item?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsImportPendingDropMessage =>
+      'Plays, playlist songs and edits of songs not found yet will no longer be added.\n\nImport the backup file again to get them back.';
+
+  @override
+  String get settingsImportPendingDropped => 'Waiting items discarded';
+
+  @override
+  String get settingsImportPendingKeepFile =>
+      'Added when a scan finds the song or when you add the account again. Keep this file until nothing is waiting';
 
   @override
   String settingsImportInvalid(int n) {

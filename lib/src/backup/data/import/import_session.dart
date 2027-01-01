@@ -42,6 +42,9 @@ class ImportSession {
   int unmatched = 0;
   int invalid = 0;
 
+  /// Lines of the user kept in `restore_pending`.
+  int waiting = 0;
+
   Future<void> run(String sql, [List<Object?> args = const []]) =>
       db.customStatement(sql, args);
 
@@ -76,6 +79,7 @@ const _temporary = [
   'restore_lists',
   'restore_fav',
   'restore_items',
+  'restore_wait',
 ];
 
 /// The TEMP tables of a run. They live in memory, so they hold what matching
@@ -109,6 +113,9 @@ Future<void> createImportTables(ImportSession s) async {
     'CREATE TEMP TABLE restore_lists (uid TEXT PRIMARY KEY)',
     'CREATE TEMP TABLE restore_fav (track_id INTEGER PRIMARY KEY, uid TEXT)',
     'CREATE TEMP TABLE restore_items (uid TEXT PRIMARY KEY, id INTEGER)',
+    // The lines of one batch that wait.
+    'CREATE TEMP TABLE restore_wait (n INTEGER PRIMARY KEY, k TEXT, '
+        'track TEXT, source TEXT, payload TEXT)',
   ]) {
     await s.run(sql);
   }
