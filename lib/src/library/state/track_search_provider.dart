@@ -18,7 +18,8 @@ export '../domain/search/track_search.dart';
 
 /// The kinds of source whose songs may reach the AI: the device's files,
 /// plugin songs and the cloud sources in [cloud] that share with AI. Every
-/// other kind, one the app does not know included, is kept from it.
+/// other kind, one the app does not know included, is kept from it, and so are
+/// the songs of a plugin with `metadata.aiAccess: false` (`sourceKindWhere`).
 Set<String> aiSourceKinds(Iterable<CloudSourceEntry> cloud) => {
   SourceKind.local,
   SourceKind.plugin,

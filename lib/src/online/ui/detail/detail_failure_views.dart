@@ -72,7 +72,11 @@ class DetailFailedView extends StatelessWidget {
       ),
       OnlineFailureStyle.serverDown => aboveDock(
         context,
-        OnlineFailureView.serverDown(sourceName: sourceName, onRetry: retry),
+        OnlineFailureView.serverDown(
+          sourceName: sourceName,
+          installId: problemInstallId(failure, installId),
+          onRetry: retry,
+        ),
       ),
       _ => _Strip(
         child: OnlineFailureBand(

@@ -43,6 +43,7 @@ class StreamingRunClient {
     this._refreshAlbums,
     Duration streamWait = streamQueueWait,
     this._lockedIds,
+    this._onStreamQueued,
   }) : _isolate = run,
        _queueWait = streamWait,
        _queue = queue ?? InstallRunQueue();
@@ -53,6 +54,10 @@ class StreamingRunClient {
   final InstallRunQueue _queue;
   final Duration _queueWait;
   final Future<Set<String>> Function()? _lockedIds;
+
+  /// Told of a `music.stream` call before it waits for its turn: one that gives
+  /// up there never reaches the runner.
+  final void Function(PluginRunRequest request)? _onStreamQueued;
   final _autocompletes = <String, RunCancel>{};
 
   Future<OnlineResult<PageRead>> search(
@@ -253,6 +258,7 @@ class StreamingRunClient {
     Duration? maxWait,
     required Future<OnlineResult<T>> Function(RunOutcome outcome) finish,
   }) async {
+    _onStreamQueued?.call(request);
     final QueueResult<RunOutcome> result;
     try {
       result = await _queue.run<RunOutcome>(

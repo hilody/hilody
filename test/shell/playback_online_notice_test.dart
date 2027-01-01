@@ -12,6 +12,7 @@ import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/repeat_mode.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/plugins/state/source_problems_provider.dart';
 import 'package:hilody/src/shell/ui/playback_notice_listener.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -836,6 +837,124 @@ void main() {
       );
       final text = tester.getRect(find.textContaining('paused for'));
       expect(button.top, greaterThanOrEqualTo(text.bottom));
+    });
+  });
+
+  group('an extension\'s words on a busy source', () {
+    final calls = <String>[];
+    SourceProblem problem({bool action = true, SourceProblemButton? only}) =>
+        SourceProblem(
+          only: only,
+          text: (_) => 'Own sentence',
+          shortText: (_) => 'Own words',
+          actionLabel: action ? (_) => 'Own action' : null,
+          onAction: action ? (_) => calls.add('own') : null,
+        );
+    PausedSourceBusy busy({String songId = 'a', bool next = true}) =>
+        PausedSourceBusy(
+          sourceName: 'Audius',
+          retry: () => calls.add('retry'),
+          next: next ? () => calls.add('next') : null,
+          installId: 'i',
+          songId: songId,
+        );
+
+    Future<ProviderContainer> show(
+      WidgetTester tester,
+      PlaybackNotice notice, {
+      SourceProblem? attached,
+      double textScale = 1,
+    }) async {
+      calls.clear();
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      if (attached != null) {
+        container
+            .read(sourceProblemsProvider.notifier)
+            .attach('i', attached, songId: 'a');
+      }
+      await _show(
+        tester,
+        notice,
+        container: container,
+        textScale: textScale,
+        size: const Size(412, 800),
+      );
+      return container;
+    }
+
+    testWidgets('sentence and action replace the first button', (tester) async {
+      await show(tester, busy(), attached: problem());
+      expect(find.text('Own sentence'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Next song'), findsOneWidget);
+      await tester.tap(find.text('Own action'));
+      expect(calls, ['own']);
+    });
+
+    testWidgets('with no next song the retry stays', (tester) async {
+      await show(tester, busy(next: false), attached: problem());
+      expect(find.text('Own action'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+    });
+
+    testWidgets('without an action both buttons stay', (tester) async {
+      await show(tester, busy(), attached: problem(action: false));
+      expect(find.text('Own sentence'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Next song'), findsOneWidget);
+    });
+
+    testWidgets('only one of the app buttons is kept when asked', (
+      tester,
+    ) async {
+      for (final (action, only, next, shown) in [
+        (true, SourceProblemButton.retry, true, ['Own action', 'Try again']),
+        (true, SourceProblemButton.next, true, ['Own action', 'Next song']),
+        (false, SourceProblemButton.retry, true, ['Try again']),
+        (false, SourceProblemButton.next, true, ['Next song']),
+        (true, SourceProblemButton.next, false, ['Own action', 'Try again']),
+        (false, SourceProblemButton.next, false, ['Try again']),
+      ]) {
+        await show(
+          tester,
+          busy(next: next),
+          attached: problem(action: action, only: only),
+        );
+        for (final label in ['Own action', 'Try again', 'Next song']) {
+          expect(
+            find.text(label),
+            shown.contains(label) ? findsOneWidget : findsNothing,
+            reason: '$label: $only, action $action, next $next',
+          );
+        }
+        await tester.tap(find.text(shown.last));
+        await tester.pumpAndSettle();
+        expect(calls, [
+          shown.last == 'Try again' ? 'retry' : 'next',
+        ], reason: '$only, action $action, next $next');
+        // A new tree for the next case.
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('another song and a lost network keep the app words', (
+      tester,
+    ) async {
+      await show(tester, busy(songId: 'b'), attached: problem());
+      expect(find.text('Own sentence'), findsNothing);
+      expect(find.text(en.playbackNoticePausedBusy('Audius')), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+
+      await show(tester, PausedOffline(retry: () {}), attached: problem());
+      expect(find.text('Own sentence'), findsNothing);
+      expect(find.text(en.playbackNoticePausedOffline), findsOneWidget);
+    });
+
+    testWidgets('200 % text does not overflow', (tester) async {
+      await show(tester, busy(), attached: problem(), textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Own action'), findsOneWidget);
     });
   });
 }

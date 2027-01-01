@@ -114,7 +114,13 @@ class _TrackPart extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final failure = ref.watch(currentFailureProvider);
-    final why = failure == null ? null : failureBlock(l10n, failure);
+    final why = failure == null
+        ? null
+        : failureBlock(
+            l10n,
+            failure,
+            problemLine: problemLineOf(ref, failure, info?.remote),
+          );
     final line = why?.line ?? (info == null ? '' : trackArtistLine(info));
     return Row(
       children: [

@@ -49,6 +49,7 @@ class PluginManifest {
     this.regexp,
     this.webPage,
     this.usesAi = false,
+    this.aiAccess = true,
     this.oldForm = false,
     this.lyrics,
     this.translate,
@@ -88,6 +89,10 @@ class PluginManifest {
   /// `metadata.usesAi`: the package sends what it is given to an AI, so its
   /// runs never get a signed-in web session. Always true for a chat.
   final bool usesAi;
+
+  /// `metadata.aiAccess`: false keeps this music source and its songs from the
+  /// app's AI.
+  final bool aiAccess;
 
   /// Written with `metadata.type` and one-word script names: its `lyrics.get`
   /// takes a bare id and it keeps no `cacheStorage`.

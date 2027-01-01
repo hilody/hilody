@@ -7,8 +7,7 @@ import '../data/install/held_packages.dart';
 import '../data/install/plugin_actions.dart';
 import '../data/install/plugin_activity.dart';
 import '../data/install/remover.dart';
-import '../data/store/plugin_row_types.dart'
-    show PluginOrigin, PluginRowView;
+import '../data/store/plugin_row_types.dart' show PluginOrigin, PluginRowView;
 import '../domain/install/held_package.dart';
 import '../domain/install/install_result.dart';
 import '../domain/install/prepare_result.dart';
@@ -16,6 +15,7 @@ import '../../foundation/async/cancel_token.dart';
 import '../domain/package/plugin_kind.dart';
 import 'plugin_actions_provider.dart';
 import 'plugin_services_provider.dart';
+import 'source_problems_provider.dart';
 import 'plugin_store_providers.dart';
 import 'store_items_provider.dart';
 import 'updates_provider.dart';
@@ -202,8 +202,13 @@ class _ServiceInstallOps implements InstallOps {
   }
 
   @override
-  Future<RemoveResult> remove(String installId) =>
-      _actions.remover.remove(installId);
+  Future<RemoveResult> remove(String installId) async {
+    final result = await _actions.remover.remove(installId);
+    if (result != RemoveResult.failed) {
+      _ref.read(sourceProblemsProvider.notifier).forget(installId);
+    }
+    return result;
+  }
 
   PrepareOperation _failed(PrepareFailure failure) => PrepareOperation(
     CancelToken(),

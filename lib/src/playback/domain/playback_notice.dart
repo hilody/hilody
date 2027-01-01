@@ -110,10 +110,16 @@ class PausedSourceBusy extends PlaybackPaused {
     required this.sourceName,
     required this.retry,
     this.next,
+    this.installId,
+    this.songId,
   });
   final String sourceName;
   final void Function() retry;
   final void Function()? next;
+
+  /// The plugin install and its song that did not answer, when known.
+  final String? installId;
+  final String? songId;
 }
 
 /// The source named [sourceName] has not answered for a while; the wait goes

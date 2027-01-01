@@ -17,6 +17,7 @@ import '../domain/run/plugin_engine.dart';
 import '../domain/run/web_session.dart';
 import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
+import 'source_problems_provider.dart';
 import 'web_session_provider.dart';
 
 /// The plugin runtime. Tests override it with a fake.
@@ -32,8 +33,9 @@ final pluginHttpClientProvider = Provider<PluginHttpClient>(
   (ref) => PluginHttpClient(),
 );
 
-/// The host `fetch` of a run: the only network path of a plugin.
-final pluginFetchHandlerProvider = Provider<PluginFetchHandler>(
+/// The app's own answer to the host `fetch` of a run. Never overridden: an
+/// extension that wraps [pluginFetchHandlerProvider] hands the rest on to this.
+final baseFetchHandlerProvider = Provider<PluginFetchHandler>(
   (ref) => HttpPluginFetchHandler(
     http: ref.watch(pluginHttpClientProvider),
     limiter: ref.watch(pluginLimiterProvider),
@@ -41,6 +43,11 @@ final pluginFetchHandlerProvider = Provider<PluginFetchHandler>(
         ? ref.watch(webCookieStoreProvider)
         : null,
   ),
+);
+
+/// The host `fetch` of a run: the only network path of a plugin.
+final pluginFetchHandlerProvider = Provider<PluginFetchHandler>(
+  (ref) => ref.watch(baseFetchHandlerProvider),
 );
 
 /// The host side of streamed `fetch` calls (open, read, close).
@@ -94,6 +101,9 @@ final pluginRunnerProvider = Provider<PluginRunner>(
     admission: ref.watch(runAdmissionProvider),
     streamAdmission: ref.watch(streamRunAdmissionProvider),
     streamHandler: ref.watch(pluginStreamHandlerProvider),
+    onRun: (request) => ref
+        .read(sourceProblemsProvider.notifier)
+        .runStarted(request.installId, request.script, request.input),
     // Read at each run, never watched: a rebuilt runner loses its state.
     sessionHostOf: (row, manifest) {
       if (!ref.read(webViewSupportedProvider)) return null;
