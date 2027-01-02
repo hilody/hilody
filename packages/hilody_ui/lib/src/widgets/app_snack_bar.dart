@@ -422,6 +422,8 @@ class _PersistentSnackBarContent extends StatelessWidget {
     var firstButton = actionButton(actionLabel!, onAction!);
     if (actionSemanticsLabel case final spoken?) {
       firstButton = Semantics(
+        // Its own node: without it the whole bar reads as this button.
+        container: true,
         button: true,
         label: spoken,
         onTap: () {

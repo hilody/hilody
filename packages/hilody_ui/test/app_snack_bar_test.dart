@@ -421,7 +421,13 @@ void main() {
       persistent: true,
     );
     await tester.pumpAndSettle();
-    tester.semantics.tap(find.semantics.byLabel('Quét lại nhạc'));
+    final action = find.semantics.byLabel('Quét lại nhạc');
+    expect(
+      action.evaluate().single.rect.width,
+      lessThan(tester.getSize(find.byType(SnackBar)).width / 2),
+      reason: 'the button is named, not the whole bar',
+    );
+    tester.semantics.tap(action);
     await tester.pumpAndSettle();
     expect(calls, ['Quét lại']);
     expect(find.text('Removed'), findsNothing);
