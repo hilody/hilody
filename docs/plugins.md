@@ -281,7 +281,9 @@ uses `ref.read` once so container rebuilds never create a second write queue.
   `ScriptChecker` on **every** `src/*.js` (10 s each; unavailable native library
   refuses package), and verify `catalogMatches` (kind, version, sha256,
   size). Holds at most 2 packages in memory (128-bit token, 10 min TTL) with an
-  `InstallSnapshot`; install re-checks `sameAs`, `sameOrigin`, kind rules
+  `InstallSnapshot`. A screen that takes long (a plugin review) calls
+  `keep(token)`: that package neither expires nor makes room for another until
+  it is installed or discarded. Install re-checks `sameAs`, `sameOrigin`, kind rules
   (`translate` <-> `ai-translate` only), and version order under the plugin's
   exclusive `RunGate` lease.
 - **A package that differs from its entry.** `HeldPackages` and

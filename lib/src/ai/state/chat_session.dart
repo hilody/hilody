@@ -5,7 +5,6 @@ import 'package:logging/logging.dart';
 
 import '../../foundation/async/serial_chain.dart';
 import '../../library/state/play/play_requests.dart';
-import '../../plugins/domain/package/chat_spec.dart';
 import '../../plugins/domain/package/plugin_kind.dart';
 import '../../plugins/state/plugin_logs_provider.dart';
 import '../../plugins/state/plugin_run_provider.dart';
@@ -470,7 +469,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       store: LoopStoreAdapter(ref.read(aiConversationStoreProvider)),
       runner: ChatTurnRunner(
         runner: ref.read(pluginRunnerProvider),
-        idleTimeout: _idleTimeout,
+        idleTimeout: (installId) => pluginIdleTimeout(ref, installId),
         onStatus: (s) {
           if (ref.mounted) ref.read(chatStreamStatusProvider.notifier).set(s);
         },
@@ -566,13 +565,6 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     if (notify && ref.mounted) {
       state = const ChatSessionState();
     }
-  }
-
-  Future<Duration> _idleTimeout(String installId) async {
-    final rows = ref.read(pluginRowsProvider);
-    final row = await rows.liveById(installId);
-    final sec = row == null ? null : rows.manifestOf(row)?.chat?.idleTimeoutSec;
-    return Duration(seconds: sec ?? chatDefaultIdleTimeoutSec);
   }
 
   Future<void> _clearBlobsOfChangedInstalls(List<PluginRow> rows) async {

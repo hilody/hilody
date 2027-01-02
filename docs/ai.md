@@ -40,6 +40,23 @@ and AI Settings live in [ai-ui.md](ai-ui.md); DB tables in
   `ai_conversations` binds `(install_id, install_generation = plugins.installed_at, model)`
   without a plugin FK so a reinstall is detected as a distinct generation.
 
+## Plugin review
+
+`ChatCore.pluginReview` (null by default) is the engine's review of one plugin
+package; the contract is `lib/src/ai/domain/review/plugin_review.dart`. A build
+without it offers no review.
+
+- `heldReviewSubjectProvider` and `installedReviewSubjectProvider` build the
+  `ReviewSubject`: the package's own texts and static facts, never its
+  configuration, cookies or keys.
+- `pluginReviewsProvider` opens a `PluginReview`: a conversation in a database
+  in memory (`openReviewDatabase`), so nothing reaches the chat history or the
+  disk. The caller closes it; `close` stops the turn, waits for the driver, then
+  drops the database, also while the review is still opening.
+- `ReviewEnvironment` offers no tools (the engine brings its own) and none of
+  the user's instructions, and has its own Stop and late-write trackers: both go
+  by conversation number, which the review's database counts anew.
+
 ## Settings (`lib/src/ai/data/ai_settings_store.dart`, `lib/src/ai/state/ai_settings_providers.dart`)
 
 Every `decode` throws `FormatException` on unknown values (falling back to
