@@ -446,8 +446,8 @@ An extension reaches these through `package:hilody`
 Free limits count plugins by slot (`FreeSlot` in
 `lib/src/plugins/domain/install/free_rule.dart`): music sources, lyrics,
 translation (`translate` and `ai-translate` together), metadata and AI chat.
-The screens read the numbers from `freePluginLimitsProvider`; so do the install
-gate and the store list, except for music, where they use `freeStreamingLimit`.
+The store and the install screen read the numbers for their texts from
+`freePluginLimitsProvider`; so do the install gate and the store list, except for music, where they use `freeStreamingLimit`.
 Today only the music source slot has a number; the
 other four have none yet, so they are not limited. Skins and skills never count.
 

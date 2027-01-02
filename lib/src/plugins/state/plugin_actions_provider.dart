@@ -26,8 +26,8 @@ final pluginStreamingUnlockedProvider = Provider<bool>(
       LicenseStatus.granted,
 );
 
-/// How many plugins of each slot Free installs. The gate, the store list and
-/// the screens all read the numbers here.
+/// How many plugins of each slot Free installs, for the gate, the store list
+/// and the install texts. The music rule itself reads `freeStreamingLimit`.
 final freePluginLimitsProvider = Provider<Map<FreeSlot, int>>(
   (ref) => freePluginLimits,
 );
