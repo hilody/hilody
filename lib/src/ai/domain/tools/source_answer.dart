@@ -31,6 +31,7 @@ class SourceSongRow {
     this.artist,
     this.album,
     this.durationSec,
+    this.plays,
   });
 
   final int trackId;
@@ -38,6 +39,9 @@ class SourceSongRow {
   final String? artist;
   final String? album;
   final int? durationSec;
+
+  /// Play count reported by the source.
+  final int? plays;
 }
 
 /// One non-track collection (`album`, `playlist`, `artist`) returned by a

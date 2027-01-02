@@ -28,14 +28,15 @@ class SourceBudgetChoice {
   final int cut;
 }
 
-/// Formats one song row: `trackId|title|artist|album|durationSec`.
+/// Formats one song row: `trackId|title|artist|album|durationSec|plays`.
 String sourceSongRowText(
   Object trackId, {
   required String title,
   String? artist,
   String? album,
   int? durationSec,
-}) => joinRow([trackId, title, artist, album, durationSec]);
+  int? plays,
+}) => joinRow([trackId, title, artist, album, durationSec, plays]);
 
 /// Formats one collection row: `ref|kind|title|artist`.
 String sourceCollectionRowText(
@@ -228,6 +229,7 @@ SourceRowCounts pickSourceRows({
           artist: s.artist,
           album: s.album,
           durationSec: s.durationSec,
+          plays: s.plays,
         ),
     ],
     collectionRows: [

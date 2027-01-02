@@ -185,7 +185,8 @@ the error and stack trace while storing `'tool failed'`.
       user pauses stay `"source is paused ..."`. For `related`, omitted `source`
       uses the seed song's live plugin install (`status = 'remote'`,
       `dup_hidden = 0`, `sources.root` + account match); an explicit `source`
-      must match.
+      must match. Song rows are `trackId|title|artist|album|durationSec|plays`;
+      `plays` is the play count reported by the source, empty when unknown.
     - **App-issued handles (`source_refs.dart`):** Raw plugin ids, genre/tab
       script inputs, and `next` tokens are never exposed to or accepted from
       the model. Results issue non-numeric row-scoped handles (`a<rowId>.<n>`

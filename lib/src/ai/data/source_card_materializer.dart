@@ -212,6 +212,7 @@ SourceSongRow _songRow(int trackId, OnlineCard card) => SourceSongRow(
   artist: _cardArtist(card),
   album: card.album?.name,
   durationSec: card.duration?.inSeconds,
+  plays: card.plays,
 );
 
 String? _cardArtist(OnlineCard card) {

@@ -906,6 +906,32 @@ void main() {
       expect(await trackCount(), 12);
     });
 
+    test('the play count of a card reaches its song row', () async {
+      runner.answer(
+        idA,
+        'music.search',
+        RunOk(
+          jsonEncode({
+            'items': [
+              {'id': 'a', 'title': 'Counted', 'plays': 1234},
+              {'id': 'b', 'title': 'Uncounted'},
+            ],
+          }),
+        ),
+      );
+      final ans = await makePort().search(
+        SourceTarget.install(idA),
+        'q',
+        limit: 5,
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: (_) async => true,
+          pickRows: keepEveryRow,
+        ),
+      );
+      expect((ans as SourceOk).songs.map((s) => s.plays), [1234, null]);
+    });
+
     test('only the songs pickRows allows are stored', () async {
       runner.answer(
         idA,

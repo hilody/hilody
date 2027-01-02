@@ -94,8 +94,10 @@ class SearchSourceTool extends AiTool {
   String get description =>
       'Searches one installed online music source. Sends `query` to the '
       'source host. Song rows in `items` are '
-      '"trackId|title|artist|album|durationSec" where `trackId` is a Hilody '
-      'song id usable with play_tracks, queue_tracks, and playlist tools. '
+      '"trackId|title|artist|album|durationSec|plays" where `trackId` is a '
+      'Hilody song id usable with play_tracks, queue_tracks, and playlist '
+      'tools, and `plays` is the play count reported by the source, empty when '
+      'unknown. '
       '`collections` rows are "ref|kind|title|artist" where `ref` is an '
       'app-issued handle to pass to browse_source. `cut` counts cards dropped '
       'past `limit`; copy `next` to fetch the next page.';
