@@ -119,6 +119,46 @@ void main() {
         }
       });
 
+      test('a table indented under a list item follows the list', () {
+        final blocks = parseBlocks(
+          '1. Step\n   more\n   | a | b |\n   |---|---|\n   | 1 | 2 |\n2. Next',
+        );
+        expect(blocks, hasLength(3));
+        expect((blocks[0] as ChatList).items.single, [
+          const ChatText('Step'),
+          const ChatText('\n'),
+          const ChatText('more'),
+        ]);
+        expect((blocks[1] as ChatTable).rows.map(row), [
+          ['1', '2'],
+        ]);
+        expect((blocks[2] as ChatList).start, 2);
+      });
+
+      test(
+        'a song token alone in a cell stays, with or without the last bar',
+        () {
+          for (final end in [' |', '']) {
+            final table =
+                parseBlocks('| a | b |\n|---|---|\n| 1 | [[t:7]]$end').single
+                    as ChatTable;
+            expect(table.rows.map(row), [
+              ['1', '[[t:7]]'],
+            ]);
+          }
+        },
+      );
+
+      test('a table being written stays one block at every letter', () {
+        const head = '| a | b |\n|---|---|';
+        const rest = '\n| 1 | 2 |\n| 3 | 4 |';
+        final stream = ChatMarkdownStream()..add(head);
+        for (var i = 0; i < rest.length; i++) {
+          stream.add(rest[i]);
+          expect(stream.openBlocks.single, isA<ChatTable>(), reason: '$i');
+        }
+      });
+
       test('streamed letter by letter it ends as the same table', () {
         const md = 'x\n| a | b |\n|---|---|\n| 1 | 2 |';
         final stream = ChatMarkdownStream();

@@ -203,6 +203,17 @@ void main() {
       });
     }
 
+    testWidgets('a long cell wraps, the table stays as wide as the answer', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(360, 800));
+      final long = 'go on ' * 20;
+      await setup.setMessages(tester, [
+        _answer(1, '| # | a |\n|---|---|\n| 1 | $long |'),
+      ]);
+      expect(tester.getRect(find.byType(Table)).right, lessThanOrEqualTo(360));
+    });
+
     testWidgets('more columns than fit scroll sideways to the last one', (
       tester,
     ) async {

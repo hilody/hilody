@@ -1,6 +1,3 @@
-import 'dart:math';
-
-import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -128,8 +125,8 @@ class _ListView extends StatelessWidget {
   }
 }
 
-/// A table as wide as the answer, its cells wrapping between words; one whose
-/// words do not fit scrolls sideways on its own.
+/// A table at most as wide as the answer, its cells wrapping between words;
+/// one whose words do not fit scrolls sideways on its own.
 class _TableView extends StatelessWidget {
   const _TableView({required this.table});
 
@@ -154,62 +151,18 @@ class _TableView extends StatelessWidget {
           ),
       ],
     );
-    return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: _FitWords(
-          width: box.maxWidth,
-          child: Table(
-            defaultColumnWidth: const IntrinsicColumnWidth(),
-            border: TableBorder(
-              horizontalInside: BorderSide(
-                color: theme.colorScheme.outlineVariant,
-              ),
-            ),
-            children: [
-              row(table.header, head),
-              for (final r in table.rows) row(r, style),
-            ],
-          ),
+    return KSidewaysFit(
+      child: Table(
+        defaultColumnWidth: const IntrinsicColumnWidth(),
+        border: TableBorder(
+          horizontalInside: BorderSide(color: theme.colorScheme.outlineVariant),
         ),
+        children: [
+          row(table.header, head),
+          for (final r in table.rows) row(r, style),
+        ],
       ),
     );
-  }
-}
-
-/// Gives its child [width], or the least it needs to keep its words whole.
-class _FitWords extends SingleChildRenderObjectWidget {
-  const _FitWords({required this.width, required super.child});
-
-  final double width;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderFitWords(width);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderFitWords renderObject) =>
-      renderObject.width = width;
-}
-
-class _RenderFitWords extends RenderProxyBox {
-  _RenderFitWords(this._width);
-
-  double _width;
-  set width(double value) {
-    if (value == _width) return;
-    _width = value;
-    markNeedsLayout();
-  }
-
-  @override
-  void performLayout() {
-    final words = child!.getMinIntrinsicWidth(double.infinity);
-    child!.layout(
-      BoxConstraints(maxWidth: max(_width, words)),
-      parentUsesSize: true,
-    );
-    size = child!.size;
   }
 }
 
