@@ -46,6 +46,27 @@ var ua = 'Hilody (https://github.com/hilody/hilody)';
       expect(_hosts(r'`https://a.com${path}`'), ['a.com']);
       expect(_hosts(r'`https://a.com-${n}`'), ['a.com-…']);
       expect(_hosts("fetch('http://nas')"), ['nas']);
+      expect(_hosts("'http://nas:8080' + path"), ['nas:8080']);
+      expect(_hosts("'http://localhost' + path"), ['localhost']);
+    });
+
+    test('are each found in a list', () {
+      for (final mark in [',', ';', '|', ', ', ' ']) {
+        expect(_hosts("'https://a.com${mark}https://b.com'"), [
+          'a.com',
+          'b.com',
+        ], reason: mark);
+      }
+    });
+
+    test('with broken percent encoding do not stop the reading', () {
+      for (final host in ['%ff.com', '%.com', '%zz.com']) {
+        expect(
+          _hosts("'https://$host/'; 'https://a.com'"),
+          ['%', 'a'].map((start) => startsWith(start)),
+          reason: host,
+        );
+      }
     });
 
     test('are the host a request would use', () {

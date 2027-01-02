@@ -101,8 +101,8 @@ them. No screen shows the result yet.
   over the source: `'*/*;q=0.8'` in a header reads as the start of a comment.
 - `packageFacts` gives the addresses, the host API used, size, code that is hard
   to read, and comments that talk to an AI (a list of known phrases, in
-  Vietnamese and English). Addresses come from strings, regexes and the
-  `default` and option values of `config`; a name without a scheme counts only
+  Vietnamese and English). Addresses come from strings, plain
+  ones in regexes, and the `default` and option values of `config`; a name without a scheme counts only
   with a common ending, as `music.search` looks the same. `*.a.com` means the
   first part is put in while the script runs. It is slow for a large package:
   call it off the UI isolate. The number of addresses has no cap.
@@ -111,7 +111,7 @@ them. No screen shows the result yet.
 **The facts say what was seen, never that a package is safe.** A script can build
 an address or a name while it runs (`'ht' + 'tp'`, `globalThis['fe' + 'tch']`).
 Another name for the global object (`var g = globalThis; g.fetch(u)`) is missed
-too, and a script's own function called `sleep` is counted as the host's.
+too, and a script's own `sleep()` or `this.emit()` is counted as the host's.
 An address may also only be named, as in a `User-Agent`; it is listed all the
 same, since a rule that skips some would be a place to hide.
 

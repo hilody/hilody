@@ -84,9 +84,10 @@ const pluginApiNames = {
 
 /// An address after `http://` or `https://`, with the characters a URL keeps
 /// in a host, so that what is listed is what a request would use. `\.` is a
-/// dot inside the text of a regex.
+/// dot inside the text of a regex. A list such as `https://a.com,https://b.com`
+/// gives each of its addresses.
 const _addressBody =
-    r'[\\/]{2,}(?:[^\s\\/?#]*@)?((?:\\\.|[^\s\\/?#@"'
+    r'[\\/]{2,}(?:[^\s\\/?#]*@)?((?:\\\.|(?![,;|]https?:)[^\s\\/?#@"'
     "'"
     r'`<>])+)';
 final _address = RegExp('https?:$_addressBody', caseSensitive: false);
@@ -104,6 +105,7 @@ final _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
 const _sentenceMarks = '.,;:!)]}';
 final _replacePart = RegExp(r'^\$[\d&]+');
 final _ipv6 = RegExp(r'^\[[0-9a-f:.]+\](?::\d+)?');
+final _dotOrPort = RegExp(r'\.|:\d');
 const _maxHostRunes = 100;
 
 /// A whole text that is a host name, with or without a path; a leading dot
@@ -274,7 +276,9 @@ String? _hostOf(String written, {required bool cut}) {
   try {
     host = Uri.decodeComponent(host);
   } on ArgumentError {
-    // Not valid percent encoding: list it as it is.
+    // A `%` with no two digits after it: list it as it is.
+  } on FormatException {
+    // `%ff` and the like, which is no UTF-8: list it as it is.
   }
   // `$1` in the text a `replace` puts in.
   host = host.replaceFirst(_replacePart, '*');
@@ -286,8 +290,9 @@ String? _hostOf(String written, {required bool cut}) {
   }
   host = host.substring(0, end);
   if (!_letterOrDigit.hasMatch(host)) return null;
-  // `https://api-${region}`: the first part alone is no host.
-  if (cut && !host.contains('.')) return null;
+  // `https://api-${region}`: the first part alone is no host, unless a port
+  // ends it (`http://nas:8080` + path).
+  if (cut && host != 'localhost' && !host.contains(_dotOrPort)) return null;
   host = limitText(host, host.length);
   final runes = host.runes;
   // The end of a name says whose it is, so a long one loses its start.
