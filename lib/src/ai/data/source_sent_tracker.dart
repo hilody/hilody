@@ -6,33 +6,13 @@ extension _SourcePortExecution on SourcePortImpl {
     DateTime deadlineAt,
     Future<SourceAnswer> Function(RunCancel cancel, bool Function() isTimedOut)
     body,
-  ) async {
-    final cancel = RunCancel();
-    var timedOut = false;
-    bool isExpired() => timedOut || !deadlineAt.isAfter(_now());
-
-    // shortcut: polls the tool's cancel flag, replace with a cancel token on ToolEnv if a second network tool needs it
-    final poll = Timer.periodic(cancelPollInterval, (_) {
-      if (ctx.cancelled()) cancel.cancel();
-    });
-    final remaining = deadlineAt.difference(_now());
-    Timer? deadline;
-    if (remaining <= Duration.zero) {
-      timedOut = true;
-      cancel.cancel();
-    } else {
-      deadline = Timer(remaining, () {
-        timedOut = true;
-        cancel.cancel();
-      });
-    }
-    try {
-      return await body(cancel, isExpired);
-    } finally {
-      poll.cancel();
-      deadline?.cancel();
-    }
-  }
+  ) => withToolCancelScope(
+    cancelled: ctx.cancelled,
+    deadlineAt: deadlineAt,
+    now: _now,
+    pollInterval: cancelPollInterval,
+    body: body,
+  );
 
   SourceAnswer _failedFromOnline(OnlineFailure failure, _SentTracker tracker) {
     final isRateLimited =

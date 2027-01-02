@@ -36,6 +36,7 @@ import '../../plugins/domain/run/run_request.dart';
 import '../domain/conversation/parts.dart';
 import '../domain/tools/ai_tool.dart';
 import '../domain/tools/source_port.dart';
+import 'tool_cancel_scope.dart';
 
 part 'source_card_materializer.dart';
 part 'source_page_reads.dart';
