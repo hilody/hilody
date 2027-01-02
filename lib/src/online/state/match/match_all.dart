@@ -185,20 +185,15 @@ class MatchAll {
           _streak = 0;
         case NoPlayer():
           _skipped++;
+          _streak = 0;
           _noPlayer = true;
         case Offline():
-          return MatchAllFailed(_at, MatchAllStop.offline);
+          return _stop(MatchAllStop.offline);
         case RateLimited():
-          return MatchAllFailed(_at, MatchAllStop.limited);
+          return _stop(MatchAllStop.limited);
       }
       _at++;
-      if (_streak >= feedGiveUpAfter) {
-        // They were not searched: Try again starts from the first of them.
-        _at -= _streak;
-        _unreached -= _streak;
-        _streak = 0;
-        return MatchAllFailed(_at, MatchAllStop.broken);
-      }
+      if (_streak >= feedGiveUpAfter) return _stop(MatchAllStop.broken);
       state.value = MatchAllRunning(_at);
     }
     if (cancelled) return null;
@@ -209,6 +204,15 @@ class MatchAll {
       unreached: _unreached,
       noPlayer: _noPlayer,
     );
+  }
+
+  /// The songs in a row that nothing answered for were not searched: Try again
+  /// starts from the first of them.
+  MatchAllFailed _stop(MatchAllStop reason) {
+    _at -= _streak;
+    _unreached -= _streak;
+    _streak = 0;
+    return MatchAllFailed(_at, reason);
   }
 
   Future<void> _rest(DateTime until) async {

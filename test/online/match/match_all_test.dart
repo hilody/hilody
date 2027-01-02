@@ -163,6 +163,39 @@ void main() {
     expect((done.ids.length, done.unreached), (9, 0));
   });
 
+  test(
+    'songs not searched right before the network went are asked for again',
+    () async {
+      var down = true;
+      matcher.answer = (id) => switch (id) {
+        '1' || '2' when down => unanswered,
+        '3' when down => const Offline(),
+        _ => Matched(SongMatcher.trackOf(id)),
+      };
+      final match = MatchAll(container, _songs(4));
+      await match.start();
+      final failed = match.state.value as MatchAllFailed;
+      expect((failed.done, failed.reason), (1, MatchAllStop.offline));
+
+      down = false;
+      await match.start();
+      final done = match.state.value as MatchAllDone;
+      expect(done.ids, _tracks([0, 1, 2, 3]));
+      expect(done.unreached, 0);
+    },
+  );
+
+  test('a version found starts the count of failures over', () async {
+    matcher.answer = (id) => const {'1', '2', '3', '4', '6'}.contains(id)
+        ? unanswered
+        : Matched(SongMatcher.trackOf(id));
+    final match = MatchAll(container, _songs(8));
+    await match.start();
+    final done = match.state.value as MatchAllDone;
+    expect(done.ids, _tracks([0, 5, 7]));
+    expect(done.unreached, 5);
+  });
+
   test('one source down among two never stops the run', () async {
     final two = ProviderContainer(
       overrides: [
