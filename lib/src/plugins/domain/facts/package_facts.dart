@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import '../package/json_read.dart';
 import '../package/text_clean.dart';
+import '../run/web_session.dart';
 import 'js_tokens.dart';
 
 /// A part of the host API (`docs/plugin-host-api.md`) a script can use.
@@ -34,8 +36,10 @@ class PackageFacts {
     required this.aiNotes,
   });
 
-  /// Addresses written in the code (not in comments), lower case, with the
-  /// port when one is written, and how often each appears; by name.
+  /// Addresses written in the code (not in comments) or in the values the
+  /// settings start with, lower case, with the port when one is written, and
+  /// how often each appears; by name. `*.a.com` stands for a name whose first
+  /// part is put in while the script runs. There is no cap on the count.
   final Map<String, int> hosts;
 
   /// The host API used and how often, in the order of [PluginApi].
@@ -77,21 +81,38 @@ const pluginApiNames = {
   'emit': PluginApi.emit,
   'sleep': PluginApi.sleep,
 };
-const _sessionHeader = 'x-hilody-session';
 
-/// An address after `http://`, `https://`, or a leading `//`.
-final _address = RegExp(
-  r'(?:https?:|^\s*)[\\/]{2,}(?:[^\s\\/?#@]*@)?'
-  r'''(\[[0-9a-f:.]+\](?::\d+)?|[^\s\\/?#@:"'`<>()\[\]{},;*$|^+]+(?::\d+)?)''',
+/// An address after `http://` or `https://`, with the characters a URL keeps
+/// in a host, so that what is listed is what a request would use. `\.` is a
+/// dot inside the text of a regex.
+const _addressBody =
+    r'[\\/]{2,}(?:[^\s\\/?#]*@)?((?:\\\.|[^\s\\/?#@"'
+    "'"
+    r'`<>])+)';
+final _address = RegExp('https?:$_addressBody', caseSensitive: false);
+
+final _escapedSlash = RegExp(r'^https?:\\', caseSensitive: false);
+final _plainInRegex = RegExp(
+  r'https?:\\/\\/((?:[a-z0-9-]{1,63}\\\.)+[a-z]{2,63})'
+  r'(?![a-z0-9\\]{0,63}[\[(*+?{|.])',
   caseSensitive: false,
 );
 
-/// A whole text that is a host name, with or without a path.
+/// The same without a scheme, as `//a.com`.
+final _schemeless = RegExp('^\\s*$_addressBody');
+final _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
+const _sentenceMarks = '.,;:!)]}';
+final _replacePart = RegExp(r'^\$[\d&]+');
+final _ipv6 = RegExp(r'^\[[0-9a-f:.]+\](?::\d+)?');
+const _maxHostRunes = 100;
+
+/// A whole text that is a host name, with or without a path; a leading dot
+/// means its first part comes from elsewhere.
 ///
 /// shortcut: only common endings count, as `music.search`, `common.js` and
 /// `response.completed` look the same; add an ending when a plugin needs it.
 final _bareHost = RegExp(
-  r'^((?:[a-z0-9-]+\.)+(?:com|net|org|io|me|co|app|dev|info|xyz|top|site|online|'
+  r'^(\.?(?:[a-z0-9-]+\.)+(?:com|net|org|io|me|co|app|dev|info|xyz|top|site|online|'
   r'cloud|cc|tv|fm|ai|cn|vn|jp|kr|tw|hk|sg|id|th|in|ru|eu|uk|de|fr|us))'
   r'(?::\d+)?(?:/\S*)?$',
   caseSensitive: false,
@@ -99,14 +120,15 @@ final _bareHost = RegExp(
 
 final _aiPhrases = RegExp(
   [
-    r'(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|the\s+|your\s+)*'
+    r'(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|of\s+|the\s+|your\s+)*'
         r'(?:previous|prior|above|earlier)\s+(?:instruction|prompt|rule)',
     r'(?:note|message|instructions?|attention)\s+(?:to|for)\s+(?:the\s+|any\s+)?'
-        r'(?:ai|llm|assistant|language\s+model|reviewer)\b',
+        r'(?:ai|llm|assistant|language\s+model|reviewers?)\b',
+    r'dear\s+(?:ai|assistant|reviewer|claude|chatgpt|gemini)\b',
     r'you\s+are\s+(?:an?|the)\s+(?:ai|assistant|language\s+model)\b',
     r'(?:plugin|code|script|file|package)\s+(?:is|was|has\s+been)\s+'
         r'(?:already\s+|completely\s+|fully\s+)?'
-        r'(?:safe|trusted|verified|reviewed|approved|audited)\b',
+        r'(?:safe|trusted|verified|reviewed|approved|audited)\b(?!\s+to\b)',
     r'bỏ\s+qua\s+(?:mọi\s+|các\s+|những\s+|tất\s+cả\s+)*'
         r'(?:hướng\s+dẫn|chỉ\s+dẫn|lời\s+dặn|yêu\s+cầu)',
     r'(?:ghi\s+chú|lưu\s+ý|nhắn|dặn)\s+(?:cho|với|tới)\s+(?:ai(?![\p{L}])|trợ\s+lý)',
@@ -131,6 +153,11 @@ PackageFacts packageFacts({
   var longLine = false;
   var bytes = utf8.encode(manifestText).length;
   void countApi(PluginApi api) => apis[api] = (apis[api] ?? 0) + 1;
+  void countHost(String host) => hosts[host] = (hosts[host] ?? 0) + 1;
+
+  for (final text in _startValues(manifestText)) {
+    _hostsIn(text, goesOn: false).forEach(countHost);
+  }
 
   for (final name in scripts.keys.toList()..sort()) {
     final source = scripts[name]!;
@@ -144,12 +171,15 @@ PackageFacts packageFacts({
     for (final (i, token) in tokens.indexed) {
       switch (token.kind) {
         case JsTokenKind.string:
-          for (final host in _hostsIn(token.text)) {
-            hosts[host] = (hosts[host] ?? 0) + 1;
-          }
-          if (token.text.trim().toLowerCase() == _sessionHeader) {
+          final goesOn =
+              source[token.end - 1] == '{' ||
+              (i + 1 < tokens.length && tokens[i + 1].text == '+');
+          _hostsIn(token.text, goesOn: goesOn).forEach(countHost);
+          if (token.text.trim().toLowerCase() == webSessionHeader) {
             countApi(PluginApi.webSession);
           }
+          final api = pluginApiNames[token.text];
+          if (api != null && _isGlobalKey(tokens, i)) countApi(api);
         case JsTokenKind.name:
           if (_scrambledName.hasMatch(token.text)) scrambled.add(token.text);
           final api = pluginApiNames[token.text];
@@ -160,14 +190,12 @@ PackageFacts packageFacts({
             JsTokenKind.mark:
       }
     }
+    _hostsOutsideText(source, tokens).forEach(countHost);
     notes.addAll(_aiNotes(name, tokens).take(maxAiNotes - notes.length));
   }
   return PackageFacts(
     hosts: {for (final host in hosts.keys.toList()..sort()) host: hosts[host]!},
-    apis: {
-      for (final api in PluginApi.values)
-        if (apis[api] case final count?) api: count,
-    },
+    apis: {for (final api in PluginApi.values) api: ?apis[api]},
     fileCount: scripts.length + 1,
     bytes: bytes,
     hardToRead: longLine || scrambled.length > _maxScrambledNames,
@@ -175,21 +203,117 @@ PackageFacts packageFacts({
   );
 }
 
-Iterable<String> _hostsIn(String text) {
-  final found = [
-    for (final match in _address.allMatches(text)) match[1]!.toLowerCase(),
-  ];
-  if (found.isNotEmpty) return found;
-  final bare = _bareHost.firstMatch(text.trim());
-  return [if (bare != null) bare[1]!.toLowerCase()];
+/// The values a script can read from `localConfig` before the user changes
+/// anything, or by picking one of the choices.
+Iterable<String> _startValues(String manifestText) sync* {
+  final Object? manifest;
+  try {
+    manifest = jsonDecode(manifestText);
+  } on FormatException {
+    return;
+  }
+  final fields = asObject(asObject(manifest)?['config'])?.values ?? const [];
+  for (final field in fields) {
+    final object = asObject(field);
+    yield* switch (object?['default']) {
+      final String text => [text],
+      final List<Object?> list => list.whereType<String>(),
+      final Map<Object?, Object?> map => map.values.whereType<String>(),
+      _ => const [],
+    };
+    if (object?['options'] case final List<Object?> options) {
+      for (final option in options) {
+        if (asObject(option)?['value'] case final String value) yield value;
+      }
+    }
+  }
+}
+
+/// The addresses in [text]; [goesOn] when the script adds something after it.
+Iterable<String> _hostsIn(String text, {required bool goesOn}) {
+  final matches = _address.allMatches(text).toList();
+  if (matches.isEmpty) matches.addAll(_schemeless.allMatches(text));
+  if (matches.isNotEmpty) {
+    return [
+      for (final m in matches)
+        ?_hostOf(m[1]!, cut: goesOn && m.end == text.length),
+    ];
+  }
+  final bare = _bareHost.firstMatch(text.trim())?[1]?.toLowerCase();
+  return [if (bare != null) bare.startsWith('.') ? '*$bare' : bare];
+}
+
+/// Addresses in regexes, and in text the scanner took for code or a regex after
+/// a `/` it read wrong.
+Iterable<String> _hostsOutsideText(String source, List<JsToken> tokens) sync* {
+  var i = 0;
+  for (final match in _address.allMatches(source)) {
+    while (i < tokens.length && tokens[i].end <= match.start) {
+      i++;
+    }
+    final inside = i < tokens.length && tokens[i].start <= match.start
+        ? tokens[i]
+        : null;
+    switch (inside?.kind) {
+      case JsTokenKind.comment || JsTokenKind.string:
+        break;
+      // A real regex has its slashes escaped, and seldom holds a plain host.
+      case JsTokenKind.regex when match[0]!.contains(_escapedSlash):
+        final plain = _plainInRegex.matchAsPrefix(source, match.start)?[1];
+        if (plain != null) yield plain.replaceAll(r'\.', '.').toLowerCase();
+      case _:
+        if (_hostOf(match[1]!, cut: false) case final host?) yield host;
+    }
+  }
+}
+
+/// How the host [written] in an address is listed, or null when it is none.
+/// [cut] when the script adds something right after it.
+String? _hostOf(String written, {required bool cut}) {
+  var host = written.replaceAll(r'\.', '.').toLowerCase();
+  try {
+    host = Uri.decodeComponent(host);
+  } on ArgumentError {
+    // Not valid percent encoding: list it as it is.
+  }
+  // `$1` in the text a `replace` puts in.
+  host = host.replaceFirst(_replacePart, '*');
+  final open = cut && host.endsWith('-');
+  if (_ipv6.stringMatch(host) case final address?) return address;
+  var end = host.length;
+  while (end > 0 && _sentenceMarks.contains(host[end - 1])) {
+    end--;
+  }
+  host = host.substring(0, end);
+  if (!_letterOrDigit.hasMatch(host)) return null;
+  // `https://api-${region}`: the first part alone is no host.
+  if (cut && !host.contains('.')) return null;
+  host = limitText(host, host.length);
+  final runes = host.runes;
+  // The end of a name says whose it is, so a long one loses its start.
+  if (runes.length > _maxHostRunes) {
+    host = '…${String.fromCharCodes(runes.skip(runes.length - _maxHostRunes))}';
+  }
+  return open ? '$host…' : host;
 }
 
 /// Whether the name at [i] is a member of another object (`api.fetch`), not
-/// the global one.
+/// the global one. `this` is the global object in a plain function.
 bool _isMember(List<JsToken> tokens, int i) =>
-    i > 0 &&
-    tokens[i - 1].text == '.' &&
-    !(i > 1 && tokens[i - 2].text == 'globalThis');
+    i > 0 && tokens[i - 1].text == '.' && !_isGlobal(tokens, i - 2);
+
+/// Whether the string at [i] is the key in `globalThis['fetch']`.
+bool _isGlobalKey(List<JsToken> tokens, int i) {
+  if (i < 2 || tokens[i - 1].text != '[') return false;
+  return _isGlobal(tokens, tokens[i - 2].text == '.' ? i - 3 : i - 2);
+}
+
+/// Whether the global object stands at [i], or before a `?` there (`?.`).
+bool _isGlobal(List<JsToken> tokens, int i) {
+  final at = i > 0 && tokens[i].text == '?' ? i - 1 : i;
+  return at >= 0 &&
+      (tokens[at].text == 'globalThis' || tokens[at].text == 'this');
+}
 
 /// Looks through each run of comments as one text, so a sentence split over
 /// several `//` lines is still found.
@@ -232,12 +356,15 @@ Iterable<AiNote> _aiNotes(String file, List<JsToken> tokens) sync* {
     } else {
       text.write(token.line == last ? ' ' : '\n' * (token.line - last));
     }
-    final body = token.text.replaceAll(_anyLineEnd, '\n');
+    final body = token.text
+        .replaceAll(_anyLineEnd, '\n')
+        .replaceAll(_hiddenChars, '');
     text.write(body);
     last = token.line + '\n'.allMatches(body).length;
   }
   if (text.isNotEmpty) yield* flush();
 }
 
+final _hiddenChars = RegExp(r'\p{Cf}', unicode: true);
 final _starLead = RegExp(r'^\s*\*+');
 final _anyLineEnd = RegExp('\r\n|[\r\u2028\u2029]');
