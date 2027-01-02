@@ -97,6 +97,8 @@ class AbilitiesBlock extends StatelessWidget {
         return [
           (glyph, l10n.pluginsKindAiChat, [l10n.pluginsAbilityAiChat]),
         ];
+      case PluginKind.web:
+        return const [];
     }
   }
 }

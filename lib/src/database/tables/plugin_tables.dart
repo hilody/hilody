@@ -36,6 +36,7 @@ abstract final class PluginKindValues {
     'streaming',
     'metadata',
     'ai-chat',
+    'web',
   };
 }
 

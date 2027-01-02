@@ -98,6 +98,8 @@ FreeSlot? freeSlotOf(PluginKind? kind, {required bool playsMusic}) =>
       PluginKind.streaming => playsMusic ? FreeSlot.music : null,
       PluginKind.metadata => FreeSlot.metadata,
       PluginKind.aiChat => FreeSlot.aiChat,
+      // Web search plugins are not counted in any plan.
+      PluginKind.web => null,
     };
 
 /// The rule of every slot but [FreeSlot.music]: nobody holds a slot and

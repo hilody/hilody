@@ -6,7 +6,8 @@ enum PluginKind {
   aiTranslate('ai-translate', ['translate.lines']),
   streaming('streaming', ['music.search']),
   metadata('metadata', ['info.search']),
-  aiChat('ai-chat', ['chat.reply']);
+  aiChat('ai-chat', ['chat.reply']),
+  web('web', ['web.search']);
 
   const PluginKind(this.wire, this.requiredScripts);
 
@@ -50,6 +51,7 @@ const _roleVerbs = {
   'translate': {'lines'},
   'romanize': {'lines'},
   'chat': {'reply'},
+  'web': {'search'},
 };
 
 /// The role of [script], or null: an unknown role, an unknown verb of a known
@@ -69,6 +71,8 @@ bool isRoleScript(String script) => _roleOf(script) != null;
 /// its script names and `usesAi`. Null: this app cannot run it.
 PluginKind? pluginKindOf(Iterable<String> scripts, {required bool usesAi}) {
   final roles = {for (final script in scripts) ?_roleOf(script)};
+  // `web` next to another role never changes what a package already is.
+  if (roles.length > 1) roles.remove('web');
   if (roles.length == 1) {
     return switch (roles.single) {
       'chat' => PluginKind.aiChat,
@@ -77,6 +81,7 @@ PluginKind? pluginKindOf(Iterable<String> scripts, {required bool usesAi}) {
       'music' => PluginKind.streaming,
       'lyrics' => PluginKind.lyrics,
       'info' => PluginKind.metadata,
+      'web' => PluginKind.web,
       _ => null,
     };
   }
