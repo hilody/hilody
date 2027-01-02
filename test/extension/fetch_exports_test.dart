@@ -58,6 +58,7 @@ void main() {
       "export 'src/playback/data/stream_proxy/proxy_limits.dart' show ProxyLimits;",
       "export 'src/playback/data/stream_proxy/proxy_routes.dart' show RouteHandler;",
       "export 'src/playback/data/stream_proxy/proxy_token.dart' show ProxyToken;",
+      "export 'src/online/state/source/source_group_provider.dart';",
     ]);
   });
 
