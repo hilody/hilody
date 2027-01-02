@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show SourceStreamResponse;
 
 void main() {
   test('the local copy export group is complete', () {
@@ -18,6 +20,7 @@ void main() {
     expect(exports, [
       "export 'src/extension/domain/local_copies.dart';",
       "export 'src/foundation/async/cancel_token.dart';",
+      "export 'src/library/data/cloud/playback/cloud_track_bytes.dart' show acceptTrackBody;",
       "export 'src/library/ui/info/song_info_formats.dart' show formatBytes;",
       "export 'src/platform/domain/network_cost.dart';",
       "export 'src/platform/state/network_cost_provider.dart' show networkCostProvider;",
@@ -55,6 +58,26 @@ void main() {
     );
     addTearDown(container.dispose);
     expect(container.read(trackBytesProvider), same(base));
+  });
+
+  test('an extension opens its bytes with the checks of the app', () async {
+    var given = 0;
+    final opened = await acceptTrackBody(
+      SourceStreamResponse(
+        status: 200,
+        headers: const {'content-length': '8'},
+        body: Stream.value([...'fLaC'.codeUnits, 0, 0, 0, 34]),
+        close: () {},
+      ),
+      start: 0,
+      knownSize: null,
+      cancel: CancelToken(),
+      end: () => given++,
+    );
+    final body = opened as TrackBody;
+    expect((body.format, body.totalBytes), ('flac', 8));
+    body.close();
+    expect(given, 1);
   });
 
   test('an extension reaches what it draws the three places with', () {

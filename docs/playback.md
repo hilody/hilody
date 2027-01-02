@@ -92,7 +92,8 @@ of a remote track for work that is not playback. `trackBytesProvider` returns
 `baseTrackBytesProvider`: the default `NoTrackBytes` refuses everything, and the
 app overrides it with `CloudTrackBytes` for cloud accounts
 ([cloud.md](cloud.md)). An extension that opens other tracks overrides
-`trackBytesProvider` and hands the rest to the base one. `localCopiesProvider` hands
+`trackBytesProvider`, hands the rest to the base one and turns its own ranged
+answer into a body with `acceptTrackBody` (format sniff, range and size checks). `localCopiesProvider` hands
 the app the `LocalCopies` an extension registered (null without one); playback
 does not read it yet.
 

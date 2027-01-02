@@ -129,6 +129,8 @@ export 'src/screens/settings/ui/settings_scaffold.dart' show SettingsScaffold;
 // app gives it. test/extension/local_copies_exports_test.dart pins this group.
 export 'src/extension/domain/local_copies.dart';
 export 'src/foundation/async/cancel_token.dart';
+export 'src/library/data/cloud/playback/cloud_track_bytes.dart'
+    show acceptTrackBody;
 export 'src/library/ui/info/song_info_formats.dart' show formatBytes;
 export 'src/platform/domain/network_cost.dart';
 export 'src/platform/state/network_cost_provider.dart' show networkCostProvider;
