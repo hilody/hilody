@@ -173,7 +173,6 @@ class MatchAll {
       switch (result) {
         case Matched(:final track):
           _ids.add(track);
-          _streak = 0;
         // A source that did not answer may have the song.
         case Unsure() || NotFound() when threw || result.failed.isNotEmpty:
           _unreached++;
@@ -185,15 +184,20 @@ class MatchAll {
           _streak = 0;
         case NoPlayer():
           _skipped++;
-          _streak = 0;
           _noPlayer = true;
         case Offline():
-          return _stop(MatchAllStop.offline);
+          return MatchAllFailed(_at, MatchAllStop.offline);
         case RateLimited():
-          return _stop(MatchAllStop.limited);
+          return MatchAllFailed(_at, MatchAllStop.limited);
       }
       _at++;
-      if (_streak >= feedGiveUpAfter) return _stop(MatchAllStop.broken);
+      if (_streak >= feedGiveUpAfter) {
+        // They were not searched: Try again starts from the first of them.
+        _at -= _streak;
+        _unreached -= _streak;
+        _streak = 0;
+        return MatchAllFailed(_at, MatchAllStop.broken);
+      }
       state.value = MatchAllRunning(_at);
     }
     if (cancelled) return null;
@@ -204,15 +208,6 @@ class MatchAll {
       unreached: _unreached,
       noPlayer: _noPlayer,
     );
-  }
-
-  /// The songs in a row that nothing answered for were not searched: Try again
-  /// starts from the first of them.
-  MatchAllFailed _stop(MatchAllStop reason) {
-    _at -= _streak;
-    _unreached -= _streak;
-    _streak = 0;
-    return MatchAllFailed(_at, reason);
   }
 
   Future<void> _rest(DateTime until) async {
