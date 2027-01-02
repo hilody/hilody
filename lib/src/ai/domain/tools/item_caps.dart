@@ -13,6 +13,13 @@ const int maxSourceRunsPerTurn = 8;
 /// Most music-source plugin runs on one source install in one user turn.
 const int maxSourceRunsPerSource = 4;
 
+/// Most web searches the assistant may start in one user turn. Counted apart
+/// from the music-source runs.
+const int maxWebRunsPerTurn = 3;
+
+/// The plugin script of a web search.
+const String webSearchScript = 'web.search';
+
 /// What the assistant already changed or sent since the user's last message,
 /// counted from the persisted `DonePart`s and `SentPart`s of that turn so a
 /// retry or a restart never resets it.
@@ -23,6 +30,7 @@ class TurnItemUsage {
     this.sourceRuns = 0,
     this.sourceRunsByInstall = const {},
     this.rateLimitedInstalls = const {},
+    this.webRuns = 0,
   });
 
   static const none = TurnItemUsage();
@@ -33,6 +41,7 @@ class TurnItemUsage {
     var added = 0;
     var removed = 0;
     var sourceRuns = 0;
+    var webRuns = 0;
     final byInstall = <String, int>{};
     final rateLimited = <String>{};
     for (final p in parts) {
@@ -43,7 +52,9 @@ class TurnItemUsage {
         if (p.rateLimited && p.installId != null) {
           rateLimited.add(p.installId!);
         }
-        if (p.state != SentState.nothing) {
+        if (_isWebRead(p)) {
+          webRuns += p.runs.length;
+        } else if (p.state != SentState.nothing) {
           final count = p.runs.isEmpty ? 1 : p.runs.length;
           sourceRuns += count;
           if (p.installId != null) {
@@ -58,6 +69,7 @@ class TurnItemUsage {
         }
         sourceRuns += p.sourceRuns > installSum ? p.sourceRuns : installSum;
         rateLimited.addAll(p.rateLimitedInstalls);
+        webRuns += p.webRuns;
       }
     }
     return TurnItemUsage(
@@ -66,6 +78,7 @@ class TurnItemUsage {
       sourceRuns: sourceRuns,
       sourceRunsByInstall: Map.unmodifiable(byInstall),
       rateLimitedInstalls: Set.unmodifiable(rateLimited),
+      webRuns: webRuns,
     );
   }
 
@@ -74,6 +87,12 @@ class TurnItemUsage {
   final int sourceRuns;
   final Map<String, int> sourceRunsByInstall;
   final Set<String> rateLimitedInstalls;
+
+  /// Web searches started; in neither [sourceRuns] nor [sourceRunsByInstall].
+  final int webRuns;
+
+  /// Whether one more web search stays within the turn's cap.
+  bool get canRunWeb => webRuns < maxWebRunsPerTurn;
 
   /// The runs on a named source, which the per-turn source cap counts.
   /// [sourceRuns] also holds the outside reads that named no source.
@@ -100,14 +119,30 @@ class TurnItemUsage {
       rateLimitedInstalls.contains(installId);
 }
 
-/// Whether a turn's stored [parts] record at least one online-source read: a
-/// [SentPart] whose state is not [SentState.nothing], or a [SourceUsagePart]
-/// with recorded runs (flattened turns).
+bool _isWebRead(SentPart p) =>
+    p.state != SentState.nothing &&
+    p.runs.any((r) => r.script == webSearchScript);
+
+/// Whether a turn's stored [parts] record a web search, flattened or not.
+bool turnReadWeb(Iterable<AiPart> parts) => parts.any(
+  (p) => switch (p) {
+    SentPart() => _isWebRead(p),
+    SourceUsagePart() => p.webRuns > 0,
+    WebSourcesPart() => true,
+    _ => false,
+  },
+);
+
+/// Whether a turn's stored [parts] record at least one online read (a music
+/// source or the web): a [SentPart] whose state is not [SentState.nothing], or
+/// a [SourceUsagePart] with recorded runs (flattened turns).
 bool turnReadSources(Iterable<AiPart> parts) {
   for (final p in parts) {
     if (p is SentPart && p.state != SentState.nothing) return true;
     if (p is SourceUsagePart) {
-      if (p.sourceRuns > 0 || p.runsByInstall.values.any((n) => n > 0)) {
+      if (p.sourceRuns > 0 ||
+          p.webRuns > 0 ||
+          p.runsByInstall.values.any((n) => n > 0)) {
         return true;
       }
     }

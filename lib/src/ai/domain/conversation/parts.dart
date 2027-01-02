@@ -437,6 +437,7 @@ class SourceUsagePart extends AiPart {
     this.sourceRuns = 0,
     this.runsByInstall = const {},
     this.rateLimitedInstalls = const {},
+    this.webRuns = 0,
   });
 
   /// Total source script runs counted in this turn (at least the sum of
@@ -449,13 +450,20 @@ class SourceUsagePart extends AiPart {
   /// Source `installId`s that hit a rate limit or pause in this turn.
   final Set<String> rateLimitedInstalls;
 
+  /// Web searches of this turn, counted apart from [sourceRuns].
+  final int webRuns;
+
   bool get isEmpty =>
-      sourceRuns == 0 && runsByInstall.isEmpty && rateLimitedInstalls.isEmpty;
+      sourceRuns == 0 &&
+      runsByInstall.isEmpty &&
+      rateLimitedInstalls.isEmpty &&
+      webRuns == 0;
 
   @override
   bool operator ==(Object other) =>
       other is SourceUsagePart &&
       other.sourceRuns == sourceRuns &&
+      other.webRuns == webRuns &&
       const DeepCollectionEquality().equals(
         other.runsByInstall,
         runsByInstall,
@@ -468,6 +476,7 @@ class SourceUsagePart extends AiPart {
   @override
   int get hashCode => Object.hash(
     sourceRuns,
+    webRuns,
     const DeepCollectionEquality().hash(runsByInstall),
     const DeepCollectionEquality().hash(rateLimitedInstalls),
   );

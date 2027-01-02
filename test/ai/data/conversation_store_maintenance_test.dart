@@ -6,6 +6,7 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/tools/item_caps.dart';
+import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 import 'package:hilody/src/database/database.dart';
 
 import 'conversation_store_fixtures.dart';
@@ -115,6 +116,61 @@ void main() {
   });
 
   group('flattening', () {
+    test('a flattened web search keeps its sources and count', () async {
+      final u = await addUser(store, chat, 'q');
+      final round = await toolRound(
+        store,
+        chat,
+        callId: 'c-w',
+        blob: '{"b":1}',
+        install: 'plug',
+      );
+      const sources = WebSourcesPart(
+        callId: 'c-w',
+        provider: 'Tavily',
+        sources: [WebSource(id: 'w1', title: 'A', url: 'https://a.example/')],
+      );
+      await store.transition(
+        round.card,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      await store.transition(
+        round.card,
+        from: AiMessageState.running,
+        to: AiMessageState.done,
+        parts: [
+          call('c-w', 'web_search'),
+          const SentPart(
+            callId: 'c-w',
+            state: SentState.finished,
+            installId: 'web.tavily',
+            source: 'Tavily',
+            runs: [SentRun(script: webSearchScript)],
+          ),
+          sources,
+        ],
+      );
+
+      expect(await store.flattenTurn(u), isTrue);
+
+      final rows = await all();
+      final parts = [for (final r in rows) ...r.message.parts];
+      expect(parts.whereType<SentPart>(), isEmpty);
+      expect(parts.whereType<WebSourcesPart>().single, sources);
+      final usage = TurnItemUsage.fromParts(parts);
+      expect(usage.webRuns, 1);
+      expect(usage.sourceRuns, 0);
+      expect(turnReadWeb(parts), isTrue);
+      expect(turnReadSources(parts), isTrue);
+      // The row that holds only the sources is not drawn.
+      expect(
+        chatItemsOf([for (final r in rows) r.message])
+            .where((i) => i.message.role == AiMessageRole.tool),
+        isEmpty,
+      );
+    });
+
     test('blob over 256 KiB flattens its turn at turn end', () async {
       final u = await addUser(store, chat);
       final round = await toolRound(

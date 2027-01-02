@@ -147,6 +147,7 @@ Map<String, Object?> partToJson(AiPart part) => switch (part) {
   SourceUsagePart() => {
     't': 'source_usage',
     if (part.sourceRuns > 0) 'sourceRuns': part.sourceRuns,
+    if (part.webRuns > 0) 'webRuns': part.webRuns,
     if (part.runsByInstall.isNotEmpty) 'runsByInstall': part.runsByInstall,
     if (part.rateLimitedInstalls.isNotEmpty)
       'rateLimitedInstalls': (part.rateLimitedInstalls.toList()..sort()),
@@ -294,8 +295,11 @@ AiPart? _known(Map<String, Object?> j) {
     case 'source_usage':
       final runs = j['sourceRuns'];
       if (runs != null && (runs is! int || runs < 0)) return null;
+      final webRuns = j['webRuns'];
+      if (webRuns != null && (webRuns is! int || webRuns < 0)) return null;
       return SourceUsagePart(
         sourceRuns: runs as int? ?? 0,
+        webRuns: webRuns as int? ?? 0,
         runsByInstall: _stringIntMap(j['runsByInstall']),
         rateLimitedInstalls: _strings(j['rateLimitedInstalls']).toSet(),
       );
