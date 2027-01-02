@@ -95,7 +95,7 @@ class SourceRow extends ConsumerWidget {
           KMenuRow(
             icon: KIcons.openInApp,
             title: l10n.onlineSourcesWeb,
-            subtitle: url.host.replaceFirst(RegExp(r'^www\.'), ''),
+            subtitle: siteOf(url),
             onTap: () => onWeb(url),
           ),
         KMenuRow(
@@ -116,8 +116,9 @@ class SourceRow extends ConsumerWidget {
             ? null
             : Text(
                 line.text!,
-                // "In use · view only" wraps rather than lose its end.
-                maxLines: row.isCurrent && !row.playsMusic ? 2 : 1,
+                // The row in use has both buttons beside it: its line wraps
+                // rather than lose the site.
+                maxLines: row.isCurrent ? 2 : 1,
                 overflow: TextOverflow.ellipsis,
               ),
         problem: line.problem,

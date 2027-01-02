@@ -226,6 +226,34 @@ void main() {
       expect(find.textContaining('f.com'), findsNothing);
     });
 
+    testWidgets('a view-only source in use and a locked one show the site', (
+      tester,
+    ) async {
+      const viewOnly = TestSource(
+        'id-e',
+        'E',
+        scripts: ['music.search'],
+        webPage: 'https://e.com/',
+      );
+      const locked = TestSource('id-l', 'L', webPage: 'https://l.com/');
+      final env = await pumpSheet(
+        tester,
+        sources: [viewOnly, audius, youtube, locked],
+        preferred: viewOnly.id,
+        store: prefs(used: {audius.id: daysAgo(1), youtube.id: daysAgo(1)}),
+      );
+      await env.open(tester);
+      expect(find.text('Đang dùng · chỉ xem · e.com'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.widgetWithText(SourceRow, 'L'),
+          matching: find.text('Pro'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('l.com'), findsOneWidget);
+    });
+
     testWidgets('Free with one source: in use, footer, no pin, N = 1', (
       tester,
     ) async {
@@ -1070,6 +1098,28 @@ void main() {
   // the wide test font.
   group('real font', () {
     setUpAll(loadAppFont);
+
+    testWidgets('the row in use shows its whole site on a narrow phone', (
+      tester,
+    ) async {
+      const ytm = TestSource(
+        'id-ytm',
+        'YouTube Music',
+        webPage: 'https://music.youtube.com/',
+      );
+      final env = await pumpSheet(
+        tester,
+        sources: [ytm, audius],
+        preferred: ytm.id,
+        width: 360,
+        unlocked: true,
+      );
+      await env.open(tester);
+      final line = tester.renderObject<RenderParagraph>(
+        find.text('Đang dùng · music.youtube.com'),
+      );
+      expect(line.didExceedMaxLines, isFalse);
+    });
 
     for (final inUse in [false, true]) {
       testWidgets('view only still shows on a narrow phone at 200 % text, '
