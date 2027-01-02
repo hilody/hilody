@@ -45,6 +45,7 @@ void main() {
       (const FeedSkipped(2), l10n.onlineMatchSkippedMany(2), false),
       (const FeedStopped(), l10n.onlineMatchListStopped, false),
       (const FeedOffline(), l10n.onlineOfflineTitle, false),
+      (const FeedNoPlayer(), l10n.onlineMatchNoPlayerTitle, false),
     ]) {
       feeder.told.add(notice);
       await tester.pumpAndSettle();

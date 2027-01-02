@@ -89,6 +89,19 @@ void main() {
     expect(rig.looked, hasLength(looked));
   });
 
+  for (final (result, notice) in [
+    (const Offline(), isA<FeedOffline>()),
+    (const NoPlayer(), isA<FeedNoPlayer>()),
+  ]) {
+    test('${result.runtimeType} in the middle ends the list', () async {
+      rig.matcher.scripted[2] = [result];
+      await rig.playAll(6);
+      expect(rig.looked, [0, 1, 2]);
+      expect(rig.queue, [0, 1]);
+      expect(rig.notices, [notice]);
+    });
+  }
+
   test('a rate limit waits and asks for the same song again', () async {
     rig.matcher.scripted[1] = [RateLimited(DateTime.now())];
     await rig.playAll(3);

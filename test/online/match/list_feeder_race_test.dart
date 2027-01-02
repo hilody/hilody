@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/state/play/play_requests.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/online/domain/match/play_result.dart';
 import 'package:hilody/src/online/state/match/match_states.dart';
@@ -42,6 +43,8 @@ void main() {
     answer();
     await played;
     await rig.settle();
+    // The lookup of the old list is cancelled, not only ignored.
+    expect(rig.matcher.lookups.first.cancelled, isTrue);
     expect(rig.queue, [9]);
     expect(rig.looked, [0, 1]);
   });
@@ -89,6 +92,16 @@ void main() {
       expect(rig.sleep.h.c.intent, intent);
     });
   }
+
+  test('▶ then another play while the first song is looked up', () async {
+    final press = await pressed();
+    rig.sleep.container.read(playRequestsProvider.notifier).begin();
+    await rig.settle();
+    expect(rig.matcher.lookups.first.cancelled, isTrue);
+    answer(4);
+    expect(await press.outcome, isA<MatchIgnored>());
+    expect(rig.queue, [0, 1, 2]);
+  });
 
   test('a rate limit before the first song ends the press at once', () async {
     rig.matcher.scripted[0] = [
@@ -147,6 +160,34 @@ void main() {
     rig.sleep.timer.cancel();
     await rig.settle();
     expect(rig.queue, [0, 1, 2, 3]);
+  });
+
+  test('a sleep timer by songs stops as set and the list stays still', () async {
+    await looking();
+    rig.sleep.timer.startTracks(1);
+    answer();
+    await rig.settle();
+    rig.sleep.h.engine.commands.clear();
+    await rig.sleep.end();
+    await rig.settle();
+    expect(rig.sleep.h.c.intent, PlayIntent.paused);
+    expect(rig.sleep.h.c.queueState.current, 1);
+    expect(rig.sleep.h.engine.commands, isNot(contains('play')));
+  });
+
+  test('a sleep timer by minutes: appending leaves the fade and the stop', () async {
+    await looking();
+    rig.sleep.timer.startMinutes(1);
+    await rig.sleep.pass(const Duration(seconds: 55));
+    rig.sleep.h.engine.commands.clear();
+    answer();
+    await rig.settle();
+    expect(rig.queue, [0, 1, 2, 3]);
+    expect(rig.sleep.volumes(), isNot(contains(100)));
+    await rig.sleep.pass(const Duration(seconds: 5));
+    await rig.settle();
+    expect(rig.sleep.h.c.intent, PlayIntent.paused);
+    expect(rig.sleep.h.c.queueState.current, 0);
   });
 
   test('a sleep timer at the end of the track stops as set', () async {
