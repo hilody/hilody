@@ -79,18 +79,21 @@ void main() {
     ),
   };
   for (final e in meanwhile.entries) {
-    test('${e.key} while the first song is looked up: it does not play', () async {
-      final press = await pressed();
-      await e.value();
-      await rig.settle();
-      final queue = rig.queue;
-      final intent = rig.sleep.h.c.intent;
-      answer(4);
-      expect(await press.outcome, isA<MatchIgnored>());
-      await rig.settle();
-      expect(rig.queue, queue);
-      expect(rig.sleep.h.c.intent, intent);
-    });
+    test(
+      '${e.key} while the first song is looked up: it does not play',
+      () async {
+        final press = await pressed();
+        await e.value();
+        await rig.settle();
+        final queue = rig.queue;
+        final intent = rig.sleep.h.c.intent;
+        answer(4);
+        expect(await press.outcome, isA<MatchIgnored>());
+        await rig.settle();
+        expect(rig.queue, queue);
+        expect(rig.sleep.h.c.intent, intent);
+      },
+    );
   }
 
   test('▶ then another play while the first song is looked up', () async {
@@ -162,33 +165,39 @@ void main() {
     expect(rig.queue, [0, 1, 2, 3]);
   });
 
-  test('a sleep timer by songs stops as set and the list stays still', () async {
-    await looking();
-    rig.sleep.timer.startTracks(1);
-    answer();
-    await rig.settle();
-    rig.sleep.h.engine.commands.clear();
-    await rig.sleep.end();
-    await rig.settle();
-    expect(rig.sleep.h.c.intent, PlayIntent.paused);
-    expect(rig.sleep.h.c.queueState.current, 1);
-    expect(rig.sleep.h.engine.commands, isNot(contains('play')));
-  });
+  test(
+    'a sleep timer by songs stops as set and the list stays still',
+    () async {
+      await looking();
+      rig.sleep.timer.startTracks(1);
+      answer();
+      await rig.settle();
+      rig.sleep.h.engine.commands.clear();
+      await rig.sleep.end();
+      await rig.settle();
+      expect(rig.sleep.h.c.intent, PlayIntent.paused);
+      expect(rig.sleep.h.c.queueState.current, 1);
+      expect(rig.sleep.h.engine.commands, isNot(contains('play')));
+    },
+  );
 
-  test('a sleep timer by minutes: appending leaves the fade and the stop', () async {
-    await looking();
-    rig.sleep.timer.startMinutes(1);
-    await rig.sleep.pass(const Duration(seconds: 55));
-    rig.sleep.h.engine.commands.clear();
-    answer();
-    await rig.settle();
-    expect(rig.queue, [0, 1, 2, 3]);
-    expect(rig.sleep.volumes(), isNot(contains(100)));
-    await rig.sleep.pass(const Duration(seconds: 5));
-    await rig.settle();
-    expect(rig.sleep.h.c.intent, PlayIntent.paused);
-    expect(rig.sleep.h.c.queueState.current, 0);
-  });
+  test(
+    'a sleep timer by minutes: appending leaves the fade and the stop',
+    () async {
+      await looking();
+      rig.sleep.timer.startMinutes(1);
+      await rig.sleep.pass(const Duration(seconds: 55));
+      rig.sleep.h.engine.commands.clear();
+      answer();
+      await rig.settle();
+      expect(rig.queue, [0, 1, 2, 3]);
+      expect(rig.sleep.volumes(), isNot(contains(100)));
+      await rig.sleep.pass(const Duration(seconds: 5));
+      await rig.settle();
+      expect(rig.sleep.h.c.intent, PlayIntent.paused);
+      expect(rig.sleep.h.c.queueState.current, 0);
+    },
+  );
 
   test('a sleep timer at the end of the track stops as set', () async {
     await looking();

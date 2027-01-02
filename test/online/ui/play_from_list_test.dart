@@ -166,38 +166,41 @@ void main() {
   }
 
   for (final tapped in [null, 5]) {
-    testWidgets('with the player shuffling, ${tapped == null ? 'Play all' : 'a '
-        'tap'} keeps its first song and mixes all the others', (tester) async {
-      final feeder = _FakeFeeder();
-      final matcher = FakeMatcher();
-      final page = await _viewOnlyPage(
-        tester,
-        feeder,
-        matcher,
-        FakePlaybackCommands(),
-        queue: (
-          context: () => null,
-          state: () => const QueueState(shuffled: true),
-          changes: () => const Stream.empty(),
-          pauses: () => 0,
-        ),
-      );
-      final done = _play(page, tapped: tapped);
-      await tester.pump();
-      if (tapped != null) {
-        matcher.lookups.single.answer(const Matched(TrackId(7)));
-        await tester.pumpAndSettle();
-      }
-      await done;
-      final first = all[tapped ?? 0];
-      final others = [...all]..remove(first);
-      final got = tapped == null
-          ? feeder.plays.single.ids
-          : [matcher.lookups.single.key.itemId, ...feeder.follows.single.ids];
-      expect(got.first, first);
-      expect(got.sublist(1), unorderedEquals(others));
-      expect(got.sublist(1), isNot(others));
-    });
+    testWidgets(
+      'with the player shuffling, ${tapped == null ? 'Play all' : 'a '
+                'tap'} keeps its first song and mixes all the others',
+      (tester) async {
+        final feeder = _FakeFeeder();
+        final matcher = FakeMatcher();
+        final page = await _viewOnlyPage(
+          tester,
+          feeder,
+          matcher,
+          FakePlaybackCommands(),
+          queue: (
+            context: () => null,
+            state: () => const QueueState(shuffled: true),
+            changes: () => const Stream.empty(),
+            pauses: () => 0,
+          ),
+        );
+        final done = _play(page, tapped: tapped);
+        await tester.pump();
+        if (tapped != null) {
+          matcher.lookups.single.answer(const Matched(TrackId(7)));
+          await tester.pumpAndSettle();
+        }
+        await done;
+        final first = all[tapped ?? 0];
+        final others = [...all]..remove(first);
+        final got = tapped == null
+            ? feeder.plays.single.ids
+            : [matcher.lookups.single.key.itemId, ...feeder.follows.single.ids];
+        expect(got.first, first);
+        expect(got.sublist(1), unorderedEquals(others));
+        expect(got.sublist(1), isNot(others));
+      },
+    );
   }
 
   testWidgets('▶ on an album page feeds the list', (tester) async {
