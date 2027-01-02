@@ -16572,6 +16572,28 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String onlineMatchBody(String name) {
+    return 'Hilody tìm bản phát được cho từng bài của “$name”. Bài không chắc hoặc không thấy sẽ được bỏ qua.';
+  }
+
+  @override
+  String onlineMatchWaiting(int minutes) {
+    return 'Nguồn đang bắt chờ, khoảng $minutes phút nữa tìm tiếp.';
+  }
+
+  @override
+  String get onlineMatchSourceError => 'Nguồn phát đang lỗi. Thử lại sau.';
+
+  @override
+  String get onlineMatchSourcesUnread =>
+      'Không đọc được danh sách nguồn phát. Thử lại sau.';
+
+  @override
+  String onlineMatchUnreached(int count) {
+    return '$count bài chưa tìm được vì nguồn lỗi.';
+  }
+
+  @override
   String get cloudTitle => 'Đám mây';
 
   @override

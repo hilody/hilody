@@ -117,8 +117,14 @@ Future<List<TrackId>?> playableIdsOf(
 }
 
 /// What [matchAll] found: the versions in the songs' order, how many songs had
-/// none, and whether songs past [maxMatchedSongs] were left out.
-typedef MatchedSongs = ({List<TrackId> ids, int skipped, bool capped});
+/// none or could not be searched, and whether songs past [maxMatchedSongs]
+/// were left out.
+typedef MatchedSongs = ({
+  List<TrackId> ids,
+  int skipped,
+  int unreached,
+  bool capped,
+});
 
 /// One run at a time per app container.
 final _matching = Expando<bool>('online match running');
@@ -135,6 +141,7 @@ Future<MatchedSongs?> matchAll(
   String installId,
   List<OnlineCard> cards, {
   required String title,
+  required String name,
   String? cancelled,
   String? failed,
 }) async {
@@ -147,18 +154,25 @@ Future<MatchedSongs?> matchAll(
           wanted: wantedSongOf(card),
         ),
   ];
-  if (songs.isEmpty) return (ids: <TrackId>[], skipped: 0, capped: false);
+  if (songs.isEmpty) {
+    return (ids: <TrackId>[], skipped: 0, unreached: 0, capped: false);
+  }
   if (_matching[container] ?? false) return null;
   _matching[container] = true;
   try {
     final navigator = Navigator.of(context, rootNavigator: true);
     final messenger = ScaffoldMessenger.maybeOf(navigator.context);
     final match = MatchAll(container, songs);
-    await showMatchAllDialog(context, match: match, title: title);
+    await showMatchAllDialog(context, match: match, title: title, name: name);
     final state = match.state.value;
     if (!match.cancelled && state is MatchAllDone) {
       if (state.ids.isNotEmpty || !state.noPlayer) {
-        return (ids: state.ids, skipped: state.skipped, capped: match.capped);
+        return (
+          ids: state.ids,
+          skipped: state.skipped,
+          unreached: state.unreached,
+          capped: match.capped,
+        );
       }
       if (navigator.mounted) {
         await showNoPlayerDialog(
@@ -181,10 +195,26 @@ Future<MatchedSongs?> matchAll(
 }
 
 /// What to add to "done" about the songs left out; null when none were.
-String? matchedNote(AppLocalizations l10n, MatchedSongs matched) {
+/// [capped] false when "done" says the cap itself.
+String? matchedNote(
+  AppLocalizations l10n,
+  MatchedSongs matched, {
+  bool capped = true,
+}) {
   final parts = [
-    if (matched.capped) l10n.onlineMatchCapped(maxMatchedSongs),
+    if (capped && matched.capped) l10n.onlineMatchCapped(maxMatchedSongs),
     if (matched.skipped > 0) l10n.onlineMatchSkipped(matched.skipped),
+    if (matched.unreached > 0) l10n.onlineMatchUnreached(matched.unreached),
   ];
   return parts.isEmpty ? null : parts.join(' ');
 }
+
+/// [nothing] for a run that took no version: songs that could not be searched
+/// are said, as they may have one.
+String noMatchText(
+  AppLocalizations l10n,
+  String nothing,
+  MatchedSongs matched,
+) => matched.unreached == 0
+    ? nothing
+    : '$nothing. ${l10n.onlineMatchUnreached(matched.unreached)}';

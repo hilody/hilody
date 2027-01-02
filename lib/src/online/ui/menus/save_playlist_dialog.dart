@@ -224,16 +224,24 @@ Future<void> showMatchAllDialog(
   BuildContext context, {
   required MatchAll match,
   required String title,
+  required String name,
 }) => showKDialog<void>(
   context,
-  builder: (_) => _MatchAllDialog(match: match, title: title),
+  builder: (_) => _MatchAllDialog(match: match, title: title, name: name),
 );
 
 class _MatchAllDialog extends StatefulWidget {
-  const _MatchAllDialog({required this.match, required this.title});
+  const _MatchAllDialog({
+    required this.match,
+    required this.title,
+    required this.name,
+  });
 
   final MatchAll match;
   final String title;
+
+  /// The album or playlist whose songs are looked up.
+  final String name;
 
   @override
   State<_MatchAllDialog> createState() => _MatchAllDialogState();
@@ -283,13 +291,23 @@ class _MatchAllDialogState extends State<_MatchAllDialog> with KModalCloseOnce {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: KSpace.x3,
             children: [
-              if (state case MatchAllFailed(:final offline))
+              if (state case MatchAllFailed(:final reason))
                 Semantics(
                   liveRegion: true,
-                  child: Text(
-                    offline ? l10n.onlineOfflineTitle : l10n.onlineMatchResting,
-                    style: TextStyle(color: scheme.error),
-                  ),
+                  child: Text(switch (reason) {
+                    MatchAllStop.offline => l10n.onlineOfflineTitle,
+                    MatchAllStop.limited => l10n.onlineMatchResting,
+                    MatchAllStop.broken => l10n.onlineMatchSourceError,
+                    MatchAllStop.unread => l10n.onlineMatchSourcesUnread,
+                  }, style: TextStyle(color: scheme.error)),
+                )
+              else
+                Text(l10n.onlineMatchBody(widget.name)),
+              if (state case MatchAllRunning(:final waitMinutes?))
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Text(l10n.onlineMatchWaiting(waitMinutes)),
                 ),
               KProgressBar(
                 value: state.done / total,

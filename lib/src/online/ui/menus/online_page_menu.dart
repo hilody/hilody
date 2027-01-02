@@ -134,7 +134,7 @@ Future<void> openOnlinePageMenu(
       ownArtistId: kind == OnlineCardKind.artist ? detailKey.id : null,
     );
     Future<void> queue({required bool next}) =>
-        acts.queueAll(root, runner, cards, next: next);
+        acts.queueAll(root, runner, cards, next: next, name: title);
     final snapshot = SaveSnapshot(
       key: detailKey,
       title: title,

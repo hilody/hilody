@@ -121,9 +121,85 @@ void main() {
     expect(match.state.value, isA<MatchAllRunning>());
   });
 
-  for (final (name, failure, offline) in [
-    ('no network', const Offline(), true),
-    ('every source resting', RateLimited(DateTime(2100)), false),
+  /// Nothing found and `yt` did not answer.
+  const unanswered = NotFound(
+    failed: {'yt': OnlineFailure(OnlineFailureKind.timeout)},
+  );
+
+  test('a song no source answered for, or whose lookup threw, is not one '
+      'without a version', () async {
+    matcher.answer = (id) => switch (id) {
+      '1' => unanswered,
+      '2' => throw StateError('write failed'),
+      '3' => const NotFound(),
+      _ => Matched(SongMatcher.trackOf(id)),
+    };
+    final match = MatchAll(container, _songs(5));
+    await match.start();
+
+    final done = match.state.value as MatchAllDone;
+    expect((done.skipped, done.unreached), (1, 2));
+    expect(done.ids, _tracks([0, 4]));
+  });
+
+  test('5 songs in a row nobody answered for stop the run; starting again '
+      'goes on from the first of them', () async {
+    var broken = true;
+    matcher.answer = (id) => broken && int.parse(id) >= 2
+        ? unanswered
+        : Matched(SongMatcher.trackOf(id));
+    final match = MatchAll(container, _songs(9));
+    await match.start();
+
+    final failed = match.state.value as MatchAllFailed;
+    expect((failed.done, failed.reason), (2, MatchAllStop.broken));
+    expect(matcher.ids, ['0', '1', '2', '3', '4', '5', '6']);
+
+    broken = false;
+    matcher.songs.clear();
+    await match.start();
+    expect(matcher.ids, ['2', '3', '4', '5', '6', '7', '8']);
+    final done = match.state.value as MatchAllDone;
+    expect((done.ids.length, done.unreached), (9, 0));
+  });
+
+  test('one source down among two never stops the run', () async {
+    final two = ProviderContainer(
+      overrides: [
+        playMatcherProvider.overrideWithValue(matcher),
+        playingSourcesProvider.overrideWithValue(
+          AsyncData([playingRow('yt'), playingRow('sc')]),
+        ),
+        remoteSourcesProvider.overrideWithValue(RemoteSources.unknown),
+      ],
+    );
+    addTearDown(two.dispose);
+    matcher.answer = (_) => unanswered;
+    final match = MatchAll(two, _songs(8));
+    await match.start();
+    expect((match.state.value as MatchAllDone).unreached, 8);
+  });
+
+  test('a source list that cannot be read stops the run as that', () async {
+    final unread = ProviderContainer(
+      overrides: [
+        playMatcherProvider.overrideWithValue(matcher),
+        playingSourcesProvider.overrideWithValue(
+          AsyncError(StateError('no rows'), StackTrace.empty),
+        ),
+        remoteSourcesProvider.overrideWithValue(RemoteSources.unknown),
+      ],
+    );
+    addTearDown(unread.dispose);
+    final match = MatchAll(unread, _songs(2));
+    await match.start();
+    expect((match.state.value as MatchAllFailed).reason, MatchAllStop.unread);
+    expect(matcher.songs, isEmpty);
+  });
+
+  for (final (name, failure, reason) in [
+    ('no network', const Offline(), MatchAllStop.offline),
+    ('every source resting', RateLimited(DateTime(2100)), MatchAllStop.limited),
   ]) {
     test(
       '$name stops the run; starting again goes on from that song',
@@ -135,7 +211,7 @@ void main() {
         await match.start();
 
         final failed = match.state.value as MatchAllFailed;
-        expect((failed.done, failed.offline), (2, offline));
+        expect((failed.done, failed.reason), (2, reason));
         expect(matcher.ids, ['0', '1', '2']);
 
         broken = false;
@@ -176,7 +252,7 @@ void main() {
     await tester.pump(const Duration(seconds: 61));
 
     expect(matcher.ids, ['0', '0', '1', '2']);
-    expect((match.state.value as MatchAllDone).skipped, 3);
+    expect((match.state.value as MatchAllDone).unreached, 3);
   });
 
   testWidgets('a source gone for the day is not waited for', (tester) async {
@@ -186,7 +262,7 @@ void main() {
     unawaited(match.start());
     await tester.pump(const Duration(seconds: 1));
     expect(matcher.ids, ['0', '1']);
-    expect((match.state.value as MatchAllDone).skipped, 2);
+    expect((match.state.value as MatchAllDone).unreached, 2);
   });
 
   testWidgets('cancel ends a wait at once', (tester) async {

@@ -318,12 +318,16 @@ the list's order).
   the first 200 songs are looked up one at a time as background lookups that
   keep what they find (`keep: true`), under a progress dialog ("Đã tìm n / N
   bài", read out every 10). Nothing asks about a single song: unsure and not
-  found are left out and counted in the toast. Nothing is written for the
+  found are left out and counted in the toast. A song left out while a source
+  did not answer (timeout, server error, failed lookup) is counted apart:
+  "not searched", never "no playable version". Nothing is written for the
   action until the run ends, so Cancel, Esc and Back add nothing; versions
-  already found stay remembered. No network, or every source resting, stops
-  the run with "Try again", which goes on from that song. A source resting
-  behind a "not found" is waited for (2 min at most) once per song, and never
-  again after a wait that did not help. "Add to library" adds the versions and
+  already found stay remembered. The run stops with "Try again" and says why:
+  no network, every source resting, 5 songs in a row no source answered for
+  (Try again starts from the first of them), or the source list not read. A
+  source resting behind a "not found" is waited for (2 min at most) once per
+  song, and never again after a wait that did not help; the dialog says about
+  how many minutes. "Add to library" adds the versions and
   creates no saved album (its row never turns into "Remove from library"); the
   playlist is written by `saveTracksAsNewPlaylist` (a repeated version stays,
   Undo releases only what this save put into the library).

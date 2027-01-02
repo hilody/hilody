@@ -20,6 +20,7 @@ import 'package:hilody/src/online/domain/paging/card_page_merge.dart'
     show maxPagedPages;
 import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/ui/match/playable_ids.dart' show matchAll;
 import 'package:hilody/src/online/ui/menus/online_save_flow.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
 import 'package:material_ui/material_ui.dart' show TextButton;
@@ -106,14 +107,20 @@ Future<void> _answerPage(
   await tester.pump(const Duration(milliseconds: 400));
 }
 
+const _unanswered = NotFound(
+  failed: {'yt': OnlineFailure(OnlineFailureKind.timeout)},
+);
+
 /// A save of [count] songs of a view-only source, the lookups answered by hand.
 Future<(_Rig, SongMatcher)> _viewOnly(
   WidgetTester tester, {
   int count = 20,
   double width = 412,
   double textScale = 1.0,
+  bool held = true,
+  PlayMatchResult Function(String itemId)? answer,
 }) async {
-  final matcher = SongMatcher()..hold = (_) => true;
+  final matcher = SongMatcher(answer)..hold = (_) => held;
   final r = _Rig(
     MenuRig(capabilities: const OnlineCapabilities(plays: false, album: true)),
   );
@@ -170,16 +177,23 @@ void main() {
       'left out, and undoes', (tester) async {
     final (r, matcher) = await _viewOnly(tester, count: 5);
     for (var i = 0; i < 5; i++) {
-      await _found(tester, matcher, i == 1 ? const NotFound() : null);
+      await _found(tester, matcher, switch (i) {
+        1 => const NotFound(),
+        3 => _unanswered,
+        _ => null,
+      });
     }
     await tester.pumpAndSettle();
 
     expect(r.saver.saved, isEmpty);
     expect(r.saver.savedTracks.single.ids, [
-      for (final i in [0, 2, 3, 4]) SongMatcher.trackOf('$i'),
+      for (final i in [0, 2, 4]) SongMatcher.trackOf('$i'),
     ]);
     expect(
-      find.text('${_en.onlineMatchSaved(4)} ${_en.onlineMatchSkipped(1)}'),
+      find.text(
+        '${_en.onlineMatchSaved(3)} ${_en.onlineMatchSkipped(1)} '
+        '${_en.onlineMatchUnreached(1)}',
+      ),
       findsOneWidget,
     );
     await tester.tap(find.text(_en.libraryMenuUndo));
@@ -232,8 +246,144 @@ void main() {
     tester,
   ) async {
     final (_, matcher) = await _viewOnly(tester, width: 360, textScale: 2);
+    expect(find.text(_en.onlineMatchBody('After Hours')), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await _found(tester, matcher, const Offline());
     expect(tester.takeException(), isNull);
+  });
+
+  for (final how in ['esc', 'back', 'scrim']) {
+    testWidgets('$how on the view-only dialog stops the lookups', (
+      tester,
+    ) async {
+      final (r, matcher) = await _viewOnly(tester, count: 3);
+      switch (how) {
+        case 'esc':
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        case 'back':
+          await tester.binding.handlePopRoute();
+        default:
+          await tester.tapAt(const Offset(4, 4));
+      }
+      await tester.pumpAndSettle();
+      expect(matcher.lookups.single.cancelled, isTrue);
+      await _found(tester, matcher);
+      expect(matcher.songs, hasLength(1));
+      expect(r.saver.savedTracks, isEmpty);
+      expect(find.text(_en.onlineSaveCancelled), findsOneWidget);
+    });
+  }
+
+  testWidgets('a wait for a resting source is said, and no longer once the '
+      'lookups go on', (tester) async {
+    final (_, matcher) = await _viewOnly(tester, count: 3);
+    await _found(
+      tester,
+      matcher,
+      NotFound(
+        failed: {
+          'yt': OnlineFailure(
+            OnlineFailureKind.rateLimited,
+            until: DateTime.now().add(const Duration(seconds: 60)),
+          ),
+        },
+      ),
+    );
+    expect(find.text(_en.onlineMatchWaiting(1)), findsOneWidget);
+    await tester.pump(const Duration(seconds: 61));
+    expect(find.text(_en.onlineMatchWaiting(1)), findsNothing);
+    expect(matcher.ids, ['t0', 't0']);
+  });
+
+  testWidgets('5 songs nobody answered for stop as a source error', (
+    tester,
+  ) async {
+    final (_, matcher) = await _viewOnly(tester, count: 8);
+    for (var i = 0; i < 5; i++) {
+      await _found(tester, matcher, _unanswered);
+    }
+    expect(find.text(_en.onlineMatchSourceError), findsOneWidget);
+    await tester.tap(find.text(_en.onlineRetry));
+    await tester.pump();
+    await tester.pump();
+    expect(matcher.ids.last, 't0');
+  });
+
+  testWidgets('nothing taken because the source failed says so', (
+    tester,
+  ) async {
+    final (r, matcher) = await _viewOnly(tester, count: 2);
+    await _found(tester, matcher, _unanswered);
+    await _found(tester, matcher, _unanswered);
+    await tester.pumpAndSettle();
+    expect(r.saver.savedTracks, isEmpty);
+    expect(
+      find.text('${_en.onlineSaveNothing}. ${_en.onlineMatchUnreached(2)}'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a view-only list over 200 songs saves 200 and says so', (
+    tester,
+  ) async {
+    final (r, _) = await _viewOnly(tester, count: 201, held: false);
+    await tester.pumpAndSettle();
+    expect(r.saver.savedTracks.single.ids, hasLength(200));
+    expect(
+      find.text(_en.onlineSavedCapped('After Hours', 200)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('no source that plays opens its own dialog', (tester) async {
+    await _viewOnly(
+      tester,
+      count: 2,
+      held: false,
+      answer: (_) => const NoPlayer(),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_en.onlineMatchNoPlayerTitle), findsOneWidget);
+    expect(find.text(_en.onlineSaveNothing), findsNothing);
+  });
+
+  testWidgets('a second run while one is open does nothing', (tester) async {
+    final matcher = SongMatcher()..hold = (_) => true;
+    final answers = <Object?>[];
+    await MenuRig().pump(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () {
+            for (var i = 0; i < 2; i++) {
+              unawaited(
+                matchAll(
+                  context,
+                  ProviderScope.containerOf(context, listen: false),
+                  sourceId,
+                  [song('t0')],
+                  title: 'run $i',
+                  name: 'After Hours',
+                ).then(answers.add),
+              );
+            }
+          },
+          child: const Text('twice'),
+        ),
+      ),
+      extra: [
+        playMatcherProvider.overrideWithValue(matcher),
+        playingSourcesProvider.overrideWithValue(AsyncData([playingRow('yt')])),
+        remoteSourcesProvider.overrideWithValue(RemoteSources.unknown),
+      ],
+    );
+    await tester.tap(find.text('twice'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('run 0'), findsOneWidget);
+    expect(find.text('run 1'), findsNothing);
+    expect(answers, [null]);
+    expect(matcher.songs, hasLength(1));
   });
 
   testWidgets('progress counts songs against the total', (tester) async {

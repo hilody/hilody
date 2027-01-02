@@ -270,6 +270,7 @@ class OnlineMenuActions {
           installId,
           cards,
           title: l10n.onlineAddToPlaylist,
+          name: label,
         );
         if (matched == null || !context.mounted) return false;
         ids = matched.ids;
@@ -349,6 +350,7 @@ class OnlineMenuActions {
     MenuActionRunner runner,
     List<OnlineCard> cards, {
     required bool next,
+    required String name,
   }) async {
     if (!isViewOnlySource(container, installId)) {
       return queue(context, runner, cards, next: next);
@@ -360,6 +362,7 @@ class OnlineMenuActions {
       installId,
       cards,
       title: next ? l10n.libraryMenuPlayNext : l10n.onlineAddToQueue,
+      name: name,
     );
     if (matched == null || !context.mounted) return;
     final note = matchedNote(l10n, matched);

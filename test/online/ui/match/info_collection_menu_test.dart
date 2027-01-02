@@ -42,6 +42,10 @@ void main() {
   /// The versions of songs `s0` and `s2`; `s1` has none.
   late List<TrackId> versions;
 
+  /// The songs the page has loaded.
+  var songs = ['s0', 's1', 's2'];
+  setUp(() => songs = ['s0', 's1', 's2']);
+
   Future<void> pump(
     WidgetTester tester,
     Future<void> Function(BuildContext context) open,
@@ -105,7 +109,7 @@ void main() {
     ),
     loaded: DetailLoaded(
       header: header,
-      rows: [song('s0'), song('s1'), song('s2')],
+      rows: [for (final id in songs) song(id)],
       sections: const [],
       next: null,
     ),
@@ -125,6 +129,19 @@ void main() {
     }
     await settleIo(tester, rounds: 10, andSettle: true);
   }
+
+  testWidgets('queueing over 200 songs takes 200 and says so', (tester) async {
+    songs = [for (var i = 0; i < 201; i++) 's$i'];
+    await pump(tester, fromPage);
+    matcher.answer = (_) => Matched(versions[0]);
+    await press(tester, _en.libraryMenuAddToQueueEnd);
+
+    expect(env.commands.calls.single.tracks, hasLength(200));
+    expect(
+      find.text('${_en.libraryMenuQueued}. ${_en.onlineMatchCapped(200)}'),
+      findsOneWidget,
+    );
+  });
 
   for (final (from, open) in [('page', fromPage), ('card', fromCard)]) {
     for (final next in [true, false]) {

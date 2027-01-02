@@ -12,6 +12,8 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/domain/membership/saved_items.dart'
     show SavedItemSnapshot;
 import '../../../library/state/membership/membership_providers.dart';
+import '../../../library/ui/membership/membership_texts.dart'
+    show saveItemToastText;
 import '../../../library/ui/membership/saved_item_flows.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/source_scripts.dart';
@@ -442,13 +444,17 @@ Future<void> _matchAndSave(
     installId,
     cards,
     title: l10n.onlineSaveAsNewPlaylist,
+    name: title,
     cancelled: l10n.onlineSaveCancelled,
     failed: l10n.onlineSaveNothing,
   );
   if (matched == null) return;
   if (matched.ids.isEmpty) {
     if (messenger.mounted) {
-      showAppSnackBarOn(messenger, l10n.onlineSaveNothing);
+      showAppSnackBarOn(
+        messenger,
+        noMatchText(l10n, l10n.onlineSaveNothing, matched),
+      );
     }
     return;
   }
@@ -471,7 +477,7 @@ Future<void> _matchAndSave(
               : stoppedEarly
               ? l10n.onlineSavedCutShort(name, count)
               : l10n.onlineMatchSaved(count),
-          if (matched.skipped > 0) l10n.onlineMatchSkipped(matched.skipped),
+          ?matchedNote(l10n, matched, capped: false),
         ].join(' '),
         actionLabel: l10n.libraryMenuUndo,
         onAction: () => unawaited(_undo(saver, messenger, l10n, result)),
@@ -495,25 +501,34 @@ Future<void> _matchAndAdd(
     installId,
     cards,
     title: l10n.libraryMenuAddToLibrary,
+    name: title,
     cancelled: l10n.onlineAddToLibraryCancelled,
     failed: l10n.onlineAddToLibraryNothing,
   );
   if (matched == null) return;
   String text;
   if (matched.ids.isEmpty) {
-    text = l10n.onlineAddToLibraryNothing;
+    text = noMatchText(l10n, l10n.onlineAddToLibraryNothing, matched);
   } else {
     try {
       final r = await container
           .read(libraryMembershipProvider)
           .addRemote(matched.ids, DateTime.now().millisecondsSinceEpoch);
-      final done = matched.capped
-          ? l10n.libraryAddedCappedToLibrary(title, maxMatchedSongs)
-          : l10n.libraryAddedManyToLibrary(r.added + r.already + r.notRemote);
-      text = matched.skipped == 0
+      // A version that is a file of the Library was there already too.
+      final done = saveItemToastText(
+        l10n,
+        (
+          added: r.added,
+          already: r.already + r.notRemote,
+          capped: matched.capped,
+        ),
+        name: title,
+        cap: maxMatchedSongs,
+      );
+      final note = matchedNote(l10n, matched, capped: false);
+      text = note == null
           ? done
-          : '${done.endsWith('.') ? done : '$done.'} '
-                '${l10n.onlineMatchSkipped(matched.skipped)}';
+          : '${done.endsWith('.') ? done : '$done.'} $note';
     } on Object catch (e) {
       _log.warning('add to library failed: ${e.runtimeType}');
       text = l10n.libraryAddToLibraryFailed;

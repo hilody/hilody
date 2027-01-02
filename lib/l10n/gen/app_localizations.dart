@@ -24808,7 +24808,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineMatchProgress.
   ///
   /// In en, this message translates to:
-  /// **'Found {done} of {total} songs'**
+  /// **'Checked {done} of {total} songs'**
   String onlineMatchProgress(int done, int total);
 
   /// No description provided for @onlineMatchBarLabel.
@@ -24840,6 +24840,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only the first {cap} songs were taken.'**
   String onlineMatchCapped(int cap);
+
+  /// No description provided for @onlineMatchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody looks for a playable version of each song in “{name}”. Songs it can’t find or isn’t sure about are skipped.'**
+  String onlineMatchBody(String name);
+
+  /// No description provided for @onlineMatchWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =1{The source asks to wait. Searching again in about 1 minute.} other{The source asks to wait. Searching again in about {minutes} minutes.}}'**
+  String onlineMatchWaiting(int minutes);
+
+  /// No description provided for @onlineMatchSourceError.
+  ///
+  /// In en, this message translates to:
+  /// **'The playing source isn’t working. Try again later.'**
+  String get onlineMatchSourceError;
+
+  /// No description provided for @onlineMatchSourcesUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read the list of playing sources. Try again later.'**
+  String get onlineMatchSourcesUnread;
+
+  /// No description provided for @onlineMatchUnreached.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song couldn’t be searched because of a source error.} other{{count} songs couldn’t be searched because of a source error.}}'**
+  String onlineMatchUnreached(int count);
 
   /// No description provided for @cloudTitle.
   ///

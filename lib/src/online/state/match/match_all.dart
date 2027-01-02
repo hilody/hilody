@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +9,7 @@ import '../../../media/domain/track_id.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../data/match/play_matcher.dart';
 import '../../domain/match/play_result.dart';
-import 'list_feeder.dart' show MatchSong;
+import 'list_feeder.dart' show MatchSong, feedGiveUpAfter;
 import 'match_states.dart';
 
 final _log = Logger('online.match');
@@ -28,14 +29,21 @@ sealed class MatchAllState {
 }
 
 final class MatchAllRunning extends MatchAllState {
-  const MatchAllRunning(super.done);
+  const MatchAllRunning(super.done, {this.waitMinutes});
+
+  /// About how long a resting source is being waited for; null when not.
+  final int? waitMinutes;
 }
+
+/// Why a run stopped: no network, every source rests, no source could be
+/// asked for [feedGiveUpAfter] songs in a row, or the sources were not read.
+enum MatchAllStop { offline, limited, broken, unread }
 
 /// Stopped at song [done]; [MatchAll.start] goes on from it.
 final class MatchAllFailed extends MatchAllState {
-  const MatchAllFailed(super.done, {this.offline = false});
+  const MatchAllFailed(super.done, this.reason);
 
-  final bool offline;
+  final MatchAllStop reason;
 }
 
 final class MatchAllDone extends MatchAllState {
@@ -43,6 +51,7 @@ final class MatchAllDone extends MatchAllState {
     super.done, {
     required this.ids,
     required this.skipped,
+    required this.unreached,
     required this.noPlayer,
   });
 
@@ -51,6 +60,9 @@ final class MatchAllDone extends MatchAllState {
 
   /// Songs with no version to take.
   final int skipped;
+
+  /// Songs with none taken while a source could not answer: they may have one.
+  final int unreached;
 
   /// Some song had nowhere at all to be looked up.
   final bool noPlayer;
@@ -76,6 +88,10 @@ class MatchAll {
   final _ids = <TrackId>[];
   var _at = 0;
   var _skipped = 0;
+  var _unreached = 0;
+
+  /// Songs in a row, up to [_at], that nothing answered for.
+  var _streak = 0;
   var _noPlayer = false;
   var _running = false;
 
@@ -98,7 +114,9 @@ class MatchAll {
       if (end != null && !cancelled) state.value = end;
     } on Object catch (e) {
       _log.warning('matching a list failed: ${e.runtimeType}');
-      if (!cancelled) state.value = MatchAllFailed(_at);
+      if (!cancelled) {
+        state.value = MatchAllFailed(_at, MatchAllStop.broken);
+      }
     } finally {
       _running = false;
     }
@@ -106,10 +124,17 @@ class MatchAll {
 
   /// Null when cancelled.
   Future<MatchAllState?> _run() async {
-    final sources = await loadPlayingSources(_container);
+    final List<String> sources;
+    try {
+      sources = await loadPlayingSources(_container);
+    } on Object catch (e) {
+      _log.warning('playing sources were not read: ${e.runtimeType}');
+      return MatchAllFailed(_at, MatchAllStop.unread);
+    }
     while (!cancelled && _at < songs.length) {
       final song = songs[_at];
       PlayMatchResult result;
+      var threw = false;
       try {
         result = await _container
             .read(matchControllerProvider.notifier)
@@ -122,42 +147,66 @@ class MatchAll {
               cancel: _cancel,
             );
       } on Object catch (e) {
-        // One song that cannot be looked up is one more without a version.
         _log.warning('a lookup of a list failed: ${e.runtimeType}');
         result = const NotFound();
+        threw = true;
       }
       if (cancelled) return null;
       final until = restingUntil(result);
       if (until != null) {
         if (_waited == _at) {
           _waitingHelps = false;
-        } else if (_waitingHelps &&
-            until.difference(DateTime.now()) <= longestMatchWait) {
-          _waited = _at;
-          await _rest(until);
-          continue;
+        } else if (_waitingHelps) {
+          final wait = until.difference(DateTime.now());
+          if (wait <= longestMatchWait) {
+            _waited = _at;
+            state.value = MatchAllRunning(
+              _at,
+              waitMinutes: max(1, (wait.inSeconds + 59) ~/ 60),
+            );
+            await _rest(until);
+            if (!cancelled) state.value = MatchAllRunning(_at);
+            continue;
+          }
         }
       }
       switch (result) {
         case Matched(:final track):
           _ids.add(track);
+          _streak = 0;
+        // A source that did not answer may have the song.
+        case Unsure() || NotFound() when threw || result.failed.isNotEmpty:
+          _unreached++;
+          // One broken source among several does not stop the run.
+          final nobody = threw || result.failed.length >= sources.length;
+          _streak = nobody ? _streak + 1 : 0;
         case Unsure() || NotFound() || MatchAbandoned():
           _skipped++;
+          _streak = 0;
         case NoPlayer():
           _skipped++;
           _noPlayer = true;
         case Offline():
-          return MatchAllFailed(_at, offline: true);
+          return MatchAllFailed(_at, MatchAllStop.offline);
         case RateLimited():
-          return MatchAllFailed(_at);
+          return MatchAllFailed(_at, MatchAllStop.limited);
       }
-      state.value = MatchAllRunning(++_at);
+      _at++;
+      if (_streak >= feedGiveUpAfter) {
+        // They were not searched: Try again starts from the first of them.
+        _at -= _streak;
+        _unreached -= _streak;
+        _streak = 0;
+        return MatchAllFailed(_at, MatchAllStop.broken);
+      }
+      state.value = MatchAllRunning(_at);
     }
     if (cancelled) return null;
     return MatchAllDone(
       _at,
       ids: List.unmodifiable(_ids),
       skipped: _skipped,
+      unreached: _unreached,
       noPlayer: _noPlayer,
     );
   }

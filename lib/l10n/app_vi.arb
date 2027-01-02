@@ -13129,6 +13129,32 @@
       }
     }
   },
+  "onlineMatchBody": "Hilody tìm bản phát được cho từng bài của “{name}”. Bài không chắc hoặc không thấy sẽ được bỏ qua.",
+  "@onlineMatchBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchWaiting": "Nguồn đang bắt chờ, khoảng {minutes} phút nữa tìm tiếp.",
+  "@onlineMatchWaiting": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchSourceError": "Nguồn phát đang lỗi. Thử lại sau.",
+  "onlineMatchSourcesUnread": "Không đọc được danh sách nguồn phát. Thử lại sau.",
+  "onlineMatchUnreached": "{count} bài chưa tìm được vì nguồn lỗi.",
+  "@onlineMatchUnreached": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudTitle": "Đám mây",
   "cloudConnect": "Kết nối server",
   "cloudChoose": "Chọn loại server của bạn.",
