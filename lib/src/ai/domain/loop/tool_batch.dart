@@ -570,6 +570,7 @@ class ToolBatch {
           ),
           done: outcome.done?.toPart(call.id),
           sent: sentFor(outcome.sent),
+          webSources: outcome.sources?.toPart(call.id),
         ),
         if (isWrite && timedOut)
           const ErrorPart(code: batchHaltedCode, kind: 'halted')

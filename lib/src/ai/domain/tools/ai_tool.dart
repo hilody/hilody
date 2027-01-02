@@ -17,20 +17,22 @@ enum ToolRisk { read, write, external }
 /// tools). An error is sent with `isError: true` and this plain text; the
 /// chat plugin adds any `Error: ` prefix its provider needs, never the app.
 class ToolOutcome {
-  const ToolOutcome.ok(this.text, {this.done, this.sent})
+  const ToolOutcome.ok(this.text, {this.done, this.sent, this.sources})
     : isError = false,
       limitReached = false;
   const ToolOutcome.error(this.text, {this.sent})
     : isError = true,
       limitReached = false,
-      done = null;
+      done = null,
+      sources = null;
 
   /// The call was refused because the turn's item limit is used up (the loop
   /// shows the limit card instead of a plain error).
   const ToolOutcome.limit(this.text, {this.sent})
     : isError = true,
       limitReached = true,
-      done = null;
+      done = null,
+      sources = null;
 
   final String text;
   final bool isError;
@@ -43,6 +45,21 @@ class ToolOutcome {
   /// What a source tool sent to a plugin; the loop adds the call id and stores
   /// it as a `SentPart`. Null for non-source tools.
   final ToolSent? sent;
+
+  /// The web pages a search found; the loop adds the call id and stores them
+  /// as a `WebSourcesPart`. Null for other tools and failed calls.
+  final ToolWebSources? sources;
+}
+
+/// What a web search found (a [WebSourcesPart] without its call id).
+class ToolWebSources {
+  const ToolWebSources({required this.provider, required this.sources});
+
+  final String provider;
+  final List<WebSource> sources;
+
+  WebSourcesPart toPart(String callId) =>
+      WebSourcesPart(callId: callId, provider: provider, sources: sources);
 }
 
 /// What a source tool sent to a plugin (a [SentPart] without its call id).
@@ -195,6 +212,10 @@ abstract class AiTool {
   /// which records every send itself.
   bool get readsOutside =>
       source != ToolSource.builtin || group == AiToolGroup.onlineSources;
+
+  /// Whether the tool is offered only for a message that asks for it by name
+  /// (an [AskedToolsPart]).
+  bool get onlyWhenAsked => false;
 
   /// JSON Schema (the contract's subset) of the arguments object.
   Map<String, Object?> get parameters;

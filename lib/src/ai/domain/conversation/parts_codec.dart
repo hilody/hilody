@@ -151,6 +151,16 @@ Map<String, Object?> partToJson(AiPart part) => switch (part) {
     if (part.rateLimitedInstalls.isNotEmpty)
       'rateLimitedInstalls': (part.rateLimitedInstalls.toList()..sort()),
   },
+  AskedToolsPart() => {'t': 'asked_tools', 'names': part.names},
+  WebSourcesPart() => {
+    't': 'web_sources',
+    'callId': part.callId,
+    'provider': part.provider,
+    'sources': [
+      for (final s in part.sources)
+        {'id': s.id, 'title': s.title, 'url': s.url},
+    ],
+  },
   ErrorPart() => {
     't': 'error',
     'code': part.code,
@@ -244,11 +254,9 @@ AiPart? _known(Map<String, Object?> j) {
     case 'confirm':
       final status = _byName(ConfirmStatus.values, j['status']);
       if (status == null) return null;
-      final rawAskReason = j['askReason'];
-      final askReason = rawAskReason == null
-          ? null
-          : ConfirmAskReason.fromWire(rawAskReason);
-      if (rawAskReason != null && askReason == null) return null;
+      // A reason this version does not know reads as none: the card keeps
+      // its state and shows the general text.
+      final askReason = ConfirmAskReason.fromWire(j['askReason']);
       return ConfirmPart(
         callId: _str(j, 'callId'),
         status: status,
@@ -290,6 +298,14 @@ AiPart? _known(Map<String, Object?> j) {
         sourceRuns: runs as int? ?? 0,
         runsByInstall: _stringIntMap(j['runsByInstall']),
         rateLimitedInstalls: _strings(j['rateLimitedInstalls']).toSet(),
+      );
+    case 'asked_tools':
+      return AskedToolsPart(_strings(j['names']));
+    case 'web_sources':
+      return WebSourcesPart(
+        callId: _str(j, 'callId'),
+        provider: _str(j, 'provider'),
+        sources: _webSources(j['sources']),
       );
     case 'error':
       final at = j['retryAt'];
@@ -430,6 +446,22 @@ List<SentField> _sentFields(Object? raw) {
         SentField(label: _str(item, 'label'), value: _str(item, 'value'))
       else
         throw const FormatException('field is not an object'),
+  ];
+}
+
+List<WebSource> _webSources(Object? raw) {
+  if (raw == null) return const [];
+  if (raw is! List<Object?>) throw const FormatException('not a list');
+  return [
+    for (final item in raw)
+      if (item is Map<String, Object?>)
+        WebSource(
+          id: _str(item, 'id'),
+          title: _str(item, 'title'),
+          url: _str(item, 'url'),
+        )
+      else
+        throw const FormatException('source is not an object'),
   ];
 }
 

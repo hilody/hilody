@@ -1032,6 +1032,7 @@
   "@aiChatCardWhyChangedAfterAllow": {
     "description": "Reason line of a card refused after the user allowed it."
   },
+  "aiChatCardWhyNotAsked": "Your message did not ask for this tool.",
   "aiChatCardWhyNotAllowed": "This is no longer allowed to run.",
   "@aiChatCardWhyNotAllowed": {
     "description": "Reason line of a card refused after the user allowed it."

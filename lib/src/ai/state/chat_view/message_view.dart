@@ -280,6 +280,10 @@ List<ChatItem> chatItemsOf(
         }
         if (failed) items.add(ChatCardItem(m));
       case AiMessageRole.tool:
+        // A flattened search leaves only its sources: read, never drawn.
+        if (m.parts.isNotEmpty && m.parts.every((p) => p is WebSourcesPart)) {
+          continue;
+        }
         items.add(_isToolCard(m) ? ChatToolItem(m) : ChatCardItem(m));
       case AiMessageRole.event:
         final event = m.parts.whereType<EventPart>().firstOrNull;

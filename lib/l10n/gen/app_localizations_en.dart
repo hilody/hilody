@@ -14901,6 +14901,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This changed after you allowed it, so Hilody did not run it.';
 
   @override
+  String get aiChatCardWhyNotAsked => 'Your message did not ask for this tool.';
+
+  @override
   String get aiChatCardWhyNotAllowed => 'This is no longer allowed to run.';
 
   @override

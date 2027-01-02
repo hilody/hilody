@@ -13642,6 +13642,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Việc này đã thay đổi sau khi bạn cho phép, nên Hilody không chạy.';
 
   @override
+  String get aiChatCardWhyNotAsked => 'Tin nhắn không gọi công cụ này.';
+
+  @override
   String get aiChatCardWhyNotAllowed => 'Việc này không còn được phép chạy.';
 
   @override

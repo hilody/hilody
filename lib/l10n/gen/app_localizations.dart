@@ -20449,6 +20449,12 @@ abstract class AppLocalizations {
   /// **'This changed after you allowed it, so Hilody did not run it.'**
   String get aiChatCardWhyChangedAfterAllow;
 
+  /// No description provided for @aiChatCardWhyNotAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Your message did not ask for this tool.'**
+  String get aiChatCardWhyNotAsked;
+
   /// Reason line of a card refused after the user allowed it.
   ///
   /// In en, this message translates to:

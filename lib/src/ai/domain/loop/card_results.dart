@@ -68,7 +68,8 @@ enum ExecRefusal {
   pluginChanged('the plugin changed'),
   modelChanged('the model changed'),
   toolsUnsupported('the model does not support tools'),
-  hashMismatch('the call changed after it was allowed');
+  hashMismatch('the call changed after it was allowed'),
+  notAsked('the message did not ask for this tool');
 
   const ExecRefusal(this.text);
 
@@ -272,9 +273,10 @@ List<AiPart> finishedParts(
   ToolResultPart result, {
   DonePart? done,
   SentPart? sent,
+  WebSourcesPart? webSources,
 }) {
   final confirm = confirmOf(card);
-  return [call, ?confirm, result, ?done, ?sent];
+  return [call, ?confirm, result, ?done, ?sent, ?webSources];
 }
 
 /// Snake-case form of a card name, for stored codes (`pluginUpdated` ->
