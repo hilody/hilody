@@ -100,7 +100,7 @@ void main() {
       installId: install,
       query: 'Blinding Lights',
     ));
-    final page = c.listen(provider, (_, _) {});
+    var page = c.listen(provider, (_, _) {});
     await settle();
     final row = audiusInstalled().copyWith(installId: install, updatedAt: 1);
     rows.add([row]);
@@ -108,11 +108,25 @@ void main() {
     // Only read late, not updated: asked once.
     expect(runner.callsOf(install, 'music.search'), 1);
 
+    // Left the page: the results are kept, but not past an update.
+    page.close();
+    await settle();
     runner.answer(install, 'music.search', pageJson());
     rows.add([row.copyWith(version: 2, updatedAt: 2)]);
     await settle();
+    page = c.listen(provider, (_, _) {});
+    await settle();
     expect(page.read(), isA<SearchEmpty>());
     expect(runner.callsOf(install, 'music.search'), 2);
+
+    // Removed, then installed again.
+    runner.answer(install, 'music.search', pageJson(list: songs([2])));
+    rows.add([]);
+    await settle();
+    rows.add([row.copyWith(version: 3, updatedAt: 3)]);
+    await settle();
+    expect(page.read(), isA<SearchResults>());
+    expect(runner.callsOf(install, 'music.search'), 3);
   });
 
   test('search: signing in runs again, out drops the kept results', () async {

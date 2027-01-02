@@ -56,15 +56,24 @@ final onlineSourceScriptsProvider = Provider.autoDispose
     });
 
 /// Rebuilds the caller when [installId] is signed in or out, or its plugin is
-/// updated: what was read before is dropped and read again.
+/// updated or installed again: what was read before is dropped and read again.
 void watchSourceChanges(Ref ref, String installId) {
+  int? seen;
   ref
     ..watch(webSessionProvider.select((grants) => grants[installId]))
     ..listen(
-      installedPluginProvider(installId).select((p) => p.value?.updatedAt),
+      // The list, not installedPluginProvider: that one is auto-disposed, and
+      // each build would leave a timer behind.
+      installedPluginsProvider.select(
+        (rows) => rows.value
+            ?.where((row) => row.installId == installId)
+            .firstOrNull
+            ?.updatedAt,
+      ),
       (before, now) {
+        seen = before ?? seen;
         // Not when the list of plugins is only just read.
-        if (before != null && now != null) ref.invalidateSelf();
+        if (seen != null && now != null && now != seen) ref.invalidateSelf();
       },
     );
 }
