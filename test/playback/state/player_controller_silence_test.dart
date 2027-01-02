@@ -53,6 +53,13 @@ void main() {
   group('pauseForSilence', () {
     setUp(() => make());
 
+    test('overrules a pending play', () async {
+      await playing();
+      final before = h.c.overrules.value;
+      await h.c.pauseForSilence(hold: true);
+      expect(h.c.overrules.value, before + 1);
+    });
+
     test(
       'pauses once, with the hold in the same event as the intent',
       () async {

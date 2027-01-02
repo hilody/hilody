@@ -70,7 +70,6 @@ final playNowProvider =
 typedef PlayQueue = ({
   PlayContext? Function() context,
   QueueState Function() state,
-  int Function() pauses,
   // A function: each stream of the player's view can be listened to once.
   Stream<Object?> Function() changes,
 });
@@ -82,7 +81,6 @@ final playQueueProvider = Provider<PlayQueue>((ref) {
     context: () => player.context,
     state: () => player.queueState,
     changes: () => player.queueView,
-    pauses: () => player.pauses,
   );
 });
 
@@ -92,11 +90,9 @@ final playQueueProvider = Provider<PlayQueue>((ref) {
 bool Function() playerUntouched(ProviderContainer container) {
   final overrules = container.read(playOverrulesProvider);
   final queue = container.read(playQueueProvider);
-  final before = (overrules.value, queue.pauses(), queue.context());
+  final before = (overrules.value, queue.context());
   return () =>
-      overrules.value == before.$1 &&
-      queue.pauses() == before.$2 &&
-      identical(queue.context(), before.$3);
+      overrules.value == before.$1 && identical(queue.context(), before.$2);
 }
 
 /// The song each version was last started for in this session, in the words of

@@ -115,6 +115,27 @@ void main() {
     expect(rig.looked, looked);
   });
 
+  test('a pause while the first song starts keeps the list coming', () async {
+    rig.matcher.held.add(0);
+    final outcome = rig.feeder.playAll([
+      for (var i = 0; i < 4; i++) song(i),
+    ], sourceName: 'Apple Music');
+    await rig.settle();
+    answer(0);
+    // Written right before the player is asked to play.
+    final starting = rig.sleep.container.read(startedSongsProvider);
+    for (var i = 0; i < 100 && starting.isEmpty; i++) {
+      await Future<void>.microtask(() {});
+    }
+    expect(starting, isNotEmpty);
+    expect(rig.queue, isEmpty);
+    await rig.sleep.h.c.pause();
+    expect(await outcome, isA<MatchPlayed>());
+    await rig.settle();
+    expect(rig.sleep.h.c.intent, PlayIntent.paused);
+    expect(rig.queue, [0, 1, 2, 3]);
+  });
+
   test('▶ then another play while the first song is looked up', () async {
     final press = await pressed();
     rig.sleep.container.read(playRequestsProvider.notifier).begin();
