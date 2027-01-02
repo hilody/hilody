@@ -1,3 +1,4 @@
+import '../../domain/install/free_rule.dart';
 import '../logs/plugin_log_reader.dart';
 import '../logs/plugin_run_log.dart';
 import '../repos/catalog_cache.dart';
@@ -40,6 +41,7 @@ class PluginActions {
     required CatalogCache catalogs,
     required RunGate runGate,
     required bool Function() streamingUnlocked,
+    required Map<FreeSlot, int> limits,
     required Future<List<RestoreCandidate>> startupRestore,
     required Future<List<RestoreCandidate>?> Function() findMissing,
     List<String> Function() streamingRecent = _noRecentSources,
@@ -51,6 +53,7 @@ class PluginActions {
       unlocked: streamingUnlocked,
       recent: streamingRecent,
       activity: activity,
+      limits: limits,
     );
     activity.awaitStartupScan(startupRestore);
     installer = PluginInstaller(

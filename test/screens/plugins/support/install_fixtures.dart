@@ -8,6 +8,7 @@ import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
@@ -74,10 +75,10 @@ class FakeInstallOps implements InstallOps {
   final repairCalls = <String>[];
   Future<InstallResult> Function(String id) onRepair = (_) async =>
       const Installed('id-demo', InstallOutcome.repaired);
-  var blocked = false;
+  FreeSlot? fullSlot;
 
-  /// Replaces the answer of [streamingBlocked] (to make it throw).
-  Future<bool> Function(HeldPackage held)? onStreamingBlocked;
+  /// Replaces the answer of [freeSlotFull] (to make it throw).
+  Future<FreeSlot?> Function(HeldPackage held)? onFreeSlotFull;
   Future<InstallResult> Function(String token) onInstall = (token) async =>
       const Installed('id-demo', InstallOutcome.installed);
   Future<UpdateRun> Function(String id) onUpdate = (_) async =>
@@ -114,8 +115,8 @@ class FakeInstallOps implements InstallOps {
   @override
   void discard(String token) => discarded.add(token);
   @override
-  Future<bool> streamingBlocked(HeldPackage held) async =>
-      onStreamingBlocked != null ? onStreamingBlocked!(held) : blocked;
+  Future<FreeSlot?> freeSlotFull(HeldPackage held) async =>
+      onFreeSlotFull != null ? onFreeSlotFull!(held) : fullSlot;
   @override
   Future<InstallResult> install(String token) {
     installed.add(token);

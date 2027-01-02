@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/screens/plugins/install/package_controller.dart';
 import 'package:hilody/src/screens/plugins/install/package_exit.dart';
 
+import '../../../plugins/domain/plugin_test_support.dart';
 import '../support/install_fixtures.dart';
 
 PackageController _controller(
@@ -19,10 +22,10 @@ PackageController _controller(
 
 void main() {
   test(
-    'a failing streaming check ends in the failed phase, token dropped',
+    'a failing Free limit check ends in the failed phase, token dropped',
     () async {
       final ops = FakeInstallOps()
-        ..onStreamingBlocked = (_) async => throw StateError('boom');
+        ..onFreeSlotFull = (_) async => throw StateError('boom');
       final c = _controller(ops);
       addTearDown(c.dispose);
       await c.prepare();
@@ -32,6 +35,44 @@ void main() {
       expect(ops.discarded, contains('token-1'));
     },
   );
+
+  test('a write refused by the Free limit names the slot and locks the '
+      'button', () async {
+    final ops = FakeInstallOps()
+      ..onInstall = (_) async =>
+          const InstallRefused(InstallFailure.proRequired);
+    final c = _controller(ops);
+    addTearDown(c.dispose);
+    await c.prepare();
+    expect(c.fullSlot, isNull);
+
+    await c.confirm();
+
+    expect(c.fullSlot, FreeSlot.lyrics);
+    expect(c.phase, PackagePhase.ready);
+    await c.confirm();
+    expect(ops.installed, hasLength(1));
+  });
+
+  test('an update refused by the Free limit names the slot too', () async {
+    final ops = FakeInstallOps()
+      ..onPrepare = (() async => Ok(
+        heldOf(
+          manifest: streamingManifest(),
+          extra: {'src/stream.js': 'x'},
+          review: updateReview(),
+        ),
+      ))
+      ..onInstall = (_) async =>
+          const InstallRefused(InstallFailure.proRequired);
+    final c = _controller(ops);
+    addTearDown(c.dispose);
+    await c.prepare();
+
+    await c.confirm();
+
+    expect(c.fullSlot, FreeSlot.music);
+  });
 
   test('an install that throws ends in the failed phase', () async {
     final ops = FakeInstallOps()

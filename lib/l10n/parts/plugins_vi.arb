@@ -95,9 +95,12 @@
     }
   },
   "pluginsAlertLabel": "Có lỗi",
-  "pluginsFreeStreamingLimit": "Bản Free cài được {limit} plugin nguồn nhạc. Gỡ một plugin để cài plugin này.",
-  "@pluginsFreeStreamingLimit": {
+  "pluginsFreeLimit": "{slot, select, music{Bản Free cài được {limit} plugin nguồn nhạc. Gỡ một plugin để cài plugin này.} lyrics{Bản Free cài được {limit} plugin lời bài. Gỡ một plugin để cài plugin này.} translation{Bản Free cài được {limit} plugin dịch lời. Gỡ một plugin để cài plugin này.} metadata{Bản Free cài được {limit} plugin thông tin bài. Gỡ một plugin để cài plugin này.} aiChat{Bản Free cài được {limit} plugin trò chuyện AI. Gỡ một plugin để cài plugin này.} other{Bản Free cài được {limit} plugin loại này. Gỡ một plugin để cài plugin này.}}",
+  "@pluginsFreeLimit": {
     "placeholders": {
+      "slot": {
+        "type": "String"
+      },
       "limit": {
         "type": "int"
       }

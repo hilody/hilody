@@ -3,10 +3,10 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/domain/install/held_package.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/chat_plugins_usable_provider.dart';
+import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../settings/ui/soon_row.dart';
 import '../plugin_slots.dart';
 import 'package_controller.dart';
@@ -46,12 +46,15 @@ class PackageBody extends ConsumerWidget {
           ),
         if (held != null)
           SourceCard(source: held.source, size: held.package.size),
-        if (c.proBlocked)
+        if (c.fullSlot case final slot?)
           KInlineNotice(
             icon: KIcons.permission,
             tone: KInlineNoticeTone.errorFilled,
             title: l10n.pluginsPkgProTitle,
-            message: l10n.pluginsFreeStreamingLimit(freeStreamingLimit),
+            message: l10n.pluginsFreeLimit(
+              slot.name,
+              ref.watch(freePluginLimitsProvider)[slot]!,
+            ),
           ),
         if (c.phase == PackagePhase.loading)
           InstallProgress(

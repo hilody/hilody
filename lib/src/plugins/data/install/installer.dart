@@ -122,8 +122,7 @@ class PluginInstaller {
       return const InstallRefused(InstallFailure.kindChange);
     }
     // An update that adds `stream` passes the gate like a new install.
-    if (held.package.manifest.playsMusic &&
-        !await _gate.streamingInstallAllowed(held.installId)) {
+    if (!await _gate.installAllowed(held.installId, held.package.manifest)) {
       return const InstallRefused(InstallFailure.proRequired);
     }
     final result = await _writer.write(

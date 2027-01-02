@@ -69,6 +69,7 @@ final storeItemsProvider = Provider<AsyncValue<List<StoreItem>>>((ref) {
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
   final recent = ref.watch(streamingSlotPreferenceProvider);
   final chat = ref.watch(chatPluginsUsableProvider);
+  final limits = ref.watch(freePluginLimitsProvider);
   final missing =
       ref
           .watch(pluginActivityProvider.select((a) => a.value?.missing))
@@ -86,6 +87,7 @@ final storeItemsProvider = Provider<AsyncValue<List<StoreItem>>>((ref) {
         unlocked,
         missing,
         recent: recent,
+        limits: limits,
       ))
         if (chat ||
             item.installed != null ||
@@ -102,6 +104,7 @@ List<StoreItem> buildStoreItems(
   CatalogCache catalogs,
   bool unlocked,
   Set<String> missingIds, {
+  required Map<FreeSlot, int> limits,
   List<String> recent = const [],
 }) {
   final byId = {for (final row in live) row.installId: row};
@@ -115,6 +118,32 @@ List<StoreItem> buildStoreItems(
     missingIds: missingIds,
     recent: recent,
   );
+  final counts = <FreeSlot, int>{};
+  for (final row in live) {
+    final slot = freeSlotOf(row.pluginKind, playsMusic: row.takesMusicSlot);
+    if (slot != null) counts[slot] = (counts[slot] ?? 0) + 1;
+  }
+  // Whether a new install of [entry] as [id] would be refused.
+  bool full(CatalogEntry entry, String id) {
+    final slot = freeSlotOf(entry.kind, playsMusic: entry.playsMusic);
+    return switch (slot) {
+      null => false,
+      FreeSlot.music => !streamingInstallAllowed(
+        unlocked: unlocked,
+        installId: id,
+        liveStreamingIds: streaming,
+        missingIds: missingIds,
+        recent: recent,
+      ),
+      _ => !kindInstallAllowed(
+        unlocked: unlocked,
+        installed: false,
+        installedCount: counts[slot] ?? 0,
+        limit: limits[slot],
+      ),
+    };
+  }
+
   return [
     for (final repo in repos)
       for (final entry
@@ -133,14 +162,7 @@ List<StoreItem> buildStoreItems(
                     : StoreItemState.installed)
               : entry.needsNewerApp
               ? StoreItemState.needsNewerApp
-              : entry.playsMusic &&
-                    !streamingInstallAllowed(
-                      unlocked: unlocked,
-                      installId: id,
-                      liveStreamingIds: streaming,
-                      missingIds: missingIds,
-                      recent: recent,
-                    )
+              : full(entry, id)
               ? StoreItemState.locked
               : StoreItemState.notInstalled;
           return StoreItem(

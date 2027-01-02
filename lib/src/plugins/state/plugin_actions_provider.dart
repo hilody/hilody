@@ -6,6 +6,7 @@ import '../data/install/plugin_actions.dart';
 import '../data/install/plugin_activity.dart';
 import '../data/install/restore_reinstall.dart';
 import '../data/logs/plugin_log_reader.dart';
+import '../domain/install/free_rule.dart';
 import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
 import 'streaming_slot_preference.dart';
@@ -23,6 +24,12 @@ final pluginStreamingUnlockedProvider = Provider<bool>(
   (ref) =>
       ref.watch(proFeatureStatusProvider(multiStreamingFeature)) ==
       LicenseStatus.granted,
+);
+
+/// How many plugins of each slot Free installs, for the gate, the store list
+/// and the install texts. The music rule itself reads `freeStreamingLimit`.
+final freePluginLimitsProvider = Provider<Map<FreeSlot, int>>(
+  (ref) => freePluginLimits,
 );
 
 /// Install, update, update all, repair, restore, remove and config writes,
@@ -47,6 +54,7 @@ final pluginActionsProvider = Provider<PluginActions>((ref) {
         ref.read(proFeatureStatusProvider(multiStreamingFeature)) ==
         LicenseStatus.granted,
     streamingRecent: () => ref.read(streamingSlotPreferenceProvider),
+    limits: ref.watch(freePluginLimitsProvider),
     startupRestore: services.startupRestore,
     findMissing: services.findMissingPackages,
     forgetSession: (id) => ref.read(webSessionProvider.notifier).revoke(id),

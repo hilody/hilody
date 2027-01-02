@@ -6,6 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/async/download_progress.dart';
 import '../../../library/ui/downloads/download_status.dart';
 import '../../../plugins/domain/install/free_rule.dart';
+import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../../plugins/state/store_filter.dart';
 import '../../../plugins/state/store_view_models.dart';
 import '../../../plugins/state/update_downloads_provider.dart';
@@ -87,23 +88,27 @@ class InstalledRow extends StatelessWidget {
   }
 }
 
-/// A row of the Chưa cài block with its [Cài] button. A streaming
-/// plugin past the Free limit opens nothing: it says why in one line.
-class AvailableRow extends StatelessWidget {
+/// A row of the Chưa cài block with its [Cài] button. A plugin whose kind is
+/// at its Free limit opens nothing: it says why in one line.
+class AvailableRow extends ConsumerWidget {
   const AvailableRow({super.key, required this.row, required this.actions});
 
   final StoreRowView row;
   final StoreActions actions;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final blocked = row.state == StoreItemState.locked;
+    // Only a playing source is locked among the streaming entries.
+    final full = row.state == StoreItemState.locked
+        ? freeSlotOf(row.kind, playsMusic: true)
+        : null;
+    final limits = ref.watch(freePluginLimitsProvider);
     final install = actions.onInstall;
-    final VoidCallback? run = blocked
+    final VoidCallback? run = full != null
         ? () => showAppSnackBar(
             context,
-            l10n.pluginsFreeStreamingLimit(freeStreamingLimit),
+            l10n.pluginsFreeLimit(full.name, limits[full]!),
           )
         : install == null
         ? null

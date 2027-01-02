@@ -1,3 +1,5 @@
+import '../package/plugin_kind.dart';
+
 /// How many streaming plugins may work without Pro. The only place that holds
 /// the number; texts take it as a parameter.
 const freeStreamingLimit = 2;
@@ -79,3 +81,31 @@ bool streamingInstallAllowed({
   );
   return holders.contains(installId) || holders.length < freeStreamingLimit;
 }
+
+/// The Free limits count plugins by slot; both translation kinds share one.
+enum FreeSlot { music, lyrics, translation, metadata, aiChat }
+
+/// Plugins of a kind Free may install; a kind without a number has no limit.
+const freePluginLimits = <FreeSlot, int>{FreeSlot.music: freeStreamingLimit};
+
+/// The slot a plugin of [kind] takes; null when it takes none (an unknown
+/// kind, or a view-only source).
+FreeSlot? freeSlotOf(PluginKind? kind, {required bool playsMusic}) =>
+    switch (kind) {
+      null => null,
+      PluginKind.lyrics => FreeSlot.lyrics,
+      PluginKind.translate || PluginKind.aiTranslate => FreeSlot.translation,
+      PluginKind.streaming => playsMusic ? FreeSlot.music : null,
+      PluginKind.metadata => FreeSlot.metadata,
+      PluginKind.aiChat => FreeSlot.aiChat,
+    };
+
+/// The rule of every slot but [FreeSlot.music]: nobody holds a slot and
+/// nothing is locked. A plugin that is [installed] may always be written
+/// (update, repair, restore), however many there are.
+bool kindInstallAllowed({
+  required bool unlocked,
+  required bool installed,
+  required int installedCount,
+  required int? limit,
+}) => unlocked || installed || limit == null || installedCount < limit;

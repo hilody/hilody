@@ -4,9 +4,11 @@ import 'package:flutter/widgets.dart' show Locale, Size, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/store_filter.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
@@ -50,11 +52,45 @@ double _top(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
 
 void main() {
-  test('the Free limit sentence in Vietnamese, with the number', () {
+  test('the Free limit sentence in Vietnamese, per slot', () {
+    final vi = lookupAppLocalizations(const Locale('vi'));
+    const names = {
+      FreeSlot.music: 'nguồn nhạc',
+      FreeSlot.lyrics: 'lời bài',
+      FreeSlot.translation: 'dịch lời',
+      FreeSlot.metadata: 'thông tin bài',
+      FreeSlot.aiChat: 'trò chuyện AI',
+    };
+    for (final slot in FreeSlot.values) {
+      expect(
+        vi.pluginsFreeLimit(slot.name, 2),
+        'Bản Free cài được 2 plugin ${names[slot]}. '
+        'Gỡ một plugin để cài plugin này.',
+      );
+    }
+  });
+
+  testWidgets('a locked row says the limit of its own slot, as provided', (
+    tester,
+  ) async {
+    await pumpPlugins(
+      tester,
+      StoreFixture(
+        items: [itemOf('more', StoreItemState.locked, name: 'More')],
+        repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 1)],
+      ),
+      overrides: [
+        freePluginLimitsProvider.overrideWithValue(const {FreeSlot.lyrics: 3}),
+      ],
+    );
+    await tester.tap(byIconButton('Install More'));
+    await tester.pump();
     expect(
-      lookupAppLocalizations(const Locale('vi')).pluginsFreeStreamingLimit(2),
-      'Bản Free cài được 2 plugin nguồn nhạc. '
-      'Gỡ một plugin để cài plugin này.',
+      find.text(
+        'The Free edition installs 3 lyrics plugins. '
+        'Remove one to install this.',
+      ),
+      findsOneWidget,
     );
   });
 

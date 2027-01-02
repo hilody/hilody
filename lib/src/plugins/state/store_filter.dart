@@ -9,8 +9,7 @@ enum StoreItemState {
   installed,
   updateAvailable,
 
-  /// A streaming plugin the Free rule would refuse (another one is
-  /// installed).
+  /// A plugin the Free rule would refuse: its kind is at the limit.
   locked,
 
   /// The entry needs a newer app.

@@ -103,7 +103,7 @@ class _PackageScreenState extends ConsumerState<PluginPackageScreen>
   Widget _content(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final working = _c.phase == PackagePhase.working;
-    final ready = _c.phase == PackagePhase.ready && !_c.proBlocked;
+    final ready = _c.phase == PackagePhase.ready && _c.fullSlot == null;
     final update = _c.held == null ? widget.expectUpdate : _c.isUpdate;
     return Column(
       mainAxisSize: MainAxisSize.min,

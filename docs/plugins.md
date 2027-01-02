@@ -443,9 +443,23 @@ An extension reaches these through `package:hilody`
 
 ## Free rule and `RemoteSources`
 
+Free limits count plugins by slot (`FreeSlot` in
+`lib/src/plugins/domain/install/free_rule.dart`): music sources, lyrics,
+translation (`translate` and `ai-translate` together), metadata and AI chat.
+The store and the install screen read the numbers for their texts from
+`freePluginLimitsProvider`; so do the install gate and the store list, except
+for music, where they use `freeStreamingLimit`. Today only the music source slot
+has a number; the other four have none yet, so they are not limited. Skins and
+skills never count.
+
+For those four, `kindInstallAllowed` lets a package be written with Pro, when
+the plugin is already installed (update, repair, restore), when the slot has no
+number, or while the installed count is under it. Nothing is ever locked, and
+a removed plugin takes no slot. The music source rule is different:
+
 `streamingSlotHolders` / `lockedStreamingIds` / `streamingInstallAllowed`
-(`lib/src/plugins/domain/install/free_rule.dart`) define the single Free-tier
-limit (`freeStreamingLimit = 2`) checked against
+(same file) define the music source limit (`freeStreamingLimit = 2`) checked
+against
 `proFeatureStatusProvider(ProFeature('plugins.multi-streaming'))`.
 
 Without Pro, at most 2 live streaming installs hold active slots in priority

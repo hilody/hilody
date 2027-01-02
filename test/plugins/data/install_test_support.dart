@@ -22,6 +22,7 @@ import 'package:hilody/src/plugins/data/store/plugin_files.dart';
 import 'package:hilody/src/plugins/data/store/plugin_repo_rows.dart';
 import 'package:hilody/src/plugins/data/store/plugin_storage_store.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
@@ -74,6 +75,7 @@ class InstallHarness {
     this.unlocked = false,
     WriteFileBytes? writeFile,
     Duration exclusiveWait = defaultExclusiveWait,
+    Map<FreeSlot, int> limits = freePluginLimits,
   }) {
     runGate = RunGate(exclusiveWait: exclusiveWait);
     db = openTestDb();
@@ -124,6 +126,7 @@ class InstallHarness {
       forgetSession: (id) async => forgotten.add(id),
       streamingUnlocked: () => unlocked,
       streamingRecent: () => recent,
+      limits: limits,
       startupRestore: restore.future,
       findMissing: () =>
           queue.run(sweeper.findMissing, onError: (_, _) => null),
