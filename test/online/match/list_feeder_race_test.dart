@@ -99,12 +99,18 @@ void main() {
   }
 
   test('a pause while the first song is looked up ends the search', () async {
-    final press = await pressed();
+    await rig.playAll(3);
+    rig.matcher.held.add(4);
+    final outcome = rig.feeder.playAll([
+      song(4),
+      song(5),
+    ], sourceName: 'Apple Music');
+    await rig.settle();
     await rig.sleep.h.c.pause();
     await rig.settle();
     final looked = [...rig.looked];
     rig.matcher.lookups.first.answer(const NotFound());
-    expect(await press.outcome, isA<MatchIgnored>());
+    expect(await outcome, isA<MatchIgnored>());
     await rig.settle();
     expect(rig.looked, looked);
   });

@@ -277,9 +277,9 @@ the list's order).
   notice once a later song plays (`shell/ui/match_notice_listener.dart`); a
   single unsure one offers "Chọn bản". 5 in a row stop the list. A rate limit
   waits and asks for the same song again; when another source did answer "not
-  sure" or "not found", only once for each song. Before the first song it ends the press with
-  "could not play" instead. No network stops it. Reaching the end of the queue
-  meanwhile says a version is still being looked for.
+  sure" or "not found", only once for each song. Before the first song it ends
+  the press with "could not play" instead. No network stops it. Reaching the end
+  of the queue meanwhile says a version is still being looked for.
 
 - **Newest intent wins:** the controller takes a `PlayRequests` number on the
   tap and checks it, and `PlayerController.overrules`, right before
