@@ -57,7 +57,8 @@ final class ExecRefused extends ExecDecision {
 ///
 /// Checks the permission the chat has now (no write in `readOnly`, in `ask` a
 /// write requires a user approval, and in `auto` a destructive write requires
-/// a user approval after a source read in the same turn), the switch of the
+/// a user approval after a source read anywhere in the chat, which the caller
+/// passes as [turnReadSources]), the switch of the
 /// tool's group, that the plugin install and the model are the ones the round
 /// was made with ([round] against [current]; [current] is null when the plugin
 /// is gone), that the current model supports tools ([modelSupportsTools]),

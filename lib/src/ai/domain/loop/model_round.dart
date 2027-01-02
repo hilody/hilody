@@ -168,6 +168,9 @@ class ModelRound {
         conversation.permission,
         priorTurnReadSources: turnReadSources(snap.turnParts),
         priorTurnReadWeb: turnReadWeb(snap.turnParts),
+        chatReadOutside: turnReadSources([
+          for (final row in history) ...row.message.parts,
+        ]),
       );
       if (stored.committed && outcome is RunOk) {
         await _stampVersion(messageId, outcome, plugin);
@@ -198,6 +201,7 @@ class ModelRound {
     AiPermission permission, {
     required bool priorTurnReadSources,
     required bool priorTurnReadWeb,
+    required bool chatReadOutside,
   }) async {
     var sawSourceCall = priorTurnReadSources;
     var sawWebCall = priorTurnReadWeb;
@@ -238,6 +242,7 @@ class ModelRound {
         permission,
         turnReadSources: readSources,
         turnReadWeb: readWeb,
+        chatReadOutside: chatReadOutside,
       );
       if (check.refusal != null) {
         if (check.limit) limitHit = true;
@@ -308,8 +313,8 @@ class ModelRound {
   }
 
   /// Decides how an unrefused call is stored: an ask-mode write — or an
-  /// auto-mode destructive write after a source read in the turn (including an
-  /// earlier source call in the same round) — waits for the user unless its
+  /// auto-mode destructive write after a source read anywhere in the chat
+  /// (including an earlier source call in the same round) — waits for the user unless its
   /// preview already refused it (stored as `error` right away, never queued to
   /// run); everything else starts `allowed`.
   Future<
@@ -320,23 +325,28 @@ class ModelRound {
     AiPermission permission, {
     required bool turnReadSources,
     required bool turnReadWeb,
+    required bool chatReadOutside,
   }) async {
     final tool = ctx.env.registry.byName(call.name);
     if (tool == null || tool.risk != ToolRisk.write) {
       return (confirm: false, askReason: null, refusal: null, limit: false);
     }
-    final autoAfterSource =
-        permission == AiPermission.auto && tool.destructive && turnReadSources;
-    final needsConfirm = permission == AiPermission.ask || autoAfterSource;
+    final autoAfterRead =
+        permission == AiPermission.auto &&
+        tool.destructive &&
+        (turnReadSources || chatReadOutside);
+    final needsConfirm = permission == AiPermission.ask || autoAfterRead;
     if (!needsConfirm) {
       return (confirm: false, askReason: null, refusal: null, limit: false);
     }
     // The web is the reason to name when the turn read both.
-    final askReason = !autoAfterSource
+    final askReason = !autoAfterRead
         ? null
         : turnReadWeb
         ? ConfirmAskReason.autoAfterWeb
-        : ConfirmAskReason.autoAfterSource;
+        : turnReadSources
+        ? ConfirmAskReason.autoAfterSource
+        : ConfirmAskReason.autoAfterEarlierRead;
     try {
       final preview = await tool.describe(
         call.args ?? const {},

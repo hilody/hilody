@@ -11803,6 +11803,8 @@
   "aiChatCardAutoAfterSource": "Because the AI just read results from an online source.",
   "aiChatCardAutoAfterWeb": "Because the AI just read web pages.",
   "@aiChatCardAutoAfterWeb": {},
+  "aiChatCardAutoAfterEarlierRead": "Because this chat has read content from outside the app.",
+  "@aiChatCardAutoAfterEarlierRead": {},
   "aiChatSkillManage": "Manage skills",
   "@aiChatSkillManage": {},
   "aiChatSkillStore": "Find in the store",

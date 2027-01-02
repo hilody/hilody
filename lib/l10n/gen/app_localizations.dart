@@ -21577,6 +21577,12 @@ abstract class AppLocalizations {
   /// **'Because the AI just read web pages.'**
   String get aiChatCardAutoAfterWeb;
 
+  /// No description provided for @aiChatCardAutoAfterEarlierRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Because this chat has read content from outside the app.'**
+  String get aiChatCardAutoAfterEarlierRead;
+
   /// No description provided for @aiChatSkillManage.
   ///
   /// In en, this message translates to:

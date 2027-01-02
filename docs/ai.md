@@ -262,12 +262,14 @@ the error and stack trace while storing `'tool failed'`.
       that name a source; stop after rate
       limit) bound outbound calls, and in `auto` mode destructive writes
       (`play_tracks`, `remove_from_queue`, `remove_from_playlist`;
-      `AiTool.destructive`) require confirmation after a source read in the
-      same turn, prompt injection inside returned titles could still attempt to
+      `AiTool.destructive`) require confirmation once any turn of the chat has
+      read a music source or the web, prompt injection inside returned titles could still attempt to
       steer follow-up `query` strings or non-destructive Auto-mode writes
-      (`queue_tracks`, `create_playlist`, `add_to_playlist`). The rule covers
-      only the turn that read a source: after the user's next message, a
-      destructive Auto-mode write runs without a card again. Signed-in source
+      (`queue_tracks`, `create_playlist`, `add_to_playlist`). The mark comes
+      from the stored rows (`SentPart`, or `SourceUsagePart` once a turn is
+      flattened), so it holds after a restart. The card says whether this turn
+      (`autoAfterSource`, `autoAfterWeb`) or an earlier one
+      (`autoAfterEarlierRead`) did the reading. Signed-in source
       plugins send requests with the user's configured account.
     - **Web sign-in:** the AI's own source runs never carry the plugin's
       signed-in web session. A song the AI plays or queues is the user's
@@ -680,8 +682,8 @@ mixed library; a tool with required arguments has to declare them there.
   2. writes are refused in `AiPermission.readOnly`, in `AiPermission.ask` when
      `approvedHash == null`, and in `AiPermission.auto` when `tool.destructive`
      and `turnReadSources` (any stored `SentPart` with `state != nothing` or
-     flattened `SourceUsagePart` with runs > 0, checked by `turnReadSources` in
-     `item_caps.dart`) and `approvedHash == null` (`ExecRefusal.notApproved`).
+     flattened `SourceUsagePart` with runs > 0, in any turn of the chat, checked
+     by `turnReadSources` in `item_caps.dart`) and `approvedHash == null` (`ExecRefusal.notApproved`).
      A tool with `AiTool.readsOutside` (by default every tool that is not
      built in, and the `onlineSources` group) counts as such a read: one that
      ran and reported nothing is stored as `SentPart(started)`, except a

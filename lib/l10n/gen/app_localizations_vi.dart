@@ -14420,6 +14420,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatCardAutoAfterWeb => 'Vì AI vừa đọc trang web.';
 
   @override
+  String get aiChatCardAutoAfterEarlierRead =>
+      'Vì cuộc này đã đọc nội dung từ bên ngoài.';
+
+  @override
   String get aiChatSkillManage => 'Quản lý skill';
 
   @override

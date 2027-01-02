@@ -3,6 +3,7 @@ import 'dart:async';
 import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
 import '../output/chat_output_parser.dart';
+import '../permission.dart';
 import '../settings/tool_groups.dart';
 import '../tools/ai_tool.dart';
 import '../tools/item_caps.dart';
@@ -269,6 +270,18 @@ class ToolBatch {
     final approvedHash = confirm?.status == ConfirmStatus.allowed
         ? confirm?.approvalHash
         : null;
+    // The words a page or a source wrote stay in the chat, so a destructive
+    // write asks after a read of any turn, not only this one.
+    var readOutside = turnReadSources(snap.turnParts);
+    if (!readOutside &&
+        approvedHash == null &&
+        conversation.permission == AiPermission.auto &&
+        (tool?.destructive ?? false)) {
+      final history = await ctx.store.history(ctx.conversationId);
+      readOutside = turnReadSources([
+        for (final row in history) ...row.message.parts,
+      ]);
+    }
     final decision = mayExecute(
       call: call,
       tool: tool,
@@ -288,7 +301,7 @@ class ToolBatch {
             ),
       modelSupportsTools: plugin?.capabilities.tools ?? false,
       approvedHash: approvedHash,
-      turnReadSources: turnReadSources(snap.turnParts),
+      turnReadSources: readOutside,
       asked: askedTools(snap.turn?.user.message.parts ?? const []),
     );
     if (decision is ExecRefused) {

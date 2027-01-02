@@ -168,7 +168,11 @@ enum ConfirmAskReason {
   autoAfterSource('auto_after_source'),
 
   /// Destructive write in Auto mode after reading the web in the turn.
-  autoAfterWeb('auto_after_web');
+  autoAfterWeb('auto_after_web'),
+
+  /// Destructive write in Auto mode after an earlier turn of the chat read
+  /// content from outside the app.
+  autoAfterEarlierRead('auto_after_earlier_read');
 
   const ConfirmAskReason(this.wire);
 

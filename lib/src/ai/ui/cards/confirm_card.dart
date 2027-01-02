@@ -178,6 +178,8 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
     final autoReason = switch (confirm?.askReason) {
       ConfirmAskReason.autoAfterSource => l10n.aiChatCardAutoAfterSource,
       ConfirmAskReason.autoAfterWeb => l10n.aiChatCardAutoAfterWeb,
+      ConfirmAskReason.autoAfterEarlierRead =>
+        l10n.aiChatCardAutoAfterEarlierRead,
       null => null,
     };
     final reasons = <String>[
