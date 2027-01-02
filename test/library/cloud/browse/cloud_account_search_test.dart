@@ -8,8 +8,13 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_account_prefs.dart';
+import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart';
+import 'package:hilody/src/library/data/cloud/browse/browse_session_cache.dart';
+import 'package:hilody/src/library/data/cloud/browse/folder_browse_service.dart';
+import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_services.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.dart';
+import 'package:hilody/src/library/state/cloud/browse/folder_browse_controller.dart';
 import 'package:hilody/src/library/state/cloud/browse/folder_session_entries.dart';
 import 'package:hilody/src/library/state/cloud/browse/viewed_cloud_account.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
@@ -485,5 +490,230 @@ void main() {
     await visit('broken', Duration.zero);
     expect(asks, 4);
     await tester.pump(const Duration(minutes: 10));
+  });
+
+  group('forgetCloudListings', () {
+    var narrowed = false;
+    Completer<void>? gate;
+    setUp(() {
+      narrowed = false;
+      gate = null;
+    });
+
+    /// A root of two pages; `linh` is gone from it once the source narrows.
+    FakeCloudBrowse folders() => FakeCloudBrowse(
+      onLevel: (folderId, token, _) async {
+        if (folderId == 'linh') {
+          await gate?.future;
+          return const Ok(
+            FolderBrowsePage(
+              folders: [],
+              files: [
+                CloudSongItem(
+                  accountUid: 'f',
+                  locator: 'linh/Linh 1.mp3',
+                  relPath: 'linh/Linh 1.mp3',
+                ),
+              ],
+            ),
+          );
+        }
+        return Ok(
+          FolderBrowsePage(
+            folders: [
+              if (token != null)
+                const CloudFolder(id: 'other', name: 'other')
+              else if (!narrowed)
+                const CloudFolder(id: 'linh', name: 'linh'),
+            ],
+            files: const [],
+            nextPageToken: token == null ? 'p2' : null,
+          ),
+        );
+      },
+    );
+
+    Future<(ProviderContainer, Ref)> browsing() async {
+      final sourceId = await addSource(db, kind: 'webdav', uid: 'f', name: 'F');
+      await addMount(db, sourceId, root: 'https://f.example/music');
+      // Outside the Library: only a listed folder shows it.
+      await db
+          .into(db.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: 'hidden',
+              sourceId: sourceId,
+              locator: 'linh/Linh 2.mp3',
+              relPath: 'linh/Linh 2.mp3',
+              title: 'Linh 2',
+              titleSearch: const Value('linh 2'),
+              status: const Value(TrackStatus.hidden),
+              inLibrary: const Value(0),
+              addedAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      final container = containerOf(
+        accounts: [cloudAccount('f', 'webdav'), cloudAccount('g', 'webdav')],
+        adapters: {'f': folders(), 'g': folders()},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+      container.listen(folderBrowseControllerProvider('webdav'), (_, _) {});
+      await pumpEventQueue();
+      return (container, container.read(Provider((ref) => ref)));
+    }
+
+    test('drops all that was listed of that account only, and starts the '
+        'browser and the search over at the root', () async {
+      final (container, ref) = await browsing();
+      final browser = folderBrowseControllerProvider('webdav');
+      final controller = container.read(browser.notifier);
+      await controller.loadMore();
+      await controller.open(const CloudFolder(id: 'linh', name: 'linh'));
+
+      final entries = container.read(folderSessionEntriesProvider);
+      final cache = container.read(browseSessionCacheProvider);
+      final listed = container.read(folderListedProvider);
+      entries.appendPage(
+        'g',
+        null,
+        FolderBrowseLevel(
+          folders: [
+            BrowsedFolder(
+              folder: CloudFolder(id: 'linh', name: 'linh'),
+              cover: NoCover(),
+            ),
+          ],
+          files: [],
+        ),
+      );
+      cache.put<Object>(FolderBrowseService.cacheKind, 'g', 'page', 'kept');
+      cache.put<Object>('library', 'f', 'page', 'kept');
+      listed.add(('g', 'linh'));
+
+      final provider = cloudFolderSearchProvider('webdav');
+      container.listen(provider, (_, _) {});
+      final search = container.read(provider.notifier)
+        ..setQuery('linh', folderId: 'linh');
+      await search.refresh();
+      expect(
+        _songs(container.read(provider)),
+        unorderedEquals(['linh/Linh 1.mp3', 'linh/Linh 2.mp3']),
+      );
+
+      narrowed = true;
+      forgetCloudListings(ref, 'webdav', 'f');
+
+      bool any(String kind, String uid) =>
+          cache.hasEntryWhere(kind, uid, (_) => true);
+      expect(entries.foldersOf('f'), isEmpty);
+      expect(entries.filesOf('f'), isEmpty);
+      expect(listed, {('g', 'linh')});
+      expect(any(FolderBrowseService.cacheKind, 'f'), isFalse);
+      expect(any(FolderBrowseService.cacheKind, 'g'), isTrue);
+      expect(any('library', 'f'), isTrue);
+      expect(entries.foldersOf('g'), hasLength(1));
+
+      await pumpEventQueue();
+      expect(container.read(browser).trail, isEmpty);
+      expect(
+        [for (final f in container.read(browser).folders) f.folder.id],
+        ['other'],
+      );
+      expect(search.folderId, isNull);
+      final found = container.read(provider) as CloudSearchFolderResults;
+      expect(found.folders, isEmpty);
+      expect(found.files, isEmpty);
+    });
+
+    test('an answer that comes after is not written back', () async {
+      final (container, ref) = await browsing();
+      final browser = folderBrowseControllerProvider('webdav');
+      gate = Completer<void>();
+      unawaited(
+        container
+            .read(browser.notifier)
+            .open(const CloudFolder(id: 'linh', name: 'linh')),
+      );
+      await pumpEventQueue();
+
+      forgetCloudListings(ref, 'webdav', 'f');
+      gate!.complete();
+      await pumpEventQueue();
+
+      expect(container.read(browser).trail, isEmpty);
+      expect(
+        container.read(folderSessionEntriesProvider).filesOf('f'),
+        isEmpty,
+      );
+      expect(container.read(folderListedProvider), isEmpty);
+      expect(
+        container
+            .read(browseSessionCacheProvider)
+            .hasEntryWhere(
+              FolderBrowseService.cacheKind,
+              'f',
+              (key) => '$key'.contains('linh'),
+            ),
+        isFalse,
+      );
+    });
+
+    test('a folder answered but dropped before it is read is not counted as '
+        'listed', () async {
+      final cancel = CancelToken();
+      final listed = <(String, String)>{};
+      final runner = AccountBrowseRunner(
+        networkCost: () => NetworkCostLevel.unmetered,
+        isNeedsLogin: (_) => false,
+        reportAuthFailed: (_) {},
+        // After the answer is in, before the service reads it.
+        reportReachable: (_) => scheduleMicrotask(cancel.cancel),
+      )..setViewedAccount('f');
+      addTearDown(runner.dispose);
+      final service = FolderBrowseService(
+        runner: runner,
+        cache: BrowseSessionCache(),
+        db: db,
+        browseFor: (_, _) async => folders(),
+        liveLibraryFolderKeys: (_) async => const {},
+        touch: (_) async {},
+        listed: listed,
+      );
+      addTearDown(service.dispose);
+
+      await service.level('f', folderId: 'linh', cancel: cancel);
+
+      expect(cancel.isCancelled, isTrue);
+      expect(listed, isEmpty);
+    });
+
+    test('drops the kept search of that account only', () async {
+      final asked = <String>[];
+      FakeCloudBrowse browse(String uid) => FakeCloudBrowse(
+        onLibrarySearch: (_, _, _) async {
+          asked.add(uid);
+          return libraryAnswer(uid, ['$uid-1']);
+        },
+      );
+      final container = containerOf(
+        adapters: {'a': browse('a'), 'b': browse('b')},
+      );
+      for (final uid in ['a', 'b']) {
+        (await search(container, _key(uid))).close();
+      }
+      await pumpEventQueue();
+
+      forgetCloudListings(
+        container.read(Provider((ref) => ref)),
+        'subsonic',
+        'b',
+      );
+      await search(container, _key('a'));
+      await search(container, _key('b'));
+
+      expect(asked, ['a', 'b', 'b']);
+    });
   });
 }
