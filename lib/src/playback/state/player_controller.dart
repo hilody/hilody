@@ -1022,8 +1022,6 @@ class PlayerController implements PlaybackCommands {
   /// the app closing): the engine is paused at once, and a fade already
   /// running is cut short, also when the intent is already paused.
   Future<void> pause({bool immediate = false}) {
-    // On the press: music must not start by itself after it.
-    overrulePendingPlays();
     return _cmd(() => _pauseBody(immediate: immediate));
   }
 
@@ -1043,7 +1041,6 @@ class PlayerController implements PlaybackCommands {
 
   Future<void> playPause() => _cmd(() async {
     if (_intent == PlayIntent.playing) {
-      overrulePendingPlays();
       await _pauseBody();
     } else if (_queue.items.isEmpty) {
       _notice(const QueueEmpty());
