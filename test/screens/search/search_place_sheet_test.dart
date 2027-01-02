@@ -254,6 +254,29 @@ void main() {
     });
   }
 
+  testWidgets('a chosen cloud account still opens "Đám mây" beside a group', (
+    tester,
+  ) async {
+    final account = cloudAccount('Nhà tôi');
+    final (h, _) = await pumpSourceSearch(
+      tester,
+      place: 'cloud:${account.uid}',
+      overrides: [
+        _group,
+        cloudSearchUnlockedOverride(ValueNotifier(true)),
+        ...cloudSearchOverrides(
+          withRegistry: false,
+          accounts: () => Stream.value([account]),
+          adapter: (_) => FakeCloudBrowse(),
+        ),
+      ],
+    );
+    await _open(h, 'Nhà tôi');
+    expect(_selected(tester, 'Đám mây'), isTrue);
+    expect(_row('YouTube'), findsNothing);
+    await h.end();
+  });
+
   testWidgets('filtering by name lists the group and the rest together; three '
       'chips fit 360 at 200 % text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;

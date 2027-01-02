@@ -67,7 +67,8 @@ class _SheetBody extends ConsumerStatefulWidget {
 
 class _SheetBodyState extends ConsumerState<_SheetBody> {
   // Both reset on each open: the sheet is built fresh.
-  // Null until the list is read: it says which chip holds the source in use.
+  // Null until the user taps a chip: the chip then follows the source in use,
+  // also when the group arrives after the first frame.
   late _Chip? _chip = ref.read(activeCloudSourceProvider) != null
       ? _Chip.cloud
       : null;
@@ -96,14 +97,13 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
     bool grouped(SourceRowData r) =>
         group?.installIds.contains(r.installId) ?? false;
     final hasGroup = rows.any(grouped);
-    if (view != null) {
-      _chip ??= rows.any((r) => r.isCurrent && grouped(r))
-          ? _Chip.group
-          : _Chip.music;
-      // Its last source was removed.
-      if (_chip == _Chip.group && !hasGroup) _chip = _Chip.music;
-    }
-    final chip = _chip ?? _Chip.music;
+    final chip = switch (_chip) {
+      // Its last source was removed, or the group is being read again.
+      _Chip.group when !hasGroup => _Chip.music,
+      null =>
+        rows.any((r) => r.isCurrent && grouped(r)) ? _Chip.group : _Chip.music,
+      final picked => picked,
+    };
     final chipRows = [
       for (final r in rows)
         if (grouped(r) == (chip == _Chip.group)) r,

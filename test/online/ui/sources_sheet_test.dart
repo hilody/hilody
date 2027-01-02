@@ -1,5 +1,6 @@
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/online/state/source/online_source_prefs_provider.dart';
@@ -25,6 +26,15 @@ const audius = TestSource('id-audius', 'Audius');
 const youtube = TestSource('id-youtube', 'YouTube');
 const soundcloud = TestSource('id-soundcloud', 'SoundCloud');
 const jamendo = TestSource('id-jamendo', 'Jamendo');
+
+class _LateGroup extends Notifier<SourceGroup?> {
+  @override
+  SourceGroup? build() => null;
+
+  void set(SourceGroup group) => state = group;
+}
+
+final _lateGroup = NotifierProvider<_LateGroup, SourceGroup?>(_LateGroup.new);
 
 /// A prefs value: [used] ms by id, [pins] in order.
 Map<String, Object?> prefs({
@@ -908,6 +918,84 @@ void main() {
       await tester.tap(find.widgetWithText(KChip, 'Nguồn nhạc'));
       await tester.pumpAndSettle();
       expect(find.byType(SourcesSheetEmpty), findsOneWidget);
+    });
+
+    for (final tapped in [false, true]) {
+      testWidgets('a group that arrives late is the chip opened, unless a chip '
+          'was tapped: $tapped', (tester) async {
+        final env = await pumpSheet(
+          tester,
+          sources: [audius, youtube],
+          preferred: youtube.id,
+          overrides: [
+            sourceGroupProvider.overrideWith((ref) => ref.watch(_lateGroup)),
+          ],
+        );
+        await env.open(tester);
+        if (tapped) {
+          await tester.tap(find.widgetWithText(KChip, 'Nguồn nhạc'));
+          await tester.pumpAndSettle();
+        }
+        env.container.read(_lateGroup.notifier).set((
+          label: (_) => 'Nhóm',
+          installIds: {youtube.id},
+        ));
+        await tester.pumpAndSettle();
+        expect(
+          _chips(tester),
+          tapped
+              ? ['Nguồn nhạc *', 'Đám mây', 'Nhóm']
+              : ['Nguồn nhạc', 'Đám mây', 'Nhóm *'],
+        );
+      });
+    }
+
+    testWidgets('a cloud source in use still opens "Đám mây"', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube],
+        preferred: youtube.id,
+        store: {'online.cloudKind': 'subsonic'},
+        overrides: [_group],
+      );
+      await env.open(tester);
+      expect(_chips(tester), ['Nguồn nhạc', 'Đám mây *', 'Nhóm']);
+    });
+
+    testWidgets('the group keeps the pin order and filters its own rows', (
+      tester,
+    ) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [
+          audius,
+          youtube,
+          soundcloud,
+          jamendo,
+          const TestSource('id-radio', 'Radio Browser'),
+          const TestSource('id-zing', 'ZingMP3'),
+        ],
+        preferred: audius.id,
+        unlocked: true,
+        store: prefs(pins: [youtube.id]),
+        overrides: [
+          sourceGroupProvider.overrideWithValue((
+            label: (_) => 'Nhóm',
+            installIds: {youtube.id, soundcloud.id},
+          )),
+        ],
+      );
+      await env.open(tester);
+      await tester.tap(find.widgetWithText(KChip, 'Nhóm'));
+      await tester.pumpAndSettle();
+      expect(rowOrder(tester, ['YouTube', 'SoundCloud']), [
+        'YouTube',
+        'SoundCloud',
+      ]);
+      await tester.enterText(find.byType(KFilterField), 'sound');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SourceRow, 'SoundCloud'), findsOneWidget);
+      expect(find.widgetWithText(SourceRow, 'YouTube'), findsNothing);
     });
 
     testWidgets('three chips fit 360 at 200 % text', (tester) async {
