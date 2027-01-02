@@ -222,7 +222,7 @@ void main() {
     expect(find.text(_en.libraryPlay), findsOneWidget);
     expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
     expect(find.text(_en.onlineSaveAsPlaylist), findsOneWidget);
-    expect(find.byTooltip(_en.libraryMenuAddToPlaylist), findsOneWidget);
-    expect(find.byTooltip(_en.libraryMenuPlayNext), findsOneWidget);
+    expect(byMenuAction(_en.libraryMenuAddToPlaylist), findsOneWidget);
+    expect(byMenuAction(_en.libraryMenuPlayNext), findsOneWidget);
   });
 }
