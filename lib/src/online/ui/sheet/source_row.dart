@@ -9,11 +9,14 @@ import '../../../plugins/state/plugin_store_providers.dart';
 import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
 import '../../domain/contract/online_capabilities.dart';
 import '../../domain/source/source_list.dart';
+import '../../domain/source/source_site.dart';
+import '../../state/source/source_group_provider.dart';
 import 'source_hold.dart';
 
-/// One streaming plugin in the sources sheet: picture, name, one state line,
-/// ⚙ (its plugin page) and, with Pro, 📌. The current source is the tinted
-/// row; a locked one is dimmed with a Pro label but still takes taps.
+/// One streaming plugin in the sources sheet: picture, name, one line (its
+/// site and when it was last used, or what is wrong), ⚙ (its plugin page) and,
+/// with Pro, 📌. The current source is the tinted row; a locked one is dimmed
+/// with a Pro label but still takes taps.
 class SourceRow extends ConsumerWidget {
   const SourceRow({
     super.key,
@@ -50,12 +53,20 @@ class SourceRow extends ConsumerWidget {
     final needs = missing == null || missing.isEmpty
         ? null
         : missing.first.title;
-    var line = _line(l10n, needs);
+    final page = row.webPage;
+    final site =
+        ref.watch(sourceGroupProvider)?.installs[row.installId] ??
+        (page == null ? null : siteOf(page));
+    var line = _line(l10n, needs, site);
     if (!row.playsMusic && !line.problem) {
       // First, so a cut line never loses it; only the short "in use" leads.
       line = (
         text: row.isCurrent
-            ? '${line.text} · ${l10n.onlineSourcesViewOnly}'
+            ? [
+                l10n.onlineSourcesInUse,
+                l10n.onlineSourcesViewOnly,
+                ?site,
+              ].join(' · ')
             : [l10n.pluginsAbilityViewOnly, ?line.text].join(' · '),
         problem: false,
       );
@@ -136,18 +147,32 @@ class SourceRow extends ConsumerWidget {
     );
   }
 
-  /// The state line. A locked row never shows an error: its plugin does not
-  /// run, so a setup problem is not what the user can act on.
-  ({String? text, bool problem}) _line(AppLocalizations l10n, String? needs) {
+  /// The line under the name; [site] is where the source's music is from and
+  /// takes the place of what the plugin can do. A locked row never shows an
+  /// error: its plugin does not run, so a setup problem is not what the user
+  /// can act on.
+  ({String? text, bool problem}) _line(
+    AppLocalizations l10n,
+    String? needs,
+    String? site,
+  ) {
     if (!row.locked) {
       if (row.broken) return (text: l10n.pluginsPageBrokenTitle, problem: true);
       if (needs != null) {
         return (text: l10n.onlineNeedsConfigTitle(needs), problem: true);
       }
-      if (row.isCurrent) return (text: l10n.onlineSourcesInUse, problem: false);
+      if (row.isCurrent) {
+        return (
+          text: [l10n.onlineSourcesInUse, ?site].join(' · '),
+          problem: false,
+        );
+      }
     }
+    final used = usedLine(l10n, row.usedAt, now);
     return (
-      text: usedLine(l10n, row.usedAt, now) ?? _capability(l10n),
+      text: site == null
+          ? used ?? _capability(l10n)
+          : [site, ?used].join(' · '),
       problem: false,
     );
   }

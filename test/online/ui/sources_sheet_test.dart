@@ -192,6 +192,40 @@ void main() {
       expect(find.text('Chỉ xem · Dùng hôm nay'), findsOneWidget);
     });
 
+    testWidgets('a row shows the site of its plugin, a problem hides it', (
+      tester,
+    ) async {
+      const page = 'https://www.example.com/music';
+      const inUse = TestSource('id-a', 'A', webPage: page);
+      const used = TestSource('id-b', 'B', webPage: 'https://m.b.com/');
+      const fresh = TestSource('id-c', 'C', webPage: 'https://music.c.com/');
+      const viewOnly = TestSource(
+        'id-e',
+        'E',
+        scripts: ['music.search'],
+        webPage: 'https://e.com/',
+      );
+      const broken = TestSource(
+        'id-f',
+        'F',
+        missingField: 'Cookie',
+        webPage: 'https://f.com/',
+      );
+      final env = await pumpSheet(
+        tester,
+        sources: [inUse, used, fresh, viewOnly, broken],
+        preferred: inUse.id,
+        unlocked: true,
+        store: prefs(used: {used.id: daysAgo(1)}),
+      );
+      await env.open(tester);
+      expect(find.text('Đang dùng · example.com'), findsOneWidget);
+      expect(find.text('b.com · Dùng hôm qua'), findsOneWidget);
+      expect(find.text('music.c.com'), findsOneWidget);
+      expect(find.text('Chỉ xem · e.com'), findsOneWidget);
+      expect(find.textContaining('f.com'), findsNothing);
+    });
+
     testWidgets('Free with one source: in use, footer, no pin, N = 1', (
       tester,
     ) async {
@@ -849,6 +883,25 @@ void main() {
       final l10n = lookupAppLocalizations(const Locale('vi'));
       return '${l10n.onlineSourcesTitle} ${l10n.onlineSourcesCount(n)}';
     }
+
+    testWidgets('a row of the group shows the address the group gives', (
+      tester,
+    ) async {
+      const own = TestSource('id-own', 'Own', webPage: 'https://own.com/');
+      final env = await pumpSheet(
+        tester,
+        sources: [own],
+        preferred: own.id,
+        overrides: [
+          sourceGroupProvider.overrideWithValue((
+            label: (_) => 'Nhóm',
+            installs: {own.id: 'nas.local'},
+          )),
+        ],
+      );
+      await env.open(tester);
+      expect(find.text('Đang dùng · nas.local'), findsOneWidget);
+    });
 
     testWidgets('no source of the group listed: two chips, as before', (
       tester,
