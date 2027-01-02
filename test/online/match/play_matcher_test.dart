@@ -574,6 +574,46 @@ void main() {
     expect(store.saved, isEmpty);
   });
 
+  testWidgets('a guest only the artist list names: sure from a source whose '
+      'whole answer has no other lineup, never from the Library', (
+    tester,
+  ) async {
+    final duet = {
+      ..._item('duet'),
+      'artists': [
+        {'title': 'Adele'},
+        {'title': 'X'},
+      ],
+    };
+    row = (id) => TrackInfo(
+      id: id,
+      title: 'Hello',
+      artist: 'Adele, X',
+      artists: const ['Adele', 'X'],
+      durationMs: 200000,
+      status: TrackAvailability.present,
+      relPath: 'a.mp3',
+    );
+    search.hits = [4];
+    answer('a', _page([duet]));
+    final alone = await after(tester, match(['a']), []);
+    expect(alone, isA<Matched>());
+    expect(store.saved, ['a/duet']);
+    expect(store.savedTracks, isEmpty);
+
+    // The song without the guest, behind more results than are offered.
+    answer(
+      'a',
+      _page([
+        duet,
+        for (var i = 0; i < 6; i++) {..._item('c$i'), 'artist': 'Cover $i'},
+        _item('solo', ms: 260000),
+      ]),
+    );
+    expect(await after(tester, match(['a']), []), isA<Unsure>());
+    expect(store.saved, ['a/duet']);
+  });
+
   test('a source asked alone says why it failed', () async {
     answer('a', _networkDown);
     final found = await matcher.versionsFrom('a', _wanted);
