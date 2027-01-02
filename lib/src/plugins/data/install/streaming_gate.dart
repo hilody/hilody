@@ -72,12 +72,15 @@ class StreamingGate {
       );
       if (held == slot) count++;
     }
+    // The license is asked last, only when the slot is full: a license that
+    // cannot be read never stops an update or a kind without a number.
     return rule.kindInstallAllowed(
-      unlocked: _unlocked(),
-      installed: installed,
-      installedCount: count,
-      limit: _limits[slot],
-    );
+          unlocked: false,
+          installed: installed,
+          installedCount: count,
+          limit: _limits[slot],
+        ) ||
+        _unlocked();
   }
 
   /// Whether the streaming plugin [installId] may be written: with Pro, or

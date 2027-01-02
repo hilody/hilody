@@ -40,6 +40,14 @@ Uint8List _zip(_Make make, String name, [int version = 1]) {
   );
 }
 
+/// A license service that cannot answer.
+class _BrokenLicenseHarness extends InstallHarness {
+  _BrokenLicenseHarness() : super(limits: _limits);
+
+  @override
+  bool get unlocked => throw StateError('no license');
+}
+
 void main() {
   late InstallHarness h;
   setUp(() => h = InstallHarness(limits: _limits));
@@ -137,6 +145,26 @@ void main() {
     expect(await install(validManifest, 'New'), isA<Installed>());
   });
 
+  test('a license that cannot be read stops only a new plugin of a full '
+      'kind', () async {
+    final broken = _BrokenLicenseHarness();
+    addTearDown(broken.dispose);
+    Future<InstallResult> add(String name, [int version = 1]) async {
+      final zip = _zip(validManifest, name, version);
+      final held = await broken.prepareFile(zip, '$name.zip');
+      return broken.actions.installer.install(held.token);
+    }
+
+    for (final name in ['One', 'Two', 'Three']) {
+      expect(await add(name), isA<Installed>());
+    }
+    expect(await add('Three', 2), isA<Installed>());
+    expect(
+      (await add('Four') as InstallRefused).failure,
+      InstallFailure.unexpected,
+    );
+  });
+
   test('a removed plugin takes no slot and comes back only while one is '
       'free', () async {
     for (final name in ['One', 'Two', 'Three']) {
@@ -182,6 +210,9 @@ void main() {
   test('view-only sources install at any count', () async {
     Map<String, Object?> source() =>
         streamingManifest(script: {'music.search': 'search.js'});
+    // The music slots are full, so a view-only source that counted would fail.
+    await install(streamingManifest, 'S1');
+    await install(streamingManifest, 'S2');
     for (var i = 0; i < 4; i++) {
       expect(await install(source, 'View$i'), isA<Installed>());
     }
