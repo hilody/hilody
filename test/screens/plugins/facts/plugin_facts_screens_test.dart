@@ -114,7 +114,10 @@ void main() {
 
     testWidgets('$shell: the page row opens the facts', (tester) async {
       await _page(tester, _view(), size: size);
-      expect(find.text('4 files · 38 KB · no flags'), findsOneWidget);
+      expect(
+        find.text('4 files · 38 KB · not minified or scrambled · no flags'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Static facts'));
       await tester.pumpAndSettle();
       expect(
@@ -172,6 +175,45 @@ void main() {
     expect(find.textContaining('more'), findsNothing);
   });
 
+  testWidgets('five do, and the number stays by the title', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _install(tester, () => _view(hosts: 5));
+    expect(find.textContaining('.com ×'), findsNWidgets(3));
+    final button = find.bySemanticsLabel(
+      'Addresses seen in the code, Show 2 more',
+    );
+    expect(
+      tester.getSemantics(button),
+      isSemantics(isButton: true, hasExpandedState: true, isExpanded: false),
+    );
+    await tester.tap(find.text('Show 2 more'));
+    await tester.pumpAndSettle();
+    final title = find.text('Addresses seen in the code');
+    final row = find.ancestor(of: title, matching: find.byType(SetupRowFrame));
+    final number = find.descendant(of: row, matching: find.text('5'));
+    expect(
+      (tester.getTopLeft(number).dy - tester.getTopLeft(title).dy).abs(),
+      lessThan(4),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('an address with foreign letters says so', (tester) async {
+    await _install(
+      tester,
+      () => _view(
+        changes: const PackageChanges(
+          files: {},
+          newHosts: ['\u0430pi.nct.vn', 'api.nct.vn'],
+          newApis: [],
+        ),
+      ),
+      review: updateReview(),
+    );
+    expect(find.textContaining('(has letters outside a–z)'), findsOneWidget);
+    expect(find.text('api.nct.vn'), findsOneWidget);
+  });
+
   testWidgets('a folded list opens, up to a cap', (tester) async {
     await _install(
       tester,
@@ -220,7 +262,12 @@ void main() {
 
   testWidgets('an unreadable package opens nothing', (tester) async {
     await _page(tester, null);
-    expect(find.text('The package cannot be read'), findsOneWidget);
+    final line = find.text('The package cannot be read');
+    final row = find.ancestor(of: line, matching: find.byType(SetupRowFrame));
+    expect(
+      find.descendant(of: row, matching: find.byIcon(KIcons.chevronRight)),
+      findsNothing,
+    );
     await tester.tap(find.text('Static facts'));
     await tester.pumpAndSettle();
     expect(find.textContaining('installed package'), findsNothing);

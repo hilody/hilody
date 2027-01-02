@@ -11464,6 +11464,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsFactsHosts => 'Địa chỉ thấy trong mã';
 
   @override
+  String pluginsFactsForeignHost(String host) {
+    return '$host (có chữ ngoài a–z)';
+  }
+
+  @override
   String get pluginsFactsApis => 'API của Hilody dùng tới';
 
   @override

@@ -376,6 +376,14 @@
   "pluginsPkgFactsUpdate": "Static facts · compared with the installed version",
   "pluginsFactsHint": "Hilody reads these from the package itself; an AI cannot change them. A plugin can still put together other addresses while it runs.",
   "pluginsFactsHosts": "Addresses seen in the code",
+  "pluginsFactsForeignHost": "{host} (has letters outside a–z)",
+  "@pluginsFactsForeignHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsFactsApis": "Hilody API used",
   "pluginsFactsWebSession": "signed-in web session",
   "pluginsFactsEval": "eval / new Function / dynamic import",

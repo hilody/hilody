@@ -23,21 +23,28 @@ class InstalledFactsRow extends ConsumerWidget {
     final facts = ref.watch(installedFactsProvider(data.row));
     final view = facts.value;
     final summary = view == null ? null : factsSummary(l10n, view.facts);
+    if (view == null || summary == null) {
+      // Nothing to open: no chevron.
+      return SetupRowFrame(
+        leading: const Icon(KIcons.staticFacts),
+        title: Text(l10n.pluginsPkgFacts),
+        subtitle: Text(
+          facts.isLoading
+              ? l10n.pluginsFactsReading
+              : l10n.pluginsFactsUnreadable,
+        ),
+      );
+    }
     return SetupValueRow(
-      icon: KIcons.stats,
+      icon: KIcons.staticFacts,
       title: Text(l10n.pluginsPkgFacts),
       value: Text(
-        summary?.text ??
-            (facts.isLoading
-                ? l10n.pluginsFactsReading
-                : l10n.pluginsFactsUnreadable),
-        style: summary?.flag ?? false
+        summary.text,
+        style: summary.flag
             ? TextStyle(color: Theme.of(context).colorScheme.error)
             : null,
       ),
-      onTap: view == null
-          ? null
-          : () => unawaited(_showFacts(context, data, view)),
+      onTap: () => unawaited(_showFacts(context, data, view)),
     );
   }
 }

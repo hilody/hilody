@@ -12482,6 +12482,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsFactsHosts => 'Addresses seen in the code';
 
   @override
+  String pluginsFactsForeignHost(String host) {
+    return '$host (has letters outside a–z)';
+  }
+
+  @override
   String get pluginsFactsApis => 'Hilody API used';
 
   @override

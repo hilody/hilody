@@ -16976,6 +16976,12 @@ abstract class AppLocalizations {
   /// **'Addresses seen in the code'**
   String get pluginsFactsHosts;
 
+  /// No description provided for @pluginsFactsForeignHost.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} (has letters outside a–z)'**
+  String pluginsFactsForeignHost(String host);
+
   /// No description provided for @pluginsFactsApis.
   ///
   /// In en, this message translates to:

@@ -17,7 +17,10 @@ List<Widget> factsRows(BuildContext context, PackageFactsView view) {
     _FactRow(
       icon: KIcons.online,
       title: l10n.pluginsFactsHosts,
-      lines: [for (final e in facts.hosts.entries) '${e.key} ×${e.value}'],
+      lines: [
+        for (final e in facts.hosts.entries)
+          '${_hostText(l10n, e.key)} ×${e.value}',
+      ],
       mono: true,
     ),
     _FactRow(
@@ -67,7 +70,7 @@ List<Widget> factsRows(BuildContext context, PackageFactsView view) {
       _FactRow(
         icon: KIcons.online,
         title: l10n.pluginsFactsNewHosts,
-        lines: changes.newHosts,
+        lines: [for (final host in changes.newHosts) _hostText(l10n, host)],
         mono: true,
         flag: true,
       ),
@@ -91,12 +94,25 @@ List<Widget> factsRows(BuildContext context, PackageFactsView view) {
     if (facts.hardToRead) l10n.pluginsFactsFlagHard,
   ];
   return flags.isEmpty
-      ? (text: l10n.pluginsFactsNoFlags(_sizeLine(l10n, facts)), flag: false)
+      ? (
+          text: l10n.pluginsFactsNoFlags(
+            '${_sizeLine(l10n, facts)} · ${l10n.pluginsFactsPlain}',
+          ),
+          flag: false,
+        )
       : (
           text: l10n.pluginsFactsFlags(flags.length, flags.join(', ')),
           flag: true,
         );
 }
+
+final _foreign = RegExp(r'[^\x00-\x7f…]');
+
+/// [host] as the card shows it. Letters outside a–z can pass for others
+/// (a Cyrillic `а`) or turn the line around, so they are named and kept apart.
+String _hostText(AppLocalizations l10n, String host) => _foreign.hasMatch(host)
+    ? l10n.pluginsFactsForeignHost('\u2068$host\u2069')
+    : host;
 
 String _sizeLine(AppLocalizations l10n, PackageFacts facts) =>
     l10n.pluginsFactsSizeLine(
@@ -169,6 +185,8 @@ class _FactRowState extends State<_FactRow> {
 
   var _open = false;
 
+  void _toggle() => setState(() => _open = !_open);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -188,7 +206,9 @@ class _FactRowState extends State<_FactRow> {
         )
         .toList();
     final rest = lines.length - shown.length;
+    final fold = _open ? l10n.pluginsFactsLess : l10n.pluginsFactsMore(rest);
     return SetupRowFrame(
+      longSubtitle: lines.isNotEmpty,
       leading: Icon(widget.icon, color: flag ? scheme.error : null),
       title: Text(widget.title),
       titleStyle: theme.textTheme.bodyMedium?.copyWith(
@@ -211,12 +231,20 @@ class _FactRowState extends State<_FactRow> {
                   ),
                 if (_open && rest > 0) Text(l10n.pluginsFactsRest(rest)),
                 if (folds)
-                  TextButton(
-                    onPressed: () => setState(() => _open = !_open),
-                    child: Text(
-                      _open
-                          ? l10n.pluginsFactsLess
-                          : l10n.pluginsFactsMore(rest),
+                  Semantics(
+                    button: true,
+                    expanded: _open,
+                    excludeSemantics: true,
+                    label: '${widget.title}, $fold',
+                    onTap: _toggle,
+                    child: TextButton(
+                      onPressed: _toggle,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: KSpace.x2,
+                        ),
+                      ),
+                      child: Text(fold),
                     ),
                   ),
               ],

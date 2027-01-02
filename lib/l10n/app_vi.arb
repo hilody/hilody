@@ -8261,6 +8261,14 @@
   "pluginsPkgFactsUpdate": "Dữ kiện tĩnh · so với bản đang cài",
   "pluginsFactsHint": "Hilody tự đọc từ gói, AI không sửa được. Plugin vẫn có thể ghép địa chỉ khác lúc chạy.",
   "pluginsFactsHosts": "Địa chỉ thấy trong mã",
+  "pluginsFactsForeignHost": "{host} (có chữ ngoài a–z)",
+  "@pluginsFactsForeignHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsFactsApis": "API của Hilody dùng tới",
   "pluginsFactsWebSession": "phiên đăng nhập web",
   "pluginsFactsEval": "eval / new Function / import động",
