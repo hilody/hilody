@@ -278,13 +278,28 @@ the error and stack trace while storing `'tool failed'`.
 
 ## Web search port
 
-No tool uses it yet. `ToolEnv.web` (`WebSearchPort`, `WebSearchPortImpl`) runs
+`web_search` (`tools/web_tools.dart`, `webToolProvider`) is built but not yet
+registered by the chat engine. `ToolEnv.web` (`WebSearchPort`, `WebSearchPortImpl`) runs
 the `web.search` script of one `web` plugin
 ([contract](plugin-host-api.md#web-scripts)), chosen at every search by
 `resolveWebPlugin`: the picked one (`ai.web_plugin`), else the only one
 installed; with several and none picked nothing is sent (`needsChoice`). The
 query is recorded with `recordSent` before the plugin runs, and the plugin's
 error message goes nowhere.
+
+The tool takes only `query` and is offered only when asked. It returns
+`{items: [{id, title, site, date, text}], total}` within 16 KiB, with ids
+`w<row>.<n>` and no addresses; `title`, `site` and `text` cannot close a data
+fence or a skill block. The addresses of the items sent go to `WebSourcesPart`.
+Errors are fixed texts (`webSearchErrorText`). A fourth search of a turn is a
+plain error, so the turn still ends with an answer; a plugin that was rate
+limited in the turn is not run again in it. A refused key or a used-up quota
+sets no such mark, so fixing the key and retrying works.
+
+A web page can still steer the words of an answer, or one later search (3 per
+message, 200 characters, shown in full on its card, sent only to the plugin the
+user picked). A skill's tool picker does not list a tool that waits to be
+asked for.
 
 - A `SentPart` with a `web.search` run counts in `TurnItemUsage.webRuns`
   (`maxWebRunsPerTurn = 3`), never in the music-source counts; flattening folds

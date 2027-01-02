@@ -49,3 +49,17 @@ const standInToolProvider = BuiltinToolProvider([
   StandInTool('add_to_playlist', AiToolGroup.playlistEdit, ToolRisk.write),
   StandInTool('remove_from_playlist', AiToolGroup.playlistEdit, ToolRisk.write),
 ]);
+
+class _StandInWebTool extends StandInTool {
+  const _StandInWebTool() : super('web_search', AiToolGroup.webSearch);
+
+  @override
+  bool get readsOutside => true;
+
+  @override
+  bool get onlyWhenAsked => true;
+}
+
+/// Kept apart from [standInToolProvider], which has to match what an engine
+/// that has no web search registers.
+const standInWebToolProvider = BuiltinToolProvider([_StandInWebTool()]);

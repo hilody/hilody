@@ -218,7 +218,7 @@ class SkillEditor extends AsyncNotifier<SkillEditorState?> {
   void toggleGroup(AiToolGroup group) => _change((s) {
     final names = [
       for (final t in ref.read(aiToolRegistryProvider).all)
-        if (t.group == group) t.name,
+        if (t.group == group && !t.onlyWhenAsked) t.name,
     ];
     final chosen = s.chosenTools;
     return s.copyWith(
@@ -336,7 +336,9 @@ typedef SkillToolRow = ({
 });
 
 /// Each group that has tools, in the order of the tools page, with how many of
-/// [names] it holds, and the [names] no tool has.
+/// [names] it holds, and the [names] no tool has. A tool that is offered only
+/// when asked for is in no group, as ticking it would change nothing; a skill
+/// that has its name lists it with the unknown ones, to remove it.
 ({
   List<({AiToolGroup group, int chosen, int total})> groups,
   List<String> unknown,
@@ -344,7 +346,9 @@ typedef SkillToolRow = ({
 groupSkillTools(AiToolRegistry registry, Set<String> names) {
   final groups = <({AiToolGroup group, int chosen, int total})>[];
   for (final group in AiToolGroup.values) {
-    final tools = registry.all.where((t) => t.group == group);
+    final tools = registry.all.where(
+      (t) => t.group == group && !t.onlyWhenAsked,
+    );
     if (tools.isEmpty) continue;
     groups.add((
       group: group,
@@ -356,7 +360,7 @@ groupSkillTools(AiToolRegistry registry, Set<String> names) {
     groups: groups,
     unknown: [
       for (final name in names)
-        if (registry.byName(name) == null) name,
+        if (registry.byName(name)?.onlyWhenAsked ?? true) name,
     ],
   );
 }

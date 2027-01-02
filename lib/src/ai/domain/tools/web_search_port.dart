@@ -2,6 +2,40 @@
 library;
 
 import 'ai_tool.dart';
+import 'item_caps.dart';
+
+/// The name of the tool that searches the web.
+const String webSearchToolName = 'web_search';
+
+/// The result of a search over the turn's cap.
+const String webSearchLimitText =
+    'web search limit ($maxWebRunsPerTurn) reached; answer with what you have';
+
+/// What the model reads for a search that gave no answer. Fixed texts, so the
+/// app can tell them apart in a stored chat and no plugin words get through.
+String webSearchErrorText(
+  WebSearchFailure kind, {
+  Duration? retryAfter,
+}) => switch (kind) {
+  WebSearchFailure.noPlugin => 'no web search plugin is installed',
+  WebSearchFailure.needsChoice => 'no web search plugin is chosen',
+  WebSearchFailure.needsSetup => 'web search needs setup',
+  WebSearchFailure.auth => 'web search key was refused; do not retry this turn',
+  WebSearchFailure.quota =>
+    'web search quota is used up; do not retry this turn',
+  WebSearchFailure.rateLimited =>
+    'web search is rate-limited, '
+        '${retryAfter == null ? '' : 'retry after ${retryAfter.inSeconds} s; '}'
+        'do not retry this turn',
+  WebSearchFailure.network => 'web search network unavailable',
+  WebSearchFailure.timeout => 'web search timed out',
+  WebSearchFailure.server => 'web search server error',
+  WebSearchFailure.badAnswer => 'web search returned invalid output',
+  WebSearchFailure.busy => 'web search is busy',
+  WebSearchFailure.pluginChanged => 'web search plugin changed',
+  WebSearchFailure.cancelled => 'cancelled',
+  WebSearchFailure.notRecorded => 'web search did not run',
+};
 
 /// One page a web search found.
 class WebResult {
