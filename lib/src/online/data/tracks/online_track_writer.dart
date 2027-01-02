@@ -380,10 +380,10 @@ class OnlineTrackWriter {
     final uid = await PlaylistRepository(
       _db,
       now: () => stamp,
-    ).createPlaylist(name: name, tracks: ids);
+    ).createPlaylist(name: name, tracks: ids.toSet().toList());
     return SavedOnlinePlaylist(
       playlistUid: uid,
-      trackCount: ids.length,
+      trackCount: ids.toSet().length,
       addedToLibrary: addedToLibrary,
     );
   });

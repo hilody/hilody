@@ -518,8 +518,8 @@ Future<void> _matchAndAdd(
       final done = saveItemToastText(
         l10n,
         (
-          added: r.added,
-          already: r.already + r.notRemote,
+          added: r.added + r.already + r.notRemote,
+          already: 0,
           capped: matched.capped,
         ),
         name: title,

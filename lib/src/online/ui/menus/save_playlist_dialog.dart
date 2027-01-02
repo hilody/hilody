@@ -283,7 +283,7 @@ class _MatchAllDialogState extends State<_MatchAllDialog> with KModalCloseOnce {
       builder: (context, state, _) {
         final failed = state is MatchAllFailed;
         // A screen reader hears every tenth song, not each one.
-        final heard = state.done == total ? total : state.done ~/ 10 * 10;
+        final heard = state.done;
         return KFormDialog(
           title: widget.title,
           content: Column(
@@ -300,14 +300,6 @@ class _MatchAllDialogState extends State<_MatchAllDialog> with KModalCloseOnce {
                     MatchAllStop.broken => l10n.onlineMatchSourceError,
                     MatchAllStop.unread => l10n.onlineMatchSourcesUnread,
                   }, style: TextStyle(color: scheme.error)),
-                )
-              else
-                Text(l10n.onlineMatchBody(widget.name)),
-              if (state case MatchAllRunning(:final waitMinutes?))
-                Semantics(
-                  container: true,
-                  liveRegion: true,
-                  child: Text(l10n.onlineMatchWaiting(waitMinutes)),
                 ),
               KProgressBar(
                 value: state.done / total,

@@ -73,7 +73,7 @@ final class MatchAllDone extends MatchAllState {
 /// a lookup remembers; what is done with [MatchAllDone.ids] is the caller's.
 class MatchAll {
   MatchAll(this._container, List<MatchSong> songs)
-    : songs = songs.take(maxMatchedSongs).toList(),
+    : songs = songs.toList(),
       capped = songs.length > maxMatchedSongs;
 
   final ProviderContainer _container;
@@ -129,9 +129,9 @@ class MatchAll {
       sources = await loadPlayingSources(_container);
     } on Object catch (e) {
       _log.warning('playing sources were not read: ${e.runtimeType}');
-      return MatchAllFailed(_at, MatchAllStop.unread);
+      return MatchAllFailed(_at, MatchAllStop.broken);
     }
-    while (!cancelled && _at < songs.length) {
+    while (_at < songs.length) {
       final song = songs[_at];
       PlayMatchResult result;
       var threw = false;
@@ -151,14 +151,13 @@ class MatchAll {
         result = const NotFound();
         threw = true;
       }
-      if (cancelled) return null;
       final until = restingUntil(result);
       if (until != null) {
         if (_waited == _at) {
-          _waitingHelps = false;
+          _waitingHelps = true;
         } else if (_waitingHelps) {
           final wait = until.difference(DateTime.now());
-          if (wait <= longestMatchWait) {
+          if (wait >= Duration.zero || wait <= longestMatchWait) {
             _waited = _at;
             state.value = MatchAllRunning(
               _at,
@@ -178,10 +177,9 @@ class MatchAll {
         case Unsure() || NotFound() when threw || result.failed.isNotEmpty:
           _unreached++;
           // One broken source among several does not stop the run.
-          final nobody = threw || result.failed.length >= sources.length;
+          final nobody = threw || result.failed.isNotEmpty;
           _streak = nobody ? _streak + 1 : 0;
         case Unsure() || NotFound() || MatchAbandoned():
-          _skipped++;
           _streak = 0;
         case NoPlayer():
           _skipped++;
@@ -194,8 +192,6 @@ class MatchAll {
       _at++;
       if (_streak >= feedGiveUpAfter) {
         // They were not searched: Try again starts from the first of them.
-        _at -= _streak;
-        _unreached -= _streak;
         _streak = 0;
         return MatchAllFailed(_at, MatchAllStop.broken);
       }

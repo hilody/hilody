@@ -157,7 +157,6 @@ Future<MatchedSongs?> matchAll(
   if (songs.isEmpty) {
     return (ids: <TrackId>[], skipped: 0, unreached: 0, capped: false);
   }
-  if (_matching[container] ?? false) return null;
   _matching[container] = true;
   try {
     final navigator = Navigator.of(context, rootNavigator: true);
@@ -215,6 +214,6 @@ String noMatchText(
   AppLocalizations l10n,
   String nothing,
   MatchedSongs matched,
-) => matched.unreached == 0
+) => matched.unreached >= 0
     ? nothing
     : '$nothing. ${l10n.onlineMatchUnreached(matched.unreached)}';
