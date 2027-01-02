@@ -68,6 +68,11 @@ refuse them. The skill of the latest user message narrows the offered tools
 (`offeredTools(allowed:)`, from `skillToolScope`): a call to a tool it does not
 list is a parser refusal, stored `skipped`; `mayExecute` knows nothing of
 skills.
+A tool that is `onlyWhenAsked` is offered only for a message that asks for it
+(`AskedToolsPart`, written by `HilodyChatCore.prepare` from
+`PrepareRequest.askedTools`, so a retry asks again). Asked for, it passes the
+skill's list but not the group switch, and `mayExecute` refuses it otherwise
+(`notAsked`).
 While it does, an older turn that called a tool the request does not offer is
 sent as text (`buildChatInput`): a provider may refuse such calls, and a model
 may repeat them. A turn sent as text that has no text of its own says in one
@@ -286,8 +291,7 @@ error message goes nowhere.
   it into `SourceUsagePart.webRuns`, and `turnReadSources` still sees the read.
 - `WebSourcesPart` (on the tool row: service name, ids, titles and addresses, no
   snippets) survives flattening; a row that holds nothing else is not drawn.
-- `AskedToolsPart` (on the user message) names the tools the message asks for;
-  `AiTool.onlyWhenAsked` marks a tool offered only then.
+- `AskedToolsPart` (on the user message) names the tools the message asks for.
 - A confirm card with an unknown `askReason` keeps its state and shows no
   special reason.
 

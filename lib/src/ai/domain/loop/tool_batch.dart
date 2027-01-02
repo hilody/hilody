@@ -289,6 +289,7 @@ class ToolBatch {
       modelSupportsTools: plugin?.capabilities.tools ?? false,
       approvedHash: approvedHash,
       turnReadSources: turnReadSources(snap.turnParts),
+      asked: askedTools(snap.turn?.user.message.parts ?? const []),
     );
     if (decision is ExecRefused) {
       return await _skip(

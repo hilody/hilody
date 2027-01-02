@@ -62,7 +62,8 @@ final class ExecRefused extends ExecDecision {
 /// was made with ([round] against [current]; [current] is null when the plugin
 /// is gone), that the current model supports tools ([modelSupportsTools]),
 /// and, for a call the user allowed, that it is still the call they saw
-/// ([approvedHash] from [callHash]).
+/// ([approvedHash] from [callHash]). A tool that is `onlyWhenAsked` also has
+/// to be named in [asked].
 ExecDecision mayExecute({
   required ToolCallPart call,
   required AiTool? tool,
@@ -73,6 +74,7 @@ ExecDecision mayExecute({
   bool modelSupportsTools = true,
   String? approvedHash,
   bool turnReadSources = false,
+  Set<String> asked = const {},
 }) {
   if (tool == null) return const ExecRefused(ExecRefusal.unknownTool);
   if (tool.risk == ToolRisk.external) {
@@ -91,6 +93,9 @@ ExecDecision mayExecute({
   }
   if (!groupEnabled(tool.group)) {
     return const ExecRefused(ExecRefusal.groupOff);
+  }
+  if (tool.onlyWhenAsked && !asked.contains(tool.name)) {
+    return const ExecRefused(ExecRefusal.notAsked);
   }
   if (current == null ||
       current.installId != round.installId ||

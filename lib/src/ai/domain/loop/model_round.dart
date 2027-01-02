@@ -67,13 +67,14 @@ class ModelRound {
       );
     }
     final settings = await ctx.env.settings();
+    final userParts = snap.turn?.user.message.parts ?? const <AiPart>[];
     final offered = offeredTools(
       ctx.env.registry,
       permission: conversation.permission,
       groupEnabled: settings.groupEnabled,
       modelSupportsTools: plugin.capabilities.tools,
-      allowed: skillToolScope(snap.turn?.user.message.parts ?? const [])
-          ?.toSet(),
+      allowed: skillToolScope(userParts)?.toSet(),
+      asked: askedTools(userParts),
     );
     // The only read of the whole transcript with its blobs.
     final history = await ctx.store.history(ctx.conversationId);

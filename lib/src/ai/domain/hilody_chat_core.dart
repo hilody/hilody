@@ -70,7 +70,19 @@ class HilodyChatCore extends ChatCore {
       shortVersion: request.shortVersion,
       skill: skill,
     );
-    if (prepared.failure != null || skill == null) return prepared;
+    if (prepared.failure != null) return prepared;
+    // Only a tool that waits to be asked for is recorded.
+    final asked = [
+      for (final name in request.askedTools)
+        if (env.registry.byName(name)?.onlyWhenAsked ?? false) name,
+    ];
+    final message = asked.isEmpty
+        ? prepared
+        : PreparedMessage.ok([
+            ...prepared.parts,
+            AskedToolsPart(asked),
+          ], prepared.displayText);
+    if (skill == null) return message;
     final plugin = await env.plugin(conversation);
     if (plugin != null &&
         await skillTooLarge(
@@ -80,7 +92,7 @@ class HilodyChatCore extends ChatCore {
           plugin: plugin,
           settings: settings,
           registry: env.registry,
-          parts: prepared.parts,
+          parts: message.parts,
         )) {
       return PreparedMessage.failed(
         SendSkillTooLarge(
@@ -92,7 +104,7 @@ class HilodyChatCore extends ChatCore {
         ),
       );
     }
-    return prepared;
+    return message;
   }
 }
 
@@ -120,6 +132,7 @@ Future<bool> skillTooLarge({
     groupEnabled: settings.groupEnabled,
     modelSupportsTools: plugin.capabilities.tools,
     allowed: skillToolScope(parts)?.toSet(),
+    asked: askedTools(parts),
   );
   final boundary = newChatBoundary();
   ChatInputResult build(List<AiPart> userParts) => buildChatInput(

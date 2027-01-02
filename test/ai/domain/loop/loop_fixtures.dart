@@ -99,6 +99,7 @@ class FakeTool extends AiTool {
     this.risk = ToolRisk.read,
     this.group = AiToolGroup.librarySearch,
     this.destructive = false,
+    this.onlyWhenAsked = false,
     this.onRun,
   });
 
@@ -110,6 +111,8 @@ class FakeTool extends AiTool {
   final AiToolGroup group;
   @override
   final bool destructive;
+  @override
+  final bool onlyWhenAsked;
   final Future<ToolOutcome> Function(Map<String, Object?> args, ToolEnv env)?
   onRun;
 
