@@ -271,8 +271,7 @@ the list's order).
   starts playback after the first song and never replaces a queue. It stops
   when that queue is replaced, cleared or emptied, and does not go on after a
   restart. It waits while the sleep timer is set to the end of the queue.
-  Before the first song, a pause, Stop or another queue gives the list up (a
-  tap on one song is not given up by a pause).
+  Before the first song, a pause, Stop or another queue gives the list up.
 - **Songs left out** (unsure, not found, every source failed) are told in one
   notice once a later song plays (`shell/ui/match_notice_listener.dart`); a
   single unsure one offers "Chọn bản". 5 in a row stop the list. A rate limit
@@ -284,10 +283,9 @@ the list's order).
 - **Newest intent wins:** the controller takes a `PlayRequests` number on the
   tap and checks it, and `PlayerController.overrules`, right before
   `playTracks`, with no await between. A newer request cancels the lookup at
-  once, and so do picking a queue entry, Stop, clearing the queue, the sleep
-  timer running out and a pause the system forces (headphones unplugged, a
-  call): the row is as untouched and nothing plays later. Next, the user's
-  Pause and a song ending do not. Leaving or covering the page does not either:
+  once, and so do picking a queue entry, Pause (the user's or one the system
+  forces), Stop, clearing the queue and the sleep timer running out: the row is
+  as untouched and nothing plays later. Next and a song ending do not. Leaving or covering the page does not either:
   a sure version still plays, but no sheet or dialog opens (`pageTakesKeys`),
   and an unsure row keeps saying so.
 - **Rows** (`rowMatchProvider`, null for a source that plays): looking (ring on

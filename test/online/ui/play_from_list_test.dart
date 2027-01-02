@@ -192,7 +192,6 @@ void main() {
             context: () => null,
             state: () => const QueueState(shuffled: true),
             changes: () => const Stream.empty(),
-            pauses: () => 0,
           ),
         );
         final done = _play(page, tapped: tapped);
@@ -298,7 +297,6 @@ void main() {
   testWidgets('a pause while a card is fetched gives its list up', (
     tester,
   ) async {
-    var pauses = 0;
     final feeder = _FakeFeeder();
     final loader = _FakeLoader()..gate = Completer<void>();
     final page = await _viewOnlyPage(
@@ -306,19 +304,14 @@ void main() {
       feeder,
       FakeMatcher(),
       FakePlaybackCommands(),
-      queue: (
-        context: () => null,
-        state: () => const QueueState(),
-        changes: () => const Stream.empty(),
-        pauses: () => pauses,
-      ),
       overrides: [
         onlineCardLoaderProvider.overrideWithValue(loader),
         onlinePlayActionProvider.overrideWithValue(FakePlay()),
       ],
     );
+    final container = ProviderScope.containerOf(page);
     final done = playDetailCard(
-      ProviderScope.containerOf(page),
+      container,
       page,
       installId: 'audius',
       sourceName: 'Apple Music',
@@ -329,7 +322,8 @@ void main() {
       ),
       cancel: RunCancel(),
     );
-    pauses++;
+    // What a pause does to the player's count.
+    (container.read(playOverrulesProvider) as ValueNotifier<int>).value++;
     loader.gate!.complete();
     await tester.pump();
     await done;

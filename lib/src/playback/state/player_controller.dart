@@ -343,8 +343,8 @@ class PlayerController implements PlaybackCommands {
   int? _askedEntry;
 
   /// Moves on whenever a play still being looked up elsewhere must be given
-  /// up: a queue entry is picked, playback is stopped or the queue cleared,
-  /// or the sleep timer runs out.
+  /// up: a queue entry is picked, playback is paused or stopped, the queue is
+  /// cleared, or the sleep timer runs out.
   ValueListenable<int> get overrules => _overrules;
   final _overrules = ValueNotifier(0);
 
@@ -1021,16 +1021,13 @@ class PlayerController implements PlaybackCommands {
   /// Pause. [immediate] skips the fade-out (headphones unplugged, a call,
   /// the app closing): the engine is paused at once, and a fade already
   /// running is cut short, also when the intent is already paused.
-  Future<void> pause({bool immediate = false}) =>
-      _cmd(() => _pauseBody(immediate: immediate));
-
-  /// Moves on with every pause asked for. A list still looking for its first
-  /// song gives up on it; one song being looked up does not.
-  int get pauses => _pauses;
-  int _pauses = 0;
+  Future<void> pause({bool immediate = false}) {
+    // On the press: music must not start by itself after it.
+    overrulePendingPlays();
+    return _cmd(() => _pauseBody(immediate: immediate));
+  }
 
   Future<void> _pauseBody({bool immediate = false}) async {
-    _pauses++;
     _silenceHold = null;
     if (_intent == PlayIntent.playing) {
       _noteLoadToStop();
@@ -1046,6 +1043,7 @@ class PlayerController implements PlaybackCommands {
 
   Future<void> playPause() => _cmd(() async {
     if (_intent == PlayIntent.playing) {
+      overrulePendingPlays();
       await _pauseBody();
     } else if (_queue.items.isEmpty) {
       _notice(const QueueEmpty());
