@@ -18,8 +18,8 @@ List<Widget> factsRows(BuildContext context, PackageFactsView view) {
       icon: KIcons.online,
       title: l10n.pluginsFactsHosts,
       lines: [
-        for (final e in facts.hosts.entries)
-          '${_hostText(l10n, e.key)} ×${e.value}',
+        for (final host in _foreignFirst(facts.hosts.keys))
+          '${_hostText(l10n, host)} ×${facts.hosts[host]}',
       ],
       mono: true,
     ),
@@ -70,7 +70,10 @@ List<Widget> factsRows(BuildContext context, PackageFactsView view) {
       _FactRow(
         icon: KIcons.online,
         title: l10n.pluginsFactsNewHosts,
-        lines: [for (final host in changes.newHosts) _hostText(l10n, host)],
+        lines: [
+          for (final host in _foreignFirst(changes.newHosts))
+            _hostText(l10n, host),
+        ],
         mono: true,
         flag: true,
       ),
@@ -107,6 +110,12 @@ List<Widget> factsRows(BuildContext context, PackageFactsView view) {
 }
 
 final _foreign = RegExp(r'[^\x00-\x7f…]');
+
+/// The look-alikes of [_hostText] first, so that a folded list shows them.
+List<String> _foreignFirst(Iterable<String> hosts) => [
+  ...hosts.where(_foreign.hasMatch),
+  ...hosts.where((host) => !_foreign.hasMatch(host)),
+];
 
 /// [host] as the card shows it. Letters outside a–z can pass for others
 /// (a Cyrillic `а`) or turn the line around, so they are named and kept apart.

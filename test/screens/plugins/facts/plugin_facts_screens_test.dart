@@ -198,13 +198,21 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('an address with foreign letters says so', (tester) async {
+  testWidgets('an address with foreign letters says so, unfolded', (
+    tester,
+  ) async {
     await _install(
       tester,
       () => _view(
         changes: const PackageChanges(
           files: {},
-          newHosts: ['\u0430pi.nct.vn', 'api.nct.vn'],
+          newHosts: [
+            'api.nct.vn',
+            'b.com',
+            'c.com',
+            'd.com',
+            '\u0430pi.nct.vn',
+          ],
           newApis: [],
         ),
       ),
