@@ -4,12 +4,14 @@ import 'package:hilody/src/ai/domain/chat_core.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/hilody_chat_core.dart';
+import 'package:hilody/src/ai/domain/input/chat_input_builder.dart';
 import 'package:hilody/src/ai/domain/input/tool_selection.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/loop_driver.dart';
 import 'package:hilody/src/ai/domain/loop/may_execute.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
 import 'package:hilody/src/ai/domain/variables/chip_scope.dart';
 
@@ -139,6 +141,54 @@ void main() {
       },
     );
   });
+
+  test(
+    'the skill size check builds the tools and prompt the round sends',
+    () async {
+      final rig = await Rig.create(
+        tools: [
+          FakeTool('web_search', onlyWhenAsked: true),
+          FakeTool('read_a'),
+        ],
+        script: [replies('done')],
+      );
+      addTearDown(rig.dispose);
+      final built = <ChatInputResult>[];
+      debugOnSkillSizeCheck = built.add;
+      addTearDown(() => debugOnSkillSizeCheck = null);
+
+      final message = await const HilodyChatCore().prepare(
+        PrepareRequest(
+          text: 'go',
+          chips: const [],
+          skill: const AiSkill(
+            id: 's',
+            name: 'S',
+            instructions: 'Do it.',
+            tools: ['read_a'],
+          ),
+          conversation: rig.conv,
+          store: LoopStoreAdapter(rig.store),
+          env: rig.env,
+          scopes: _NoScopes(),
+          maxPartsBytes: 100000,
+          varBypass: false,
+          shortVersion: false,
+          askedTools: const {'web_search'},
+        ),
+      );
+      await _send(rig, message.parts);
+
+      final checked = (built.single as ChatInputBuilt).input;
+      final sent = rig.runner.requests.single.input;
+      expect('${checked['tools']}', contains('web_search'));
+      expect(checked['tools'], sent['tools']);
+      String prompt(Map<String, Object?> input) =>
+          (input['system']! as String).replaceAll('${input['boundary']}', '');
+      expect(prompt(checked), contains('call `web_search`'));
+      expect(prompt(checked), prompt(sent));
+    },
+  );
 
   test('prepare records only the asked tools that wait to be asked', () async {
     final rig = await Rig.create(tools: [_asked(), FakeTool('read_a')]);

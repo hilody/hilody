@@ -17,6 +17,7 @@ import 'tools/ai_tool_registry.dart';
 import 'tools/read_tools.dart';
 import 'tools/source_tools.dart';
 import 'tools/tool_env.dart';
+import 'tools/web_search_port.dart';
 import 'tools/write_tools.dart';
 import 'variables/chip_ref.dart';
 import 'variables/chip_resolver.dart';
@@ -157,6 +158,7 @@ Future<bool> skillTooLarge({
       permission: conversation.permission,
       boundary: boundary,
       instructions: settings.instructions,
+      webSearch: tools.any((t) => t.name == webSearchToolName),
     ),
     boundary: boundary,
     maxOutputTokens: plugin.maxOutputTokens,

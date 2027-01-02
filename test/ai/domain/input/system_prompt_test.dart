@@ -65,6 +65,18 @@ void main() {
     expect(p, isNot(contains('general instructions')));
   });
 
+  test('the web search rules are there only when the tool is offered', () {
+    String prompt({required bool web}) => buildChatSystemPrompt(
+      permission: AiPermission.ask,
+      boundary: 'k',
+      webSearch: web,
+    );
+    expect(prompt(web: true), contains('call `web_search` before you answer'));
+    expect(prompt(web: true), contains('`[[s:ID]]`'));
+    expect(prompt(web: false), isNot(contains('web_search')));
+    expect(prompt(web: false), isNot(contains('[[s:')));
+  });
+
   test('boundary is random, one letter plus ten hex digits', () {
     final a = newChatBoundary(Random(1));
     final b = newChatBoundary(Random(2));

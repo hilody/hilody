@@ -287,7 +287,8 @@ installed; with several and none picked nothing is sent (`needsChoice`). The
 query is recorded with `recordSent` before the plugin runs, and the plugin's
 error message goes nowhere.
 
-The tool takes only `query` and is offered only when asked. It returns
+The tool takes only `query` and is offered only when asked; only then does the
+system prompt tell the model to search first and to cite as `[[s:ID]]`. It returns
 `{items: [{id, title, site, date, text}], total}` within 16 KiB, with ids
 `w<row>.<n>` and no addresses; `title`, `site` and `text` cannot close a data
 fence or a skill block. The addresses of the items sent go to `WebSourcesPart`.

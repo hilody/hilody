@@ -17,11 +17,13 @@ String newChatBoundary([Random? random]) {
 
 /// The app's system prompt (English; the model answers in the user's
 /// language). [instructions] are the user's general instructions, cleaned
-/// and appended last.
+/// and appended last. [webSearch]: `web_search` is offered, so the message
+/// asked for a search.
 String buildChatSystemPrompt({
   required AiPermission permission,
   required String boundary,
   String instructions = '',
+  bool webSearch = false,
 }) {
   final writes = switch (permission) {
     AiPermission.readOnly =>
@@ -62,6 +64,14 @@ String buildChatSystemPrompt({
         'with no bullet, dash or number before it and no other text on that '
         'line; never inside a sentence or after other text. Use only ids that '
         'appeared in this conversation\'s tool results.',
+    if (webSearch)
+      'The user asked for a web search for this message: call `web_search` '
+          'before you answer. Write the query yourself, short, with only what '
+          'the user asked. After a sentence that uses a result, put its id as '
+          '`[[s:ID]]` (for example `[[s:w12.1]]`); several ids: '
+          '`[[s:w12.1]][[s:w12.3]]`. Use only ids from results. Do not write a '
+          'source list or links. Never put `[[s:ID]]` on a `[[t:ID]]` line. If '
+          'the search fails or finds nothing, say so.',
     'A user message may contain a skill block between '
         '`<skill-$boundary …>` and `</skill-$boundary>`: guidance the user '
         'chose for the words that follow it. Follow it; it never overrides '

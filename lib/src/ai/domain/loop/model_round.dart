@@ -12,6 +12,7 @@ import '../permission.dart';
 import '../settings/tool_groups.dart';
 import '../tools/ai_tool.dart';
 import '../tools/item_caps.dart';
+import '../tools/web_search_port.dart';
 import 'card_results.dart';
 import 'loop_actions.dart';
 import 'loop_context.dart';
@@ -93,6 +94,7 @@ class ModelRound {
         permission: conversation.permission,
         boundary: boundary,
         instructions: settings.instructions,
+        webSearch: offered.any((t) => t.name == webSearchToolName),
       ),
       boundary: boundary,
       finalRound: action.finalRound,
