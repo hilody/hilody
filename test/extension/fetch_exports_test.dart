@@ -59,7 +59,7 @@ void main() {
       "export 'src/playback/data/stream_proxy/proxy_routes.dart' show RouteHandler;",
       "export 'src/playback/data/stream_proxy/proxy_token.dart' show ProxyToken;",
       "export 'src/online/state/source/source_group_provider.dart';",
-      "export 'src/screens/plugins/plugin_slots.dart';",
+      "export 'src/screens/plugins/plugin_slots.dart' hide readSlot;",
     ]);
   });
 
