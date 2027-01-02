@@ -212,7 +212,10 @@ void main() {
     'the play button overrules a pending play only when it pauses',
     () async {
       await h.play();
-      await h.c.playPause();
+      final paused = h.c.playPause();
+      // On the press, before its turn comes.
+      expect(h.c.overrules.value, 1);
+      await paused;
       expect(h.c.overrules.value, 1);
       await h.c.playPause();
       expect(h.c.overrules.value, 1);
