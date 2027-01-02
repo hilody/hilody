@@ -962,6 +962,20 @@ class PlayerController implements PlaybackCommands {
     });
   }
 
+  // Identity, not `==`: playing the same list again makes an equal context
+  // for another queue. A sleep fade goes on, as the user pressed nothing.
+  @override
+  Future<bool> appendTo(PlayContext owner, List<TrackId> tracks) =>
+      _cmd(() async {
+        if (tracks.isEmpty ||
+            _queue.items.isEmpty ||
+            !identical(_context, owner)) {
+          return false;
+        }
+        await _applyEdit(q.enqueue(_queue, tracks, _keys));
+        return true;
+      }, keepsSleepFade: true);
+
   // ---- transport ----
 
   Future<void> play() => _cmd(() async {
