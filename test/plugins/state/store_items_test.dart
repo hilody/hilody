@@ -5,6 +5,7 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
@@ -64,6 +65,58 @@ void main() {
   List<String> slugs(List<StoreItem> items) => [
     for (final i in items) i.entry.slug,
   ];
+
+  test('only entries of a full slot are locked', () async {
+    h = StateHarness(
+      more: [
+        freePluginLimitsProvider.overrideWithValue(const {
+          FreeSlot.lyrics: 3,
+          FreeSlot.translation: 3,
+          FreeSlot.metadata: 2,
+          FreeSlot.aiChat: 2,
+        }),
+      ],
+    );
+    await addRepo([
+      for (final (slug, type) in [
+        ('lyrics', 'lyrics'),
+        ('translate', 'translate'),
+        ('ai', 'ai-translate'),
+        ('meta', 'metadata'),
+      ])
+        {'slug': slug, 'type': type},
+    ]);
+    // Three translation plugins of both kinds, two lyrics, one metadata.
+    final packages = [
+      packageOf(translateManifest(), {'src/translate.js': 'x'}),
+      packageOf(translateManifest(), {'src/translate.js': 'x'}),
+      packageOf(aiManifest(), {'src/translate.js': 'x'}),
+      packageOf(),
+      packageOf(),
+      packageOf(metadataManifest(), {'src/song.js': 'x'}),
+    ];
+    await h.started();
+    for (final (i, package) in packages.indexed) {
+      await h.container
+          .read(pluginRowsProvider)
+          .installOrRevive(
+            testInstallId(i + 1),
+            draftOf(package, 'v1-$i'),
+            const PluginSource.file('a.zip'),
+          );
+    }
+
+    final states = {
+      for (final item in (await sections()).notInstalled)
+        item.entry.slug: item.state,
+    };
+    expect(states, {
+      'lyrics': StoreItemState.notInstalled,
+      'translate': StoreItemState.locked,
+      'ai': StoreItemState.locked,
+      'meta': StoreItemState.notInstalled,
+    });
+  });
 
   test('update progress does not rebuild the store list', () async {
     h = StateHarness();
