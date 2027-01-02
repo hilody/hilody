@@ -102,11 +102,15 @@ waits for them, and a package that cannot be read says so in their place.
 - `jsTokens` splits a script into comments, strings, regexes and names. It is
   not a parser and never fails on broken code. Do not replace it with a regex
   over the source: `'*/*;q=0.8'` in a header reads as the start of a comment.
-- `jsTokens` also says whether it is `sure`. A `/` after `}` is a guess, and one
-  wrong guess turns running code into a "comment"; so do `<!--` and `#!`. When
-  it is not sure, `packageFacts` also scans the raw text, comments included, and
-  marks the package hard to read. None of the 421 scripts of `hilody-plugins`
-  is unsure (02/01/2027). A new guess in the scanner must clear `sure`.
+- `jsTokens` also says whether it is `sure`. One wrong answer to "does this `/`
+  divide or start a regex" turns running code into a "comment", so it is sure
+  only while every `/` stands where one answer is possible; a `/` after `}`,
+  after a line end that may end a statement, `<!--`, `#!` and text that does not
+  add up are not. When it is not sure, `packageFacts` also scans the raw text,
+  comments included, and marks the package hard to read. When you change the
+  scanner, doubt every new case you cannot prove. Measured 02/01/2027: against a
+  real parser, 200,000 random programs gave no wrong answer it was sure of; none
+  of the 421 scripts of `hilody-plugins` is unsure.
 - `packageFacts` gives the addresses, the host API used, size, code that is hard
   to read, and comments that talk to an AI (a list of known phrases, in
   Vietnamese and English). Addresses come from strings, plain

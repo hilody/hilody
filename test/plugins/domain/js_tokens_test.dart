@@ -57,28 +57,46 @@ var other = "q=0.9,*/*"; // real
     );
   });
 
-  test('only a guess makes the split unsure', () {
+  group('the split is sure', () {
     for (final code in [
-      "a = b / 2; (c) / 2; if (x) /'/.test(y); d[0] / 2; i++ / 2;",
-      r"x.replace(/a/g, 'b'); return_ = `a${{k: 1}.k}b`; s = '<!-- -->';",
-      "function f() {}\nvar r = /a\\/b/; of.x; a.of / 2;",
+      "a = b / 2; (c) / 2; if (x) /'/.test(y); d[0] / 2; 1..in / 2;",
+      r"x.replace(/a/g, 'b'); y = `a${ {k: 1}.k / 2 }b` / 2; s = '<!-- -->';",
+      'function f() {}\nvar r = /a/; a.of / 2; a?.in / 2; while (n --> 0);',
+      'f(...a.b / 2); [...typeof /a/]; x = y => /a/; 0xe+/a/; 1e+5 / 2;',
+      'class A extends /a/.constructor { #in = 1; b() { this.#in / 2; } }',
+      'if/**/(1) /a/; /*if*/(4) / 2; "if"(4) / 2; for await (x of y) /a/;',
     ]) {
-      expect(jsTokens(code).sure, isTrue, reason: code);
+      test(code, () => expect(jsTokens(code).sure, isTrue));
     }
+  });
+
+  group('a guess makes the split unsure', () {
     for (final code in [
       'x = {} / 1;',
       '{} /a/.test(b);',
       'of / 2 / 3',
+      'of++ / 1',
+      'break\n/a/',
+      'var x\n/a/;',
+      'a\n++/a/.lastIndex',
       'a <!-- b',
-      '-->',
+      '--> b',
       '#!/usr/bin/env node',
+      '017.in / 1',
+      '\u2603 / 1',
       "'open",
       '`open',
       '/* open',
       'f(',
+      'f)',
+      '}',
     ]) {
-      expect(jsTokens(code).sure, isFalse, reason: code);
+      test(code, () => expect(jsTokens(code).sure, isFalse));
     }
+  });
+
+  test('octal escapes end where the language ends them', () {
+    expect(_strings(r"'\57a\577b\0'"), ['/a/7b\u0000']);
   });
 
   // Each of these took 17 s or more when every `/` could read on to the end of

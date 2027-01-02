@@ -15,7 +15,7 @@ enum JsTokenKind {
   /// A number, as written.
   number,
 
-  /// One punctuation character, or `++` / `--`.
+  /// One punctuation character, or `++`, `--`, `...`.
   mark,
 }
 
@@ -38,8 +38,9 @@ typedef JsReading = ({List<JsToken> tokens, bool sure});
 /// an unclosed string, template or comment ends with its line or the file.
 ///
 /// Only a real parser always knows whether a `/` divides or starts a regex.
-/// One wrong guess can turn the code after it into a "comment", so every guess
-/// clears [JsReading.sure]: never trust the tokens alone then.
+/// One wrong guess can turn the code after it into a "comment", so
+/// [JsReading.sure] holds only while every `/` stands where one reading is
+/// possible ([_Scanner._slash]); never trust the tokens alone without it.
 JsReading jsTokens(String source) => _Scanner(source).run();
 
 final _nameStart = RegExp(r'[\p{ID_Start}$_#\\]', unicode: true);
@@ -47,35 +48,35 @@ final _namePart = RegExp(
   r'(?:[\p{ID_Continue}$\u200c\u200d]|\\u[0-9a-fA-F]{4}|\\u\{[0-9a-fA-F]+\})+',
   unicode: true,
 );
-final _number = RegExp(r'\.?\d(?:[eE][+-]|[\w.])*');
+final _number = RegExp(
+  r'0[xXoObB]\w*|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?n?',
+);
 final _word = RegExp(r'\w*');
 final _blank = RegExp(r'\s');
 final _lineEnd = RegExp('[\n\r\u2028\u2029]');
 final _escape = RegExp(
   r'\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|'
-  r'([0-7]{1,3})|(\r\n|[^]))',
+  r'([0-3][0-7]{0,2}|[4-7][0-7]?)|(\r\n|[^]))',
 );
 
-/// Words after which a `/` starts a regex, not a division.
+/// Words after which a `/` starts a regex; none can be a variable.
 const _beforeValue = {
-  'await',
   'case',
   'delete',
   'do',
   'else',
+  'extends',
   'in',
   'instanceof',
   'new',
-  'of',
   'return',
   'throw',
   'typeof',
   'void',
-  'yield',
 };
 
-/// Those of [_beforeValue] a script may also use as a variable.
-const _maybeVariable = {'await', 'of', 'yield'};
+/// Words that may be a variable, or end a statement on their own.
+const _unclear = {'await', 'break', 'continue', 'debugger', 'of', 'yield'};
 
 /// Words whose `( … )` is followed by a statement, so a `/` is a regex there.
 const _beforeCondition = {'if', 'while', 'for', 'with'};
@@ -105,6 +106,14 @@ String unescapeJs(String text) => !text.contains(r'\')
         };
       });
 
+/// Whether the name after [token] is a member: `a.b`, `a?.b` or `#b`.
+bool isJsMemberMark(JsToken? token) =>
+    isJsMark(token, '.') || isJsMark(token, '#');
+
+/// Whether [token] is the mark [text], not a string or comment that reads so.
+bool isJsMark(JsToken? token, String text) =>
+    token != null && token.kind == JsTokenKind.mark && token.text == text;
+
 class _Scanner {
   _Scanner(this.source);
 
@@ -113,18 +122,20 @@ class _Scanner {
   var _at = 0;
   var _line = 1;
 
-  /// Whether a `/` here starts a regex.
-  var _valueNext = true;
+  /// The last token that is no comment, the one before it, and the line the
+  /// last one ends on.
+  JsToken? _last;
+  JsToken? _secondLast;
+  var _lastLine = 1;
+
+  /// Whether [_last] closes the `( … )` of an `if`, `while`, `for` or `with`.
+  var _condition = false;
 
   /// How many characters may still be read for a `/` that turns out to start no
   /// regex. Without a limit, a long line of them costs its length squared.
   late var _regexBudget = 1000 + 8 * source.length;
 
   var _sure = true;
-
-  /// Whether [_valueNext] is a guess: after a `}`, which ends a block or an
-  /// object, or a word of [_maybeVariable].
-  var _guessed = false;
 
   /// For each open `(`: whether it belongs to an `if`, `while`, `for`, `with`.
   final _parens = <bool>[];
@@ -133,8 +144,8 @@ class _Scanner {
   final _braces = <bool>[];
 
   JsReading run() {
-    // A comment in a classic script, like `<!--` and `-->` in [_mark]. Honest
-    // plugins have none: they only count as a reason not to trust the split.
+    // A comment in a classic script, like `<!--` and `-->` in [_mark]. Plugins
+    // have none: they only count as a reason not to trust the split.
     if (source.startsWith('#!')) _sure = false;
     while (_at < source.length) {
       final char = source[_at];
@@ -152,7 +163,9 @@ class _Scanner {
       } else if (char == '`') {
         _template();
       } else if (_number.matchAsPrefix(source, _at) case final match?) {
-        _add(JsTokenKind.number, match[0]!, match.end, valueNext: false);
+        // `017.in` is a member of an old octal number, not `017.` and `in`.
+        if (_nameStart.matchAsPrefix(source, match.end) != null) _sure = false;
+        _add(JsTokenKind.number, match[0]!, match.end);
       } else if (_nameStart.matchAsPrefix(source, _at) != null) {
         _name();
       } else {
@@ -176,19 +189,19 @@ class _Scanner {
     }
   }
 
-  void _add(JsTokenKind kind, String text, int end, {required bool valueNext}) {
-    _tokens.add((kind: kind, text: text, line: _line, start: _at, end: end));
-    _valueNext = valueNext;
-    if (kind != JsTokenKind.comment) _guessed = false;
+  void _add(JsTokenKind kind, String text, int end) {
+    final token = (kind: kind, text: text, line: _line, start: _at, end: end);
+    _tokens.add(token);
     _skip(end);
+    if (kind == JsTokenKind.comment) return;
+    _secondLast = _last;
+    _last = token;
+    _lastLine = _line;
+    _condition = false;
   }
 
-  void _comment(int end, int mark) => _add(
-    JsTokenKind.comment,
-    source.substring(_at + 2, end - mark),
-    end,
-    valueNext: _valueNext,
-  );
+  void _comment(int end, int mark) =>
+      _add(JsTokenKind.comment, source.substring(_at + 2, end - mark), end);
 
   void _string(String quote) {
     var end = _at + 1;
@@ -206,7 +219,6 @@ class _Scanner {
       JsTokenKind.string,
       unescapeJs(source.substring(_at + 1, end)),
       closed ? end + 1 : end,
-      valueNext: false,
     );
   }
 
@@ -231,7 +243,6 @@ class _Scanner {
           : end == source.length
           ? end
           : end + 1,
-      valueNext: opens,
     );
   }
 
@@ -239,18 +250,40 @@ class _Scanner {
     // `#private` and a stray `\` start with a character the pattern leaves out.
     final match = _namePart.matchAsPrefix(source, _at);
     if (match == null) return _mark(source[_at]);
-    final text = unescapeJs(match[0]!);
-    _add(
-      JsTokenKind.name,
-      text,
-      match.end,
-      valueNext: !_afterDot(_tokens.length) && _beforeValue.contains(text),
-    );
-    _guessed = _valueNext && _maybeVariable.contains(text);
+    _add(JsTokenKind.name, unescapeJs(match[0]!), match.end);
   }
 
-  /// Whether the token at [i] names a member (`a.if`), not a word of its own.
-  bool _afterDot(int i) => i > 0 && _tokens[i - 1].text == '.';
+  /// Whether [_last] names a member (`a.if`, `#if`), not a word of its own.
+  bool get _isMember => isJsMemberMark(_secondLast);
+
+  /// What a `/` here is: true for the start of a regex, false for a division,
+  /// null when it could be either.
+  bool? _slash() {
+    final last = _last;
+    if (last == null) return true;
+    // A line end may end the statement: `var x` and then a regex.
+    final divides = _line == _lastLine ? false : null;
+    switch (last.kind) {
+      case JsTokenKind.number || JsTokenKind.regex:
+        return divides;
+      case JsTokenKind.string:
+        // The `${` of a template, or a closed string.
+        return source[last.end - 1] == '{' ? true : divides;
+      case JsTokenKind.name:
+        if (_isMember) return divides;
+        if (_beforeValue.contains(last.text)) return true;
+        return _unclear.contains(last.text) ? null : divides;
+      case JsTokenKind.mark:
+        return switch (last.text) {
+          ')' => _condition && _line == _lastLine ? true : divides,
+          ']' => divides,
+          '}' || '++' || '--' => null,
+          _ => true,
+        };
+      case JsTokenKind.comment:
+        return null;
+    }
+  }
 
   /// The end of the regex that starts here, or null when the line has none.
   int? _regexEnd() {
@@ -275,41 +308,51 @@ class _Scanner {
   }
 
   void _mark(String char) {
-    if (source.startsWith('<!--', _at) || source.startsWith('-->', _at)) {
+    // A letter newer than the tables of Dart, or nothing JavaScript has.
+    if (char.codeUnitAt(0) > 0x7f || char == '@' || char == r'\') _sure = false;
+    if (source.startsWith('<!--', _at) ||
+        (source.startsWith('-->', _at) &&
+            (_last == null || _line != _lastLine))) {
       _sure = false;
     }
-    if (char == '/' && _valueNext) {
-      if (_guessed) _sure = false;
-      if (_regexEnd() case final end?) {
-        final text = source.substring(_at, end);
-        return _add(JsTokenKind.regex, text, end, valueNext: false);
+    if (char == '/') {
+      final regex = _slash();
+      if (regex == null) _sure = false;
+      // `i++ / 2` is the usual one of the two after a `++`.
+      if (regex ?? !(isJsMark(_last, '++') || isJsMark(_last, '--'))) {
+        if (_regexEnd() case final end?) {
+          return _add(JsTokenKind.regex, source.substring(_at, end), end);
+        }
       }
     }
-    if ((char == '+' || char == '-') && source.startsWith(char, _at + 1)) {
-      // `i++ / 2` divides; `++` keeps what came before it.
-      return _add(
-        JsTokenKind.mark,
-        '$char$char',
-        _at + 2,
-        valueNext: _valueNext,
-      );
+    if (source.startsWith('...', _at)) {
+      return _add(JsTokenKind.mark, '...', _at + 3);
     }
-    var valueNext = char != ']';
+    if ((char == '+' || char == '-') && source.startsWith(char, _at + 1)) {
+      return _add(JsTokenKind.mark, '$char$char', _at + 2);
+    }
+    var condition = false;
     switch (char) {
       case '(':
+        final last = _last;
         _parens.add(
-          _tokens.isNotEmpty &&
-              _beforeCondition.contains(_tokens.last.text) &&
-              !_afterDot(_tokens.length - 1),
+          last != null &&
+              last.kind == JsTokenKind.name &&
+              (_beforeCondition.contains(last.text) && !_isMember ||
+                  last.text == 'await' &&
+                      _secondLast?.kind == JsTokenKind.name &&
+                      _secondLast?.text == 'for'),
         );
       case ')':
-        valueNext = _parens.isNotEmpty && _parens.removeLast();
+        if (_parens.isEmpty) _sure = false;
+        condition = _parens.isNotEmpty && _parens.removeLast();
       case '{':
         _braces.add(false);
       case '}':
+        if (_braces.isEmpty) _sure = false;
         if (_braces.isNotEmpty && _braces.removeLast()) return _template();
     }
-    _add(JsTokenKind.mark, char, _at + 1, valueNext: valueNext);
-    _guessed = char == '}';
+    _add(JsTokenKind.mark, char, _at + 1);
+    _condition = condition;
   }
 }

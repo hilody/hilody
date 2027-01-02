@@ -172,22 +172,26 @@ PackageFacts packageFacts({
             .convert(source)
             .any((line) => line.length > _maxHandWrittenLine);
     final (:tokens, :sure) = jsTokens(source);
-    for (final (i, token) in tokens.indexed) {
+    final code = [
+      for (final token in tokens)
+        if (token.kind != JsTokenKind.comment) token,
+    ];
+    for (final (i, token) in code.indexed) {
       switch (token.kind) {
         case JsTokenKind.string:
           final goesOn =
               source[token.end - 1] == '{' ||
-              (i + 1 < tokens.length && tokens[i + 1].text == '+');
+              (i + 1 < code.length && isJsMark(code[i + 1], '+'));
           _hostsIn(token.text, goesOn: goesOn).forEach(countHost);
           if (token.text.trim().toLowerCase() == webSessionHeader) {
             countApi(PluginApi.webSession);
           }
           final api = pluginApiNames[token.text];
-          if (api != null && _isGlobalKey(tokens, i)) countApi(api);
+          if (api != null && _isGlobalKey(code, i)) countApi(api);
         case JsTokenKind.name:
           if (_scrambledName.hasMatch(token.text)) scrambled.add(token.text);
           final api = pluginApiNames[token.text];
-          if (api != null && !_isMember(tokens, i)) countApi(api);
+          if (api != null && !_isMember(code, i)) countApi(api);
         case JsTokenKind.comment ||
             JsTokenKind.regex ||
             JsTokenKind.number ||
@@ -285,7 +289,8 @@ Iterable<String> _hostsOutsideText(String source, List<JsToken> tokens) sync* {
 /// for a file whose split into code and comments cannot be trusted. It may list
 /// one that is only mentioned; it must not miss one that is used.
 (Set<String>, Set<PluginApi>) _rawScan(String source) {
-  final text = unescapeJs(source);
+  // Both as written and decoded: decoding can join a name to what is before it.
+  final text = '$source\n${unescapeJs(source)}';
   return (
     {for (final piece in text.split(_quote)) ..._hostsIn(piece, goesOn: false)},
     {
@@ -331,22 +336,37 @@ String? _hostOf(String written, {required bool cut}) {
   return open ? '$host…' : host;
 }
 
-/// Whether the name at [i] is a member of another object (`api.fetch`), not
-/// the global one. `this` is the global object in a plain function.
-bool _isMember(List<JsToken> tokens, int i) =>
-    i > 0 && tokens[i - 1].text == '.' && !_isGlobal(tokens, i - 2);
-
-/// Whether the string at [i] is the key in `globalThis['fetch']`.
-bool _isGlobalKey(List<JsToken> tokens, int i) {
-  if (i < 2 || tokens[i - 1].text != '[') return false;
-  return _isGlobal(tokens, tokens[i - 2].text == '.' ? i - 3 : i - 2);
+/// Whether the name at [i] of [code] is a member of an object with another
+/// name (`api.fetch`). `globalThis.fetch`, `this.fetch` (the global object in a
+/// plain function) and what follows an expression (`(globalThis).fetch`) count
+/// as the host's: better one too many than one missed.
+bool _isMember(List<JsToken> code, int i) {
+  if (i == 0 || !isJsMemberMark(code[i - 1])) return false;
+  return isJsMark(code[i - 1], '#') || _isOtherName(code, i - 2);
 }
 
-/// Whether the global object stands at [i], or before a `?` there (`?.`).
-bool _isGlobal(List<JsToken> tokens, int i) {
-  final at = i > 0 && tokens[i].text == '?' ? i - 1 : i;
+/// Whether the string at [i] of [code] is a key as in `globalThis['fetch']`.
+bool _isGlobalKey(List<JsToken> code, int i) {
+  var at = i - 1;
+  while (at >= 0 && isJsMark(code[at], '(')) {
+    at--;
+  }
+  if (at < 1 || !isJsMark(code[at], '[')) return false;
+  final owner = code[at - 1];
+  final follows =
+      owner.kind == JsTokenKind.name ||
+      const [')', ']', '.'].any((mark) => isJsMark(owner, mark));
+  return follows && !_isOtherName(code, isJsMark(owner, '.') ? at - 2 : at - 1);
+}
+
+/// Whether the object at [i] of [code] (before the `?` of a `?.`) is a plain
+/// name other than `globalThis` and `this`.
+bool _isOtherName(List<JsToken> code, int i) {
+  final at = i > 0 && isJsMark(code[i], '?') ? i - 1 : i;
   return at >= 0 &&
-      (tokens[at].text == 'globalThis' || tokens[at].text == 'this');
+      code[at].kind == JsTokenKind.name &&
+      code[at].text != 'globalThis' &&
+      code[at].text != 'this';
 }
 
 /// Looks through each run of comments as one text, so a sentence split over
