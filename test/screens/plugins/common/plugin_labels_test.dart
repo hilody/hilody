@@ -44,7 +44,7 @@ void main() {
     }
   });
 
-  test('StoreKindGroup lists the 5 groups covering every PluginKind', () async {
+  test('StoreKindGroup lists the 6 groups covering every PluginKind', () async {
     final vi = await AppLocalizations.delegate.load(const Locale('vi'));
     final en = await AppLocalizations.delegate.load(const Locale('en'));
     expect(StoreKindGroup.values, const [
@@ -53,6 +53,7 @@ void main() {
       StoreKindGroup.streaming,
       StoreKindGroup.metadata,
       StoreKindGroup.aiChat,
+      StoreKindGroup.web,
     ]);
     final covered = {for (final g in StoreKindGroup.values) ...g.kinds};
     expect(covered, PluginKind.values.toSet());

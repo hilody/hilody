@@ -16424,6 +16424,24 @@ abstract class AppLocalizations {
   /// **'Connects an AI service you can chat with.'**
   String get pluginsKindHelpAiChat;
 
+  /// No description provided for @pluginsKindWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Web search'**
+  String get pluginsKindWeb;
+
+  /// No description provided for @pluginsKindNounWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Web search plugin'**
+  String get pluginsKindNounWeb;
+
+  /// No description provided for @pluginsKindHelpWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects a web search service for the AI assistant.'**
+  String get pluginsKindHelpWeb;
+
   /// No description provided for @pluginsKindMetadata.
   ///
   /// In en, this message translates to:
@@ -17953,6 +17971,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connects an AI service you can chat with'**
   String get pluginsAbilityAiChat;
+
+  /// No description provided for @pluginsAbilityWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Searches the web for the AI assistant'**
+  String get pluginsAbilityWeb;
 
   /// No description provided for @pluginsPageData.
   ///

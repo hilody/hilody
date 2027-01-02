@@ -12111,6 +12111,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Connects an AI service you can chat with.';
 
   @override
+  String get pluginsKindWeb => 'Web search';
+
+  @override
+  String get pluginsKindNounWeb => 'Web search plugin';
+
+  @override
+  String get pluginsKindHelpWeb =>
+      'Connects a web search service for the AI assistant.';
+
+  @override
   String get pluginsKindMetadata => 'Metadata';
 
   @override
@@ -13113,6 +13123,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsAbilityAiChat => 'Connects an AI service you can chat with';
+
+  @override
+  String get pluginsAbilityWeb => 'Searches the web for the AI assistant';
 
   @override
   String get pluginsPageData => 'Data';

@@ -11096,6 +11096,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsKindHelpAiChat => 'Kết nối một dịch vụ AI để trò chuyện.';
 
   @override
+  String get pluginsKindWeb => 'Tìm web';
+
+  @override
+  String get pluginsKindNounWeb => 'Plugin tìm web';
+
+  @override
+  String get pluginsKindHelpWeb => 'Kết nối một dịch vụ tìm web cho Trợ lý AI.';
+
+  @override
   String get pluginsKindMetadata => 'Metadata';
 
   @override
@@ -12062,6 +12071,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsAbilityAiChat => 'Kết nối một dịch vụ AI để trò chuyện';
+
+  @override
+  String get pluginsAbilityWeb => 'Tìm trên web cho Trợ lý AI';
 
   @override
   String get pluginsPageData => 'Dữ liệu';
