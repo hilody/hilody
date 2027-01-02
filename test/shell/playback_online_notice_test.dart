@@ -880,14 +880,22 @@ void main() {
 
   group('an extension\'s words on a busy source', () {
     final calls = <String>[];
-    SourceProblem problem({bool action = true, SourceProblemButton? only}) =>
-        SourceProblem(
-          only: only,
-          text: (_) => 'Own sentence',
-          shortText: (_) => 'Own words',
-          actionLabel: action ? (_) => 'Own action' : null,
-          onAction: action ? (_) => calls.add('own') : null,
-        );
+    SourceProblem problem({
+      bool action = true,
+      SourceProblemButton? only,
+      bool helped = false,
+    }) => SourceProblem(
+      only: only,
+      text: (_) => 'Own sentence',
+      shortText: (_) => 'Own words',
+      actionLabel: action ? (_) => 'Own action' : null,
+      onAction: action
+          ? (_) async {
+              calls.add('own');
+              return helped;
+            }
+          : null,
+    );
     PausedSourceBusy busy({String songId = 'a', bool next = true}) =>
         PausedSourceBusy(
           sourceName: 'Audius',
@@ -927,7 +935,17 @@ void main() {
       expect(find.text('Try again'), findsNothing);
       expect(find.text('Next song'), findsOneWidget);
       await tester.tap(find.text('Own action'));
+      await tester.pumpAndSettle();
       expect(calls, ['own']);
+    });
+
+    testWidgets('an action that helped plays again, though the bar has gone', (
+      tester,
+    ) async {
+      await show(tester, busy(), attached: problem(helped: true));
+      await tester.tap(find.text('Own action'));
+      await tester.pumpAndSettle();
+      expect(calls, ['own', 'retry']);
     });
 
     testWidgets('with no next song the retry stays', (tester) async {

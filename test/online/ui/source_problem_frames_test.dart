@@ -30,11 +30,16 @@ const _song = RemoteTrackInfo(sourceId: 1, installId: 'i', locator: 'a');
 void main() {
   final en = AppLocalizationsEn();
   final calls = <String>[];
+  var helped = false;
+  setUp(() => helped = false);
   final problem = SourceProblem(
     text: (_) => 'Own sentence',
     shortText: (_) => 'Own words',
     actionLabel: (_) => 'Own action',
-    onAction: (_) => calls.add('own'),
+    onAction: (_) async {
+      calls.add('own');
+      return helped;
+    },
   );
 
   Future<ProviderContainer> pump(
@@ -93,6 +98,12 @@ void main() {
     await tester.tap(find.text('Own action'));
     await tester.tap(find.text(en.onlineRetry));
     expect(calls, ['own', 'retry']);
+
+    // Once its action gave what was missing, the frame tries again itself.
+    helped = true;
+    await tester.tap(find.text('Own action'));
+    await tester.pump();
+    expect(calls, ['own', 'retry', 'own', 'retry']);
 
     problems.runStarted('i', 'music.search', {'query': 'q'});
     await tester.pump();
@@ -182,7 +193,7 @@ void main() {
             names: const {'i': 'Audius'},
             clouds: const {},
             single: true,
-            onRetry: (_) {},
+            onRetry: (_) => calls.add('retry'),
           ),
         ],
       ),
@@ -195,7 +206,12 @@ void main() {
     expect(find.text('Own words'), findsOneWidget);
     expect(find.text('Own sentence'), findsOneWidget);
     await tester.tap(find.text('Own action'));
+    await tester.pump();
     expect(calls, ['own']);
+    helped = true;
+    await tester.tap(find.text('Own action'));
+    await tester.pump();
+    expect(calls, ['own', 'own', 'retry']);
   });
 
   testWidgets('a failed line with no action still says the sentence', (
@@ -304,6 +320,12 @@ void main() {
       if (compact) await tester.tap(find.text('Own action'));
       await tester.tap(find.text(en.onlineRetry));
       expect(calls, [if (compact) 'own', 'retry']);
+      if (compact) {
+        helped = true;
+        await tester.tap(find.text('Own action'));
+        await tester.pump();
+        expect(calls, ['own', 'retry', 'own', 'retry']);
+      }
       await tester.pumpWidget(const SizedBox());
     }
   });

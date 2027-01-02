@@ -12292,7 +12292,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsRemoveKeepSongs =>
-      'Bài của nguồn này trong playlist, Yêu thích và lịch sử';
+      'Bài của nguồn này trong playlist, Yêu thích và lịch sử (không phát được nữa, kể cả khi cài lại từ file)';
 
   @override
   String get pluginsRemoveKeepCovers => 'Ảnh bìa đã tải của các bài đó';

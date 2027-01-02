@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -256,7 +258,9 @@ class EverywherePlaces extends ConsumerWidget {
                 actionLabel: problem.actionLabel?.call(context),
                 onAction: problem.onAction == null
                     ? null
-                    : () => problem.onAction!(context),
+                    : () => unawaited(
+                        problem.act(context, () => onRetry(p.place)),
+                      ),
               ),
             )
           : !strip

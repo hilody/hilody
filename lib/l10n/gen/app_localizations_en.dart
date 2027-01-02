@@ -13367,7 +13367,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsRemoveKeepSongs =>
-      'Songs of this source in playlists, Favorites and history';
+      'Songs of this source in playlists, Favorites and history (they no longer play, even after installing from a file again)';
 
   @override
   String get pluginsRemoveKeepCovers =>

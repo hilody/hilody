@@ -440,13 +440,14 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
     if (problem.actionLabel case final label?) {
       // The bar holds two: its own stays beside the next song, else retry.
       second = kept ?? second ?? first;
+      final retry = first?.$2;
       final router = GoRouter.maybeOf(context);
       first = (
         label(context),
         () {
           final under =
               router?.routerDelegate.navigatorKey.currentContext ?? context;
-          if (under.mounted) problem.onAction!(under);
+          if (under.mounted) unawaited(problem.act(under, retry));
         },
       );
     } else if (kept != null) {

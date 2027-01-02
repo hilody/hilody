@@ -250,7 +250,10 @@ void main() {
           onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
         );
         expect(
-          find.text('Songs of this source in playlists, Favorites and history'),
+          find.text(
+            'Songs of this source in playlists, Favorites and history '
+            '(they no longer play, even after installing from a file again)',
+          ),
           findsOneWidget,
         );
         expect(find.textContaining('installed again'), findsNothing);
@@ -269,7 +272,8 @@ void main() {
         );
         expect(
           l10n.pluginsRemoveKeepSongs,
-          'Bài của nguồn này trong playlist, Yêu thích và lịch sử',
+          'Bài của nguồn này trong playlist, Yêu thích và lịch sử '
+          '(không phát được nữa, kể cả khi cài lại từ file)',
         );
         expect(l10n.pluginsRemoveKeepCovers, 'Ảnh bìa đã tải của các bài đó');
         expect(l10n.pluginsRemoveKeep, 'Vẫn giữ');
@@ -390,7 +394,8 @@ void main() {
             onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
           );
           final lines = [
-            'Songs of this source in playlists, Favorites and history',
+            'Songs of this source in playlists, Favorites and history '
+                '(they no longer play, even after installing from a file again)',
             'Covers already downloaded for those songs',
             'Saved lyrics of 12 songs and pinned lyrics from this source',
           ];

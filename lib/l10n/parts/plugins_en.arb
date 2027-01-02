@@ -1050,7 +1050,7 @@
   "pluginsRemoveKeepPinned": "Pinned lyrics from this source (if any)",
   "pluginsRemoveKeepLrc": "The .lrc files written next to songs",
   "pluginsRemoveKeepSongsAgain": "Songs of this source in playlists, Favorites and history (they cannot play until it is installed again)",
-  "pluginsRemoveKeepSongs": "Songs of this source in playlists, Favorites and history",
+  "pluginsRemoveKeepSongs": "Songs of this source in playlists, Favorites and history (they no longer play, even after installing from a file again)",
   "pluginsRemoveKeepCovers": "Covers already downloaded for those songs",
   "pluginsRemoveKeep": "Kept",
   "pluginsPageConnectionRow": "Requests at once, spacing",
