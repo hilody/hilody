@@ -258,7 +258,10 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         viewedUid: viewed.uid,
       ),
     );
-    final folderName = _watchSearchedFolder(viewed.uid);
+    // Watching the folder while signed out would keep its refused read alive.
+    final folderName = status.phase == SyncPhase.needsLogin
+        ? null
+        : _watchSearchedFolder(viewed.uid);
     final page = CloudPageHeader(
       kind: kind,
       // A locked page offers managing the accounts only, not switching.

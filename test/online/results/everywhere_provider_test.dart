@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
+import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
 import 'package:hilody/src/library/domain/search/library_search.dart';
 import 'package:hilody/src/library/state/cloud/browse/folder_session_entries.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
@@ -124,6 +125,7 @@ class World {
     bool locked = false,
     bool folders = false,
     this._neverLend = false,
+    Object Function(String uid)? adapter,
     ValueNotifier<bool>? streaming,
     bool accountsLate = false,
   }) {
@@ -142,7 +144,7 @@ class World {
                 if (!accountsLate) changes.add(clouds);
                 return changes.stream;
               },
-              adapter: _cloudBrowse,
+              adapter: adapter ?? _cloudBrowse,
               registry: folders ? thirdCloudRegistry(scans: true) : null,
             ),
             if (locked) cloudLockOverride(ValueNotifier(true)),
@@ -912,6 +914,42 @@ void main() {
     final hit = w.view.parts[ResultKind.songs]!.single! as CloudSongHit;
     expect(hit.song.listedCover, isFalse);
     expect(hit.file!.item.listedCover, isFalse);
+    await w.end();
+  });
+
+  testWidgets('a server that does not answer is a failed place, though a '
+      'folder is known by the name', (tester) async {
+    final w = World(
+      tester,
+      [],
+      library: [],
+      clouds: [cloudAccount('f', 'fake-cloud')],
+      folders: true,
+      adapter: (_) => FakeCloudBrowse(
+        supportsServerSearch: true,
+        onFolderSearch: (_, _, _) async =>
+            const Err(SourceError(SourceErrorKind.unreachable)),
+      ),
+    );
+    w.container
+        .read(folderSessionEntriesProvider)
+        .appendPage(
+          'f',
+          null,
+          FolderBrowseLevel(
+            folders: [
+              BrowsedFolder(
+                folder: const CloudFolder(id: 'q', name: 'q'),
+                cover: NoCover(),
+              ),
+            ],
+            files: const [],
+          ),
+        );
+    await w.open();
+    await w.wait(const Duration(seconds: 1));
+    expect(w.cloudStatus('f').state, PlaceState.failed);
+    expect(w.cloudStatus('f').failure!.kind, OnlineFailureKind.server);
     await w.end();
   });
 

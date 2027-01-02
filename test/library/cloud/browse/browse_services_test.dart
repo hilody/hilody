@@ -3263,6 +3263,33 @@ void main() {
         kind = SourceErrorKind.rateLimited;
         expect(await ask('quen'), isA<BrowseFailure<Object?>>());
       });
+
+      for (final (name, error) in const [
+        ('a refused sign-in', SourceError(SourceErrorKind.authFailed)),
+        ('a limited server', SourceError(SourceErrorKind.rateLimited)),
+        (
+          'an unreadable key store',
+          SourceError(SourceErrorKind.unreachable, loginStoreUnavailable: true),
+        ),
+      ]) {
+        test('$name is not covered by what is known', () async {
+          accounts['dav-1'] = FakeCloudBrowse(
+            supportsServerSearch: true,
+            onFolderSearch: (_, _, _) async => Err(error),
+          );
+          await song(davSourceId, 'quen');
+          final result = await service.search(
+            'dav-1',
+            'quen',
+            filterLocal: () => const FolderSearchHits(folders: [], files: []),
+            cancel: CancelToken(),
+          );
+          expect(
+            (result as BrowseFailure<FolderBrowseSearchResult>).error.kind,
+            error.kind,
+          );
+        });
+      }
     });
   });
 }

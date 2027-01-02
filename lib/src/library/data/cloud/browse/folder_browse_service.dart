@@ -538,6 +538,7 @@ final class FolderBrowseService {
         };
         if (searches &&
             pageToken == null &&
+            !error.loginStoreUnavailable &&
             (error.kind == SourceErrorKind.unreachable ||
                 error.kind == SourceErrorKind.timeout)) {
           final known = await _known(uid, query, folderId, filterLocal, cancel);

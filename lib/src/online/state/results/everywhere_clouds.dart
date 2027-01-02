@@ -140,6 +140,10 @@ class EverywhereClouds {
   OnlineFailure? failure(String uid) => switch (_view(uid)) {
     CloudSearchFailure(:final error) => _failureOf(error),
     CloudSearchOffline() => _failureOf(null),
+    // Only songs are shown here: folders alone would read as "none".
+    CloudSearchFolderResults(files: [], :final serverError?) => _failureOf(
+      serverError,
+    ),
     _ => null,
   };
 
