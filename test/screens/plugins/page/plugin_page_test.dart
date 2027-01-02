@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart' show ListView, Size;
+import 'package:flutter/widgets.dart'
+    show EditableText, EditableTextState, ListView, Size, Text;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
@@ -9,6 +10,7 @@ import 'package:hilody/src/plugins/state/store_items_provider.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/plugins/page/plugin_page.dart';
 import 'package:hilody/src/screens/plugins/page/plugin_page_header.dart';
+import 'package:hilody/src/screens/plugins/plugin_slots.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/root/settings_root_page.dart';
 
@@ -35,7 +37,99 @@ Finder _inHeader(String text) => find.descendant(
   matching: find.text(text),
 );
 
+final _slotShown = NotifierProvider<_Shown, bool>(_Shown.new);
+
+class _Shown extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool shown) => state = shown;
+}
+
 void main() {
+  testWidgets('typing goes on when an extension block comes and goes', (
+    tester,
+  ) async {
+    final manifest = parseOk(
+      withConfig({
+        'server': {'title': 'Server', 'mode': 'input', 'format': 'text'},
+      }),
+    );
+    await pumpPlugins(
+      tester,
+      StoreFixture(),
+      location: pagePath,
+      size: const Size(400, 2400),
+      overrides: [
+        ...pageOverrides(AsyncData(pageData(manifest: manifest))),
+        pluginPageSlotProvider.overrideWith(
+          (ref, id) => ref.watch(_slotShown) ? const Text('Slot block') : null,
+        ),
+      ],
+    );
+    final field = find.byType(EditableText);
+    await tester.enterText(field, 'half typed');
+    final state = tester.state<EditableTextState>(field);
+    final shown = ProviderScope.containerOf(tester.element(field))
+        .read(_slotShown.notifier);
+    for (final on in [true, false]) {
+      shown.set(on);
+      await tester.pumpAndSettle();
+      expect(find.text('Slot block'), on ? findsOneWidget : findsNothing);
+      expect(tester.state<EditableTextState>(field), same(state));
+      expect(state.widget.controller.text, 'half typed');
+      expect(state.widget.focusNode.hasFocus, isTrue);
+    }
+  });
+
+  testWidgets('an extension block that fails leaves the page whole', (
+    tester,
+  ) async {
+    await pumpPlugins(
+      tester,
+      StoreFixture(),
+      location: pagePath,
+      size: const Size(400, 2400),
+      overrides: [
+        ...pageOverrides(AsyncData(pageData())),
+        pluginPageSlotProvider.overrideWith((ref, id) => throw StateError('x')),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Details'), findsOneWidget);
+  });
+
+  for (final forThis in [true, false]) {
+    testWidgets('an extension block sits between the head card and Details, '
+        'only for its plugin: $forThis', (tester) async {
+      final data = pageData();
+      await pumpPlugins(
+        tester,
+        StoreFixture(),
+        location: pagePath,
+        size: const Size(400, 2400),
+        overrides: [
+          ...pageOverrides(AsyncData(data)),
+          pluginPageSlotProvider.overrideWith(
+            (ref, id) => (id == data.row.installId) == forThis
+                ? const Text('Slot block')
+                : null,
+          ),
+        ],
+      );
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      if (!forThis) {
+        expect(find.text('Slot block'), findsNothing);
+        return;
+      }
+      expect(
+        top('Slot block'),
+        greaterThan(top('hilody (self-declared) · version 3')),
+      );
+      expect(top('Slot block'), lessThan(top('Details')));
+    });
+  }
+
   for (final (shell, size) in [
     ('narrow', const Size(400, 500)),
     ('wide', const Size(1400, 500)),

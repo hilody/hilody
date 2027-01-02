@@ -19,6 +19,7 @@ import 'package:hilody/src/screens/plugins/install/package_band.dart';
 import 'package:hilody/src/screens/plugins/install/package_controller.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
 import 'package:hilody/src/screens/plugins/install/plugin_package_screen.dart';
+import 'package:hilody/src/screens/plugins/plugin_slots.dart';
 
 import '../../../plugins/domain/plugin_test_support.dart';
 import '../support/install_fixtures.dart';
@@ -76,6 +77,52 @@ void main() {
         expect(sentence, shown);
       });
     }
+  });
+
+  group('extension note', () {
+    for (final (name, review, asks, shown) in [
+      ('install', const InstallReview(), 'demo', findsOneWidget),
+      ('update', updateReview(), 'demo', findsNothing),
+      ('another plugin', const InstallReview(), 'other', findsNothing),
+    ]) {
+      testWidgets(name, (tester) async {
+        final held = heldOf(review: review);
+        final ops = FakeInstallOps()..onPrepare = () async => Ok(held);
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          onTap: (c) => _open(c, ops),
+          overrides: [
+            pluginInstallNoteProvider.overrideWithValue(
+              (_, json) => asks == 'demo' && json == held.package.manifestText
+                  ? (title: 'Note title', message: 'Note text')
+                  : null,
+            ),
+          ],
+        );
+        expect(find.text('Note title'), shown);
+        expect(find.text('Note text'), shown);
+      });
+    }
+  });
+
+  testWidgets('an extension note that fails leaves the screen whole', (
+    tester,
+  ) async {
+    final held = heldOf();
+    final ops = FakeInstallOps()..onPrepare = () async => Ok(held);
+    await pumpFlowHost(
+      tester,
+      ops: ops,
+      onTap: (c) => _open(c, ops),
+      overrides: [
+        pluginInstallNoteProvider.overrideWithValue(
+          (_, _) => throw StateError('x'),
+        ),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining(_trust), findsOneWidget);
   });
 
   group('view-only data sentence', () {

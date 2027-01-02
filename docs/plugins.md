@@ -430,6 +430,15 @@ An extension reaches these through `package:hilody`
   `ProxyLimits` and a `RouteHandler`: a request is `GET`/`HEAD` on
   `127.0.0.1:<port>/<token>/...` with no query, and the server binds again on
   its last port when it dies.
+- **A third chip for its own sources.** Override `sourceGroupProvider` with a
+  label and a set of install ids: the Plugin sheet and "where to search" list
+  those under that chip instead of "Nguồn nhạc" (filtering by name in "where to
+  search" still lists every place).
+- **A block on a plugin's page, a frame before install.**
+  `pluginPageSlotProvider` (by install id) gives a widget shown under the head
+  card of the plugin page. `pluginInstallNoteProvider` reads the text of the
+  package's `plugin.json` and gives the title and message of an info frame on
+  the install screen (not on an update). Both give nothing by default.
 
 ## Free rule and `RemoteSources`
 

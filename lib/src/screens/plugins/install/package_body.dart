@@ -8,13 +8,14 @@ import '../../../plugins/domain/install/held_package.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/chat_plugins_usable_provider.dart';
 import '../../settings/ui/soon_row.dart';
+import '../plugin_slots.dart';
 import 'package_controller.dart';
 import 'package_band.dart';
 import 'install_progress.dart';
 import 'source_card.dart';
 
 /// The scrolling body of the install / update screen, by phase.
-class PackageBody extends StatelessWidget {
+class PackageBody extends ConsumerWidget {
   const PackageBody({
     super.key,
     required this.controller,
@@ -27,7 +28,7 @@ class PackageBody extends StatelessWidget {
   final VoidCallback onCancel;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final c = controller;
     final held = c.held;
@@ -69,12 +70,12 @@ class PackageBody extends StatelessWidget {
             onRetry: c.prepare,
           ),
         if (held != null && c.phase != PackagePhase.failed)
-          ..._package(context, held),
+          ..._package(context, ref, held),
       ],
     );
   }
 
-  List<Widget> _package(BuildContext context, HeldPackage held) {
+  List<Widget> _package(BuildContext context, WidgetRef ref, HeldPackage held) {
     final l10n = AppLocalizations.of(context);
     final manifest = held.package.manifest;
     final review = held.review;
@@ -97,6 +98,19 @@ class PackageBody extends StatelessWidget {
           ].join(' '),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
+        if (readSlot(
+              'plugin install note',
+              () => ref.watch(pluginInstallNoteProvider)(
+                context,
+                held.package.manifestText,
+              ),
+            )
+            case final note?)
+          KInlineNotice(
+            icon: KIcons.info,
+            title: note.title,
+            message: note.message,
+          ),
       ],
       _SoonRows(
         facts: update ? l10n.pluginsPkgFactsUpdate : l10n.pluginsPkgFacts,

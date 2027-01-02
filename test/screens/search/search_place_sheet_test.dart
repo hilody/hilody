@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/state/source/source_group_provider.dart';
 import 'package:hilody/src/online/ui/results/ask_row.dart';
 import 'package:hilody/src/online/ui/results/search_place_button.dart';
 import 'package:hilody_source_api/testing.dart';
@@ -17,6 +18,15 @@ Future<void> _open(SearchHost h, String place) async {
 }
 
 Finder _row(String name) => find.widgetWithText(SelectionRow, name);
+
+/// YouTube in a group of its own, called "Nhóm".
+final _group = sourceGroupProvider.overrideWithValue((
+  label: (_) => 'Nhóm',
+  installIds: {youtube},
+));
+
+bool _selected(WidgetTester tester, String chip) =>
+    tester.widget<KChip>(find.widgetWithText(KChip, chip)).selected;
 
 void main() {
   setUpAll(loadAppFont);
@@ -212,6 +222,95 @@ void main() {
     expect(find.widgetWithText(KChip, 'Đám mây'), findsNothing);
     expect(_row('YouTube'), findsOneWidget);
     expect(find.byType(KFilterField), findsOneWidget);
+    await h.end();
+  });
+
+  for (final width in [400.0, 1400.0]) {
+    testWidgets('a group has its chip, without Pro or cloud too, and opens '
+        'on the chosen place, at $width', (tester) async {
+      final (h, _) = await pumpSourceSearch(
+        tester,
+        width: width,
+        place: 'plugin:$youtube',
+        overrides: [_group],
+      );
+      await _open(h, 'YouTube');
+      expect(_selected(tester, 'Nhóm'), isTrue);
+      expect(find.widgetWithText(KChip, 'Đám mây'), findsNothing);
+      expect(_row('YouTube'), findsOneWidget);
+      expect(_row('Audius'), findsNothing);
+      await tester.tap(find.widgetWithText(KChip, 'Nguồn nhạc'));
+      await tester.pumpAndSettle();
+      expect(_row('Audius'), findsOneWidget);
+      expect(_row('YouTube'), findsNothing);
+      // The last source of the group is gone: no buttons left.
+      await tester.tap(find.widgetWithText(KChip, 'Nhóm'));
+      h.container.read(testPlaying.notifier).set(const {audius: 'Audius'});
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(KChip, 'Nhóm'), findsNothing);
+      expect(find.widgetWithText(KChip, 'Nguồn nhạc'), findsNothing);
+      expect(_row('Audius'), findsOneWidget);
+      await h.end();
+    });
+  }
+
+  testWidgets('a chosen cloud account still opens "Đám mây" beside a group', (
+    tester,
+  ) async {
+    final account = cloudAccount('Nhà tôi');
+    final (h, _) = await pumpSourceSearch(
+      tester,
+      place: 'cloud:${account.uid}',
+      overrides: [
+        _group,
+        cloudSearchUnlockedOverride(ValueNotifier(true)),
+        ...cloudSearchOverrides(
+          withRegistry: false,
+          accounts: () => Stream.value([account]),
+          adapter: (_) => FakeCloudBrowse(),
+        ),
+      ],
+    );
+    await _open(h, 'Nhà tôi');
+    expect(_selected(tester, 'Đám mây'), isTrue);
+    expect(_row('YouTube'), findsNothing);
+    await h.end();
+  });
+
+  testWidgets('filtering by name lists the group and the rest together; three '
+      'chips fit 360 at 200 % text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final (h, _) = await pumpSourceSearch(
+      tester,
+      width: 360,
+      place: null,
+      overrides: [
+        _group,
+        cloudSearchUnlockedOverride(ValueNotifier(true)),
+        ...cloudSearchOverrides(
+          withRegistry: false,
+          accounts: () => Stream.value([cloudAccount('Nhà tôi')]),
+          adapter: (_) => FakeCloudBrowse(),
+        ),
+      ],
+    );
+    await _open(h, 'Tất cả');
+    for (final chip in ['Nguồn nhạc', 'Đám mây', 'Nhóm']) {
+      expect(find.widgetWithText(KChip, chip), findsOneWidget);
+    }
+    expect(_selected(tester, 'Nguồn nhạc'), isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(KFilterField),
+        matching: find.byType(TextField),
+      ),
+      'u',
+    );
+    await tester.pumpAndSettle();
+    expect(_row('YouTube'), findsOneWidget);
+    expect(_row('Audius'), findsOneWidget);
     await h.end();
   });
 
