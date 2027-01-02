@@ -278,7 +278,14 @@ final class FolderBrowseService {
             return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
           }
           // Only a listing just read: a cached one may hold an older name.
-          if (_songsDirectlyInFolder) await _renameAdded(uid, decorated);
+          if (_songsDirectlyInFolder) {
+            await _renameAdded(uid, decorated);
+            if (_isStale(uid, gen, cancel) || isSuperseded()) {
+              return const BrowseFailure(
+                SourceError(SourceErrorKind.cancelled),
+              );
+            }
+          }
           if (pageToken == null) {
             _cache.invalidateWhere(
               cacheKind,
