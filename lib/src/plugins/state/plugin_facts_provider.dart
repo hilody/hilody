@@ -21,6 +21,8 @@ class PackageFactsView {
     required this.facts,
     required this.sha256,
     this.changes,
+    this.package,
+    this.installed,
   });
 
   final PackageFacts facts;
@@ -31,6 +33,12 @@ class PackageFactsView {
   /// Against the installed package; null when there is none or it cannot be
   /// read.
   final PackageChanges? changes;
+
+  /// The texts [facts] were read from.
+  final PackageTexts? package;
+
+  /// The texts of the installed package [changes] compares with.
+  final PackageTexts? installed;
 }
 
 /// The facts of a package the user is about to install, compared with the
@@ -88,7 +96,13 @@ Future<PackageFactsView?> _view(
 }) async {
   try {
     final (facts, changes) = await _read(run, package, installed);
-    return PackageFactsView(facts: facts, sha256: sha256, changes: changes);
+    return PackageFactsView(
+      facts: facts,
+      sha256: sha256,
+      changes: changes,
+      package: package,
+      installed: installed,
+    );
   } on Object catch (error) {
     _log.warning('Reading the facts failed: ${error.runtimeType}');
     return null;

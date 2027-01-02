@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/chat_core.dart';
 import 'package:hilody/src/ai/state/ai_conversation_store_provider.dart';
@@ -71,6 +72,7 @@ class ChatHarness {
     ChatCore? core,
     List<AiToolProvider>? toolProviders,
     bool withoutEngine = false,
+    List<Override> more = const [],
   }) async {
     final c = ChatHarness._();
     c.playbackWrite = playbackWrite ?? FakePlaybackWrite();
@@ -112,6 +114,7 @@ class ChatHarness {
             BuiltinToolProvider(tools),
           ]),
         ),
+        ...more,
       ],
     );
     // Keep the session alive like the app does.

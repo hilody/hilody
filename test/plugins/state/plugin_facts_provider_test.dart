@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/state/plugin_review_provider.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/domain/facts/package_changes.dart';
 import 'package:hilody/src/plugins/domain/facts/package_facts.dart';
@@ -42,17 +43,17 @@ void main() {
         );
   }
 
+  HeldPackage heldPackage(PackageReview review) => HeldPackage(
+    token: 't',
+    package: next,
+    installId: id,
+    source: const FileHeldSource('demo.zip'),
+    review: review,
+    snapshot: null,
+  );
+
   Future<PackageFactsView?> held(PackageReview review) {
-    final provider = heldFactsProvider(
-      HeldPackage(
-        token: 't',
-        package: next,
-        installId: id,
-        source: const FileHeldSource('demo.zip'),
-        review: review,
-        snapshot: null,
-      ),
-    );
+    final provider = heldFactsProvider(heldPackage(review));
     h.addListener(h.container.listen(provider, (_, _) {}));
     return h.container.read(provider.future);
   }
@@ -78,6 +79,35 @@ void main() {
     final view = (await held(_update))!;
     expect(view.facts.hosts, contains('new.com'));
     expect(view.changes, isNull);
+  });
+
+  test(
+    'the review of an update is about the new and the old package',
+    () async {
+      await install(old);
+      final provider = heldReviewSubjectProvider(heldPackage(_update));
+      h.addListener(h.container.listen(provider, (_, _) {}));
+      final subject = (await h.container.read(provider.future))!;
+      expect(subject.installId, id);
+      expect(subject.name, next.manifest.name);
+      expect(subject.version, next.manifest.version);
+      expect(subject.sha256, next.sha256);
+      expect(subject.package.scripts, next.scripts);
+      expect(subject.installed!.scripts, old.scripts);
+      expect(subject.changes!.newHosts, ['new.com']);
+    },
+  );
+
+  test('the review of an installed plugin reads its folder', () async {
+    await install(old);
+    final row = (await h.container.read(pluginRowsProvider).liveById(id))!;
+    final provider = installedReviewSubjectProvider(row);
+    h.addListener(h.container.listen(provider, (_, _) {}));
+    final subject = (await h.container.read(provider.future))!;
+    expect(subject.sha256, old.sha256);
+    expect(subject.package.scripts, old.scripts);
+    expect(subject.installed, isNull);
+    expect(subject.changes, isNull);
   });
 
   test('an installed plugin is read from its folder; null when gone', () async {

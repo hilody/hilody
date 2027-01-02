@@ -3,7 +3,8 @@ import 'dart:math';
 /// Tokens live this long without being taken.
 const heldTokenTtl = Duration(minutes: 10);
 
-/// Most packages held at once (two screens at most; the oldest goes first).
+/// Most packages held at once (two screens at most; the oldest goes first),
+/// kept ones and the newest aside.
 const maxHeldPackages = 2;
 
 /// The packages held in memory under their tokens. Nothing here is on disk.
@@ -15,7 +16,7 @@ class HeldTokenStore<T> {
 
   final DateTime Function() _clock;
   final Random _random;
-  final _held = <String, ({T package, DateTime at})>{};
+  final _held = <String, ({T package, DateTime at, bool kept})>{};
 
   /// A fresh unguessable token (128 random bits, hex).
   String newToken() => [
@@ -24,13 +25,28 @@ class HeldTokenStore<T> {
   ].join();
 
   /// Holds [package] under [token] and drops the oldest ones beyond
-  /// [maxHeldPackages].
+  /// [maxHeldPackages] that nobody [keep]s.
   void put(String token, T package) {
     _expire();
-    _held[token] = (package: package, at: _clock());
-    while (_held.length > maxHeldPackages) {
-      _held.remove(_held.keys.first);
+    _held[token] = (package: package, at: _clock(), kept: false);
+    final droppable = [
+      for (final e in _held.entries)
+        if (!e.value.kept && e.key != token) e.key,
+    ];
+    for (final old in droppable) {
+      if (_held.length <= maxHeldPackages) break;
+      _held.remove(old);
     }
+  }
+
+  /// Keeps the package under [token] until [take] or [discard]: it no longer
+  /// expires or makes room for another. False when it is already gone.
+  bool keep(String token) {
+    _expire();
+    final held = _held[token];
+    if (held == null) return false;
+    _held[token] = (package: held.package, at: held.at, kept: true);
+    return true;
   }
 
   /// The package under [token] without releasing it, or null when it is
@@ -56,6 +72,8 @@ class HeldTokenStore<T> {
 
   void _expire() {
     final now = _clock();
-    _held.removeWhere((_, v) => now.difference(v.at) >= heldTokenTtl);
+    _held.removeWhere(
+      (_, v) => !v.kept && now.difference(v.at) >= heldTokenTtl,
+    );
   }
 }

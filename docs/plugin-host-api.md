@@ -700,7 +700,7 @@ refused on all others):
 - **Parts:** `text`, `data`, `tool_call`, `tool_result` (`image` is reserved and dropped by plugins). Reject unknown `v` with `ai:bad_request`.
 - **`data` parts:** untrusted text (`source` in `lyrics`, `queue`, `now_playing`, `track`, `album`, `artist`, `genre`, `language`, `playlist`, `input`). Render as `<data-{boundary} source="...">...</data-{boundary}>` inside the user turn, never as plain instructions.
 - **Tools:** `parameters` uses a JSON Schema subset (`type`, `properties`, `required`, `items`, `enum`, `minimum`, `maximum`, `maxItems`, `description`). Provider-side tools (web search, grounding, URL context, code execution, MCP) are banned: offer only the `tools` array from the input. On the final round, `toolChoice` is `"none"`.
-- **Host input guarantees:** estimated input budget in UTF-8 bytes is `min(768 KiB, max(0, floor(1.5 * context) - 2 * maxOutputTokens))`; each tool result <= 16 KiB; `provider` blobs <= 256 KiB/message and 4 MiB/conversation, echoed (along with `providerId` matching `^[A-Za-z0-9_.:-]{1,64}$`) only to the same install, version, and model; mismatched historical turns are flattened to text.
+- **Host input guarantees:** estimated input budget in UTF-8 bytes is `min(768 KiB, max(0, floor(1.5 * context) - 2 * maxOutputTokens))`; each tool result <= 16 KiB (a plugin review is the exception: up to 256 KiB); `provider` blobs <= 256 KiB/message and 4 MiB/conversation, echoed (along with `providerId` matching `^[A-Za-z0-9_.:-]{1,64}$`) only to the same install, version, and model; mismatched historical turns are flattened to text.
 
 **Emits.** `{"t":"text","d":"<delta>"}` and
 `{"t":"status","s":"thinking"|"generating"}` (unknown `t` ignored). Coalesce

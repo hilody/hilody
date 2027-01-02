@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../database/database.dart';
 import '../../plugins/data/store/plugin_row_types.dart';
+import '../../plugins/domain/package/chat_spec.dart';
 import '../../plugins/domain/package/plugin_kind.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
@@ -58,42 +59,81 @@ class SessionEnvironment implements LoopEnvironment {
     );
   }
 
-  /// The plugin of [conversation], or null when it is not installed, not
-  /// the generation the chat was bound to, broken, or no model is chosen.
-  /// The model is the chat's own, else the plugin settings' `model`.
   @override
-  Future<LoopPlugin?> plugin(AiConversation conversation) async {
-    final installId = conversation.installId;
-    if (installId == null) return null;
-    final rows = _ref.read(pluginRowsProvider);
-    final row = await rows.liveById(installId);
-    if (row == null || row.installedAt != conversation.installGeneration) {
-      return null;
-    }
-    final manifest = rows.manifestOf(row);
-    final spec = manifest?.chat;
-    if (manifest == null || spec == null) return null;
-    final config = await _ref
-        .read(pluginConfigStoreProvider)
-        .configForRun(installId);
-    final configured = config['model'];
-    final model = conversation.model?.trim().isNotEmpty == true
-        ? conversation.model!
-        : (configured is String && configured.trim().isNotEmpty
-              ? configured
-              : null);
-    if (model == null) return null;
-    final maxOutput = config['maxOutputTokens'];
-    return LoopPlugin(
-      installId: installId,
-      installGeneration: row.installedAt,
-      version: row.version,
-      model: model,
-      capabilities: spec.capabilitiesOf(model),
-      maxOutputTokens: maxOutput is int ? maxOutput : null,
-      pausedUntil: _ref.read(pluginPausesProvider).until(installId),
-    );
+  Future<LoopPlugin?> plugin(AiConversation conversation) =>
+      loopPluginFor(_ref, conversation);
+}
+
+/// [LoopEnvironment] of a plugin review: no tools (the review engine brings
+/// its own), none of the user's instructions, and trackers of its own, since
+/// its conversation numbers are those of another database than the chat's.
+class ReviewEnvironment implements LoopEnvironment {
+  ReviewEnvironment(this._ref);
+
+  final Ref _ref;
+
+  @override
+  final AiToolRegistry registry = AiToolRegistry(const []);
+
+  @override
+  ToolEnv get toolEnv => sessionToolEnv(_ref);
+
+  @override
+  final DetachedWriteTracker detachedWrites = DetachedWriteTracker();
+
+  @override
+  final StopDebtTracker stopDebt = StopDebtTracker();
+
+  @override
+  Future<LoopSettings> settings() async => const LoopSettings();
+
+  @override
+  Future<LoopPlugin?> plugin(AiConversation conversation) =>
+      loopPluginFor(_ref, conversation);
+}
+
+/// The plugin of [conversation], or null when it is not installed, not
+/// the generation the chat was bound to, broken, or no model is chosen.
+/// The model is the chat's own, else the plugin settings' `model`.
+Future<LoopPlugin?> loopPluginFor(Ref ref, AiConversation conversation) async {
+  final installId = conversation.installId;
+  if (installId == null) return null;
+  final rows = ref.read(pluginRowsProvider);
+  final row = await rows.liveById(installId);
+  if (row == null || row.installedAt != conversation.installGeneration) {
+    return null;
   }
+  final manifest = rows.manifestOf(row);
+  final spec = manifest?.chat;
+  if (manifest == null || spec == null) return null;
+  final config = await ref
+      .read(pluginConfigStoreProvider)
+      .configForRun(installId);
+  final configured = config['model'];
+  final model = conversation.model?.trim().isNotEmpty == true
+      ? conversation.model!
+      : (configured is String && configured.trim().isNotEmpty
+            ? configured
+            : null);
+  if (model == null) return null;
+  final maxOutput = config['maxOutputTokens'];
+  return LoopPlugin(
+    installId: installId,
+    installGeneration: row.installedAt,
+    version: row.version,
+    model: model,
+    capabilities: spec.capabilitiesOf(model),
+    maxOutputTokens: maxOutput is int ? maxOutput : null,
+    pausedUntil: ref.read(pluginPausesProvider).until(installId),
+  );
+}
+
+/// How long a chat run of [installId] may stay silent.
+Future<Duration> pluginIdleTimeout(Ref ref, String installId) async {
+  final rows = ref.read(pluginRowsProvider);
+  final row = await rows.liveById(installId);
+  final sec = row == null ? null : rows.manifestOf(row)?.chat?.idleTimeoutSec;
+  return Duration(seconds: sec ?? chatDefaultIdleTimeoutSec);
 }
 
 /// Whether [conversation] can send through its plugin now, read from the
