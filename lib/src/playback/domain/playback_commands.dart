@@ -30,6 +30,12 @@ abstract interface class PlaybackCommands {
 
   /// Appends new entries at the end. Same empty-queue rule.
   Future<void> enqueue(List<TrackId> tracks);
+
+  /// Appends [tracks] at the end of the queue that was started with exactly
+  /// this [owner] object (`playTracks(context: owner)`). Returns false and
+  /// changes nothing when that queue is gone or empty. Never starts, resumes
+  /// or moves playback, and never replaces a queue.
+  Future<bool> appendTo(PlayContext owner, List<TrackId> tracks);
 }
 
 /// A play was refused because every song in the list is an online one whose

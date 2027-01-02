@@ -53,6 +53,9 @@ class _FakeCommands implements PlaybackCommands {
 
   @override
   Future<void> enqueue(List<TrackId> tracks) async {}
+
+  @override
+  Future<bool> appendTo(PlayContext owner, List<TrackId> tracks) async => true;
 }
 
 List<OnlineCard> songs(int n) => [

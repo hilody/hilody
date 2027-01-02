@@ -104,6 +104,8 @@ class OnlineFetchPlay {
   /// it plays nothing and answers [OnlinePlayResult.superseded]. A failed or
   /// empty fetch answers [OnlinePlayResult.failed]. [shuffle] starts from a
   /// random track. [title] is the card's title: the queue is named after it.
+  /// [playList] takes the fetched cards instead, for a source whose songs have
+  /// no rows of their own.
   Future<OnlinePlayResult> play(
     String installId,
     String sourceName,
@@ -112,6 +114,7 @@ class OnlineFetchPlay {
     required RunCancel cancel,
     required String title,
     bool shuffle = false,
+    Future<OnlinePlayResult> Function(List<OnlineCard> cards)? playList,
   }) async {
     // reuse-ok: play-request: fetch-then-play, number taken on press, isNewest right before playFrom
     final request = requests.begin();
@@ -132,6 +135,7 @@ class OnlineFetchPlay {
         return OnlinePlayResult.failed;
       case OnlineOk(:final value):
         if (value.isEmpty) return OnlinePlayResult.failed;
+        if (playList != null) return playList(value);
         return action.playFrom(
           installId,
           sourceName,

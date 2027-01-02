@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/page_shortcut.dart' show pageTakesKeys;
 import '../../domain/contract/online_card.dart';
-import '../../domain/match/play_result.dart';
+import '../../domain/tracks/online_play_context.dart';
+import '../../domain/tracks/play_window.dart';
+import '../../state/match/list_feeder.dart';
 import '../../state/match/match_states.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/online_play.dart';
@@ -18,8 +20,9 @@ import '../match/playable_ids.dart' show wantedSongOf;
 /// work. True when it plays now. The messenger and texts are taken before the first await; [mounted]
 /// says whether the page is still there when the rows are written.
 ///
-/// A source that cannot play instead looks up a version of the one song at
-/// [index] (the first without one) and plays that.
+/// A source that cannot play instead looks up versions: of the song at [index]
+/// and the ones after it, or of the whole [queue] ([index] null, or
+/// [shuffle]), see [ListFeeder].
 Future<bool> playOnlineCard(
   BuildContext context,
   WidgetRef ref, {
@@ -33,12 +36,15 @@ Future<bool> playOnlineCard(
   OnlinePlayPage? page,
 }) async {
   if (ref.read(onlineCapabilitiesProvider(installId))?.plays == false) {
-    final at = index ?? 0;
-    if (at < 0 || at >= queue.length) return false;
-    return _playMatched(
+    final at = shuffle ? null : index;
+    if (queue.isEmpty || at != null && (at < 0 || at >= queue.length)) {
+      return false;
+    }
+    return playViewOnlyCards(
       context,
       installId: installId,
-      card: queue[at],
+      cards: queue,
+      tapped: at,
       sourceName: sourceName,
       page: page,
       shuffle: shuffle,
@@ -66,48 +72,92 @@ Future<bool> playOnlineCard(
   return result == OnlinePlayResult.played;
 }
 
-Future<bool> _playMatched(
+/// The longest list one play of a view-only source goes through.
+const _listMax = 200;
+
+/// Plays songs of a view-only source. [tapped] is the song the user chose: it
+/// plays (or asks) and the rows after it follow. Null plays them all, from the
+/// first that has a version.
+Future<bool> playViewOnlyCards(
   BuildContext context, {
   required String installId,
-  required OnlineCard card,
+  required List<OnlineCard> cards,
   required String sourceName,
-  required OnlinePlayPage? page,
-  required bool shuffle,
   required bool Function() mounted,
+  int? tapped,
+  OnlinePlayPage? page,
+  bool shuffle = false,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
   // The row may be gone by the time the lookup answers.
-  final controller = ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(matchControllerProvider.notifier);
-  final PlayKey key = (installId: installId, itemId: card.id);
-  final wanted = wantedSongOf(card);
-  var outcome = await controller.play(
-    key,
-    wanted,
-    sourceName: sourceName,
-    page: page,
-    shuffle: shuffle,
-  );
-  if (outcome case MatchAsk(:final versions, :final failed)) {
-    // A covered page keeps its rows "not sure"; nothing opens over another.
-    if (!mounted() || !context.mounted || !pageTakesKeys(context)) return false;
-    final picked = await showChooseVersionSheet(
-      context,
-      wanted: wanted,
-      versions: versions,
-      failed: failed,
-    );
-    if (picked == null) return false;
-    outcome = await controller.choose(
-      key,
-      picked,
+  final container = ProviderScope.containerOf(context, listen: false);
+  final controller = container.read(matchControllerProvider.notifier);
+  final feeder = container.read(listFeederProvider);
+  var ordered = cards;
+  var from = tapped ?? 0;
+  if (shuffle) {
+    ordered = List.of(cards)..shuffle();
+  } else if (container.read(playQueueProvider).state().shuffled) {
+    // The player's shuffle is on, so as `playTracks` does for a source that
+    // plays: the chosen song (else the first), then all the others, the ones
+    // before it too, in random order.
+    final (:items, :index) = playWindow(cards, from, max: _listMax);
+    final others = List.of(items)
+      ..removeAt(index)
+      ..shuffle();
+    ordered = [items[index], ...others];
+    from = 0;
+  }
+  final songs = <MatchSong>[
+    for (final card in ordered.skip(from).take(_listMax))
+      (
+        key: (installId: installId, itemId: card.id),
+        wanted: wantedSongOf(card),
+      ),
+  ];
+
+  MatchOutcome outcome;
+  if (tapped == null) {
+    outcome = await feeder.playAll(
+      songs,
       sourceName: sourceName,
       page: page,
-      wanted: wanted,
+      shuffle: shuffle,
     );
+  } else {
+    final (:key, :wanted) = songs.first;
+    // One object per play: the rest of the list is appended to exactly it.
+    final owner = onlinePlayContext(sourceName, page: page);
+    outcome = await controller.play(
+      key,
+      wanted,
+      sourceName: sourceName,
+      context: owner,
+    );
+    if (outcome case MatchAsk(:final versions, :final failed)) {
+      // A covered page keeps its rows "not sure"; nothing opens over another.
+      if (!mounted() || !context.mounted || !pageTakesKeys(context)) {
+        return false;
+      }
+      final picked = await showChooseVersionSheet(
+        context,
+        wanted: wanted,
+        versions: versions,
+        failed: failed,
+      );
+      if (picked == null) return false;
+      outcome = await controller.choose(
+        key,
+        picked,
+        sourceName: sourceName,
+        wanted: wanted,
+        context: owner,
+      );
+    }
+    if (outcome case MatchPlayed(started: true)) {
+      feeder.follow(owner, songs.sublist(1));
+    }
   }
   switch (outcome) {
     case MatchPlayed(:final started):

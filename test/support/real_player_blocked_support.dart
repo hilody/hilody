@@ -125,6 +125,10 @@ class RealPlayerCommands extends FakePlaybackCommands {
 
   @override
   Future<void> enqueue(List<TrackId> tracks) => _player.enqueue(tracks);
+
+  @override
+  Future<bool> appendTo(PlayContext owner, List<TrackId> tracks) =>
+      _player.appendTo(owner, tracks);
 }
 
 /// A queue of files that is playing, read back later to prove a refused play

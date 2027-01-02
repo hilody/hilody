@@ -962,6 +962,20 @@ class PlayerController implements PlaybackCommands {
     });
   }
 
+  // Identity, not `==`: playing the same list again makes an equal context
+  // for another queue. A sleep fade goes on, as the user pressed nothing.
+  @override
+  Future<bool> appendTo(PlayContext owner, List<TrackId> tracks) =>
+      _cmd(() async {
+        if (tracks.isEmpty ||
+            _queue.items.isEmpty ||
+            !identical(_context, owner)) {
+          return false;
+        }
+        await _applyEdit(q.enqueue(_queue, tracks, _keys));
+        return true;
+      }, keepsSleepFade: true);
+
   // ---- transport ----
 
   Future<void> play() => _cmd(() async {
@@ -972,7 +986,8 @@ class PlayerController implements PlaybackCommands {
     _startPlaying();
   });
 
-  /// Play intent on. After the queue ran out, play starts it over from the
+  /// Play intent on. After the queue ran out, play goes to what was added
+  /// behind the finished entry; with nothing there it starts over from the
   /// first entry in play order.
   ///
   /// [asked] false: nobody pressed anything (sound came back), so the entry
@@ -980,12 +995,12 @@ class PlayerController implements PlaybackCommands {
   void _startPlaying({bool asked = true}) {
     // Read first: the jump below turns a stopped intent into playing.
     final starting = _intent != PlayIntent.playing;
-    // A queue that ran out starts over: nobody chose its first song.
+    // A queue that ran out moves on: nobody chose the song it moves to.
     if (asked && !_loadedOk && !_atEnd) {
       _askedEntry = _queue.currentItem?.entryId;
     }
     if (_atEnd) {
-      _jump(0);
+      _jump(nextIndex(_queue, auto: false) ?? 0);
     } else {
       _thaw();
       _endFailRun();
@@ -1009,7 +1024,13 @@ class PlayerController implements PlaybackCommands {
   Future<void> pause({bool immediate = false}) =>
       _cmd(() => _pauseBody(immediate: immediate));
 
+  /// Moves on with every pause asked for. A list still looking for its first
+  /// song gives up on it; one song being looked up does not.
+  int get pauses => _pauses;
+  int _pauses = 0;
+
   Future<void> _pauseBody({bool immediate = false}) async {
+    _pauses++;
     _silenceHold = null;
     if (_intent == PlayIntent.playing) {
       _noteLoadToStop();

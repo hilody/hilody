@@ -17846,6 +17846,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineMenuBarLoading => 'Loading songs';
 
   @override
+  String onlineMatchSkippedUnsure(String title) {
+    return 'Skipped “$title”: not sure it\'s the right one';
+  }
+
+  @override
+  String onlineMatchSkippedMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skipped $count songs',
+      one: 'Skipped 1 song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onlineMatchListStopped =>
+      'Stopped: 5 songs in a row couldn\'t be played';
+
+  @override
   String get onlineMatchChoose => 'Choose version';
 
   @override

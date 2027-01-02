@@ -28,6 +28,11 @@ final class EnqueueCall extends PlayCall {
   const EnqueueCall(super.tracks);
 }
 
+final class AppendCall extends PlayCall {
+  const AppendCall(this.owner, super.tracks);
+  final PlayContext owner;
+}
+
 /// Records calls and applies the same argument validation as the real
 /// player (an empty list or a bad index throws and records nothing).
 // reuse-ok: test-fake: the shared fake
@@ -64,4 +69,10 @@ class FakePlaybackCommands implements PlaybackCommands {
   @override
   Future<void> enqueue(List<TrackId> tracks) async =>
       calls.add(EnqueueCall(List.of(tracks)));
+
+  @override
+  Future<bool> appendTo(PlayContext owner, List<TrackId> tracks) async {
+    calls.add(AppendCall(owner, List.of(tracks)));
+    return true;
+  }
 }
