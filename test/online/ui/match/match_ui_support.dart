@@ -50,13 +50,14 @@ List<Override> matchOverrides(
   Map<String, MatchedTrack> matched = const {},
   MemorySettingsStore? settings,
   List<String> sources = const ['yt'],
+  PlayQueue? queue,
 }) => [
   onlineCapabilitiesProvider('audius').overrideWithValue(viewOnly),
   matchedTracksProvider('audius').overrideWith((ref) => Stream.value(matched)),
   playMatcherProvider.overrideWithValue(matcher),
   playbackCommandsProvider.overrideWithValue(commands),
   playOverrulesProvider.overrideWithValue(ValueNotifier(0)),
-  playQueueProvider.overrideWithValue(noPlayQueue),
+  playQueueProvider.overrideWithValue(queue ?? noPlayQueue),
   playingSourcesProvider.overrideWithValue(
     AsyncData([for (final id in sources) playingRow(id)]),
   ),
