@@ -30,6 +30,7 @@ final PlayQueue noPlayQueue = (
   context: () => null,
   state: () => const QueueState(),
   changes: () => const Stream.empty(),
+  pauses: () => 0,
 );
 
 /// The install `yt` is named YouTube.

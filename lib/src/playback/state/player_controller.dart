@@ -1023,7 +1023,13 @@ class PlayerController implements PlaybackCommands {
   Future<void> pause({bool immediate = false}) =>
       _cmd(() => _pauseBody(immediate: immediate));
 
+  /// Moves on with every pause asked for. A list still looking for its first
+  /// song gives up on it; one song being looked up does not.
+  int get pauses => _pauses;
+  int _pauses = 0;
+
   Future<void> _pauseBody({bool immediate = false}) async {
+    _pauses++;
     _silenceHold = null;
     if (_intent == PlayIntent.playing) {
       _noteLoadToStop();

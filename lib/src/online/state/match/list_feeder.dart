@@ -95,15 +95,14 @@ class ListFeeder {
     bool shuffle = false,
   }) {
     final requests = _ref.read(playRequestsProvider.notifier);
-    final overrules = _ref.read(playOverrulesProvider);
+    final untouched = playerUntouched(_ref.container);
     // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
     final request = requests.begin();
-    final before = overrules.value;
     final feed = _Feed(
       songs,
       onlinePlayContext(sourceName, page: page),
       shuffle: shuffle,
-      newest: () => requests.isNewest(request) && overrules.value == before,
+      newest: () => requests.isNewest(request) && untouched(),
     );
     unawaited(_run(feed));
     return feed.first.future;
@@ -269,6 +268,11 @@ class ListFeeder {
           return false;
         }
       case RateLimited(:final until):
+        // Music must not start by itself a rest after the press.
+        if (!feed.started) {
+          feed.first.complete(const MatchError());
+          return false;
+        }
         // The same song again once the rest is over; not counted.
         await _rest(feed, until);
       case Offline():

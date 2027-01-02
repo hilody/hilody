@@ -9,6 +9,7 @@ import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/failure/online_failure.dart';
 import '../../state/actions/online_fetch_play.dart';
+import '../../state/match/match_states.dart';
 import '../../state/search/online_play.dart';
 import '../match/playable_ids.dart' show isViewOnlySource;
 import '../search/play_feedback.dart';
@@ -29,6 +30,9 @@ Future<void> playDetailCard(
 }) async {
   final failed = AppLocalizations.of(context).libraryPlayFailed;
   final messenger = ScaffoldMessenger.maybeOf(context);
+  final viewOnly = isViewOnlySource(container, installId);
+  // A pause or Stop while the page is fetched counts too.
+  final untouched = viewOnly ? playerUntouched(container) : null;
   final result = await container
       .read(onlineFetchPlayProvider)
       .play(
@@ -39,10 +43,10 @@ Future<void> playDetailCard(
         title: card.title,
         cancel: cancel,
         shuffle: shuffle,
-        playList: !isViewOnlySource(container, installId)
+        playList: !viewOnly
             ? null
             : (cards) async {
-                if (cancel.isCancelled || !context.mounted) {
+                if (cancel.isCancelled || !context.mounted || !untouched!()) {
                   return OnlinePlayResult.superseded;
                 }
                 final played = await playViewOnlyCards(

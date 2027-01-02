@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/online/domain/match/play_result.dart';
+import 'package:hilody/src/online/state/match/match_states.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 
 import 'list_feeder_support.dart';
@@ -17,8 +18,8 @@ void main() {
     expect(rig.queue, [0]);
   }
 
-  void answer() =>
-      rig.matcher.lookups.first.answer(Matched(rig.matcher.tracks[1]));
+  void answer([int song = 1]) =>
+      rig.matcher.lookups.first.answer(Matched(rig.matcher.tracks[song]));
 
   test('a cleared queue gets nothing and stays silent', () async {
     await looking();
@@ -51,6 +52,51 @@ void main() {
     answer();
     await rig.settle();
     expect(rig.queue, [0, 1, 2, 3]);
+  });
+
+  /// ▶ on a second list while the first one plays, its first song still being
+  /// looked up.
+  Future<({Future<MatchOutcome> outcome})> pressed() async {
+    await rig.playAll(3);
+    rig.matcher.held.add(4);
+    final outcome = rig.feeder.playAll([song(4)], sourceName: 'Apple Music');
+    await rig.settle();
+    return (outcome: outcome);
+  }
+
+  final meanwhile = <String, Future<void> Function()>{
+    'Pause': () => rig.sleep.h.c.pause(),
+    'the play button': () => rig.sleep.h.c.playPause(),
+    'Stop': () => rig.sleep.h.c.stop(),
+    // A play that takes no play request, as an AI tool's or a restore.
+    'another queue': () => rig.sleep.h.c.playTracks(
+      [rig.sleep.h.tracks[9]],
+      startIndex: 0,
+      context: PlayContext(PlayContextKind.album, label: 'A'.toString()),
+    ),
+  };
+  for (final e in meanwhile.entries) {
+    test('${e.key} while the first song is looked up: it does not play', () async {
+      final press = await pressed();
+      await e.value();
+      await rig.settle();
+      final queue = rig.queue;
+      final intent = rig.sleep.h.c.intent;
+      answer(4);
+      expect(await press.outcome, isA<MatchIgnored>());
+      await rig.settle();
+      expect(rig.queue, queue);
+      expect(rig.sleep.h.c.intent, intent);
+    });
+  }
+
+  test('a rate limit before the first song ends the press at once', () async {
+    rig.matcher.scripted[0] = [
+      RateLimited(DateTime.now().add(const Duration(minutes: 1))),
+    ];
+    expect(await rig.playAll(3), isA<MatchError>());
+    expect(rig.looked, [0]);
+    expect(rig.queue, isEmpty);
   });
 
   for (final paused in [false, true]) {
