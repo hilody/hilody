@@ -54,9 +54,18 @@ final remotePlaybackProvider = Provider<RemotePlayback>(
   (ref) => const NoRemotePlayback(),
 );
 
-/// Opens the bytes of remote tracks. The library module overrides it for
-/// cloud accounts (lib/hilody.dart); default: nothing can be opened.
-final trackBytesProvider = Provider<TrackBytes>((ref) => const NoTrackBytes());
+/// The app's own way to the bytes of remote tracks. The library module
+/// overrides it for cloud accounts (lib/hilody.dart); default: nothing can be
+/// opened.
+final baseTrackBytesProvider = Provider<TrackBytes>(
+  (ref) => const NoTrackBytes(),
+);
+
+/// What callers open bytes with. An extension may override it and hand the
+/// other tracks to [baseTrackBytesProvider].
+final trackBytesProvider = Provider<TrackBytes>(
+  (ref) => ref.watch(baseTrackBytesProvider),
+);
 
 /// Local copies kept by an extension; null when no extension keeps any.
 /// The app root overrides it from the extension registry.

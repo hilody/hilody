@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
 
@@ -21,7 +22,7 @@ void main() {
       "export 'src/platform/domain/network_cost.dart';",
       "export 'src/platform/state/network_cost_provider.dart' show networkCostProvider;",
       "export 'src/playback/domain/track_bytes.dart';",
-      "export 'src/playback/state/playback_data_providers.dart' show trackBytesProvider;",
+      "export 'src/playback/state/playback_data_providers.dart' show baseTrackBytesProvider, trackBytesProvider;",
     ]);
   });
 
@@ -45,6 +46,15 @@ void main() {
     expect(trackBytesProvider, isNotNull);
     expect(networkCostProvider, isNotNull);
     expect(formatBytes(0, 'en'), isNotEmpty);
+  });
+
+  test('an override of the base provider is what callers get', () {
+    const base = NoTrackBytes();
+    final container = ProviderContainer(
+      overrides: [baseTrackBytesProvider.overrideWithValue(base)],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(trackBytesProvider), same(base));
   });
 
   test('an extension reaches what it draws the three places with', () {

@@ -134,7 +134,7 @@ export 'src/platform/domain/network_cost.dart';
 export 'src/platform/state/network_cost_provider.dart' show networkCostProvider;
 export 'src/playback/domain/track_bytes.dart';
 export 'src/playback/state/playback_data_providers.dart'
-    show trackBytesProvider;
+    show baseTrackBytesProvider, trackBytesProvider;
 
 // What the Offline tab, the Home shelf and the Settings block of an extension
 // are built from. Filter field, shelf, cards and notices come from hilody_ui.
@@ -480,7 +480,7 @@ final openCloudAccountReAddOverride = openCloudAccountReAddProvider
     );
 
 /// Opens the bytes of cloud songs for work that is not playback.
-final cloudTrackBytesOverride = trackBytesProvider.overrideWith(
+final cloudTrackBytesOverride = baseTrackBytesProvider.overrideWith(
   (ref) => CloudTrackBytes(
     db: ref.watch(appDatabaseProvider),
     sessions: ref.watch(cloudAccountSessionsProvider),
