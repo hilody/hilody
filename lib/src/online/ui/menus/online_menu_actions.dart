@@ -263,7 +263,7 @@ class OnlineMenuActions {
     final List<TrackId> ids;
     String? note;
     try {
-      if (isViewOnlySource(container, installId)) {
+      if (installId.isEmpty) {
         final matched = await matchAll(
           context,
           container,

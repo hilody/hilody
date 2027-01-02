@@ -142,7 +142,7 @@ class MatchAll {
               song.key,
               song.wanted,
               sources: sources,
-              background: true,
+              background: false,
               keep: true,
               cancel: _cancel,
             );
@@ -175,7 +175,7 @@ class MatchAll {
           _ids.add(track);
           _streak = 0;
         // A source that did not answer may have the song.
-        case Unsure() || NotFound() when threw || result.failed.isNotEmpty:
+        case Unsure() || NotFound() when threw:
           _unreached++;
           // One broken source among several does not stop the run.
           final nobody = threw || result.failed.length >= sources.length;

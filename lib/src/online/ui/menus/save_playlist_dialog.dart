@@ -260,7 +260,6 @@ class _MatchAllDialogState extends State<_MatchAllDialog> with KModalCloseOnce {
   @override
   void dispose() {
     _match.state.removeListener(_onState);
-    if (!closing && _match.state.value is! MatchAllFailed) _match.cancel();
     super.dispose();
   }
 
@@ -295,7 +294,7 @@ class _MatchAllDialogState extends State<_MatchAllDialog> with KModalCloseOnce {
                 Semantics(
                   liveRegion: true,
                   child: Text(switch (reason) {
-                    MatchAllStop.offline => l10n.onlineOfflineTitle,
+                    MatchAllStop.offline => l10n.onlineMatchResting,
                     MatchAllStop.limited => l10n.onlineMatchResting,
                     MatchAllStop.broken => l10n.onlineMatchSourceError,
                     MatchAllStop.unread => l10n.onlineMatchSourcesUnread,

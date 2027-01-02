@@ -144,7 +144,7 @@ Future<void> openOnlineCardMenu(
     Future<void> queueCard({required bool next}) async {
       final cards = await tracks();
       if (cards == null || !root.mounted) return;
-      await acts.queueAll(root, runner, cards, next: next, name: card.title);
+      await acts.queue(root, runner, cards, next: next);
     }
 
     final spec = buildOnlineCardMenu(

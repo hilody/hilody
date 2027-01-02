@@ -233,7 +233,7 @@ Future<void> saveToLibraryGuarded(
   if (!root.mounted) return;
   // No saved album for a view-only source: saved items hold their own source's
   // songs. The versions go into the library one by one.
-  if (isViewOnlySource(container, installId)) {
+  if (installId.isEmpty) {
     await _matchAndAdd(
       container,
       root,
@@ -400,7 +400,7 @@ Future<void> _saveAsNewPlaylist(
         (snapshot.total ?? 0) > maxPagedRows;
   }
   if (!root.mounted) return;
-  if (isViewOnlySource(container, installId)) {
+  if (installId.isNotEmpty) {
     await _matchAndSave(
       container,
       root,
@@ -472,9 +472,7 @@ Future<void> _matchAndSave(
       showAppSnackBarOn(
         messenger,
         [
-          matched.capped
-              ? l10n.onlineSavedCapped(name, maxMatchedSongs)
-              : stoppedEarly
+          stoppedEarly
               ? l10n.onlineSavedCutShort(name, count)
               : l10n.onlineMatchSaved(count),
           ?matchedNote(l10n, matched, capped: false),

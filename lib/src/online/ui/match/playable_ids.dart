@@ -174,12 +174,6 @@ Future<MatchedSongs?> matchAll(
           capped: match.capped,
         );
       }
-      if (navigator.mounted) {
-        await showNoPlayerDialog(
-          navigator.context,
-          sourceName: onlineSourceName(container, installId),
-        );
-      }
       return null;
     }
     final text = !match.cancelled && state is MatchAllFailed
@@ -202,7 +196,7 @@ String? matchedNote(
   bool capped = true,
 }) {
   final parts = [
-    if (capped && matched.capped) l10n.onlineMatchCapped(maxMatchedSongs),
+    if (capped && !matched.capped && matched.capped) l10n.onlineMatchCapped(maxMatchedSongs),
     if (matched.skipped > 0) l10n.onlineMatchSkipped(matched.skipped),
     if (matched.unreached > 0) l10n.onlineMatchUnreached(matched.unreached),
   ];

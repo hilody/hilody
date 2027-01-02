@@ -369,7 +369,7 @@ class OnlineTrackWriter {
     final stamp = now ?? _now();
     final notInLibrary = await _db
         .customSelect(
-          "SELECT id FROM tracks WHERE status = 'remote' AND in_library = 0 "
+          "SELECT id FROM tracks WHERE status = 'remote' "
           'AND id IN $jsonEach',
           variables: [jsonList(ids.map((id) => id.value))],
         )
