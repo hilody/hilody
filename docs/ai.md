@@ -244,8 +244,8 @@ the error and stack trace while storing `'tool failed'`.
       many rows fit) before calling
       `OnlineTrackWriter.insertMissingCards` so only kept songs are inserted
       (0-song pages do not insert; existing Library rows are untouched with no
-      table notifications; `home` returns tabs + first tab's non-lazy sections
-      only; album/playlist `description` is omitted and all text runs through
+      table notifications; `home` returns tabs + the cards of the first tab's
+      non-lazy sections; album/playlist `description` is omitted and all text runs through
       `sanitizeText`). Unreferenced hidden remote rows expire via 24 h GC
       (`docs/database.md`); stale song ids return `"not found (online results
       expire after a day; search again)"`.

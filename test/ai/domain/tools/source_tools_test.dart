@@ -881,4 +881,27 @@ void main() {
       },
     );
   });
+
+  test('the rows kept before storing leave room for the play counts', () {
+    int kept({int? plays}) => pickSourceRows(
+      sourceName: 'Source',
+      info: null,
+      songs: [
+        for (var i = 0; i < 50; i++)
+          SourceSongRow(
+            trackId: 0,
+            title: 'T' * 180,
+            artist: 'A' * 180,
+            plays: plays,
+          ),
+      ],
+      collections: const [],
+      tabs: const [],
+      dropped: 0,
+      hasNext: false,
+    ).songs;
+
+    expect(kept(), lessThan(50));
+    expect(kept(plays: 10000000000000), lessThan(kept()));
+  });
 }
