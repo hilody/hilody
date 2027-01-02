@@ -98,6 +98,17 @@ void main() {
     );
   }
 
+  test('a pause while the first song is looked up ends the search', () async {
+    final press = await pressed();
+    await rig.sleep.h.c.pause();
+    await rig.settle();
+    final looked = [...rig.looked];
+    rig.matcher.lookups.first.answer(const NotFound());
+    expect(await press.outcome, isA<MatchIgnored>());
+    await rig.settle();
+    expect(rig.looked, looked);
+  });
+
   test('▶ then another play while the first song is looked up', () async {
     final press = await pressed();
     rig.sleep.container.read(playRequestsProvider.notifier).begin();

@@ -135,4 +135,25 @@ void main() {
     expect(rig.queue, [0, 1, 2]);
     expect(rig.notices, isEmpty);
   });
+
+  test('a source that rests again is not waited for twice', () async {
+    rig.matcher.scripted[1] = [
+      for (var i = 0; i < 3; i++)
+        NotFound(
+          failed: {
+            'yt': OnlineFailure(
+              OnlineFailureKind.rateLimited,
+              until: DateTime.now(),
+            ),
+          },
+        ),
+    ];
+    await rig.playAll(3);
+    // reuse-ok: test-real-sleep: simulated-latency: the shortest rest is a real second
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    await rig.settle();
+    expect(rig.looked, [0, 1, 1, 2]);
+    expect(rig.queue, [0, 2]);
+    expect(rig.notices, [skipped(1)]);
+  });
 }
