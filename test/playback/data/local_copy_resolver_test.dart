@@ -147,6 +147,7 @@ void main() {
     keep(id);
     final replaced = <Playable>[
       _stream(_cloud),
+      _stream(const PluginOrigin('inst')),
       const Unplayable(UnplayableReason.remote),
       const Unplayable(UnplayableReason.missing, origin: _cloud),
     ];
@@ -156,7 +157,6 @@ void main() {
     }
     final kept = <Playable>[
       const LocalFile('/music/a.flac', 1),
-      _stream(const PluginOrigin('inst')),
       const Unplayable(UnplayableReason.missing),
       const Unplayable(UnplayableReason.missing, origin: PluginOrigin('inst')),
       for (final reason in UnplayableReason.values)
@@ -184,8 +184,57 @@ void main() {
     expect(await one(), isA<LocalCopy>());
   });
 
+  test(
+    'the song of a plugin plays its copy, a locked one only after a lapse',
+    () async {
+      final plugin = await addSource(db, kind: SourceKind.plugin, root: 'inst');
+      final song = await addTrack(
+        db,
+        plugin,
+        locator: 'p',
+        status: TrackStatus.remote,
+      );
+      put('$song.flac');
+      keep(song);
+      var lapsed = false;
+      var locked = <String>{};
+      resolver = LocalCopyResolver(
+        inner,
+        db,
+        copies: copies,
+        dataDir: data.path,
+        lapsed: (kind) => kind == SourceKind.plugin && lapsed,
+        lockedPlugins: () async => locked,
+      );
+      inner.answer = _stream(const PluginOrigin('inst'));
+      expect(await one(song), isA<LocalCopy>());
+      for (final answer in <Playable>[
+        _stream(const PluginOrigin('inst')),
+        const Unplayable(UnplayableReason.proLocked),
+      ]) {
+        inner.answer = answer;
+        locked = {'inst'};
+        lapsed = false;
+        expect(await one(song), same(answer), reason: '$answer');
+        lapsed = true;
+        expect(await one(song), isA<LocalCopy>(), reason: '$answer');
+      }
+      inner.answer = const Unplayable(UnplayableReason.sourceRemoved);
+      expect(await one(song), same(inner.answer));
+      resolver = LocalCopyResolver(
+        inner,
+        db,
+        copies: copies,
+        dataDir: data.path,
+        lockedPlugins: () async => throw StateError('unknown'),
+      );
+      inner.answer = _stream(const PluginOrigin('inst'));
+      expect(await one(song), same(inner.answer));
+    },
+  );
+
   test('a keeper offering a removed account, a hidden or lost track, or a '
-      'plugin track is not believed', () async {
+      'local one is not believed', () async {
     final gone = await addSource(db, kind: SourceKind.webdav, name: 'old');
     final removed = await addTrack(db, gone, locator: 'r');
     await db.customStatement(
@@ -203,16 +252,9 @@ void main() {
       locator: 'm',
       status: TrackStatus.missing,
     );
-    final plugin = await addSource(db, kind: SourceKind.plugin, root: 'inst');
-    final plugged = await addTrack(
-      db,
-      plugin,
-      locator: 'p',
-      status: TrackStatus.remote,
-    );
     final local = await addSource(db, root: '/music', name: 'local');
     final own = await addTrack(db, local, locator: 'o.mp3');
-    for (final track in [removed, hidden, lost, plugged, own]) {
+    for (final track in [removed, hidden, lost, own]) {
       put('$track.flac');
       keep(track);
       expect(await one(track), same(inner.answer), reason: 'track $track');

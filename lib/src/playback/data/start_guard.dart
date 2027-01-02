@@ -64,7 +64,7 @@ class StartSources {
 typedef LoadedSources = Future<StartSources?> Function();
 
 /// Refuses [tracks] only when **every** song in it is an online row whose
-/// source is removed or locked. Reads the rows in chunks of
+/// source is removed or locked ([playsWhileLocked] lets a locked one through). Reads the rows in chunks of
 /// [trackInfoChunkSize], the chunk of [startIndex] first, and lets the list
 /// through at the first song that is not online or may play, so a normal list
 /// costs one chunk and never waits for the plugin state. Only a chunk that
@@ -77,6 +77,7 @@ Future<StartRefusal?> checkStart({
   required int startIndex,
   required StartRowLoader loadRows,
   required LoadedSources sources,
+  bool Function(TrackId id)? playsWhileLocked,
   int chunkSize = trackInfoChunkSize,
 }) async {
   final chunkCount = (tracks.length + chunkSize - 1) ~/ chunkSize;
@@ -99,17 +100,22 @@ Future<StartRefusal?> checkStart({
         id.value: id,
     }.values.toList();
     final rows = {for (final r in await loadRows(ids)) r.id.value: r};
-    final online = <RemoteTrackInfo>[];
+    final online = <(TrackId, RemoteTrackInfo)>[];
     for (final id in ids) {
       final remote = rows[id.value]?.remote;
       if (remote == null) return null;
-      online.add(remote);
+      online.add((id, remote));
       if (id == start) startRemote = remote;
     }
     final state = loaded ??= await sources();
     if (state == null) return null;
-    for (final remote in online) {
-      if (state.stateOf(remote) == TrackSourceState.available) return null;
+    for (final (id, remote) in online) {
+      final of = state.stateOf(remote);
+      if (of == TrackSourceState.available ||
+          of == TrackSourceState.locked &&
+              (playsWhileLocked?.call(id) ?? false)) {
+        return null;
+      }
     }
   }
   final reason = loaded!.stateOf(startRemote) == TrackSourceState.locked

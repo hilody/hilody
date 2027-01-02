@@ -185,12 +185,20 @@ final cloudSourceLapsedProvider = Provider.autoDispose.family<bool, String>((
       .watch(extensionRegistryProvider)
       .cloudSource(kind)
       ?.requiredFeature;
+  return feature != null && ref.watch(featureLapsedProvider(feature));
+});
+
+/// Whether [feature] is locked only because the licence lapsed (see
+/// [LicenseLapse]).
+final featureLapsedProvider = Provider.autoDispose.family<bool, ProFeature>((
+  ref,
+  feature,
+) {
   final service = ref.watch(licenseServiceProvider);
-  if (feature == null) return false;
   if (service case final LicenseLapse license) {
     final lapsed = license.lapsed(feature);
     // Listened to here: a lapse that turns into a revocation leaves the
-    // status locked, so the block above does not change.
+    // status locked, so the block does not change.
     final sub = service.changes.listen(
       (_) => ref.invalidateSelf(),
       onError: (Object _) => ref.invalidateSelf(),

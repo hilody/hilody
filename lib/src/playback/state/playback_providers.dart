@@ -174,6 +174,8 @@ StartGuard _startGuardOf(Ref ref) {
           ? loadStartRows(ref.read(appDatabaseProvider), ids)
           : Future.value(const <StartRow>[]),
       sources: () => loadStartSources(ref),
+      playsWhileLocked: (id) =>
+          ref.mounted && ref.read(playsLockedCopyProvider(id.value)),
     );
   };
 }

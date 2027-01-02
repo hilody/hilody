@@ -149,13 +149,18 @@ the song; only the sound comes from the version.
 (`data/local_copy_resolver.dart`). `ChosenVersionResolver` (below) wraps
 either one.
 
-- The inner resolver answers first. Only a cloud `RemoteStream`,
-  `Unplayable(remote)`, `Unplayable(missing)` with a cloud origin, or
-  `Unplayable(sourceLocked)` while the licence has only lapsed
+- The inner resolver answers first. Only a `RemoteStream` (cloud or plugin),
+  `Unplayable(remote)`, `Unplayable(missing)` with a cloud origin, or a locked
+  track while the licence has only lapsed
   ([Pro lapse](cloud.md#pro-lapse-and-local-copies)) can become a `LocalCopy`
-  (a `LocalFile` with the format to pin). Plugin tracks never do.
+  (a `LocalFile` with the format to pin). Locked means
+  `Unplayable(sourceLocked)`, `Unplayable(proLocked)`, or a plugin the gate
+  locks now; for plugins the lapse is the one of the streaming plugins feature.
+  Rows, menus, the start guard and the offline list follow the same rule
+  (`playsLockedCopyProvider`). The track of a removed plugin never plays its
+  copy.
 - The keeper is not trusted. One query per batch requires a live source that is
-  neither `local` nor `plugin` and a `present`/`remote` track. The file must be
+  not `local` and a `present`/`remote` track. The file must be
   `<trackId>.<extension>`, a plain file (not a link) directly in
   `<dataDir>/offline` (the folder may be a link), with a format in
   `cloudSniffFormats`. Any doubt keeps the inner answer.

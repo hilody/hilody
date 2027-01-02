@@ -10,7 +10,9 @@ import '../../../library/state/browse/selection_providers.dart';
 import '../../../library/ui/menus/menu_layout.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/open_menu.dart';
+import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../playback/state/playback_data_providers.dart';
 import '../../../playback/domain/queue_state.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/ui/queue/queue_remove_action.dart';
@@ -62,7 +64,11 @@ void openQueueRowMenu(
   final source = info.remote == null
       ? null
       : trackSourceOf(container.read(remoteSourcesProvider), info);
-  final block = trackBlockOf(l10n, info, source);
+  final block =
+      source?.state == TrackSourceState.locked &&
+          container.read(playsLockedCopyProvider(info.id.value))
+      ? null
+      : trackBlockOf(l10n, info, source);
   final playable = block == null;
   final selected = container.read(isSelectedProvider(item.trackId));
   final initialQueue = controller.queueState;

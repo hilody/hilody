@@ -353,10 +353,16 @@ TrackBlock? watchTrackBlock(
         localCopiesReadyProvider.select((m) => m.containsKey(info.id.value)),
       ) &&
       !cached();
+  var shown = source;
+  if (source != null &&
+      source.state == TrackSourceState.locked &&
+      ref.watch(playsLockedCopyProvider(info.id.value))) {
+    shown = (state: TrackSourceState.available, name: source.name);
+  }
   final block = trackBlockOf(
     l,
     info,
-    source,
+    shown,
     cloud: cloud,
     open: cloud == null ? null : ref.watch(openCloudAccountProvider),
     reAdd: cloud == null ? null : ref.watch(openCloudAccountReAddProvider),
