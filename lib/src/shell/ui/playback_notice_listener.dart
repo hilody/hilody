@@ -11,6 +11,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../foundation/ui/leave_root_pages.dart';
 import '../../library/state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
+import '../../online/state/match/list_feeder.dart';
 import '../../online/state/match/other_places.dart';
 import '../../online/ui/match/open_other_source.dart';
 import '../../playback/domain/now_playing.dart';
@@ -120,6 +121,14 @@ class PlaybackNoticeListenerState
         return;
       }
       _heard++;
+      // The list goes on: the next song is still being looked up.
+      if (notice is QueueEnd && ref.read(listFeederProvider).waiting) {
+        showAppSnackBarOn(
+          ScaffoldMessenger.of(context),
+          AppLocalizations.of(context).onlineMatchFinding,
+        );
+        return;
+      }
       if (notice is SourceSlow) {
         _pauseBar = null;
         _showSlow(notice);

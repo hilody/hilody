@@ -36,6 +36,7 @@ import 'chat_host_shell.dart';
 import 'chat_place_sync.dart';
 import 'desktop_shell.dart';
 import 'mobile_shell.dart';
+import 'match_notice_listener.dart';
 import 'playback_notice_listener.dart';
 
 final _log = Logger('AppShell');
@@ -323,31 +324,33 @@ class _AppShellState extends ConsumerState<AppShell> {
       child: PlaybackNoticeListener(
         key: _notices,
         autoStart: false,
-        child: LiveQueueScope(
-          // The desktop shell has a side panel; the phone's player panel
-          // opens its queue stage.
-          open: () => mobile
-              ? ref.read(nowPlayingPanelProvider.notifier).openQueue()
-              : ref
-                    .read(rightPanelProvider.notifier)
-                    .show(RightPanelKind.queue),
-          // Above the shell switch: the web page outlives a change of layout.
-          child: WebPageHost(
-            // Only the phone layout has a dock to hold the minimised page.
-            canMinimise: mobile,
-            onChanged: _onWebPage,
-            child: switch (FormFactor.of(context)) {
-              FormFactor.desktop => DesktopShell(
-                navigationShell: widget.navigationShell,
-                items: navItems,
-                history: _history!,
-              ),
-              FormFactor.mobile => MobileShell(
-                navigationShell: widget.navigationShell,
-                items: registry.branchNavItems,
-                sidebarItems: navItems,
-              ),
-            },
+        child: MatchNoticeListener(
+          child: LiveQueueScope(
+            // The desktop shell has a side panel; the phone's player panel
+            // opens its queue stage.
+            open: () => mobile
+                ? ref.read(nowPlayingPanelProvider.notifier).openQueue()
+                : ref
+                      .read(rightPanelProvider.notifier)
+                      .show(RightPanelKind.queue),
+            // Above the shell switch: the web page outlives a change of layout.
+            child: WebPageHost(
+              // Only the phone layout has a dock to hold the minimised page.
+              canMinimise: mobile,
+              onChanged: _onWebPage,
+              child: switch (FormFactor.of(context)) {
+                FormFactor.desktop => DesktopShell(
+                  navigationShell: widget.navigationShell,
+                  items: navItems,
+                  history: _history!,
+                ),
+                FormFactor.mobile => MobileShell(
+                  navigationShell: widget.navigationShell,
+                  items: registry.branchNavItems,
+                  sidebarItems: navItems,
+                ),
+              },
+            ),
           ),
         ),
       ),

@@ -688,6 +688,23 @@
   "onlineMenuBarNoFavoriteAll": "Open the page to like each song",
   "onlinePageBarNoFavoriteAll": "Tap ♥ on each song on this page",
   "onlineMenuBarLoading": "Loading songs",
+  "onlineMatchSkippedUnsure": "Skipped “{title}”: not sure it's the right one",
+  "@onlineMatchSkippedUnsure": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchSkippedMany": "{count, plural, =1{Skipped 1 song} other{Skipped {count} songs}}",
+  "@onlineMatchSkippedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchListStopped": "Stopped: 5 songs in a row couldn't be played",
   "onlineMatchChoose": "Choose version",
   "onlineMatchChange": "Change version",
   "onlineMatchFinding": "Looking for a playable version…",

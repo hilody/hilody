@@ -12983,6 +12983,23 @@
   "onlineMenuBarNoFavoriteAll": "Mở trang để thích từng bài",
   "onlinePageBarNoFavoriteAll": "Bấm ♥ ở từng bài trong trang",
   "onlineMenuBarLoading": "Đang tải bài",
+  "onlineMatchSkippedUnsure": "Đã bỏ qua “{title}”: chưa chắc đúng bản",
+  "@onlineMatchSkippedUnsure": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchSkippedMany": "Đã bỏ qua {count} bài",
+  "@onlineMatchSkippedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchListStopped": "Đã dừng: 5 bài liền không phát được",
   "onlineMatchChoose": "Chọn bản",
   "onlineMatchChange": "Đổi bản",
   "onlineMatchFinding": "Đang tìm bản phát được…",

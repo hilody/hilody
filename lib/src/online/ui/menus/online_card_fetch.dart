@@ -10,6 +10,8 @@ import '../../domain/contract/online_card.dart';
 import '../../domain/failure/online_failure.dart';
 import '../../state/actions/online_fetch_play.dart';
 import '../../state/search/online_play.dart';
+import '../match/playable_ids.dart' show isViewOnlySource;
+import '../search/play_feedback.dart';
 
 /// Plays an album, playlist or artist [card]: fetches its page, then plays it
 /// in page order ([shuffle] starts from a random track). Shared by the card
@@ -37,6 +39,26 @@ Future<void> playDetailCard(
         title: card.title,
         cancel: cancel,
         shuffle: shuffle,
+        playList: !isViewOnlySource(container, installId)
+            ? null
+            : (cards) async {
+                if (cancel.isCancelled || !context.mounted) {
+                  return OnlinePlayResult.superseded;
+                }
+                final played = await playViewOnlyCards(
+                  context,
+                  installId: installId,
+                  cards: cards,
+                  sourceName: sourceName,
+                  page: (kind: card.kind, title: card.title),
+                  shuffle: shuffle,
+                  mounted: () => context.mounted,
+                );
+                // What went wrong has been said already.
+                return played
+                    ? OnlinePlayResult.played
+                    : OnlinePlayResult.superseded;
+              },
       );
   if ((result == OnlinePlayResult.failed ||
           result == OnlinePlayResult.refused) &&

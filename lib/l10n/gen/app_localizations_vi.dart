@@ -16414,6 +16414,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineMenuBarLoading => 'Đang tải bài';
 
   @override
+  String onlineMatchSkippedUnsure(String title) {
+    return 'Đã bỏ qua “$title”: chưa chắc đúng bản';
+  }
+
+  @override
+  String onlineMatchSkippedMany(int count) {
+    return 'Đã bỏ qua $count bài';
+  }
+
+  @override
+  String get onlineMatchListStopped => 'Đã dừng: 5 bài liền không phát được';
+
+  @override
   String get onlineMatchChoose => 'Chọn bản';
 
   @override

@@ -24589,6 +24589,24 @@ abstract class AppLocalizations {
   /// **'Loading songs'**
   String get onlineMenuBarLoading;
 
+  /// No description provided for @onlineMatchSkippedUnsure.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}”: not sure it\'s the right one'**
+  String onlineMatchSkippedUnsure(String title);
+
+  /// No description provided for @onlineMatchSkippedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Skipped 1 song} other{Skipped {count} songs}}'**
+  String onlineMatchSkippedMany(int count);
+
+  /// No description provided for @onlineMatchListStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped: 5 songs in a row couldn\'t be played'**
+  String get onlineMatchListStopped;
+
   /// No description provided for @onlineMatchChoose.
   ///
   /// In en, this message translates to:

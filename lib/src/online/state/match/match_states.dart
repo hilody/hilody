@@ -11,8 +11,10 @@ import '../../../library/state/browse/song_list_providers.dart'
 import '../../../library/state/play/play_requests.dart';
 import '../../../library/state/scan/read_rules_settings.dart';
 import '../../../library/state/track_search_provider.dart';
+import '../../../media/domain/play_context.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_id.dart';
+import '../../../playback/domain/queue_state.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
@@ -62,6 +64,24 @@ final playNowProvider =
     Provider<Future<void> Function(TrackId id, {int? replacing})>(
       (ref) => ref.watch(playerControllerProvider).playNow,
     );
+
+/// What the list feeder reads of the player's queue, live: a stream value can
+/// be a command behind.
+typedef PlayQueue = ({
+  PlayContext? Function() context,
+  QueueState Function() state,
+  Stream<Object?> changes,
+});
+
+/// Behind a provider as [playOverrulesProvider].
+final playQueueProvider = Provider<PlayQueue>((ref) {
+  final player = ref.watch(playerControllerProvider);
+  return (
+    context: () => player.context,
+    state: () => player.queueState,
+    changes: player.queueView,
+  );
+});
 
 /// The song each version was last started for in this session, in the words of
 /// its own source: one version may serve several songs, and is not named as
@@ -189,6 +209,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     required String sourceName,
     OnlinePlayPage? page,
     bool shuffle = false,
+    PlayContext? context,
   }) async {
     final entry = state[key];
     if (entry is MatchFinding && !entry.saving) return const MatchIgnored();
@@ -227,7 +248,11 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
         _drop(key, finding);
         ref.read(startedSongsProvider)[track] = (key: key, wanted: wanted);
         // No await since the check above.
-        return await _start(track, sourceName, page: page, shuffle: shuffle);
+        return await _start(
+          track,
+          context ?? onlinePlayContext(sourceName, page: page),
+          shuffle: shuffle,
+        );
       }
       return outcome;
     } on Object catch (e) {
@@ -236,6 +261,41 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     } finally {
       sub.close();
       overrules.removeListener(giveUpIfOvertaken);
+      _drop(key, finding);
+    }
+  }
+
+  /// One song of a list being played: nothing is played here, and the row
+  /// shows how it goes. A [background] lookup waits its turn and never pauses
+  /// the song playing from that source.
+  Future<PlayMatchResult> lookUp(
+    PlayKey key,
+    WantedSong wanted, {
+    required List<String> sources,
+    required bool background,
+    required RunCancel cancel,
+  }) async {
+    final finding = MatchFinding(saving: true);
+    if (state[key] is! MatchFinding) _set(key, finding);
+    try {
+      final result = await ref
+          .read(playMatcherProvider)
+          .match(
+            key,
+            wanted,
+            sources: sources,
+            background: background,
+            cancel: cancel,
+          );
+      if (ref.mounted && !cancel.isCancelled) {
+        if (result is Matched) {
+          if (state[key] is MatchPending) _set(key, null);
+        } else {
+          _judge(key, result, sources);
+        }
+      }
+      return result;
+    } finally {
       _drop(key, finding);
     }
   }
@@ -318,6 +378,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     required String sourceName,
     OnlinePlayPage? page,
     WantedSong? wanted,
+    PlayContext? context,
   }) async {
     final newest = _begin();
     try {
@@ -326,7 +387,10 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
       if (wanted != null) {
         ref.read(startedSongsProvider)[track] = (key: key, wanted: wanted);
       }
-      return await _start(track, sourceName, page: page);
+      return await _start(
+        track,
+        context ?? onlinePlayContext(sourceName, page: page),
+      );
     } on Object catch (e) {
       _log.warning('play of a picked version failed: ${e.runtimeType}');
       return const MatchError();
@@ -346,19 +410,13 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
 
   Future<MatchOutcome> _start(
     TrackId track,
-    String sourceName, {
-    OnlinePlayPage? page,
+    PlayContext context, {
     bool shuffle = false,
   }) async => MatchPlayed(
     await ref
         .read(playbackCommandsProvider)
         // reuse-ok: play-start: one matched song, after the check of its caller
-        .playTracks(
-          [track],
-          startIndex: 0,
-          shuffle: shuffle,
-          context: onlinePlayContext(sourceName, page: page),
-        ),
+        .playTracks([track], startIndex: 0, shuffle: shuffle, context: context),
   );
 
   void _set(PlayKey key, MatchEntry? entry) => state = {
