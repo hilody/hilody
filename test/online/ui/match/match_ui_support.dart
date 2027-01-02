@@ -29,7 +29,7 @@ const viewOnly = OnlineCapabilities(plays: false);
 final PlayQueue noPlayQueue = (
   context: () => null,
   state: () => const QueueState(),
-  changes: const Stream.empty(),
+  changes: () => const Stream.empty(),
 );
 
 /// The install `yt` is named YouTube.

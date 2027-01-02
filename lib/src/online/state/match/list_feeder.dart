@@ -176,7 +176,7 @@ class ListFeeder {
 
   /// Wakes the feed when its queue or the sleep timer changes.
   void _watch(_Feed feed, List<void Function()> subs) {
-    final changes = _ref.read(playQueueProvider).changes.listen((_) {
+    final changes = _ref.read(playQueueProvider).changes().listen((_) {
       if (!_owns(feed)) feed.stop();
       feed.poke();
     });

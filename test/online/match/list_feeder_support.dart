@@ -85,9 +85,14 @@ class FeedRig {
 
   List<int> get looked => [for (final l in matcher.looked) l.song];
 
-  Future<MatchOutcome> playAll(int songs, {bool shuffle = false}) async {
+  /// Play all of songs [from] to [to], without it.
+  Future<MatchOutcome> playAll(
+    int to, {
+    int from = 0,
+    bool shuffle = false,
+  }) async {
     final outcome = feeder.playAll(
-      [for (var i = 0; i < songs; i++) song(i)],
+      [for (var i = from; i < to; i++) song(i)],
       sourceName: 'Apple Music',
       shuffle: shuffle,
     );

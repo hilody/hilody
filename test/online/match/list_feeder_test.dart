@@ -27,6 +27,14 @@ void main() {
     expect(rig.queue, [0, 1, 2, 3, 4]);
   });
 
+  test('a second list is fed too', () async {
+    await rig.playAll(4);
+    await rig.playAll(10, from: 4);
+    expect(rig.queue, [4, 5, 6, 7]);
+    await rig.next();
+    expect(rig.queue, [4, 5, 6, 7, 8]);
+  });
+
   test('songs with no version are skipped, told in one notice', () async {
     rig.matcher.scripted[1] = [unsure()];
     rig.matcher.scripted[2] = [const NotFound()];

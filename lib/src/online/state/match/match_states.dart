@@ -70,7 +70,8 @@ final playNowProvider =
 typedef PlayQueue = ({
   PlayContext? Function() context,
   QueueState Function() state,
-  Stream<Object?> changes,
+  // A function: each stream of the player's view can be listened to once.
+  Stream<Object?> Function() changes,
 });
 
 /// Behind a provider as [playOverrulesProvider].
@@ -79,7 +80,7 @@ final playQueueProvider = Provider<PlayQueue>((ref) {
   return (
     context: () => player.context,
     state: () => player.queueState,
-    changes: player.queueView,
+    changes: () => player.queueView,
   );
 });
 
