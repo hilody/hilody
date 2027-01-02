@@ -969,7 +969,7 @@ class PlayerController implements PlaybackCommands {
       _cmd(() async {
         if (tracks.isEmpty ||
             _queue.items.isEmpty ||
-            !identical(_context, owner)) {
+            _context != owner) {
           return false;
         }
         await _applyEdit(q.enqueue(_queue, tracks, _keys));

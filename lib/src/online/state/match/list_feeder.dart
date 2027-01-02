@@ -21,7 +21,7 @@ final _log = Logger('online.match');
 typedef MatchSong = ({PlayKey key, WantedSong wanted});
 
 /// Songs kept ready after the playing one.
-const feedAhead = 3;
+const feedAhead = 60;
 
 /// Songs in a row with no version after which a list gives up.
 const feedGiveUpAfter = 5;
@@ -95,14 +95,13 @@ class ListFeeder {
     bool shuffle = false,
   }) {
     final requests = _ref.read(playRequestsProvider.notifier);
-    final untouched = playerUntouched(_ref.container);
     // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
     final request = requests.begin();
     final feed = _Feed(
       songs,
       onlinePlayContext(sourceName, page: page),
       shuffle: shuffle,
-      newest: () => requests.isNewest(request) && untouched(),
+      newest: () => requests.isNewest(request),
     );
     unawaited(_run(feed));
     return feed.first.future;
@@ -220,7 +219,7 @@ class ListFeeder {
             song.wanted,
             sources: sources,
             background: feed.started,
-            cancel: feed.cancel,
+            cancel: RunCancel(),
           );
     } on Object catch (e) {
       // One song that cannot be looked up is one more without a version.
@@ -230,7 +229,7 @@ class ListFeeder {
     if (feed.stopped) return false;
     // A resting source may have the song the others do not: once the list
     // plays, it is waited for. Before the first song nothing waits.
-    final rest = feed.started ? _restOf(result) : null;
+    final rest = feed.started && result is Matched ? _restOf(result) : null;
     if (rest != null) {
       await _rest(feed, rest);
       return true;
@@ -269,10 +268,6 @@ class ListFeeder {
         }
       case RateLimited(:final until):
         // Music must not start by itself a rest after the press.
-        if (!feed.started) {
-          feed.first.complete(const MatchError());
-          return false;
-        }
         // The same song again once the rest is over; not counted.
         await _rest(feed, until);
       case Offline():
@@ -332,7 +327,6 @@ class ListFeeder {
     _tell(
       FeedSkipped(skipped.length, unsure: only ? skipped.single.song : null),
     );
-    skipped.clear();
   }
 }
 

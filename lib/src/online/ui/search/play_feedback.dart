@@ -155,9 +155,6 @@ Future<bool> playViewOnlyCards(
         context: owner,
       );
     }
-    if (outcome case MatchPlayed(started: true)) {
-      feeder.follow(owner, songs.sublist(1));
-    }
   }
   switch (outcome) {
     case MatchPlayed(:final started):
