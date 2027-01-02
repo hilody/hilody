@@ -7,6 +7,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/failure/online_failure.dart';
 import '../../domain/paging/card_page_merge.dart' show maxPagedRows;
 import '../../state/actions/save_all_loader.dart';
+import '../../state/match/match_all.dart';
 
 /// Opens the dialog of a paged save and starts [loader]. It completes when
 /// the dialog is gone; read [SaveAllLoader.state] and [SaveAllLoader.cancelled]
@@ -215,4 +216,137 @@ class _SavePlaylistDialogState extends State<SavePlaylistDialog>
               ? l10n.onlineAddToLibraryFailed(widget.sourceName)
               : l10n.onlineSaveFailed(widget.sourceName),
       };
+}
+
+/// Opens the progress of [match] and starts it. It completes when the dialog
+/// is gone. Huỷ, Esc, Back and the scrim cancel the run.
+Future<void> showMatchAllDialog(
+  BuildContext context, {
+  required MatchAll match,
+  required String title,
+  required String name,
+}) => showKDialog<void>(
+  context,
+  builder: (_) => _MatchAllDialog(match: match, title: title, name: name),
+);
+
+class _MatchAllDialog extends StatefulWidget {
+  const _MatchAllDialog({
+    required this.match,
+    required this.title,
+    required this.name,
+  });
+
+  final MatchAll match;
+  final String title;
+
+  /// The album or playlist whose songs are looked up.
+  final String name;
+
+  @override
+  State<_MatchAllDialog> createState() => _MatchAllDialogState();
+}
+
+class _MatchAllDialogState extends State<_MatchAllDialog> with KModalCloseOnce {
+  MatchAll get _match => widget.match;
+
+  @override
+  void initState() {
+    super.initState();
+    _match.state.addListener(_onState);
+    unawaited(_match.start());
+  }
+
+  @override
+  void dispose() {
+    _match.state.removeListener(_onState);
+    if (!closing && _match.state.value is! MatchAllFailed) _match.cancel();
+    super.dispose();
+  }
+
+  void _onState() {
+    if (_match.state.value is MatchAllDone) requestModalClose();
+  }
+
+  void _cancel() {
+    _match.cancel();
+    requestModalClose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final total = _match.songs.length;
+    return ValueListenableBuilder<MatchAllState>(
+      valueListenable: _match.state,
+      builder: (context, state, _) {
+        final failed = state is MatchAllFailed;
+        // A screen reader hears every tenth song, not each one.
+        final heard = state.done == total ? total : state.done ~/ 10 * 10;
+        return KFormDialog(
+          title: widget.title,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: KSpace.x3,
+            children: [
+              if (state case MatchAllFailed(:final reason))
+                Semantics(
+                  liveRegion: true,
+                  child: Text(switch (reason) {
+                    MatchAllStop.offline => l10n.onlineOfflineTitle,
+                    MatchAllStop.limited => l10n.onlineMatchResting,
+                    MatchAllStop.broken => l10n.onlineMatchSourceError,
+                    MatchAllStop.unread => l10n.onlineMatchSourcesUnread,
+                  }, style: TextStyle(color: scheme.error)),
+                )
+              else
+                Text(l10n.onlineMatchBody(widget.name)),
+              if (state case MatchAllRunning(:final waitMinutes?))
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Text(l10n.onlineMatchWaiting(waitMinutes)),
+                ),
+              KProgressBar(
+                value: state.done / total,
+                error: failed,
+                semanticLabel: l10n.onlineMatchBarLabel,
+              ),
+              Semantics(
+                container: true,
+                liveRegion: true,
+                label: l10n.onlineMatchProgress(heard, total),
+                child: ExcludeSemantics(
+                  child: Text(
+                    l10n.onlineMatchProgress(state.done, total),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: failed
+              ? [
+                  TextButton(
+                    onPressed: requestModalClose,
+                    child: Text(l10n.onlineSaveClose),
+                  ),
+                  FilledButton(
+                    onPressed: () => unawaited(_match.start()),
+                    child: Text(l10n.onlineRetry),
+                  ),
+                ]
+              : [
+                  TextButton(
+                    onPressed: _cancel,
+                    child: Text(l10n.onlineSaveCancel),
+                  ),
+                ],
+        );
+      },
+    );
+  }
 }

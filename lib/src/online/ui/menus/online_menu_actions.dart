@@ -261,10 +261,29 @@ class OnlineMenuActions {
   }) async {
     final l10n = AppLocalizations.of(context);
     final List<TrackId> ids;
+    String? note;
     try {
-      ids = await container
-          .read(onlineQueueActionsProvider)
-          .upsert(installId, cards);
+      if (isViewOnlySource(container, installId)) {
+        final matched = await matchAll(
+          context,
+          container,
+          installId,
+          cards,
+          title: l10n.onlineAddToPlaylist,
+          name: label,
+        );
+        if (matched == null || !context.mounted) return false;
+        ids = matched.ids;
+        note = matchedNote(l10n, matched);
+        if (ids.isEmpty && note != null) {
+          showAppSnackBar(context, note);
+          return true;
+        }
+      } else {
+        ids = await container
+            .read(onlineQueueActionsProvider)
+            .upsert(installId, cards);
+      }
     } on Object catch (e) {
       _log.warning('playlist write failed: ${e.runtimeType}');
       if (context.mounted) showAppSnackBar(context, l10n.playlistAddFailed);
@@ -273,7 +292,7 @@ class OnlineMenuActions {
     if (!context.mounted) return false;
     return showAddToPlaylist(
       context,
-      AddToPlaylistRequest(tracks: ids, sourceLabel: label),
+      AddToPlaylistRequest(tracks: ids, sourceLabel: label, note: note),
       stacked: stacked,
     );
   }
@@ -323,6 +342,38 @@ class OnlineMenuActions {
   /// Hands [url] to the system browser; says so when it cannot.
   Future<void> openLink(BuildContext context, String url) =>
       openSongInfoLink(context, container.read(linkOpenerProvider), url);
+
+  /// [queue] for the songs of an album, playlist or artist: a view-only
+  /// source matches them all first, without asking about any one.
+  Future<void> queueAll(
+    BuildContext context,
+    MenuActionRunner runner,
+    List<OnlineCard> cards, {
+    required bool next,
+    required String name,
+  }) async {
+    if (!isViewOnlySource(container, installId)) {
+      return queue(context, runner, cards, next: next);
+    }
+    final l10n = AppLocalizations.of(context);
+    final matched = await matchAll(
+      context,
+      container,
+      installId,
+      cards,
+      title: next ? l10n.libraryMenuPlayNext : l10n.onlineAddToQueue,
+      name: name,
+    );
+    if (matched == null || !context.mounted) return;
+    final note = matchedNote(l10n, matched);
+    if (matched.ids.isEmpty) {
+      if (note != null) showAppSnackBar(context, note);
+      return;
+    }
+    await (next
+        ? runner.playNext(matched.ids, note: note)
+        : runner.enqueue(matched.ids, note: note));
+  }
 
   /// Writes the rows of [cards] (chunks of 200), then queues them through the
   /// menu runner: next in the queue, or at its end. Nothing is written before

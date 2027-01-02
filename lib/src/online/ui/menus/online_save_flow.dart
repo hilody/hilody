@@ -11,6 +11,9 @@ import 'package:material_ui/material_ui.dart'
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/domain/membership/saved_items.dart'
     show SavedItemSnapshot;
+import '../../../library/state/membership/membership_providers.dart';
+import '../../../library/ui/membership/membership_texts.dart'
+    show saveItemToastText;
 import '../../../library/ui/membership/saved_item_flows.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/source_scripts.dart';
@@ -22,6 +25,7 @@ import '../../state/actions/save_all_loader.dart';
 import '../../state/online_browse_providers.dart';
 import '../../state/online_data_providers.dart' show onlineTrackWriterProvider;
 import '../detail/detail_lines.dart' show detailFallbackName;
+import '../match/playable_ids.dart';
 import 'save_playlist_dialog.dart';
 import 'save_snapshot.dart';
 
@@ -226,6 +230,19 @@ Future<void> saveToLibraryGuarded(
     complete = !capped && !alreadyCapped;
   }
   if (!root.mounted) return;
+  // No saved album for a view-only source: saved items hold their own source's
+  // songs. The versions go into the library one by one.
+  if (isViewOnlySource(container, installId)) {
+    await _matchAndAdd(
+      container,
+      root,
+      messenger,
+      installId,
+      snapshot.title,
+      cards,
+    );
+    return;
+  }
   final writer = container.read(onlineTrackWriterProvider);
   final itemSnapshot = SavedItemSnapshot(
     title: snapshot.title,
@@ -352,6 +369,8 @@ Future<void> _saveAsNewPlaylist(
     snapshot.sourceName,
   );
   var cards = saveCardsWithTail(snapshot.cards, snapshot.tail);
+  var stoppedEarly = false;
+  final bool overflow;
   if (snapshot.next != null) {
     final loaded = await _loadAllPages(
       container,
@@ -363,24 +382,33 @@ Future<void> _saveAsNewPlaylist(
     );
     if (loaded == null) return;
     cards = saveCardsWithTail(loaded.cards, snapshot.tail);
+    stoppedEarly = loaded.stoppedEarly;
     // The loader stops at the cap without knowing whether more followed,
     // so an unknown total counts as cut off.
-    final overflow =
+    overflow =
         loaded.truncated ||
         loaded.stoppedEarly ||
         saveCardsExceedCap(loaded.cards, snapshot.tail) ||
         snapshot.total == null ||
         snapshot.total! > maxPagedRows;
-    await _saveAndSay(
+  } else {
+    // Nothing more to follow: only a known larger total or extra cards cut
+    // the list.
+    overflow =
+        saveCardsExceedCap(snapshot.cards, snapshot.tail) ||
+        (snapshot.total ?? 0) > maxPagedRows;
+  }
+  if (!root.mounted) return;
+  if (isViewOnlySource(container, installId)) {
+    await _matchAndSave(
       container,
+      root,
       messenger,
-      l10n,
       installId,
       snapshot.title,
       fallback,
       cards,
-      overflow: overflow,
-      stoppedEarly: loaded.stoppedEarly,
+      stoppedEarly: stoppedEarly,
     );
     return;
   }
@@ -392,12 +420,115 @@ Future<void> _saveAsNewPlaylist(
     snapshot.title,
     fallback,
     cards,
-    // Nothing more to follow: only a known larger total or extra cards cut
-    // the list.
-    overflow:
-        saveCardsExceedCap(snapshot.cards, snapshot.tail) ||
-        (snapshot.total ?? 0) > maxPagedRows,
+    overflow: overflow,
+    stoppedEarly: stoppedEarly,
   );
+}
+
+/// [_saveAndSay] for a view-only source: the playlist holds the versions.
+Future<void> _matchAndSave(
+  ProviderContainer container,
+  BuildContext root,
+  ScaffoldMessengerState messenger,
+  String installId,
+  String title,
+  String fallback,
+  List<OnlineCard> cards, {
+  required bool stoppedEarly,
+}) async {
+  final l10n = AppLocalizations.of(root);
+  final matched = await matchAll(
+    root,
+    container,
+    installId,
+    cards,
+    title: l10n.onlineSaveAsNewPlaylist,
+    name: title,
+    cancelled: l10n.onlineSaveCancelled,
+    failed: l10n.onlineSaveNothing,
+  );
+  if (matched == null) return;
+  if (matched.ids.isEmpty) {
+    if (messenger.mounted) {
+      showAppSnackBarOn(
+        messenger,
+        noMatchText(l10n, l10n.onlineSaveNothing, matched),
+      );
+    }
+    return;
+  }
+  final saver = container.read(onlineSavePlaylistProvider);
+  final result = await saver.saveTracks(
+    title: title,
+    fallbackName: fallback,
+    ids: matched.ids,
+  );
+  if (!messenger.mounted) return;
+  switch (result) {
+    case PlaylistNotSaved():
+      showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
+    case PlaylistSaved(:final name, :final count):
+      showAppSnackBarOn(
+        messenger,
+        [
+          // The cap counts the songs looked up, not the ones saved.
+          stoppedEarly && !matched.capped
+              ? l10n.onlineSavedCutShort(name, count)
+              : l10n.onlineMatchSaved(count),
+          ?matchedNote(l10n, matched),
+        ].join(' '),
+        actionLabel: l10n.libraryMenuUndo,
+        onAction: () => unawaited(_undo(saver, messenger, l10n, result)),
+      );
+  }
+}
+
+/// Adds the versions of a view-only album or playlist to the library.
+Future<void> _matchAndAdd(
+  ProviderContainer container,
+  BuildContext root,
+  ScaffoldMessengerState messenger,
+  String installId,
+  String title,
+  List<OnlineCard> cards,
+) async {
+  final l10n = AppLocalizations.of(root);
+  final matched = await matchAll(
+    root,
+    container,
+    installId,
+    cards,
+    title: l10n.libraryMenuAddToLibrary,
+    name: title,
+    cancelled: l10n.onlineAddToLibraryCancelled,
+    failed: l10n.onlineAddToLibraryNothing,
+  );
+  if (matched == null) return;
+  String text;
+  if (matched.ids.isEmpty) {
+    text = noMatchText(l10n, l10n.onlineAddToLibraryNothing, matched);
+  } else {
+    try {
+      final r = await container
+          .read(libraryMembershipProvider)
+          .addRemote(matched.ids, DateTime.now().millisecondsSinceEpoch);
+      // A version that is a file of the Library was there already too.
+      final done = saveItemToastText(l10n, (
+        added: r.added,
+        already: r.already + r.notRemote,
+        // Said by the note: this text would take the cap for the count.
+        capped: false,
+      ), name: title);
+      final note = matchedNote(l10n, matched);
+      text = note == null
+          ? done
+          : '${done.endsWith('.') ? done : '$done.'} $note';
+    } on Object catch (e) {
+      _log.warning('add to library failed: ${e.runtimeType}');
+      text = l10n.libraryAddToLibraryFailed;
+    }
+  }
+  if (messenger.mounted) showAppSnackBarOn(messenger, text);
 }
 
 Future<void> _saveAndSay(

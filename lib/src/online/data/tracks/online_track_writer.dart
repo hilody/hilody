@@ -351,28 +351,42 @@ class OnlineTrackWriter {
         if (seen.add(card.id)) card,
     ];
     final now = _now();
-    return _write(installId, unique, (db, _, ids, _) async {
-      final notInLibrary = await db
-          .customSelect(
-            "SELECT id FROM tracks WHERE status = 'remote' AND in_library = 0 "
-            'AND id IN $jsonEach',
-            variables: [jsonList(ids.map((id) => id.value))],
-          )
-          .get();
-      final addedToLibrary = [
-        for (final row in notInLibrary) TrackId(row.read<int>('id')),
-      ];
-      final uid = await PlaylistRepository(
-        db,
-        now: () => now,
-      ).createPlaylist(name: name, tracks: ids);
-      return SavedOnlinePlaylist(
-        playlistUid: uid,
-        trackCount: ids.length,
-        addedToLibrary: addedToLibrary,
-      );
-    }, now: now);
+    return _write(
+      installId,
+      unique,
+      (_, _, ids, _) => saveTracksAsNewPlaylist(name, ids, now: now),
+      now: now,
+    );
   }
+
+  /// A new playlist [name] holding [ids] (rows that exist; repeats are kept),
+  /// in one transaction, saying which of them it put into the library.
+  Future<SavedOnlinePlaylist> saveTracksAsNewPlaylist(
+    String name,
+    List<TrackId> ids, {
+    int? now,
+  }) => _db.transaction(() async {
+    final stamp = now ?? _now();
+    final notInLibrary = await _db
+        .customSelect(
+          "SELECT id FROM tracks WHERE status = 'remote' AND in_library = 0 "
+          'AND id IN $jsonEach',
+          variables: [jsonList(ids.map((id) => id.value))],
+        )
+        .get();
+    final addedToLibrary = [
+      for (final row in notInLibrary) TrackId(row.read<int>('id')),
+    ];
+    final uid = await PlaylistRepository(
+      _db,
+      now: () => stamp,
+    ).createPlaylist(name: name, tracks: ids);
+    return SavedOnlinePlaylist(
+      playlistUid: uid,
+      trackCount: ids.length,
+      addedToLibrary: addedToLibrary,
+    );
+  });
 
   /// Deletes [playlistUid] and removes the songs in [addedToLibrary] that no
   /// other live writable playlist or saved item holds, in one transaction.

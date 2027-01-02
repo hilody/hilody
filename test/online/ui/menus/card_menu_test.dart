@@ -22,6 +22,10 @@ import 'package:hilody/src/library/domain/membership/saved_items.dart'
     show SavedItemSnapshot;
 import 'package:hilody/src/library/state/play/play_requests.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/online/state/match/match_states.dart';
+import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
@@ -50,6 +54,8 @@ import '../../../database/support/test_db.dart';
 import '../../../library/browse/support/library_fixture.dart';
 import '../../../library/ui/membership/membership_invariant.dart';
 import '../../../plugins/data/store_test_support.dart' show testInstallId;
+import '../../match/match_fakes.dart' show playingRow;
+import '../../match/song_matcher.dart';
 import '../../state/browse/browse_fixtures.dart' show browseKey;
 import '../../state/browse/browse_test_support.dart' show settle, testScripts;
 import '../../state/detail/detail_support.dart' show FakeDetailBrowse, detailOk;
@@ -97,6 +103,90 @@ Future<void> _openMenu(WidgetTester tester, OnlineCard card) async {
 }
 
 void main() {
+  testWidgets('a view-only album over 200 songs adds 200 and says so', (
+    tester,
+  ) async {
+    final rig = MenuRig(
+      capabilities: const OnlineCapabilities(plays: false, album: true),
+    );
+    final matcher = SongMatcher();
+    await rig.pump(
+      tester,
+      _tile(_album),
+      extra: [
+        playMatcherProvider.overrideWithValue(matcher),
+        playingSourcesProvider.overrideWithValue(AsyncData([playingRow('yt')])),
+        remoteSourcesProvider.overrideWithValue(RemoteSources.unknown),
+      ],
+    );
+    await _openMenu(tester, _album);
+    await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+    await tester.pumpAndSettle();
+    await tester.runAsync(settle);
+    rig.client.details.single.answer(
+      detailOk(tracks: [for (var i = 0; i < 201; i++) 't$i']),
+    );
+    await tester.runAsync(settle);
+    await tester.pumpAndSettle();
+
+    expect(rig.membership.added.single, hasLength(200));
+    expect(
+      find.text(
+        '${_en.libraryAddedManyToLibrary(200)}. ${_en.onlineMatchCapped(200)}',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  for (final had in [0, 1]) {
+    testWidgets('a view-only album adds its versions to the library ($had '
+        'there already), saves no album and still says Add to library', (
+      tester,
+    ) async {
+      final rig = MenuRig(
+        capabilities: const OnlineCapabilities(plays: false, album: true),
+      );
+      rig.membership.already = had;
+      final matcher = SongMatcher();
+      await rig.pump(
+        tester,
+        _tile(_album),
+        extra: [
+          playMatcherProvider.overrideWithValue(matcher),
+          playingSourcesProvider.overrideWithValue(
+            AsyncData([playingRow('yt')]),
+          ),
+          remoteSourcesProvider.overrideWithValue(RemoteSources.unknown),
+        ],
+      );
+      await _openMenu(tester, _album);
+      await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+      await tester.pumpAndSettle();
+      await tester.runAsync(settle);
+      rig.client.details.single.answer(detailOk(tracks: ['t1', 't2']));
+      await tester.runAsync(settle);
+      await tester.pumpAndSettle();
+
+      expect(rig.membership.added.single, [
+        SongMatcher.trackOf('t1'),
+        SongMatcher.trackOf('t2'),
+      ]);
+      expect(rig.writer.savedItems, isEmpty);
+      expect(rig.writer.written, isEmpty);
+      expect(
+        find.text(
+          had == 0
+              ? _en.libraryAddedManyToLibrary(2)
+              : _en.libraryAddedSomeToLibrary(1, 1),
+        ),
+        findsOneWidget,
+      );
+      await _openMenu(tester, _album);
+      expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+      expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
+    });
+  }
+
   testWidgets('an album card opens a menu: source in its header, play, '
       'shuffle, copy, advanced and the bar', (tester) async {
     final rig = MenuRig();

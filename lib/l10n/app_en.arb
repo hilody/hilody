@@ -13657,6 +13657,69 @@
   "onlineOtherSourceRead": "Listen on another source",
   "onlineOtherSourceOnce": "Only changes this play. The original stays as it is.",
   "onlineOtherSourceNone": "Not found on other sources.",
+  "onlineMatchProgress": "Checked {done} of {total} songs",
+  "@onlineMatchProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchBarLabel": "Looking for playable versions",
+  "onlineMatchResting": "The playing source is limiting searches. Try again later.",
+  "onlineMatchSaved": "{count, plural, =1{Saved 1 song.} other{Saved {count} songs.}}",
+  "@onlineMatchSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchSkipped": "{count, plural, =1{1 song has no playable version.} other{{count} songs have no playable version.}}",
+  "@onlineMatchSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchCapped": "Only the first {cap} songs were taken.",
+  "@onlineMatchCapped": {
+    "placeholders": {
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchBody": "Hilody looks for a playable version of each song in “{name}”. Songs it can’t find or isn’t sure about are skipped.",
+  "@onlineMatchBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineMatchWaiting": "{minutes, plural, =1{The source asks to wait. Searching again in about 1 minute.} other{The source asks to wait. Searching again in about {minutes} minutes.}}",
+  "@onlineMatchWaiting": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchSourceError": "The playing source isn’t working. Try again later.",
+  "onlineMatchSourcesUnread": "Couldn’t read the list of playing sources. Try again later.",
+  "onlineMatchUnreached": "{count, plural, =1{1 song couldn’t be searched because of a source error.} other{{count} songs couldn’t be searched because of a source error.}}",
+  "@onlineMatchUnreached": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudTitle": "Cloud",
   "cloudConnect": "Connect to a server",
   "cloudChoose": "Choose your server type.",

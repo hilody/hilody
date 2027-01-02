@@ -234,7 +234,8 @@ class MenuActionRunner {
   }
 
   /// "Play next" button of the menu footer.
-  Future<void> playNext(List<TrackId> ids) async {
+  /// [note] is a further sentence for the "done" toast, as in [enqueue].
+  Future<void> playNext(List<TrackId> ids, {String? note}) async {
     if (ids.isEmpty) return;
     final done = await _guard(
       'queueing next',
@@ -244,20 +245,23 @@ class MenuActionRunner {
       },
     );
     if (done && _context.mounted) {
-      showAppSnackBar(_context, _l10n.libraryMenuPlayingNext);
+      _sayWith(_l10n.libraryMenuPlayingNext, note);
     }
   }
 
   /// "Add to queue" button of the menu footer.
-  Future<void> enqueue(List<TrackId> ids) async {
+  Future<void> enqueue(List<TrackId> ids, {String? note}) async {
     if (ids.isEmpty) return;
     final done = await _guard('queueing', _l10n.libraryMenuQueueFailed, () {
       return _container.read(playbackCommandsProvider).enqueue(ids);
     });
     if (done && _context.mounted) {
-      showAppSnackBar(_context, _l10n.libraryMenuQueued);
+      _sayWith(_l10n.libraryMenuQueued, note);
     }
   }
+
+  void _sayWith(String done, String? note) =>
+      showAppSnackBar(_context, note == null ? done : '$done. $note');
 
   /// Copies [text] to the clipboard and shows the "Copied" snackbar.
   Future<void> _copyText(String text) async {

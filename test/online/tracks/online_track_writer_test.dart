@@ -671,6 +671,42 @@ void main() {
     });
   });
 
+  test('a playlist of versions keeps a repeat, and undo releases only the '
+      'songs it put into the library', () async {
+    await installStreaming(rows);
+    final ids = await writer.upsertCards(id, [track('a1'), track('a2')]);
+    await writer.addToLibrary(id, [track('a1')]);
+    Future<List<int>> inLibrary() async => [
+      for (final r
+          in await db
+              .customSelect(
+                'SELECT id FROM tracks WHERE in_library = 1 ORDER BY id',
+              )
+              .get())
+        r.read<int>('id'),
+    ];
+
+    final saved = await writer.saveTracksAsNewPlaylist('Mix', [
+      ids[0],
+      ids[1],
+      ids[1],
+    ]);
+
+    expect(saved.trackCount, 3);
+    expect(saved.addedToLibrary, [ids[1]]);
+    expect(await inLibrary(), [ids[0].value, ids[1].value]);
+    final entries = await db
+        .customSelect('SELECT track_id FROM playlist_entries ORDER BY sort_key')
+        .get();
+    expect(
+      [for (final e in entries) e.read<int>('track_id')],
+      [ids[0].value, ids[1].value, ids[1].value],
+    );
+
+    await writer.undoSaveAsNewPlaylist(saved.playlistUid, saved.addedToLibrary);
+    expect(await inLibrary(), [ids[0].value]);
+  });
+
   group('song link', () {
     test('a safe link is stored; a refused one clears a stored link', () async {
       await installStreaming(rows);

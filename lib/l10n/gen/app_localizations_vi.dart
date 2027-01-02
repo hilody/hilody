@@ -16545,6 +16545,55 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineOtherSourceNone => 'Không thấy ở nguồn khác.';
 
   @override
+  String onlineMatchProgress(int done, int total) {
+    return 'Đã tìm $done / $total bài';
+  }
+
+  @override
+  String get onlineMatchBarLabel => 'Tiến độ tìm bản phát được';
+
+  @override
+  String get onlineMatchResting =>
+      'Nguồn phát đang giới hạn lượt tìm. Thử lại sau.';
+
+  @override
+  String onlineMatchSaved(int count) {
+    return 'Đã lưu $count bài.';
+  }
+
+  @override
+  String onlineMatchSkipped(int count) {
+    return '$count bài chưa có bản phát được.';
+  }
+
+  @override
+  String onlineMatchCapped(int cap) {
+    return 'Chỉ lấy $cap bài đầu.';
+  }
+
+  @override
+  String onlineMatchBody(String name) {
+    return 'Hilody tìm bản phát được cho từng bài của “$name”. Bài không chắc hoặc không thấy sẽ được bỏ qua.';
+  }
+
+  @override
+  String onlineMatchWaiting(int minutes) {
+    return 'Nguồn đang bắt chờ, khoảng $minutes phút nữa tìm tiếp.';
+  }
+
+  @override
+  String get onlineMatchSourceError => 'Nguồn phát đang lỗi. Thử lại sau.';
+
+  @override
+  String get onlineMatchSourcesUnread =>
+      'Không đọc được danh sách nguồn phát. Thử lại sau.';
+
+  @override
+  String onlineMatchUnreached(int count) {
+    return '$count bài chưa tìm được vì nguồn lỗi.';
+  }
+
+  @override
   String get cloudTitle => 'Đám mây';
 
   @override

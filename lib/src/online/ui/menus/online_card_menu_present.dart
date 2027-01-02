@@ -18,7 +18,6 @@ import '../../state/actions/online_copy_link.dart';
 import '../../state/actions/online_library_state.dart'
     show readOnlineSavedStateOrUnsaved;
 import '../../state/online_data_providers.dart';
-import '../match/playable_ids.dart' show isViewOnlySource;
 import '../rows/online_card_open.dart' show onlineCardHint;
 import '../search/online_locations.dart';
 import 'online_card_fetch.dart';
@@ -50,7 +49,6 @@ Future<void> openOnlineCardMenu(
     // playlist too: the long-press menu does not yet.)
     final savesAsPlaylist =
         hasPage &&
-        !isViewOnlySource(container, installId) &&
         (card.kind == OnlineCardKind.album ||
             card.kind == OnlineCardKind.playlist);
     final (canCopy, savedState) = await (
@@ -146,7 +144,7 @@ Future<void> openOnlineCardMenu(
     Future<void> queueCard({required bool next}) async {
       final cards = await tracks();
       if (cards == null || !root.mounted) return;
-      await acts.queue(root, runner, cards, next: next);
+      await acts.queueAll(root, runner, cards, next: next, name: card.title);
     }
 
     final spec = buildOnlineCardMenu(

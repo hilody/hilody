@@ -279,13 +279,14 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
 
   /// One song of a list being played: nothing is played here, and the row
   /// shows how it goes. A [background] lookup waits its turn and never pauses
-  /// the song playing from that source.
+  /// the song playing from that source. [keep] as in [PlayMatcher.match].
   Future<PlayMatchResult> lookUp(
     PlayKey key,
     WantedSong wanted, {
     required List<String> sources,
     required bool background,
     required RunCancel cancel,
+    bool keep = false,
   }) async {
     final finding = MatchFinding(saving: true);
     if (state[key] is! MatchFinding) _set(key, finding);
@@ -297,6 +298,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
             wanted,
             sources: sources,
             background: background,
+            keep: keep,
             cancel: cancel,
           );
       if (ref.mounted && !cancel.isCancelled) {

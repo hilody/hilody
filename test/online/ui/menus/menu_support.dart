@@ -228,7 +228,21 @@ class FakeMenuMembership implements LibraryMembership {
   final removed = <Set<TrackId>>[];
   final undone = <RemoteRemoval>[];
   final committed = <RemoteRemoval>[];
+  final added = <List<TrackId>>[];
   Object? failure;
+
+  /// How many of the songs an add finds in the library already.
+  var already = 0;
+
+  @override
+  Future<RemoteAdd> addRemote(Iterable<TrackId> ids, int now) async {
+    added.add(ids.toList());
+    return (
+      added: ids.toSet().length - already,
+      already: already,
+      notRemote: 0,
+    );
+  }
 
   @override
   Future<MembershipImpact> impactOf(Iterable<TrackId> ids) async {

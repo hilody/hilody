@@ -17989,6 +17989,81 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineOtherSourceNone => 'Not found on other sources.';
 
   @override
+  String onlineMatchProgress(int done, int total) {
+    return 'Checked $done of $total songs';
+  }
+
+  @override
+  String get onlineMatchBarLabel => 'Looking for playable versions';
+
+  @override
+  String get onlineMatchResting =>
+      'The playing source is limiting searches. Try again later.';
+
+  @override
+  String onlineMatchSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Saved $count songs.',
+      one: 'Saved 1 song.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String onlineMatchSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs have no playable version.',
+      one: '1 song has no playable version.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String onlineMatchCapped(int cap) {
+    return 'Only the first $cap songs were taken.';
+  }
+
+  @override
+  String onlineMatchBody(String name) {
+    return 'Hilody looks for a playable version of each song in “$name”. Songs it can’t find or isn’t sure about are skipped.';
+  }
+
+  @override
+  String onlineMatchWaiting(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other:
+          'The source asks to wait. Searching again in about $minutes minutes.',
+      one: 'The source asks to wait. Searching again in about 1 minute.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onlineMatchSourceError =>
+      'The playing source isn’t working. Try again later.';
+
+  @override
+  String get onlineMatchSourcesUnread =>
+      'Couldn’t read the list of playing sources. Try again later.';
+
+  @override
+  String onlineMatchUnreached(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs couldn’t be searched because of a source error.',
+      one: '1 song couldn’t be searched because of a source error.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get cloudTitle => 'Cloud';
 
   @override

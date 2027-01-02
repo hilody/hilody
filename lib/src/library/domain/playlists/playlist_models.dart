@@ -348,6 +348,7 @@ class AddToPlaylistRequest {
     required this.sourceLabel,
     this.excludePlaylistUid,
     this.fromSelection = false,
+    this.note,
   }) : tracks = List.unmodifiable(tracks);
 
   final List<TrackId> tracks;
@@ -355,9 +356,14 @@ class AddToPlaylistRequest {
   final String? excludePlaylistUid;
   final bool fromSelection;
 
+  /// A sentence added to the "added" toast: what the caller left out of
+  /// [tracks].
+  final String? note;
+
   @override
   bool operator ==(Object other) =>
       other is AddToPlaylistRequest &&
+      other.note == note &&
       other.sourceLabel == sourceLabel &&
       other.excludePlaylistUid == excludePlaylistUid &&
       other.fromSelection == fromSelection &&
@@ -368,6 +374,7 @@ class AddToPlaylistRequest {
     sourceLabel,
     excludePlaylistUid,
     fromSelection,
+    note,
     Object.hashAll(tracks),
   );
 }
