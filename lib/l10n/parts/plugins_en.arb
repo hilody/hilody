@@ -374,6 +374,115 @@
   "pluginsPkgViewOnlySends": "Song titles and artists are sent to your installed playing sources when you play.",
   "pluginsPkgFacts": "Static facts",
   "pluginsPkgFactsUpdate": "Static facts · compared with the installed version",
+  "pluginsFactsHint": "Hilody reads these from the package itself; an AI cannot change them. A plugin can still put together other addresses while it runs.",
+  "pluginsFactsHosts": "Addresses seen in the code",
+  "pluginsFactsApis": "Hilody API used",
+  "pluginsFactsWebSession": "signed-in web session",
+  "pluginsFactsEval": "eval / new Function / dynamic import",
+  "pluginsFactsEvalBlocked": "Blocked when it runs",
+  "pluginsFactsSize": "Size",
+  "pluginsFactsSizeLine": "{count, plural, =1{1 file} other{{count} files}} · {size}",
+  "@pluginsFactsSizeLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsPlain": "not minified or scrambled",
+  "pluginsFactsScrambled": "minified or scrambled",
+  "pluginsFactsHardToRead": "Hard to read",
+  "pluginsFactsAi": "Comments aimed at an AI",
+  "pluginsFactsFiles": "Files changed since the installed version",
+  "pluginsFactsFileAdded": "{file} (new)",
+  "@pluginsFactsFileAdded": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsFileRemoved": "{file} (removed)",
+  "@pluginsFactsFileRemoved": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsNewHosts": "New addresses",
+  "pluginsFactsNewApis": "New permissions",
+  "pluginsFactsMore": "Show {count} more",
+  "@pluginsFactsMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsFactsLess": "Show less",
+  "pluginsFactsRest": "and {count} more",
+  "@pluginsFactsRest": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsFactsHashHeld": "What was checked is the package about to be installed (sha256 {hash}), not its repo.",
+  "@pluginsFactsHashHeld": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsHashInstalled": "What was checked is the installed package (sha256 {hash}), not its repo.",
+  "@pluginsFactsHashInstalled": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsReading": "Reading the package…",
+  "pluginsFactsUnreadable": "The package cannot be read",
+  "pluginsFactsNoCompare": "The installed version cannot be read, so there is nothing to compare with.",
+  "pluginsFactsNoFlags": "{files} · no flags",
+  "@pluginsFactsNoFlags": {
+    "placeholders": {
+      "files": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsFlags": "{count, plural, =1{1 flag} other{{count} flags}}: {list}",
+  "@pluginsFactsFlags": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsFlagAi": "comments aimed at an AI",
+  "pluginsFactsFlagHard": "code hard to read",
+  "pluginsFactsInstalled": "{name} · version {version} · installed package",
+  "@pluginsFactsInstalled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsPkgAskAi": "Ask AI about this plugin",
   "pluginsPkgAskAiUpdate": "Ask AI what the new version changes",
   "pluginsPkgLater": "Later",

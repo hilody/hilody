@@ -12475,6 +12475,130 @@ class AppLocalizationsEn extends AppLocalizations {
       'Static facts · compared with the installed version';
 
   @override
+  String get pluginsFactsHint =>
+      'Hilody reads these from the package itself; an AI cannot change them. A plugin can still put together other addresses while it runs.';
+
+  @override
+  String get pluginsFactsHosts => 'Addresses seen in the code';
+
+  @override
+  String get pluginsFactsApis => 'Hilody API used';
+
+  @override
+  String get pluginsFactsWebSession => 'signed-in web session';
+
+  @override
+  String get pluginsFactsEval => 'eval / new Function / dynamic import';
+
+  @override
+  String get pluginsFactsEvalBlocked => 'Blocked when it runs';
+
+  @override
+  String get pluginsFactsSize => 'Size';
+
+  @override
+  String pluginsFactsSizeLine(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0 · $size';
+  }
+
+  @override
+  String get pluginsFactsPlain => 'not minified or scrambled';
+
+  @override
+  String get pluginsFactsScrambled => 'minified or scrambled';
+
+  @override
+  String get pluginsFactsHardToRead => 'Hard to read';
+
+  @override
+  String get pluginsFactsAi => 'Comments aimed at an AI';
+
+  @override
+  String get pluginsFactsFiles => 'Files changed since the installed version';
+
+  @override
+  String pluginsFactsFileAdded(String file) {
+    return '$file (new)';
+  }
+
+  @override
+  String pluginsFactsFileRemoved(String file) {
+    return '$file (removed)';
+  }
+
+  @override
+  String get pluginsFactsNewHosts => 'New addresses';
+
+  @override
+  String get pluginsFactsNewApis => 'New permissions';
+
+  @override
+  String pluginsFactsMore(int count) {
+    return 'Show $count more';
+  }
+
+  @override
+  String get pluginsFactsLess => 'Show less';
+
+  @override
+  String pluginsFactsRest(int count) {
+    return 'and $count more';
+  }
+
+  @override
+  String pluginsFactsHashHeld(String hash) {
+    return 'What was checked is the package about to be installed (sha256 $hash), not its repo.';
+  }
+
+  @override
+  String pluginsFactsHashInstalled(String hash) {
+    return 'What was checked is the installed package (sha256 $hash), not its repo.';
+  }
+
+  @override
+  String get pluginsFactsReading => 'Reading the package…';
+
+  @override
+  String get pluginsFactsUnreadable => 'The package cannot be read';
+
+  @override
+  String get pluginsFactsNoCompare =>
+      'The installed version cannot be read, so there is nothing to compare with.';
+
+  @override
+  String pluginsFactsNoFlags(String files) {
+    return '$files · no flags';
+  }
+
+  @override
+  String pluginsFactsFlags(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count flags',
+      one: '1 flag',
+    );
+    return '$_temp0: $list';
+  }
+
+  @override
+  String get pluginsFactsFlagAi => 'comments aimed at an AI';
+
+  @override
+  String get pluginsFactsFlagHard => 'code hard to read';
+
+  @override
+  String pluginsFactsInstalled(String name, int version) {
+    return '$name · version $version · installed package';
+  }
+
+  @override
   String get pluginsPkgAskAi => 'Ask AI about this plugin';
 
   @override
