@@ -279,8 +279,24 @@ was playing goes on until a version is there.
   every source, 3 at a time; so do the user's own words. A failed source has its
   own retry. On a keyboard ↓ goes from the search field into the list and ↑ on
   the first row goes back.
+- **Saving and queueing** (`playableIdsOf`): ♥, a playlist, the queue and
+  "add to library" write the version's row, never one of the view-only source.
+  The lookup (`MatchController.find`) takes no play request, so a later play
+  does not give it up. Unsure opens the sheet; a pick there saves and plays
+  nothing, closing it writes nothing. Taking out of Favorites or the library
+  reads `play_matches` only (`PlayMatchStore.matchedOf`): no lookup, no sheet,
+  also when the version's source is gone or the network is off. The heart and
+  the menu read the same rows. A version that is a file on the device has no
+  library row in the menu: a file is hidden from its own menu.
+- **Song menus:** "Chọn bản…" / "Đổi bản…" instead of radio; the Now Playing
+  ⋮ adds it to "Advanced" when the playing song is the version last remembered
+  for a view-only song (`playingVersionMenu`). A pick there plays at once
+  (`PlayerController.playNow`) in place of the playing version. The menus of a
+  whole album or playlist offer no save, playlist or queue row.
 - **Note:** a view-only source's first tab shows a card saying so until closed
-  (`online.infoNoteClosed`, not backed up).
+  (`online.infoNoteClosed`, not backed up). It is closed per install
+  (`infoNoteId`), so installing the source again shows it again. A removed
+  source also takes the "not sure" and "not found" rows of the session.
 
 ## Remote cover cache and colours
 

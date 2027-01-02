@@ -26,7 +26,7 @@ import '../../domain/tracks/online_play_context.dart';
 import '../online_data_providers.dart';
 import '../source/playing_sources_provider.dart';
 
-export '../../data/match/play_match_store.dart' show MatchedTrack;
+export '../../data/match/play_match_store.dart' show MatchedTrack, StoredMatch;
 
 final _log = Logger('online.match');
 
@@ -57,6 +57,18 @@ final playOverrulesProvider = Provider<ValueListenable<int>>(
   (ref) => ref.watch(playerControllerProvider).overrules,
 );
 
+/// `PlayerController.playNow`, behind a provider as [playOverrulesProvider].
+final playNowProvider =
+    Provider<Future<void> Function(TrackId id, {int? replacing})>(
+      (ref) => ref.watch(playerControllerProvider).playNow,
+    );
+
+/// The song each version was last started for in this session, in the words of
+/// its own source: one version may serve several songs, and is not named as
+/// they are.
+final startedSongsProvider =
+    Provider<Map<TrackId, ({PlayKey key, WantedSong wanted})>>((_) => {});
+
 /// The remembered versions of one view-only source's songs: one stream for all
 /// its rows.
 final matchedTracksProvider = StreamProvider.autoDispose
@@ -71,7 +83,10 @@ sealed class MatchEntry {
 }
 
 final class MatchFinding extends MatchEntry {
-  MatchFinding();
+  MatchFinding({this.saving = false});
+
+  /// A lookup that will not play: a tap on the same song starts its own.
+  final bool saving;
 
   final cancel = RunCancel();
 }
@@ -96,6 +111,13 @@ final class MatchPlayed extends MatchOutcome {
   const MatchPlayed(this.started);
 
   final bool started;
+}
+
+/// A version to save; nothing was played.
+final class MatchFound extends MatchOutcome {
+  const MatchFound(this.track);
+
+  final TrackId track;
 }
 
 /// Open the sheet.
@@ -127,7 +149,21 @@ final class MatchIgnored extends MatchOutcome {
 /// the user started something else meanwhile. It outlives the page.
 class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
   @override
-  Map<PlayKey, MatchEntry> build() => const {};
+  Map<PlayKey, MatchEntry> build() {
+    // What was learnt about a source's songs goes when the source goes.
+    final sources = ref.container.listen(remoteSourcesProvider, (before, now) {
+      bool removed(PlayKey key) =>
+          before?.nameOf(key.installId) != null &&
+          now.stateOfInstall(key.installId) == TrackSourceState.removed;
+      if (!state.keys.any(removed)) return;
+      state = {
+        for (final e in state.entries)
+          if (!removed(e.key)) e.key: e.value,
+      };
+    });
+    ref.onDispose(sources.close);
+    return const {};
+  }
 
   Future<MatchOutcome> play(
     PlayKey key,
@@ -137,7 +173,7 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     bool shuffle = false,
   }) async {
     final entry = state[key];
-    if (entry is MatchFinding) return const MatchIgnored();
+    if (entry is MatchFinding && !entry.saving) return const MatchIgnored();
     final newest = _begin();
     final overrules = ref.read(playOverrulesProvider);
     final finding = MatchFinding();
@@ -168,35 +204,14 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
           .read(playMatcherProvider)
           .match(key, wanted, sources: sources, cancel: finding.cancel);
       if (!newest() || finding.cancel.isCancelled) return const MatchIgnored();
-      switch (result) {
-        case Matched(:final track):
-          _drop(key, finding);
-          // No await since the check above.
-          return await _start(track, sourceName, page: page, shuffle: shuffle);
-        case Unsure(:final versions, :final failed):
-          _set(key, MatchPending(versions, failed, sources));
-          return MatchAsk(versions, failed);
-        case NotFound(:final failed):
-          // The source changed under the write.
-          if (failed.values.any(
-            (f) => f.kind == OnlineFailureKind.pluginChanged,
-          )) {
-            return const MatchError();
-          }
-          // "Not found" is only true when everyone answered.
-          if (failed.isEmpty) {
-            _set(key, MatchPending(const [], failed, sources));
-          }
-          return MatchAsk(const [], failed);
-        case RateLimited(:final failed):
-          return MatchAsk(const [], failed);
-        case NoPlayer():
-          return const MatchNoPlayer();
-        case Offline():
-          return const MatchOffline();
-        case MatchAbandoned():
-          return const MatchIgnored();
+      final outcome = _judge(key, result, sources);
+      if (outcome case MatchFound(:final track)) {
+        _drop(key, finding);
+        ref.read(startedSongsProvider)[track] = (key: key, wanted: wanted);
+        // No await since the check above.
+        return await _start(track, sourceName, page: page, shuffle: shuffle);
       }
+      return outcome;
     } on Object catch (e) {
       _log.warning('play of a match failed: ${e.runtimeType}');
       return newest() ? const MatchError() : const MatchIgnored();
@@ -207,6 +222,76 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     }
   }
 
+  /// A version of [wanted] to save (♥, a playlist, the queue): nothing is
+  /// played, and no later play gives the lookup up.
+  Future<MatchOutcome> find(PlayKey key, WantedSong wanted) async {
+    final entry = state[key];
+    final finding = MatchFinding(saving: true);
+    if (entry == null) _set(key, finding);
+    try {
+      final sources = await _playingSources();
+      if (entry is MatchPending &&
+          const ListEquality<String>().equals(entry.sources, sources)) {
+        return MatchAsk(entry.versions, entry.failed);
+      }
+      final result = await ref
+          .read(playMatcherProvider)
+          .match(key, wanted, sources: sources, keep: true);
+      final outcome = _judge(key, result, sources);
+      // An older "not sure" is answered now.
+      if (outcome is MatchFound && state[key] is MatchPending) _set(key, null);
+      return outcome;
+    } on Object catch (e) {
+      _log.warning('lookup to save a song failed: ${e.runtimeType}');
+      return const MatchError();
+    } finally {
+      _drop(key, finding);
+    }
+  }
+
+  /// Remembers the version the user picked. Null when cancelled; throws when
+  /// it cannot be written.
+  Future<TrackId?> remember(PlayKey key, PlayVersion version) async {
+    final track = await ref.read(playMatcherProvider).choose(key, version);
+    if (ref.mounted) _set(key, null);
+    return track;
+  }
+
+  /// What a finished lookup asks of its caller; an unsure answer is kept.
+  MatchOutcome _judge(
+    PlayKey key,
+    PlayMatchResult result,
+    List<String> sources,
+  ) {
+    switch (result) {
+      case Matched(:final track):
+        return MatchFound(track);
+      case Unsure(:final versions, :final failed):
+        _set(key, MatchPending(versions, failed, sources));
+        return MatchAsk(versions, failed);
+      case NotFound(:final failed):
+        // The source changed under the write.
+        if (failed.values.any(
+          (f) => f.kind == OnlineFailureKind.pluginChanged,
+        )) {
+          return const MatchError();
+        }
+        // "Not found" is only true when everyone answered.
+        if (failed.isEmpty) {
+          _set(key, MatchPending(const [], failed, sources));
+        }
+        return MatchAsk(const [], failed);
+      case RateLimited(:final failed):
+        return MatchAsk(const [], failed);
+      case NoPlayer():
+        return const MatchNoPlayer();
+      case Offline():
+        return const MatchOffline();
+      case MatchAbandoned():
+        return const MatchIgnored();
+    }
+  }
+
   /// The version the user picked in the sheet: remembered, then played unless
   /// something newer started while it was written.
   Future<MatchOutcome> choose(
@@ -214,12 +299,15 @@ class MatchController extends Notifier<Map<PlayKey, MatchEntry>> {
     PlayVersion version, {
     required String sourceName,
     OnlinePlayPage? page,
+    WantedSong? wanted,
   }) async {
     final newest = _begin();
     try {
-      final track = await ref.read(playMatcherProvider).choose(key, version);
-      _set(key, null);
+      final track = await remember(key, version);
       if (track == null || !newest()) return const MatchIgnored();
+      if (wanted != null) {
+        ref.read(startedSongsProvider)[track] = (key: key, wanted: wanted);
+      }
       return await _start(track, sourceName, page: page);
     } on Object catch (e) {
       _log.warning('play of a picked version failed: ${e.runtimeType}');

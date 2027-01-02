@@ -124,6 +124,8 @@ class OnlineCardRow extends ConsumerWidget {
       line2: lines.line2,
       line3: stopped?.line ?? matchLine(l10n, match) ?? lines.line3,
       line3Strong: stopped != null,
+      // "chạm để chọn" stays readable at large text.
+      line3Splits: match?.phase == MatchPhase.unsure,
       line3Accent: match?.phase == MatchPhase.ok && playing,
       dimmed: match?.phase == MatchPhase.none,
       semanticsNote: rowSemanticsNote(

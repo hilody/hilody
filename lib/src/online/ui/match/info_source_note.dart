@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/state/plugin_store_providers.dart';
 import '../../state/match/info_note_setting.dart';
 import '../../state/online_data_providers.dart';
 
@@ -23,10 +24,16 @@ class InfoSourceNote extends ConsumerWidget {
     final plays = ref.watch(
       onlineCapabilitiesProvider(installId).select((c) => c?.plays ?? true),
     );
-    if (plays ||
-        ref.watch(
-          onlineInfoNoteClosedProvider.select((l) => l.contains(installId)),
-        )) {
+    if (plays) return const SizedBox.shrink();
+    final id = infoNoteId(
+      installId,
+      ref.watch(
+            installedPluginProvider(installId)
+                .select((row) => row.value?.installedAt),
+          ) ??
+          0,
+    );
+    if (ref.watch(onlineInfoNoteClosedProvider.select((l) => l.contains(id)))) {
       return const SizedBox.shrink();
     }
     final l10n = AppLocalizations.of(context);
@@ -41,7 +48,7 @@ class InfoSourceNote extends ConsumerWidget {
         icon: KIcons.info,
         message: l10n.onlineMatchNote(sourceName),
         onDismiss: () =>
-            ref.read(onlineInfoNoteClosedProvider.notifier).close(installId),
+            ref.read(onlineInfoNoteClosedProvider.notifier).close(id),
         dismissLabel: l10n.onlineMatchNoteClose,
       ),
     );

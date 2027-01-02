@@ -255,6 +255,13 @@ class FakeMenuMembership implements LibraryMembership {
   }
 
   @override
+  Future<Set<TrackId>> inLibraryOf(Iterable<TrackId> ids) async => {
+    for (final id in ids)
+      if (_rig.libraryLocators.inLibrary.contains(_rig.writer.locatorOf(id)))
+        id,
+  };
+
+  @override
   Future<ConfirmedRemoval<RemoteRemoval>> removeRemoteConfirmed(
     Iterable<TrackId> ids,
     int now, {

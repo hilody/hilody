@@ -10,9 +10,13 @@ import 'package:hilody/src/library/data/membership/membership_repository.dart';
 import 'package:hilody/src/library/data/membership/saved_item_store.dart';
 import 'package:hilody/src/library/domain/membership/saved_items.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/online/data/match/play_match_store.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/state/actions/online_library_state.dart';
+import 'package:hilody/src/online/state/match/match_states.dart';
+import 'package:hilody/src/playback/data/track_info_rows.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart'
     show cloudLibraryLocatorsProvider;
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
@@ -108,6 +112,52 @@ void main() {
       );
     },
   );
+
+  test('a view-only song is in the library as its version', () async {
+    final view = await installStreaming(
+      rows,
+      installId: one,
+      manifest: streamingWith(
+        name: 'Apple Music',
+        script: {'music.search': 'search.js'},
+      ),
+    );
+    await installStreaming(
+      rows,
+      installId: two,
+      source: const PluginSource.file('other.zip'),
+      manifest: streamingWith(name: 'Other'),
+    );
+    final store = PlayMatchStore(
+      db,
+      writer,
+      rows,
+      loadRows: (ids) => loadTrackInfos(db, ids),
+      remoteSources: () => RemoteSources.unknown,
+    );
+    final scope = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        pluginRowsProvider.overrideWithValue(rows),
+        installedPluginProvider(one).overrideWithValue(AsyncData(view)),
+        playMatchStoreProvider.overrideWithValue(store),
+        libraryMembershipProvider.overrideWithValue(MembershipRepository(db)),
+      ],
+    );
+    addTearDown(scope.dispose);
+    Future<bool> inside() => onlineCardInLibrary(scope, one, track('a'));
+
+    expect(await inside(), isFalse);
+    final version = await store.saveCard(
+      (installId: one, itemId: 'a'),
+      two,
+      track('v1'),
+    );
+    expect(await inside(), isFalse);
+    await MembershipRepository(db).addRemote([version], 2000);
+    expect(await inside(), isTrue);
+  });
 
   test('streaming plugin with no source row returns false', () async {
     await installStreaming(rows, installId: one);

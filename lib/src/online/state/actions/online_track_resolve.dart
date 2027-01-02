@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../library/state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
+import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../domain/contract/online_card.dart';
+import '../match/match_states.dart' show playMatchStoreProvider;
 import '../online_data_providers.dart';
 
 /// Turns an online card into the library row the song info reads.
@@ -22,10 +24,21 @@ Future<TrackInfo?> resolveOnlineTrack(
   String installId,
   OnlineCard card,
 ) async {
-  final ids = await container.read(onlineTrackWriterProvider).upsertCards(
-    installId,
-    [card],
-  );
+  final List<TrackId> ids;
+  if (container.read(onlineCapabilitiesProvider(installId))?.plays == false) {
+    // A view-only song has no row of its own, and reading it looks nothing up.
+    final match = await container.read(playMatchStoreProvider).matchedOf((
+      installId: installId,
+      itemId: card.id,
+    ));
+    if (match == null) return null;
+    ids = [match.track];
+  } else {
+    ids = await container.read(onlineTrackWriterProvider).upsertCards(
+      installId,
+      [card],
+    );
+  }
   final infos = await container.read(trackRowLoaderProvider)(ids);
   return infos.firstOrNull;
 }

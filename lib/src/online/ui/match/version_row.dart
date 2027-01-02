@@ -26,6 +26,7 @@ class VersionRow extends ConsumerWidget {
     required this.wantedMs,
     required this.onTap,
     this.current = false,
+    this.take,
   });
 
   final PlayVersion version;
@@ -34,6 +35,9 @@ class VersionRow extends ConsumerWidget {
 
   /// The version in use now.
   final bool current;
+
+  /// "Bản live", "Karaoke"…: why it is another take; ends the last line.
+  final String? take;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -155,6 +159,7 @@ class VersionRow extends ConsumerWidget {
                                         )
                                       : null,
                                 ),
+                              if (take != null) TextSpan(text: ' · $take'),
                             ],
                           ),
                           maxLines: 2,

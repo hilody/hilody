@@ -25,14 +25,15 @@ const _width = 460.0;
 /// "Chọn bản" / "Đổi bản" ([change]) for [wanted]. Writes and plays nothing:
 /// the picked version, or null when closed.
 ///
-/// [change] asks the Library and every source on opening; otherwise the sheet
-/// shows what the lookup already found ([versions], [failed]). [leading] rows
+/// [change] and [search] ask the Library and every source on opening;
+/// otherwise the sheet shows what the lookup already found ([versions], [failed]). [leading] rows
 /// stand above the list; [isCurrent] marks the version in use.
 Future<PlayVersion?> showChooseVersionSheet(
   BuildContext context, {
   required WantedSong wanted,
   String? caption,
   bool change = false,
+  bool search = false,
   List<PlayMatch<PlayVersion>> versions = const [],
   Map<String, OnlineFailure> failed = const {},
   List<Widget> leading = const [],
@@ -44,12 +45,27 @@ Future<PlayVersion?> showChooseVersionSheet(
     wanted: wanted,
     caption: caption,
     change: change,
+    search: search,
     versions: versions,
     failed: failed,
     leading: leading,
     isCurrent: isCurrent,
   ),
 );
+
+/// Words of another take that are said as "Bản live".
+final _liveWords = RegExp(
+  '^(?:live|concert|ao vivo|en vivo|ライブ|라이브)',
+  caseSensitive: false,
+);
+
+/// Why a version is another take: the word its listing was told by; null for
+/// one that is not.
+String? _takeName(AppLocalizations l10n, String word) => word.isEmpty
+    ? null
+    : _liveWords.hasMatch(word)
+    ? l10n.onlineMatchTakeLive
+    : '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}';
 
 /// Sure, or the same song where only a length is missing.
 bool _isMain(PlayMatch<PlayVersion> m) =>
@@ -63,6 +79,7 @@ class _ChooseVersion extends ConsumerStatefulWidget {
     required this.wanted,
     required this.caption,
     required this.change,
+    required this.search,
     required this.versions,
     required this.failed,
     required this.leading,
@@ -72,6 +89,7 @@ class _ChooseVersion extends ConsumerStatefulWidget {
   final WantedSong wanted;
   final String? caption;
   final bool change;
+  final bool search;
   final List<PlayMatch<PlayVersion>> versions;
   final Map<String, OnlineFailure> failed;
   final List<Widget> leading;
@@ -108,7 +126,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
         seed: widget.versions,
         failed: widget.failed,
       )..addListener(() => setState(() {}));
-      if (widget.change) search.askAll();
+      if (widget.change || widget.search) search.askAll();
     }, fireImmediately: true);
   }
 
@@ -203,6 +221,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
       onKeyEvent: identical(m, first) ? _onFirstRowKey : null,
       child: VersionRow(
         version: m.item,
+        take: _takeName(l10n, m.match.candidate.version),
         wantedMs: ms,
         current: widget.isCurrent?.call(m.item) ?? false,
         onTap: () => Navigator.of(context).pop(m.item),
@@ -251,31 +270,21 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
           ),
         ),
         inset(
-          Row(
-            spacing: KSpace.x2,
-            children: [
-              Expanded(
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onKeyEvent: _onFieldKey,
-                  child: KFilterField(
-                    controller: _field,
-                    focusNode: _fieldFocus,
-                    hint: l10n.onlineMatchSearchHint,
-                    persistent: true,
-                    autofocus: FormFactor.of(context) == FormFactor.desktop,
-                    onSubmitted: (_) => _submit(),
-                    onClose: () {},
-                  ),
-                ),
-              ),
-              KIconButton(
-                tooltip: l10n.onlineMatchSearchHint,
-                icon: KIcons.search,
-                onPressed: _submit,
-              ),
-            ],
+          Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: _onFieldKey,
+            child: KFilterField(
+              controller: _field,
+              focusNode: _fieldFocus,
+              hint: l10n.onlineMatchSearchHint,
+              persistent: true,
+              autofocus: FormFactor.of(context) == FormFactor.desktop,
+              onSubmitted: (_) => _submit(),
+              onSearch: _submit,
+              searchTooltip: l10n.onlineMatchSearchHint,
+              onClose: () {},
+            ),
           ),
         ),
         ...widget.leading,
@@ -284,7 +293,10 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
           inset(
             Text(
               l10n.onlineMatchOtherVersions,
-              style: theme.textTheme.titleSmall?.copyWith(color: soft),
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: soft,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           for (final m in other) row(m),

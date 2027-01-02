@@ -13,6 +13,8 @@ import '../../../media/domain/track_id.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_favorite_locators_provider.dart';
 import '../../state/online_data_providers.dart';
+import '../match/playable_ids.dart';
+import '../menus/online_menu_actions.dart';
 
 final _log = Logger('online.favorite_button');
 
@@ -94,8 +96,16 @@ class _OnlineFavoriteButtonState extends ConsumerState<OnlineFavoriteButton> {
         if (now == null || now == intended || _written) setState(_clear);
       },
     );
+    // A view-only song's heart fills once a version is saved: the lookup may
+    // still end with nothing.
+    final viewOnly = ref.watch(
+      onlineCapabilitiesProvider(widget.installId)
+          .select((c) => c?.plays == false),
+    );
     return FavoriteHeartButton(
-      favorite: member == null ? false : (_intended ?? member),
+      favorite: member == null
+          ? false
+          : (viewOnly ? member : _intended ?? member),
       onPressed: member == null ? null : _press,
     );
   }
@@ -116,6 +126,16 @@ class _OnlineFavoriteButtonState extends ConsumerState<OnlineFavoriteButton> {
       _intended = intended;
       _written = false;
     });
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (isViewOnlySource(container, installId)) {
+      // The whole save, not this button, owns it: the row may scroll away.
+      await OnlineMenuActions(
+        container,
+        installId,
+      ).setFavorite(context, card, on: intended);
+      if (mounted && _writeNo == mine) setState(_clear);
+      return;
+    }
     final List<TrackId> ids;
     try {
       ids = await writer.upsertCards(installId, [card]);

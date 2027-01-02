@@ -39,6 +39,28 @@ void main() {
           expectHealthy(s);
         });
 
+        test('replaceEntry keeps the place, the keys and the current', () {
+          final s = base();
+          final old = s.items[cur];
+          final e = replaceEntry(s, old.entryId, TrackId(90));
+          expect(e.next.items[cur].trackId, TrackId(90));
+          expect(e.next.items[cur].sortKey, old.sortKey);
+          expect(e.next.items[cur].shuffleKey, old.shuffleKey);
+          expect(e.next.current, cur);
+          expect(e.removedIds, [old.entryId]);
+          expectHealthy(e.next);
+        });
+
+        test('insertNow goes ahead of the run and becomes current', () {
+          final s = insertPlayNext(base(), ids([90]), keys).next;
+          final e = insertNow(s, TrackId(91), keys);
+          final t = tracks(e.next);
+          expect(e.next.current, cur + 1);
+          expect(t.sublist(cur + 1, cur + 3), [91, 90]);
+          expect(e.next.playNextRun, 1);
+          expectHealthy(e.next);
+        });
+
         test('enqueue appends at the end and keeps the run', () {
           var s = insertPlayNext(base(), ids([90]), keys).next;
           final e = enqueue(s, ids([95, 96]), keys);

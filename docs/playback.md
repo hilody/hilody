@@ -16,6 +16,11 @@ UI imports `state/`, never `data/`.
   replaces the queue (`false` on start-guard refusal; `ArgumentError` on empty
   list or bad `startIndex`). On an empty queue, `playNext`/`enqueue` act like
   `playTracks` (`PlayContextKind.queue`).
+- **`PlayerController.playNow(id, replacing:)`** (not in `PlaybackCommands`):
+  plays one song without replacing the queue, in one chain task. With
+  `replacing` still queued the new entry takes its place and keys
+  (`replaceEntry`); else it goes right after the current entry, ahead of the
+  play-next run (`insertNow`). An empty queue becomes that one song.
 - **Start guard (`lib/src/playback/data/start_guard.dart`):** guards
   `playTracks`, `playTracksForTool`, and empty-queue `playNext`/`enqueue`.
   Scans `trackInfoChunkSize` chunks from `startIndex`, passing on the first row

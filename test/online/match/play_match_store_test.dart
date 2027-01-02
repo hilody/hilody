@@ -69,6 +69,29 @@ void main() {
     expect(await store.reuse(_key), again);
   });
 
+  test(
+    'a released pick is replaced by a lookup, a later pick is not',
+    () async {
+      await installStreaming(rows);
+      await store.saveCard(_key, id, track('mine'), chosen: true);
+      await store.releasePick(_key, before: clock);
+      final found = await store.saveCard(_key, id, track('found'));
+      expect((await store.matchedOf(_key))!.track, found);
+
+      final started = clock;
+      clock += 1000;
+      final later = await store.saveCard(
+        _key,
+        id,
+        track('later'),
+        chosen: true,
+      );
+      await store.releasePick(_key, before: started);
+      await store.saveCard(_key, id, track('found'));
+      expect((await store.matchedOf(_key))!.track, later);
+    },
+  );
+
   test('a lookup replaces what a lookup found', () async {
     await installStreaming(rows);
     await store.saveCard(_key, id, track('first'));

@@ -5,14 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/page_shortcut.dart' show pageTakesKeys;
 import '../../domain/contract/online_card.dart';
-import '../../domain/match/play_candidate.dart';
 import '../../domain/match/play_result.dart';
 import '../../state/match/match_states.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/online_play.dart';
 import '../match/choose_version_sheet.dart';
 import '../match/no_player_dialog.dart';
-import '../rows/online_card_lines.dart' show onlineCardArtist;
+import '../match/playable_ids.dart' show wantedSongOf;
 
 /// Plays the card at [index] of [queue] ([page]: the album, playlist or
 /// artist page it is on, if any) and tells the user when it did not
@@ -84,12 +83,7 @@ Future<bool> _playMatched(
     listen: false,
   ).read(matchControllerProvider.notifier);
   final PlayKey key = (installId: installId, itemId: card.id);
-  final wanted = WantedSong(
-    title: card.title,
-    artist: onlineCardArtist(card) ?? '',
-    album: card.album?.name ?? '',
-    durationMs: card.duration?.inMilliseconds,
-  );
+  final wanted = wantedSongOf(card);
   var outcome = await controller.play(
     key,
     wanted,
@@ -112,6 +106,7 @@ Future<bool> _playMatched(
       picked,
       sourceName: sourceName,
       page: page,
+      wanted: wanted,
     );
   }
   switch (outcome) {
@@ -125,7 +120,7 @@ Future<bool> _playMatched(
       showAppSnackBarOn(messenger, l10n.onlineOfflineTitle);
     case MatchError():
       showAppSnackBarOn(messenger, l10n.libraryPlayFailed);
-    case MatchAsk() || MatchIgnored():
+    case MatchAsk() || MatchFound() || MatchIgnored():
       break;
   }
   return false;

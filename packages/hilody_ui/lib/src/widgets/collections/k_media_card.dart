@@ -61,6 +61,7 @@ class KMediaCard extends StatefulWidget {
     this.titleLabel,
     this.titleLines = 1,
     this.titleWraps = false,
+    this.line3Splits = false,
     this.line2,
     this.line3,
     this.line3Leading,
@@ -116,6 +117,10 @@ class KMediaCard extends StatefulWidget {
   /// With one title line, no [line3] and a title that does not fit: the title
   /// takes two lines and [line2] moves to the third, at the same card height.
   final bool titleWraps;
+
+  /// At a text size above the normal one, a [line3] of two parts ("a · b")
+  /// that does not fit shows "b" alone, at the same card height.
+  final bool line3Splits;
   final String? line2;
   final String? line3;
 
@@ -472,6 +477,7 @@ class _KMediaCardState extends State<KMediaCard> {
                 titleLabel: widget.titleLabel,
                 titleLines: widget.titleLines,
                 titleWraps: widget.titleWraps,
+                line3Splits: widget.line3Splits,
                 line2: widget.line2,
                 line3: widget.line3,
                 line3Leading: widget.line3Leading == null

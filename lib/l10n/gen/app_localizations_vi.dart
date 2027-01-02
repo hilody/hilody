@@ -16489,6 +16489,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineMatchNoteClose => 'Đóng ghi chú';
 
   @override
+  String onlineMatchFavoriteAdded(String from) {
+    return 'Đã thêm vào Yêu thích · $from';
+  }
+
+  @override
+  String get onlineMatchLibraryCopy => 'bản trong Thư viện';
+
+  @override
+  String get onlineMatchChooseRow => 'Chọn bản…';
+
+  @override
+  String get onlineMatchChangeRow => 'Đổi bản…';
+
+  @override
+  String onlineMatchInUse(String from) {
+    return 'Đang dùng $from';
+  }
+
+  @override
+  String get onlineMatchLookHint => 'Tìm bài này ở nguồn phát được';
+
+  @override
+  String onlineMatchHeadFrom(String source, String from) {
+    return '$source · phát từ $from';
+  }
+
+  @override
+  String get onlineMatchTakeLive => 'Bản live';
+
+  @override
   String get cloudTitle => 'Đám mây';
 
   @override

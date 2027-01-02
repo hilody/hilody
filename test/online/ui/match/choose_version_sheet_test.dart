@@ -223,6 +223,30 @@ void main() {
     expect(find.text('Thêm nguồn nhạc'), findsOneWidget);
   });
 
+  testWidgets('another take says why; the search button is in the field', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      versions: [
+        version('yt', 'Hello (Live)', ms: 250000),
+        version('yt', 'Hello (Karaoke Version)'),
+      ],
+    );
+    expect(find.textContaining('· Bản live'), findsOneWidget);
+    expect(find.textContaining('· Karaoke'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(KFilterField),
+        matching: find.byWidgetPredicate(
+          (w) => w is KIconButton && w.tooltip == 'Tìm bản khác',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(KIcons.search), findsOneWidget);
+  });
+
   testWidgets('Esc clears the words before it closes the sheet', (
     tester,
   ) async {
