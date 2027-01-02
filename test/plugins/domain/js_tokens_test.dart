@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/facts/js_tokens.dart';
 
 List<String> _texts(String source, JsTokenKind kind) => [
-  for (final token in jsTokens(source))
+  for (final token in jsTokens(source).tokens)
     if (token.kind == kind) token.text,
 ];
 
@@ -49,9 +49,56 @@ var other = "q=0.9,*/*"; // real
   test('tokens cover the source they came from', () {
     const source = r"/* a */ f(`b${c}`, 'd')";
     expect(
-      [for (final t in jsTokens(source)) source.substring(t.start, t.end)],
+      [
+        for (final t in jsTokens(source).tokens)
+          source.substring(t.start, t.end),
+      ],
       ['/* a */', 'f', '(', r'`b${', 'c', '}`', ',', "'d'", ')'],
     );
+  });
+
+  group('the split is sure', () {
+    for (final code in [
+      "a = b / 2; (c) / 2; if (x) /'/.test(y); d[0] / 2; 1..in / 2;",
+      r"x.replace(/a/g, 'b'); y = `a${ {k: 1}.k / 2 }b` / 2; s = '<!-- -->';",
+      'function f() {}\nvar r = /a/; a.of / 2; a?.in / 2; while (n --> 0);',
+      'f(...a.b / 2); [...typeof /a/]; x = y => /a/; 0xe+/a/; 1e+5 / 2;',
+      'class A extends /a/.constructor { #in = 1; b() { this.#in / 2; } }',
+      '017.in / 2; 017. in / 2; 017 /**/.in / 2; 08.5 / 2; 0.5.in / 2;',
+      'x.for\nawait (4) / 2; this.#for\nawait (4) / 2; for await (x of y) /a/;',
+      'if/**/(1) /a/; /*if*/(4) / 2; "if"(4) / 2; for await (x of y) /a/;',
+    ]) {
+      test(code, () => expect(jsTokens(code).sure, isTrue));
+    }
+  });
+
+  group('a guess makes the split unsure', () {
+    for (final code in [
+      'x = {} / 1;',
+      '{} /a/.test(b);',
+      'of / 2 / 3',
+      'of++ / 1',
+      'break\n/a/',
+      'var x\n/a/;',
+      'a\n++/a/.lastIndex',
+      'a <!-- b',
+      '--> b',
+      '#!/usr/bin/env node',
+      '1in / 1',
+      '\u2603 / 1',
+      "'open",
+      '`open',
+      '/* open',
+      'f(',
+      'f)',
+      '}',
+    ]) {
+      test(code, () => expect(jsTokens(code).sure, isFalse));
+    }
+  });
+
+  test('octal escapes end where the language ends them', () {
+    expect(_strings(r"'\57a\577b\0'"), ['/a/7b\u0000']);
   });
 
   // Each of these took 17 s or more when every `/` could read on to the end of
@@ -77,7 +124,7 @@ var other = "q=0.9,*/*"; // real
   });
 
   test('lines are counted over every line ending', () {
-    final tokens = jsTokens('a\r\n/* b\n c */ d\re\u2028`\n`f');
+    final (:tokens, sure: _) = jsTokens('a\r\n/* b\n c */ d\re\u2028`\n`f');
     expect([for (final t in tokens) t.line], [1, 2, 3, 4, 5, 6]);
   });
 

@@ -104,6 +104,15 @@ waits for them, and a package that cannot be read says so in their place.
 - `jsTokens` splits a script into comments, strings, regexes and names. It is
   not a parser and never fails on broken code. Do not replace it with a regex
   over the source: `'*/*;q=0.8'` in a header reads as the start of a comment.
+- `jsTokens` also says whether it is `sure`. One wrong answer to "does this `/`
+  divide or start a regex" turns running code into a "comment", so it is sure
+  only while every `/` stands where one answer is possible; a `/` after `}`,
+  after a line end that may end a statement, `<!--`, `#!` and text that does not
+  add up are not. When it is not sure, `packageFacts` also scans the raw text,
+  comments included, and marks the package hard to read. When you change the
+  scanner, doubt every new case you cannot prove. Measured 02/01/2027: against a
+  real parser, 200,000 random programs gave no wrong answer it was sure of; none
+  of the 421 scripts of `hilody-plugins` is unsure.
 - `packageFacts` gives the addresses, the host API used, size, code that is hard
   to read, and comments that talk to an AI (a list of known phrases, in
   Vietnamese and English). Addresses come from strings, plain
@@ -118,6 +127,8 @@ waits for them, and a package that cannot be read says so in their place.
 an address or a name while it runs (`'ht' + 'tp'`, `globalThis['fe' + 'tch']`).
 Another name for the global object (`var g = globalThis; g.fetch(u)`) is missed
 too, and a script's own `sleep()` or `this.emit()` is counted as the host's.
+A key that does not stand right after its bracket is missed
+(`var {'fetch': f} = globalThis`).
 An address may also only be named, as in a `User-Agent`; it is listed all the
 same, since a rule that skips some would be a place to hide.
 

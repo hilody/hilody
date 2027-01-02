@@ -51,7 +51,8 @@ class PackageFacts {
   /// Size of those files, unpacked.
   final int bytes;
 
-  /// Minified or scrambled code.
+  /// Minified or scrambled code, or code that cannot be told apart from
+  /// comments with certainty.
   final bool hardToRead;
 
   /// In file order, at most [maxAiNotes].
@@ -153,6 +154,7 @@ PackageFacts packageFacts({
   final notes = <AiNote>[];
   final scrambled = <String>{};
   var longLine = false;
+  var unsure = false;
   var bytes = utf8.encode(manifestText).length;
   void countApi(PluginApi api) => apis[api] = (apis[api] ?? 0) + 1;
   void countHost(String host) => hosts[host] = (hosts[host] ?? 0) + 1;
@@ -169,23 +171,27 @@ PackageFacts packageFacts({
         const LineSplitter()
             .convert(source)
             .any((line) => line.length > _maxHandWrittenLine);
-    final tokens = jsTokens(source);
-    for (final (i, token) in tokens.indexed) {
+    final (:tokens, :sure) = jsTokens(source);
+    final code = [
+      for (final token in tokens)
+        if (token.kind != JsTokenKind.comment) token,
+    ];
+    for (final (i, token) in code.indexed) {
       switch (token.kind) {
         case JsTokenKind.string:
           final goesOn =
               source[token.end - 1] == '{' ||
-              (i + 1 < tokens.length && tokens[i + 1].text == '+');
+              (i + 1 < code.length && isJsMark(code[i + 1], '+'));
           _hostsIn(token.text, goesOn: goesOn).forEach(countHost);
           if (token.text.trim().toLowerCase() == webSessionHeader) {
             countApi(PluginApi.webSession);
           }
           final api = pluginApiNames[token.text];
-          if (api != null && _isGlobalKey(tokens, i)) countApi(api);
+          if (api != null && _isGlobalKey(code, i)) countApi(api);
         case JsTokenKind.name:
           if (_scrambledName.hasMatch(token.text)) scrambled.add(token.text);
           final api = pluginApiNames[token.text];
-          if (api != null && !_isMember(tokens, i)) countApi(api);
+          if (api != null && !_isMember(code, i)) countApi(api);
         case JsTokenKind.comment ||
             JsTokenKind.regex ||
             JsTokenKind.number ||
@@ -193,6 +199,16 @@ PackageFacts packageFacts({
       }
     }
     _hostsOutsideText(source, tokens).forEach(countHost);
+    if (!sure) {
+      unsure = true;
+      final (rawHosts, rawApis) = _rawScan(source);
+      for (final host in rawHosts) {
+        hosts.putIfAbsent(host, () => 1);
+      }
+      for (final api in rawApis) {
+        apis.putIfAbsent(api, () => 1);
+      }
+    }
     notes.addAll(_aiNotes(name, tokens).take(maxAiNotes - notes.length));
   }
   return PackageFacts(
@@ -200,7 +216,7 @@ PackageFacts packageFacts({
     apis: {for (final api in PluginApi.values) api: ?apis[api]},
     fileCount: scripts.length + 1,
     bytes: bytes,
-    hardToRead: longLine || scrambled.length > _maxScrambledNames,
+    hardToRead: longLine || unsure || scrambled.length > _maxScrambledNames,
     aiNotes: notes,
   );
 }
@@ -269,6 +285,31 @@ Iterable<String> _hostsOutsideText(String source, List<JsToken> tokens) sync* {
   }
 }
 
+/// Every address and host API named anywhere in [source], comments included,
+/// for a file whose split into code and comments cannot be trusted. It may list
+/// one that is only mentioned; it must not miss one that is used.
+(Set<String>, Set<PluginApi>) _rawScan(String source) {
+  final decoded = unescapeJs(source);
+  // Both as written and decoded: decoding can join a name to what is before it.
+  final texts = [source, if (decoded != source) decoded];
+  return (
+    {
+      for (final text in texts)
+        for (final piece in text.split(_quote))
+          if (piece.isNotEmpty) ..._hostsIn(piece, goesOn: false),
+    },
+    {
+      for (final text in texts)
+        for (final m in _word.allMatches(text)) ?pluginApiNames[m[0]],
+      if (decoded.toLowerCase().contains(webSessionHeader))
+        PluginApi.webSession,
+    },
+  );
+}
+
+final _quote = RegExp('["\'`]');
+final _word = RegExp(r'[\w$]+');
+
 /// How the host [written] in an address is listed, or null when it is none.
 /// [cut] when the script adds something right after it.
 String? _hostOf(String written, {required bool cut}) {
@@ -302,22 +343,37 @@ String? _hostOf(String written, {required bool cut}) {
   return open ? '$host…' : host;
 }
 
-/// Whether the name at [i] is a member of another object (`api.fetch`), not
-/// the global one. `this` is the global object in a plain function.
-bool _isMember(List<JsToken> tokens, int i) =>
-    i > 0 && tokens[i - 1].text == '.' && !_isGlobal(tokens, i - 2);
-
-/// Whether the string at [i] is the key in `globalThis['fetch']`.
-bool _isGlobalKey(List<JsToken> tokens, int i) {
-  if (i < 2 || tokens[i - 1].text != '[') return false;
-  return _isGlobal(tokens, tokens[i - 2].text == '.' ? i - 3 : i - 2);
+/// Whether the name at [i] of [code] is a member of an object with another
+/// name (`api.fetch`). `globalThis.fetch`, `this.fetch` (the global object in a
+/// plain function) and what follows an expression (`(globalThis).fetch`) count
+/// as the host's: better one too many than one missed.
+bool _isMember(List<JsToken> code, int i) {
+  if (i == 0 || !isJsMemberMark(code[i - 1])) return false;
+  return isJsMark(code[i - 1], '#') || _isOtherName(code, i - 2);
 }
 
-/// Whether the global object stands at [i], or before a `?` there (`?.`).
-bool _isGlobal(List<JsToken> tokens, int i) {
-  final at = i > 0 && tokens[i].text == '?' ? i - 1 : i;
+/// Whether the string at [i] of [code] is a key as in `globalThis['fetch']`.
+bool _isGlobalKey(List<JsToken> code, int i) {
+  var at = i - 1;
+  while (at >= 0 && isJsMark(code[at], '(')) {
+    at--;
+  }
+  if (at < 1 || !isJsMark(code[at], '[')) return false;
+  final owner = code[at - 1];
+  final follows =
+      owner.kind == JsTokenKind.name ||
+      const [')', ']', '.'].any((mark) => isJsMark(owner, mark));
+  return follows && !_isOtherName(code, isJsMark(owner, '.') ? at - 2 : at - 1);
+}
+
+/// Whether the object at [i] of [code] (before the `?` of a `?.`) is a plain
+/// name other than `globalThis` and `this`.
+bool _isOtherName(List<JsToken> code, int i) {
+  final at = i > 0 && isJsMark(code[i], '?') ? i - 1 : i;
   return at >= 0 &&
-      (tokens[at].text == 'globalThis' || tokens[at].text == 'this');
+      code[at].kind == JsTokenKind.name &&
+      code[at].text != 'globalThis' &&
+      code[at].text != 'this';
 }
 
 /// Looks through each run of comments as one text, so a sentence split over
