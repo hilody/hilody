@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
@@ -52,13 +55,19 @@ Future<FakePlay> _open(
 }
 
 class _FakeLoader implements OnlineCardLoader {
+  /// Holds the answer until completed.
+  Completer<void>? gate;
+
   @override
   Future<OnlineResult<List<OnlineCard>>> load(
     String installId,
     OnlineCardKind kind,
     String id, {
     required RunCancel cancel,
-  }) async => OnlineOk(songs(50));
+  }) async {
+    await gate?.future;
+    return OnlineOk(songs(50));
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -99,6 +108,7 @@ Future<BuildContext> _viewOnlyPage(
   FakeMatcher matcher,
   FakePlaybackCommands commands, {
   PlayQueue? queue,
+  List<Override> overrides = const [],
 }) async {
   late BuildContext page;
   await tester.pumpWidget(
@@ -107,6 +117,7 @@ Future<BuildContext> _viewOnlyPage(
       overrides: [
         ...matchOverrides(matcher, commands, queue: queue),
         listFeederProvider.overrideWithValue(feeder),
+        ...overrides,
       ],
       child: MaterialApp(
         theme: buildHilodyTheme(brightness: Brightness.light),
@@ -129,14 +140,14 @@ Future<BuildContext> _viewOnlyPage(
 Future<bool> _play(BuildContext page, {int? tapped}) => playViewOnlyCards(
   page,
   installId: 'audius',
-  cards: songs(8),
+  cards: songs(50),
   tapped: tapped,
   sourceName: 'Apple Music',
   mounted: () => page.mounted,
 );
 
 void main() {
-  final all = [for (final c in songs(8)) c.id];
+  final all = [for (final c in songs(50)) c.id];
 
   for (final unsure in [false, true]) {
     testWidgets('a tapped song${unsure ? ', picked in the sheet,' : ''} is '
@@ -283,6 +294,46 @@ void main() {
       expect(commands.calls, isEmpty);
     });
   }
+
+  testWidgets('a pause while a card is fetched gives its list up', (
+    tester,
+  ) async {
+    var pauses = 0;
+    final feeder = _FakeFeeder();
+    final loader = _FakeLoader()..gate = Completer<void>();
+    final page = await _viewOnlyPage(
+      tester,
+      feeder,
+      FakeMatcher(),
+      FakePlaybackCommands(),
+      queue: (
+        context: () => null,
+        state: () => const QueueState(),
+        changes: () => const Stream.empty(),
+        pauses: () => pauses,
+      ),
+      overrides: [
+        onlineCardLoaderProvider.overrideWithValue(loader),
+        onlinePlayActionProvider.overrideWithValue(FakePlay()),
+      ],
+    );
+    final done = playDetailCard(
+      ProviderScope.containerOf(page),
+      page,
+      installId: 'audius',
+      sourceName: 'Apple Music',
+      card: const OnlineCard(
+        kind: OnlineCardKind.playlist,
+        id: 'p1',
+        title: 'Top 50',
+      ),
+      cancel: RunCancel(),
+    );
+    pauses++;
+    loader.gate!.complete();
+    await done;
+    expect(feeder.plays, isEmpty);
+  });
 
   testWidgets('a row plays the page from that row, top card first', (
     tester,
