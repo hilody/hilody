@@ -15,7 +15,8 @@ or user repositories, files, or URLs.
 
 - `lib/src/plugins/domain/`: plain Dart (no Flutter, Drift, `dart:io`) —
   `package/`, `skins/`, `config/`, `catalog/`, `install/` (`diffUpdate`,
-  `free_rule.dart`, `ScriptChecker`), `net/`, `run/` (`PluginRunRequest`,
+  `free_rule.dart`, `ScriptChecker`), `facts/` ([Static facts](#static-facts)),
+  `net/`, `run/` (`PluginRunRequest`,
   `RunOutcome`, `RunFault`, `PluginEngine`, `SourceLyricsPort`), `logs/`
   (`LogRedactor`), `search/`.
 - `lib/src/plugins/data/`: Drift stores (`store/`), skin storage/install/update
@@ -89,6 +90,40 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
   streams via `ZLibDecoder().decodeStream(..., raw: true)` into fixed-size
   `CappedOutput` (never eager `Inflate(bytes)`), checking exact size + CRC32.
   Bad icons drop silently.
+
+## Static facts
+
+`lib/src/plugins/domain/facts/` reads a package's own text files without running
+them. `plugin_facts_provider.dart` runs it on another isolate for the install and
+update screens (`HeldFacts`, compared with the installed package on an update)
+and the plugin page (`InstalledFactsRow`). The facts only inform: [Cài] never
+waits for them, and a package that cannot be read says so in their place.
+
+- `jsTokens` splits a script into comments, strings, regexes and names. It is
+  not a parser and never fails on broken code. Do not replace it with a regex
+  over the source: `'*/*;q=0.8'` in a header reads as the start of a comment.
+- `packageFacts` gives the addresses, the host API used, size, code that is hard
+  to read, and comments that talk to an AI (a list of known phrases, in
+  Vietnamese and English). Addresses come from strings, plain
+  ones in regexes, and the `default` and option values of `config`; a name without a scheme counts only
+  with a common ending, as `music.search` looks the same. `*.a.com` means the
+  first part is put in while the script runs. It is slow for a large package:
+  call it off the UI isolate. The number of addresses has no cap; a row of the
+  card draws at most 200.
+- `packageChanges` compares two packages: files, new addresses, new host API.
+
+**The facts say what was seen, never that a package is safe.** A script can build
+an address or a name while it runs (`'ht' + 'tp'`, `globalThis['fe' + 'tch']`).
+Another name for the global object (`var g = globalThis; g.fetch(u)`) is missed
+too, and a script's own `sleep()` or `this.emit()` is counted as the host's.
+An address may also only be named, as in a `User-Agent`; it is listed all the
+same, since a rule that skips some would be a place to hide.
+
+**Keeping it up to date.** New plugins, kinds and script names need nothing. A
+new global set with `define(…)` in `host_prelude.js` must be added to `PluginApi`
+and `pluginApiNames`; `package_facts_test.dart` fails until it is. A new power
+given another way, such as a global set from Rust or the `X-Hilody-Session`
+header, is not caught by that test: add it to `packageFacts` by hand.
 
 ## Catalog, network, and SSRF policy
 
