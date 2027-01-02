@@ -180,9 +180,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Music on this device and music you added';
 
   @override
-  String get searchPlaceSourceLine => 'Songs, albums, artists, playlists';
-
-  @override
   String searchPlaceAsk(String query, String source) {
     return 'Search for “$query” on $source';
   }

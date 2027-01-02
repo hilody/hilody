@@ -97,7 +97,6 @@
   "searchPlaceButton": "Searching in: {name}",
   "@searchPlaceButton": {"placeholders": {"name": {"type": "String"}}},
   "searchPlaceLibraryLine": "Music on this device and music you added",
-  "searchPlaceSourceLine": "Songs, albums, artists, playlists",
   "searchPlaceAsk": "Search for “{query}” on {source}",
   "@searchPlaceAsk": {"placeholders": {"query": {"type": "String"}, "source": {"type": "String"}}},
   "searchSourceOfflineMessage": "Choose Library to search the music on this device.",

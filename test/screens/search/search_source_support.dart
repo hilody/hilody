@@ -48,7 +48,11 @@ class TestConfig extends Notifier<PluginConfigStatus?> {
   void set(PluginConfigStatus status) => state = status;
 }
 
+/// The manifest's `webPage` of Audius; YouTube names none.
+final _pages = {audius: Uri.parse('https://www.audius.co/')};
+
 SourceRowData _row(String id, String name) => SourceRowData(
+  webPage: _pages[id],
   installId: id,
   name: name,
   capabilities: null,

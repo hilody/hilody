@@ -95,7 +95,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
     final rows = view?.rows ?? const <SourceRowData>[];
     final group = ref.watch(sourceGroupProvider);
     bool grouped(SourceRowData r) =>
-        group?.installIds.contains(r.installId) ?? false;
+        group?.installs.containsKey(r.installId) ?? false;
     final hasGroup = rows.any(grouped);
     final chip = switch (_chip) {
       // Its last source was removed, or the group is being read again.

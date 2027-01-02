@@ -46,7 +46,7 @@ class OnlineSearchController extends Notifier<OnlineSearchView> {
       'the route validates the query',
     );
     // The results kept for 5 minutes go too.
-    watchWebSession(ref, key.installId);
+    watchSourceChanges(ref, key.installId);
     _client = ref.read(streamingRunClientProvider);
     ref.onDispose(() {
       _life.dispose();
