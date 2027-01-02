@@ -100,6 +100,7 @@ class _Flow extends Notifier<void> {
     );
     release();
     refreshCloudRoot(ref, 'fake-cloud', uid);
+    forgetCloudListings(ref, 'fake-cloud', uid);
     return (keyring, links, result);
   }
 }
@@ -150,7 +151,7 @@ void main() {
     expect(exports, [
       "export 'src/library/data/cloud/cloud_account_repository.dart' show AccountPrefill, AccountResult, Added, AlreadyAdded, CloudAccountRepository, DifferentRoot, DuplicateOf, Edited, NeedsFolderDecision, NeedsPassword;",
       "export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;",
-      "export 'src/library/state/cloud/browse/folder_browse_controller.dart' show refreshCloudRoot;",
+      "export 'src/library/state/cloud/browse/folder_browse_controller.dart' show forgetCloudListings, refreshCloudRoot;",
       "export 'src/library/state/cloud/cloud_account_states_impl.dart' show checkingRepository, cloudStatusProvider, withCloudAccount, withCloudAccountFrom;",
       "export 'src/library/state/cloud/cloud_accounts_providers.dart' show cloudAccountRepositoryProvider, cloudAccountsProvider;",
       "export 'src/library/state/cloud/cloud_sync_controller.dart' show CloudSyncStatus, SyncPhase;",

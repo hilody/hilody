@@ -283,6 +283,13 @@ base class CloudSearchController extends Notifier<CloudSearchState> {
     });
   }
 
+  /// Asks the whole account again for the query on screen, for when the folder
+  /// it was searched in may be gone.
+  void searchWholeAccount() {
+    _folderId = null;
+    unawaited(refresh());
+  }
+
   /// Clears the query and cancels any pending or in-flight search.
   void clear() => setQuery('');
 

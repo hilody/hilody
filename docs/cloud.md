@@ -495,6 +495,11 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   is dropped, and a browser showing that root reads it again. A browser below
   the root stays where it is, and nothing is asked when none is alive. Not while
   a provider builds.
+- **A source that now shows fewer folders of an account** calls
+  `forgetCloudListings(ref, kind, uid)`: the folder pages read, the session
+  entries, the listed folders and the kept searches of that account are dropped,
+  and a browser or folder search showing it starts over at the root. Songs in the
+  Library stay. Not while a provider builds.
 - **A page that shows a secret** holds `secureScreenProvider` while the secret is
   on screen (`SecureScreen.hold`, release in `dispose`): Android blocks
   screenshots and recording until the last hold is released, other systems do

@@ -256,7 +256,10 @@ final class FolderBrowseService {
 
       switch (result) {
         case BrowseItems(:final value):
-          if (folderId != null) _listed.add((uid, folderId));
+          // A call dropped since it was sent proves nothing any more.
+          if (folderId != null && !_isStale(uid, gen, cancel)) {
+            _listed.add((uid, folderId));
+          }
           if (_isStale(uid, gen, cancel) || isSuperseded()) {
             return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
           }
@@ -275,7 +278,14 @@ final class FolderBrowseService {
             return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
           }
           // Only a listing just read: a cached one may hold an older name.
-          if (_songsDirectlyInFolder) await _renameAdded(uid, decorated);
+          if (_songsDirectlyInFolder) {
+            await _renameAdded(uid, decorated);
+            if (_isStale(uid, gen, cancel) || isSuperseded()) {
+              return const BrowseFailure(
+                SourceError(SourceErrorKind.cancelled),
+              );
+            }
+          }
           if (pageToken == null) {
             _cache.invalidateWhere(
               cacheKind,
