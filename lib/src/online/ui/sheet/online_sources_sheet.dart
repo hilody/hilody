@@ -10,6 +10,7 @@ import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../domain/source/source_list.dart';
 import '../../state/source/cloud_kind_setting.dart';
 import '../../state/source/online_sources_provider.dart';
+import '../../state/source/source_group_provider.dart';
 import '../states/online_clock.dart';
 import 'cloud_rows.dart';
 import 'sheet_actions.dart';
@@ -53,7 +54,7 @@ class _SheetFrame extends StatelessWidget {
   );
 }
 
-enum _Chip { music, cloud }
+enum _Chip { music, cloud, group }
 
 class _SheetBody extends ConsumerStatefulWidget {
   const _SheetBody({required this.opener});
@@ -66,9 +67,10 @@ class _SheetBody extends ConsumerStatefulWidget {
 
 class _SheetBodyState extends ConsumerState<_SheetBody> {
   // Both reset on each open: the sheet is built fresh.
-  late _Chip _chip = ref.read(activeCloudSourceProvider) != null
+  // Null until the list is read: it says which chip holds the source in use.
+  late _Chip? _chip = ref.read(activeCloudSourceProvider) != null
       ? _Chip.cloud
-      : _Chip.music;
+      : null;
   final _query = TextEditingController();
   late final SheetActions _actions = SheetActions(
     context,
@@ -90,10 +92,26 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
     final l10n = AppLocalizations.of(context);
     final view = ref.watch(onlineSourcesProvider).value;
     final rows = view?.rows ?? const <SourceRowData>[];
-    final count = _chip == _Chip.cloud
+    final group = ref.watch(sourceGroupProvider);
+    bool grouped(SourceRowData r) =>
+        group?.installIds.contains(r.installId) ?? false;
+    final hasGroup = rows.any(grouped);
+    if (view != null) {
+      _chip ??= rows.any((r) => r.isCurrent && grouped(r))
+          ? _Chip.group
+          : _Chip.music;
+      // Its last source was removed.
+      if (_chip == _Chip.group && !hasGroup) _chip = _Chip.music;
+    }
+    final chip = _chip ?? _Chip.music;
+    final chipRows = [
+      for (final r in rows)
+        if (grouped(r) == (chip == _Chip.group)) r,
+    ];
+    final count = chip == _Chip.cloud
         ? cloudRowCount(ref.read(extensionRegistryProvider))
-        : (view == null ? null : rows.length);
-    final empty = view != null && rows.isEmpty;
+        : (view == null ? null : chipRows.length);
+    final empty = view != null && chipRows.isEmpty;
     final filter = rows.length >= _filterFrom || _query.text.isNotEmpty;
     // The keyboard is already off this height (the scaffold resizes), and the
     // system bar too (the side sheet's safe area).
@@ -110,17 +128,17 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
                   onStore: _actions.openStore,
                   onClose: _actions.close,
                 ),
-                _chips(l10n),
+                _chips(l10n, chip, hasGroup ? group!.label(context) : null),
               ],
             ),
             // Its own group: rows scrolled out of view lie below the field's
             // place and would otherwise come after it in the Tab order.
             list: FocusTraversalGroup(
-              child: empty && _chip == _Chip.music
+              child: empty && chip != _Chip.cloud
                   ? SourcesSheetEmpty(onAdd: _actions.openStore)
                   : SingleChildScrollView(
                       padding: const EdgeInsets.only(bottom: KSpace.x4),
-                      child: _list(l10n, view),
+                      child: _list(l10n, view, chip, chipRows),
                     ),
             ),
           ),
@@ -146,34 +164,51 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
     );
   }
 
-  Widget _chips(AppLocalizations l10n) => Semantics(
-    container: true,
-    label: l10n.onlineSourcesChips,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(KSpace.x4, 0, KSpace.x4, KSpace.x2),
-      child: Wrap(
-        spacing: KSpace.x2,
-        runSpacing: KSpace.x2,
-        children: [
-          KChip(
-            label: Text(l10n.onlineSourcesChipMusic),
-            selected: _chip == _Chip.music,
-            onTap: () => setState(() => _chip = _Chip.music),
+  Widget _chips(AppLocalizations l10n, _Chip chip, String? groupLabel) =>
+      Semantics(
+        container: true,
+        label: l10n.onlineSourcesChips,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x4,
+            0,
+            KSpace.x4,
+            KSpace.x2,
           ),
-          KChip(
-            label: Text(l10n.onlineSourcesChipCloud),
-            selected: _chip == _Chip.cloud,
-            onTap: () => setState(() => _chip = _Chip.cloud),
+          child: Wrap(
+            spacing: KSpace.x2,
+            runSpacing: KSpace.x2,
+            children: [
+              KChip(
+                label: Text(l10n.onlineSourcesChipMusic),
+                selected: chip == _Chip.music,
+                onTap: () => setState(() => _chip = _Chip.music),
+              ),
+              KChip(
+                label: Text(l10n.onlineSourcesChipCloud),
+                selected: chip == _Chip.cloud,
+                onTap: () => setState(() => _chip = _Chip.cloud),
+              ),
+              if (groupLabel != null)
+                KChip(
+                  label: Text(groupLabel),
+                  selected: chip == _Chip.group,
+                  onTap: () => setState(() => _chip = _Chip.group),
+                ),
+            ],
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 
-  Widget _list(AppLocalizations l10n, OnlineSourcesView? view) {
+  Widget _list(
+    AppLocalizations l10n,
+    OnlineSourcesView? view,
+    _Chip chip,
+    List<SourceRowData> chipRows,
+  ) {
     final q = _query.text.trim();
     final folded = foldDiacritics(q);
-    if (_chip == _Chip.cloud) {
+    if (chip == _Chip.cloud) {
       return CloudRows(
         folded: folded,
         empty: _none(l10n.onlineSourcesCloudNoMatch(q)),
@@ -186,7 +221,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
     final cloudActive = ref.watch(activeCloudSourceProvider) != null;
     final now = ref.watch(onlineClockProvider)();
     final shown = [
-      for (final r in view.rows)
+      for (final r in chipRows)
         if (folded.isEmpty || foldDiacritics(r.name).contains(folded)) r,
     ];
     return Column(

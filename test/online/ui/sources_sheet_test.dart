@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/online/state/source/online_source_prefs_provider.dart';
+import 'package:hilody/src/online/state/source/source_group_provider.dart';
 import 'package:hilody/src/online/ui/sheet/online_sources_sheet.dart';
 import 'package:hilody/src/online/ui/states/online_plugin_links.dart';
 import 'package:hilody/src/plugins/domain/search/store_search.dart';
+import 'package:hilody/src/online/ui/sheet/sources_sheet_empty.dart';
 import 'package:hilody/src/online/ui/sheet/sources_sheet_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -34,6 +36,29 @@ Map<String, Object?> prefs({
 
 int daysAgo(int n) =>
     sheetNow.subtract(Duration(days: n)).millisecondsSinceEpoch;
+
+/// YouTube in a group of its own, called "Nhóm".
+final _group = sourceGroupProvider.overrideWithValue((
+  label: (_) => 'Nhóm',
+  installIds: {youtube.id},
+));
+
+List<String> _chips(WidgetTester tester) => [
+  for (final c in tester.widgetList<KChip>(find.byType(KChip)))
+    '${(c.label as Text).data}${c.selected ? ' *' : ''}',
+];
+
+String _title(WidgetTester tester) => tester
+    .widget<RichText>(
+      find
+          .descendant(
+            of: find.byType(SourcesSheetHeader),
+            matching: find.byType(RichText),
+          )
+          .first,
+    )
+    .text
+    .toPlainText();
 
 class _RefusingPrefs extends OnlineSourcePrefsNotifier {
   @override
@@ -807,6 +832,97 @@ void main() {
     await env.open(tester);
     await key(tester, LogicalKeyboardKey.escape);
     expect(env.results, [SourcesSheetResult.closed]);
+  });
+
+  group('source group', () {
+    String count(int n) {
+      final l10n = lookupAppLocalizations(const Locale('vi'));
+      return '${l10n.onlineSourcesTitle} ${l10n.onlineSourcesCount(n)}';
+    }
+
+    testWidgets('no source of the group listed: two chips, as before', (
+      tester,
+    ) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius],
+        preferred: audius.id,
+        overrides: [_group],
+      );
+      await env.open(tester);
+      expect(_chips(tester), ['Nguồn nhạc *', 'Đám mây']);
+      expect(_title(tester), count(1));
+    });
+
+    for (final width in [400.0, 1400.0]) {
+      testWidgets('its sources leave "Nguồn nhạc" for their own chip, each '
+          'counted apart, at $width', (tester) async {
+        final env = await pumpSheet(
+          tester,
+          sources: [audius, youtube, jamendo],
+          preferred: audius.id,
+          unlocked: true,
+          width: width,
+          overrides: [_group],
+        );
+        await env.open(tester);
+        expect(_chips(tester), ['Nguồn nhạc *', 'Đám mây', 'Nhóm']);
+        expect(find.text('YouTube'), findsNothing);
+        expect(find.text('Audius'), findsOneWidget);
+        expect(_title(tester), count(2));
+        await tester.tap(find.widgetWithText(KChip, 'Nhóm'));
+        await tester.pumpAndSettle();
+        expect(find.text('YouTube'), findsOneWidget);
+        expect(find.text('Audius'), findsNothing);
+        expect(_title(tester), count(1));
+      });
+    }
+
+    testWidgets('opens on the group of the source in use; removing its last '
+        'source goes back to "Nguồn nhạc"', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube],
+        preferred: youtube.id,
+        overrides: [_group],
+      );
+      await env.open(tester);
+      expect(_chips(tester), ['Nguồn nhạc', 'Đám mây', 'Nhóm *']);
+      expect(find.text(freeLine), findsOneWidget);
+      await env.setSources(tester, [audius]);
+      await tester.pumpAndSettle();
+      expect(_chips(tester), ['Nguồn nhạc *', 'Đám mây']);
+      expect(find.text('Audius'), findsOneWidget);
+    });
+
+    testWidgets('every source in the group: "Nguồn nhạc" is the empty page', (
+      tester,
+    ) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [youtube],
+        preferred: youtube.id,
+        overrides: [_group],
+      );
+      await env.open(tester);
+      await tester.tap(find.widgetWithText(KChip, 'Nguồn nhạc'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SourcesSheetEmpty), findsOneWidget);
+    });
+
+    testWidgets('three chips fit 360 at 200 % text', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube],
+        preferred: youtube.id,
+        width: 360,
+        textScale: 2,
+        overrides: [_group],
+      );
+      await env.open(tester);
+      expect(find.byType(KChip), findsNWidgets(3));
+      expect(tester.takeException(), isNull);
+    });
   });
 
   // Last in the file: the font stays loaded, and the other tests measure with
