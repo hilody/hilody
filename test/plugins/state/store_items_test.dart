@@ -2,11 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/extension/domain/license.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/domain/install/free_rule.dart';
+import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/domain/install/update_diff.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
@@ -66,9 +71,12 @@ void main() {
     for (final i in items) i.entry.slug,
   ];
 
-  test('only entries of a full slot are locked', () async {
+  Future<void> openWithFullTranslationSlot(LicenseStatus license) async {
     h = StateHarness(
+      unlocked: license == LicenseStatus.granted,
       more: [
+        proFeatureStatusProvider(multiStreamingFeature)
+            .overrideWithValue(license),
         freePluginLimitsProvider.overrideWithValue(const {
           FreeSlot.lyrics: 3,
           FreeSlot.translation: 3,
@@ -105,17 +113,50 @@ void main() {
             const PluginSource.file('a.zip'),
           );
     }
+  }
 
-    final states = {
-      for (final item in (await sections()).notInstalled)
-        item.entry.slug: item.state,
-    };
-    expect(states, {
+  Future<Map<String, StoreItemState>> newStates() async => {
+    for (final item in (await sections()).notInstalled)
+      item.entry.slug: item.state,
+  };
+
+  Future<FreeSlot?> fullSlotOf(
+    Map<String, Object?> manifest, {
+    PackageReview review = const InstallReview(),
+  }) => h.container
+      .read(installOpsProvider)
+      .freeSlotFull(
+        HeldPackage(
+          token: 't',
+          package: packageOf(manifest, {'src/translate.js': 'x'}),
+          installId: testInstallId(99),
+          source: const FileHeldSource('a.zip'),
+          review: review,
+          snapshot: null,
+        ),
+      );
+
+  test('only entries of a full slot are locked', () async {
+    await openWithFullTranslationSlot(LicenseStatus.locked);
+    expect(await newStates(), {
       'lyrics': StoreItemState.notInstalled,
       'translate': StoreItemState.locked,
       'ai': StoreItemState.locked,
       'meta': StoreItemState.notInstalled,
     });
+    expect(await fullSlotOf(aiManifest()), FreeSlot.translation);
+    expect(await fullSlotOf(validManifest()), isNull);
+    // An update is not stopped up front.
+    const update = UpdateReview(
+      UpdateDiff(versionOrder: VersionOrder.newer, kindChange: KindChange.none),
+    );
+    expect(await fullSlotOf(aiManifest(), review: update), isNull);
+  });
+
+  test('with Pro no entry is locked', () async {
+    await openWithFullTranslationSlot(LicenseStatus.granted);
+    expect((await newStates()).values.toSet(), {StoreItemState.notInstalled});
+    expect(await fullSlotOf(aiManifest()), isNull);
   });
 
   test('update progress does not rebuild the store list', () async {

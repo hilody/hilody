@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/screens/plugins/install/package_controller.dart';
 import 'package:hilody/src/screens/plugins/install/package_exit.dart';
 
+import '../../../plugins/domain/plugin_test_support.dart';
 import '../support/install_fixtures.dart';
 
 PackageController _controller(
@@ -50,6 +52,26 @@ void main() {
     expect(c.phase, PackagePhase.ready);
     await c.confirm();
     expect(ops.installed, hasLength(1));
+  });
+
+  test('an update refused by the Free limit names the slot too', () async {
+    final ops = FakeInstallOps()
+      ..onPrepare = (() async => Ok(
+        heldOf(
+          manifest: streamingManifest(),
+          extra: {'src/stream.js': 'x'},
+          review: updateReview(),
+        ),
+      ))
+      ..onInstall = (_) async =>
+          const InstallRefused(InstallFailure.proRequired);
+    final c = _controller(ops);
+    addTearDown(c.dispose);
+    await c.prepare();
+
+    await c.confirm();
+
+    expect(c.fullSlot, FreeSlot.music);
   });
 
   test('an install that throws ends in the failed phase', () async {

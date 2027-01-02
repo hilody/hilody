@@ -15,6 +15,7 @@ import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/screens/plugins/install/install_progress.dart';
 import 'package:hilody/src/screens/plugins/install/package_band.dart';
 import 'package:hilody/src/screens/plugins/install/package_controller.dart';
@@ -593,6 +594,27 @@ void main() {
           expect(ops.installed, isEmpty);
         },
       );
+
+      testWidgets('the Pro band takes its number from the limits', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()..fullSlot = FreeSlot.lyrics;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          onTap: (c) => _open(c, ops),
+          overrides: [
+            freePluginLimitsProvider.overrideWithValue(const {
+              FreeSlot.lyrics: 7,
+            }),
+          ],
+        );
+        expect(
+          find.textContaining('installs 7 lyrics plugins'),
+          findsOneWidget,
+        );
+      });
 
       testWidgets('a failed write shows the band and Retry checks again', (
         tester,
