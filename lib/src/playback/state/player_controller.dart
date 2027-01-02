@@ -1041,22 +1041,16 @@ class PlayerController implements PlaybackCommands {
     if (immediate) _endPlayFadeDeferred();
   }
 
-  Future<void> playPause() {
-    // On the press, as [pause] does; in its turn only when a command still
-    // waiting made it a pause.
-    final pausing = _intent == PlayIntent.playing;
-    if (pausing) overrulePendingPlays();
-    return _cmd(() async {
-      if (_intent == PlayIntent.playing) {
-        if (!pausing) overrulePendingPlays();
-        await _pauseBody();
-      } else if (_queue.items.isEmpty) {
-        _notice(const QueueEmpty());
-      } else {
-        _startPlaying();
-      }
-    });
-  }
+  Future<void> playPause() => _cmd(() async {
+    if (_intent == PlayIntent.playing) {
+      overrulePendingPlays();
+      await _pauseBody();
+    } else if (_queue.items.isEmpty) {
+      _notice(const QueueEmpty());
+    } else {
+      _startPlaying();
+    }
+  });
 
   /// A real state: the entry stays current, the engine is emptied and the
   /// position goes back to 0 (also the saved one), so Play starts the entry
