@@ -277,4 +277,11 @@ void main() {
       expect(h.engine.loads.length, greaterThan(loads));
     },
   );
-}
+}  test('a pause for silence overrules a pending play', () async {
+    await h.play();
+    await h.settle();
+    await h.c.pauseForSilence(hold: true);
+    expect(h.c.overrules.value, 1);
+  });
+
+
