@@ -2,6 +2,7 @@ import '../../../plugins/domain/package/chat_spec.dart';
 import '../conversation/parts.dart' show skillToolScope;
 import '../loop/loop_ports.dart';
 import '../tools/ai_tool.dart';
+import '../tools/web_search_port.dart';
 import 'byte_budget.dart';
 import 'history_turns.dart';
 
@@ -60,6 +61,8 @@ enum _Mode { whole, flat, dropped, userOnly }
 /// flattened to text. While the current turn's skill narrows the tools, so is an
 /// older turn that called a tool this request does not offer: a provider may
 /// refuse calls to tools it is not given, and a model may go on calling them.
+/// An older turn that searched the web is always flattened: text of a web page
+/// must not be read again by a later turn, which could act on it.
 /// When the input is over the limit, trimming goes:
 /// flatten the oldest turns, drop the oldest turns (the first user message
 /// stays), elide the oldest tool-result contents of the current turn (calls,
@@ -91,7 +94,9 @@ ChatInputResult buildChatInput({
   final modes = [
     for (final (i, t) in turns.indexed)
       t.isWholeFor(binding) &&
-              (!narrowed || i == current || t.callsOnly(offeredNames))
+              (i == current ||
+                  (!t.calls(webSearchToolName) &&
+                      (!narrowed || t.callsOnly(offeredNames))))
           ? _Mode.whole
           : _Mode.flat,
   ];

@@ -297,6 +297,11 @@ plain error, so the turn still ends with an answer; a plugin that was rate
 limited in the turn is not run again in it. A refused key or a used-up quota
 sets no such mark, so fixing the key and retrying works.
 
+An older turn that called `web_search` is always sent as text
+(`buildChatInput`): page text must not be read again by a turn that no longer
+counts as having just read it. The stored rows and sources do not change. A
+follow-up gets the earlier answer, not the snippets.
+
 A web page can still steer the words of an answer, or one later search (3 per
 message, 200 characters, shown in full on its card, sent only to the plugin the
 user picked). A skill's tool picker does not list a tool that waits to be

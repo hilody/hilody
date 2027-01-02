@@ -32,6 +32,11 @@ class HistoryTurn {
     return true;
   }
 
+  /// Whether the turn called the tool [name].
+  bool calls(String name) => assistants.any(
+    (r) => r.message.parts.whereType<ToolCallPart>().any((c) => c.name == name),
+  );
+
   /// Whether every call of the turn is to a tool in [names].
   bool callsOnly(Set<String> names) => assistants.every(
     (r) => r.message.parts.whereType<ToolCallPart>().every(
