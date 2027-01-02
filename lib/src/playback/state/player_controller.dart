@@ -986,7 +986,8 @@ class PlayerController implements PlaybackCommands {
     _startPlaying();
   });
 
-  /// Play intent on. After the queue ran out, play starts it over from the
+  /// Play intent on. After the queue ran out, play goes to what was added
+  /// behind the finished entry; with nothing there it starts over from the
   /// first entry in play order.
   ///
   /// [asked] false: nobody pressed anything (sound came back), so the entry
@@ -994,12 +995,12 @@ class PlayerController implements PlaybackCommands {
   void _startPlaying({bool asked = true}) {
     // Read first: the jump below turns a stopped intent into playing.
     final starting = _intent != PlayIntent.playing;
-    // A queue that ran out starts over: nobody chose its first song.
+    // A queue that ran out moves on: nobody chose the song it moves to.
     if (asked && !_loadedOk && !_atEnd) {
       _askedEntry = _queue.currentItem?.entryId;
     }
     if (_atEnd) {
-      _jump(0);
+      _jump(nextIndex(_queue, auto: false) ?? 0);
     } else {
       _thaw();
       _endFailRun();

@@ -8,6 +8,7 @@ import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/queue_logic.dart';
 
 import '../support/controller_harness.dart';
+import '../support/fake_remote_playback.dart';
 
 class _FailingRepository extends QueueRepository {
   _FailingRepository(super.db);
@@ -124,6 +125,37 @@ void main() {
     expect(h.engine.commands, isNot(contains('play')));
     expect(h.engine.loads, hasLength(loads));
     expect(h.c.queueState.current, 0);
+  });
+
+  test('Play after the queue ran out goes to the added local song', () async {
+    await playing(length: 1);
+    h.engine.emit(EngineEnded(h.loadedToken));
+    await h.settle();
+    await h.c.appendTo(owner, [h.tracks[4]]);
+    await h.c.play();
+    await h.settle();
+    expect(h.c.queueState.current, 1);
+    expect(h.c.intent, PlayIntent.playing);
+  });
+
+  test('Play after the queue ran out goes to the added online song', () async {
+    final online = await Harness.create(
+      remoteTracks: 2,
+      remote: FakeRemotePlayback(),
+    );
+    addTearDown(online.close);
+    await online.c.playTracks([online.tracks[0]], context: owner);
+    await online.settle();
+    online.engine.emit(
+      EngineLoaded(online.loadedToken, const Duration(minutes: 3)),
+    );
+    online.engine.emit(EngineEnded(online.loadedToken));
+    await online.settle();
+    await online.c.appendTo(owner, [online.tracks[1]]);
+    await online.c.play();
+    await online.settle();
+    expect(online.c.queueState.current, 1);
+    expect(online.engine.loads, hasLength(2));
   });
 
   test('a sleep fade goes on', () async {
