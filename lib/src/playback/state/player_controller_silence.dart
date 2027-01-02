@@ -4,6 +4,7 @@ part of 'player_controller.dart';
 extension _Silence on PlayerController {
   Future<void> _pauseForSilenceBody({required bool hold}) async {
     if (_intent != PlayIntent.playing) return;
+    overrulePendingPlays();
     // Like any command that pauses, it ends a running sleep fade; a call that
     // finds nothing to do leaves the fade alone.
     _endFadeDeferred();

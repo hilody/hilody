@@ -43,10 +43,10 @@ void main() {
     await s.pass(const Duration(seconds: 20));
     expect(last.position, kept);
     await s.userPause();
-    expect(s.h.c.overrules.value, 0);
+    final before = s.h.c.overrules.value;
     await s.pass(const Duration(seconds: 60));
     expectUntouched();
-    expect(s.h.c.overrules.value, 1);
+    expect(s.h.c.overrules.value, before + 1);
   });
 
   test('paused inside the fade window: volume back, position kept', () async {

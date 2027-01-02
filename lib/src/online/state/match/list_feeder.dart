@@ -244,6 +244,8 @@ class ListFeeder {
         final commands = _ref.read(playbackCommandsProvider);
         if (!feed.started) {
           if (!feed.newest()) return false;
+          // From here the list has its song: a pause keeps the rest coming.
+          feed.started = true;
           // reuse-ok: play-start: the first song of a view-only list, right after its check
           final started = await commands.playTracks(
             [track],
@@ -252,7 +254,6 @@ class ListFeeder {
           );
           feed.first.complete(MatchPlayed(started));
           if (!started) return false;
-          feed.started = true;
           _adopt(feed);
           _watch(feed, subs);
         } else {
