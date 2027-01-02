@@ -29,7 +29,7 @@ import '../../support/fake_playback_commands.dart';
 import '../../support/memory_settings_store.dart';
 import '../tracks/tracks_test_support.dart';
 import '../ui/match/match_ui_support.dart'
-    show playingRow, playingSourcesProvider;
+    show noPlayQueue, playingRow, playingSourcesProvider;
 import 'match_fakes.dart';
 
 /// A database with a view-only source (`Apple Music`) and one that plays
@@ -128,6 +128,7 @@ class ViewOnlyEnv {
     ),
     playbackCommandsProvider.overrideWithValue(commands),
     playOverrulesProvider.overrideWithValue(ValueNotifier(0)),
+    playQueueProvider.overrideWithValue(noPlayQueue),
     playingSourcesProvider.overrideWithValue(AsyncData([playingRow(yt)])),
     remoteSourcesProvider.overrideWithValue(
       RemoteSources({

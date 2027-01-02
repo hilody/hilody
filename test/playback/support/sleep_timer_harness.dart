@@ -70,7 +70,7 @@ class CountingControls implements MediaControls {
 /// manual ticker) inside a container with fake album loading and a counting
 /// bridge. Time is `h.now`; [pass] moves it and fires the tickers.
 class SleepHarness {
-  SleepHarness._(this.h) {
+  SleepHarness._(this.h, List<Override> extra) {
     bridge = MediaSessionBridge(
       controls: controls,
       infoOf: (_) async => null,
@@ -91,6 +91,7 @@ class SleepHarness {
           var n = 0;
           return tracksChanged.stream.map((_) => ++n);
         }),
+        ...extra,
       ],
     );
     container.listen(sleepTimerProvider, (_, next) => states.add(next));
@@ -126,9 +127,10 @@ class SleepHarness {
   static Future<SleepHarness> create({
     int tracks = 6,
     bool playerCreated = true,
+    List<Override> extra = const [],
   }) async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final sh = SleepHarness._(await Harness.create(tracks: tracks));
+    final sh = SleepHarness._(await Harness.create(tracks: tracks), extra);
     if (playerCreated) await sh.attachPlayer();
     return sh;
   }

@@ -1,11 +1,21 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/actions/online_fetch_play.dart';
+import 'package:hilody/src/online/state/match/list_feeder.dart';
+import 'package:hilody/src/online/state/match/match_states.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/ui/menus/online_card_fetch.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'match/match_ui_support.dart'
+    show FakeMatcher, FakePlaybackCommands, matchOverrides;
 import 'online_ui_support.dart';
 import 'results_test_support.dart';
 
@@ -26,7 +36,99 @@ Future<FakePlay> _open(
   return play;
 }
 
+class _FakeLoader implements OnlineCardLoader {
+  @override
+  Future<OnlineResult<List<OnlineCard>>> load(
+    String installId,
+    OnlineCardKind kind,
+    String id, {
+    required RunCancel cancel,
+  }) async => OnlineOk(songs(50));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeFeeder implements ListFeeder {
+  final plays = <({List<String> ids, bool shuffle, OnlinePlayPage? page})>[];
+
+  @override
+  Future<MatchOutcome> playAll(
+    List<MatchSong> songs, {
+    required String sourceName,
+    OnlinePlayPage? page,
+    bool shuffle = false,
+  }) async {
+    plays.add((
+      ids: [for (final s in songs) s.key.itemId],
+      shuffle: shuffle,
+      page: page,
+    ));
+    return const MatchPlayed(true);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  for (final shuffle in [false, true]) {
+    testWidgets('▶ of a view-only playlist card feeds the list, '
+        'shuffle $shuffle', (tester) async {
+      final feeder = _FakeFeeder();
+      final commands = FakePlaybackCommands();
+      final action = FakePlay();
+      late ProviderContainer container;
+      late BuildContext page;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...matchOverrides(FakeMatcher(), commands),
+            listFeederProvider.overrideWithValue(feeder),
+            onlineCardLoaderProvider.overrideWithValue(_FakeLoader()),
+            onlinePlayActionProvider.overrideWithValue(action),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  page = context;
+                  container = ProviderScope.containerOf(context);
+                  return const SizedBox();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await playDetailCard(
+        container,
+        page,
+        installId: 'audius',
+        sourceName: 'Apple Music',
+        card: const OnlineCard(
+          kind: OnlineCardKind.playlist,
+          id: 'p1',
+          title: 'Top 50',
+        ),
+        cancel: RunCancel(),
+        shuffle: shuffle,
+      );
+
+      final play = feeder.plays.single;
+      expect(play.shuffle, shuffle);
+      expect(play.page, (kind: OnlineCardKind.playlist, title: 'Top 50'));
+      final inOrder = [for (final c in songs(50)) c.id];
+      expect(play.ids, unorderedEquals(inOrder));
+      expect(play.ids, shuffle ? isNot(inOrder) : inOrder);
+      // Nothing of a view-only source is written or played as a row.
+      expect(action.calls, isEmpty);
+      expect(commands.calls, isEmpty);
+    });
+  }
+
   testWidgets('a row plays the page from that row, top card first', (
     tester,
   ) async {

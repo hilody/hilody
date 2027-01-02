@@ -7,6 +7,7 @@ import 'package:hilody/src/online/state/match/match_states.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/queue_state.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +24,13 @@ export 'package:hilody/src/online/state/source/playing_sources_provider.dart';
 export '../source/source_page_support.dart';
 
 const viewOnly = OnlineCapabilities(plays: false);
+
+/// A fake player owns no queue, so nothing is appended to it.
+final PlayQueue noPlayQueue = (
+  context: () => null,
+  state: () => const QueueState(),
+  changes: const Stream.empty(),
+);
 
 /// The install `yt` is named YouTube.
 final remoteYouTube = RemoteSources({
@@ -47,6 +55,7 @@ List<Override> matchOverrides(
   playMatcherProvider.overrideWithValue(matcher),
   playbackCommandsProvider.overrideWithValue(commands),
   playOverrulesProvider.overrideWithValue(ValueNotifier(0)),
+  playQueueProvider.overrideWithValue(noPlayQueue),
   playingSourcesProvider.overrideWithValue(
     AsyncData([for (final id in sources) playingRow(id)]),
   ),
