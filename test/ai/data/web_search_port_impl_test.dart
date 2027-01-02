@@ -180,7 +180,7 @@ void main() {
     r.engine.script = (_, _) async => const EngineResult(
       status: EngineStatus.scriptError,
       errorKind: EngineErrorKind.auth,
-      errorMessage: 'bad key $_key',
+      errorMessage: 'bad key $_key for flutter',
     );
 
     final answer = await search() as WebSearchFailed;
@@ -190,6 +190,10 @@ void main() {
     expect(encodeParts([answer.sent.toPart('c')]), isNot(contains(_key)));
     final log = await h.logs.fileOf(_tavily)!.readAsString();
     expect(log, isNot(contains(_key)));
+    // The stored key is masked anyway; the words of the plugin and the query
+    // are only kept out by the run's own settings.
+    expect(log, isNot(contains('bad key')));
+    expect(log, isNot(contains('flutter')));
   });
 
   test('a stop cancels the run in flight', () async {

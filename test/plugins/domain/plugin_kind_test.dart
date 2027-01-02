@@ -216,6 +216,27 @@ void main() {
     }
   });
 
+  test('a kind that never had an old form is refused, not a crash', () {
+    for (final script in ['search', 'web.find']) {
+      final result = parseManifest(
+        jsonEncode({
+          'metadata': {
+            'apiVersion': 1,
+            'type': 'web',
+            'name': 'N',
+            'version': 1,
+          },
+          'script': {script: 's.js'},
+        }),
+      );
+      expect(
+        result,
+        isA<Err<PluginManifest, List<PackageProblem>>>(),
+        reason: script,
+      );
+    }
+  });
+
   test('an old form keeps its own names and reads no usesAi', () {
     final manifest = _parsed({
       'metadata': {
