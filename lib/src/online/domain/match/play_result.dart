@@ -88,6 +88,19 @@ final class RateLimited extends PlayMatchResult {
   final DateTime until;
 }
 
+/// When the first source resting behind a "not sure" or "not found" is back;
+/// null when none rests.
+DateTime? restingUntil(PlayMatchResult result) {
+  if (result is! Unsure && result is! NotFound) return null;
+  final rests = <DateTime>[
+    for (final f in result.failed.values)
+      if (f.kind == OnlineFailureKind.rateLimited ||
+          f.kind == OnlineFailureKind.paused)
+        ?f.until,
+  ]..sort();
+  return rests.isEmpty ? null : rests.first;
+}
+
 /// The caller, or a newer tap, cancelled it: nothing was written.
 final class MatchAbandoned extends PlayMatchResult {
   const MatchAbandoned();

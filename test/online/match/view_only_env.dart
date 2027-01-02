@@ -11,6 +11,7 @@ import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/match/play_match_store.dart';
+import 'package:hilody/src/online/data/match/play_matcher.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/match/play_result.dart';
 import 'package:hilody/src/online/state/match/match_states.dart';
@@ -114,14 +115,17 @@ class ViewOnlyEnv {
     return row.read<int>('c');
   }
 
-  List<Override> get overrides => [
+  List<Override> get overrides => overridesWith(matcher);
+
+  /// [overrides] with [lookups] as the matcher.
+  List<Override> overridesWith(PlayMatcher lookups) => [
     appDatabaseProvider.overrideWithValue(db),
     pluginRowsProvider.overrideWithValue(rows),
     installedPluginProvider(info).overrideWithValue(AsyncData(infoRow)),
     installedPluginProvider(yt).overrideWithValue(AsyncData(player)),
     onlineTrackWriterProvider.overrideWithValue(writer),
     playMatchStoreProvider.overrideWithValue(store),
-    playMatcherProvider.overrideWithValue(matcher),
+    playMatcherProvider.overrideWithValue(lookups),
     libraryMembershipProvider.overrideWithValue(MembershipRepository(db)),
     favoritesControllerProvider.overrideWithValue(
       FavoritesRepository(db, now: () => 2000),

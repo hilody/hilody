@@ -9,7 +9,6 @@ import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/sleep_timer_provider.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../data/match/play_matcher.dart';
-import '../../domain/failure/online_failure.dart';
 import '../../domain/match/play_candidate.dart';
 import '../../domain/match/play_result.dart';
 import '../../domain/tracks/online_play_context.dart';
@@ -232,7 +231,7 @@ class ListFeeder {
     // plays, it is waited for, once for each song: its quota may be gone for
     // the day. Before the first song nothing waits.
     final rest = feed.started && feed.rested != feed.at
-        ? _restOf(result)
+        ? restingUntil(result)
         : null;
     if (rest != null) {
       feed.rested = feed.at;
@@ -289,19 +288,6 @@ class ListFeeder {
         return false;
     }
     return true;
-  }
-
-  /// When the first source resting behind a "not sure" or "not found" is back;
-  /// null when none rests.
-  DateTime? _restOf(PlayMatchResult result) {
-    if (result is! Unsure && result is! NotFound) return null;
-    final rests = <DateTime>[
-      for (final f in result.failed.values)
-        if (f.kind == OnlineFailureKind.rateLimited ||
-            f.kind == OnlineFailureKind.paused)
-          ?f.until,
-    ]..sort();
-    return rests.isEmpty ? null : rests.first;
   }
 
   /// A list that cannot go on: the one who pressed play is told by its own
