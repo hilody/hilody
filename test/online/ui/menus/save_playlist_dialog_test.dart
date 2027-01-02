@@ -323,17 +323,27 @@ void main() {
     );
   });
 
-  testWidgets('a view-only list over 200 songs saves 200 and says so', (
-    tester,
-  ) async {
-    final (r, _) = await _viewOnly(tester, count: 201, held: false);
-    await tester.pumpAndSettle();
-    expect(r.saver.savedTracks.single.ids, hasLength(200));
-    expect(
-      find.text(_en.onlineSavedCapped('After Hours', 200)),
-      findsOneWidget,
-    );
-  });
+  testWidgets(
+    'a view-only list over 200 songs takes 200 and says how many were saved',
+    (tester) async {
+      final (r, _) = await _viewOnly(
+        tester,
+        count: 201,
+        held: false,
+        answer: (id) =>
+            id == 't0' ? const NotFound() : Matched(SongMatcher.trackOf(id)),
+      );
+      await tester.pumpAndSettle();
+      expect(r.saver.savedTracks.single.ids, hasLength(199));
+      expect(
+        find.text(
+          '${_en.onlineMatchSaved(199)} ${_en.onlineMatchCapped(200)} '
+          '${_en.onlineMatchSkipped(1)}',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('no source that plays opens its own dialog', (tester) async {
     await _viewOnly(

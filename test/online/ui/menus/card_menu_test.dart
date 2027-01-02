@@ -103,6 +103,41 @@ Future<void> _openMenu(WidgetTester tester, OnlineCard card) async {
 }
 
 void main() {
+  testWidgets('a view-only album over 200 songs adds 200 and says so', (
+    tester,
+  ) async {
+    final rig = MenuRig(
+      capabilities: const OnlineCapabilities(plays: false, album: true),
+    );
+    final matcher = SongMatcher();
+    await rig.pump(
+      tester,
+      _tile(_album),
+      extra: [
+        playMatcherProvider.overrideWithValue(matcher),
+        playingSourcesProvider.overrideWithValue(AsyncData([playingRow('yt')])),
+        remoteSourcesProvider.overrideWithValue(RemoteSources.unknown),
+      ],
+    );
+    await _openMenu(tester, _album);
+    await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+    await tester.pumpAndSettle();
+    await tester.runAsync(settle);
+    rig.client.details.single.answer(
+      detailOk(tracks: [for (var i = 0; i < 201; i++) 't$i']),
+    );
+    await tester.runAsync(settle);
+    await tester.pumpAndSettle();
+
+    expect(rig.membership.added.single, hasLength(200));
+    expect(
+      find.text(
+        '${_en.libraryAddedManyToLibrary(200)}. ${_en.onlineMatchCapped(200)}',
+      ),
+      findsOneWidget,
+    );
+  });
+
   for (final had in [0, 1]) {
     testWidgets('a view-only album adds its versions to the library ($had '
         'there already), saves no album and still says Add to library', (

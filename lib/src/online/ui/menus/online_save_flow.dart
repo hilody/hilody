@@ -24,7 +24,6 @@ import '../../state/actions/save_install_guard.dart';
 import '../../state/actions/save_all_loader.dart';
 import '../../state/online_browse_providers.dart';
 import '../../state/online_data_providers.dart' show onlineTrackWriterProvider;
-import '../../state/match/match_all.dart' show maxMatchedSongs;
 import '../detail/detail_lines.dart' show detailFallbackName;
 import '../match/playable_ids.dart';
 import 'save_playlist_dialog.dart';
@@ -472,12 +471,11 @@ Future<void> _matchAndSave(
       showAppSnackBarOn(
         messenger,
         [
-          matched.capped
-              ? l10n.onlineSavedCapped(name, maxMatchedSongs)
-              : stoppedEarly
+          // The cap counts the songs looked up, not the ones saved.
+          stoppedEarly && !matched.capped
               ? l10n.onlineSavedCutShort(name, count)
               : l10n.onlineMatchSaved(count),
-          ?matchedNote(l10n, matched, capped: false),
+          ?matchedNote(l10n, matched),
         ].join(' '),
         actionLabel: l10n.libraryMenuUndo,
         onAction: () => unawaited(_undo(saver, messenger, l10n, result)),
@@ -515,17 +513,13 @@ Future<void> _matchAndAdd(
           .read(libraryMembershipProvider)
           .addRemote(matched.ids, DateTime.now().millisecondsSinceEpoch);
       // A version that is a file of the Library was there already too.
-      final done = saveItemToastText(
-        l10n,
-        (
-          added: r.added,
-          already: r.already + r.notRemote,
-          capped: matched.capped,
-        ),
-        name: title,
-        cap: maxMatchedSongs,
-      );
-      final note = matchedNote(l10n, matched, capped: false);
+      final done = saveItemToastText(l10n, (
+        added: r.added,
+        already: r.already + r.notRemote,
+        // Said by the note: this text would take the cap for the count.
+        capped: false,
+      ), name: title);
+      final note = matchedNote(l10n, matched);
       text = note == null
           ? done
           : '${done.endsWith('.') ? done : '$done.'} $note';
