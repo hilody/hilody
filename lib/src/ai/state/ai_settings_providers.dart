@@ -17,6 +17,7 @@ final aiVarBypassProvider = settingNotifierProvider(aiVarBypassSetting);
 final aiAutoAskProvider = settingNotifierProvider(aiAutoAskSetting);
 final aiLastPluginProvider = settingNotifierProvider(aiLastPluginSetting);
 final aiPromptsProvider = settingNotifierProvider(aiPromptsSetting);
+final aiWebPluginProvider = settingNotifierProvider(aiWebPluginSetting);
 
 // One provider per key, built once: `settingNotifierProvider` makes a new
 // provider on each call.
