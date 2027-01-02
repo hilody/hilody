@@ -227,15 +227,11 @@ class ListFeeder {
       _log.warning('a lookup of a list failed: ${e.runtimeType}');
       result = const NotFound();
     }
-    if (feed.stopped || !feed.started && !feed.newest()) return false;
+    if (feed.stopped) return false;
     // A resting source may have the song the others do not: once the list
-    // plays, it is waited for, once for each song: its quota may be gone for
-    // the day. Before the first song nothing waits.
-    final rest = feed.started && feed.rested != feed.at
-        ? _restOf(result)
-        : null;
+    // plays, it is waited for. Before the first song nothing waits.
+    final rest = feed.started ? _restOf(result) : null;
     if (rest != null) {
-      feed.rested = feed.at;
       await _rest(feed, rest);
       return true;
     }
@@ -360,9 +356,6 @@ class _Feed {
 
   /// The next song of [songs].
   var at = 0;
-
-  /// The song a resting source was waited for already.
-  int? rested;
   var started = false;
 
   /// The songs left out since the last one that played.
