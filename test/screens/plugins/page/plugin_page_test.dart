@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart' show ListView, Size;
+import 'package:flutter/widgets.dart' show ListView, Size, Text;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
@@ -9,6 +9,7 @@ import 'package:hilody/src/plugins/state/store_items_provider.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/plugins/page/plugin_page.dart';
 import 'package:hilody/src/screens/plugins/page/plugin_page_header.dart';
+import 'package:hilody/src/screens/plugins/plugin_slots.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/root/settings_root_page.dart';
 
@@ -36,6 +37,37 @@ Finder _inHeader(String text) => find.descendant(
 );
 
 void main() {
+  for (final forThis in [true, false]) {
+    testWidgets('an extension block sits between the head card and Details, '
+        'only for its plugin: $forThis', (tester) async {
+      final data = pageData();
+      await pumpPlugins(
+        tester,
+        StoreFixture(),
+        location: pagePath,
+        size: const Size(400, 2400),
+        overrides: [
+          ...pageOverrides(AsyncData(data)),
+          pluginPageSlotProvider.overrideWith(
+            (ref, id) => (id == data.row.installId) == forThis
+                ? const Text('Slot block')
+                : null,
+          ),
+        ],
+      );
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      if (!forThis) {
+        expect(find.text('Slot block'), findsNothing);
+        return;
+      }
+      expect(
+        top('Slot block'),
+        greaterThan(top('hilody (self-declared) · version 3')),
+      );
+      expect(top('Slot block'), lessThan(top('Details')));
+    });
+  }
+
   for (final (shell, size) in [
     ('narrow', const Size(400, 500)),
     ('wide', const Size(1400, 500)),
