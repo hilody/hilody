@@ -14417,6 +14417,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Vì AI vừa đọc kết quả từ nguồn online.';
 
   @override
+  String get aiChatCardAutoAfterWeb => 'Vì AI vừa đọc trang web.';
+
+  @override
   String get aiChatSkillManage => 'Quản lý skill';
 
   @override

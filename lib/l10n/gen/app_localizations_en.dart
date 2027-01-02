@@ -15783,6 +15783,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Because the AI just read results from an online source.';
 
   @override
+  String get aiChatCardAutoAfterWeb => 'Because the AI just read web pages.';
+
+  @override
   String get aiChatSkillManage => 'Manage skills';
 
   @override

@@ -1720,6 +1720,8 @@
     }
   },
   "aiChatCardAutoAfterSource": "Because the AI just read results from an online source.",
+  "aiChatCardAutoAfterWeb": "Because the AI just read web pages.",
+  "@aiChatCardAutoAfterWeb": {},
   "aiChatSkillManage": "Manage skills",
   "@aiChatSkillManage": {},
   "aiChatSkillStore": "Find in the store",

@@ -292,6 +292,8 @@ error message goes nowhere.
 - `WebSourcesPart` (on the tool row: service name, ids, titles and addresses, no
   snippets) survives flattening; a row that holds nothing else is not drawn.
 - `AskedToolsPart` (on the user message) names the tools the message asks for.
+- A destructive write that asks in Auto mode after a web search stores
+  `autoAfterWeb`, also when the turn read a music source too.
 - A confirm card with an unknown `askReason` keeps its state and shows no
   special reason.
 

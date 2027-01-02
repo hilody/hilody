@@ -175,11 +175,14 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
         : tracks.isEmpty
         ? 0
         : math.min(rawNewToLibrary, tracks.length);
-    final autoAfterSource =
-        confirm?.askReason == ConfirmAskReason.autoAfterSource;
+    final autoReason = switch (confirm?.askReason) {
+      ConfirmAskReason.autoAfterSource => l10n.aiChatCardAutoAfterSource,
+      ConfirmAskReason.autoAfterWeb => l10n.aiChatCardAutoAfterWeb,
+      null => null,
+    };
     final reasons = <String>[
       if (newToLibrary > 0) l10n.aiChatCardOnlineToLibrary(newToLibrary),
-      if (autoAfterSource) l10n.aiChatCardAutoAfterSource,
+      ?autoReason,
     ];
     final controller = ref.read(chatSessionProvider.notifier);
     final tool = toolDisplayName(l10n, request.tool);

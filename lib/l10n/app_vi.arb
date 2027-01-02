@@ -11294,6 +11294,7 @@
     }
   },
   "aiChatCardAutoAfterSource": "Vì AI vừa đọc kết quả từ nguồn online.",
+  "aiChatCardAutoAfterWeb": "Vì AI vừa đọc trang web.",
   "aiChatSkillManage": "Quản lý skill",
   "aiChatSkillStore": "Tìm trong cửa hàng",
   "@aiChatSkillStore": {},

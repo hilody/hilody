@@ -9,6 +9,7 @@ import '../output/chat_outcome.dart';
 import '../output/chat_output_parser.dart';
 import '../output/outcome_mapper.dart';
 import '../permission.dart';
+import '../settings/tool_groups.dart';
 import '../tools/ai_tool.dart';
 import '../tools/item_caps.dart';
 import 'card_results.dart';
@@ -163,6 +164,7 @@ class ModelRound {
         output,
         conversation.permission,
         priorTurnReadSources: turnReadSources(snap.turnParts),
+        priorTurnReadWeb: turnReadWeb(snap.turnParts),
       );
       if (stored.committed && outcome is RunOk) {
         await _stampVersion(messageId, outcome, plugin);
@@ -192,14 +194,21 @@ class ModelRound {
     ChatRoundOutput output,
     AiPermission permission, {
     required bool priorTurnReadSources,
+    required bool priorTurnReadWeb,
   }) async {
     var sawSourceCall = priorTurnReadSources;
+    var sawWebCall = priorTurnReadWeb;
     var limitHit = false;
     final drafts = <CardDraft>[];
     for (final c in output.calls) {
       final isSource = ctx.isSourceCall(c.part);
       final readSources = sawSourceCall;
-      if (isSource) sawSourceCall = true;
+      final readWeb = sawWebCall;
+      if (isSource) {
+        sawSourceCall = true;
+        final group = ctx.env.registry.byName(c.part.name)?.group;
+        if (group == AiToolGroup.webSearch) sawWebCall = true;
+      }
       if (limitHit) {
         // Left non-terminal so the store skips it atomically with
         // limitSkippedText, or with tooLargeSkippedText when the blob is over
@@ -225,6 +234,7 @@ class ModelRound {
         c.part,
         permission,
         turnReadSources: readSources,
+        turnReadWeb: readWeb,
       );
       if (check.refusal != null) {
         if (check.limit) limitHit = true;
@@ -306,6 +316,7 @@ class ModelRound {
     ToolCallPart call,
     AiPermission permission, {
     required bool turnReadSources,
+    required bool turnReadWeb,
   }) async {
     final tool = ctx.env.registry.byName(call.name);
     if (tool == null || tool.risk != ToolRisk.write) {
@@ -317,7 +328,12 @@ class ModelRound {
     if (!needsConfirm) {
       return (confirm: false, askReason: null, refusal: null, limit: false);
     }
-    final askReason = autoAfterSource ? ConfirmAskReason.autoAfterSource : null;
+    // The web is the reason to name when the turn read both.
+    final askReason = !autoAfterSource
+        ? null
+        : turnReadWeb
+        ? ConfirmAskReason.autoAfterWeb
+        : ConfirmAskReason.autoAfterSource;
     try {
       final preview = await tool.describe(
         call.args ?? const {},

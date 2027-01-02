@@ -100,6 +100,7 @@ class FakeTool extends AiTool {
     this.group = AiToolGroup.librarySearch,
     this.destructive = false,
     this.onlyWhenAsked = false,
+    this.outside = false,
     this.onRun,
   });
 
@@ -113,6 +114,11 @@ class FakeTool extends AiTool {
   final bool destructive;
   @override
   final bool onlyWhenAsked;
+
+  /// Makes this tool one that reads outside data, whatever its group.
+  final bool outside;
+  @override
+  bool get readsOutside => outside || super.readsOutside;
   final Future<ToolOutcome> Function(Map<String, Object?> args, ToolEnv env)?
   onRun;
 
