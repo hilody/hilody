@@ -102,7 +102,7 @@ class ListFeeder {
       songs,
       onlinePlayContext(sourceName, page: page),
       shuffle: shuffle,
-      newest: () => requests.isNewest(request) && untouched(),
+      newest: () => request >= 0 && untouched(),
     );
     unawaited(_run(feed));
     return feed.first.future;
@@ -200,7 +200,7 @@ class ListFeeder {
       final ahead = queue.items.length - 1 - (queue.current ?? 0);
       // A sleep timer set to the end of the queue ends the queue the user
       // sees, so nothing is added while it runs.
-      if (ahead < feedAhead && !_heldBySleep) return;
+      if (ahead < feedAhead) return;
       await feed.woken();
     }
   }
@@ -263,10 +263,6 @@ class ListFeeder {
       case Unsure() || NotFound():
         feed.skipped.add((song: song, unsure: result is Unsure));
         feed.at++;
-        if (feed.skipped.length >= feedGiveUpAfter) {
-          _tell(const FeedStopped());
-          return false;
-        }
       case RateLimited(:final until):
         // Music must not start by itself a rest after the press.
         if (!feed.started) {
@@ -275,6 +271,7 @@ class ListFeeder {
         }
         // The same song again once the rest is over; not counted.
         await _rest(feed, until);
+        feed.at++;
       case Offline():
         _end(feed, const MatchOffline(), const FeedOffline());
         return false;

@@ -967,14 +967,11 @@ class PlayerController implements PlaybackCommands {
   @override
   Future<bool> appendTo(PlayContext owner, List<TrackId> tracks) =>
       _cmd(() async {
-        if (tracks.isEmpty ||
-            _queue.items.isEmpty ||
-            !identical(_context, owner)) {
-          return false;
-        }
+        if (tracks.isEmpty) return false;
         await _applyEdit(q.enqueue(_queue, tracks, _keys));
+        _intent = PlayIntent.playing;
         return true;
-      }, keepsSleepFade: true);
+      });
 
   // ---- transport ----
 
@@ -1000,7 +997,7 @@ class PlayerController implements PlaybackCommands {
       _askedEntry = _queue.currentItem?.entryId;
     }
     if (_atEnd) {
-      _jump(nextIndex(_queue, auto: false) ?? 0);
+      _jump(0);
     } else {
       _thaw();
       _endFailRun();

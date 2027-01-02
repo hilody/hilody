@@ -81,7 +81,10 @@ final playQueueProvider = Provider<PlayQueue>((ref) {
   return (
     context: () => player.context,
     state: () => player.queueState,
-    changes: () => player.queueView,
+    changes: (() {
+      final view = player.queueView;
+      return () => view;
+    })(),
     pauses: () => player.pauses,
   );
 });
