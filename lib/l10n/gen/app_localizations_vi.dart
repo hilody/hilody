@@ -177,9 +177,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get searchPlaceLibraryLine => 'Nhạc trong máy và nhạc đã thêm';
 
   @override
-  String get searchPlaceSourceLine => 'Bài hát, album, nghệ sĩ, playlist';
-
-  @override
   String searchPlaceAsk(String query, String source) {
     return 'Tìm “$query” trên $source';
   }

@@ -60,7 +60,6 @@
   "searchPlaceTitle": "Tìm ở đâu",
   "searchPlaceButton": "Nơi tìm: {name}",
   "searchPlaceLibraryLine": "Nhạc trong máy và nhạc đã thêm",
-  "searchPlaceSourceLine": "Bài hát, album, nghệ sĩ, playlist",
   "searchPlaceAsk": "Tìm “{query}” trên {source}",
   "searchSourceOfflineMessage": "Chọn Thư viện để tìm nhạc trong máy.",
   "searchSourceNoResults": "Không tìm thấy “{query}” trên {source}.",

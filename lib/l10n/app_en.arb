@@ -105,7 +105,6 @@
     }
   },
   "searchPlaceLibraryLine": "Music on this device and music you added",
-  "searchPlaceSourceLine": "Songs, albums, artists, playlists",
   "searchPlaceAsk": "Search for “{query}” on {source}",
   "@searchPlaceAsk": {
     "placeholders": {

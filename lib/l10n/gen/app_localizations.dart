@@ -392,12 +392,6 @@ abstract class AppLocalizations {
   /// **'Music on this device and music you added'**
   String get searchPlaceLibraryLine;
 
-  /// No description provided for @searchPlaceSourceLine.
-  ///
-  /// In en, this message translates to:
-  /// **'Songs, albums, artists, playlists'**
-  String get searchPlaceSourceLine;
-
   /// No description provided for @searchPlaceAsk.
   ///
   /// In en, this message translates to:

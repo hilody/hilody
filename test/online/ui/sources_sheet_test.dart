@@ -50,7 +50,7 @@ int daysAgo(int n) =>
 /// YouTube in a group of its own, called "Nhóm".
 final _group = sourceGroupProvider.overrideWithValue((
   label: (_) => 'Nhóm',
-  installIds: {youtube.id},
+  installs: {youtube.id: null},
 ));
 
 List<String> _chips(WidgetTester tester) => [
@@ -938,7 +938,7 @@ void main() {
         }
         env.container.read(_lateGroup.notifier).set((
           label: (_) => 'Nhóm',
-          installIds: {youtube.id},
+          installs: {youtube.id: null},
         ));
         await tester.pumpAndSettle();
         expect(
@@ -981,7 +981,7 @@ void main() {
         overrides: [
           sourceGroupProvider.overrideWithValue((
             label: (_) => 'Nhóm',
-            installIds: {youtube.id, soundcloud.id},
+            installs: {youtube.id: null, soundcloud.id: null},
           )),
         ],
       );
