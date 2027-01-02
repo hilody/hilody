@@ -30,8 +30,8 @@ import 'soon_blocks.dart';
 import 'update_band.dart';
 
 /// The page of one installed plugin ("Chi tiết plugin"): head card, the update
-/// and error bands, an extension's block, Chi tiết, "Plugin này làm được", the slot of the plugin's
-/// settings, Kết nối and Dữ liệu. The header's 🗑 removes the plugin. While the
+/// and error bands, an extension's block, Chi tiết, "Plugin này làm được", the
+/// slot of the plugin's settings, Kết nối and Dữ liệu. The header's 🗑 removes the plugin. While the
 /// list is read the page is blank; an unreadable list and a plugin that is gone
 /// each say so.
 class PluginPage extends ConsumerStatefulWidget {
@@ -128,7 +128,10 @@ class _PluginPageState extends ConsumerState<PluginPage> {
     }
     final hasConfig = data.manifest?.config.isNotEmpty ?? false;
     final pausedUntil = ref.watch(pluginPauseProvider(widget.installId));
-    final slot = ref.watch(pluginPageSlotProvider(widget.installId));
+    final slot = readSlot(
+      'plugin page slot',
+      () => ref.watch(pluginPageSlotProvider(widget.installId)),
+    );
     return [
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -152,12 +155,13 @@ class _PluginPageState extends ConsumerState<PluginPage> {
             PluginPausedBand(installId: widget.installId, until: pausedUntil),
         ],
       ),
-      // Keyed: when it comes or goes, the settings form below keeps its state.
-      if (slot != null)
-        KeyedSubtree(key: const ValueKey('plugin-page-slot'), child: slot),
+      ?slot,
       // Chi tiết, the abilities and the settings share one child; the spacing
       // is the scaffold's block gap, so every section is apart by the same amount.
+      // Keyed: the form keeps what is being typed when the slot above comes or
+      // goes.
       Column(
+        key: const ValueKey('plugin-page-settings'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: SettingsScaffold.blockGap,
         children: [

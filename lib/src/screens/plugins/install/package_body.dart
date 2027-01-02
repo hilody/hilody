@@ -98,9 +98,12 @@ class PackageBody extends ConsumerWidget {
           ].join(' '),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
-        if (ref.watch(pluginInstallNoteProvider)(
-              context,
-              held.package.manifestText,
+        if (readSlot(
+              'plugin install note',
+              () => ref.watch(pluginInstallNoteProvider)(
+                context,
+                held.package.manifestText,
+              ),
             )
             case final note?)
           KInlineNotice(

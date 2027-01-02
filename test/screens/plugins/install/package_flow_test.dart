@@ -106,6 +106,25 @@ void main() {
     }
   });
 
+  testWidgets('an extension note that fails leaves the screen whole', (
+    tester,
+  ) async {
+    final held = heldOf();
+    final ops = FakeInstallOps()..onPrepare = () async => Ok(held);
+    await pumpFlowHost(
+      tester,
+      ops: ops,
+      onTap: (c) => _open(c, ops),
+      overrides: [
+        pluginInstallNoteProvider.overrideWithValue(
+          (_, _) => throw StateError('x'),
+        ),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining(_trust), findsOneWidget);
+  });
+
   group('view-only data sentence', () {
     for (final (name, scripts, shown) in [
       ('view only', {'music.search': 'search.js'}, findsOneWidget),
