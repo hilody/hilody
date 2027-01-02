@@ -86,6 +86,27 @@ class OnlineSavePlaylist {
     }
   }
 
+  /// [save] for rows that exist already, repeats kept. Never throws.
+  Future<SavePlaylistResult> saveTracks({
+    required String title,
+    required String fallbackName,
+    required List<TrackId> ids,
+  }) async {
+    final name = savedPlaylistName(title, fallbackName);
+    try {
+      final saved = await _writer.saveTracksAsNewPlaylist(name, ids);
+      return PlaylistSaved(
+        uid: saved.playlistUid,
+        name: name,
+        count: saved.trackCount,
+        addedToLibrary: saved.addedToLibrary,
+      );
+    } on Object catch (e) {
+      _log.warning('save failed: ${e.runtimeType}, ${ids.length} tracks');
+      return const PlaylistNotSaved();
+    }
+  }
+
   /// Deletes the saved playlist and releases the tracks it newly put in the
   /// library when nothing else holds them. Throws what the writer throws;
   /// false when the playlist was already gone.

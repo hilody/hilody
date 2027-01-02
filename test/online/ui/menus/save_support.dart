@@ -40,6 +40,24 @@ class FakeSavePlaylist implements OnlineSavePlaylist {
     );
   }
 
+  final savedTracks = <({String title, List<TrackId> ids})>[];
+
+  @override
+  Future<SavePlaylistResult> saveTracks({
+    required String title,
+    required String fallbackName,
+    required List<TrackId> ids,
+  }) async {
+    savedTracks.add((title: title, ids: ids));
+    if (saveFails) return const PlaylistNotSaved();
+    return PlaylistSaved(
+      uid: 'uid-${savedTracks.length}',
+      name: savedPlaylistName(title, fallbackName),
+      count: ids.length,
+      addedToLibrary: nextAddedToLibrary,
+    );
+  }
+
   @override
   Future<bool> undo(PlaylistSaved saved) async {
     if (undoFails) throw StateError('boom');
