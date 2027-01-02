@@ -16,9 +16,12 @@ import '../../state/results/search_cloud_accounts.dart';
 import '../../state/results/search_place_setting.dart';
 import '../../state/results/search_scope.dart';
 import '../../state/source/playing_sources_provider.dart';
+import '../../state/source/source_group_provider.dart';
 import '../cloud/cloud_kinds.dart';
 
 const _markSize = 40.0;
+
+enum _Tab { music, cloud, group }
 
 /// Opens "where to search" from the right; the picked place, or null when
 /// closed. The caller stores it. With Pro the sheet also lists the cloud
@@ -50,7 +53,7 @@ class _PlacesState extends ConsumerState<_Places> {
   final _query = TextEditingController();
 
   /// Which button is chosen; null until the user picks one.
-  bool? _cloudTab;
+  _Tab? _tab;
 
   @override
   void dispose() {
@@ -157,13 +160,37 @@ class _PlacesState extends ConsumerState<_Places> {
         if (matches(a.name) || matches(kindName(a))) a,
     ], (a) => pins.contains(cloudPinId(a.kind)));
     final filtering = pro && folded.isNotEmpty;
-    // The two buttons only once there is an account to show.
-    final kinds = pro && clouds.isNotEmpty;
-    final cloudTab =
-        kinds && (_cloudTab ?? (chosen is CloudPlace || sources.isEmpty));
+    final group = ref.watch(sourceGroupProvider);
+    bool grouped(String installId) =>
+        group?.installIds.contains(installId) ?? false;
+    final hasGroup = sources.any((s) => grouped(s.installId));
+    // The buttons only once there is an account or a group to show.
+    final hasCloud = pro && clouds.isNotEmpty;
+    final kinds = hasCloud || hasGroup;
+    final picked = switch (_tab) {
+      _Tab.cloud when !hasCloud => null,
+      _Tab.group when !hasGroup => null,
+      final tab => tab,
+    };
+    // Else the button that holds the chosen place, else the first with a row.
+    final tab =
+        picked ??
+        switch (chosen) {
+          CloudPlace() when hasCloud => _Tab.cloud,
+          PluginPlace(:final installId) when grouped(installId) => _Tab.group,
+          _ when sources.any((s) => !grouped(s.installId)) => _Tab.music,
+          _ when hasCloud => _Tab.cloud,
+          _ when hasGroup => _Tab.group,
+          _ => _Tab.music,
+        };
     final listed = [
-      if (filtering || !pro || !cloudTab) ...music.map(sourceRow),
-      if (pro && (filtering || cloudTab)) ...accounts.map(accountRow),
+      if (filtering)
+        ...music.map(sourceRow)
+      else if (tab != _Tab.cloud)
+        ...music
+            .where((s) => grouped(s.installId) == (tab == _Tab.group))
+            .map(sourceRow),
+      if (pro && (filtering || tab == _Tab.cloud)) ...accounts.map(accountRow),
     ];
 
     final sheetHeader = Padding(
@@ -192,10 +219,10 @@ class _PlacesState extends ConsumerState<_Places> {
         ],
       ),
     );
-    Widget kind(String label, {required bool cloud}) => KChip(
+    Widget kind(String label, _Tab value) => KChip(
       label: Text(label),
-      selected: cloudTab == cloud,
-      onTap: () => setState(() => _cloudTab = cloud),
+      selected: tab == value,
+      onTap: () => setState(() => _tab = value),
     );
     final list = SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: KSpace.x4),
@@ -236,8 +263,9 @@ class _PlacesState extends ConsumerState<_Places> {
                   spacing: KSpace.x2,
                   runSpacing: KSpace.x2,
                   children: [
-                    kind(l10n.onlineSourcesChipMusic, cloud: false),
-                    kind(l10n.onlineSourcesChipCloud, cloud: true),
+                    kind(l10n.onlineSourcesChipMusic, _Tab.music),
+                    if (hasCloud) kind(l10n.onlineSourcesChipCloud, _Tab.cloud),
+                    if (hasGroup) kind(group!.label(context), _Tab.group),
                   ],
                 ),
               ),
