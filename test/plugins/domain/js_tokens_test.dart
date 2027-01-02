@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/facts/js_tokens.dart';
 
 List<String> _texts(String source, JsTokenKind kind) => [
-  for (final token in jsTokens(source))
+  for (final token in jsTokens(source).tokens)
     if (token.kind == kind) token.text,
 ];
 
@@ -49,9 +49,36 @@ var other = "q=0.9,*/*"; // real
   test('tokens cover the source they came from', () {
     const source = r"/* a */ f(`b${c}`, 'd')";
     expect(
-      [for (final t in jsTokens(source)) source.substring(t.start, t.end)],
+      [
+        for (final t in jsTokens(source).tokens)
+          source.substring(t.start, t.end),
+      ],
       ['/* a */', 'f', '(', r'`b${', 'c', '}`', ',', "'d'", ')'],
     );
+  });
+
+  test('only a guess makes the split unsure', () {
+    for (final code in [
+      "a = b / 2; (c) / 2; if (x) /'/.test(y); d[0] / 2; i++ / 2;",
+      r"x.replace(/a/g, 'b'); return_ = `a${{k: 1}.k}b`; s = '<!-- -->';",
+      "function f() {}\nvar r = /a\\/b/; of.x; a.of / 2;",
+    ]) {
+      expect(jsTokens(code).sure, isTrue, reason: code);
+    }
+    for (final code in [
+      'x = {} / 1;',
+      '{} /a/.test(b);',
+      'of / 2 / 3',
+      'a <!-- b',
+      '-->',
+      '#!/usr/bin/env node',
+      "'open",
+      '`open',
+      '/* open',
+      'f(',
+    ]) {
+      expect(jsTokens(code).sure, isFalse, reason: code);
+    }
   });
 
   // Each of these took 17 s or more when every `/` could read on to the end of
@@ -77,7 +104,7 @@ var other = "q=0.9,*/*"; // real
   });
 
   test('lines are counted over every line ending', () {
-    final tokens = jsTokens('a\r\n/* b\n c */ d\re\u2028`\n`f');
+    final (:tokens, sure: _) = jsTokens('a\r\n/* b\n c */ d\re\u2028`\n`f');
     expect([for (final t in tokens) t.line], [1, 2, 3, 4, 5, 6]);
   });
 

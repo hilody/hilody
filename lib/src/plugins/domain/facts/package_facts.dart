@@ -51,7 +51,8 @@ class PackageFacts {
   /// Size of those files, unpacked.
   final int bytes;
 
-  /// Minified or scrambled code.
+  /// Minified or scrambled code, or code that cannot be told apart from
+  /// comments with certainty.
   final bool hardToRead;
 
   /// In file order, at most [maxAiNotes].
@@ -153,6 +154,7 @@ PackageFacts packageFacts({
   final notes = <AiNote>[];
   final scrambled = <String>{};
   var longLine = false;
+  var unsure = false;
   var bytes = utf8.encode(manifestText).length;
   void countApi(PluginApi api) => apis[api] = (apis[api] ?? 0) + 1;
   void countHost(String host) => hosts[host] = (hosts[host] ?? 0) + 1;
@@ -169,7 +171,7 @@ PackageFacts packageFacts({
         const LineSplitter()
             .convert(source)
             .any((line) => line.length > _maxHandWrittenLine);
-    final tokens = jsTokens(source);
+    final (:tokens, :sure) = jsTokens(source);
     for (final (i, token) in tokens.indexed) {
       switch (token.kind) {
         case JsTokenKind.string:
@@ -193,6 +195,16 @@ PackageFacts packageFacts({
       }
     }
     _hostsOutsideText(source, tokens).forEach(countHost);
+    if (!sure) {
+      unsure = true;
+      final (rawHosts, rawApis) = _rawScan(source);
+      for (final host in rawHosts) {
+        hosts.putIfAbsent(host, () => 1);
+      }
+      for (final api in rawApis) {
+        apis.putIfAbsent(api, () => 1);
+      }
+    }
     notes.addAll(_aiNotes(name, tokens).take(maxAiNotes - notes.length));
   }
   return PackageFacts(
@@ -200,7 +212,7 @@ PackageFacts packageFacts({
     apis: {for (final api in PluginApi.values) api: ?apis[api]},
     fileCount: scripts.length + 1,
     bytes: bytes,
-    hardToRead: longLine || scrambled.length > _maxScrambledNames,
+    hardToRead: longLine || unsure || scrambled.length > _maxScrambledNames,
     aiNotes: notes,
   );
 }
@@ -268,6 +280,23 @@ Iterable<String> _hostsOutsideText(String source, List<JsToken> tokens) sync* {
     }
   }
 }
+
+/// Every address and host API named anywhere in [source], comments included,
+/// for a file whose split into code and comments cannot be trusted. It may list
+/// one that is only mentioned; it must not miss one that is used.
+(Set<String>, Set<PluginApi>) _rawScan(String source) {
+  final text = unescapeJs(source);
+  return (
+    {for (final piece in text.split(_quote)) ..._hostsIn(piece, goesOn: false)},
+    {
+      for (final m in _word.allMatches(text)) ?pluginApiNames[m[0]],
+      if (text.toLowerCase().contains(webSessionHeader)) PluginApi.webSession,
+    },
+  );
+}
+
+final _quote = RegExp('["\'`]');
+final _word = RegExp(r'[\w$]+');
 
 /// How the host [written] in an address is listed, or null when it is none.
 /// [cut] when the script adds something right after it.

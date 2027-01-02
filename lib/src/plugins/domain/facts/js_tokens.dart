@@ -29,14 +29,18 @@ typedef JsToken = ({
   int end,
 });
 
+/// [sure] is false when the split may be wrong somewhere, so that what looks
+/// like a comment or a string may be code that runs.
+typedef JsReading = ({List<JsToken> tokens, bool sure});
+
 /// Splits [source] into tokens, enough to tell code, text and comments apart.
 /// It never fails: text that is not valid JavaScript still gives tokens, and
 /// an unclosed string, template or comment ends with its line or the file.
 ///
-/// shortcut: a `/` after `}` is read as the start of a regex when one closes on
-/// the same line, which only a real parser can tell from a division; use one
-/// if the facts ever have to be complete.
-List<JsToken> jsTokens(String source) => _Scanner(source).run();
+/// Only a real parser always knows whether a `/` divides or starts a regex.
+/// One wrong guess can turn the code after it into a "comment", so every guess
+/// clears [JsReading.sure]: never trust the tokens alone then.
+JsReading jsTokens(String source) => _Scanner(source).run();
 
 final _nameStart = RegExp(r'[\p{ID_Start}$_#\\]', unicode: true);
 final _namePart = RegExp(
@@ -70,10 +74,14 @@ const _beforeValue = {
   'yield',
 };
 
+/// Those of [_beforeValue] a script may also use as a variable.
+const _maybeVariable = {'await', 'of', 'yield'};
+
 /// Words whose `( … )` is followed by a statement, so a `/` is a regex there.
 const _beforeCondition = {'if', 'while', 'for', 'with'};
 
-String _unescape(String text) => !text.contains(r'\')
+/// [text] with the escapes of a string or a name decoded.
+String unescapeJs(String text) => !text.contains(r'\')
     ? text
     : text.replaceAllMapped(_escape, (m) {
         final hex = m[1] ?? m[2] ?? m[3];
@@ -112,13 +120,22 @@ class _Scanner {
   /// regex. Without a limit, a long line of them costs its length squared.
   late var _regexBudget = 1000 + 8 * source.length;
 
+  var _sure = true;
+
+  /// Whether [_valueNext] is a guess: after a `}`, which ends a block or an
+  /// object, or a word of [_maybeVariable].
+  var _guessed = false;
+
   /// For each open `(`: whether it belongs to an `if`, `while`, `for`, `with`.
   final _parens = <bool>[];
 
   /// For each open `{`: whether it is the `${` of a template.
   final _braces = <bool>[];
 
-  List<JsToken> run() {
+  JsReading run() {
+    // A comment in a classic script, like `<!--` and `-->` in [_mark]. Honest
+    // plugins have none: they only count as a reason not to trust the split.
+    if (source.startsWith('#!')) _sure = false;
     while (_at < source.length) {
       final char = source[_at];
       if (_blank.hasMatch(char)) {
@@ -128,6 +145,7 @@ class _Scanner {
         _comment(end < 0 ? source.length : end, 0);
       } else if (source.startsWith('/*', _at)) {
         final end = source.indexOf('*/', _at + 2);
+        if (end < 0) _sure = false;
         _comment(end < 0 ? source.length : end + 2, end < 0 ? 0 : 2);
       } else if (char == '"' || char == "'") {
         _string(char);
@@ -141,7 +159,8 @@ class _Scanner {
         _mark(char);
       }
     }
-    return _tokens;
+    if (_braces.isNotEmpty || _parens.isNotEmpty) _sure = false;
+    return (tokens: _tokens, sure: _sure);
   }
 
   /// Moves to [end], counting the lines passed.
@@ -160,6 +179,7 @@ class _Scanner {
   void _add(JsTokenKind kind, String text, int end, {required bool valueNext}) {
     _tokens.add((kind: kind, text: text, line: _line, start: _at, end: end));
     _valueNext = valueNext;
+    if (kind != JsTokenKind.comment) _guessed = false;
     _skip(end);
   }
 
@@ -181,9 +201,10 @@ class _Scanner {
     }
     if (end > source.length) end = source.length;
     final closed = end < source.length && source[end] == quote;
+    if (!closed) _sure = false;
     _add(
       JsTokenKind.string,
-      _unescape(source.substring(_at + 1, end)),
+      unescapeJs(source.substring(_at + 1, end)),
       closed ? end + 1 : end,
       valueNext: false,
     );
@@ -200,10 +221,11 @@ class _Scanner {
     }
     if (end > source.length) end = source.length;
     final opens = source.startsWith(r'${', end);
+    if (end == source.length) _sure = false;
     if (opens) _braces.add(true);
     _add(
       JsTokenKind.string,
-      _unescape(source.substring(_at + 1, end)),
+      unescapeJs(source.substring(_at + 1, end)),
       opens
           ? end + 2
           : end == source.length
@@ -217,13 +239,14 @@ class _Scanner {
     // `#private` and a stray `\` start with a character the pattern leaves out.
     final match = _namePart.matchAsPrefix(source, _at);
     if (match == null) return _mark(source[_at]);
-    final text = _unescape(match[0]!);
+    final text = unescapeJs(match[0]!);
     _add(
       JsTokenKind.name,
       text,
       match.end,
       valueNext: !_afterDot(_tokens.length) && _beforeValue.contains(text),
     );
+    _guessed = _valueNext && _maybeVariable.contains(text);
   }
 
   /// Whether the token at [i] names a member (`a.if`), not a word of its own.
@@ -247,11 +270,16 @@ class _Scanner {
       }
     }
     _regexBudget -= end - _at;
+    _sure = false;
     return null;
   }
 
   void _mark(String char) {
+    if (source.startsWith('<!--', _at) || source.startsWith('-->', _at)) {
+      _sure = false;
+    }
     if (char == '/' && _valueNext) {
+      if (_guessed) _sure = false;
       if (_regexEnd() case final end?) {
         final text = source.substring(_at, end);
         return _add(JsTokenKind.regex, text, end, valueNext: false);
@@ -282,5 +310,6 @@ class _Scanner {
         if (_braces.isNotEmpty && _braces.removeLast()) return _template();
     }
     _add(JsTokenKind.mark, char, _at + 1, valueNext: valueNext);
+    _guessed = char == '}';
   }
 }
