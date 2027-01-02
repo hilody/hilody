@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/domain/license.dart';
@@ -10,6 +11,7 @@ import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
@@ -76,45 +78,8 @@ void main() {
   );
 
   test('the install gate follows a license change', () async {
-    final db = openTestDb();
-    final dir = tempDir();
     final license = _License();
-    final container = ProviderContainer(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(db),
-        appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
-        licenseServiceProvider.overrideWithValue(license),
-        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-        scriptCheckerProvider.overrideWithValue(FakeChecker()),
-        pluginFetcherProvider.overrideWithValue(
-          FakeFetcher((_) async => throw StateError('offline')),
-        ),
-        documentPickerProvider.overrideWithValue(
-          FakeDocumentPicker()
-            ..onRead = (doc, _) async =>
-                Ok(validZipBytes(doc.name.replaceAll('.zip', ''))),
-        ),
-      ],
-    );
-    addTearDown(() async {
-      container.dispose();
-      await license.close();
-      await db.close();
-      dir.deleteSync(recursive: true);
-    });
-    final held = container.read(pluginServicesProvider).held;
-    final actions = container.read(pluginActionsProvider);
-
-    Future<InstallResult> install(String name) async {
-      final prepared = await held
-          .prepareFromFile(pickedZip('$name.zip'))
-          .result;
-      final token = switch (prepared) {
-        Ok(:final value) => value.token,
-        Err(:final error) => fail('prepare refused: $error'),
-      };
-      return actions.installer.install(token);
-    }
+    final install = _installer(license);
 
     expect(await install('One'), isA<Installed>());
     expect(await install('Two'), isA<Installed>());
@@ -130,6 +95,69 @@ void main() {
     final fourth = await install('Four');
     expect((fourth as InstallRefused).failure, InstallFailure.proRequired);
   });
+
+  test(
+    'the install gate takes its numbers from freePluginLimitsProvider',
+    () async {
+      final install = _installer(
+        _License(),
+        zip: (name) => validZip(manifest: withMeta((m) => m['name'] = name)),
+        more: [
+          freePluginLimitsProvider.overrideWithValue(const {
+            FreeSlot.lyrics: 1,
+          }),
+        ],
+      );
+
+      expect(await install('One'), isA<Installed>());
+      final second = await install('Two');
+      expect((second as InstallRefused).failure, InstallFailure.proRequired);
+    },
+  );
+}
+
+/// The real providers over fakes; installs a picked file by its name.
+Future<InstallResult> Function(String name) _installer(
+  _License license, {
+  Uint8List Function(String name) zip = validZipBytes,
+  List<Override> more = const [],
+}) {
+  final db = openTestDb();
+  final dir = tempDir();
+  final container = ProviderContainer(
+    overrides: [
+      appDatabaseProvider.overrideWithValue(db),
+      appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
+      licenseServiceProvider.overrideWithValue(license),
+      settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+      scriptCheckerProvider.overrideWithValue(FakeChecker()),
+      pluginFetcherProvider.overrideWithValue(
+        FakeFetcher((_) async => throw StateError('offline')),
+      ),
+      documentPickerProvider.overrideWithValue(
+        FakeDocumentPicker()
+          ..onRead = (doc, _) async => Ok(zip(doc.name.replaceAll('.zip', ''))),
+      ),
+      ...more,
+    ],
+  );
+  addTearDown(() async {
+    container.dispose();
+    await license.close();
+    await db.close();
+    dir.deleteSync(recursive: true);
+  });
+  final held = container.read(pluginServicesProvider).held;
+  final actions = container.read(pluginActionsProvider);
+
+  return (name) async {
+    final prepared = await held.prepareFromFile(pickedZip('$name.zip')).result;
+    final token = switch (prepared) {
+      Ok(:final value) => value.token,
+      Err(:final error) => fail('prepare refused: $error'),
+    };
+    return actions.installer.install(token);
+  };
 }
 
 /// A streaming zip whose plugin name is the file name.

@@ -1,13 +1,15 @@
 import '../../domain/install/free_rule.dart' as rule;
 import '../../domain/package/plugin_kind.dart';
+import '../../domain/package/plugin_manifest.dart';
 import '../store/plugin_files.dart';
 import '../store/plugin_row_types.dart';
 import '../store/plugin_rows.dart';
 import 'plugin_activity.dart';
 import 'sweep_and_restore.dart';
 
-/// The Free music-source rule (`freeStreamingLimit` sources) applied to the
-/// installed plugins. [unlocked] answers whether the Pro feature
+/// The Free limits applied to the installed plugins: the music-source rule
+/// (`freeStreamingLimit` sources) and the count per kind ([rule.FreeSlot]).
+/// [unlocked] answers whether the Pro feature
 /// `plugins.multi-streaming` is granted; it is called at every check.
 class StreamingGate {
   StreamingGate({
@@ -16,6 +18,7 @@ class StreamingGate {
     required this._unlocked,
     this._recent = _noRecent,
     this._activity,
+    this._limits = rule.freePluginLimits,
   });
 
   static List<String> _noRecent() => const [];
@@ -23,6 +26,9 @@ class StreamingGate {
   final PluginRows _rows;
   final PluginFiles _files;
   final bool Function() _unlocked;
+
+  /// The numbers of the slots other than music.
+  final Map<rule.FreeSlot, int> _limits;
 
   /// The streaming plugins used last, newest first (see
   /// `streamingSlotHolders`); read at every check.
@@ -43,6 +49,34 @@ class StreamingGate {
       liveStreamingIds: live,
       missingIds: missing,
       recent: _recent(),
+    );
+  }
+
+  /// Whether the package [manifest] may be written as [installId]: a music
+  /// source by [streamingInstallAllowed], the other kinds by the number of
+  /// installed plugins of their slot.
+  Future<bool> installAllowed(String installId, PluginManifest manifest) async {
+    final slot = rule.freeSlotOf(
+      manifest.kind,
+      playsMusic: manifest.playsMusic,
+    );
+    if (slot == null) return true;
+    if (slot == rule.FreeSlot.music) return streamingInstallAllowed(installId);
+    var installed = false;
+    var count = 0;
+    for (final row in await _rows.live()) {
+      if (row.installId == installId) installed = true;
+      final held = rule.freeSlotOf(
+        row.pluginKind,
+        playsMusic: row.takesMusicSlot,
+      );
+      if (held == slot) count++;
+    }
+    return rule.kindInstallAllowed(
+      unlocked: _unlocked(),
+      installed: installed,
+      installedCount: count,
+      limit: _limits[slot],
     );
   }
 
