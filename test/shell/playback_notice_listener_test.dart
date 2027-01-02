@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/online/domain/source/source_list.dart';
+import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
@@ -17,6 +20,8 @@ import 'package:hilody/src/shell/ui/playback_notice_listener.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
+import '../online/match/match_fakes.dart' show playingRow;
+import '../playback/support/controller_harness.dart' show ctx;
 import '../playback/support/fake_remote_playback.dart';
 import '../playback/support/ui_host.dart';
 import '../support/async_settle.dart';
@@ -256,6 +261,106 @@ void main() {
       'Zing trả lời chậm, vẫn đang tải…',
     );
     expect(noticeAction(slow), isNull);
+  });
+
+  group('another source', () {
+    const other = 'Other source';
+    final en = AppLocalizationsEn();
+
+    /// The sources, answered when the test says.
+    late Completer<List<SourceRowData>> sources;
+    final slowSources = FutureProvider<List<SourceRowData>>(
+      (ref) => sources.future,
+    );
+
+    /// A refused (or [cause]) remote song the user asked for, alone in the
+    /// queue when [alone].
+    Future<UiHost> stop(
+      WidgetTester tester, {
+      RemoteFailureCause cause = RemoteFailureCause.restricted,
+      bool alone = false,
+    }) async {
+      sources = Completer();
+      final remote = FakeRemotePlayback()
+        ..fallback = RemoteFailure(
+          RemoteFailureKind.track,
+          origin: const PluginOrigin('inst-1'),
+          sourceName: 'Zing',
+          cause: cause,
+        );
+      final host = await pumpWithPlayer(
+        tester,
+        const PlaybackNoticeListener(child: Text('page')),
+        play: false,
+        remoteTracks: 1,
+        remote: remote,
+        overrides: [
+          playingSourcesProvider.overrideWith((ref) => ref.watch(slowSources)),
+        ],
+      );
+      host.h.engine.failEveryRemoteLoad = true;
+      await host.run(
+        tester,
+        alone
+            ? () => host.h.c.playTracks(
+                [host.h.tracks.first],
+                startIndex: 0,
+                context: ctx,
+              )
+            : host.h.play,
+      );
+      await settleIo(tester);
+      return host;
+    }
+
+    /// The slow sources arrive, 300 ms late.
+    Future<void> checked(WidgetTester tester) async {
+      await tester.pump(const Duration(milliseconds: 300));
+      sources.complete([playingRow('other')]);
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+    }
+
+    for (final cause in [
+      RemoteFailureCause.restricted,
+      RemoteFailureCause.gone,
+    ]) {
+      testWidgets('$cause: shown once, after slow sources, with two buttons', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await stop(tester, cause: cause);
+        expect(find.byType(SnackBar), findsNothing);
+        await checked(tester);
+        expect(find.text(other), findsOneWidget);
+        expect(find.text(en.playbackNoticeNextSong), findsOneWidget);
+        expect(find.bySemanticsLabel(en.onlineOtherSourceRead), findsOneWidget);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('the last song of the queue has only the one', (tester) async {
+      await stop(tester, alone: true);
+      await checked(tester);
+      expect(find.text(other), findsOneWidget);
+      expect(find.text(en.playbackNoticeNextSong), findsNothing);
+    });
+
+    testWidgets('a live stream is said as before', (tester) async {
+      await stop(tester, cause: RemoteFailureCause.live);
+      await checked(tester);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.text(other), findsNothing);
+    });
+
+    testWidgets('nothing once the user moved on while it was checking', (
+      tester,
+    ) async {
+      final host = await stop(tester);
+      await host.run(tester, host.h.c.next);
+      await checked(tester);
+      expect(find.text(other), findsNothing);
+    });
   });
 
   group('pause at volume 0', () {

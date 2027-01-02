@@ -430,4 +430,23 @@ void main() {
     expect(liveRows, hasLength(1));
     expect(liveRows.single.deletedAt, isNotNull);
   });
+
+  test('the row of a version the user chose is kept', () async {
+    final chosen = await addAgedTrack(db, plugin, 'c', TrackStatus.remote);
+    final found = await addAgedTrack(db, plugin, 'f', TrackStatus.remote);
+    for (final (item, id, flag) in [('a', chosen, 1), ('b', found, 0)]) {
+      await db.customStatement(
+        'INSERT INTO play_matches (from_install, item_id, track_uid, chosen, '
+        "updated_at) SELECT 'zing', '$item', uid, $flag, 1 FROM tracks "
+        'WHERE id = $id',
+      );
+    }
+    expect(await collectOrphanTracks(db, now: _now), 1);
+    expect(await remaining(), {chosen});
+
+    // Forgotten: collected as any other.
+    await db.customStatement('DELETE FROM play_matches');
+    expect(await collectOrphanTracks(db, now: _now), 1);
+    expect(await remaining(), isEmpty);
+  });
 }

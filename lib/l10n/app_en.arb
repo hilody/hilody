@@ -13636,6 +13636,11 @@
     }
   },
   "onlineMatchTakeLive": "Live version",
+  "onlineOtherSourceRow": "Listen on another source…",
+  "onlineOtherSource": "Other source",
+  "onlineOtherSourceRead": "Listen on another source",
+  "onlineOtherSourceOnce": "Only changes this play. The original stays as it is.",
+  "onlineOtherSourceNone": "Not found on other sources.",
   "cloudTitle": "Cloud",
   "cloudConnect": "Connect to a server",
   "cloudChoose": "Choose your server type.",

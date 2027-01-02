@@ -17956,6 +17956,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineMatchTakeLive => 'Live version';
 
   @override
+  String get onlineOtherSourceRow => 'Listen on another source…';
+
+  @override
+  String get onlineOtherSource => 'Other source';
+
+  @override
+  String get onlineOtherSourceRead => 'Listen on another source';
+
+  @override
+  String get onlineOtherSourceOnce =>
+      'Only changes this play. The original stays as it is.';
+
+  @override
+  String get onlineOtherSourceNone => 'Not found on other sources.';
+
+  @override
   String get cloudTitle => 'Cloud';
 
   @override

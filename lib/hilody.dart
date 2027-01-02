@@ -43,6 +43,7 @@ import 'src/library/state/cloud/cloud_login_vault_provider.dart';
 import 'src/library/state/cloud/cloud_play_touch.dart';
 import 'src/library/state/edit/track_edits_providers.dart';
 import 'src/library/ui/edit/tag_editor.dart' show tagSplitPageProvider;
+import 'src/library/state/menus/other_source_entry.dart';
 import 'src/library/ui/menus/ask_ai_entry.dart';
 import 'src/library/state/menus/online_song_entry.dart';
 import 'src/library/state/track_search_provider.dart';
@@ -60,6 +61,7 @@ import 'src/online/state/online_data_providers.dart';
 import 'src/online/state/online_cover_providers.dart';
 import 'src/online/state/online_playback_providers.dart';
 import 'src/online/ui/cloud/cloud_routes.dart';
+import 'src/online/ui/match/open_other_source.dart';
 import 'src/online/ui/menus/online_song_entry_impl.dart';
 import 'src/online/ui/sheet/source_hold.dart';
 import 'src/platform/data/app_paths_factory.dart';
@@ -665,6 +667,7 @@ Widget buildHilodyRoot({
       localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
       songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
       onlineSongEntryProvider.overrideWithValue(const OnlineSongEntryImpl()),
+      otherSourceEntryProvider.overrideWithValue(const OtherSourceEntryImpl()),
       translationAppLanguageOverride,
       chatHostOverride,
       askAiEntryOverride,

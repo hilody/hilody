@@ -218,9 +218,12 @@ Future<void> _open(
     final version = await playingVersionMenu(container, l10n, info);
     if (!context.mounted || !wanted()) return;
     final translateSubtitle = translate = _TranslateSubtitle(container, l10n);
+    // "Listen on another source" swaps the entry that plays now.
+    final playing = container.read(nowPlayingProvider).value;
     await openSongMenu(
       context,
       info,
+      queueEntryId: playing?.trackId == info.id ? playing?.entryId : null,
       viaKeyboard: viaKeyboard,
       beforeNavigate: beforeNavigate,
       stillWanted: wanted,

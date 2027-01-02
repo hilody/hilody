@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/online/data/match/play_matcher.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
@@ -46,8 +48,9 @@ class FakeMatcher implements PlayMatcher {
   final asked = <(String, String?)>[];
   final cancels = <RunCancel?>[];
 
-  /// An install without an entry hangs.
+  /// An install without an entry hangs until [late] answers it.
   final answers = <String, SourceAnswer>{};
+  final late = <String, Completer<SourceAnswer>>{};
 
   @override
   Future<PlayMatchResult> match(
@@ -97,7 +100,7 @@ class FakeMatcher implements PlayMatcher {
     cancels.add(cancel);
     final answer = answers[installId];
     return answer == null
-        ? Completer<SourceAnswer>().future
+        ? (late[installId] = Completer<SourceAnswer>()).future
         : Future.value(answer);
   }
 }
@@ -107,6 +110,36 @@ const wantedSong = WantedSong(
   artist: 'Adele',
   durationMs: 200000,
 );
+
+/// The online song of [found] as the Library holds it once saved: its row [id],
+/// judged [sure] or not on the Library's own words.
+PlayMatch<PlayVersion> saved(
+  PlayMatch<PlayVersion> found, {
+  int id = 3,
+  bool sure = true,
+}) {
+  final SourceVersion(:installId, :card) = found.item as SourceVersion;
+  return PlayMatch<PlayVersion>(
+    LibraryVersion(
+      TrackInfo(
+        id: TrackId(id),
+        title: card.title,
+        artist: card.artist,
+        durationMs: card.duration?.inMilliseconds,
+        status: TrackAvailability.remote,
+        relPath: card.id,
+        remote: RemoteTrackInfo(
+          sourceId: 1,
+          installId: installId,
+          locator: card.id,
+        ),
+      ),
+    ),
+    sure: sure,
+    sameSong: true,
+    match: found.match,
+  );
+}
 
 /// A version of [wantedSong] on [installId], judged as the app judges it.
 PlayMatch<PlayVersion> version(

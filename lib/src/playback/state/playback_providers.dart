@@ -8,10 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../database/state/database_providers.dart';
-import '../../media/domain/remote_sources.dart';
 import '../../media/domain/track_id.dart';
 import '../../media/domain/track_info.dart';
-import '../../plugins/state/plugin_actions_provider.dart';
 import '../../plugins/state/remote_sources_provider.dart';
 import '../../platform/state/settings_providers.dart';
 import '../../platform/state/system_audio_provider.dart';
@@ -35,6 +33,9 @@ import 'saved_queue_recorder_provider.dart';
 import 'silence_pause.dart';
 import 'sleep_ticker_provider.dart';
 import 'playback_data_providers.dart';
+import 'start_sources.dart';
+
+export 'start_sources.dart' show startGuardWaitProvider, startLockedIdsProvider;
 
 /// Keeps the engine's equalizer on the setting; the equalizer page previews a
 /// drag through it.
@@ -150,22 +151,6 @@ void _watchSilence(Ref ref, PlayerController controller) {
 
 final _log = Logger('start_guard');
 
-/// How long a play waits for the state of the plugin sources when its list
-/// holds online songs only. Tests override it.
-final startGuardWaitProvider = Provider<Duration>(
-  (ref) => const Duration(seconds: 2),
-);
-
-/// The install ids the player's own gate locks now (Pro state, folders on
-/// disk, last-used sources): what the start guard asks. A provider so a screen
-/// test can answer it without the plugin services behind it.
-final startLockedIdsProvider = Provider<Future<Set<String>> Function()>(
-  (ref) =>
-      () => ref.mounted
-      ? ref.read(pluginActionsProvider).gate.lockedIds()
-      : Future.value(const <String>{}),
-);
-
 /// Starts the plugin source state loading. A failing read is the guard's
 /// business at the first play, not the player's at its creation.
 void _startSourcesIn(Ref ref) {
@@ -177,31 +162,9 @@ void _startSourcesIn(Ref ref) {
 }
 
 /// The start guard of the player: reads the rows of the list in chunks and
-/// asks for the plugin sources only for a list of online songs. Then it waits,
-/// inside one [startGuardWaitProvider] limit, for the plugin rows (before
-/// them every song reads as playable) and for the install ids the player's
-/// own gate locks: the lock never comes from `RemoteSources`, so the guard
-/// agrees with what the player itself would skip. An error or the limit lets
-/// the play through, and so does a state that is still unknown.
+/// asks for the plugin sources ([loadStartSources]) only for a list of online
+/// songs. An error or a state still unknown lets the play through.
 StartGuard _startGuardOf(Ref ref) {
-  Future<StartSources?> loaded() async {
-    if (!ref.mounted) return null;
-    try {
-      ref.read(remoteSourcesProvider);
-      final locked = await (() async {
-        await ref.read(streamingPluginRowsProvider.future);
-        return ref.read(startLockedIdsProvider)();
-      })().timeout(ref.read(startGuardWaitProvider));
-      if (!ref.mounted) return null;
-      final sources = ref.read(remoteSourcesProvider);
-      if (sources == RemoteSources.unknown) return null;
-      return StartSources(sources: sources, locked: locked);
-    } on Object catch (e) {
-      _log.warning('waiting for the source state failed: ${e.runtimeType}');
-      return null;
-    }
-  }
-
   return (tracks, startIndex) {
     if (!ref.mounted) return Future.value();
     return checkStart(
@@ -210,7 +173,7 @@ StartGuard _startGuardOf(Ref ref) {
       loadRows: (ids) => ref.mounted
           ? loadStartRows(ref.read(appDatabaseProvider), ids)
           : Future.value(const <StartRow>[]),
-      sources: loaded,
+      sources: () => loadStartSources(ref),
     );
   };
 }

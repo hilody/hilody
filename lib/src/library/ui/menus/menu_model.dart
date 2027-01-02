@@ -51,6 +51,7 @@ enum MenuItemId {
   favorite(2),
   sleepTimer(2),
 
+  otherSource(3),
   songHistory(3),
   goAlbum(3),
   lyricsPlace(3),

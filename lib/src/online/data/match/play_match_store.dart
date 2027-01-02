@@ -106,12 +106,31 @@ class PlayMatchStore {
 
   /// The version remembered for [key] whose row is still there. Reads only:
   /// it answers while the version's source is gone, locked or offline.
-  Future<StoredMatch?> matchedOf(PlayKey key) async {
+  Future<StoredMatch?> matchedOf(PlayKey key) => _matched(key, '');
+
+  /// [matchedOf] of the version the user chose, by the rule the player plays
+  /// it under: a Library song the user removed is no longer it.
+  Future<StoredMatch?> chosenOf(PlayKey key) => _matched(
+    key,
+    ' AND m.chosen = 1 '
+    'AND (m.target_install IS NOT NULL OR ${visibleTrackWhere('t')})',
+  );
+
+  /// Forgets what is remembered for [key].
+  Future<void> forget(PlayKey key) =>
+      (_db.delete(_db.playMatches)..where(
+            (m) =>
+                m.fromInstall.equals(key.installId) &
+                m.itemId.equals(key.itemId),
+          ))
+          .go();
+
+  Future<StoredMatch?> _matched(PlayKey key, String and) async {
     final row = await _db
         .customSelect(
           'SELECT t.id, m.target_install, m.target_card FROM play_matches m '
           'JOIN tracks t ON t.uid = m.track_uid '
-          'WHERE m.from_install = ? AND m.item_id = ?',
+          'WHERE m.from_install = ? AND m.item_id = ?$and',
           variables: [
             Variable<String>(key.installId),
             Variable<String>(key.itemId),
@@ -126,22 +145,23 @@ class PlayMatchStore {
     );
   }
 
-  /// The song [track] was last remembered for; null when it is nobody's
-  /// version.
-  Future<PlayKey?> songOf(TrackId track) async {
-    final row = await _db
+  /// The songs [track] is remembered as the version of, the newest first.
+  Future<List<PlayKey>> songOf(TrackId track) async {
+    final rows = await _db
         .customSelect(
           'SELECT m.from_install, m.item_id FROM play_matches m '
           'JOIN tracks t ON t.uid = m.track_uid WHERE t.id = ? '
-          'ORDER BY m.updated_at DESC LIMIT 1',
+          'ORDER BY m.updated_at DESC',
           variables: [Variable<int>(track.value)],
         )
-        .getSingleOrNull();
-    if (row == null) return null;
-    return (
-      installId: row.read<String>('from_install'),
-      itemId: row.read<String>('item_id'),
-    );
+        .get();
+    return [
+      for (final row in rows)
+        (
+          installId: row.read<String>('from_install'),
+          itemId: row.read<String>('item_id'),
+        ),
+    ];
   }
 
   /// The songs of [fromInstall] whose remembered version is in Favorites,

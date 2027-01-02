@@ -35,6 +35,7 @@ import '../../domain/browse/sort_order.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../domain/music_folder.dart';
 import '../../domain/browse/folder_tree.dart';
+import '../../state/menus/other_source_entry.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/browse/selection_providers.dart';
@@ -173,6 +174,7 @@ Future<MenuSpec> songMenuSpec(
   ValueNotifier<String>? liveLyricsLabel,
   void Function(VoidCallback stop)? onLyricsWatch,
   bool Function()? abandoned,
+  int? queueEntryId,
 }) async {
   final db = container.read(appDatabaseProvider);
   final links = await trackLinks(
@@ -260,6 +262,17 @@ Future<MenuSpec> songMenuSpec(
         links,
         limit: env.optionalLimit,
       ),
+      otherSource: info.remote == null
+          ? null
+          : await container
+                .read(otherSourceEntryProvider)
+                ?.offer(
+                  container,
+                  env.l10n,
+                  info,
+                  queueEntryId: queueEntryId,
+                  limit: env.optionalLimit,
+                ),
       cloud: shown == null
           ? null
           : shownWithCache(

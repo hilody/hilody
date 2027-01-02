@@ -87,6 +87,7 @@ void openQueueRowMenu(
       viaKeyboard: viaKeyboard,
       beforeNavigate: beforeNavigate,
       kind: MenuKind.queueSong,
+      queueEntryId: item.entryId,
       leadingGroup: [
         MenuItemSpec(
           MenuItemId.playThis,

@@ -355,6 +355,36 @@ void main() {
     ]);
     expect(result.groups[1], [a, b]);
   });
+
+  test('"Listen on another source" tops Advanced and moves no other row', () {
+    final five = [
+      MenuItemId.library,
+      MenuItemId.lyrics,
+      MenuItemId.select,
+      MenuItemId.goTo,
+      MenuItemId.copy,
+    ];
+    for (final kind in [MenuKind.short, MenuKind.song]) {
+      final plain = placeMenu(_spec([for (final id in five) _row(id)]), kind);
+      final result = placeMenu(
+        _spec([_row(MenuItemId.otherSource), for (final id in five) _row(id)]),
+        kind,
+      );
+      expect(result.groups.map(rowIdsOfGroup), plain.groups.map(rowIdsOfGroup));
+      expect(result.advanced.map(rowIdsOfGroup), [
+        ['otherSource'],
+      ]);
+    }
+    final six = placeMenu(
+      _spec([
+        for (final id in [...five, MenuItemId.ai, MenuItemId.otherSource])
+          _row(id),
+      ]),
+      MenuKind.song,
+    );
+    expect(six.advanced.first.map((r) => r.id), [MenuItemId.otherSource]);
+    expect(six.advanced.length, greaterThan(1));
+  });
 }
 
 List<String> rowIdsOfGroup(List<MenuItemSpec> group) =>

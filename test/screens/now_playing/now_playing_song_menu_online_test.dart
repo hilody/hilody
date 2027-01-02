@@ -8,22 +8,28 @@ import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/state/menus/online_song_entry.dart';
+import 'package:hilody/src/library/state/menus/other_source_entry.dart';
+import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
+import 'package:hilody/src/online/ui/match/open_other_source.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_song_menu.dart';
-import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
-import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
-import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
+import '../../online/match/match_fakes.dart' show playingRow;
+import '../../plugins/data/store_test_support.dart' show testInstallId;
+import '../../plugins/state/remote_sources_support.dart' show secondRepoSource;
 import '../../online/tracks/tracks_test_support.dart'
     show installStreaming, streamingWith;
 import '../../playback/support/fake_remote_playback.dart';
@@ -147,7 +153,7 @@ void main() {
   for (final viewOnly in [true, false]) {
     testWidgets(
       'the version of a song of a ${viewOnly ? 'view-only' : 'playing'} source '
-      '${viewOnly ? 'can be changed in Advanced' : 'has the usual menu'}',
+      '${viewOnly ? 'has one row, "Change version"' : 'offers another source'}',
       (tester) async {
         final host = await pumpWithPlayer(
           tester,
@@ -164,6 +170,12 @@ void main() {
               (ref, id) => LyricsShown(syncedLyrics(2)),
             ),
             onlineSongEntryProvider.overrideWithValue(_Entry()),
+            otherSourceEntryProvider.overrideWithValue(
+              const OtherSourceEntryImpl(),
+            ),
+            playingSourcesProvider.overrideWithValue(
+              AsyncData([playingRow('yt')]),
+            ),
             onlineTrackWriterProvider.overrideWithValue(_NoWriter()),
             remoteSourcesProvider.overrideWithValue(
               RemoteSources({
@@ -199,6 +211,20 @@ void main() {
             "SELECT '${from.installId}', 'hello', uid, 'inst-1', 1 "
             'FROM tracks WHERE id = ${id.value}',
           );
+          // A blocked song of a source that plays remembered the same version
+          // later: it must not hide the view-only song.
+          final blocked = await installStreaming(
+            PluginRows(db),
+            installId: testInstallId(7),
+            source: secondRepoSource,
+            manifest: streamingWith(name: 'Zing'),
+          );
+          await db.customStatement(
+            'INSERT INTO play_matches (from_install, item_id, track_uid, '
+            'target_install, chosen, updated_at) '
+            "SELECT '${blocked.installId}', 'hi', uid, 'inst-1', 1, 2 "
+            'FROM tracks WHERE id = ${id.value}',
+          );
         });
         final info = host.container.listen(trackInfoProvider(id), (_, _) {});
         addTearDown(info.close);
@@ -231,6 +257,10 @@ void main() {
         expect(
           find.text('Change version…', skipOffstage: false),
           viewOnly ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.text('Listen on another source…', skipOffstage: false),
+          viewOnly ? findsNothing : findsOneWidget,
         );
 
         await tester.binding.handlePopRoute();

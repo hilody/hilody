@@ -13,6 +13,7 @@ import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/remote_sources.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
+import '../../../../online/state/match/other_places.dart';
 import '../../../../playback/domain/queue_neighbours.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/track_info_providers.dart';
@@ -150,7 +151,16 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
     if (pending) return null;
     if (!known) return l10n.libraryInfoUnknown;
     // The app counts no listens of a plugin's source: its name only.
-    if (remote != null) return _sourceName(l10n, remote.installId);
+    if (remote != null) {
+      final name = _sourceName(l10n, remote.installId);
+      final from = ref.watch(playingFromProvider(remote));
+      return name == null || from == null
+          ? name
+          : l10n.onlineMatchHeadFrom(
+              name,
+              from.name ?? l10n.onlineMatchLibraryCopy,
+            );
+    }
     final parts = [
       if (album != null && album.isNotEmpty) album,
       if (plays > 0) l10n.playbackDeckPlays(plays),

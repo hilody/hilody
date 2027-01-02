@@ -18,6 +18,7 @@ import '../../state/source/playing_sources_provider.dart';
 import '../states/failure_style.dart';
 import '../states/online_plugin_links.dart';
 import '../states/rate_length.dart';
+import 'open_other_source.dart' show otherSongOf;
 import 'version_row.dart';
 
 const _width = 460.0;
@@ -28,6 +29,11 @@ const _width = 460.0;
 /// [change] and [search] ask the Library and every source on opening;
 /// otherwise the sheet shows what the lookup already found ([versions], [failed]). [leading] rows
 /// stand above the list; [isCurrent] marks the version in use.
+///
+/// [pinned] versions stand first at once, whatever the search says, and a
+/// caller tells them apart by identity. The installs of [exclude] are neither
+/// asked nor listed. With [noneText] (looking elsewhere for a song) it says
+/// that when nothing is found, under the caller's own [caption].
 Future<PlayVersion?> showChooseVersionSheet(
   BuildContext context, {
   required WantedSong wanted,
@@ -38,6 +44,9 @@ Future<PlayVersion?> showChooseVersionSheet(
   Map<String, OnlineFailure> failed = const {},
   List<Widget> leading = const [],
   bool Function(PlayVersion version)? isCurrent,
+  List<PlayVersion> pinned = const [],
+  Set<String> exclude = const {},
+  String? noneText,
 }) => showKSheet<PlayVersion>(
   context,
   maxWidth: _width,
@@ -50,8 +59,14 @@ Future<PlayVersion?> showChooseVersionSheet(
     failed: failed,
     leading: leading,
     isCurrent: isCurrent,
+    pinned: pinned,
+    exclude: exclude,
+    noneText: noneText,
   ),
 );
+
+/// A listed row: what a tap gives, the answer it is told by and its group.
+typedef _Found = ({PlayVersion item, PlayMatch<PlayVersion> match, bool main});
 
 /// Words of another take that are said as "Bản live".
 final _liveWords = RegExp(
@@ -74,6 +89,22 @@ bool _isMain(PlayMatch<PlayVersion> m) =>
         m.match.reasons.length == 1 &&
         m.match.reasons.single == SongMatchReason.durationUnknown;
 
+/// [version] as listed: an online song saved in the Library is its source's.
+PlayVersion _asListed(PlayVersion version) {
+  if (version case LibraryVersion(:final info)) {
+    if (otherSongOf(info) case final song?) {
+      return SourceVersion(song.installId, song.card);
+    }
+  }
+  return version;
+}
+
+/// Equal for two versions that are one recording.
+Object? _recording(PlayVersion version) => switch (_asListed(version)) {
+  LibraryVersion(:final info) => info.id,
+  SourceVersion(:final installId, :final card) => (installId, card.id),
+};
+
 class _ChooseVersion extends ConsumerStatefulWidget {
   const _ChooseVersion({
     required this.wanted,
@@ -84,6 +115,9 @@ class _ChooseVersion extends ConsumerStatefulWidget {
     required this.failed,
     required this.leading,
     required this.isCurrent,
+    required this.pinned,
+    required this.exclude,
+    required this.noneText,
   });
 
   final WantedSong wanted;
@@ -94,6 +128,9 @@ class _ChooseVersion extends ConsumerStatefulWidget {
   final Map<String, OnlineFailure> failed;
   final List<Widget> leading;
   final bool Function(PlayVersion version)? isCurrent;
+  final List<PlayVersion> pinned;
+  final Set<String> exclude;
+  final String? noneText;
 
   @override
   ConsumerState<_ChooseVersion> createState() => _ChooseVersionState();
@@ -121,7 +158,8 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
         ref.read(playMatcherProvider),
         widget.wanted,
         sources: [
-          for (final row in rows ?? const <SourceRowData>[]) row.installId,
+          for (final row in rows ?? const <SourceRowData>[])
+            if (!widget.exclude.contains(row.installId)) row.installId,
         ],
         seed: widget.versions,
         failed: widget.failed,
@@ -173,6 +211,43 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
     router.push<void>(onlineStreamingStoreLocation);
   }
 
+  /// Not a row already pinned, nor a Library copy of an excluded source.
+  bool _listed(PlayMatch<PlayVersion> m) {
+    if (m.item case LibraryVersion(:final info)
+        when widget.exclude.contains(info.remote?.installId)) {
+      return false;
+    }
+    final recording = _recording(m.item);
+    return !widget.pinned.any((p) => _recording(p) == recording);
+  }
+
+  bool _isCurrent(PlayVersion version) =>
+      widget.isCurrent?.call(version) ?? false;
+
+  /// One row per recording, at the place it was first found. The source's
+  /// answer takes over the Library's; a tap still gives the one in use.
+  List<_Found> _merged(Iterable<PlayMatch<PlayVersion>> versions) {
+    final byRecording = <Object?, List<PlayMatch<PlayVersion>>>{};
+    for (final m in versions) {
+      if (_listed(m)) (byRecording[_recording(m.item)] ??= []).add(m);
+    }
+    return [
+      for (final same in byRecording.values)
+        () {
+          final best =
+              same.where((m) => m.item is SourceVersion).firstOrNull ??
+              same.first;
+          return (
+            item:
+                same.map((m) => m.item).where(_isCurrent).firstOrNull ??
+                best.item,
+            match: best,
+            main: same.any(_isMain),
+          );
+        }(),
+    ];
+  }
+
   String _name(String installId) =>
       ref.read(remoteSourcesProvider).nameOf(installId) ?? '';
 
@@ -197,15 +272,17 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
     final soft = theme.colorScheme.onSurfaceVariant;
     final wanted = widget.wanted;
     final search = _search;
-    final versions = search?.versions ?? widget.versions;
+    final versions = _merged(search?.versions ?? widget.versions);
     final failed = search?.failed ?? widget.failed;
     final busy = search == null || search.busy;
-    final main = versions.where(_isMain);
-    final other = versions.where((m) => !_isMain(m));
+    final main = versions.where((v) => v.main);
+    final other = versions.where((v) => !v.main);
     final empty = !busy && versions.isEmpty && failed.isEmpty;
     final ms = wanted.durationMs;
     // "Pick one" needs one to pick: with only failed sources there is none.
-    final caption = empty
+    final caption = widget.noneText != null
+        ? widget.caption
+        : empty
         ? l10n.onlineMatchCaptionNone
         : widget.caption ??
               (widget.change
@@ -213,19 +290,26 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
                   : busy || versions.isNotEmpty
                   ? l10n.onlineMatchCaptionPick
                   : null);
-    final first = main.firstOrNull ?? other.firstOrNull;
-    Widget row(PlayMatch<PlayVersion> m) => Focus(
-      focusNode: identical(m, first) ? _firstRow : null,
+    final first =
+        widget.pinned.firstOrNull ??
+        (main.firstOrNull ?? other.firstOrNull)?.item;
+    Widget row(PlayVersion version, {String? take, int? wantedMs}) => Focus(
+      focusNode: identical(version, first) ? _firstRow : null,
       canRequestFocus: false,
       skipTraversal: true,
-      onKeyEvent: identical(m, first) ? _onFirstRowKey : null,
+      onKeyEvent: identical(version, first) ? _onFirstRowKey : null,
       child: VersionRow(
-        version: m.item,
-        take: _takeName(l10n, m.match.candidate.version),
-        wantedMs: ms,
-        current: widget.isCurrent?.call(m.item) ?? false,
-        onTap: () => Navigator.of(context).pop(m.item),
+        version: _asListed(version),
+        take: take,
+        wantedMs: wantedMs,
+        current: _isCurrent(version),
+        onTap: () => Navigator.of(context).pop(version),
       ),
+    );
+    Widget found(_Found v) => row(
+      v.item,
+      take: _takeName(l10n, v.match.match.candidate.version),
+      wantedMs: ms,
     );
     Widget inset(Widget child) => Padding(
       padding: const EdgeInsets.symmetric(
@@ -288,7 +372,8 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
           ),
         ),
         ...widget.leading,
-        for (final m in main) row(m),
+        for (final version in widget.pinned) row(version),
+        for (final m in main) found(m),
         if (other.isNotEmpty) ...[
           inset(
             Text(
@@ -299,7 +384,7 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
               ),
             ),
           ),
-          for (final m in other) row(m),
+          for (final m in other) found(m),
         ],
         if (busy)
           inset(
@@ -324,7 +409,10 @@ class _ChooseVersionState extends ConsumerState<_ChooseVersion> {
           ),
         if (empty) ...[
           inset(
-            Semantics(liveRegion: true, child: Text(l10n.onlineMatchNoneBody)),
+            Semantics(
+              liveRegion: true,
+              child: Text(widget.noneText ?? l10n.onlineMatchNoneBody),
+            ),
           ),
           inset(
             Align(

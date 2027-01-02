@@ -19,3 +19,14 @@ MenuItemSpec openOnSourceRow(
   enabled: enabled,
   action: open == null ? null : MenuAction.run(open),
 );
+
+/// "Listen on another source…": always at the top of Advanced.
+MenuItemSpec otherSourceRow(
+  AppLocalizations l10n,
+  Future<void> Function(BuildContext context) open,
+) => MenuItemSpec(
+  MenuItemId.otherSource,
+  icon: KIcons.compare,
+  title: l10n.onlineOtherSourceRow,
+  action: MenuAction.run(open),
+);

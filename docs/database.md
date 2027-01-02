@@ -227,6 +227,8 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   - `status = 'remote'` with `in_library = 0` and
     `updated_at <= now - remoteGraceMs` (24 h).
   `present` rows and `remote` rows with `in_library = 1` are never collected.
+  Neither is a row that a `play_matches` row with `chosen = 1` points at: it is
+  the version the user picked for a song, and every read of it joins `tracks`.
 
 ### `tracks` 63-column covering-index invariant
 

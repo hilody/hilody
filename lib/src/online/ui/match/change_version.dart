@@ -112,16 +112,26 @@ Future<({String headerNote, MenuItemSpec row})?> playingVersionMenu(
     final started = container.read(startedSongsProvider)[info.id];
     var match = started == null ? null : await store.matchedOf(started.key);
     final known = match?.track == info.id ? started : null;
-    final key = known?.key ?? await store.songOf(info.id);
-    if (key == null) return null;
+    // The row also serves a blocked song of a source that plays: only a
+    // view-only one counts, whichever was remembered last.
+    final keys = known != null ? [known.key] : await store.songOf(info.id);
     final rows = container.read(pluginRowsProvider);
-    final source = await rows.liveById(key.installId);
-    if (source == null) return null;
-    final manifest = rows.manifestOf(source);
-    if (manifest == null ||
-        OnlineCapabilities.fromScripts(manifest.scripts.keys).plays) {
-      return null;
+    PlayKey? viewOnly;
+    var sourceName = '';
+    for (final key in keys) {
+      final source = await rows.liveById(key.installId);
+      if (source == null) continue;
+      final manifest = rows.manifestOf(source);
+      if (manifest == null ||
+          OnlineCapabilities.fromScripts(manifest.scripts.keys).plays) {
+        continue;
+      }
+      viewOnly = key;
+      sourceName = source.name;
+      break;
     }
+    final key = viewOnly;
+    if (key == null) return null;
     if (known == null) match = await store.matchedOf(key);
     if (match == null) return null;
     final from = versionPlaceName(container, l10n, match.targetInstall);
@@ -134,7 +144,7 @@ Future<({String headerNote, MenuItemSpec row})?> playingVersionMenu(
           durationMs: info.durationMs,
         );
     return (
-      headerNote: l10n.onlineMatchHeadFrom(source.name, from),
+      headerNote: l10n.onlineMatchHeadFrom(sourceName, from),
       row: versionMenuRow(
         l10n,
         from: from,

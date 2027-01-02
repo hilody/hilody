@@ -11,6 +11,7 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/extension/domain/local_copies.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/playback/data/chosen_version_resolver.dart';
 import 'package:hilody/src/playback/data/local_copy_resolver.dart';
 import 'package:hilody/src/playback/data/playable_resolver.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
@@ -478,11 +479,19 @@ void main() {
 
     expect(
       make(null).read(playableResolverProvider),
-      isA<LocalPlayableResolver>(),
+      isA<ChosenVersionResolver>().having(
+        (r) => r.inner,
+        'inner',
+        isA<LocalPlayableResolver>(),
+      ),
     );
     expect(
       make(copies).read(playableResolverProvider),
-      isA<LocalCopyResolver>(),
+      isA<ChosenVersionResolver>().having(
+        (r) => r.inner,
+        'inner',
+        isA<LocalCopyResolver>(),
+      ),
     );
   });
 }

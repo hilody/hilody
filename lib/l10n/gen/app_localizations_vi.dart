@@ -16519,6 +16519,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineMatchTakeLive => 'Bản live';
 
   @override
+  String get onlineOtherSourceRow => 'Nghe ở nguồn khác…';
+
+  @override
+  String get onlineOtherSource => 'Nguồn khác';
+
+  @override
+  String get onlineOtherSourceRead => 'Nghe ở nguồn khác';
+
+  @override
+  String get onlineOtherSourceOnce =>
+      'Chỉ đổi lần nghe này, bài gốc giữ nguyên.';
+
+  @override
+  String get onlineOtherSourceNone => 'Không thấy ở nguồn khác.';
+
+  @override
   String get cloudTitle => 'Đám mây';
 
   @override
