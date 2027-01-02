@@ -40,6 +40,30 @@ var other = "q=0.9,*/*"; // real
     expect(_strings(source), ['x', 'y', 'z']);
   });
 
+  test('a member named like a keyword is a name', () {
+    const source = "a.return / 2 + 'x' / 1; a.if(b) / 2 + 'y' / 1;";
+    expect(_regexes(source), isEmpty);
+    expect(_strings(source), ['x', 'y']);
+  });
+
+  test('tokens cover the source they came from', () {
+    const source = r"/* a */ f(`b${c}`, 'd')";
+    expect(
+      [for (final t in jsTokens(source)) source.substring(t.start, t.end)],
+      ['/* a */', 'f', '(', r'`b${', 'c', '}`', ',', "'d'", ')'],
+    );
+  });
+
+  // Each of these took 17 s or more when every `/` could read on to the end of
+  // the line; now well under a second.
+  for (final piece in ['[/]', '/[', '[${',' * 999}/]', '/=']) {
+    test('a long line of ${piece.substring(0, 2)} is read in time', () {
+      final watch = Stopwatch()..start();
+      jsTokens(piece * ((1 << 20) ~/ piece.length));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 8)));
+    });
+  }
+
   test('a template gives its text parts and the code between them', () {
     const source = r"f(`https://a.com/${ {k: `in${b}`}.k + 'c' }/d`) // e";
     expect(_strings(source), ['https://a.com/', 'in', '', 'c', '/d']);

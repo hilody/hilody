@@ -19,8 +19,15 @@ enum JsTokenKind {
   mark,
 }
 
-/// A piece of a script; [line] counts from 1.
-typedef JsToken = ({JsTokenKind kind, String text, int line});
+/// A piece of a script: [line] counts from 1, and it covers the source from
+/// [start] to [end] with its quotes or marks (`${` included).
+typedef JsToken = ({
+  JsTokenKind kind,
+  String text,
+  int line,
+  int start,
+  int end,
+});
 
 /// Splits [source] into tokens, enough to tell code, text and comments apart.
 /// It never fails: text that is not valid JavaScript still gives tokens, and
@@ -37,17 +44,12 @@ final _namePart = RegExp(
   unicode: true,
 );
 final _number = RegExp(r'\.?\d(?:[eE][+-]|[\w.])*');
+final _word = RegExp(r'\w*');
 final _blank = RegExp(r'\s');
 final _lineEnd = RegExp('[\n\r\u2028\u2029]');
 final _escape = RegExp(
   r'\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|'
   r'([0-7]{1,3})|(\r\n|[^]))',
-);
-
-/// Bounded, so a long line of lone slashes does not cost its length squared.
-final _regex = RegExp(
-  r'/(?![*/])(?:\\[^\n\r]|\[(?:\\[^\n\r]|[^\]\\\n\r]){0,1000}\]|'
-  r'[^/\\\[\n\r]){1,1000}/\w*',
 );
 
 /// Words after which a `/` starts a regex, not a division.
@@ -106,6 +108,10 @@ class _Scanner {
   /// Whether a `/` here starts a regex.
   var _valueNext = true;
 
+  /// How many characters may still be read for a `/` that turns out to start no
+  /// regex. Without a limit, a long line of them costs its length squared.
+  late var _regexBudget = 1000 + 8 * source.length;
+
   /// For each open `(`: whether it belongs to an `if`, `while`, `for`, `with`.
   final _parens = <bool>[];
 
@@ -152,7 +158,7 @@ class _Scanner {
   }
 
   void _add(JsTokenKind kind, String text, int end, {required bool valueNext}) {
-    _tokens.add((kind: kind, text: text, line: _line));
+    _tokens.add((kind: kind, text: text, line: _line, start: _at, end: end));
     _valueNext = valueNext;
     _skip(end);
   }
@@ -212,19 +218,43 @@ class _Scanner {
     final match = _namePart.matchAsPrefix(source, _at);
     if (match == null) return _mark(source[_at]);
     final text = _unescape(match[0]!);
-    final member = _tokens.isNotEmpty && _tokens.last.text == '.';
     _add(
       JsTokenKind.name,
       text,
       match.end,
-      valueNext: !member && _beforeValue.contains(text),
+      valueNext: !_afterDot(_tokens.length) && _beforeValue.contains(text),
     );
+  }
+
+  /// Whether the token at [i] names a member (`a.if`), not a word of its own.
+  bool _afterDot(int i) => i > 0 && _tokens[i - 1].text == '.';
+
+  /// The end of the regex that starts here, or null when the line has none.
+  int? _regexEnd() {
+    var inClass = false;
+    var end = _at + 1;
+    for (; end < source.length && _regexBudget > 0; end++) {
+      final char = source[end];
+      if (char == '\n' || char == '\r') break;
+      if (char == r'\') {
+        end++;
+      } else if (char == '[') {
+        inClass = true;
+      } else if (char == ']') {
+        inClass = false;
+      } else if (char == '/' && !inClass) {
+        return _word.matchAsPrefix(source, end + 1)!.end;
+      }
+    }
+    _regexBudget -= end - _at;
+    return null;
   }
 
   void _mark(String char) {
     if (char == '/' && _valueNext) {
-      if (_regex.matchAsPrefix(source, _at) case final match?) {
-        return _add(JsTokenKind.regex, match[0]!, match.end, valueNext: false);
+      if (_regexEnd() case final end?) {
+        final text = source.substring(_at, end);
+        return _add(JsTokenKind.regex, text, end, valueNext: false);
       }
     }
     if ((char == '+' || char == '-') && source.startsWith(char, _at + 1)) {
@@ -240,7 +270,9 @@ class _Scanner {
     switch (char) {
       case '(':
         _parens.add(
-          _tokens.isNotEmpty && _beforeCondition.contains(_tokens.last.text),
+          _tokens.isNotEmpty &&
+              _beforeCondition.contains(_tokens.last.text) &&
+              !_afterDot(_tokens.length - 1),
         );
       case ')':
         valueNext = _parens.isNotEmpty && _parens.removeLast();
