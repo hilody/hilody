@@ -331,7 +331,7 @@ export 'src/library/data/cloud/cloud_account_repository.dart'
         NeedsPassword;
 export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;
 export 'src/library/state/cloud/browse/folder_browse_controller.dart'
-    show refreshCloudRoot;
+    show forgetCloudListings, refreshCloudRoot;
 export 'src/library/state/cloud/cloud_account_states_impl.dart'
     show
         checkingRepository,

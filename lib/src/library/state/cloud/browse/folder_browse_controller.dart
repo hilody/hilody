@@ -14,6 +14,7 @@ import 'cloud_browse_lookup.dart';
 import 'cloud_browse_services.dart';
 import '../cloud_accounts_providers.dart';
 import '../cloud_sync_controller.dart' show SyncPhase;
+import 'cloud_search_controller.dart';
 import 'folder_session_entries.dart';
 import 'viewed_cloud_account.dart';
 
@@ -698,6 +699,27 @@ void refreshCloudRoot(Ref ref, String kind, String uid) {
   final state = ref.read(browser);
   if (state.accountUid != uid || state.trail.isNotEmpty) return;
   unawaited(ref.read(browser.notifier).refresh());
+}
+
+/// For a source that now shows fewer folders of account [uid]: forgets all that
+/// was listed of it, and a browser or folder search showing it starts over at
+/// the root. The Library keeps its songs. Not to be called while a provider
+/// builds.
+void forgetCloudListings(Ref ref, String kind, String uid) {
+  ref
+      .read(browseSessionCacheProvider)
+      .invalidateWhere(FolderBrowseService.cacheKind, uid, (_) => true);
+  ref.read(folderSessionEntriesProvider).clearAccount(uid);
+  ref.read(folderListedProvider).removeWhere((folder) => folder.$1 == uid);
+  // Rebuilds the searches of this account, dropping what they kept.
+  ref.invalidate(cloudAccountRunnerProvider(uid));
+  if (ref.read(viewedCloudAccountUidProvider(kind)) != uid) return;
+  // Cancels what it reads, and reads the root.
+  ref.invalidate(folderBrowseControllerProvider(kind));
+  final search = cloudFolderSearchProvider(kind);
+  if (ref.read(search.exists)) {
+    ref.read(search.notifier).searchWholeAccount();
+  }
 }
 
 SourceError _safeError(Object error) =>

@@ -256,7 +256,10 @@ final class FolderBrowseService {
 
       switch (result) {
         case BrowseItems(:final value):
-          if (folderId != null) _listed.add((uid, folderId));
+          // A call dropped since it was sent proves nothing any more.
+          if (folderId != null && !_isStale(uid, gen, cancel)) {
+            _listed.add((uid, folderId));
+          }
           if (_isStale(uid, gen, cancel) || isSuperseded()) {
             return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
           }
