@@ -319,6 +319,7 @@ void main() {
         'Meta',
         'Stream',
         'Trans',
+        'Web',
       ]);
     });
 
