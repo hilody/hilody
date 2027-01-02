@@ -4,7 +4,6 @@ import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
-import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/domain/install/free_rule.dart';
