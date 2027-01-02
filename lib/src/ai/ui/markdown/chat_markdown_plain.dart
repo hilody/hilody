@@ -8,7 +8,7 @@ List<String> trackTokensOf(String markdown) => [
 ];
 
 /// The answer as it reads on screen, for the clipboard: markers (`**`, `` ` ``,
-/// list syntax) are dropped, a `[[t:ID]]` line becomes the label
+/// list and table syntax) are dropped, a `[[t:ID]]` line becomes the label
 /// [trackLabel] gives for its id ("title – artist"), and a line without a
 /// label (unknown song, unreadable id) is left out.
 String plainAnswerText(
@@ -23,6 +23,10 @@ String plainAnswerText(
       ChatList(:final ordered, :final start, :final items) => [
         for (var i = 0; i < items.length; i++)
           '${ordered ? '${start + i}.' : '•'} ${_line(items[i])}',
+      ].join('\n'),
+      // Tabs, so a spreadsheet takes the cells apart.
+      ChatTable(:final header, :final rows) => [
+        for (final row in [header, ...rows]) row.map(_line).join('\t'),
       ].join('\n'),
       ChatTrack(:final id) => trackLabel(id) ?? '',
       ChatTrackList(:final ids) =>

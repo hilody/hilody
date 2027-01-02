@@ -183,6 +183,56 @@ void main() {
     });
   });
 
+  group('tables', () {
+    const songs =
+        '| Hạng | Bài hát | Lượt phát | Thư viện |\n|---|---|---|---|\n'
+        '| 1 | Shape of You (Acoustic Version) | 492.000.000 | Đã có |';
+
+    for (final (width, scale) in [(360.0, 1.0), (360.0, 2.0), (1280.0, 1.0)]) {
+      testWidgets('a table shows its cells, not its bars: $width x$scale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final setup = await pumpChatList(tester, size: Size(width, 800));
+        await setup.setMessages(tester, [_answer(1, songs)]);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(Table), findsOneWidget);
+        expect(find.text('492.000.000', findRichText: true), findsOneWidget);
+        expect(find.textContaining('|', findRichText: true), findsNothing);
+      });
+    }
+
+    testWidgets('a long cell wraps, the table stays as wide as the answer', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(360, 800));
+      final long = 'go on ' * 20;
+      await setup.setMessages(tester, [
+        _answer(1, '| # | a |\n|---|---|\n| 1 | $long |'),
+      ]);
+      expect(tester.getRect(find.byType(Table)).right, lessThanOrEqualTo(360));
+    });
+
+    testWidgets('more columns than fit scroll sideways to the last one', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(360, 800));
+      final cells = [for (var i = 0; i < 12; i++) 'cell$i'].join('|');
+      await setup.setMessages(tester, [
+        _answer(1, '|$cells|\n|${'---|' * 12}\n|$cells|'),
+      ]);
+      final last = find.text('cell11', findRichText: true).first;
+      expect(tester.getTopRight(last).dx, greaterThan(360));
+      await tester.drag(
+        find.text('cell0', findRichText: true).first,
+        const Offset(-3000, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getTopRight(last).dx, lessThanOrEqualTo(360));
+    });
+  });
+
   group('track rows', () {
     testWidgets(
       '[[t:ID]] from tool results becomes a track row, unknown id stays text',
