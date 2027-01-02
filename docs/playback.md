@@ -15,7 +15,10 @@ UI imports `state/`, never `data/`.
 - **Commands (`lib/src/playback/domain/playback_commands.dart`):** `playTracks`
   replaces the queue (`false` on start-guard refusal; `ArgumentError` on empty
   list or bad `startIndex`). On an empty queue, `playNext`/`enqueue` act like
-  `playTracks` (`PlayContextKind.queue`).
+  `playTracks` (`PlayContextKind.queue`). `appendTo(owner, ids)` adds at the
+  end of the queue started with that very `PlayContext` object (identity, not
+  `==`), else returns `false`; it never starts or moves playback and keeps a
+  sleep fade going.
 - **`PlayerController.playNow(id, replacing:)`** (not in `PlaybackCommands`):
   plays one song without replacing the queue, in one chain task. With
   `replacing` still queued the new entry takes its place and keys

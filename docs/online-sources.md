@@ -257,8 +257,22 @@ uses it; a source that plays never does.
   (`choose`) is never replaced by a lookup.
 
 **On screen (`state/match`, `ui/match`).** `playOnlineCard` branches to
-`MatchController` for a view-only source and plays the one tapped song; what
-was playing goes on until a version is there.
+`playViewOnlyCards` for a view-only source: a tapped song goes through
+`MatchController` and the rows after it follow; Play all and shuffle (page and
+card) go to the list feeder. What was playing goes on until a version is there.
+
+- **Playing a list** (`state/match/list_feeder.dart`): the queue holds real
+  tracks only, so the list (at most 200) is matched one song at a time, keeping
+  3 ready after the playing one, and appended with `PlaybackCommands.appendTo`
+  to the queue it started (told by the identity of its `PlayContext`). It never
+  starts playback after the first song and never replaces a queue. It stops
+  when that queue is replaced, cleared or emptied, and does not go on after a
+  restart. It waits while the sleep timer is set to the end of the queue.
+- **Songs left out** (unsure, not found, every source failed) are told in one
+  notice once a later song plays (`shell/ui/match_notice_listener.dart`); a
+  single unsure one offers "Chọn bản". 5 in a row stop the list. A rate limit
+  waits and asks for the same song again; no network stops it. Reaching the end
+  of the queue meanwhile says a version is still being looked for.
 
 - **Newest intent wins:** the controller takes a `PlayRequests` number on the
   tap and checks it, and `PlayerController.overrules`, right before
