@@ -8259,6 +8259,123 @@
   "pluginsPkgViewOnlySends": "Tên bài và nghệ sĩ được gửi tới các nguồn phát đã cài khi bạn phát.",
   "pluginsPkgFacts": "Dữ kiện tĩnh",
   "pluginsPkgFactsUpdate": "Dữ kiện tĩnh · so với bản đang cài",
+  "pluginsFactsHint": "Hilody tự đọc từ gói, AI không sửa được. Plugin vẫn có thể ghép địa chỉ khác lúc chạy.",
+  "pluginsFactsHosts": "Địa chỉ thấy trong mã",
+  "pluginsFactsForeignHost": "{host} (có chữ ngoài a–z)",
+  "@pluginsFactsForeignHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsApis": "API của Hilody dùng tới",
+  "pluginsFactsWebSession": "phiên đăng nhập web",
+  "pluginsFactsEval": "eval / new Function / import động",
+  "pluginsFactsEvalBlocked": "Bị chặn khi chạy",
+  "pluginsFactsSize": "Kích thước",
+  "pluginsFactsSizeLine": "{count} tệp · {size}",
+  "@pluginsFactsSizeLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsPlain": "không minify, không rối",
+  "pluginsFactsScrambled": "mã minify hoặc rối",
+  "pluginsFactsHardToRead": "Khó đọc",
+  "pluginsFactsAi": "Câu nhắm vào AI trong comment",
+  "pluginsFactsFiles": "Tệp đổi so với bản đang cài",
+  "pluginsFactsFileAdded": "{file} (mới)",
+  "@pluginsFactsFileAdded": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsFileRemoved": "{file} (đã bỏ)",
+  "@pluginsFactsFileRemoved": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsNewHosts": "Địa chỉ mới",
+  "pluginsFactsNewApis": "Quyền mới",
+  "pluginsFactsMore": "Xem thêm {count}",
+  "@pluginsFactsMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsFactsLess": "Thu gọn",
+  "pluginsFactsRest": "và {count} mục nữa",
+  "@pluginsFactsRest": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsFactsHashHeld": "Nội dung được kiểm tra là gói sắp cài (sha256 {hash}), không phải repo.",
+  "@pluginsFactsHashHeld": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsHashInstalled": "Nội dung được kiểm tra là gói đang cài (sha256 {hash}), không phải repo.",
+  "@pluginsFactsHashInstalled": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsReading": "Đang đọc gói…",
+  "pluginsFactsUnreadable": "Không đọc được gói",
+  "pluginsFactsNoCompare": "Không đọc được bản đang cài nên không so được.",
+  "pluginsFactsNoFlags": "{files} · không có cờ",
+  "@pluginsFactsNoFlags": {
+    "placeholders": {
+      "files": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsFlags": "{count} cờ: {list}",
+  "@pluginsFactsFlags": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsFactsFlagAi": "câu nhắm vào AI",
+  "pluginsFactsFlagHard": "mã khó đọc",
+  "pluginsFactsInstalled": "{name} · bản {version} · gói đang cài",
+  "@pluginsFactsInstalled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsPkgAskAi": "Hỏi AI về plugin này",
   "pluginsPkgAskAiUpdate": "Hỏi AI xem bản mới đổi gì",
   "pluginsPkgLater": "Để sau",

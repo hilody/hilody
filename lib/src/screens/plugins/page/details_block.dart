@@ -11,6 +11,7 @@ import '../../../plugins/state/chat_plugins_usable_provider.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
 import '../../../plugins/state/web_session_provider.dart';
 import '../../settings/ui/soon_row.dart';
+import '../facts/installed_facts.dart';
 import '../web/web_page_host.dart';
 
 /// "Chi tiết": the plugin's description behind the ⓘ of the title, the rows of
@@ -42,7 +43,7 @@ class DetailsBlock extends ConsumerWidget {
       hintTooltip: l10n.pluginsPageDescription,
       hintTitle: l10n.pluginsPageDescription,
       children: [
-        SoonRow(icon: KIcons.stats, title: Text(l10n.pluginsPkgFacts)),
+        InstalledFactsRow(data: data),
         if (ref.watch(chatPluginsUsableProvider))
           SoonRow(icon: KIcons.ai, title: Text(l10n.pluginsPkgAskAi)),
         if (webPage != null)

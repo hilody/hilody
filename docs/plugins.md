@@ -94,7 +94,10 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
 ## Static facts
 
 `lib/src/plugins/domain/facts/` reads a package's own text files without running
-them. No screen shows the result yet.
+them. `plugin_facts_provider.dart` runs it on another isolate for the install and
+update screens (`HeldFacts`, compared with the installed package on an update)
+and the plugin page (`InstalledFactsRow`). The facts only inform: [Cài] never
+waits for them, and a package that cannot be read says so in their place.
 
 - `jsTokens` splits a script into comments, strings, regexes and names. It is
   not a parser and never fails on broken code. Do not replace it with a regex
@@ -105,7 +108,8 @@ them. No screen shows the result yet.
   ones in regexes, and the `default` and option values of `config`; a name without a scheme counts only
   with a common ending, as `music.search` looks the same. `*.a.com` means the
   first part is put in while the script runs. It is slow for a large package:
-  call it off the UI isolate. The number of addresses has no cap.
+  call it off the UI isolate. The number of addresses has no cap; a row of the
+  card draws at most 200.
 - `packageChanges` compares two packages: files, new addresses, new host API.
 
 **The facts say what was seen, never that a package is safe.** A script can build

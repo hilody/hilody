@@ -185,7 +185,11 @@ the error and stack trace while storing `'tool failed'`.
       user pauses stay `"source is paused ..."`. For `related`, omitted `source`
       uses the seed song's live plugin install (`status = 'remote'`,
       `dup_hidden = 0`, `sources.root` + account match); an explicit `source`
-      must match.
+      must match. Song rows are `trackId|title|artist|album|durationSec|plays`;
+      `plays` is the play count reported by the source, empty when unknown.
+      `tabs` holds the `home` tabs and, on any browse page, each titled section with a
+      "see all" or lazy call (duplicates dropped); both open with `page: tab`.
+      Only sources that support `tab` (those with `home`) get `tabs`.
     - **App-issued handles (`source_refs.dart`):** Raw plugin ids, genre/tab
       script inputs, and `next` tokens are never exposed to or accepted from
       the model. Results issue non-numeric row-scoped handles (`a<rowId>.<n>`
@@ -240,8 +244,8 @@ the error and stack trace while storing `'tool failed'`.
       many rows fit) before calling
       `OnlineTrackWriter.insertMissingCards` so only kept songs are inserted
       (0-song pages do not insert; existing Library rows are untouched with no
-      table notifications; `home` returns tabs + first tab's non-lazy sections
-      only; album/playlist `description` is omitted and all text runs through
+      table notifications; `home` returns tabs + the cards of the first tab's
+      non-lazy sections; album/playlist `description` is omitted and all text runs through
       `sanitizeText`). Unreferenced hidden remote rows expire via 24 h GC
       (`docs/database.md`); stale song ids return `"not found (online results
       expire after a day; search again)"`.

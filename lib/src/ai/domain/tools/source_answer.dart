@@ -31,6 +31,7 @@ class SourceSongRow {
     this.artist,
     this.album,
     this.durationSec,
+    this.plays,
   });
 
   final int trackId;
@@ -38,6 +39,9 @@ class SourceSongRow {
   final String? artist;
   final String? album;
   final int? durationSec;
+
+  /// Play count reported by the source.
+  final int? plays;
 }
 
 /// One non-track collection (`album`, `playlist`, `artist`) returned by a
@@ -66,7 +70,8 @@ class SourceGenreRow {
   final String title;
 }
 
-/// One tab entry (`home` page). [value] holds the opaque encoded script call
+/// One tab entry: a `home` tab, or a section of any page that can be opened
+/// in full. [value] holds the opaque encoded script call
 /// (stored behind a handle, never shown to the model).
 class SourceTabRow {
   const SourceTabRow({required this.value, required this.title});

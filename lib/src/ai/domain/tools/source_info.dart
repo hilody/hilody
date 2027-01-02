@@ -57,8 +57,8 @@ class SourceInfo {
   final List<String> pages;
   final bool current;
 
-  /// Whether this source declares support for [page]. `tab` handles come only
-  /// from a `home` page, so `tab` is supported whenever `home` is.
+  /// Whether this source declares support for [page]. No plugin declares `tab`:
+  /// it is supported whenever `home` is, and only then do results carry `tabs`.
   bool supportsPage(SourcePage page) => page == SourcePage.tab
       ? pages.contains('home') || pages.contains('tab')
       : pages.contains(page.wire);

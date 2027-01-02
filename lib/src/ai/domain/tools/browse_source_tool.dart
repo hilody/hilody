@@ -12,9 +12,13 @@ class BrowseSourceTool extends AiTool {
       'genre, tab, album, playlist, artist, or related. Pass `ref` (handle '
       'copied from a previous result) for genre, tab, album, playlist, or '
       'artist; pass `trackId` (Hilody song id) for related. Song rows in '
-      '`items` are "trackId|title|artist|album|durationSec" (`trackId` works '
-      'with play_tracks, queue_tracks, and playlist tools). `collections` rows '
+      '`items` are "trackId|title|artist|album|durationSec|plays" (`trackId` '
+      'works with play_tracks, queue_tracks, and playlist tools; `plays` is '
+      'the play count reported by the source, empty when unknown). '
+      '`collections` rows '
       'are "ref|kind|title|artist"; `genres` and `tabs` rows are "ref|title". '
+      '`tabs` are the tabs of `home` and, on any page, the sections that can be '
+      'opened in full with `page: tab`. '
       '`info` gives title, artist, year, trackCount. `cut` counts cards '
       'dropped past `limit`; copy `next` to fetch the next page.';
 

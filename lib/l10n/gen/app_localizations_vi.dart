@@ -11457,6 +11457,123 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgFactsUpdate => 'Dữ kiện tĩnh · so với bản đang cài';
 
   @override
+  String get pluginsFactsHint =>
+      'Hilody tự đọc từ gói, AI không sửa được. Plugin vẫn có thể ghép địa chỉ khác lúc chạy.';
+
+  @override
+  String get pluginsFactsHosts => 'Địa chỉ thấy trong mã';
+
+  @override
+  String pluginsFactsForeignHost(String host) {
+    return '$host (có chữ ngoài a–z)';
+  }
+
+  @override
+  String get pluginsFactsApis => 'API của Hilody dùng tới';
+
+  @override
+  String get pluginsFactsWebSession => 'phiên đăng nhập web';
+
+  @override
+  String get pluginsFactsEval => 'eval / new Function / import động';
+
+  @override
+  String get pluginsFactsEvalBlocked => 'Bị chặn khi chạy';
+
+  @override
+  String get pluginsFactsSize => 'Kích thước';
+
+  @override
+  String pluginsFactsSizeLine(int count, String size) {
+    return '$count tệp · $size';
+  }
+
+  @override
+  String get pluginsFactsPlain => 'không minify, không rối';
+
+  @override
+  String get pluginsFactsScrambled => 'mã minify hoặc rối';
+
+  @override
+  String get pluginsFactsHardToRead => 'Khó đọc';
+
+  @override
+  String get pluginsFactsAi => 'Câu nhắm vào AI trong comment';
+
+  @override
+  String get pluginsFactsFiles => 'Tệp đổi so với bản đang cài';
+
+  @override
+  String pluginsFactsFileAdded(String file) {
+    return '$file (mới)';
+  }
+
+  @override
+  String pluginsFactsFileRemoved(String file) {
+    return '$file (đã bỏ)';
+  }
+
+  @override
+  String get pluginsFactsNewHosts => 'Địa chỉ mới';
+
+  @override
+  String get pluginsFactsNewApis => 'Quyền mới';
+
+  @override
+  String pluginsFactsMore(int count) {
+    return 'Xem thêm $count';
+  }
+
+  @override
+  String get pluginsFactsLess => 'Thu gọn';
+
+  @override
+  String pluginsFactsRest(int count) {
+    return 'và $count mục nữa';
+  }
+
+  @override
+  String pluginsFactsHashHeld(String hash) {
+    return 'Nội dung được kiểm tra là gói sắp cài (sha256 $hash), không phải repo.';
+  }
+
+  @override
+  String pluginsFactsHashInstalled(String hash) {
+    return 'Nội dung được kiểm tra là gói đang cài (sha256 $hash), không phải repo.';
+  }
+
+  @override
+  String get pluginsFactsReading => 'Đang đọc gói…';
+
+  @override
+  String get pluginsFactsUnreadable => 'Không đọc được gói';
+
+  @override
+  String get pluginsFactsNoCompare =>
+      'Không đọc được bản đang cài nên không so được.';
+
+  @override
+  String pluginsFactsNoFlags(String files) {
+    return '$files · không có cờ';
+  }
+
+  @override
+  String pluginsFactsFlags(int count, String list) {
+    return '$count cờ: $list';
+  }
+
+  @override
+  String get pluginsFactsFlagAi => 'câu nhắm vào AI';
+
+  @override
+  String get pluginsFactsFlagHard => 'mã khó đọc';
+
+  @override
+  String pluginsFactsInstalled(String name, int version) {
+    return '$name · bản $version · gói đang cài';
+  }
+
+  @override
   String get pluginsPkgAskAi => 'Hỏi AI về plugin này';
 
   @override
