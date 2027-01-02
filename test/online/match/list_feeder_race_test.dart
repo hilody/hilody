@@ -3,6 +3,7 @@ import 'package:hilody/src/library/state/play/play_requests.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/online/domain/match/play_result.dart';
 import 'package:hilody/src/online/state/match/match_states.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 
 import 'list_feeder_support.dart';
@@ -40,11 +41,12 @@ void main() {
       startIndex: 0,
       context: const PlayContext(PlayContextKind.album),
     );
-    answer();
     await played;
     await rig.settle();
     // The lookup of the old list is cancelled, not only ignored.
     expect(rig.matcher.lookups.first.cancelled, isTrue);
+    answer();
+    await rig.settle();
     expect(rig.queue, [9]);
     expect(rig.looked, [0, 1]);
   });
@@ -185,6 +187,11 @@ void main() {
     'a sleep timer by minutes: appending leaves the fade and the stop',
     () async {
       await looking();
+      final engine = rig.sleep.h.engine;
+      engine.emit(
+        EngineLoaded(rig.sleep.h.loadedToken, const Duration(minutes: 3)),
+      );
+      await rig.settle();
       rig.sleep.timer.startMinutes(1);
       await rig.sleep.pass(const Duration(seconds: 55));
       rig.sleep.h.engine.commands.clear();

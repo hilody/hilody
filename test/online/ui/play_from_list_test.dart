@@ -331,6 +331,7 @@ void main() {
     );
     pauses++;
     loader.gate!.complete();
+    await tester.pump();
     await done;
     expect(feeder.plays, isEmpty);
   });
