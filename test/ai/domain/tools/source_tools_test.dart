@@ -797,6 +797,29 @@ void main() {
       expect(knownTrackIds([msg]), {42});
     });
 
+    test('song rows end with the play count, empty when unknown', () async {
+      final sources = FakeSources(
+        list: const [_yt],
+        onSearch: (_, _, {nextToken, required limit, required ctx}) async =>
+            const SourceOk(
+              sourceName: 'YouTube',
+              songs: [
+                SourceSongRow(
+                  trackId: 1,
+                  title: 'Counted',
+                  durationSec: 180,
+                  plays: 1234,
+                ),
+                SourceSongRow(trackId: 2, title: 'Uncounted'),
+              ],
+              sent: ToolSent.nothing(),
+            ),
+      );
+      final o = await tool('search_source')
+          .run({'query': 'q'}, fakeEnv(sources: sources));
+      expect(_decode(o)['items'], ['1|Counted|||180|1234', '2|Uncounted||||']);
+    });
+
     test(
       'sanitizes control and bidi characters in info and source name',
       () async {
@@ -857,5 +880,28 @@ void main() {
         });
       },
     );
+  });
+
+  test('the rows kept before storing leave room for the play counts', () {
+    int kept({int? plays}) => pickSourceRows(
+      sourceName: 'Source',
+      info: null,
+      songs: [
+        for (var i = 0; i < 50; i++)
+          SourceSongRow(
+            trackId: 0,
+            title: 'T' * 180,
+            artist: 'A' * 180,
+            plays: plays,
+          ),
+      ],
+      collections: const [],
+      tabs: const [],
+      dropped: 0,
+      hasNext: false,
+    ).songs;
+
+    expect(kept(), lessThan(50));
+    expect(kept(plays: 10000000000000), lessThan(kept()));
   });
 }

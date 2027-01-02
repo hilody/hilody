@@ -69,6 +69,7 @@ ToolOutcome _formatSourceOk(
         artist: s.artist,
         album: s.album,
         durationSec: s.durationSec,
+        plays: s.plays,
       ),
   ];
   final collectionRows = [
