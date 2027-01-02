@@ -25585,6 +25585,30 @@ abstract class AppLocalizations {
   /// **'Search on {account}'**
   String cloudSearchHint(String account);
 
+  /// No description provided for @cloudSearchFolderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in {folder}'**
+  String cloudSearchFolderHint(String folder);
+
+  /// No description provided for @cloudSearchFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'In {folder}'**
+  String cloudSearchFolderTitle(String folder);
+
+  /// No description provided for @cloudSearchNoAnswerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t reach the server'**
+  String get cloudSearchNoAnswerTitle;
+
+  /// No description provided for @cloudSearchNoAnswerMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'These are already known.'**
+  String get cloudSearchNoAnswerMessage;
+
   /// No description provided for @cloudSearchClear.
   ///
   /// In en, this message translates to:

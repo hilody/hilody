@@ -3,6 +3,8 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/hilody.dart' show CloudSourceEntry;
+import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
@@ -11,11 +13,99 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/fake_cloud_source.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import 'folder_cloud_test_support.dart';
 
+/// A folder source under the WebDAV name that searches the open folder.
+class _SearchingSource extends FakeCloudSource {
+  _SearchingSource() : super(FakeCloudServer());
+
+  @override
+  String get kind => 'webdav';
+
+  @override
+  CloudSourceTraits get traits => const CloudSourceTraits(
+    browseView: CloudBrowseView.folder,
+    savesCollections: false,
+    scansIntoLibrary: false,
+    hasFileNames: true,
+    refreshesSongs: false,
+    loginInKeyring: false,
+    songsDirectlyInFolder: false,
+    searchesOpenFolder: true,
+  );
+}
+
+class _ScopedBrowse extends FakeFolderBrowse implements FolderScopedSearch {
+  _ScopedBrowse({required super.onLevel}) : super(supportsServerSearch: true);
+
+  final asked = <String>[];
+
+  @override
+  Future<Result<FolderBrowsePage, SourceError>> searchInFolder(
+    String folderId,
+    String query, {
+    String? pageToken,
+    required CancelToken cancel,
+  }) async {
+    asked.add('$folderId:$query');
+    return const Err(SourceError(SourceErrorKind.unreachable));
+  }
+}
+
 void main() {
+  testWidgets('the search of an open folder stays in it, also on retry', (
+    tester,
+  ) async {
+    final browse = _ScopedBrowse(
+      onLevel: (folderId, _, _) async => Ok(
+        folderId == null
+            ? const FolderBrowsePage(
+                folders: [CloudFolder(id: 'pop', name: 'Pop Classics')],
+                files: [],
+              )
+            : FolderBrowsePage(
+                folders: const [],
+                files: [webDavFile('dav-1', 'pop/Quen.mp3')],
+              ),
+      ),
+    );
+    await pumpFolderCloudPage(
+      tester,
+      adapters: {'dav-1': browse},
+      kind: CloudKind(
+        CloudSourceEntry(
+          source: _SearchingSource(),
+          name: (_) => 'Folders',
+          shortName: (_) => 'Folders',
+          icon: KIcons.placeholder,
+          hint: (_) => '',
+          emptyText: (_) => '',
+          accountPage: (_, {uid, prefill, setupPath}) =>
+              const SizedBox.shrink(),
+        ),
+      ),
+    );
+    expect(find.text('Tìm trên Nextcloud'), findsOneWidget);
+
+    await tester.tap(find.text('Pop Classics'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tìm trong Pop Classics'), findsOneWidget);
+    expect(browse.levelCalls, hasLength(2));
+
+    await tester.enterText(find.byType(TextField), 'quen');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('Trong Pop Classics'), findsOneWidget);
+    expect(find.text('Chưa hỏi được máy chủ'), findsOneWidget);
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(browse.asked, ['pop:quen', 'pop:quen']);
+    expect(browse.levelCalls, hasLength(2));
+  });
+
   testWidgets(
     'folder menu Add merges child library folders silently and Undo restores the exact merged children',
     (tester) async {

@@ -59,8 +59,17 @@ class FolderSearchResults extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final provider = cloudFolderSearchProvider(kind.name);
     final state = ref.watch(provider);
-    void retry() => ref.read(provider.notifier).setQuery(query);
     Future<void> refresh() => ref.read(provider.notifier).refresh(query);
+    // Not `setQuery`, which would drop the folder searched.
+    void retry() => unawaited(refresh());
+    final folderId = ref.read(provider.notifier).folderId;
+    final folderName = folderId == null
+        ? null
+        : ref.watch(
+            folderBrowseControllerProvider(kind.name).select(
+              (s) => s.currentFolderId == folderId ? s.trail.last.name : null,
+            ),
+          );
     final ownBusy = kind.entry.busyTexts != null;
     final busyError = state is CloudSearchFailure || ownBusy
         ? folderSearchBusy(state)
@@ -108,13 +117,21 @@ class FolderSearchResults extends ConsumerWidget {
         onSignInAgain: () => signInCloudAccountAgain(context, kind, account),
       ),
       CloudSearchLibraryResults() => const SizedBox.shrink(),
-      CloudSearchFolderResults() when state.isEmpty && !state.hasMore => KEmpty(
-        aboveDock: true,
-        icon: KIcons.search,
-        title: l10n.cloudSearchEmptyTitle(state.query),
-        message: l10n.cloudSearchEmptyMessage(account.name),
+      CloudSearchFolderResults(serverError: null)
+          when state.isEmpty && !state.hasMore =>
+        KEmpty(
+          aboveDock: true,
+          icon: KIcons.search,
+          title: l10n.cloudSearchEmptyTitle(state.query),
+          message: l10n.cloudSearchEmptyMessage(folderName ?? account.name),
+        ),
+      CloudSearchFolderResults() => _resultsList(
+        ref,
+        state,
+        listBusy,
+        folderName: folderName,
+        onRetry: retry,
       ),
-      CloudSearchFolderResults() => _resultsList(ref, state, listBusy),
     };
     return CloudBusyAutoReloader(
       busy: busyError != null,
@@ -134,13 +151,17 @@ class FolderSearchResults extends ConsumerWidget {
   Widget _resultsList(
     WidgetRef ref,
     CloudSearchFolderResults state,
-    CloudListBusy? listBusy,
-  ) {
+    CloudListBusy? listBusy, {
+    required String? folderName,
+    required VoidCallback onRetry,
+  }) {
     final list = _FolderResultsList(
       kind: kind,
       account: account,
       state: state,
       onOpenFolder: onOpenFolder,
+      folderName: folderName,
+      onRetry: onRetry,
       onLoadMore: () => unawaited(
         ref.read(cloudFolderSearchProvider(kind.name).notifier).loadMore(),
       ),
@@ -166,6 +187,8 @@ class _FolderResultsList extends ConsumerWidget {
     required this.state,
     required this.onOpenFolder,
     required this.onLoadMore,
+    required this.folderName,
+    required this.onRetry,
   });
 
   final CloudKind kind;
@@ -173,6 +196,10 @@ class _FolderResultsList extends ConsumerWidget {
   final CloudSearchFolderResults state;
   final ValueChanged<CloudFolder> onOpenFolder;
   final VoidCallback onLoadMore;
+  final String? folderName;
+
+  /// Asks the server again after it did not answer.
+  final VoidCallback onRetry;
 
   String _parentPathFor(List<FolderTrailEntry> parentTrail) {
     if (parentTrail.isNotEmpty) {
@@ -209,7 +236,10 @@ class _FolderResultsList extends ConsumerWidget {
 
     Widget scrollView = CustomScrollView(
       slivers: [
-        sectionTitleSliver(l10n.cloudSearchFoldersAndFiles, gutter),
+        sectionTitleSliver(switch (folderName) {
+          final folder? => l10n.cloudSearchFolderTitle(folder),
+          null => l10n.cloudSearchFoldersAndFiles,
+        }, gutter),
         if (folders.isNotEmpty)
           SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: rowGutter),
@@ -300,6 +330,19 @@ class _FolderResultsList extends ConsumerWidget {
               onRetry: onLoadMore,
               stalled: state.stalled,
               empty: state.isEmpty,
+            ),
+          ),
+        if (state.serverError != null)
+          SliverPadding(
+            padding: EdgeInsets.all(gutter),
+            sliver: SliverToBoxAdapter(
+              child: KInlineNotice(
+                icon: KIcons.cloudDismiss,
+                title: l10n.cloudSearchNoAnswerTitle,
+                message: l10n.cloudSearchNoAnswerMessage,
+                actionLabel: l10n.onlineRetry,
+                onAction: onRetry,
+              ),
             ),
           ),
         const SelectionInsetSliver(),

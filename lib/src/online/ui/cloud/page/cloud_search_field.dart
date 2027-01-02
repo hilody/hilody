@@ -16,6 +16,7 @@ class CloudSearchField extends StatelessWidget {
     required this.onChanged,
     required this.onOpenAccounts,
     this.enabled = true,
+    this.folderName,
   });
 
   final CloudKind kind;
@@ -25,6 +26,9 @@ class CloudSearchField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback onOpenAccounts;
   final bool enabled;
+
+  /// The open folder, when the search stays in it.
+  final String? folderName;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +46,10 @@ class CloudSearchField extends StatelessWidget {
           Expanded(
             child: KFilterField(
               controller: controller,
-              hint: l10n.cloudSearchHint(accountName),
+              hint: switch (folderName) {
+                final folder? => l10n.cloudSearchFolderHint(folder),
+                null => l10n.cloudSearchHint(accountName),
+              },
               closeTooltip: l10n.cloudSearchClear,
               persistent: true,
               autofocus: false,

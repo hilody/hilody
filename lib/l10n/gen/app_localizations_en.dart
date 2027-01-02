@@ -18546,6 +18546,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String cloudSearchFolderHint(String folder) {
+    return 'Search in $folder';
+  }
+
+  @override
+  String cloudSearchFolderTitle(String folder) {
+    return 'In $folder';
+  }
+
+  @override
+  String get cloudSearchNoAnswerTitle => 'Couldn’t reach the server';
+
+  @override
+  String get cloudSearchNoAnswerMessage => 'These are already known.';
+
+  @override
   String get cloudSearchClear => 'Clear text';
 
   @override

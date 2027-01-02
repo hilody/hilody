@@ -17056,6 +17056,22 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String cloudSearchFolderHint(String folder) {
+    return 'Tìm trong $folder';
+  }
+
+  @override
+  String cloudSearchFolderTitle(String folder) {
+    return 'Trong $folder';
+  }
+
+  @override
+  String get cloudSearchNoAnswerTitle => 'Chưa hỏi được máy chủ';
+
+  @override
+  String get cloudSearchNoAnswerMessage => 'Đây là những gì đã biết.';
+
+  @override
   String get cloudSearchClear => 'Xoá chữ';
 
   @override
