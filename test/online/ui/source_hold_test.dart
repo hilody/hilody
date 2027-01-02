@@ -244,7 +244,19 @@ void main() {
       await _hold(tester, _row('YouTube'));
       expect(haptics, contains('HapticFeedbackType.selectionClick'));
       expect(find.text('Mở trang web'), findsOneWidget);
-      expect(find.text('youtube.com'), findsOneWidget);
+      // The row and the head of its menu name the site too.
+      expect(
+        find.descendant(
+          of: find
+              .ancestor(
+                of: find.text('Mở trang web'),
+                matching: find.byType(InkWell),
+              )
+              .first,
+          matching: find.text('youtube.com'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Cài đặt'), findsOneWidget);
       expect(find.text('Ghim'), findsOneWidget);
       expect(env.current, _audius.id);
