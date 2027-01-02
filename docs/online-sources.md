@@ -419,8 +419,11 @@ of a removed plugin come back only after it is installed again.
   plugin). Interim `ScaffoldMessenger` handles Free-locked taps. The filter
   field (six rows or more) sits at the foot of the sheet, above the system bar
   and the keyboard; on a low window the header and chips scroll to make room.
-  On the phone layout ⚙ is only on the row in use, a locked row and a row
-  with a problem. `HoldMenuRow` (`source_hold.dart`) gives a row its menu
+  Under the name a row shows the site of the plugin's `webPage` (or the address
+  its source group gives) with "In use" before it or the last use after it;
+  without a site, the last use or what the plugin can do. A problem takes the
+  whole line. On the phone layout ⚙ is only on the row in use, a locked row and
+  a row with a problem. `HoldMenuRow` (`source_hold.dart`) gives a row its menu
   (hold, right click, Menu key, Shift+F10, screen reader): website, settings,
   pin with Pro; a cloud row only pins, and a row with no item swallows the hold.
 - **Holding a source (`source_hold.dart`):** on the phone layout the header
