@@ -9,7 +9,7 @@ import 'package:hilody/src/online/state/genre/genre_list_state.dart';
 import 'package:hilody/src/online/state/paged/paged_page_state.dart';
 import 'package:hilody/src/online/state/search/online_search_controller.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
-import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/web_session_provider.dart';
