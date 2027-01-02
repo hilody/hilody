@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 
 import '../../../foundation/result.dart';
+import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/domain/install/held_package.dart';
 import '../../../plugins/domain/install/install_result.dart';
 import '../../../plugins/domain/install/prepare_result.dart';
@@ -48,8 +49,8 @@ class PackageController extends ChangeNotifier {
   InstallFailure? writeFailure;
   PackageNotice? notice;
 
-  /// Free rule: a streaming plugin past the limit, from a file or link.
-  bool proBlocked = false;
+  /// Free rule: the full slot that stops this package from being written.
+  FreeSlot? fullSlot;
 
   /// Set once: the screen pops with it.
   PackageExit? exit;
@@ -68,7 +69,7 @@ class PackageController extends ChangeNotifier {
     progress = null;
     prepareFailure = null;
     writeFailure = null;
-    proBlocked = false;
+    fullSlot = null;
     this.notice = notice;
     _changed();
     final op = start();
@@ -115,11 +116,11 @@ class PackageController extends ChangeNotifier {
     }
     // Held before the next await, so a close in between still discards it.
     held = package;
-    final bool blocked;
+    final FreeSlot? full;
     try {
-      blocked = await ops.streamingBlocked(package);
+      full = await ops.freeSlotFull(package);
     } on Object catch (error) {
-      _log.warning('Checking the streaming rule failed: ${error.runtimeType}');
+      _log.warning('Checking the Free limit failed: ${error.runtimeType}');
       if (_disposed || _op == null || !identical(held, package)) return;
       ops.discard(package.token);
       held = null;
@@ -129,7 +130,7 @@ class PackageController extends ChangeNotifier {
       return;
     }
     if (_disposed || _op == null || !identical(held, package)) return;
-    proBlocked = blocked;
+    fullSlot = full;
     phase = PackagePhase.ready;
     _changed();
   }
@@ -137,7 +138,9 @@ class PackageController extends ChangeNotifier {
   /// Installs or updates the reviewed package.
   Future<void> confirm() async {
     final package = held;
-    if (package == null || phase != PackagePhase.ready || proBlocked) return;
+    if (package == null || phase != PackagePhase.ready || fullSlot != null) {
+      return;
+    }
     phase = PackagePhase.working;
     _changed();
     final InstallResult result;
@@ -188,8 +191,10 @@ class PackageController extends ChangeNotifier {
       case InstallFailure.tokenExpired:
         return prepare(notice: PackageNotice.expired);
       case InstallFailure.proRequired:
-        // The token is spent; [Cài] stays locked.
-        proBlocked = true;
+        // The token is spent; [Cài] stays locked. The slot comes from the
+        // manifest: an update of a music source is not asked up front.
+        final manifest = package.package.manifest;
+        fullSlot = freeSlotOf(manifest.kind, playsMusic: manifest.playsMusic);
         phase = PackagePhase.ready;
       default:
         final source = package.source;

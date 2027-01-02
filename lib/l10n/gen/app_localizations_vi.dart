@@ -11036,8 +11036,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsAlertLabel => 'Có lỗi';
 
   @override
-  String pluginsFreeStreamingLimit(int limit) {
-    return 'Bản Free cài được $limit plugin nguồn nhạc. Gỡ một plugin để cài plugin này.';
+  String pluginsFreeLimit(String slot, int limit) {
+    String _temp0 = intl.Intl.selectLogic(slot, {
+      'music':
+          'Bản Free cài được $limit plugin nguồn nhạc. Gỡ một plugin để cài plugin này.',
+      'lyrics':
+          'Bản Free cài được $limit plugin lời bài. Gỡ một plugin để cài plugin này.',
+      'translation':
+          'Bản Free cài được $limit plugin dịch lời. Gỡ một plugin để cài plugin này.',
+      'metadata':
+          'Bản Free cài được $limit plugin thông tin bài. Gỡ một plugin để cài plugin này.',
+      'aiChat':
+          'Bản Free cài được $limit plugin trò chuyện AI. Gỡ một plugin để cài plugin này.',
+      'other':
+          'Bản Free cài được $limit plugin loại này. Gỡ một plugin để cài plugin này.',
+    });
+    return '$_temp0';
   }
 
   @override

@@ -5,6 +5,7 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/online/state/source/online_sources_provider.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
@@ -161,10 +162,10 @@ void main() {
         review: const InstallReview(),
         snapshot: null,
       );
-      expect(await ops.streamingBlocked(held(streamingManifest())), isTrue);
+      expect(await ops.freeSlotFull(held(streamingManifest())), FreeSlot.music);
       expect(
-        await ops.streamingBlocked(held(streamingManifest(script: _viewOnly))),
-        isFalse,
+        await ops.freeSlotFull(held(streamingManifest(script: _viewOnly))),
+        isNull,
       );
       expect((await ops.removePreview(view.installId))!.viewOnly, isTrue);
     });

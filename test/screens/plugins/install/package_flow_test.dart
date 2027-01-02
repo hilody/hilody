@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/plugins/data/install/held_token_store.dart';
+import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
@@ -374,8 +375,8 @@ void main() {
 
       testWidgets('leaving during the Free rule check shows no review and '
           'drops the package', (tester) async {
-        final check = Completer<bool>();
-        final ops = FakeInstallOps()..onStreamingBlocked = (_) => check.future;
+        final check = Completer<FreeSlot?>();
+        final ops = FakeInstallOps()..onFreeSlotFull = (_) => check.future;
         await pumpFlowHost(
           tester,
           ops: ops,
@@ -385,7 +386,7 @@ void main() {
         );
         await tester.tap(_footerCancel);
         await tester.pump();
-        check.complete(false);
+        check.complete(null);
         await tester.pump();
         await tester.pump();
         expect(find.byType(PluginPackageScreen), findsOneWidget);
@@ -573,7 +574,7 @@ void main() {
       testWidgets(
         'a streaming plugin past the Free limit is locked behind the Pro band',
         (tester) async {
-          final ops = FakeInstallOps()..blocked = true;
+          final ops = FakeInstallOps()..fullSlot = FreeSlot.music;
           await pumpFlowHost(
             tester,
             ops: ops,

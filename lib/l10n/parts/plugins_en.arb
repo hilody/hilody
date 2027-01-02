@@ -95,9 +95,12 @@
     }
   },
   "pluginsAlertLabel": "Has a problem",
-  "pluginsFreeStreamingLimit": "The Free edition installs {limit} music source plugins. Remove one to install this.",
-  "@pluginsFreeStreamingLimit": {
+  "pluginsFreeLimit": "{slot, select, music{The Free edition installs {limit} music source plugins. Remove one to install this.} lyrics{The Free edition installs {limit} lyrics plugins. Remove one to install this.} translation{The Free edition installs {limit} translation plugins. Remove one to install this.} metadata{The Free edition installs {limit} song info plugins. Remove one to install this.} aiChat{The Free edition installs {limit} AI chat plugins. Remove one to install this.} other{The Free edition installs {limit} plugins of this kind. Remove one to install this.}}",
+  "@pluginsFreeLimit": {
     "placeholders": {
+      "slot": {
+        "type": "String"
+      },
       "limit": {
         "type": "int"
       }

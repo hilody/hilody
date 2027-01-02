@@ -8,6 +8,7 @@ import '../data/install/plugin_actions.dart';
 import '../data/install/plugin_activity.dart';
 import '../data/install/remover.dart';
 import '../data/store/plugin_row_types.dart' show PluginOrigin, PluginRowView;
+import '../domain/install/free_rule.dart';
 import '../domain/install/held_package.dart';
 import '../domain/install/install_result.dart';
 import '../domain/install/prepare_result.dart';
@@ -85,8 +86,9 @@ abstract interface class InstallOps {
   /// Drops the held package under [token] (every exit of the screen).
   void discard(String token);
 
-  /// Whether the Free music-source limit stops [held] from being written.
-  Future<bool> streamingBlocked(HeldPackage held);
+  /// The slot whose Free limit stops [held] from being installed; null when
+  /// nothing stops it.
+  Future<FreeSlot?> freeSlotFull(HeldPackage held);
 
   /// Writes the package held under [token].
   Future<InstallResult> install(String token);
@@ -150,10 +152,13 @@ class _ServiceInstallOps implements InstallOps {
   void discard(String token) => _held.discard(token);
 
   @override
-  Future<bool> streamingBlocked(HeldPackage held) async {
-    if (!held.package.manifest.playsMusic) return false;
-    if (held.review is! InstallReview) return false;
-    return !await _actions.gate.streamingInstallAllowed(held.installId);
+  Future<FreeSlot?> freeSlotFull(HeldPackage held) async {
+    if (held.review is! InstallReview) return null;
+    final manifest = held.package.manifest;
+    if (await _actions.gate.installAllowed(held.installId, manifest)) {
+      return null;
+    }
+    return freeSlotOf(manifest.kind, playsMusic: manifest.playsMusic);
   }
 
   @override

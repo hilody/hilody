@@ -12049,8 +12049,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsAlertLabel => 'Has a problem';
 
   @override
-  String pluginsFreeStreamingLimit(int limit) {
-    return 'The Free edition installs $limit music source plugins. Remove one to install this.';
+  String pluginsFreeLimit(String slot, int limit) {
+    String _temp0 = intl.Intl.selectLogic(slot, {
+      'music':
+          'The Free edition installs $limit music source plugins. Remove one to install this.',
+      'lyrics':
+          'The Free edition installs $limit lyrics plugins. Remove one to install this.',
+      'translation':
+          'The Free edition installs $limit translation plugins. Remove one to install this.',
+      'metadata':
+          'The Free edition installs $limit song info plugins. Remove one to install this.',
+      'aiChat':
+          'The Free edition installs $limit AI chat plugins. Remove one to install this.',
+      'other':
+          'The Free edition installs $limit plugins of this kind. Remove one to install this.',
+    });
+    return '$_temp0';
   }
 
   @override
