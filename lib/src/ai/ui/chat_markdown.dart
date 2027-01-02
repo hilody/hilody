@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +14,8 @@ import 'track_row.dart';
 @visibleForTesting
 int chatBlockBuilds = 0;
 
-/// Draws one parsed block of an answer: a paragraph, a list or a song row.
+/// Draws one parsed block of an answer: a paragraph, a list, a table or a song
+/// row.
 /// Text only: nothing in a block is tappable except the song row.
 class ChatBlockView extends StatelessWidget {
   const ChatBlockView(this.block, {super.key, this.item});
@@ -38,6 +42,7 @@ class ChatBlockView extends StatelessWidget {
         item: item,
         style: style,
       ),
+      ChatTable() => _TableView(table: block as ChatTable),
       ChatTrack(:final id) => ChatTrackRow(id: id, style: style),
       ChatTrackList(:final ids) => _TrackBox(ids: ids, style: style),
     };
@@ -120,6 +125,91 @@ class _ListView extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+/// A table as wide as the answer, its cells wrapping between words; one whose
+/// words do not fit scrolls sideways on its own.
+class _TableView extends StatelessWidget {
+  const _TableView({required this.table});
+
+  final ChatTable table;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyMedium;
+    final head = style?.copyWith(fontWeight: FontWeight.w700);
+    TableRow row(List<List<ChatSpan>> cells, TextStyle? style) => TableRow(
+      children: [
+        for (final (i, cell) in cells.indexed)
+          Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: i == 0 ? 0 : KSpace.x2,
+              end: i == cells.length - 1 ? 0 : KSpace.x2,
+              top: KSpace.x2,
+              bottom: KSpace.x2,
+            ),
+            child: Text.rich(_spans(context, cell), style: style),
+          ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: _FitWords(
+          width: box.maxWidth,
+          child: Table(
+            defaultColumnWidth: const IntrinsicColumnWidth(),
+            border: TableBorder(
+              horizontalInside: BorderSide(
+                color: theme.colorScheme.outlineVariant,
+              ),
+            ),
+            children: [
+              row(table.header, head),
+              for (final r in table.rows) row(r, style),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Gives its child [width], or the least it needs to keep its words whole.
+class _FitWords extends SingleChildRenderObjectWidget {
+  const _FitWords({required this.width, required super.child});
+
+  final double width;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFitWords(width);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFitWords renderObject) =>
+      renderObject.width = width;
+}
+
+class _RenderFitWords extends RenderProxyBox {
+  _RenderFitWords(this._width);
+
+  double _width;
+  set width(double value) {
+    if (value == _width) return;
+    _width = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final words = child!.getMinIntrinsicWidth(double.infinity);
+    child!.layout(
+      BoxConstraints(maxWidth: max(_width, words)),
+      parentUsesSize: true,
+    );
+    size = child!.size;
   }
 }
 

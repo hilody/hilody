@@ -48,6 +48,91 @@ void main() {
       ]);
     });
 
+    group('tables', () {
+      List<String> row(List<List<ChatSpan>> cells) => [
+        for (final c in cells) c.map((s) => s.text).join(),
+      ];
+
+      test('a header, its rule and rows are one table', () {
+        final blocks = parseBlocks(
+          'Top:\n| # | Song |\n|---|:---:|\n| 1 | **A** |\n| 2 | B |\n\nEnd',
+        );
+        expect(blocks, hasLength(3));
+        expect(blocks.first, _para(['Top:']));
+        final table = blocks[1] as ChatTable;
+        expect(row(table.header), ['#', 'Song']);
+        expect(table.rows.map(row), [
+          ['1', 'A'],
+          ['2', 'B'],
+        ]);
+        expect(table.rows.first[1], [const ChatBold('A')]);
+        expect(blocks.last, _para(['End']));
+      });
+
+      test('the outer bars are optional and an escaped one is text', () {
+        final table =
+            parseBlocks('a | b\n--- | ---\n1 | x \\| y').single as ChatTable;
+        expect(row(table.header), ['a', 'b']);
+        expect(table.rows.map(row), [
+          ['1', 'x | y'],
+        ]);
+      });
+
+      test('a short row is filled, a long one is cut', () {
+        final table =
+            parseBlocks('| a | b |\n|---|---|\n| 1 |\n| 1 | 2 | 3 |').single
+                as ChatTable;
+        expect(table.rows.map(row), [
+          ['1', ''],
+          ['1', '2'],
+        ]);
+      });
+
+      test('a song token after text in a cell goes', () {
+        final table =
+            parseBlocks('| a |\n|---|\n| Song [[t:7]] |').single as ChatTable;
+        expect(table.rows.map(row), [
+          ['Song'],
+        ]);
+      });
+
+      test('bars without a rule of the same width stay text', () {
+        for (final md in [
+          'a | b',
+          '| a | b |\n| 1 | 2 |',
+          '| a | b |\n|---|',
+        ]) {
+          expect(parseBlocks(md).single, isA<ChatParagraph>(), reason: md);
+        }
+      });
+
+      test('text, a list or a song line ends the table', () {
+        for (final (next, type) in [
+          ('after', ChatParagraph),
+          ('- item', ChatList),
+          ('[[t:7]]', ChatTrack),
+        ]) {
+          final blocks = parseBlocks('| a |\n|---|\n| 1 |\n$next');
+          expect(blocks, hasLength(2), reason: next);
+          expect((blocks.first as ChatTable).rows, hasLength(1));
+          expect(blocks.last.runtimeType, type);
+        }
+      });
+
+      test('streamed letter by letter it ends as the same table', () {
+        const md = 'x\n| a | b |\n|---|---|\n| 1 | 2 |';
+        final stream = ChatMarkdownStream();
+        for (var i = 0; i < md.length; i++) {
+          stream
+            ..add(md[i])
+            ..openBlocks;
+        }
+        expect(stream.openBlocks, parseBlocks(md));
+        stream.finish();
+        expect(stream.closedBlocks, parseBlocks(md));
+      });
+    });
+
     test('a kind switch starts a new list', () {
       final blocks = parseBlocks('- a\n1. b');
       expect(blocks.length, 2);

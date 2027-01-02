@@ -109,6 +109,10 @@ so swaps are seamless:
     widgets of 40 blocks each, keyed by block index via `GlobalKey` so a closing
     track box retains its scroll position when moving out of the open tail.
     Streaming deltas only re-parse and rebuild the open tail.
+  - **Tables (`ChatTable`):** a line with `|`, its `|---|` rule with as many
+    cells, and the rows under it. Anything else with a `|` stays text. Cells
+    wrap between words; a table whose words do not fit scrolls sideways. A copied
+    answer has one line per row, cells set apart by tabs.
   - **A finished answer is several rows of the message list** (`answerParts`):
     one per block, one per item of a list block, and a last one for "stopped"
     and the footer; only the rows near the screen are built. An answer that

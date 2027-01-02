@@ -87,6 +87,28 @@ final class ChatList extends ChatBlock {
   String toString() => 'ChatList(ordered: $ordered, $start, $items)';
 }
 
+/// A `| a | b |` table. Every row has as many cells as [header].
+final class ChatTable extends ChatBlock {
+  const ChatTable({required this.header, required this.rows});
+
+  final List<List<ChatSpan>> header;
+  final List<List<List<ChatSpan>>> rows;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatTable &&
+      _same(other.header, header) &&
+      other.rows.length == rows.length &&
+      [for (var i = 0; i < rows.length; i++) i]
+          .every((i) => _same(other.rows[i], rows[i]));
+
+  @override
+  int get hashCode => Object.hash('tb', header.length, rows.length);
+
+  @override
+  String toString() => 'ChatTable($header, $rows)';
+}
+
 /// A `[[t:ID]]` line. [id] is the raw token; the screen decides whether it is
 /// a track of this conversation.
 final class ChatTrack extends ChatBlock {

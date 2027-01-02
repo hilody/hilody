@@ -16,6 +16,13 @@ void main() {
     expect(plain('1. one\n2. two\n\n- x\n- y'), '1. one\n2. two\n\n• x\n• y');
   });
 
+  test('a table copies one row a line, cells set apart by tabs', () {
+    expect(
+      plain('Top:\n| # | Song |\n|---|---|\n| 1 | **A** |'),
+      'Top:\n\n#\tSong\n1\tA',
+    );
+  });
+
   test('a song line becomes title – artist, an unknown one is dropped', () {
     final out = plain('Try:\n[[t:7]]\n[[t:8]]\n[[t:9]]', {
       '7': 'Lac troi – Son Tung',
