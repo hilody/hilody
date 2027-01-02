@@ -311,6 +311,8 @@ void main() {
       // ended.
       'resumeFromSilence': () => h.c.resumeFromSilence(null),
       'dropSilenceHold': () => h.c.dropSilenceHold(),
+      // A list being fed appends while nothing was pressed.
+      'appendTo': () => h.c.appendTo(h.c.context!, [h.tracks.first]),
       // A finished scan must not cut the fade short.
       'recheckFiles': () => h.c.recheckFiles(),
     };
