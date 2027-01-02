@@ -32,7 +32,7 @@ const _renames = <PluginKind, Map<String, String>>{
 /// The kind [type] named in the old form; null for a kind that never had one.
 PluginKind? oldFormKind(Object? type) {
   final kind = PluginKind.fromWire(type);
-  return _renames.containsKey(kind) ? kind : null;
+  return kind;
 }
 
 /// [scripts] under today's names and the `usesAi` that [type] stood for, or

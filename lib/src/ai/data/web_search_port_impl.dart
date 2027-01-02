@@ -127,7 +127,7 @@ class WebSearchPortImpl implements WebSearchPort {
             timeout: webSearchRunTimeout,
             kinds: const {PluginKind.web},
             logInput: false,
-            logText: false,
+            logText: true,
             persistStorage: false,
             webSession: false,
             expectedVersion: row.version,
