@@ -431,7 +431,8 @@ An extension reaches these through `package:hilody`
   `127.0.0.1:<port>/<token>/...` with no query, and the server binds again on
   its last port when it dies.
 - **A third chip for its own sources.** Override `sourceGroupProvider` with a
-  label and a set of install ids: the Plugin sheet and "where to search" list
+  label and the install ids, each with the address shown for it in "where to
+  search" (null: the plugin's site): the Plugin sheet and "where to search" list
   those under that chip instead of "Nguồn nhạc" (filtering by name in "where to
   search" still lists every place).
 - **A block on a plugin's page, a frame before install.**

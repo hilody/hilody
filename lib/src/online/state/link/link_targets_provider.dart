@@ -7,6 +7,7 @@ import '../../../plugins/state/plugin_store_providers.dart';
 import '../../data/link/link_pattern_match.dart';
 import '../../domain/contract/online_capabilities.dart';
 import '../../domain/link/pasted_link.dart';
+import '../../domain/source/source_site.dart';
 import '../source/online_sources_provider.dart';
 import 'link_pattern_provider.dart';
 
@@ -69,13 +70,10 @@ final linkTargetsProvider = FutureProvider.autoDispose
       return targets;
     });
 
-/// Whether [host] is the site of [webPage] or a name under it. The page's own
-/// `www.` / `m.` is dropped first, unless only a top-level label would be left.
+/// Whether [host] is the site of [webPage] or a name under it.
 bool _onSiteOf(Uri? webPage, String host) {
   if (webPage == null) return false;
-  var site = webPage.host.toLowerCase();
-  final bare = site.replaceFirst(RegExp(r'^(www|m)\.'), '');
-  if (bare.contains('.')) site = bare;
+  final site = siteOf(webPage);
   // Anyone may hold a name under a shared suffix: it is nobody's own site.
   if (wildcardBaseDenied(site)) return false;
   return host == site || host.endsWith('.$site');

@@ -22,7 +22,7 @@ Finder _row(String name) => find.widgetWithText(SelectionRow, name);
 /// YouTube in a group of its own, called "Nhóm".
 final _group = sourceGroupProvider.overrideWithValue((
   label: (_) => 'Nhóm',
-  installIds: {youtube},
+  installs: {youtube: '@nhom'},
 ));
 
 bool _selected(WidgetTester tester, String chip) =>
@@ -196,7 +196,8 @@ void main() {
     );
     await _open(h, 'Tất cả');
     expect(find.text('Thư viện và 2 nguồn nhạc'), findsOneWidget);
-    expect(find.text('Nguồn nhạc'), findsOneWidget);
+    // The heading, and the line of YouTube, which names no site.
+    expect(find.text('Nguồn nhạc'), findsNWidgets(2));
     expect(find.widgetWithText(KChip, 'Đám mây'), findsNothing);
     expect(find.byType(KFilterField), findsNothing);
     expect(_row('Nhà tôi'), findsNothing);
@@ -218,7 +219,8 @@ void main() {
       ],
     );
     await _open(h, 'Tất cả');
-    expect(find.text('Nguồn nhạc'), findsOneWidget);
+    // The heading, and the line of YouTube, which names no site.
+    expect(find.text('Nguồn nhạc'), findsNWidgets(2));
     expect(find.widgetWithText(KChip, 'Đám mây'), findsNothing);
     expect(_row('YouTube'), findsOneWidget);
     expect(find.byType(KFilterField), findsOneWidget);
@@ -252,6 +254,34 @@ void main() {
       expect(_row('Audius'), findsOneWidget);
       await h.end();
     });
+  }
+
+  for (final grouped in [false, true]) {
+    testWidgets(
+      'a source says where what is typed goes, in a group: $grouped',
+      (tester) async {
+        final (h, _) = await pumpSourceSearch(
+          tester,
+          place: 'plugin:$youtube',
+          overrides: [if (grouped) _group],
+        );
+        await _open(h, 'YouTube');
+        String line(String name) => tester
+            .widgetList<Text>(
+              find.descendant(of: _row(name), matching: find.byType(Text)),
+            )
+            .last
+            .data!;
+        // It names no site.
+        expect(line('YouTube'), grouped ? '@nhom' : 'Nguồn nhạc');
+        if (grouped) {
+          await tester.tap(find.widgetWithText(KChip, 'Nguồn nhạc'));
+          await tester.pumpAndSettle();
+        }
+        expect(line('Audius'), 'audius.co');
+        await h.end();
+      },
+    );
   }
 
   testWidgets('a chosen cloud account still opens "Đám mây" beside a group', (

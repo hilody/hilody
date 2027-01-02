@@ -11,7 +11,9 @@ import '../../../library/state/cloud/cloud_account_states_impl.dart'
 import '../../../library/ui/covers/source_mark.dart';
 import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../domain/results/search_place.dart';
+import '../../domain/source/source_list.dart';
 import '../../domain/source/source_prefs.dart';
+import '../../domain/source/source_site.dart';
 import '../../state/results/search_cloud_accounts.dart';
 import '../../state/results/search_place_setting.dart';
 import '../../state/results/search_scope.dart';
@@ -135,11 +137,17 @@ class _PlacesState extends ConsumerState<_Places> {
         ),
       ),
     );
-    Widget sourceRow(({String installId, String name}) source) => row(
+    final group = ref.watch(sourceGroupProvider);
+    Widget sourceRow(SourceRowData source) => row(
       PluginPlace(source.installId),
       SourceMark.plugin(source.installId, source.name, size: _markSize),
       source.name,
-      l10n.searchPlaceSourceLine,
+      // Where what is typed goes.
+      group?.installs[source.installId] ??
+          switch (source.webPage) {
+            final page? => siteOf(page),
+            null => l10n.onlineSourcesChipMusic,
+          },
       pinned: pins.contains(source.installId),
     );
     String kindName(CloudAccountView account) =>
@@ -153,16 +161,15 @@ class _PlacesState extends ConsumerState<_Places> {
     );
     final music = _pinnedFirst([
       for (final s in sources)
-        if (!pro || matches(s.name)) (installId: s.installId, name: s.name),
+        if (!pro || matches(s.name)) s,
     ], (s) => pins.contains(s.installId));
     final accounts = _pinnedFirst([
       for (final a in clouds)
         if (matches(a.name) || matches(kindName(a))) a,
     ], (a) => pins.contains(cloudPinId(a.kind)));
     final filtering = pro && folded.isNotEmpty;
-    final group = ref.watch(sourceGroupProvider);
     bool grouped(String installId) =>
-        group?.installIds.contains(installId) ?? false;
+        group?.installs.containsKey(installId) ?? false;
     final hasGroup = sources.any((s) => grouped(s.installId));
     // The buttons only once there is an account or a group to show.
     final hasCloud = pro && clouds.isNotEmpty;
