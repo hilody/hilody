@@ -30,6 +30,8 @@ List<OnlineCard> shelfTracks(PageSection section) {
 /// the `›` of the title (null: a plain title); [onlyLabel] names it when it
 /// selects a chip. [page] is the album, playlist
 /// or artist page the shelf is on (null: none, the queue is the plugin's).
+/// [context] is the page's: a play asks it, not the card that may have
+/// scrolled off, whether the page is still there.
 List<Widget> shelfSlivers(
   BuildContext context,
   PageSection section, {
@@ -60,7 +62,7 @@ List<Widget> shelfSlivers(
           seeAllTooltip: onlyLabel ?? l10n.libraryShelfSeeAll,
           seeAllLabel: onlyLabel ?? l10n.onlineSeeAllOf(section.title ?? ''),
           itemBuilder: (_, i) => Consumer(
-            builder: (context, ref, _) => OnlineCardTile(
+            builder: (_, ref, _) => OnlineCardTile(
               card: section.cards[i],
               listKey: listKey,
               cellFooterExtent: footer,

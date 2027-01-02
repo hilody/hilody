@@ -75,18 +75,22 @@ class PlayMatcher {
   RunCancel? _tap;
 
   /// [sources] are the installs that play, best first. A lookup that is not
-  /// [background] cancels the one before it. [fresh] asks the sources again
-  /// for a song that had no sure version.
+  /// [background] cancels the one before it; one that is [keep] (a save)
+  /// neither cancels nor is cancelled by a later one, and what it finds also
+  /// replaces a pick of the user that cannot play: the heart and the menu follow
+  /// the version that was saved. [fresh] asks the sources again for a song that
+  /// had no sure version.
   Future<PlayMatchResult> match(
     PlayKey key,
     WantedSong wanted, {
     required List<String> sources,
     bool background = false,
     bool fresh = false,
+    bool keep = false,
     RunCancel? cancel,
   }) async {
     final token = RunCancel();
-    if (!background) {
+    if (!background && !keep) {
       _tap?.cancel();
       _tap = token;
     }
@@ -99,6 +103,7 @@ class PlayMatcher {
         sources: sources,
         background: background,
         fresh: fresh,
+        keep: keep,
         token: token,
       );
       // Never a title or a query: they are what the user listens to.
@@ -147,15 +152,65 @@ class PlayMatcher {
     }
   }
 
+  /// Library songs for [wanted], or for the user's own [query].
+  Future<List<PlayMatch<PlayVersion>>> libraryVersions(
+    WantedSong wanted, {
+    String? query,
+  }) => _libraryVersions(wanted, _splitRules?.call(), query: query);
+
+  /// What one source has for [wanted], or for the user's own [query]: every
+  /// answer judged, none written.
+  Future<({List<PlayMatch<PlayVersion>> versions, OnlineFailure? failure})>
+  versionsFrom(
+    String installId,
+    WantedSong wanted, {
+    String? query,
+    RunCancel? cancel,
+  }) async {
+    final rules = _splitRules?.call();
+    final text = _queryText(wanted, rules, query);
+    if (text.isEmpty) {
+      return (versions: <PlayMatch<PlayVersion>>[], failure: null);
+    }
+    final token = RunCancel();
+    final unlink = cancel?.listen(token.cancel);
+    try {
+      final answer = await _ask(installId, text, wanted, rules, false, token);
+      return switch (answer) {
+        _Answered(:final versions) => (versions: versions, failure: null),
+        _Failed(:final failure) => (
+          versions: <PlayMatch<PlayVersion>>[],
+          failure: failure,
+        ),
+      };
+    } on Object catch (e) {
+      _log.warning('a source lookup failed: ${e.runtimeType}');
+      return (versions: <PlayMatch<PlayVersion>>[], failure: _internal.failure);
+    } finally {
+      unlink?.call();
+    }
+  }
+
+  String _queryText(WantedSong wanted, ArtistSplitRules? rules, String? own) {
+    final query = songLookupQuery(wanted.title, wanted.artist, rules: rules);
+    final text = own?.trim() ?? '${query.title} ${query.artist}'.trim();
+    return String.fromCharCodes(text.runes.take(maxQueryRunes)).trim();
+  }
+
   Future<PlayMatchResult> _match(
     PlayKey key,
     WantedSong wanted, {
     required List<String> sources,
     required bool background,
     required bool fresh,
+    required bool keep,
     required RunCancel token,
   }) async {
     bool cancelled() => token.isCancelled;
+    final started = _now().millisecondsSinceEpoch;
+    Future<void> releasePick() async {
+      if (keep) await _store.releasePick(key, before: started);
+    }
 
     final remembered = await _store.reuse(key, cancelled: cancelled);
     if (cancelled()) return const MatchAbandoned();
@@ -167,6 +222,7 @@ class PlayMatcher {
     final own = library.where((m) => m.sure).firstOrNull;
     if (own != null) {
       final id = (own.item as LibraryVersion).info.id;
+      await releasePick();
       await _store.saveTrack(key, id, cancelled: cancelled);
       return Matched(id);
     }
@@ -193,6 +249,7 @@ class PlayMatcher {
       if (sure == null) continue;
       final version = sure.item as SourceVersion;
       try {
+        await releasePick();
         final id = await _store.saveCard(
           key,
           version.installId,
@@ -243,12 +300,21 @@ class PlayMatcher {
   /// title alone when that found nothing sure.
   Future<List<PlayMatch<PlayVersion>>> _libraryVersions(
     WantedSong wanted,
-    ArtistSplitRules? rules,
-  ) async {
-    final query = songLookupQuery(wanted.title, wanted.artist, rules: rules);
+    ArtistSplitRules? rules, {
+    String? query,
+  }) async {
+    final own = query?.trim();
+    final asked = songLookupQuery(wanted.title, wanted.artist, rules: rules);
     final sources = _remoteSources();
     var found = <PlayMatch<PlayVersion>>[];
-    for (final text in {'${query.title} ${query.artist}'.trim(), query.title}) {
+    for (final text in {
+      if (own != null)
+        own
+      else ...[
+        '${asked.title} ${asked.artist}'.trim(),
+        asked.title,
+      ],
+    }) {
       final hits = await _search.searchTracks(text);
       if (hits.rows.isEmpty) continue;
       final infos = await _loadRows([for (final hit in hits.rows) hit.id]);
@@ -279,10 +345,7 @@ class PlayMatcher {
     required RunCancel token,
   }) async {
     final answers = List<_Answer?>.filled(sources.length, null);
-    final query = songLookupQuery(wanted.title, wanted.artist, rules: rules);
-    final text = String.fromCharCodes(
-      '${query.title} ${query.artist}'.trim().runes.take(maxQueryRunes),
-    ).trim();
+    final text = _queryText(wanted, rules, null);
     if (text.isEmpty) return answers;
 
     final overdue = List.filled(sources.length, false);
@@ -426,6 +489,7 @@ class PlayMatcher {
               [for (final card in cards.values) SourceVersion(installId, card)],
               (v) => v.listing,
               rules: rules,
+              wholeAnswer: true,
             ),
           );
         case OnlineFailed(:final failure):

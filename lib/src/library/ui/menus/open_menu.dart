@@ -58,6 +58,8 @@ Future<void> openSongMenu(
   VoidCallback? onMenuDisposed,
   MenuSpec Function()? fallback,
   bool Function()? stillWanted,
+  // Replaces the third line of the header.
+  String? headerNote,
 }) {
   final liveLyrics = ValueNotifier<String>('');
   var stopped = false;
@@ -71,33 +73,38 @@ Future<void> openSongMenu(
 
   return presentMenu(
     context,
-    (container, env) async => withSongPageRows(
-      await songMenuSpec(
-        container,
-        env,
-        // [info] may predate an edit saved since the caller read it.
-        reread
-            ? (await container.read(trackRowLoaderProvider)([info.id]))
-                      .firstOrNull ??
-                  info
-            : info,
-        origin,
-        openLyrics: openLyrics,
-        beforeNavigate: beforeNavigate,
-        liveLyricsLabel: liveLyrics,
-        onLyricsWatch: (stop) => stopLyrics = stop,
-        abandoned: () => stopped,
-      ),
-      l10n: env.l10n,
-      playlistGroup: playlistGroup,
-      favoriteRow: favoriteRow,
-      selectRow: selectRow,
-      kind: kind,
-      askRow: askRow,
-      leadingGroup: leadingGroup,
-      selectReplacement: selectReplacement,
-      tailGroup: tailGroup,
-    ),
+    (container, env) async {
+      final spec = withSongPageRows(
+        await songMenuSpec(
+          container,
+          env,
+          // [info] may predate an edit saved since the caller read it.
+          reread
+              ? (await container.read(trackRowLoaderProvider)([info.id]))
+                        .firstOrNull ??
+                    info
+              : info,
+          origin,
+          openLyrics: openLyrics,
+          beforeNavigate: beforeNavigate,
+          liveLyricsLabel: liveLyrics,
+          onLyricsWatch: (stop) => stopLyrics = stop,
+          abandoned: () => stopped,
+        ),
+        l10n: env.l10n,
+        playlistGroup: playlistGroup,
+        favoriteRow: favoriteRow,
+        selectRow: selectRow,
+        kind: kind,
+        askRow: askRow,
+        leadingGroup: leadingGroup,
+        selectReplacement: selectReplacement,
+        tailGroup: tailGroup,
+      );
+      return headerNote == null
+          ? spec
+          : spec.copyWith(header: spec.header.withNote(headerNote));
+    },
     viaKeyboard: viaKeyboard,
     fallback: fallback == null
         ? null

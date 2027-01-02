@@ -61,6 +61,7 @@ class KMediaCard extends StatefulWidget {
     this.titleLabel,
     this.titleLines = 1,
     this.titleWraps = false,
+    this.line3Splits = false,
     this.line2,
     this.line3,
     this.line3Leading,
@@ -90,6 +91,7 @@ class KMediaCard extends StatefulWidget {
     this.broken = false,
     this.line3Strong = false,
     this.line3Error = false,
+    this.line3Accent = false,
     this.editing = false,
     this.onTap,
     this.onLongPress,
@@ -115,6 +117,10 @@ class KMediaCard extends StatefulWidget {
   /// With one title line, no [line3] and a title that does not fit: the title
   /// takes two lines and [line2] moves to the third, at the same card height.
   final bool titleWraps;
+
+  /// At a text size above the normal one, a [line3] of two parts ("a · b")
+  /// that does not fit shows "b" alone, at the same card height.
+  final bool line3Splits;
   final String? line2;
   final String? line3;
 
@@ -225,6 +231,9 @@ class KMediaCard extends StatefulWidget {
 
   /// [line3] in the error colour on a row that otherwise looks as usual.
   final bool line3Error;
+
+  /// [line3] in the accent colour: where the playing song comes from.
+  final bool line3Accent;
 
   /// The row of a list in edit mode: focusable by Tab and by click although it
   /// has no tap action (no tap callback runs); the focus ring shows while it
@@ -468,6 +477,7 @@ class _KMediaCardState extends State<KMediaCard> {
                 titleLabel: widget.titleLabel,
                 titleLines: widget.titleLines,
                 titleWraps: widget.titleWraps,
+                line3Splits: widget.line3Splits,
                 line2: widget.line2,
                 line3: widget.line3,
                 line3Leading: widget.line3Leading == null
@@ -480,6 +490,8 @@ class _KMediaCardState extends State<KMediaCard> {
                     ? scheme.error
                     : widget.line3Strong
                     ? ink
+                    : widget.line3Accent
+                    ? scheme.primary
                     : null,
                 line3Strong: widget.line3Strong,
                 ink: titleInk,

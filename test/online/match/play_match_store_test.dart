@@ -69,6 +69,29 @@ void main() {
     expect(await store.reuse(_key), again);
   });
 
+  test(
+    'a released pick is replaced by a lookup, a later pick is not',
+    () async {
+      await installStreaming(rows);
+      await store.saveCard(_key, id, track('mine'), chosen: true);
+      await store.releasePick(_key, before: clock);
+      final found = await store.saveCard(_key, id, track('found'));
+      expect((await store.matchedOf(_key))!.track, found);
+
+      final started = clock;
+      clock += 1000;
+      final later = await store.saveCard(
+        _key,
+        id,
+        track('later'),
+        chosen: true,
+      );
+      await store.releasePick(_key, before: started);
+      await store.saveCard(_key, id, track('found'));
+      expect((await store.matchedOf(_key))!.track, later);
+    },
+  );
+
   test('a lookup replaces what a lookup found', () async {
     await installStreaming(rows);
     await store.saveCard(_key, id, track('first'));
@@ -165,5 +188,30 @@ void main() {
       throwsA(isA<OnlineWriteCancelled>()),
     );
     expect(await db.select(db.playMatches).get(), isEmpty);
+  });
+
+  test('a list reads every version that is still there', () async {
+    await installStreaming(rows);
+    final source = await addSource(db);
+    final song = await addTrack(db, source, locator: 'a');
+    final card = await store.saveCard(_key, id, track('t'));
+    await store.saveTrack((
+      installId: _key.installId,
+      itemId: '2',
+    ), TrackId(song));
+    await store.saveTrack((installId: 'other', itemId: '3'), TrackId(song));
+    final both = await store.watchMatched(_key.installId).first;
+    expect(both, {
+      '1': (track: card, targetInstall: id),
+      '2': (track: TrackId(song), targetInstall: null),
+    });
+
+    // Removed from the Library by the user.
+    await db.customUpdate(
+      'UPDATE tracks SET excluded_at = 1 WHERE id = $song',
+      updates: {db.tracks},
+    );
+    final left = await store.watchMatched(_key.installId).first;
+    expect(left.keys, ['1']);
   });
 }

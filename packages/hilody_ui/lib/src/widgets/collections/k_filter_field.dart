@@ -31,7 +31,13 @@ class KFilterField extends StatefulWidget {
     this.autofocus,
     this.persistent = false,
     this.enabled = true,
-  });
+    this.focusNode,
+    this.onSearch,
+    this.searchTooltip,
+  }) : assert(
+         onSearch == null || (persistent && searchTooltip != null),
+         'a search button belongs to a named, persistent field',
+       );
 
   final TextEditingController controller;
   final String hint;
@@ -58,6 +64,16 @@ class KFilterField extends StatefulWidget {
   /// False dims the field and blocks typing or clearing (e.g. while offline).
   final bool enabled;
 
+  /// For a caller that moves focus back to the field; it owns the node.
+  final FocusNode? focusNode;
+
+  /// A [persistent] field that runs a search on demand: its one button, at
+  /// the end of the pill, searches. No leading icon and no ✕ (Esc clears).
+  final VoidCallback? onSearch;
+
+  /// Tooltip and screen-reader name of the search button.
+  final String? searchTooltip;
+
   /// Height at 100 % text.
   static const double height = 48;
 
@@ -72,7 +88,8 @@ class KFilterField extends StatefulWidget {
 }
 
 class _KFilterFieldState extends State<KFilterField> {
-  final _focus = FocusNode();
+  final _own = FocusNode();
+  FocusNode get _focus => widget.focusNode ?? _own;
 
   /// The touch that went down outside the field while it had focus.
   int? _downPointer;
@@ -102,7 +119,7 @@ class _KFilterFieldState extends State<KFilterField> {
 
   @override
   void dispose() {
-    _focus.dispose();
+    _own.dispose();
     super.dispose();
   }
 
@@ -175,13 +192,21 @@ class _KFilterFieldState extends State<KFilterField> {
                 filled: persistent,
                 fillColor: persistent ? scheme.surfaceContainerHighest : null,
                 isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: KSpace.x3,
+                contentPadding: EdgeInsets.symmetric(
+                  // No leading icon: the words keep off the round end.
+                  horizontal: widget.onSearch == null ? KSpace.x3 : KSpace.x4,
                   vertical: KSpace.x3,
                 ),
-                prefixIcon: Icon(persistent ? KIcons.search : KIcons.filter),
-                suffixIcon:
-                    !widget.enabled || (persistent && controller.text.isEmpty)
+                prefixIcon: widget.onSearch != null
+                    ? null
+                    : Icon(persistent ? KIcons.search : KIcons.filter),
+                suffixIcon: widget.onSearch != null
+                    ? KIconButton(
+                        tooltip: widget.searchTooltip!,
+                        onPressed: widget.enabled ? widget.onSearch : null,
+                        icon: KIcons.search,
+                      )
+                    : !widget.enabled || (persistent && controller.text.isEmpty)
                     ? null
                     : KIconButton(
                         tooltip:

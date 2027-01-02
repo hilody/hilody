@@ -8,7 +8,9 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/ui/play_mark_for.dart';
 import '../../../playback/ui/track_row_cover.dart';
 import '../../domain/contract/online_card.dart';
+import '../../state/match/match_states.dart';
 import '../../state/search/online_list_key.dart' show OnlineListKey;
+import '../match/match_line.dart';
 import 'online_card_cover.dart';
 import 'online_card_lines.dart';
 import 'online_card_open.dart';
@@ -83,6 +85,11 @@ class OnlineCardTile extends ConsumerWidget {
         !lines.line2.endsWith(place)) {
       lines = (line2: '$place · ${lines.line2}', line3: lines.line3);
     }
+    final match = card.kind == OnlineCardKind.track
+        ? ref.watch(
+            rowMatchProvider((installId: listKey.installId, itemId: card.id)),
+          )
+        : null;
     final own = onlineCardFooterExtent(MediaQuery.textScalerOf(context), [
       card,
     ]);
@@ -94,7 +101,7 @@ class OnlineCardTile extends ConsumerWidget {
         listKey: listKey,
         onPlay: onPlay,
         builder: (context, onTap, onMenu) =>
-            _card(l10n, lines, playing, nowLabel, onTap, onMenu),
+            _card(l10n, lines, match, playing, nowLabel, onTap, onMenu),
       ),
     );
   }
@@ -102,6 +109,7 @@ class OnlineCardTile extends ConsumerWidget {
   Widget _card(
     AppLocalizations l10n,
     ({String line2, String? line3}) lines,
+    RowMatch? match,
     bool playing,
     String nowLabel,
     VoidCallback? onTap,
@@ -126,7 +134,9 @@ class OnlineCardTile extends ConsumerWidget {
         filled: true,
         title: card.title,
         subtitle: lines.line2,
-        detail: onlineCardDetail(card),
+        detail: matchLine(l10n, match) ?? onlineCardDetail(card),
+        detailAccent: match?.phase == MatchPhase.ok && playing,
+        dimmed: match?.phase == MatchPhase.none,
         current: playing,
         currentLabel: nowLabel,
         coverBadge: OnlineFavoriteButton(
@@ -138,7 +148,11 @@ class OnlineCardTile extends ConsumerWidget {
         menuLabel: menuLabel,
         onMenu: onMenu,
         coverBuilder: (context, side) => TrackRowCover(
-          picture: cover(side, KGridCard.filledCoverRadius),
+          picture: MatchCover(
+            match: match,
+            radius: KGridCard.filledCoverRadius,
+            cover: cover(side, KGridCard.filledCoverRadius),
+          ),
           current: playing,
           radius: KGridCard.filledCoverRadius,
         ),

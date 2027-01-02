@@ -38,11 +38,14 @@ void main() {
       await s.h.settle();
       expect(s.state.mode, SleepTimerMode.endOfTrack);
       expect(s.h.engine.nexts.last, isNull);
+      expect(s.h.c.overrules.value, 0);
       await s.end();
       expect(s.state, const SleepTimerState.off());
       expect(s.h.c.intent, PlayIntent.paused);
       expect(s.h.c.queueState.current, 1);
       expect(s.controls.cancelledResumes, 1);
+      // A song still being looked up must not start after this stop.
+      expect(s.h.c.overrules.value, 1);
     });
 
     test('the stop is consumed: the next entry plays on', () async {

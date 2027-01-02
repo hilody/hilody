@@ -272,6 +272,7 @@ void main() {
       'previous': (_) => h.c.previous(),
       'previousPressed': (_) => h.c.previousPressed(),
       'playEntry': (_) => h.c.playEntry(h.c.queueState.items.last.entryId),
+      'playNow': (_) => h.c.playNow(h.tracks.first),
       'seek': (_) => h.c.seek(const Duration(seconds: 30)),
       'seekRelative': (_) => h.c.seekRelative(const Duration(seconds: 5)),
       'setVolume': (_) => h.c.setVolume(70),

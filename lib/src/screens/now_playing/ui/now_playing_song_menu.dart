@@ -28,6 +28,7 @@ import '../../../lyrics/ui/lyrics_place_names.dart';
 import '../../../lyrics/ui/translation/translate_entry.dart';
 import '../../../lyrics/ui/translation/translate_labels.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../online/ui/match/change_version.dart';
 import '../../../playback/state/now_playing_panel.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/sleep_estimates.dart';
@@ -213,6 +214,9 @@ Future<void> _open(
       );
       return;
     }
+    // A version of a view-only source's song can be swapped from here.
+    final version = await playingVersionMenu(container, l10n, info);
+    if (!context.mounted || !wanted()) return;
     final translateSubtitle = translate = _TranslateSubtitle(container, l10n);
     await openSongMenu(
       context,
@@ -227,6 +231,8 @@ Future<void> _open(
       selectRow: false,
       kind: MenuKind.nowPlaying,
       askRow: askAi == null,
+      headerNote: version?.headerNote,
+      tailGroup: [?version?.row],
       // The lyrics tile follows the playing song, as the source button does.
       openLyrics: container.read(songLyricsEntryProvider) == null
           ? null

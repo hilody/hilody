@@ -33,9 +33,22 @@ class _Store implements PlayMatchStore {
 
   /// Of every write, whether the user picked it.
   final chosenWrites = <bool>[];
+  final released = <PlayKey>[];
+
+  @override
+  Future<void> releasePick(PlayKey key, {required int before}) async =>
+      released.add(key);
 
   /// The source changed: its card cannot be written.
   bool refuses = false;
+
+  /// The reads the matcher never makes.
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  @override
+  Stream<Map<String, MatchedTrack>> watchMatched(String fromInstall) =>
+      const Stream.empty();
 
   @override
   Future<TrackId?> reuse(PlayKey key, {bool Function()? cancelled}) async =>
@@ -172,6 +185,7 @@ void main() {
     List<String> sources, {
     bool background = false,
     bool fresh = false,
+    bool keep = false,
     RunCancel? cancel,
     PlayKey key = _key,
   }) => matcher.match(
@@ -180,6 +194,7 @@ void main() {
     sources: sources,
     background: background,
     fresh: fresh,
+    keep: keep,
     cancel: cancel,
   );
 
@@ -204,6 +219,33 @@ void main() {
     final result = await after(tester, match(['a']), []);
     expect((result! as Matched).track, const TrackId(3));
     expect(runner.calls, isEmpty);
+  });
+
+  testWidgets('only a version that is saved takes the place of a pick', (
+    tester,
+  ) async {
+    answer('a', _sure);
+    await after(tester, match(['a']), []);
+    expect(store.released, isEmpty);
+
+    await after(tester, match(['a'], keep: true), []);
+    search.hits = [4];
+    await after(tester, match(['a'], keep: true), []);
+    expect(store.released, [_key, _key]);
+  });
+
+  testWidgets('a save is not given up by a later tap', (tester) async {
+    answer('a', _sure, after: const Duration(seconds: 1));
+    final save = match(['a'], keep: true);
+    await tester.pump();
+    final tap = match(['a'], key: (installId: 'view-only', itemId: '2'));
+    final result = await after(tester, save, [const Duration(seconds: 1)]);
+    expect(result, isA<Matched>());
+    // The tap finishes too: its lookup leaves no timer behind.
+    expect(
+      await after(tester, tap, [const Duration(seconds: 1)]),
+      isA<Matched>(),
+    );
   });
 
   testWidgets('a Library song sends no request', (tester) async {
@@ -551,5 +593,79 @@ void main() {
     expect(runner.calls, hasLength(1));
     await after(tester, match(['a'], fresh: true), []);
     expect(runner.calls, hasLength(2));
+  });
+
+  test('the words of the user are what is searched', () async {
+    search.hits = [4];
+    answer('a', _unsure);
+    await matcher.libraryVersions(_wanted, query: 'typed words');
+    final found = await matcher.versionsFrom(
+      'a',
+      _wanted,
+      query: 'typed words',
+    );
+    expect(search.queries, ['typed words']);
+    expect((runner.calls.single.input! as Map)['query'], 'typed words');
+    expect(found.versions, hasLength(1));
+    expect(found.failure, isNull);
+    // Asking one source writes nothing.
+    expect(store.saved, isEmpty);
+  });
+
+  testWidgets('a guest only the artist list names: sure from a source whose '
+      'whole answer has no other lineup, never from the Library', (
+    tester,
+  ) async {
+    final duet = {
+      ..._item('duet'),
+      'artists': [
+        {'title': 'Adele'},
+        {'title': 'X'},
+      ],
+    };
+    row = (id) => TrackInfo(
+      id: id,
+      title: 'Hello',
+      artist: 'Adele, X',
+      artists: const ['Adele', 'X'],
+      durationMs: 200000,
+      status: TrackAvailability.present,
+      relPath: 'a.mp3',
+    );
+    search.hits = [4];
+    answer('a', _page([duet]));
+    final alone = await after(tester, match(['a']), []);
+    expect(alone, isA<Matched>());
+    expect(store.saved, ['a/duet']);
+    expect(store.savedTracks, isEmpty);
+
+    // The song without the guest, behind more results than are offered.
+    answer(
+      'a',
+      _page([
+        duet,
+        for (var i = 0; i < 6; i++) {..._item('c$i'), 'artist': 'Cover $i'},
+        _item('solo', ms: 260000),
+      ]),
+    );
+    expect(await after(tester, match(['a']), []), isA<Unsure>());
+    expect(store.saved, ['a/duet']);
+  });
+
+  test('a source asked alone says why it failed', () async {
+    answer('a', _networkDown);
+    final found = await matcher.versionsFrom('a', _wanted);
+    expect(found.versions, isEmpty);
+    expect(found.failure?.kind, OnlineFailureKind.network);
+  });
+
+  test('a source asked alone can be cancelled', () async {
+    runner.blockUntilCancelled('a', 'music.search');
+    final cancel = RunCancel();
+    final found = matcher.versionsFrom('a', _wanted, cancel: cancel);
+    await pumpEventQueue();
+    cancel.cancel();
+    await found;
+    expect(runner.cancelled, hasLength(1));
   });
 }

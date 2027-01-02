@@ -41,6 +41,7 @@ enum MenuItemId {
   keepOffline(2),
   playlistSaveAs(2),
   radio(2),
+  version(2),
   lyrics(2),
   select(2),
   playlistEdit(2),
@@ -279,6 +280,23 @@ class MenuHeader {
 
   /// Icon button at the header's end, centred on the image; null = none.
   final MenuTrailingSpec? action;
+
+  /// The same header with [text] as its third line; a danger line (why the
+  /// song cannot play) stays.
+  MenuHeader withNote(String text) => noteDanger
+      ? this
+      : MenuHeader(
+          image: image,
+          title: title,
+          subtitle: subtitle,
+          itemKey: itemKey,
+          art: art,
+          leadingBuilder: leadingBuilder,
+          tileIcon: tileIcon,
+          autoCovers: autoCovers,
+          note: text,
+          action: action,
+        );
 }
 
 /// Whose footer this is: it picks the words of the heart.
@@ -416,6 +434,7 @@ class MenuSpec {
 
   /// A copy with selected fields replaced; every other field is kept.
   MenuSpec copyWith({
+    MenuHeader? header,
     List<List<MenuItemSpec>>? groups,
     List<List<MenuItemSpec>>? advanced,
     List<MenuItemId>? tiles,
@@ -424,7 +443,7 @@ class MenuSpec {
     MenuActionBarSpec? actionBar,
     bool clearActionBar = false,
   }) => MenuSpec(
-    header: header,
+    header: header ?? this.header,
     groups: groups ?? this.groups,
     advanced: advanced ?? this.advanced,
     tiles: tiles ?? this.tiles,

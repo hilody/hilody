@@ -136,7 +136,8 @@ preserves `installed_at`). A track belongs to the live install only when
 
 **View-only sources** (no `music.stream` script, `OnlineCapabilities.plays` false).
 `OnlineTrackWriter` refuses every write that could add a `tracks` row
-(`OnlineWriteRefused`), so a tapped song plays nothing and says so. No radio
+(`OnlineWriteRefused`). A tapped song instead plays a version found elsewhere
+([below](#playing-a-version-of-a-song-domainmatch-datamatch)). No radio
 (`OnlineCapabilities.radio`), and the AI's source list leaves them out. Pages,
 search, covers, links and a `music.lyrics` script work as for any source.
 
@@ -210,18 +211,30 @@ nothing).
 
 `PlayMatcher` finds what plays for a song whose own source cannot: the version
 remembered in `play_matches`, then the Library (no network), then the playing
-sources in the order the caller gives. No screen uses it yet.
+sources in the order the caller gives. Tapping a song of a view-only source
+uses it; a source that plays never does.
 
 - **Sure means no doubt** (`rankPlayVersions`): same title and artist as
   `rankSongMatches` sees them, both lengths known and at most 3 s apart, no
   word for another recording (live, karaoke, remix, sped up, ...) in the title,
   album or artist that the wanted song lacks, or the other way round, and the
   same people on both sides: the artists plus the "feat." guests of the title,
-  wherever each side writes them. A guest only one side names, or anything
-  unknown after "ft.", is never sure. A leading "{artist} - ", notes made only
+  wherever each side writes them; "(with X)" in brackets is such a guest too. A
+  guest only one side names, or anything unknown after "ft.", is never sure,
+  with the one exception below. A leading "{artist} - ", notes made only
   of words like "official video", and channel suffixes (" - Topic", "VEVO",
   "Official") are ignored; the artist in the title never counts as the artist.
   Anything else with the same base title is `Unsure`: the user picks.
+- **Guests a browse source leaves out:** when one source's whole answer is
+  judged, a result whose artist list names the wanted artist first and then more
+  people is sure if everything else fits and no result of that answer with the
+  same base title names the wanted artist with another lineup (the song without
+  the guest, another guest), at any length; a title that only holds the name
+  ("Hello Official Video") counts when it names no other take. Not for guests
+  named in the title or, in any form, in the album, for one channel name, for a
+  wanted song with two names, or for the Library, which holds too few songs to
+  show that no other lineup exists. A source that answers only the guest version
+  of a two-version song would still be taken for sure.
 - **"{title} | OFFICIAL MV | {artist}":** when only one part between the bars
   (`|`, `｜`) is more than advertising or the wanted artist, that part is the
   title. Such a version is offered, never sure.
@@ -242,6 +255,48 @@ sources in the order the caller gives. No screen uses it yet.
   the same account, or the Library still holds the song. A row that cannot play
   now is kept, so a repository reinstall brings it back. The user's own pick
   (`choose`) is never replaced by a lookup.
+
+**On screen (`state/match`, `ui/match`).** `playOnlineCard` branches to
+`MatchController` for a view-only source and plays the one tapped song; what
+was playing goes on until a version is there.
+
+- **Newest intent wins:** the controller takes a `PlayRequests` number on the
+  tap and checks it, and `PlayerController.overrules`, right before
+  `playTracks`, with no await between. A newer request cancels the lookup at
+  once, and so do picking a queue entry, Stop, clearing the queue, the sleep
+  timer running out and a pause the system forces (headphones unplugged, a
+  call): the row is as untouched and nothing plays later. Next, the user's
+  Pause and a song ending do not. Leaving or covering the page does not either:
+  a sure version still plays, but no sheet or dialog opens (`pageTakesKeys`),
+  and an unsure row keeps saying so.
+- **Rows** (`rowMatchProvider`, null for a source that plays): looking (ring on
+  the cover), "playing from", not sure, not found (dimmed). The last three of a
+  tap last for the session; "playing from" and the playing mark come from one
+  stream of `play_matches` per source (`matchedTracksProvider`). "Not found" is
+  said only when every source answered.
+- **Sheet** (`showChooseVersionSheet`, "Chọn bản" / "Đổi bản"): writes and
+  plays nothing and returns the picked version. "Đổi bản" asks the Library and
+  every source, 3 at a time; so do the user's own words. A failed source has its
+  own retry. On a keyboard ↓ goes from the search field into the list and ↑ on
+  the first row goes back.
+- **Saving and queueing** (`playableIdsOf`): ♥, a playlist, the queue and
+  "add to library" write the version's row, never one of the view-only source.
+  The lookup (`MatchController.find`) takes no play request, so a later play
+  does not give it up. Unsure opens the sheet; a pick there saves and plays
+  nothing, closing it writes nothing. Taking out of Favorites or the library
+  reads `play_matches` only (`PlayMatchStore.matchedOf`): no lookup, no sheet,
+  also when the version's source is gone or the network is off. The heart and
+  the menu read the same rows. A version that is a file on the device has no
+  library row in the menu: a file is hidden from its own menu.
+- **Song menus:** "Chọn bản…" / "Đổi bản…" instead of radio; the Now Playing
+  ⋮ adds it to "Advanced" when the playing song is the version last remembered
+  for a view-only song (`playingVersionMenu`). A pick there plays at once
+  (`PlayerController.playNow`) in place of the playing version. The menus of a
+  whole album or playlist offer no save, playlist or queue row.
+- **Note:** a view-only source's first tab shows a card saying so until closed
+  (`online.infoNoteClosed`, not backed up). It is closed per install
+  (`infoNoteId`), so installing the source again shows it again. A removed
+  source also takes the "not sure" and "not found" rows of the session.
 
 ## Remote cover cache and colours
 

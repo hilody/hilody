@@ -43,8 +43,10 @@ void main() {
     await s.pass(const Duration(seconds: 20));
     expect(last.position, kept);
     await s.userPause();
+    expect(s.h.c.overrules.value, 0);
     await s.pass(const Duration(seconds: 60));
     expectUntouched();
+    expect(s.h.c.overrules.value, 1);
   });
 
   test('paused inside the fade window: volume back, position kept', () async {
@@ -59,5 +61,14 @@ void main() {
     expectUntouched();
     expect(s.volumes().last, 100);
     expect(s.h.ticker.active, 0);
+  });
+
+  test('the minutes running out over playing music overrules too', () async {
+    s.timer.startMinutes(1);
+    await s.pass(const Duration(seconds: 55));
+    expect(s.h.c.overrules.value, 0);
+    await s.pass(const Duration(seconds: 10));
+    expect(s.state, const SleepTimerState.off());
+    expect(s.h.c.overrules.value, 1);
   });
 }

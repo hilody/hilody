@@ -37,6 +37,7 @@ extension _SleepStop on PlayerController {
     if (sleep) {
       _policy = null;
       _withheldFor = null;
+      overrulePendingPlays();
     } else if (_failuresInRow == 0) {
       try {
         _policy?.trackEnded();

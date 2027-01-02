@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 
 import '../../../database/app_database.dart';
+import '../../../database/row_uids.dart';
 import '../../../database/tables.dart' hide TrackEdits;
 import '../../../database/track_visibility.dart';
 import '../../../media/domain/remote_sources.dart';
@@ -13,6 +15,18 @@ import '../../../plugins/data/store/plugin_rows.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/match/play_result.dart';
 import '../tracks/online_track_writer.dart';
+
+/// A remembered version: its row and, unless it is a Library song, the
+/// install it plays from.
+typedef MatchedTrack = ({TrackId track, String? targetInstall});
+
+/// What is remembered for one song, playable or not; [targetItemId] is the
+/// song's id in [targetInstall].
+typedef StoredMatch = ({
+  TrackId track,
+  String? targetInstall,
+  String? targetItemId,
+});
 
 /// The versions songs play from (`play_matches`). Every write takes
 /// `cancelled`: a lookup that was given up writes nothing and throws
@@ -68,6 +82,93 @@ class PlayMatchStore {
     }
   }
 
+  /// Every version remembered for a song of [fromInstall] whose row is still
+  /// there, by the song's id: one read for a whole list.
+  Stream<Map<String, MatchedTrack>> watchMatched(String fromInstall) => _db
+      .customSelect(
+        'SELECT m.item_id, m.target_install, t.id FROM play_matches m '
+        'JOIN tracks t ON t.uid = m.track_uid WHERE m.from_install = ? '
+        // A Library song the user removed is no longer its version.
+        'AND (m.target_install IS NOT NULL OR ${visibleTrackWhere('t')})',
+        variables: [Variable<String>(fromInstall)],
+        readsFrom: {_db.playMatches, _db.tracks},
+      )
+      .watch()
+      .map(
+        (rows) => {
+          for (final row in rows)
+            row.read<String>('item_id'): (
+              track: TrackId(row.read<int>('id')),
+              targetInstall: row.readNullable<String>('target_install'),
+            ),
+        },
+      );
+
+  /// The version remembered for [key] whose row is still there. Reads only:
+  /// it answers while the version's source is gone, locked or offline.
+  Future<StoredMatch?> matchedOf(PlayKey key) async {
+    final row = await _db
+        .customSelect(
+          'SELECT t.id, m.target_install, m.target_card FROM play_matches m '
+          'JOIN tracks t ON t.uid = m.track_uid '
+          'WHERE m.from_install = ? AND m.item_id = ?',
+          variables: [
+            Variable<String>(key.installId),
+            Variable<String>(key.itemId),
+          ],
+        )
+        .getSingleOrNull();
+    if (row == null) return null;
+    return (
+      track: TrackId(row.read<int>('id')),
+      targetInstall: row.readNullable<String>('target_install'),
+      targetItemId: _cardOf(row.readNullable<String>('target_card'))?.id,
+    );
+  }
+
+  /// The song [track] was last remembered for; null when it is nobody's
+  /// version.
+  Future<PlayKey?> songOf(TrackId track) async {
+    final row = await _db
+        .customSelect(
+          'SELECT m.from_install, m.item_id FROM play_matches m '
+          'JOIN tracks t ON t.uid = m.track_uid WHERE t.id = ? '
+          'ORDER BY m.updated_at DESC LIMIT 1',
+          variables: [Variable<int>(track.value)],
+        )
+        .getSingleOrNull();
+    if (row == null) return null;
+    return (
+      installId: row.read<String>('from_install'),
+      itemId: row.read<String>('item_id'),
+    );
+  }
+
+  /// The songs of [fromInstall] whose remembered version is in Favorites,
+  /// live; equal sets do not notify again.
+  Stream<Set<String>> watchFavorites(String fromInstall) => _db
+      .customSelect(
+        'SELECT m.item_id FROM play_matches m '
+        'JOIN tracks t ON t.uid = m.track_uid '
+        'JOIN playlist_entries e ON e.track_id = t.id '
+        'JOIN playlists p ON p.id = e.playlist_id '
+        'WHERE m.from_install = ? AND p.uid = ? '
+        'AND p.deleted_at IS NULL AND e.deleted_at IS NULL',
+        variables: [
+          Variable<String>(fromInstall),
+          Variable<String>(favoritesPlaylistUid),
+        ],
+        readsFrom: {
+          _db.playMatches,
+          _db.tracks,
+          _db.playlistEntries,
+          _db.playlists,
+        },
+      )
+      .watch()
+      .map((rows) => {for (final r in rows) r.read<String>('item_id')})
+      .distinct(setEquals);
+
   /// Writes the track row of [card] and remembers it for [key]. A version the
   /// user chose is replaced only by [chosen].
   Future<TrackId> saveCard(
@@ -98,6 +199,17 @@ class PlayMatchStore {
     bool chosen = false,
     bool Function()? cancelled,
   }) => _remember(key, track, chosen: chosen, cancelled: cancelled);
+
+  /// The user's pick for [key] made up to [before] no longer stands: it cannot
+  /// play, and another version is about to be saved in its place.
+  Future<void> releasePick(PlayKey key, {required int before}) =>
+      (_db.update(_db.playMatches)..where(
+            (m) =>
+                m.fromInstall.equals(key.installId) &
+                m.itemId.equals(key.itemId) &
+                m.updatedAt.isSmallerOrEqualValue(before),
+          ))
+          .write(const PlayMatchesCompanion(chosen: Value(false)));
 
   Future<TrackId?> _libraryTrack(String uid) async {
     final row = await _db

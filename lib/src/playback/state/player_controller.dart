@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, listEquals;
 import 'package:logging/logging.dart';
 
 import '../../media/domain/play_context.dart';
@@ -332,6 +333,15 @@ class PlayerController implements PlaybackCommands {
   /// The entry the user asked for and that has not opened (or was seeked)
   /// since. Without a network playback does not move off it.
   int? _askedEntry;
+
+  /// Moves on whenever a play still being looked up elsewhere must be given
+  /// up: a queue entry is picked, playback is stopped or the queue cleared,
+  /// or the sleep timer runs out.
+  ValueListenable<int> get overrules => _overrules;
+  final _overrules = ValueNotifier(0);
+
+  /// Also for the sleep timer, whose minutes run out outside the player.
+  void overrulePendingPlays() => _overrules.value++;
 
   /// An asked song that never opened: a failure stops on it.
   bool _stopsOn(int entryId) => entryId == _askedEntry && !_loadedOk;
@@ -1018,16 +1028,20 @@ class PlayerController implements PlaybackCommands {
   /// A real state: the entry stays current, the engine is emptied and the
   /// position goes back to 0 (also the saved one), so Play starts the entry
   /// from the beginning.
-  Future<void> stop() => _cmd(() async {
-    _thaw();
-    _disarmPlayFade();
-    _intent = PlayIntent.stopped;
-    _failedStop = false;
-    _rewind();
-    _forceReload = true;
-    _pairedFailureToken = null;
-    _saveNow();
-  });
+  Future<void> stop() {
+    // On the press, not when its turn in the command queue comes.
+    overrulePendingPlays();
+    return _cmd(() async {
+      _thaw();
+      _disarmPlayFade();
+      _intent = PlayIntent.stopped;
+      _failedStop = false;
+      _rewind();
+      _forceReload = true;
+      _pairedFailureToken = null;
+      _saveNow();
+    });
+  }
 
   Future<void> next() => _cmd(() async {
     if (_queue.items.isEmpty) return;
@@ -1074,13 +1088,49 @@ class PlayerController implements PlaybackCommands {
     await _previousBody();
   });
 
-  Future<void> playEntry(int entryId) => _cmd(() async {
-    final i = _queue.indexOfEntry(entryId);
-    if (i < 0) return;
-    _jump(i);
-    _askedEntry = entryId;
-    _intent = PlayIntent.playing;
-  });
+  /// Plays [id] now without replacing the queue. [replacing] still queued:
+  /// [id] takes that entry's place. Else it goes right after the current
+  /// entry, ahead of the "play next" ones.
+  Future<void> playNow(TrackId id, {int? replacing}) {
+    // On the press, as [playEntry].
+    overrulePendingPlays();
+    return _chain.run(() async {
+      _throwIfAbandoned();
+      if (await _refused([id], 0)) return;
+      return _task(() async {
+        if (_queue.items.isEmpty) {
+          return _replaceQueue(
+            [id],
+            0,
+            false,
+            const PlayContext(PlayContextKind.queue),
+          );
+        }
+        final swaps = replacing != null && _queue.indexOfEntry(replacing) >= 0;
+        final edit = swaps
+            ? replaceEntry(_queue, replacing, id)
+            : insertNow(_queue, id, _keys);
+        final at = swaps ? _queue.indexOfEntry(replacing) : edit.next.current!;
+        await _applyEdit(edit);
+        if (_abandoned) return;
+        _jump(at);
+        _askedEntry = _queue.currentItem?.entryId;
+        _intent = PlayIntent.playing;
+      });
+    });
+  }
+
+  Future<void> playEntry(int entryId) {
+    // On the press, not when its turn in the command queue comes.
+    overrulePendingPlays();
+    return _cmd(() async {
+      final i = _queue.indexOfEntry(entryId);
+      if (i < 0) return;
+      _jump(i);
+      _askedEntry = entryId;
+      _intent = PlayIntent.playing;
+    });
+  }
 
   /// Makes the entry at play-order [index] current (a user action). With
   /// [loop], a counted repeat consumes one play instead of dropping the count.
@@ -1554,23 +1604,26 @@ class PlayerController implements PlaybackCommands {
   /// Empties the queue and the saved session: nothing is loaded, playback is
   /// stopped, shuffle and repeat stay. No undo. Does nothing on an empty
   /// queue. A database error leaves the queue as it was.
-  Future<void> clearQueue() => _cmd(() async {
-    if (_queue.items.isEmpty) return;
-    final cleared = _replacedNow(null);
-    await _repo.replace(const [], _nowMs());
-    if (_abandoned) return;
-    _queue = QueueState(shuffled: _queue.shuffled, repeat: _queue.repeat);
-    _context = null;
-    _policy = null;
-    _withheldFor = null;
-    _intent = PlayIntent.stopped;
-    _undo = null;
-    _resetPlayback();
-    _thaw();
-    _saver.writeNow(Duration.zero);
-    _writeSetting(contextSetting, null);
-    if (!_replacedCtrl.isClosed) _replacedCtrl.add(cleared);
-  });
+  Future<void> clearQueue() {
+    overrulePendingPlays();
+    return _cmd(() async {
+      if (_queue.items.isEmpty) return;
+      final cleared = _replacedNow(null);
+      await _repo.replace(const [], _nowMs());
+      if (_abandoned) return;
+      _queue = QueueState(shuffled: _queue.shuffled, repeat: _queue.repeat);
+      _context = null;
+      _policy = null;
+      _withheldFor = null;
+      _intent = PlayIntent.stopped;
+      _undo = null;
+      _resetPlayback();
+      _thaw();
+      _saver.writeNow(Duration.zero);
+      _writeSetting(contextSetting, null);
+      if (!_replacedCtrl.isClosed) _replacedCtrl.add(cleared);
+    });
+  }
 
   Future<UndoToken?> cleanup(CleanupKind kind) => _cmd(() async {
     final ids = switch (kind) {

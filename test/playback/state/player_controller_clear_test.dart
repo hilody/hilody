@@ -1,9 +1,12 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/state/match/match_states.dart';
 import 'package:hilody/src/playback/data/queue_repository.dart';
 import 'package:hilody/src/playback/domain/replaced_queue.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/session_restore.dart';
 
 import '../support/controller_harness.dart';
@@ -142,5 +145,21 @@ void main() {
     expect(h.c.queueState.items, isEmpty);
     expect(h.notices.whereType<QueueEnd>(), isEmpty);
     expect(cleared, hasLength(1));
+  });
+
+  test('clearing overrules a pending play on the press', () async {
+    await h.play();
+    await h.settle();
+    final clear = h.c.clearQueue();
+    expect(h.c.overrules.value, 1);
+    await clear;
+  });
+
+  test('the online lookups follow the overrules of the real player', () {
+    final container = ProviderContainer(
+      overrides: [playerControllerProvider.overrideWithValue(h.c)],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(playOverrulesProvider), same(h.c.overrules));
   });
 }
