@@ -183,7 +183,8 @@ void main() {
     matcher.answer = (_) =>
         _resting(DateTime.now().add(const Duration(days: 1)));
     final match = MatchAll(container, _songs(2));
-    await match.start();
+    unawaited(match.start());
+    await tester.pump(const Duration(seconds: 1));
     expect(matcher.ids, ['0', '1']);
     expect((match.state.value as MatchAllDone).skipped, 2);
   });
