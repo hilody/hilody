@@ -28,7 +28,7 @@ void main() {
 
   final old = packageOf(null, {'src/extra.js': "fetch('https://a.com')"});
   final next = packageOf(null, {
-    'src/extra.js': "fetch('https://a.com'); sleep(1); f('https://new.com')",
+    'src/extra.js': "fetch('https://a.com'); emit(1); f('https://new.com')",
   });
 
   Future<void> install(PluginPackage package) async {
@@ -69,7 +69,7 @@ void main() {
     final changes = (await held(_update))!.changes!;
     expect(changes.files, {'src/extra.js': FileChange.changed});
     expect(changes.newHosts, ['new.com']);
-    expect(changes.newApis, [PluginApi.sleep]);
+    expect(changes.newApis, [PluginApi.emit]);
   });
 
   test('an update still has its facts when the old folder is gone', () async {

@@ -45,11 +45,14 @@ final heldFactsProvider = FutureProvider.autoDispose
           final row = await ref
               .read(pluginRowsProvider)
               .liveById(held.installId);
+          // The screen was closed: nobody waits for the answer.
+          if (!ref.mounted) return null;
           if (row != null) installed = await _installedTexts(ref, row);
         } on Object catch (error) {
           _log.warning('Reading the old package failed: ${error.runtimeType}');
         }
       }
+      if (!ref.mounted) return null;
       return _view(
         run,
         (manifestText: package.manifestText, scripts: package.scripts),
