@@ -289,13 +289,20 @@ Iterable<String> _hostsOutsideText(String source, List<JsToken> tokens) sync* {
 /// for a file whose split into code and comments cannot be trusted. It may list
 /// one that is only mentioned; it must not miss one that is used.
 (Set<String>, Set<PluginApi>) _rawScan(String source) {
+  final decoded = unescapeJs(source);
   // Both as written and decoded: decoding can join a name to what is before it.
-  final text = '$source\n${unescapeJs(source)}';
+  final texts = [source, if (decoded != source) decoded];
   return (
-    {for (final piece in text.split(_quote)) ..._hostsIn(piece, goesOn: false)},
     {
-      for (final m in _word.allMatches(text)) ?pluginApiNames[m[0]],
-      if (text.toLowerCase().contains(webSessionHeader)) PluginApi.webSession,
+      for (final text in texts)
+        for (final piece in text.split(_quote))
+          if (piece.isNotEmpty) ..._hostsIn(piece, goesOn: false),
+    },
+    {
+      for (final text in texts)
+        for (final m in _word.allMatches(text)) ?pluginApiNames[m[0]],
+      if (decoded.toLowerCase().contains(webSessionHeader))
+        PluginApi.webSession,
     },
   );
 }

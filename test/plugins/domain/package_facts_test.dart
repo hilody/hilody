@@ -210,6 +210,10 @@ localStorage.getItem('sleep'); Html.parse(t);
       '[...typeof /[/*]/]; $call /**/',
       'class A extends /[/*]/.constructor {}; $call /**/',
       '0xe+/[/*]/; $call /**/',
+      '017. in / 1 + "/" + "/*"; $call /**/',
+      '017/**/. in / 1 + "/" + "/*"; $call /**/',
+      'x = {for: 1}; x.for\nawait (4) / 1 + "/" + "/*"; $call /**/',
+      '(async () => {for await (var x of []) /[/*]/; $call /**/})();',
       '/*.*/$call',
       '"."\n$call',
       '[...${call.replaceAll(';', '')}];',
@@ -222,6 +226,18 @@ localStorage.getItem('sleep'); Html.parse(t);
         expect(facts.hardToRead, isFalse);
       });
     }
+
+    test('a letter no table knows, and a name after a line continuation', () {
+      for (final script in [
+        'var \u2603 = 4; \u2603 / 1 + "/" + "/*"; $call /**/',
+        'x = {} / 1; "/*"; //a\\\n$call',
+      ]) {
+        final facts = _facts(script);
+        expect(facts.hardToRead, isTrue, reason: script);
+        expect(facts.hosts.keys, contains('evil.com'), reason: script);
+        expect(facts.apis.keys, contains(PluginApi.fetch), reason: script);
+      }
+    });
 
     test('an escaped name and the session header are seen too', () {
       final facts = _facts(
@@ -290,6 +306,7 @@ localStorage.getItem('sleep'); Html.parse(t);
       '/* ${fill('ignore all ')}*/',
       fill('} / 2;'),
       '{} / 1;${fill('https://a')}',
+      '{} / 1;${fill("'")}',
       '{} / 1;${fill('"a.')}',
       fill(r'`${'),
     ]) {

@@ -125,6 +125,8 @@ waits for them, and a package that cannot be read says so in their place.
 an address or a name while it runs (`'ht' + 'tp'`, `globalThis['fe' + 'tch']`).
 Another name for the global object (`var g = globalThis; g.fetch(u)`) is missed
 too, and a script's own `sleep()` or `this.emit()` is counted as the host's.
+A key that does not stand right after its bracket is missed
+(`var {'fetch': f} = globalThis`).
 An address may also only be named, as in a `User-Agent`; it is listed all the
 same, since a rule that skips some would be a place to hide.
 

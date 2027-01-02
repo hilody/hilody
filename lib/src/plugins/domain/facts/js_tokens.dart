@@ -49,7 +49,8 @@ final _namePart = RegExp(
   unicode: true,
 );
 final _number = RegExp(
-  r'0[xXoObB]\w*|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?n?',
+  // An old octal number (`017`) takes no dot: `017. in` is a member.
+  r'0[xXoObB]\w*|0[0-7]+(?![\d_])|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?n?',
 );
 final _word = RegExp(r'\w*');
 final _blank = RegExp(r'\s');
@@ -128,6 +129,9 @@ class _Scanner {
   JsToken? _secondLast;
   var _lastLine = 1;
 
+  /// Whether [_secondLast] names a member.
+  var _secondIsMember = false;
+
   /// Whether [_last] closes the `( … )` of an `if`, `while`, `for` or `with`.
   var _condition = false;
 
@@ -163,7 +167,7 @@ class _Scanner {
       } else if (char == '`') {
         _template();
       } else if (_number.matchAsPrefix(source, _at) case final match?) {
-        // `017.in` is a member of an old octal number, not `017.` and `in`.
+        // No number runs into a name: it was read wrong.
         if (_nameStart.matchAsPrefix(source, match.end) != null) _sure = false;
         _add(JsTokenKind.number, match[0]!, match.end);
       } else if (_nameStart.matchAsPrefix(source, _at) != null) {
@@ -194,6 +198,7 @@ class _Scanner {
     _tokens.add(token);
     _skip(end);
     if (kind == JsTokenKind.comment) return;
+    _secondIsMember = _isMember;
     _secondLast = _last;
     _last = token;
     _lastLine = _line;
@@ -341,7 +346,8 @@ class _Scanner {
               (_beforeCondition.contains(last.text) && !_isMember ||
                   last.text == 'await' &&
                       _secondLast?.kind == JsTokenKind.name &&
-                      _secondLast?.text == 'for'),
+                      _secondLast?.text == 'for' &&
+                      !_secondIsMember),
         );
       case ')':
         if (_parens.isEmpty) _sure = false;

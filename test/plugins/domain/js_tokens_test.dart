@@ -64,6 +64,8 @@ var other = "q=0.9,*/*"; // real
       'function f() {}\nvar r = /a/; a.of / 2; a?.in / 2; while (n --> 0);',
       'f(...a.b / 2); [...typeof /a/]; x = y => /a/; 0xe+/a/; 1e+5 / 2;',
       'class A extends /a/.constructor { #in = 1; b() { this.#in / 2; } }',
+      '017.in / 2; 017. in / 2; 017 /**/.in / 2; 08.5 / 2; 0.5.in / 2;',
+      'x.for\nawait (4) / 2; this.#for\nawait (4) / 2; for await (x of y) /a/;',
       'if/**/(1) /a/; /*if*/(4) / 2; "if"(4) / 2; for await (x of y) /a/;',
     ]) {
       test(code, () => expect(jsTokens(code).sure, isTrue));
@@ -82,7 +84,7 @@ var other = "q=0.9,*/*"; // real
       'a <!-- b',
       '--> b',
       '#!/usr/bin/env node',
-      '017.in / 1',
+      '1in / 1',
       '\u2603 / 1',
       "'open",
       '`open',
