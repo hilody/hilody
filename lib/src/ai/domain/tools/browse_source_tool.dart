@@ -17,6 +17,8 @@ class BrowseSourceTool extends AiTool {
       'the play count reported by the source, empty when unknown). '
       '`collections` rows '
       'are "ref|kind|title|artist"; `genres` and `tabs` rows are "ref|title". '
+      '`tabs` are the tabs of `home` and, on any page, the sections that can be '
+      'opened in full with `page: tab`. '
       '`info` gives title, artist, year, trackCount. `cut` counts cards '
       'dropped past `limit`; copy `next` to fetch the next page.';
 

@@ -43,7 +43,7 @@ extension _SourceCardMaterializer on SourcePortImpl {
       info: info,
       songCards: songCards,
       collectionCards: collectionCards,
-      tabs: tabs,
+      tabs: _withSectionTabs(info, tabs, page.sections),
       detailInfo: null,
       droppedByLimit: droppedByLimit,
       nextToken: includeNext ? page.next : null,
@@ -111,7 +111,7 @@ extension _SourceCardMaterializer on SourcePortImpl {
       info: info,
       songCards: keptSongs,
       collectionCards: keptCollections,
-      tabs: const [],
+      tabs: _withSectionTabs(info, const [], detail.sections),
       detailInfo: detailInfo,
       droppedByLimit: droppedByLimit,
       nextToken: detail.next,
@@ -120,6 +120,31 @@ extension _SourceCardMaterializer on SourcePortImpl {
       ctx: ctx,
       tracker: tracker,
     );
+  }
+
+  /// [tabs] plus one tab per titled section that can be opened in full (its
+  /// "see all" or lazy call). `browse` refuses `tab` on a source without it.
+  List<SourceTabRow> _withSectionTabs(
+    SourceInfo info,
+    List<SourceTabRow> tabs,
+    List<PageSection> sections,
+  ) {
+    if (!info.supportsPage(SourcePage.tab)) return tabs;
+    final byValue = {for (final t in tabs) t.value: t};
+    for (final s in sections) {
+      final title = s.title;
+      final call = s.moreCall ?? s.lazy;
+      if (title == null || call == null) continue;
+      final value = encodeScriptCallHandleValue(
+        script: call.script,
+        input: call.input,
+      );
+      byValue.putIfAbsent(
+        value,
+        () => SourceTabRow(value: value, title: title),
+      );
+    }
+    return byValue.values.toList();
   }
 
   Future<SourceAnswer> _budgetAndInsert({

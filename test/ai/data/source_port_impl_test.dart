@@ -1687,7 +1687,103 @@ void main() {
       ]);
     });
 
-    test('home with tabs returns tab list and first tab non-lazy sections, skipping lazy sections', () async {
+    RunOk artistWithSections() => RunOk(
+      jsonEncode({
+        'title': 'Ed',
+        'sections': [
+          {
+            'title': 'Popular',
+            'items': [
+              {'id': 't1', 'title': 'Top'},
+            ],
+            'more': {'script': 'tab', 'input': 'pop_all'},
+          },
+          {'title': 'Albums', 'script': 'tab', 'input': 'albums_all'},
+          {'title': 'Albums again', 'script': 'tab', 'input': 'albums_all'},
+          {'script': 'tab', 'input': 'untitled'},
+          {
+            'title': 'No more',
+            'items': [
+              {'id': 't2', 'title': 'Other'},
+            ],
+          },
+        ],
+      }),
+    );
+
+    SourceCallCtx openCtx() => SourceCallCtx(
+      cancelled: () => false,
+      recordSent: (_) async => true,
+      pickRows: keepEveryRow,
+    );
+
+    test(
+      'sections that open in full are tabs, and page tab runs them',
+      () async {
+        runner.answer(idA, 'music.artist', artistWithSections());
+        runner.answer(
+          idA,
+          'tab',
+          RunOk(
+            jsonEncode({
+              'items': [
+                {'id': 't3', 'title': 'Deep Cut'},
+              ],
+            }),
+          ),
+        );
+        final port = makePort();
+        final artist = await port.browse(
+          SourceTarget.install(idA),
+          SourcePage.artist,
+          value: 'art_1',
+          limit: 20,
+          ctx: openCtx(),
+        ) as SourceOk;
+        expect(artist.tabs.map((t) => t.title), ['Popular', 'Albums']);
+
+        final opened = await port.browse(
+          SourceTarget.install(idA),
+          SourcePage.tab,
+          value: artist.tabs.first.value,
+          limit: 20,
+          ctx: openCtx(),
+        ) as SourceOk;
+        expect(runner.calls.last.script, 'tab');
+        expect(runner.calls.last.input, {'input': 'pop_all'});
+        expect(opened.songs.map((s) => s.title), ['Deep Cut']);
+      },
+    );
+
+    test('a source without home gets no section tabs', () async {
+      view = OnlineSourcesView(
+        unlocked: true,
+        currentId: idA,
+        rows: [
+          SourceRowData(
+            installId: idA,
+            name: 'YouTube',
+            capabilities: const OnlineCapabilities(artist: true),
+            locked: false,
+            pinned: false,
+            usedAt: null,
+            isCurrent: true,
+            broken: false,
+          ),
+        ],
+      );
+      runner.answer(idA, 'music.artist', artistWithSections());
+      final ans = await makePort().browse(
+        SourceTarget.install(idA),
+        SourcePage.artist,
+        value: 'art_1',
+        limit: 20,
+        ctx: openCtx(),
+      );
+      expect((ans as SourceOk).tabs, isEmpty);
+    });
+
+    test('home with tabs returns tab list and first tab non-lazy sections, lazy sections as tabs', () async {
       runner.answer(
         idA,
         'music.home',
@@ -1712,6 +1808,7 @@ void main() {
                 ],
               },
               {'title': 'Lazy Later', 'script': 'tab', 'input': 'lazy_1'},
+              {'title': 'Charts again', 'script': 'tab', 'input': 'charts'},
             ],
           }),
           contactedHosts: const ['tab.example'],
@@ -1730,7 +1827,7 @@ void main() {
         ),
       );
       final ok = ans as SourceOk;
-      expect(ok.tabs.map((t) => t.title), ['Featured', 'Charts']);
+      expect(ok.tabs.map((t) => t.title), ['Featured', 'Charts', 'Lazy Later']);
       expect(ok.songs.map((s) => s.title), ['Featured Song']);
       expect(ok.sent.runs, hasLength(2));
       expect(ok.sent.hosts, ['home.example', 'tab.example']);
