@@ -49,10 +49,11 @@ default); every `encode` throws `ArgumentError` on limit violations.
 |---|---|---|
 | `ai.default_permission` | `ask` | `readOnly`, `ask`, `auto` (`AiPermission`) for new chats |
 | `ai.instructions` | `''` | Standing user instructions, <= `instructionsMaxChars` (`2000` code points) |
-| `ai.tools.<group>` | `true` | 12 per-group privacy switches (`AiToolGroup`, including `online_sources`) |
+| `ai.tools.<group>` | `true` | 13 per-group privacy switches (`AiToolGroup`, including `online_sources` and `web_search`). The tools page and its count show only the groups the engine has a tool in (`aiShownToolGroupsProvider`) |
 | `ai.var_bypass` | `false` | Allows prompt variables to read from a disabled tool group |
 | `ai.auto_ask` | `true` | Shows confirmation dialog before enabling `auto` permission |
 | `ai.last_plugin` | `null` | Last-used `ai-chat` plugin `installId` |
+| `ai.web_plugin` | `null` | Picked `web` plugin `installId`; left out of backups |
 | `ai.prompts` | builtin list | Prompt templates in display order; unreadable items kept as `PromptTemplate.unknown` |
 
 ## Tools, privacy groups, and adapter workarounds
@@ -269,6 +270,26 @@ the error and stack trace while storing `'tool failed'`.
       own, with the session when it is allowed, and may count in the account's
       history on the site. The AI gets no `music.stream` answer, but `get_lyrics`
       reads the lyrics that lookup stored.
+
+## Web search port
+
+No tool uses it yet. `ToolEnv.web` (`WebSearchPort`, `WebSearchPortImpl`) runs
+the `web.search` script of one `web` plugin
+([contract](plugin-host-api.md#web-scripts)), chosen at every search by
+`resolveWebPlugin`: the picked one (`ai.web_plugin`), else the only one
+installed; with several and none picked nothing is sent (`needsChoice`). The
+query is recorded with `recordSent` before the plugin runs, and the plugin's
+error message goes nowhere.
+
+- A `SentPart` with a `web.search` run counts in `TurnItemUsage.webRuns`
+  (`maxWebRunsPerTurn = 3`), never in the music-source counts; flattening folds
+  it into `SourceUsagePart.webRuns`, and `turnReadSources` still sees the read.
+- `WebSourcesPart` (on the tool row: service name, ids, titles and addresses, no
+  snippets) survives flattening; a row that holds nothing else is not drawn.
+- `AskedToolsPart` (on the user message) names the tools the message asks for;
+  `AiTool.onlyWhenAsked` marks a tool offered only then.
+- A confirm card with an unknown `askReason` keeps its state and shows no
+  special reason.
 
 ## Sources kept from the AI
 
