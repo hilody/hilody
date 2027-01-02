@@ -8,6 +8,7 @@ import '../domain/settings/builtin_templates.dart';
 import '../domain/settings/chat_plugin_choice.dart';
 import '../domain/settings/tool_groups.dart';
 import '../domain/variables/template_analysis.dart';
+import 'chat_providers.dart';
 
 final aiDefaultPermissionProvider = settingNotifierProvider(
   aiDefaultPermissionSetting,
@@ -17,6 +18,7 @@ final aiVarBypassProvider = settingNotifierProvider(aiVarBypassSetting);
 final aiAutoAskProvider = settingNotifierProvider(aiAutoAskSetting);
 final aiLastPluginProvider = settingNotifierProvider(aiLastPluginSetting);
 final aiPromptsProvider = settingNotifierProvider(aiPromptsSetting);
+final aiWebPluginProvider = settingNotifierProvider(aiWebPluginSetting);
 
 // One provider per key, built once: `settingNotifierProvider` makes a new
 // provider on each call.
@@ -31,10 +33,22 @@ NotifierProvider<SettingNotifier<bool>, bool> aiToolGroupProvider(
   AiToolGroup group,
 ) => _toolGroupProviders[group]!;
 
-/// How many tool groups are on.
+/// The groups with a switch to show, in the order of [AiToolGroup]: those the
+/// engine has a tool in.
+final aiShownToolGroupsProvider = Provider<List<AiToolGroup>>((ref) {
+  final used = {for (final t in ref.watch(aiToolRegistryProvider).all) t.group};
+  return [
+    for (final g in AiToolGroup.values)
+      if (used.contains(g)) g,
+  ];
+});
+
+/// How many of the shown tool groups are on.
 final aiToolsOnCountProvider = Provider<int>(
-  (ref) =>
-      AiToolGroup.values.where((g) => ref.watch(aiToolGroupProvider(g))).length,
+  (ref) => ref
+      .watch(aiShownToolGroupsProvider)
+      .where((g) => ref.watch(aiToolGroupProvider(g)))
+      .length,
 );
 
 /// The prompts the list shows (not one this version cannot read or has no

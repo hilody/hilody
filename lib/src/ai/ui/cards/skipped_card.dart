@@ -66,6 +66,7 @@ Widget buildSkippedActionCard(
         ExecRefusal.pluginChanged => l10n.aiChatCardWhyPluginChanged,
         ExecRefusal.modelChanged => l10n.aiChatCardWhyModelChanged,
         ExecRefusal.hashMismatch => l10n.aiChatCardWhyChangedAfterAllow,
+        ExecRefusal.notAsked => l10n.aiChatCardWhyNotAsked,
         _ => l10n.aiChatCardWhyNotAllowed,
       },
       SkipReason.interrupted =>

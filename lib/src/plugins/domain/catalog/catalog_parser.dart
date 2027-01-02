@@ -5,6 +5,7 @@ import '../../../foundation/result.dart';
 import '../contract/shared_limits.dart';
 import '../package/json_read.dart';
 import '../package/manifest_rules.dart' show maxScripts;
+import '../package/old_script_names.dart' show oldFormKind;
 import '../package/package_limits.dart';
 import '../package/package_problem.dart';
 import '../package/plugin_languages.dart';
@@ -106,7 +107,7 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
   if (scripts == null && type is! String) return null;
   // What gives no kind is kept (see `needsNewerApp`).
   final kind = scripts == null
-      ? PluginKind.fromWire(type)
+      ? oldFormKind(type)
       : pluginKindOf(scripts, usesAi: declaredAi);
   final usesAi = scripts == null
       ? kind == PluginKind.aiTranslate || kind == PluginKind.aiChat

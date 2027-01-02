@@ -66,7 +66,7 @@ void main() {
     expect(c.read(aiLastPluginProvider), isNull);
     expect(c.read(aiPromptsProvider), defaultPromptTemplates());
     expect(c.read(aiPromptsProvider), hasLength(6));
-    expect(AiToolGroup.values, hasLength(12));
+    expect(AiToolGroup.values, hasLength(13));
     for (final g in AiToolGroup.values) {
       expect(c.read(aiToolGroupProvider(g)), isTrue, reason: g.name);
     }

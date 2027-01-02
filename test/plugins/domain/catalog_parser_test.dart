@@ -240,6 +240,24 @@ void main() {
       );
     });
 
+    test('an entry by type only has no kind when the kind had no old form', () {
+      final bytes = utf8.encode(
+        jsonEncode(
+          catalogJson([
+            entryJson({'slug': 'w', 'type': 'web'}),
+          ]),
+        ),
+      );
+      final result = parseCatalog(
+        Uint8List.fromList(bytes),
+        catalogUrl,
+        isReferenceAllowed: allowAll,
+      );
+      final entry =
+          (result as Ok<Catalog, CatalogProblem>).value.entries.single;
+      expect(entry.kind, isNull);
+    });
+
     test('a leading BOM is tolerated', () {
       final bytes = Uint8List.fromList([
         0xEF,

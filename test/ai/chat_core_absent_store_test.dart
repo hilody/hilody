@@ -12,6 +12,7 @@ import 'package:hilody/src/plugins/state/store_ops.dart';
 import 'package:hilody/src/plugins/state/store_items_provider.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
+import 'package:hilody/src/plugins/state/web_plugins_usable_provider.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
 import 'package:hilody/src/screens/plugins/store/store_filter_body.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -117,6 +118,32 @@ void main() {
       expect(chip('Lyrics'), findsOneWidget);
       expect(chip('AI chat'), findsNothing);
     });
+
+    for (final usable in [false, true]) {
+      testWidgets('$shell: the web search chip shows only when a tool can '
+          'use it: $usable', (tester) async {
+        await pumpPlugins(
+          tester,
+          StoreFixture(
+            items: [itemOf('l', StoreItemState.notInstalled)],
+            repos: const [
+              RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 1),
+            ],
+          ),
+          size: size,
+          overrides: [webPluginsUsableProvider.overrideWithValue(usable)],
+        );
+        await tester.tap(byIconButton('Filter'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(StoreFilterBody),
+            matching: find.widgetWithText(KChip, 'Web search'),
+          ),
+          usable ? findsOneWidget : findsNothing,
+        );
+      });
+    }
 
     testWidgets('$shell: a chat plugin page has no "Ask AI" row', (
       tester,

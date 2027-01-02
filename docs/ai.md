@@ -49,10 +49,11 @@ default); every `encode` throws `ArgumentError` on limit violations.
 |---|---|---|
 | `ai.default_permission` | `ask` | `readOnly`, `ask`, `auto` (`AiPermission`) for new chats |
 | `ai.instructions` | `''` | Standing user instructions, <= `instructionsMaxChars` (`2000` code points) |
-| `ai.tools.<group>` | `true` | 12 per-group privacy switches (`AiToolGroup`, including `online_sources`) |
+| `ai.tools.<group>` | `true` | 13 per-group privacy switches (`AiToolGroup`, including `online_sources` and `web_search`). The tools page and its count show only the groups the engine has a tool in (`aiShownToolGroupsProvider`) |
 | `ai.var_bypass` | `false` | Allows prompt variables to read from a disabled tool group |
 | `ai.auto_ask` | `true` | Shows confirmation dialog before enabling `auto` permission |
 | `ai.last_plugin` | `null` | Last-used `ai-chat` plugin `installId` |
+| `ai.web_plugin` | `null` | Picked `web` plugin `installId`; left out of backups |
 | `ai.prompts` | builtin list | Prompt templates in display order; unreadable items kept as `PromptTemplate.unknown` |
 
 ## Tools, privacy groups, and adapter workarounds
@@ -67,6 +68,11 @@ refuse them. The skill of the latest user message narrows the offered tools
 (`offeredTools(allowed:)`, from `skillToolScope`): a call to a tool it does not
 list is a parser refusal, stored `skipped`; `mayExecute` knows nothing of
 skills.
+A tool that is `onlyWhenAsked` is offered only for a message that asks for it
+(`AskedToolsPart`, written by `HilodyChatCore.prepare` from
+`PrepareRequest.askedTools`, so a retry asks again). Asked for, it passes the
+skill's list but not the group switch, and `mayExecute` refuses it otherwise
+(`notAsked`).
 While it does, an older turn that called a tool the request does not offer is
 sent as text (`buildChatInput`): a provider may refuse such calls, and a model
 may repeat them. A turn sent as text that has no text of its own says in one
@@ -256,12 +262,14 @@ the error and stack trace while storing `'tool failed'`.
       that name a source; stop after rate
       limit) bound outbound calls, and in `auto` mode destructive writes
       (`play_tracks`, `remove_from_queue`, `remove_from_playlist`;
-      `AiTool.destructive`) require confirmation after a source read in the
-      same turn, prompt injection inside returned titles could still attempt to
+      `AiTool.destructive`) require confirmation once any turn of the chat has
+      read a music source or the web, prompt injection inside returned titles could still attempt to
       steer follow-up `query` strings or non-destructive Auto-mode writes
-      (`queue_tracks`, `create_playlist`, `add_to_playlist`). The rule covers
-      only the turn that read a source: after the user's next message, a
-      destructive Auto-mode write runs without a card again. Signed-in source
+      (`queue_tracks`, `create_playlist`, `add_to_playlist`). The mark comes
+      from the stored rows (`SentPart`, or `SourceUsagePart` once a turn is
+      flattened), so it holds after a restart. The card says whether this turn
+      (`autoAfterSource`, `autoAfterWeb`) or an earlier one
+      (`autoAfterEarlierRead`) did the reading. Signed-in source
       plugins send requests with the user's configured account.
     - **Web sign-in:** the AI's own source runs never carry the plugin's
       signed-in web session. A song the AI plays or queues is the user's
@@ -269,6 +277,48 @@ the error and stack trace while storing `'tool failed'`.
       own, with the session when it is allowed, and may count in the account's
       history on the site. The AI gets no `music.stream` answer, but `get_lyrics`
       reads the lyrics that lookup stored.
+
+## Web search port
+
+`web_search` (`tools/web_tools.dart`, `webToolProvider`) is built but not yet
+registered by the chat engine. `ToolEnv.web` (`WebSearchPort`, `WebSearchPortImpl`) runs
+the `web.search` script of one `web` plugin
+([contract](plugin-host-api.md#web-scripts)), chosen at every search by
+`resolveWebPlugin`: the picked one (`ai.web_plugin`), else the only one
+installed; with several and none picked nothing is sent (`needsChoice`). The
+query is recorded with `recordSent` before the plugin runs, and the plugin's
+error message goes nowhere.
+
+The tool takes only `query` and is offered only when asked; only then does the
+system prompt tell the model to search first and to cite as `[[s:ID]]`. It returns
+`{items: [{id, title, site, date, text}], total}` within 16 KiB, with ids
+`w<row>.<n>` and no addresses; `title`, `site` and `text` cannot close a data
+fence or a skill block. The addresses of the items sent go to `WebSourcesPart`.
+Errors are fixed texts (`webSearchErrorText`). A fourth search of a turn is a
+plain error, so the turn still ends with an answer; a plugin that was rate
+limited in the turn is not run again in it. A refused key or a used-up quota
+sets no such mark, so fixing the key and retrying works.
+
+An older turn that called `web_search` is always sent as text
+(`buildChatInput`): page text must not be read again by a turn that no longer
+counts as having just read it. The stored rows and sources do not change. A
+follow-up gets the earlier answer, not the snippets.
+
+A web page can still steer the words of an answer, or one later search (3 per
+message, 200 characters, shown in full on its card, sent only to the plugin the
+user picked). A skill's tool picker does not list a tool that waits to be
+asked for.
+
+- A `SentPart` with a `web.search` run counts in `TurnItemUsage.webRuns`
+  (`maxWebRunsPerTurn = 3`), never in the music-source counts; flattening folds
+  it into `SourceUsagePart.webRuns`, and `turnReadSources` still sees the read.
+- `WebSourcesPart` (on the tool row: service name, ids, titles and addresses, no
+  snippets) survives flattening; a row that holds nothing else is not drawn.
+- `AskedToolsPart` (on the user message) names the tools the message asks for.
+- A destructive write that asks in Auto mode after a web search stores
+  `autoAfterWeb`, also when the turn read a music source too.
+- A confirm card with an unknown `askReason` keeps its state and shows no
+  special reason.
 
 ## Sources kept from the AI
 
@@ -632,8 +682,8 @@ mixed library; a tool with required arguments has to declare them there.
   2. writes are refused in `AiPermission.readOnly`, in `AiPermission.ask` when
      `approvedHash == null`, and in `AiPermission.auto` when `tool.destructive`
      and `turnReadSources` (any stored `SentPart` with `state != nothing` or
-     flattened `SourceUsagePart` with runs > 0, checked by `turnReadSources` in
-     `item_caps.dart`) and `approvedHash == null` (`ExecRefusal.notApproved`).
+     flattened `SourceUsagePart` with runs > 0, in any turn of the chat, checked
+     by `turnReadSources` in `item_caps.dart`) and `approvedHash == null` (`ExecRefusal.notApproved`).
      A tool with `AiTool.readsOutside` (by default every tool that is not
      built in, and the `onlineSources` group) counts as such a read: one that
      ran and reported nothing is stored as `SentPart(started)`, except a

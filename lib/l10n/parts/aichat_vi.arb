@@ -1032,6 +1032,7 @@
   "@aiChatCardWhyChangedAfterAllow": {
     "description": "Reason line of a card refused after the user allowed it."
   },
+  "aiChatCardWhyNotAsked": "Tin nhắn không gọi công cụ này.",
   "aiChatCardWhyNotAllowed": "Việc này không còn được phép chạy.",
   "@aiChatCardWhyNotAllowed": {
     "description": "Reason line of a card refused after the user allowed it."
@@ -1719,6 +1720,8 @@
     }
   },
   "aiChatCardAutoAfterSource": "Vì AI vừa đọc kết quả từ nguồn online.",
+  "aiChatCardAutoAfterWeb": "Vì AI vừa đọc trang web.",
+  "aiChatCardAutoAfterEarlierRead": "Vì cuộc này đã đọc nội dung từ bên ngoài.",
   "aiChatSkillManage": "Quản lý skill",
   "aiChatSkillStore": "Tìm trong cửa hàng",
   "@aiChatSkillStore": {},

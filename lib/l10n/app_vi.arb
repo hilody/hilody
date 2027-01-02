@@ -8004,6 +8004,9 @@
   "pluginsKindHelpStreaming": "Tìm và phát nhạc từ một dịch vụ trực tuyến.",
   "pluginsKindAiChat": "Trò chuyện AI",
   "pluginsKindHelpAiChat": "Kết nối một dịch vụ AI để trò chuyện.",
+  "pluginsKindWeb": "Tìm web",
+  "pluginsKindNounWeb": "Plugin tìm web",
+  "pluginsKindHelpWeb": "Kết nối một dịch vụ tìm web cho Trợ lý AI.",
   "pluginsKindMetadata": "Metadata",
   "pluginsKindHelpMetadata": "Tìm thông tin bài hát để điền vào tag.",
   "pluginsAuthorUnknown": "Không rõ tác giả",
@@ -8779,6 +8782,7 @@
   "pluginsAbilityRomanizeAi": "Phiên âm lời bằng AI",
   "pluginsAbilityMetadata": "Tìm thông tin bài hát để điền vào tag",
   "pluginsAbilityAiChat": "Kết nối một dịch vụ AI để trò chuyện",
+  "pluginsAbilityWeb": "Tìm trên web cho Trợ lý AI",
   "pluginsPageData": "Dữ liệu",
   "pluginsPageOwnStorage": "Bộ nhớ riêng của plugin",
   "pluginsPageSavedLyrics": "Lời đã lưu từ nguồn này",
@@ -10474,6 +10478,7 @@
   "@aiChatCardWhyChangedAfterAllow": {
     "description": "Reason line of a card refused after the user allowed it."
   },
+  "aiChatCardWhyNotAsked": "Tin nhắn không gọi công cụ này.",
   "aiChatCardWhyNotAllowed": "Việc này không còn được phép chạy.",
   "@aiChatCardWhyNotAllowed": {
     "description": "Reason line of a card refused after the user allowed it."
@@ -11289,6 +11294,8 @@
     }
   },
   "aiChatCardAutoAfterSource": "Vì AI vừa đọc kết quả từ nguồn online.",
+  "aiChatCardAutoAfterWeb": "Vì AI vừa đọc trang web.",
+  "aiChatCardAutoAfterEarlierRead": "Vì cuộc này đã đọc nội dung từ bên ngoài.",
   "aiChatSkillManage": "Quản lý skill",
   "aiChatSkillStore": "Tìm trong cửa hàng",
   "@aiChatSkillStore": {},
@@ -11529,6 +11536,8 @@
   "aiSetToolPlaylistsDesc": "Tên, số bài và các bài trong playlist",
   "aiSetToolOnlineSources": "Nguồn nhạc online",
   "aiSetToolOnlineSourcesDesc": "Tìm và xem nhạc trên nguồn bạn đã cài. Chữ tìm được gửi tới nguồn đó; nguồn đã đăng nhập thì tài khoản đi kèm.",
+  "aiSetToolWebSearch": "Tìm web",
+  "aiSetToolWebSearchDesc": "Tìm trên web. Câu tìm được gửi tới dịch vụ tìm web bạn đã cài.",
   "aiSetToolPlayControl": "Điều khiển phát",
   "aiSetToolPlayControlDesc": "Phát bài",
   "aiSetToolQueueEdit": "Sửa hàng đợi",

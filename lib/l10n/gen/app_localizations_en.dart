@@ -12111,6 +12111,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Connects an AI service you can chat with.';
 
   @override
+  String get pluginsKindWeb => 'Web search';
+
+  @override
+  String get pluginsKindNounWeb => 'Web search plugin';
+
+  @override
+  String get pluginsKindHelpWeb =>
+      'Connects a web search service for the AI assistant.';
+
+  @override
   String get pluginsKindMetadata => 'Metadata';
 
   @override
@@ -13113,6 +13123,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsAbilityAiChat => 'Connects an AI service you can chat with';
+
+  @override
+  String get pluginsAbilityWeb => 'Searches the web for the AI assistant';
 
   @override
   String get pluginsPageData => 'Data';
@@ -14888,6 +14901,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This changed after you allowed it, so Hilody did not run it.';
 
   @override
+  String get aiChatCardWhyNotAsked => 'Your message did not ask for this tool.';
+
+  @override
   String get aiChatCardWhyNotAllowed => 'This is no longer allowed to run.';
 
   @override
@@ -15767,6 +15783,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Because the AI just read results from an online source.';
 
   @override
+  String get aiChatCardAutoAfterWeb => 'Because the AI just read web pages.';
+
+  @override
+  String get aiChatCardAutoAfterEarlierRead =>
+      'Because this chat has read content from outside the app.';
+
+  @override
   String get aiChatSkillManage => 'Manage skills';
 
   @override
@@ -16048,6 +16071,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiSetToolOnlineSourcesDesc =>
       'Search and browse music on sources you installed. Search queries are sent to that source, along with your account if signed in.';
+
+  @override
+  String get aiSetToolWebSearch => 'Web search';
+
+  @override
+  String get aiSetToolWebSearchDesc =>
+      'Search the web. Search queries are sent to the web search service you installed.';
 
   @override
   String get aiSetToolPlayControl => 'Playback control';

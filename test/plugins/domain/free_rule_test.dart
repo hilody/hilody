@@ -175,6 +175,7 @@ void main() {
     expect(of(PluginKind.aiTranslate), FreeSlot.translation);
     expect(of(PluginKind.metadata), FreeSlot.metadata);
     expect(of(PluginKind.aiChat), FreeSlot.aiChat);
+    expect(of(PluginKind.web), isNull);
     expect(of(PluginKind.streaming), isNull);
     expect(freeSlotOf(PluginKind.streaming, playsMusic: true), FreeSlot.music);
     expect(of(null), isNull);

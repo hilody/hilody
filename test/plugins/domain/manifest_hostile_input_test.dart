@@ -117,6 +117,9 @@ void main() {
       PluginKind.streaming: streamingManifest(),
       PluginKind.metadata: metadataManifest(),
       PluginKind.aiChat: chatManifest(),
+      PluginKind.web: metadataManifest(
+        (j) => j['script'] = <String, Object?>{'web.search': 'search.js'},
+      ),
     };
     for (final MapEntry(key: kind, value: json) in manifests.entries) {
       test(kind.wire, () => expect(parseOk(json).kind, kind));

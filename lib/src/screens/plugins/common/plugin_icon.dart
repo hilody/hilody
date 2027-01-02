@@ -50,6 +50,7 @@ class PluginIcon extends ConsumerWidget {
     PluginKind.streaming => KIcons.online,
     PluginKind.metadata => KIcons.artists,
     PluginKind.aiChat => KIcons.ai,
+    PluginKind.web => KIcons.onlineSearch,
     null => KIcons.extension,
   };
 }

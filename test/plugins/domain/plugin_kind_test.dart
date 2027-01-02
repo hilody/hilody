@@ -57,6 +57,26 @@ const _now = {
 };
 
 void main() {
+  group('the web role', () {
+    test('a package with only web.search is a web plugin', () {
+      expect(_kind(['web.search']), PluginKind.web);
+    });
+
+    test('an unknown web verb, or web with usesAi, is refused', () {
+      expect(_kind(['web.foo']), isNull);
+      expect(_kind(['web.search'], ai: true), isNull);
+    });
+
+    test('web next to another role leaves that role\'s kind', () {
+      expect(_kind(['chat.reply', 'web.search']), PluginKind.aiChat);
+      expect(_kind(['music.search', 'web.search']), PluginKind.streaming);
+      expect(
+        _kind(['translate.lines', 'romanize.lines', 'web.search'], ai: true),
+        PluginKind.aiTranslate,
+      );
+    });
+  });
+
   test('one known role gives its kind, with and without an AI', () {
     expect(_kind(['music.search']), PluginKind.streaming);
     expect(_kind(['lyrics.search', 'lyrics.get']), PluginKind.lyrics);
@@ -193,6 +213,27 @@ void main() {
       expect(before.usesAi, after.usesAi, reason: file.path);
       expect(before.oldForm, isTrue, reason: file.path);
       expect(after.oldForm, isFalse, reason: file.path);
+    }
+  });
+
+  test('a kind that never had an old form is refused, not a crash', () {
+    for (final script in ['search', 'web.find']) {
+      final result = parseManifest(
+        jsonEncode({
+          'metadata': {
+            'apiVersion': 1,
+            'type': 'web',
+            'name': 'N',
+            'version': 1,
+          },
+          'script': {script: 's.js'},
+        }),
+      );
+      expect(
+        result,
+        isA<Err<PluginManifest, List<PackageProblem>>>(),
+        reason: script,
+      );
     }
   });
 

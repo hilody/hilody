@@ -29,8 +29,10 @@ import '../data/source_port_impl.dart';
 import '../data/tool_env_impl.dart';
 import '../data/tool_env_player.dart';
 import '../data/tool_env_write.dart';
+import '../data/web_search_port_impl.dart';
 import '../domain/tools/source_port.dart';
 import '../domain/tools/tool_env.dart';
+import 'web_search_choice.dart';
 
 /// How the session builds its tool env; tests override it with fakes.
 final toolEnvFactoryProvider = Provider<ToolEnv Function(Ref ref)>(
@@ -109,6 +111,13 @@ ToolEnv buildToolEnv(Ref ref) {
       readBrowseClient: () => ref.read(onlineBrowseClientProvider),
       readTrackWriter: () => ref.read(onlineTrackWriterProvider),
       readDb: () => ref.read(appDatabaseProvider),
+    ),
+    web: WebSearchPortImpl(
+      readPlugins: () => readWebPlugins(ref),
+      readPluginRows: () => ref.read(pluginRowsProvider),
+      readConfigStore: () => ref.read(pluginConfigStoreProvider),
+      readPauses: () => ref.read(pluginPausesProvider),
+      readRunner: () => ref.read(pluginRunnerProvider),
     ),
   );
 }

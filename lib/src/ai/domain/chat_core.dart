@@ -73,6 +73,7 @@ class PrepareRequest {
     required this.maxPartsBytes,
     required this.varBypass,
     required this.shortVersion,
+    this.askedTools = const {},
   });
 
   final String text;
@@ -91,6 +92,9 @@ class PrepareRequest {
 
   /// Sends the short form of values over the size limit.
   final bool shortVersion;
+
+  /// Tools this message asks for by name.
+  final Set<String> askedTools;
 }
 
 /// The turns of one conversation.

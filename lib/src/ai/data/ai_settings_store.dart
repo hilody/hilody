@@ -79,6 +79,18 @@ final Setting<String?> aiLastPluginSetting = Setting<String?>(
   encode: (v) => v,
 );
 
+/// `ai.web_plugin`: install id of the web search plugin the user picked; null =
+/// none. Which one a search uses is `resolveWebPlugin`'s job.
+final Setting<String?> aiWebPluginSetting = Setting<String?>(
+  'ai.web_plugin',
+  null,
+  decode: (json) {
+    if (json == null || json is String) return json as String?;
+    throw FormatException('not a string: $json');
+  },
+  encode: (v) => v,
+);
+
 /// `ai.prompts`: the prompt templates, in display order. An item this app
 /// cannot read stays in the list as an unknown template; only a stored value
 /// that is not a list at all resets to the builtin list.

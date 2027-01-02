@@ -24,7 +24,7 @@ List<Map<String, Object?>> skillWireParts(
     _text('<skill-$boundary name="$name">'),
     ...wireParts([
       for (final p in skill.content)
-        if (p is TextPart) TextPart(_skillSafe(p.text)) else p,
+        if (p is TextPart) TextPart(skillSafe(p.text)) else p,
     ]),
     if (toolNames != null)
       _text(
@@ -39,8 +39,8 @@ List<Map<String, Object?>> skillWireParts(
 
 Map<String, Object?> _text(String text) => {'type': 'text', 'text': text};
 
-/// Skill text can neither fake a data fence nor a skill marker.
-String _skillSafe(String text) => fenceSafe(text).replaceAllMapped(
+/// [text] can neither fake a data fence nor a skill marker.
+String skillSafe(String text) => fenceSafe(text).replaceAllMapped(
   RegExp('<(/?)skill-', caseSensitive: false),
   (m) => '<${m[1]} skill-',
 );

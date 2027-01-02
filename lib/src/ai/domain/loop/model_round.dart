@@ -9,8 +9,10 @@ import '../output/chat_outcome.dart';
 import '../output/chat_output_parser.dart';
 import '../output/outcome_mapper.dart';
 import '../permission.dart';
+import '../settings/tool_groups.dart';
 import '../tools/ai_tool.dart';
 import '../tools/item_caps.dart';
+import '../tools/web_search_port.dart';
 import 'card_results.dart';
 import 'loop_actions.dart';
 import 'loop_context.dart';
@@ -67,13 +69,14 @@ class ModelRound {
       );
     }
     final settings = await ctx.env.settings();
+    final userParts = snap.turn?.user.message.parts ?? const <AiPart>[];
     final offered = offeredTools(
       ctx.env.registry,
       permission: conversation.permission,
       groupEnabled: settings.groupEnabled,
       modelSupportsTools: plugin.capabilities.tools,
-      allowed: skillToolScope(snap.turn?.user.message.parts ?? const [])
-          ?.toSet(),
+      allowed: skillToolScope(userParts)?.toSet(),
+      asked: askedTools(userParts),
     );
     // The only read of the whole transcript with its blobs.
     final history = await ctx.store.history(ctx.conversationId);
@@ -91,6 +94,7 @@ class ModelRound {
         permission: conversation.permission,
         boundary: boundary,
         instructions: settings.instructions,
+        webSearch: offered.any((t) => t.name == webSearchToolName),
       ),
       boundary: boundary,
       finalRound: action.finalRound,
@@ -157,11 +161,16 @@ class ModelRound {
     if (view is ChatCompleteView) {
       final output = view.output;
       await live.drain();
+      _live = null;
       final stored = await _storeReply(
         messageId,
         output,
         conversation.permission,
         priorTurnReadSources: turnReadSources(snap.turnParts),
+        priorTurnReadWeb: turnReadWeb(snap.turnParts),
+        chatReadOutside: turnReadSources([
+          for (final row in history) ...row.message.parts,
+        ]),
       );
       if (stored.committed && outcome is RunOk) {
         await _stampVersion(messageId, outcome, plugin);
@@ -191,14 +200,22 @@ class ModelRound {
     ChatRoundOutput output,
     AiPermission permission, {
     required bool priorTurnReadSources,
+    required bool priorTurnReadWeb,
+    required bool chatReadOutside,
   }) async {
     var sawSourceCall = priorTurnReadSources;
+    var sawWebCall = priorTurnReadWeb;
     var limitHit = false;
     final drafts = <CardDraft>[];
     for (final c in output.calls) {
       final isSource = ctx.isSourceCall(c.part);
       final readSources = sawSourceCall;
-      if (isSource) sawSourceCall = true;
+      final readWeb = sawWebCall;
+      if (isSource) {
+        sawSourceCall = true;
+        final group = ctx.env.registry.byName(c.part.name)?.group;
+        if (group == AiToolGroup.webSearch) sawWebCall = true;
+      }
       if (limitHit) {
         // Left non-terminal so the store skips it atomically with
         // limitSkippedText, or with tooLargeSkippedText when the blob is over
@@ -224,6 +241,8 @@ class ModelRound {
         c.part,
         permission,
         turnReadSources: readSources,
+        turnReadWeb: readWeb,
+        chatReadOutside: chatReadOutside,
       );
       if (check.refusal != null) {
         if (check.limit) limitHit = true;
@@ -294,8 +313,8 @@ class ModelRound {
   }
 
   /// Decides how an unrefused call is stored: an ask-mode write — or an
-  /// auto-mode destructive write after a source read in the turn (including an
-  /// earlier source call in the same round) — waits for the user unless its
+  /// auto-mode destructive write after a source read anywhere in the chat
+  /// (including an earlier source call in the same round) — waits for the user unless its
   /// preview already refused it (stored as `error` right away, never queued to
   /// run); everything else starts `allowed`.
   Future<
@@ -305,18 +324,29 @@ class ModelRound {
     ToolCallPart call,
     AiPermission permission, {
     required bool turnReadSources,
+    required bool turnReadWeb,
+    required bool chatReadOutside,
   }) async {
     final tool = ctx.env.registry.byName(call.name);
     if (tool == null || tool.risk != ToolRisk.write) {
       return (confirm: false, askReason: null, refusal: null, limit: false);
     }
-    final autoAfterSource =
-        permission == AiPermission.auto && tool.destructive && turnReadSources;
-    final needsConfirm = permission == AiPermission.ask || autoAfterSource;
+    final autoAfterRead =
+        permission == AiPermission.auto &&
+        tool.destructive &&
+        (turnReadSources || chatReadOutside);
+    final needsConfirm = permission == AiPermission.ask || autoAfterRead;
     if (!needsConfirm) {
       return (confirm: false, askReason: null, refusal: null, limit: false);
     }
-    final askReason = autoAfterSource ? ConfirmAskReason.autoAfterSource : null;
+    // The web is the reason to name when the turn read both.
+    final askReason = !autoAfterRead
+        ? null
+        : turnReadWeb
+        ? ConfirmAskReason.autoAfterWeb
+        : turnReadSources
+        ? ConfirmAskReason.autoAfterSource
+        : ConfirmAskReason.autoAfterEarlierRead;
     try {
       final preview = await tool.describe(
         call.args ?? const {},
@@ -350,6 +380,7 @@ class ModelRound {
 
   Future<RoundResult> _storeFailure(int messageId, ChatOutcomeView view) async {
     await _live?.drain();
+    _live = null;
     final code = _codeOf(view);
     final stopped = view.end == ChatMessageEnd.stopped;
     final retryAfter = view.retryAt?.difference(ctx.now()).inSeconds;

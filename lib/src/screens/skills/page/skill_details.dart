@@ -255,10 +255,11 @@ class SkillReviewNotice extends ConsumerWidget {
     final groups = <AiToolGroup, bool>{};
     final unknown = <String>[];
     for (final name in changes.tools) {
-      final group = registry.byName(name)?.group;
-      if (group == null) {
+      final tool = registry.byName(name);
+      if (tool == null || tool.onlyWhenAsked) {
         unknown.add('$name (${l10n.aiSetSkillToolUnknown})');
       } else {
+        final group = tool.group;
         groups[group] = (groups[group] ?? false) || changesData(name);
       }
     }

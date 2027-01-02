@@ -4,6 +4,7 @@ import 'package:hilody/src/ai/domain/tools/item_caps.dart';
 import 'package:hilody/src/ai/domain/tools/source_port.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env_write.dart';
+import 'package:hilody/src/ai/domain/tools/web_search_port.dart';
 
 TrackRow fakeTrack(int id, {String? title}) => TrackRow(
   id: id,
@@ -437,6 +438,7 @@ ToolEnv fakeEnv({
   FakePlaybackWrite? playbackWrite,
   FakePlaylistsWrite? playlistsWrite,
   FakeSources? sources,
+  WebSearchPort web = const NoWebSearch(),
   TurnItemUsage usage = TurnItemUsage.none,
   bool Function()? cancelled,
   Future<bool> Function(ToolSent sent)? recordSent,
@@ -453,6 +455,7 @@ ToolEnv fakeEnv({
   playbackWrite: playbackWrite ?? FakePlaybackWrite(),
   playlistsWrite: playlistsWrite ?? FakePlaylistsWrite(),
   sources: sources ?? FakeSources(),
+  web: web,
   playContextLabel: 'Trợ lý AI',
   turnUsage: () async => usage,
   cancelled: cancelled ?? _defaultNotCancelled,

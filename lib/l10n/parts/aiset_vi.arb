@@ -116,6 +116,8 @@
   "aiSetToolPlaylistsDesc": "Tên, số bài và các bài trong playlist",
   "aiSetToolOnlineSources": "Nguồn nhạc online",
   "aiSetToolOnlineSourcesDesc": "Tìm và xem nhạc trên nguồn bạn đã cài. Chữ tìm được gửi tới nguồn đó; nguồn đã đăng nhập thì tài khoản đi kèm.",
+  "aiSetToolWebSearch": "Tìm web",
+  "aiSetToolWebSearchDesc": "Tìm trên web. Câu tìm được gửi tới dịch vụ tìm web bạn đã cài.",
   "aiSetToolPlayControl": "Điều khiển phát",
   "aiSetToolPlayControlDesc": "Phát bài",
   "aiSetToolQueueEdit": "Sửa hàng đợi",

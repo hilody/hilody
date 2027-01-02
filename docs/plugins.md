@@ -47,9 +47,11 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
   survive for future versions.
 - **Kinds.** `pluginKindOf` (`plugin_kind.dart`) is the one place a kind comes
   from, for manifests and catalogs: the roles of the script names plus `usesAi`
-  ([Script names](plugin-host-api.md#script-names)). The six kinds (`lyrics`,
-  `translate`, `ai-translate`, `streaming`, `metadata`, `ai-chat`) are the app's
-  own words, stored in `plugins.kind`.
+  ([Script names](plugin-host-api.md#script-names)). The seven kinds (`lyrics`,
+  `translate`, `ai-translate`, `streaming`, `metadata`, `ai-chat`, `web`) are the
+  app's own words, stored in `plugins.kind`. `web`
+  ([Web scripts](plugin-host-api.md#web-scripts)) beside another role is
+  ignored.
 - **Older form.** `old_script_names.dart` renames, in memory only, a manifest
   written with `metadata.type` and one-word script names, and marks it
   `oldForm`: its `lyrics.get` takes a bare id and it gets no `cacheStorage`.
@@ -496,7 +498,7 @@ The store and the install screen read the numbers for their texts from
 `freePluginLimitsProvider`; so do the install gate and the store list, except
 for music, where they use `freeStreamingLimit`. Today only the music source slot
 has a number; the other four have none yet, so they are not limited. Skins and
-skills never count.
+skills never count, nor do web search plugins (`freeSlotOf` is null).
 
 For those four, `kindInstallAllowed` lets a package be written with Pro, when
 the plugin is already installed (update, repair, restore), when the slot has no
@@ -546,7 +548,7 @@ locked before startup scan lands; initial/error state is `RemoteSources.unknown`
 ## Screens and state boundaries
 
 Routes (`lib/src/screens/plugins/plugin_routes.dart`, `PluginPaths`):
-`/settings/plugins` (`?kind=lyrics|translate|streaming|metadata|aiChat` pre-fills first
+`/settings/plugins` (`?kind=lyrics|translate|streaming|metadata|aiChat|web` pre-fills first
 `#tag` via `storeSearchForKind`; unknown kinds such as `seekbar` are ignored),
 `/settings/plugins/repositories` (`RepositoriesPage`, shared with Cửa hàng skin
 at `/settings/skins/repositories` and Cửa hàng skill at
@@ -576,11 +578,12 @@ errors to `AsyncError` with one type-only log line via `joinAsync` /
   `SkinStorePage`.
 - Store search and filter (`store_search.dart`, `store_filter.dart`,
   `store_filter_body.dart`): parses `#` kind tags (`lyrics`, `translate`,
-  `streaming`, `metadata`, `aiChat`; `#seekbar`/`#seek` are plain words) ANDed with
+  `streaming`, `metadata`, `aiChat`, `web`; `#seekbar`/`#seek` are plain words) ANDed with
   `StoreFilter`. `StoreFilter.kinds` defaults to `{}` ("Tất cả"), rendered as
-  the first chip in `Lọc › Loại` followed by the 5 `StoreKindGroup` chips
-  covering all 6 `PluginKind` values (`translate` and `aiTranslate` grouped
-  together). Unknown kinds (`kind == null`, `needsNewerApp`) count only while
+  the first chip in `Lọc › Loại` followed by the 6 `StoreKindGroup` chips
+  covering all 7 `PluginKind` values (`translate` and `aiTranslate` grouped
+  together). While `webPluginsUsableProvider` is false the web chip is left out
+  and the store lists a web plugin only once installed. Unknown kinds (`kind == null`, `needsNewerApp`) count only while
   "Tất cả" is selected and no `#tag` is typed (`storeKindVisible`).
 - `RemovePluginDetails` (`remove/remove_plugin_dialog.dart`) shows deleted vs
   retained data per kind.

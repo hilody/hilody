@@ -1072,6 +1072,63 @@ void main() {
       },
     );
 
+    testWidgets('an Auto card made after a web search says so', (tester) async {
+      final removeCall = writeCall('remove_from_queue', {
+        'entryIds': [1],
+      }, id: 't1-r2-1');
+      final confirmRow = toolRow(
+        3,
+        state: AiMessageState.pending,
+        parts: [
+          removeCall,
+          ConfirmPart(
+            callId: removeCall.id,
+            status: ConfirmStatus.pending,
+            askReason: ConfirmAskReason.autoAfterWeb,
+          ),
+        ],
+      );
+
+      await pumpCard(
+        tester,
+        confirmRow,
+        messages: [userRow(1), confirmRow],
+        preview: ToolPreview(summary: '', tracks: songsOf(1)),
+      );
+      expect(find.text('Vì AI vừa đọc trang web.'), findsOneWidget);
+    });
+
+    testWidgets('an Auto card made after an earlier turn read says so', (
+      tester,
+    ) async {
+      final removeCall = writeCall('remove_from_queue', {
+        'entryIds': [1],
+      }, id: 't1-r2-1');
+      final confirmRow = toolRow(
+        3,
+        state: AiMessageState.pending,
+        parts: [
+          removeCall,
+          ConfirmPart(
+            callId: removeCall.id,
+            status: ConfirmStatus.pending,
+            askReason: ConfirmAskReason.autoAfterEarlierRead,
+          ),
+        ],
+      );
+
+      await pumpCard(
+        tester,
+        confirmRow,
+        messages: [userRow(1), confirmRow],
+        preview: ToolPreview(summary: '', tracks: songsOf(1)),
+      );
+      expect(
+        find.text('Vì cuộc này đã đọc nội dung từ bên ngoài.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets(
       'F5: Ask card shows no Auto-after-source caption, even after switching the chat to Auto',
       (tester) async {

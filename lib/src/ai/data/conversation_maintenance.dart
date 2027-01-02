@@ -129,13 +129,15 @@ Future<bool> _foldSourceUsage(
     final rowUsage = TurnItemUsage.fromParts(rowParts);
     return rowUsage.sourceRuns == 0 &&
         rowUsage.sourceRunsByInstall.isEmpty &&
-        rowUsage.rateLimitedInstalls.isEmpty;
+        rowUsage.rateLimitedInstalls.isEmpty &&
+        rowUsage.webRuns == 0;
   }
   final usage = TurnItemUsage.fromParts([...userParts, ...rowParts]);
   final summary = SourceUsagePart(
     sourceRuns: usage.sourceRuns,
     runsByInstall: usage.sourceRunsByInstall,
     rateLimitedInstalls: usage.rateLimitedInstalls,
+    webRuns: usage.webRuns,
   );
   if (summary.isEmpty) return true;
   final existingSummaries = userParts.whereType<SourceUsagePart>().toList();
