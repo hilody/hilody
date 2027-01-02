@@ -115,6 +115,24 @@
       }
     }
   },
+  "cloudSearchFolderHint": "Search in {folder}",
+  "@cloudSearchFolderHint": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchFolderTitle": "In {folder}",
+  "@cloudSearchFolderTitle": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchNoAnswerTitle": "Couldn’t reach the server",
+  "cloudSearchNoAnswerMessage": "These are already known.",
   "cloudSearchClear": "Clear text",
   "cloudAccountButtonLabel": "{kind} accounts: viewing {account}. Switch account",
   "@cloudAccountButtonLabel": {

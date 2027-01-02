@@ -73,7 +73,7 @@ final class CloudAccountSearch extends CloudSearchController {
       })
       ..onResume(() => _resume(life));
     super.build();
-    // A failure or a spinner is never kept.
+    // A failure or a spinner is never kept, nor what stood in for an answer.
     listenSelf((_, next) {
       life.inFlight = switch (next) {
         CloudSearchLoading() => SearchLoad.first,
@@ -81,7 +81,8 @@ final class CloudAccountSearch extends CloudSearchController {
         CloudSearchFolderResults(loadingMore: true) => SearchLoad.next,
         _ => SearchLoad.none,
       };
-      next is CloudSearchLibraryResults || next is CloudSearchFolderResults
+      next is CloudSearchLibraryResults ||
+              next is CloudSearchFolderResults && next.serverError == null
           ? life.hold()
           : life.release();
     });

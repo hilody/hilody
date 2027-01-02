@@ -124,6 +124,7 @@ final class FolderBrowseSearchResult {
     required this.isLocalFilter,
     this.libraryFiles = const [],
     this.nextPageToken,
+    this.serverError,
   });
 
   final List<BrowsedFolder> folders;
@@ -133,4 +134,7 @@ final class FolderBrowseSearchResult {
   /// The matches read from the Library, a part of [files].
   final List<BrowsedFile> libraryFiles;
   final String? nextPageToken;
+
+  /// Why the server that searches did not answer; [isLocalFilter] then.
+  final SourceError? serverError;
 }

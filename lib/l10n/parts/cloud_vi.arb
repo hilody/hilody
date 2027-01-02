@@ -115,6 +115,24 @@
       }
     }
   },
+  "cloudSearchFolderHint": "Tìm trong {folder}",
+  "@cloudSearchFolderHint": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchFolderTitle": "Trong {folder}",
+  "@cloudSearchFolderTitle": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchNoAnswerTitle": "Chưa hỏi được máy chủ",
+  "cloudSearchNoAnswerMessage": "Đây là những gì đã biết.",
   "cloudSearchClear": "Xoá chữ",
   "cloudAccountButtonLabel": "Tài khoản {kind}: đang xem {account}. Đổi tài khoản",
   "@cloudAccountButtonLabel": {

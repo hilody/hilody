@@ -201,6 +201,44 @@ void main() {
     });
   }
 
+  test('what stood in for a server that did not answer is not kept', () async {
+    var asks = 0;
+    final sourceId = await addSource(db, kind: 'webdav', uid: 'f', name: 'F');
+    await addMount(db, sourceId, root: 'https://f.example/music');
+    await db
+        .into(db.tracks)
+        .insert(
+          TracksCompanion.insert(
+            uid: 'quen',
+            sourceId: sourceId,
+            locator: 'Pop/Quen.mp3',
+            relPath: 'Pop/Quen.mp3',
+            title: 'Quen',
+            titleSearch: const Value('quen'),
+            addedAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final container = containerOf(
+      accounts: [cloudAccount('f', 'webdav')],
+      adapters: {
+        'f': FakeCloudBrowse(
+          supportsServerSearch: true,
+          onFolderSearch: (_, _, _) async {
+            asks++;
+            return const Err(SourceError(SourceErrorKind.unreachable));
+          },
+        ),
+      },
+    );
+    final first = await search(container, _key('f', 'webdav'));
+    expect(_songs(first.read()), ['Pop/Quen.mp3']);
+    first.close();
+    await pumpEventQueue();
+    await search(container, _key('f', 'webdav'));
+    expect(asks, 2);
+  });
+
   test('a refused sign-in fails that account only, and it is then not asked '
       'again', () async {
     final needsLogin = <String>{};

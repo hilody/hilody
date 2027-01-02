@@ -760,7 +760,8 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   `CloudSearchController` on `cloudAccountRunnerProvider(uid)` and services of
   its own, so the viewed account does not move. No debounce, kept 5 minutes. A
   source of folders without `supportsServerSearch` is searched on the device
-  only and asked nothing; `folderListedProvider` shares the folders listed with
+  only and asked nothing; results standing in for a server that did not answer
+  are not kept; `folderListedProvider` shares the folders listed with
   the Cloud page. Locked source or removed account: idle.
   `cloudAccountCoverProvider` draws such a row (`CloudCover.anyAccount`), in the
   same `browseCoverCacheProvider`. Off screen the run under way is cancelled and
@@ -793,6 +794,17 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   `nextPageToken == null`. `BrowseCoverCache` (200 LRU, `browseCoverSize` rounds
   `2 * cardPx` to 300/600 px) checks `LocalLibraryCoverReader` first (fetches
   metered; caches non-image/empty as no-cover, never transient errors).
+- **Server folder search:** the first page also holds what the device knows
+  (folders matching by name first, then the server's files, then the known songs
+  the server did not answer with, one row per locator). On offline,
+  `unreachable` or `timeout` that part alone is shown with `serverError` and a
+  retry; with nothing known the failure stays. Other failures never fall back.
+  With `CloudSourceTraits.searchesOpenFolder` the Cloud page searches the open
+  folder (`setQuery(q, folderId:)` -> `FolderScopedSearch.searchInFolder`; the
+  known part is cut to locators under `<folderId>/`, without folders). It reads
+  the folder list only when it exists, so a search never lists a folder.
+  Refresh, retry and next pages keep the folder, and next pages drop rows
+  already shown.
 - **Pages with nothing:** a source that walks message ids can answer a page
   with no entry and a new token. The paged lists, the folder levels and both
   searches read on (`readPastEmptyPages`; `FolderBrowseController._loadLevel`)

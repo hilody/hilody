@@ -5254,6 +5254,92 @@ void main() {
       expect(state.hasMore, isFalse);
     });
   });
+
+  group('search of a folder', () {
+    CloudSongItem item(String locator) =>
+        CloudSongItem(accountUid: 'a', locator: locator, relPath: locator);
+
+    test('stays in it on refresh and further pages, one row each', () async {
+      final asked = <(String, String?)>[];
+      final container = createContainer(
+        accounts: [_account('a', SourceKind.webdav)],
+        adapters: {
+          'a': FakeCloudBrowse(
+            supportsServerSearch: true,
+            onSearchInFolder: (folderId, _, token, _) async {
+              asked.add((folderId, token));
+              return Ok(
+                FolderBrowsePage(
+                  folders: const [],
+                  files: [
+                    item('Pop/a.mp3'),
+                    if (token != null) item('Pop/b.mp3'),
+                  ],
+                  nextPageToken: token == null ? '1' : null,
+                ),
+              );
+            },
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      final provider = cloudFolderSearchProvider(SourceKind.webdav);
+      container.listen(provider, (_, _) {});
+      await pumpEventQueue();
+      final search = container.read(provider.notifier);
+      search.setQuery('q', folderId: 'Pop');
+      await search.refresh();
+      await search.loadMore();
+      final state = container.read(provider) as CloudSearchFolderResults;
+      expect(state.files.map((f) => f.item.locator), [
+        'Pop/a.mp3',
+        'Pop/b.mp3',
+      ]);
+
+      await search.refresh();
+      expect(asked, [('Pop', null), ('Pop', '1'), ('Pop', null)]);
+    });
+
+    test(
+      'offline keeps the error and the folder as the list changes',
+      () async {
+        final container = createContainer(
+          accounts: [_account('a', SourceKind.webdav)],
+          adapters: {'a': FakeCloudBrowse(supportsServerSearch: true)},
+        );
+        container.listen(cloudAccountsProvider, (_, _) {});
+        final provider = cloudFolderSearchProvider(SourceKind.webdav);
+        container.listen(provider, (_, _) {});
+        await pumpEventQueue();
+        final session = container.read(folderSessionEntriesProvider);
+        void list(List<String> locators) => session.appendPage(
+          'a',
+          null,
+          FolderBrowseLevel(
+            folders: const [],
+            files: [
+              for (final locator in locators)
+                BrowsedFile(item: item(locator), title: 'quen'),
+            ],
+          ),
+        );
+        list(['Pop/1.mp3', 'Rock/2.mp3']);
+        networkCost.setLevel(NetworkCostLevel.offline);
+        final search = container.read(provider.notifier);
+        search.setQuery('quen', folderId: 'Pop');
+        await search.refresh();
+        list(['Pop/3.mp3', 'Rock/4.mp3']);
+        await pumpEventQueue();
+
+        final state = container.read(provider) as CloudSearchFolderResults;
+        expect(state.files.map((f) => f.item.locator), [
+          'Pop/1.mp3',
+          'Pop/3.mp3',
+        ]);
+        expect(state.serverError, isNotNull);
+      },
+    );
+  });
 }
 
 class _PostFilterListingBrowse extends Fake implements FolderCloudBrowse {

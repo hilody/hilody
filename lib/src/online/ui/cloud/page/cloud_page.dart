@@ -85,7 +85,20 @@ class _CloudPageState extends ConsumerState<CloudPage> {
 
   void _onQueryChanged(String value) {
     setState(() => _query = value);
-    ref.read(_searchProvider.notifier).setQuery(value);
+    _ask(value);
+  }
+
+  /// Searches [query], in the open folder when the source can. Only reads a
+  /// folder list already there: making one would ask the server.
+  void _ask(String query) {
+    String? folderId;
+    final browser = folderBrowseControllerProvider(widget.kind.name);
+    if (widget.kind.traits.searchesOpenFolder && ref.read(browser.exists)) {
+      final uid = ref.read(viewedCloudAccountProvider(widget.kind.name))?.uid;
+      final state = ref.read(browser);
+      if (state.accountUid == uid) folderId = state.currentFolderId;
+    }
+    ref.read(_searchProvider.notifier).setQuery(query, folderId: folderId);
   }
 
   void _clearSearch() {
@@ -95,18 +108,35 @@ class _CloudPageState extends ConsumerState<CloudPage> {
 
   void _retryOffline() {
     ref.invalidate(cloudNetworkLevelProvider);
-    final trimmed = _query.trim();
-    if (trimmed.isNotEmpty) {
-      ref.read(_searchProvider.notifier).setQuery(_query);
-    }
+    if (_query.trim().isNotEmpty) _ask(_query);
   }
 
   Future<void> _retryAccount(CloudAccountView account) async {
     await retryCloudAccount(ref, account.uid);
     if (!mounted) return;
-    if (_query.trim().isNotEmpty) {
-      ref.read(_searchProvider.notifier).setQuery(_query);
+    if (_query.trim().isNotEmpty) _ask(_query);
+  }
+
+  /// The name of the folder the search stays in, null for the whole account.
+  String? _watchSearchedFolder(String uid) {
+    final kind = widget.kind;
+    if (!kind.traits.searchesOpenFolder || watchCloudLocked(ref, kind.name)) {
+      return null;
     }
+    final browser = folderBrowseControllerProvider(kind.name);
+    if (!ref.read(browser.exists)) {
+      // The body of this frame makes it; watching it here would start a read
+      // while the body is not shown.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ref.read(browser.exists)) setState(() {});
+      });
+      return null;
+    }
+    return ref.watch(
+      browser.select(
+        (s) => s.accountUid == uid ? s.trail.lastOrNull?.name : null,
+      ),
+    );
   }
 
   @override
@@ -130,9 +160,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
           _reissueScheduled = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             _reissueScheduled = false;
-            if (mounted && _query.trim().isNotEmpty) {
-              ref.read(_searchProvider.notifier).setQuery(_query);
-            }
+            if (mounted && _query.trim().isNotEmpty) _ask(_query);
           });
         }
       },
@@ -230,6 +258,10 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         viewedUid: viewed.uid,
       ),
     );
+    // Watching the folder while signed out would keep its refused read alive.
+    final folderName = status.phase == SyncPhase.needsLogin
+        ? null
+        : _watchSearchedFolder(viewed.uid);
     final page = CloudPageHeader(
       kind: kind,
       // A locked page offers managing the accounts only, not switching.
@@ -250,6 +282,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
             CloudSearchField(
               kind: kind,
               accountName: viewed.name,
+              folderName: folderName,
               controller: _search,
               accountButtonKey: _accountButtonKey,
               enabled: !offline,
