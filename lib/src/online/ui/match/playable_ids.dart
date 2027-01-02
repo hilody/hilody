@@ -195,9 +195,14 @@ Future<MatchedSongs?> matchAll(
 }
 
 /// What to add to "done" about the songs left out; null when none were.
-String? matchedNote(AppLocalizations l10n, MatchedSongs matched) {
+/// [capped] false when "done" says the cap itself.
+String? matchedNote(
+  AppLocalizations l10n,
+  MatchedSongs matched, {
+  bool capped = true,
+}) {
   final parts = [
-    if (matched.capped) l10n.onlineMatchCapped(maxMatchedSongs),
+    if (capped && matched.capped) l10n.onlineMatchCapped(maxMatchedSongs),
     if (matched.skipped > 0) l10n.onlineMatchSkipped(matched.skipped),
     if (matched.unreached > 0) l10n.onlineMatchUnreached(matched.unreached),
   ];
