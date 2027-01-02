@@ -343,7 +343,12 @@ void main() {
         AiToolGroup.playlistCreate: 'Create playlist',
         AiToolGroup.playlistEdit: 'Edit playlist',
       };
-      final visible = AiToolGroup.values.toList();
+      // No tool searches the web yet, so that group has no switch.
+      final visible = [
+        for (final g in AiToolGroup.values)
+          if (g != AiToolGroup.webSearch) g,
+      ];
+      expect(find.text('Web search'), findsNothing);
       expect(titles.keys, containsAll(visible));
       var written = <String>{};
       for (final g in visible) {

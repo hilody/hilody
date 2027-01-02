@@ -16066,6 +16066,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Search and browse music on sources you installed. Search queries are sent to that source, along with your account if signed in.';
 
   @override
+  String get aiSetToolWebSearch => 'Web search';
+
+  @override
+  String get aiSetToolWebSearchDesc =>
+      'Search the web. Search queries are sent to the web search service you installed.';
+
+  @override
   String get aiSetToolPlayControl => 'Playback control';
 
   @override

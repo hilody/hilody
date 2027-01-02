@@ -22021,6 +22021,18 @@ abstract class AppLocalizations {
   /// **'Search and browse music on sources you installed. Search queries are sent to that source, along with your account if signed in.'**
   String get aiSetToolOnlineSourcesDesc;
 
+  /// No description provided for @aiSetToolWebSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Web search'**
+  String get aiSetToolWebSearch;
+
+  /// No description provided for @aiSetToolWebSearchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the web. Search queries are sent to the web search service you installed.'**
+  String get aiSetToolWebSearchDesc;
+
   /// No description provided for @aiSetToolPlayControl.
   ///
   /// In en, this message translates to:

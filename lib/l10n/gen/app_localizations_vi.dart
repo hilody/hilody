@@ -14699,6 +14699,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tìm và xem nhạc trên nguồn bạn đã cài. Chữ tìm được gửi tới nguồn đó; nguồn đã đăng nhập thì tài khoản đi kèm.';
 
   @override
+  String get aiSetToolWebSearch => 'Tìm web';
+
+  @override
+  String get aiSetToolWebSearchDesc =>
+      'Tìm trên web. Câu tìm được gửi tới dịch vụ tìm web bạn đã cài.';
+
+  @override
   String get aiSetToolPlayControl => 'Điều khiển phát';
 
   @override

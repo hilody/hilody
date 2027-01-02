@@ -12047,6 +12047,8 @@
   "aiSetToolPlaylistsDesc": "Names, song counts and the songs in each playlist",
   "aiSetToolOnlineSources": "Online music sources",
   "aiSetToolOnlineSourcesDesc": "Search and browse music on sources you installed. Search queries are sent to that source, along with your account if signed in.",
+  "aiSetToolWebSearch": "Web search",
+  "aiSetToolWebSearchDesc": "Search the web. Search queries are sent to the web search service you installed.",
   "aiSetToolPlayControl": "Playback control",
   "aiSetToolPlayControlDesc": "Play a song",
   "aiSetToolQueueEdit": "Edit queue",
