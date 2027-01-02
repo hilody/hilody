@@ -413,13 +413,18 @@ final class FolderBrowseService {
   /// Resolves the folder adapter once inside the runner and either searches on
   /// the device (network-free: session entries, the account's Library songs
   /// and the known songs of listed folders) when `supportsServerSearch` is
-  /// false, or runs server-side folder search when supported.
+  /// false, or runs server-side folder search when supported, in [folderId]
+  /// only when one is given.
+  ///
+  /// The first page of a server search also holds what the device already
+  /// knows, and is only that when the server cannot be reached.
   Future<BrowseResult<FolderBrowseSearchResult>> search(
     String uid,
     String query, {
     required FolderSearchHits Function() filterLocal,
     Iterable<String> trailIds = const [],
     String? pageToken,
+    String? folderId,
     required CancelToken cancel,
   }) async {
     if (cancel.isCancelled) {
@@ -433,6 +438,7 @@ final class FolderBrowseService {
       return const BrowseFailure(SourceError(SourceErrorKind.authFailed));
     }
 
+    var searches = false;
     final result = await _runner
         .run<({FolderBrowsePage? page, FolderSearchHits? local})>(
           uid,
@@ -451,10 +457,13 @@ final class FolderBrowseService {
             if (!browse.supportsServerSearch) {
               return Ok((page: null, local: filterLocal()));
             }
+            searches = true;
             final remoteBlocked = _runner.checkBeforeDispatch(uid, gen, token);
             if (remoteBlocked != null) return Err(remoteBlocked);
-            final pageResult = await browse.searchFolders(
+            final pageResult = await _serverSearch(
+              browse,
               query,
+              folderId: folderId,
               pageToken: pageToken,
               cancel: token,
             );
@@ -499,26 +508,115 @@ final class FolderBrowseService {
         if (decorated == null || _isStale(uid, gen, cancel)) {
           return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
         }
+        var folders = decorated.folders;
+        var files = decorated.files;
+        if (pageToken == null) {
+          final known = await _known(uid, query, folderId, filterLocal, cancel);
+          if (_isStale(uid, gen, cancel)) {
+            return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+          }
+          final named = {for (final f in known.folders) f.folder.id};
+          folders = [
+            ...known.folders,
+            for (final f in folders)
+              if (!named.contains(f.folder.id)) f,
+          ];
+          files = withLibraryHits(files, known.files);
+        }
         return BrowseItems(
           FolderBrowseSearchResult(
-            folders: decorated.folders,
-            files: decorated.files,
+            folders: folders,
+            files: files,
             isLocalFilter: false,
             nextPageToken: decorated.nextPageToken,
           ),
         );
-      case BrowseFailure(:final error):
-        return BrowseFailure(error);
-      case BrowseOffline():
-        return const BrowseOffline();
+      case BrowseFailure() || BrowseOffline():
+        final error = switch (result) {
+          BrowseFailure(:final error) => error,
+          _ => const SourceError(SourceErrorKind.unreachable),
+        };
+        if (searches &&
+            pageToken == null &&
+            (error.kind == SourceErrorKind.unreachable ||
+                error.kind == SourceErrorKind.timeout)) {
+          final known = await _known(uid, query, folderId, filterLocal, cancel);
+          if (_isStale(uid, gen, cancel)) {
+            return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+          }
+          if (known.folders.isNotEmpty || known.files.isNotEmpty) {
+            return BrowseItems(
+              FolderBrowseSearchResult(
+                folders: known.folders,
+                files: known.files,
+                libraryFiles: known.library,
+                isLocalFilter: true,
+                serverError: error,
+              ),
+            );
+          }
+        }
+        return result is BrowseOffline
+            ? const BrowseOffline()
+            : BrowseFailure(error);
     }
+  }
+
+  /// What the device knows of [query]: the entries listed in the session and
+  /// the songs of the Library, in [folderId] only when one is given.
+  Future<
+    ({
+      List<BrowsedFolder> folders,
+      List<BrowsedFile> files,
+      List<BrowsedFile> library,
+    })
+  >
+  _known(
+    String uid,
+    String query,
+    String? folderId,
+    FolderSearchHits Function() filterLocal,
+    CancelToken cancel,
+  ) async {
+    final listed = filterLocal();
+    final local = folderId == null ? listed : hitsInFolder(listed, folderId);
+    final library = await _searchLibrary(
+      uid,
+      query,
+      cancel,
+      folderId: folderId,
+    );
+    return (
+      folders: local.folders,
+      files: withLibraryHits(local.files, library),
+      library: library,
+    );
+  }
+
+  Future<Result<FolderBrowsePage, SourceError>> _serverSearch(
+    FolderCloudBrowse browse,
+    String query, {
+    required String? folderId,
+    required String? pageToken,
+    required CancelToken cancel,
+  }) {
+    if (browse case final FolderScopedSearch scoped when folderId != null) {
+      return scoped.searchInFolder(
+        folderId,
+        query,
+        pageToken: pageToken,
+        cancel: cancel,
+      );
+    }
+    return browse.searchFolders(query, pageToken: pageToken, cancel: cancel);
   }
 
   Future<List<BrowsedFile>> _searchLibrary(
     String uid,
     String query,
-    CancelToken cancel,
-  ) async {
+    CancelToken cancel, {
+    String? folderId,
+  }) async {
     final account = await CloudAccountsQuery(_db).find(uid);
     if (account == null || account.source.deletedAt != null) return const [];
     if (cancel.isCancelled) return const [];
@@ -551,6 +649,15 @@ final class FolderBrowseService {
         ],
       ]);
     addSongTextFilter(where, query);
+    // Narrowed here, so that the limit counts songs of the folder only.
+    if (folderId != null) {
+      if (folderLocatorRange(folderId) case final range?) {
+        where.add('t.locator >= ? AND t.locator < ?', [
+          Variable<String>(range.from),
+          Variable<String>(range.to),
+        ]);
+      }
+    }
     // shortcut: at most 500 songs; page when someone needs more.
     final rows = await _db
         .customSelect(
@@ -610,6 +717,7 @@ final class FolderBrowseService {
     String query, {
     Iterable<String> trailIds = const [],
     String? pageToken,
+    String? folderId,
     required CancelToken cancel,
   }) async {
     if (cancel.isCancelled) {
@@ -635,7 +743,13 @@ final class FolderBrowseService {
         if (!browse.supportsServerSearch) {
           return const Ok(FolderBrowsePage(folders: [], files: []));
         }
-        return browse.searchFolders(query, pageToken: pageToken, cancel: token);
+        return _serverSearch(
+          browse,
+          query,
+          folderId: folderId,
+          pageToken: pageToken,
+          cancel: token,
+        );
       },
       cancel: cancel,
       expectedGeneration: gen,

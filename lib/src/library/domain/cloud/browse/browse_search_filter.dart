@@ -53,6 +53,16 @@ FolderSearchHits filterListedFolderEntries({
   return FolderSearchHits(folders: matchedFolders, files: matchedFiles);
 }
 
+/// The files of [hits] under [folderId], by their locator. No folder is kept.
+FolderSearchHits hitsInFolder(FolderSearchHits hits, String folderId) =>
+    FolderSearchHits(
+      folders: const [],
+      files: [
+        for (final file in hits.files)
+          if (file.item.locator.startsWith('$folderId/')) file,
+      ],
+    );
+
 /// The matches among the entries listed in the session, then those of the
 /// Library that are not [listed]. An entry listed before its tags were read
 /// takes those of its [library] row.

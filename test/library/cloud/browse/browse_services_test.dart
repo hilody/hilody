@@ -3124,16 +3124,144 @@ void main() {
         expect(hits.files.first.item.relPath, 'Pop/quen.mp3');
       });
 
-      test('a source that searches does not read the Library', () async {
+      test(
+        'a server search adds what the device knows, one row each',
+        () async {
+          accounts['dav-1'] = FakeCloudBrowse(
+            supportsServerSearch: true,
+            onFolderSearch: (_, _, _) async => Ok(
+              FolderBrowsePage(
+                folders: const [
+                  CloudFolder(id: 'quen-ch', name: 'Quen'),
+                  CloudFolder(id: 'other', name: 'Other'),
+                ],
+                files: [
+                  _davFile('dav-1', 'Pop/server.mp3'),
+                  _davFile('dav-1', 'Pop/quen.mp3'),
+                ],
+              ),
+            ),
+          );
+          await song(davSourceId, 'quen', title: 'Quen', mtimeMs: 2);
+          await song(davSourceId, 'quen only', mtimeMs: 1);
+
+          final hits = (await service.search(
+            'dav-1',
+            'quen',
+            filterLocal: () => FolderSearchHits(
+              folders: [
+                BrowsedFolder(
+                  folder: CloudFolder(id: 'quen-ch', name: 'Quen'),
+                  cover: NoCover(),
+                ),
+              ],
+              files: [],
+            ),
+            cancel: CancelToken(),
+          ) as BrowseItems<FolderBrowseSearchResult>).value;
+
+          expect(hits.isLocalFilter, isFalse);
+          expect(hits.folders.map((f) => f.folder.id), ['quen-ch', 'other']);
+          expect(names(hits.files), [
+            'Pop/server.mp3',
+            'Pop/quen.mp3',
+            'Pop/quen only.mp3',
+          ]);
+          // The listed row takes the tags the Library read.
+          expect(hits.files[1].title, 'Quen');
+        },
+      );
+
+      test('a search of a folder asks that folder and knows only it', () async {
+        final asked = <(String, String?)>[];
         accounts['dav-1'] = FakeCloudBrowse(
           supportsServerSearch: true,
-          onFolderSearch: (_, _, _) async =>
-              const Ok(FolderBrowsePage(folders: [], files: [])),
+          onSearchInFolder: (folderId, _, pageToken, _) async {
+            asked.add((folderId, pageToken));
+            return const Ok(FolderBrowsePage(folders: [], files: []));
+          },
+        );
+        await song(davSourceId, 'Sub/quen in');
+        await song(davSourceId, 'quen out');
+        Future<FolderBrowseSearchResult> inSub([String? pageToken]) async =>
+            (await service.search(
+              'dav-1',
+              'quen',
+              folderId: 'Pop/Sub',
+              pageToken: pageToken,
+              filterLocal: () => FolderSearchHits(
+                folders: [
+                  BrowsedFolder(
+                    folder: CloudFolder(id: 'Pop/Sub/q', name: 'Quen'),
+                    cover: NoCover(),
+                  ),
+                ],
+                files: [
+                  BrowsedFile(
+                    item: _davFile('dav-1', 'Pop/Subway/quen.mp3'),
+                    title: 'quen',
+                  ),
+                ],
+              ),
+              cancel: CancelToken(),
+            ) as BrowseItems<FolderBrowseSearchResult>).value;
+
+        final hits = await inSub();
+        expect(hits.folders, isEmpty);
+        expect(names(hits.files), ['Pop/Sub/quen in.mp3']);
+        // A further page is the server's alone.
+        expect((await inSub('p2')).files, isEmpty);
+        await service.searchServer(
+          'dav-1',
+          'quen',
+          folderId: 'Pop/Sub',
+          pageToken: 'p3',
+          cancel: CancelToken(),
+        );
+        expect(asked, [
+          ('Pop/Sub', null),
+          ('Pop/Sub', 'p2'),
+          ('Pop/Sub', 'p3'),
+        ]);
+      });
+
+      test('a server that cannot be reached leaves what is known', () async {
+        var kind = SourceErrorKind.unreachable;
+        accounts['dav-1'] = FakeCloudBrowse(
+          supportsServerSearch: true,
+          onFolderSearch: (_, _, _) async => Err(SourceError(kind)),
         );
         await song(davSourceId, 'quen');
-        final hits = await find('quen');
-        expect(hits.isLocalFilter, isFalse);
-        expect(hits.files, isEmpty);
+        Future<BrowseResult<FolderBrowseSearchResult>> ask(String query) =>
+            service.search(
+              'dav-1',
+              query,
+              filterLocal: () => const FolderSearchHits(folders: [], files: []),
+              cancel: CancelToken(),
+            );
+
+        for (final down in [
+          SourceErrorKind.unreachable,
+          SourceErrorKind.timeout,
+          SourceErrorKind.offline,
+        ]) {
+          kind = down;
+          final hits = (await ask(
+            'quen',
+          ) as BrowseItems<FolderBrowseSearchResult>).value;
+          expect(names(hits.files), ['Pop/quen.mp3'], reason: down.name);
+          expect(hits.isLocalFilter, isTrue);
+          expect(
+            hits.serverError!.kind,
+            down == SourceErrorKind.offline
+                ? SourceErrorKind.unreachable
+                : down,
+          );
+        }
+        kind = SourceErrorKind.unreachable;
+        expect(await ask('nothing'), isA<BrowseFailure<Object?>>());
+        kind = SourceErrorKind.rateLimited;
+        expect(await ask('quen'), isA<BrowseFailure<Object?>>());
       });
     });
   });
