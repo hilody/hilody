@@ -70,6 +70,7 @@ final class CloudSearchFolderResults extends CloudSearchState {
     this.loadMoreOffline = false,
     this.loadMoreError,
     this.stalled = false,
+    this.serverError,
   });
 
   final String query;
@@ -90,6 +91,9 @@ final class CloudSearchFolderResults extends CloudSearchState {
 
   /// The load stopped at [maxEmptyPages]; only the user goes on.
   final bool stalled;
+
+  /// Why the server did not answer, when the rows are what the device knows.
+  final SourceError? serverError;
 
   bool get hasMore => !isLocalFilter && nextPageToken != null;
   bool get isEmpty => folders.isEmpty && files.isEmpty;
@@ -123,6 +127,10 @@ base class CloudSearchController extends Notifier<CloudSearchState> {
   int _requestGen = 0;
   bool _disposed = false;
   String? _accountUid;
+  String? _folderId;
+
+  /// The folder the query is searched in, null for the whole account.
+  String? get folderId => _folderId;
 
   /// Whether a debounce timer is currently active.
   @visibleForTesting
@@ -218,35 +226,47 @@ base class CloudSearchController extends Notifier<CloudSearchState> {
     if (current is! CloudSearchFolderResults || !current.isLocalFilter) {
       return;
     }
-    state = _localResults(uid, current.query, current.libraryFiles);
+    state = _localResults(
+      uid,
+      current.query,
+      current.libraryFiles,
+      current.serverError,
+    );
   }
 
   CloudSearchFolderResults _localResults(
     String uid,
     String query,
     List<BrowsedFile> libraryFiles,
+    SourceError? serverError,
   ) {
     final session = ref.read(folderSessionEntriesProvider);
-    final filtered = filterListedFolderEntries(
+    var filtered = filterListedFolderEntries(
       folders: session.foldersOf(uid),
       files: session.filesOf(uid),
       query: query,
     );
+    if (_folderId case final folderId?) {
+      filtered = hitsInFolder(filtered, folderId);
+    }
     return CloudSearchFolderResults(
       query: query,
       folders: filtered.folders,
       files: withLibraryHits(filtered.files, libraryFiles),
       libraryFiles: libraryFiles,
       isLocalFilter: true,
+      serverError: serverError,
     );
   }
 
   /// Updates the search query. Debounces by 300 ms and cancels any previous
   /// in-flight search immediately. A blank query resets to [CloudSearchIdle]
-  /// without issuing any call.
-  void setQuery(String rawQuery) {
+  /// without issuing any call. A folder search stays in [folderId], also when
+  /// asked again or read further.
+  void setQuery(String rawQuery, {String? folderId}) {
     if (_disposed) return;
     _cancelPendingAndInFlight();
+    _folderId = folderId;
 
     final query = rawQuery.trim();
     final uid = _accountUid;
@@ -376,6 +396,10 @@ base class CloudSearchController extends Notifier<CloudSearchState> {
       ):
         if (isLocalFilter || nextPageToken == null || loadingMore) return;
         final service = folderService;
+        final folderId = _folderId;
+        // A server repeats on a later page what the first one already shows.
+        final shownFolders = {for (final f in folders) f.folder.id};
+        final shownFiles = {for (final f in files) f.item.locator};
         final gen = ++_requestGen;
         final token = _startToken();
         state = CloudSearchFolderResults(
@@ -398,9 +422,12 @@ base class CloudSearchController extends Notifier<CloudSearchState> {
               uid,
               query,
               pageToken: pageToken,
+              folderId: folderId,
               cancel: token,
             ),
-            isEmpty: (page) => page.folders.isEmpty && page.files.isEmpty,
+            isEmpty: (page) =>
+                page.folders.every((f) => shownFolders.contains(f.folder.id)) &&
+                page.files.every((f) => shownFiles.contains(f.item.locator)),
             next: (page) => page.nextPageToken,
             failed: (e) => browseOperationError(e, 'search folder next page'),
           );
@@ -409,8 +436,16 @@ base class CloudSearchController extends Notifier<CloudSearchState> {
             case BrowseItems(:final value):
               state = CloudSearchFolderResults(
                 query: query,
-                folders: [...folders, ...value.folders],
-                files: [...files, ...value.files],
+                folders: [
+                  ...folders,
+                  for (final f in value.folders)
+                    if (shownFolders.add(f.folder.id)) f,
+                ],
+                files: [
+                  ...files,
+                  for (final f in value.files)
+                    if (shownFiles.add(f.item.locator)) f,
+                ],
                 isLocalFilter: false,
                 nextPageToken: looped ? null : value.nextPageToken,
                 stalled: capped,
@@ -524,6 +559,7 @@ base class CloudSearchController extends Notifier<CloudSearchState> {
                 );
               },
               pageToken: pageToken,
+              folderId: _folderId,
               cancel: token,
             ),
             isEmpty: (page) => page.folders.isEmpty && page.files.isEmpty,
@@ -535,7 +571,12 @@ base class CloudSearchController extends Notifier<CloudSearchState> {
             case BrowseItems(:final value):
               if (value.isLocalFilter &&
                   session.versionOf(uid) != snapVersion) {
-                state = _localResults(uid, query, value.libraryFiles);
+                state = _localResults(
+                  uid,
+                  query,
+                  value.libraryFiles,
+                  value.serverError,
+                );
               } else {
                 state = CloudSearchFolderResults(
                   query: query,
@@ -543,6 +584,7 @@ base class CloudSearchController extends Notifier<CloudSearchState> {
                   files: value.files,
                   libraryFiles: value.libraryFiles,
                   isLocalFilter: value.isLocalFilter,
+                  serverError: value.serverError,
                   nextPageToken: looped ? null : value.nextPageToken,
                   stalled: capped,
                 );
