@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/install/free_rule.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 
 void main() {
   test('the limit is two', () => expect(freeStreamingLimit, 2));
@@ -165,5 +166,41 @@ void main() {
     test('Pro may install any', () {
       expect(allowed('x', live: const ['a', 'b', 'c'], unlocked: true), isTrue);
     });
+  });
+
+  test('the slot of each kind; a view-only source and no kind take none', () {
+    FreeSlot? of(PluginKind? kind) => freeSlotOf(kind, playsMusic: false);
+    expect(of(PluginKind.lyrics), FreeSlot.lyrics);
+    expect(of(PluginKind.translate), FreeSlot.translation);
+    expect(of(PluginKind.aiTranslate), FreeSlot.translation);
+    expect(of(PluginKind.metadata), FreeSlot.metadata);
+    expect(of(PluginKind.aiChat), FreeSlot.aiChat);
+    expect(of(PluginKind.streaming), isNull);
+    expect(freeSlotOf(PluginKind.streaming, playsMusic: true), FreeSlot.music);
+    expect(of(null), isNull);
+  });
+
+  test('only the music source slot has a number', () {
+    expect(freePluginLimits, {FreeSlot.music: freeStreamingLimit});
+  });
+
+  test('a kind is full at its limit, except with Pro or when installed', () {
+    bool allowed(
+      int count, {
+      bool unlocked = false,
+      bool installed = false,
+      int? limit = 3,
+    }) => kindInstallAllowed(
+      unlocked: unlocked,
+      installed: installed,
+      installedCount: count,
+      limit: limit,
+    );
+    expect(allowed(2), isTrue);
+    expect(allowed(3), isFalse);
+    expect(allowed(5), isFalse);
+    expect(allowed(5, unlocked: true), isTrue);
+    expect(allowed(5, installed: true), isTrue);
+    expect(allowed(5, limit: null), isTrue);
   });
 }
