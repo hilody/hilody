@@ -31,6 +31,18 @@ class _SpyStore extends LoopStoreAdapter {
 /// Runs [onOpenCards] once, right after the open cards were read (the switch
 /// cleanup stop branch of the pump), or [onCloseOpenCards] right before a
 /// user-Stop transaction commits.
+class _LiveWrites extends LoopStoreAdapter {
+  _LiveWrites(super.store);
+
+  int count = 0;
+
+  @override
+  Future<bool> updateLiveText(int messageId, String text) {
+    count++;
+    return super.updateLiveText(messageId, text);
+  }
+}
+
 class _AnswerAfterRead extends LoopStoreAdapter {
   _AnswerAfterRead(super.store);
 
@@ -717,6 +729,30 @@ void main() {
       expect(cardStates(await rig.cards()), ['write_a:pending']);
     });
   });
+
+  test(
+    'the streamed text is not written again after its round ended',
+    () async {
+      rig = await Rig.create(
+        script: [
+          (ctl) {
+            ctl.onDelta('hello');
+            return replies('hello')(ctl);
+          },
+        ],
+      );
+      final store = _LiveWrites(rig.store);
+      await rig.driver.dispose();
+      rig.driver = rig.newDriver(store: store);
+      await rig.send('go');
+      final written = store.count;
+      expect(written, greaterThan(0));
+
+      await rig.driver.flushLive();
+
+      expect(store.count, written);
+    },
+  );
 
   test('a lost start before a stop does not count in the next turn', () async {
     rig = await Rig.create(script: [replies('second turn')]);

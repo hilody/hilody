@@ -161,6 +161,7 @@ class ModelRound {
     if (view is ChatCompleteView) {
       final output = view.output;
       await live.drain();
+      _live = null;
       final stored = await _storeReply(
         messageId,
         output,
@@ -369,6 +370,7 @@ class ModelRound {
 
   Future<RoundResult> _storeFailure(int messageId, ChatOutcomeView view) async {
     await _live?.drain();
+    _live = null;
     final code = _codeOf(view);
     final stopped = view.end == ChatMessageEnd.stopped;
     final retryAfter = view.retryAt?.difference(ctx.now()).inSeconds;
