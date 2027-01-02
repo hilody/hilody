@@ -62,7 +62,12 @@ final offlineTracksProvider = Provider.autoDispose<OfflineTracks?>((ref) {
         account: row.account,
         locator: '',
       );
-      if (sources.stateOf(remote) != TrackSourceState.available) continue;
+      final state = sources.stateOf(remote);
+      if (state != TrackSourceState.available &&
+          !(state == TrackSourceState.locked &&
+              ref.watch(playsLockedCopyProvider(row.id)))) {
+        continue;
+      }
     } else if (!cloudWired || row.removed) {
       continue;
     } else if (ref.watch(cloudSourceBlockProvider(row.kind))

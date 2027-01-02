@@ -4,10 +4,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart' show ScaffoldMessenger;
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/menus/copy_menu.dart';
 import '../../../library/ui/menus/go_to_menu.dart';
+import '../../../library/ui/menus/keep_rows.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
@@ -207,6 +209,7 @@ Future<void> openOnlineSongMenu(
     (container, root) async {
       final runner = MenuActionRunner(container, root);
       final l10n = AppLocalizations.of(root);
+      final messenger = ScaffoldMessenger.maybeOf(root);
       final capabilities =
           container.read(onlineCapabilitiesProvider(installId)) ??
           const OnlineCapabilities();
@@ -301,7 +304,32 @@ Future<void> openOnlineSongMenu(
           ].join(' · '),
         );
       }
+      // No row of its own to keep: a view-only song or a live station.
+      final keep = viewOnly || card.duration == null || (block?.broken ?? false)
+          ? const <MenuItemSpec>[]
+          : await loadBrowsedKeepRows(
+              container,
+              l10n,
+              installId: installId,
+              title: card.title,
+              readIds: () async => [?track],
+              loadIds: () async {
+                try {
+                  final ids = await container
+                      .read(onlineTrackWriterProvider)
+                      .upsertCards(installId, [card]);
+                  return [for (final id in ids) id.value];
+                } on Object catch (e) {
+                  _log.warning('keep write failed: ${e.runtimeType}');
+                  if (messenger != null && messenger.mounted) {
+                    showAppSnackBarOn(messenger, l10n.libraryActionFailed);
+                  }
+                  return null;
+                }
+              },
+            );
       final spec = buildBrowseSongMenu(
+        keep: keep,
         block: block,
         l10n: l10n,
         header: header,

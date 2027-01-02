@@ -47,7 +47,7 @@ Future<void> openPlaylistMenu(
       container,
       env,
       [for (final info in infos) info.id],
-      hasCloud: infos.any(isCloudTrack),
+      infos: infos,
       kind: 'playlist',
       key: uid,
       title: playlistDisplayName(env.l10n, detail.summary),

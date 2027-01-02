@@ -15,6 +15,10 @@ import 'cloud_upstream_opener.dart' show parseContentRange;
 
 final _log = Logger('cloud.track_bytes');
 
+const _unsupported = TrackBytesRefused(TrackBytesFailure.unsupported);
+const _unreachable = TrackBytesRefused(TrackBytesFailure.unreachable);
+const _notAudio = TrackBytesRefused(TrackBytesFailure.notAudio);
+
 /// [TrackBytes] for cloud accounts, on the scan queue of each host: it never
 /// takes a playback slot and it waits out a host's backoff. A refused login is
 /// answered here and never changes the state of the account.
@@ -34,10 +38,6 @@ class CloudTrackBytes implements TrackBytes {
   final bool Function(String kind) usable;
   final bool Function()? isOffline;
   final ProxyLimits limits;
-
-  static const _unsupported = TrackBytesRefused(TrackBytesFailure.unsupported);
-  static const _unreachable = TrackBytesRefused(TrackBytesFailure.unreachable);
-  static const _notAudio = TrackBytesRefused(TrackBytesFailure.notAudio);
 
   @override
   Future<Set<int>> supported(List<int> trackIds) async {
@@ -128,24 +128,26 @@ class CloudTrackBytes implements TrackBytes {
       switch (result) {
         case Err(:final error):
           end();
-          return _refusal(error, start: start);
+          return _refusal(error, start: start, isOffline: isOffline);
         case Ok(:final value):
           response = value;
       }
     } on SourceError catch (e) {
       end?.call();
-      return _refusal(e, start: start);
+      return _refusal(e, start: start, isOffline: isOffline);
     } on Object catch (e) {
       end?.call();
       _log.warning('open threw (${e.runtimeType})');
       return _unreachable;
     }
-    return _accept(
+    return acceptTrackBody(
       response,
       start: start,
       knownSize: track.readNullable<int>('size_bytes'),
       cancel: cancel,
       end: end,
+      limits: limits,
+      isOffline: isOffline,
     );
   }
 
@@ -210,7 +212,7 @@ class CloudTrackBytes implements TrackBytes {
   /// A question that failed says nothing about the song, so only what the user
   /// or a later try can clear is passed on.
   TrackBytesRefused _askFailed(SourceError error) {
-    final refused = _refusal(error, start: 0);
+    final refused = _refusal(error, start: 0, isOffline: isOffline);
     return switch (refused.kind) {
       TrackBytesFailure.needsLogin ||
       TrackBytesFailure.busy ||
@@ -236,113 +238,128 @@ class CloudTrackBytes implements TrackBytes {
       unlisten();
     }
   }
+}
 
-  Future<TrackBytesResult> _accept(
-    SourceStreamResponse response, {
-    required int start,
-    required int? knownSize,
-    required CancelToken cancel,
-    required void Function() end,
-  }) async {
-    final body = _Body(response, end);
-    TrackBytesResult refuse(TrackBytesResult why) {
-      body.close();
-      return why;
+/// Turns the answer of a ranged request from byte [start] into a [TrackBody]
+/// or a refusal: the checks every source of track bytes shares. [end] gives
+/// the connection back and is called once the body is closed, unheard for
+/// [ProxyLimits.openDeadline], or refused. [knownSize] fills the size when the
+/// answer has none.
+Future<TrackBytesResult> acceptTrackBody(
+  SourceStreamResponse response, {
+  required int start,
+  required int? knownSize,
+  required CancelToken cancel,
+  required void Function() end,
+  ProxyLimits limits = const ProxyLimits(),
+  bool Function()? isOffline,
+}) async {
+  final body = _Body(response, end);
+  TrackBytesResult refuse(TrackBytesResult why) {
+    body.close();
+    return why;
+  }
+
+  if (cancel.isCancelled) return refuse(_unreachable);
+  final headers = response.headers;
+  final encoding = headers['content-encoding']?.trim().toLowerCase() ?? '';
+  if (encoding.isNotEmpty && encoding != 'identity') return refuse(_notAudio);
+
+  final int offset;
+  int? total;
+  switch (response.status) {
+    case 206:
+      final range = parseContentRange(headers['content-range']);
+      if (range == null || range.start != start) return refuse(_unreachable);
+      offset = start;
+      total = range.total;
+    case 200:
+      offset = 0;
+      total = int.tryParse(headers['content-length']?.trim() ?? '');
+    default:
+      return refuse(
+        _refusal(
+          SourceError.fromStatus(response.status),
+          start: start,
+          isOffline: isOffline,
+        ),
+      );
+  }
+  // The size of this answer, which may end the sniff; the library's size
+  // may be stale, so it only fills the result.
+  final answered = total;
+  total ??= knownSize;
+
+  String? format;
+  if (offset == 0) {
+    final unlisten = cancel.listen(body.close);
+    try {
+      format = await body
+          .sniff(answered, limits)
+          .timeout(limits.openDeadline);
+    } on Object catch (e) {
+      _log.fine('head read failed (${e.runtimeType})');
+      return refuse(_unreachable);
+    } finally {
+      unlisten();
     }
-
     if (cancel.isCancelled) return refuse(_unreachable);
-    final headers = response.headers;
-    final encoding = headers['content-encoding']?.trim().toLowerCase() ?? '';
-    if (encoding.isNotEmpty && encoding != 'identity') return refuse(_notAudio);
-
-    final int offset;
-    int? total;
-    switch (response.status) {
-      case 206:
-        final range = parseContentRange(headers['content-range']);
-        if (range == null || range.start != start) return refuse(_unreachable);
-        offset = start;
-        total = range.total;
-      case 200:
-        offset = 0;
-        total = int.tryParse(headers['content-length']?.trim() ?? '');
-      default:
-        return refuse(
-          _refusal(SourceError.fromStatus(response.status), start: start),
-        );
-    }
-    // The size of this answer, which may end the sniff; the library's size
-    // may be stale, so it only fills the result.
-    final answered = total;
-    total ??= knownSize;
-
-    String? format;
-    if (offset == 0) {
-      final unlisten = cancel.listen(body.close);
-      try {
-        format = await body
-            .sniff(answered, limits)
-            .timeout(limits.openDeadline);
-      } on Object catch (e) {
-        _log.fine('head read failed (${e.runtimeType})');
-        return refuse(_unreachable);
-      } finally {
-        unlisten();
-      }
-      if (cancel.isCancelled) return refuse(_unreachable);
-      if (format == null) return refuse(_notAudio);
-    }
-
-    body.endIfUnheard(limits.openDeadline);
-    final etag = headers['etag']?.trim();
-    return TrackBody(
-      bytes: body.stream,
-      offset: offset,
-      close: body.close,
-      totalBytes: total,
-      validator: etag == null || etag.isEmpty ? null : etag,
-      format: format,
-    );
+    if (format == null) return refuse(_notAudio);
   }
 
-  TrackBytesRefused _refusal(SourceError error, {required int start}) {
-    final status = error.statusCode ?? 0;
-    if (status == 416) {
-      // Nothing is readable even from byte 0: the file is empty.
-      return start == 0
-          ? _notAudio
-          : const TrackBytesRefused(TrackBytesFailure.pastEnd);
-    }
-    return switch (error.kind) {
-      // 403 and Subsonic's code 50 are about this file; anything else refused
-      // is about the login.
-      SourceErrorKind.authFailed when status == 403 || status == 50 =>
-        const TrackBytesRefused(TrackBytesFailure.denied),
-      SourceErrorKind.authFailed || SourceErrorKind.authUnsupported =>
-        const TrackBytesRefused(TrackBytesFailure.needsLogin),
-      SourceErrorKind.notFound => const TrackBytesRefused(
-        TrackBytesFailure.gone,
-      ),
-      SourceErrorKind.rateLimited => TrackBytesRefused(
-        TrackBytesFailure.busy,
-        retryAfter: error.retryAfter,
-      ),
-      SourceErrorKind.offline => const TrackBytesRefused(
-        TrackBytesFailure.offline,
-      ),
-      _ when isOffline?.call() ?? false => const TrackBytesRefused(
-        TrackBytesFailure.offline,
-      ),
-      // A number with this kind is of the connection or the account.
-      SourceErrorKind.unreachable => _unreachable,
-      // Any other 4xx is about this one request, so it must not read as a
-      // server that does not answer.
-      _ when status == 410 => const TrackBytesRefused(TrackBytesFailure.gone),
-      _ when status >= 400 && status < 500 && status != 408 =>
-        const TrackBytesRefused(TrackBytesFailure.denied),
-      _ => _unreachable,
-    };
+  body.endIfUnheard(limits.openDeadline);
+  final etag = headers['etag']?.trim();
+  return TrackBody(
+    bytes: body.stream,
+    offset: offset,
+    close: body.close,
+    totalBytes: total,
+    validator: etag == null || etag.isEmpty ? null : etag,
+    format: format,
+  );
+}
+
+TrackBytesRefused _refusal(
+  SourceError error, {
+  required int start,
+  bool Function()? isOffline,
+}) {
+  final status = error.statusCode ?? 0;
+  if (status == 416) {
+    // Nothing is readable even from byte 0: the file is empty.
+    return start == 0
+        ? _notAudio
+        : const TrackBytesRefused(TrackBytesFailure.pastEnd);
   }
+  return switch (error.kind) {
+    // 403 and Subsonic's code 50 are about this file; anything else refused
+    // is about the login.
+    SourceErrorKind.authFailed when status == 403 || status == 50 =>
+      const TrackBytesRefused(TrackBytesFailure.denied),
+    SourceErrorKind.authFailed || SourceErrorKind.authUnsupported =>
+      const TrackBytesRefused(TrackBytesFailure.needsLogin),
+    SourceErrorKind.notFound => const TrackBytesRefused(
+      TrackBytesFailure.gone,
+    ),
+    SourceErrorKind.rateLimited => TrackBytesRefused(
+      TrackBytesFailure.busy,
+      retryAfter: error.retryAfter,
+    ),
+    SourceErrorKind.offline => const TrackBytesRefused(
+      TrackBytesFailure.offline,
+    ),
+    _ when isOffline?.call() ?? false => const TrackBytesRefused(
+      TrackBytesFailure.offline,
+    ),
+    // A number with this kind is of the connection or the account.
+    SourceErrorKind.unreachable => _unreachable,
+    // Any other 4xx is about this one request, so it must not read as a
+    // server that does not answer.
+    _ when status == 410 => const TrackBytesRefused(TrackBytesFailure.gone),
+    _ when status >= 400 && status < 500 && status != 408 =>
+      const TrackBytesRefused(TrackBytesFailure.denied),
+    _ => _unreachable,
+  };
 }
 
 /// The response body as a single subscription stream that can be read ahead

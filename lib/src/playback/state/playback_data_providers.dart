@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../database/state/database_providers.dart';
+import '../../database/tables.dart' show SourceKind;
 import '../../extension/domain/local_copies.dart';
 import '../../extension/state/extension_providers.dart';
 import '../../media/domain/cover_files.dart';
@@ -13,6 +14,8 @@ import '../../media/state/remote_covers_provider.dart';
 import '../../platform/state/media_controls_provider.dart';
 import '../../platform/state/media_permissions_provider.dart';
 import '../../platform/state/platform_providers.dart';
+import '../../plugins/state/plugin_actions_provider.dart'
+    show multiStreamingFeature;
 import '../data/track_info_rows.dart';
 import '../data/chosen_version_resolver.dart';
 import '../data/db_track_title_lookup.dart';
@@ -54,9 +57,18 @@ final remotePlaybackProvider = Provider<RemotePlayback>(
   (ref) => const NoRemotePlayback(),
 );
 
-/// Opens the bytes of remote tracks. The library module overrides it for
-/// cloud accounts (lib/hilody.dart); default: nothing can be opened.
-final trackBytesProvider = Provider<TrackBytes>((ref) => const NoTrackBytes());
+/// The app's own way to the bytes of remote tracks. The library module
+/// overrides it for cloud accounts (lib/hilody.dart); default: nothing can be
+/// opened.
+final baseTrackBytesProvider = Provider<TrackBytes>(
+  (ref) => const NoTrackBytes(),
+);
+
+/// What callers open bytes with. An extension may override it and hand the
+/// other tracks to [baseTrackBytesProvider].
+final trackBytesProvider = Provider<TrackBytes>(
+  (ref) => ref.watch(baseTrackBytesProvider),
+);
 
 /// Local copies kept by an extension; null when no extension keeps any.
 /// The app root overrides it from the extension registry.
@@ -73,6 +85,16 @@ final localCopiesReadyProvider = Provider.autoDispose<Map<int, LocalCopyFile>>((
   ref.onDispose(sub.cancel);
   return copies.ready;
 });
+
+/// Whether a locked plugin still plays [trackId]: it has a local copy and the
+/// licence has only lapsed, as with a cloud source.
+final playsLockedCopyProvider = Provider.autoDispose.family<bool, int>(
+  (ref, trackId) =>
+      ref.watch(
+        localCopiesReadyProvider.select((m) => m.containsKey(trackId)),
+      ) &&
+      ref.watch(featureLapsedProvider(multiStreamingFeature)),
+);
 
 final playableResolverProvider = Provider<PlayableResolver>((ref) {
   final db = ref.watch(appDatabaseProvider);
@@ -93,7 +115,15 @@ final playableResolverProvider = Provider<PlayableResolver>((ref) {
             copies: copies,
             dataDir: ref.watch(appPathsProvider).dataDir.path,
             lapsed: (kind) =>
-                ref.mounted && ref.read(cloudSourceLapsedProvider(kind)),
+                ref.mounted &&
+                ref.read(
+                  kind == SourceKind.plugin
+                      ? featureLapsedProvider(multiStreamingFeature)
+                      : cloudSourceLapsedProvider(kind),
+                ),
+            lockedPlugins: () => ref.mounted
+                ? ref.read(startLockedIdsProvider)()
+                : Future.value(const <String>{}),
           ),
     db,
     sources: () => loadStartSources(ref),

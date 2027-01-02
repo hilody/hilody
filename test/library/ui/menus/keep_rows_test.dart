@@ -221,17 +221,21 @@ void main() {
     });
   }
 
-  for (final (name, pick) in <(String, TrackInfo Function(_Lib))>[
-    ('a plugin song', (l) => l.plugin),
-    ('a local song', (l) => l.local),
-  ]) {
-    test('$name never reaches the port', () async {
-      final port = _Port();
-      final lib = await _library(port);
-      expect(_keep(await _song(lib, pick(lib))), isEmpty);
-      expect(port.targets, isEmpty);
-    });
-  }
+  test('a local song never reaches the port', () async {
+    final port = _Port();
+    final lib = await _library(port);
+    expect(_keep(await _song(lib, lib.local)), isEmpty);
+    expect(port.targets, isEmpty);
+  });
+
+  test('a plugin song asks the port, naming its install', () async {
+    final port = _Port();
+    final lib = await _library(port);
+    expect(_keep(await _song(lib, lib.plugin)), hasLength(1));
+    expect(port.targets.single.installId, 'p');
+    await _song(lib, lib.cloud);
+    expect(port.targets.last.installId, isNull);
+  });
 
   test('a locked row is dimmed with the Pro mark', () async {
     final lib = await _library(_Port(locked: true));
@@ -271,7 +275,8 @@ void main() {
     expect(port.targets.last.trackIds, [for (final id in picked) id.value]);
   });
 
-  test('a selection without a cloud song never reaches the port', () async {
+  test('a selection of mixed songs without a cloud one never reaches the '
+      'port', () async {
     final port = _Port();
     final lib = await _library(port);
     lib.container.read(librarySelectionProvider.notifier).selectAll([

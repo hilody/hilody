@@ -129,12 +129,26 @@ export 'src/screens/settings/ui/settings_scaffold.dart' show SettingsScaffold;
 // app gives it. test/extension/local_copies_exports_test.dart pins this group.
 export 'src/extension/domain/local_copies.dart';
 export 'src/foundation/async/cancel_token.dart';
+export 'src/library/data/cloud/playback/cloud_track_bytes.dart'
+    show acceptTrackBody;
 export 'src/library/ui/info/song_info_formats.dart' show formatBytes;
 export 'src/platform/domain/network_cost.dart';
 export 'src/platform/state/network_cost_provider.dart' show networkCostProvider;
 export 'src/playback/domain/track_bytes.dart';
 export 'src/playback/state/playback_data_providers.dart'
-    show trackBytesProvider;
+    show baseTrackBytesProvider, trackBytesProvider;
+
+// Searching plugin sources and making the rows of their songs, for an
+// extension. test/extension/local_copies_exports_test.dart pins what it gets.
+export 'src/online/data/run/streaming_run_client.dart' show StreamingRunClient;
+export 'src/online/data/tracks/online_track_writer.dart'
+    show OnlineTrackWriter, OnlineWriteRefused;
+export 'src/online/domain/contract/online_card.dart';
+export 'src/online/domain/contract/online_page.dart';
+export 'src/online/domain/contract/stream_answer.dart';
+export 'src/online/domain/failure/online_failure.dart';
+export 'src/online/state/online_data_providers.dart'
+    show onlineTrackWriterProvider, streamingRunClientProvider;
 
 // What the Offline tab, the Home shelf and the Settings block of an extension
 // are built from. Filter field, shelf, cards and notices come from hilody_ui.
@@ -480,7 +494,7 @@ final openCloudAccountReAddOverride = openCloudAccountReAddProvider
     );
 
 /// Opens the bytes of cloud songs for work that is not playback.
-final cloudTrackBytesOverride = trackBytesProvider.overrideWith(
+final cloudTrackBytesOverride = baseTrackBytesProvider.overrideWith(
   (ref) => CloudTrackBytes(
     db: ref.watch(appDatabaseProvider),
     sessions: ref.watch(cloudAccountSessionsProvider),

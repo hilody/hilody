@@ -22,24 +22,25 @@ bool isCloudTrack(TrackInfo info) =>
 
 /// The rows the extension adds to the "save" group for [ids]. Without an
 /// extension nothing is read. The port is asked only when at least one track
-/// is a cloud one ([hasCloud] when the caller already has the tracks); it
-/// gets every id and picks its own.
+/// is a cloud one, or all are songs of one plugin; it gets every id and picks
+/// its own. [infos] when the caller already has the tracks.
 Future<List<MenuItemSpec>> loadKeepRows(
   ProviderContainer container,
   MenuEnv env,
   List<TrackId> ids, {
-  bool? hasCloud,
+  Iterable<TrackInfo>? infos,
   String? kind,
   String? key,
   String? title,
 }) async {
-  if (ids.isEmpty || hasCloud == false) return const [];
+  if (ids.isEmpty) return const [];
   return _portRows(container, env.l10n.localeName, env.optionalLimit, () async {
-    if (hasCloud == null) {
-      final infos = await container.read(trackRowLoaderProvider)(ids);
-      if (!infos.any(isCloudTrack)) return null;
-    }
+    final tracks = infos ?? await container.read(trackRowLoaderProvider)(ids);
+    final installs = {for (final t in tracks) t.remote?.installId};
+    final installId = installs.length == 1 ? installs.single : null;
+    if (installId == null && !tracks.any(isCloudTrack)) return null;
     return KeepTarget(
+      installId: installId,
       trackIds: [
         for (final id in {...ids}) id.value,
       ],
@@ -61,6 +62,7 @@ Future<List<MenuItemSpec>> loadBrowsedKeepRows(
   String? kind,
   String? key,
   String? title,
+  String? installId,
 }) => _portRows(
   container,
   l10n.localeName,
@@ -70,6 +72,7 @@ Future<List<MenuItemSpec>> loadBrowsedKeepRows(
     kind: kind,
     key: key,
     title: title,
+    installId: installId,
     loadIds: loadIds,
   ),
 );

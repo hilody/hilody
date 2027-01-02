@@ -15,6 +15,8 @@ import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/state/browse/offline_tracks_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show cloudAvailabilityOf;
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
@@ -231,6 +233,58 @@ void main() {
     await become(_Pro.revoked);
     await become(_Pro.active);
     await _expect(tester, w, copy: true, usable: true);
+  });
+
+  testWidgets('a locked plugin song with a copy is lit only after a lapse', (
+    tester,
+  ) async {
+    final license = _Lapsing(_Pro.graceExpired);
+    final container = ProviderContainer(
+      overrides: [
+        extensionRegistryProvider.overrideWithValue(
+          ExtensionRegistry()..setLicenseService(license),
+        ),
+        localCopiesReadyProvider.overrideWithValue({
+          1: const LocalCopyFile(fileName: '1.mp3', format: 'mp3'),
+        }),
+      ],
+    );
+    addTearDown(container.dispose);
+    final blocked = <int, bool>{};
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: Consumer(
+          builder: (context, ref, _) {
+            for (final id in [1, 2]) {
+              final info = TrackInfo(
+                id: TrackId(id),
+                title: 'Happier',
+                status: TrackAvailability.remote,
+                relPath: 'x',
+                remote: const RemoteTrackInfo(
+                  sourceId: 1,
+                  installId: 'p',
+                  locator: 'x',
+                ),
+              );
+              blocked[id] =
+                  watchTrackBlock(ref, AppLocalizationsVi(), info, (
+                    state: TrackSourceState.locked,
+                    name: 'Audius',
+                  )) !=
+                  null;
+            }
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect(blocked, {1: false, 2: true});
+
+    license.become(_Pro.revoked);
+    await tester.pumpAndSettle();
+    expect(blocked, {1: true, 2: true});
   });
 
   test('offline, a lapsed source lists its copies as kept', () async {

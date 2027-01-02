@@ -95,9 +95,14 @@ Future<OnlineMenuFacts?> loadOnlineMenuFacts(
       _log.warning('reading the links of a song failed: ${e.runtimeType}');
     }
   }
+  var state = sources.stateOf(remote);
+  if (state == TrackSourceState.locked &&
+      container.read(playsLockedCopyProvider(info.id.value))) {
+    state = TrackSourceState.available;
+  }
   return OnlineMenuFacts(
     offline: await heldByNetwork,
-    state: sources.stateOf(remote),
+    state: state,
     sourceName: sources.nameOf(remote.installId) ?? trackLinks.sourceName,
     links: links,
     openLink: (context, url) =>

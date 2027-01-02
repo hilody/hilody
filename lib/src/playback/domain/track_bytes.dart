@@ -99,6 +99,9 @@ enum TrackBytesFailure {
   /// The first bytes are not an accepted audio format, or the body is
   /// compressed.
   notAudio,
+
+  /// The source was asked but did not hand over this one file.
+  notDelivered,
 }
 
 /// Default: no remote track can be opened.

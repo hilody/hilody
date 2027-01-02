@@ -220,6 +220,22 @@ void main() {
     });
   });
 
+  test('a locked song that plays its copy lets the list through', () async {
+    Future<StartRefusal?> guard(String install, {required bool plays}) =>
+        checkStart(
+          tracks: _ids(1),
+          startIndex: 0,
+          loadRows: _Rows({1: install}).load,
+          sources: sources(),
+          playsWhileLocked: (_) => plays,
+        );
+
+    expect(await guard(_locked, plays: true), isNull);
+    expect(await guard(_locked, plays: false), isNotNull);
+    // Only a lock: the song of a removed plugin has nothing to play.
+    expect(await guard(_gone, plays: true), isNotNull);
+  });
+
   test('a failed read is the caller\'s to handle', () {
     expect(
       checkStart(
