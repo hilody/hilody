@@ -15,7 +15,8 @@ or user repositories, files, or URLs.
 
 - `lib/src/plugins/domain/`: plain Dart (no Flutter, Drift, `dart:io`) —
   `package/`, `skins/`, `config/`, `catalog/`, `install/` (`diffUpdate`,
-  `free_rule.dart`, `ScriptChecker`), `net/`, `run/` (`PluginRunRequest`,
+  `free_rule.dart`, `ScriptChecker`), `facts/` ([Static facts](#static-facts)),
+  `net/`, `run/` (`PluginRunRequest`,
   `RunOutcome`, `RunFault`, `PluginEngine`, `SourceLyricsPort`), `logs/`
   (`LogRedactor`), `search/`.
 - `lib/src/plugins/data/`: Drift stores (`store/`), skin storage/install/update
@@ -89,6 +90,31 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
   streams via `ZLibDecoder().decodeStream(..., raw: true)` into fixed-size
   `CappedOutput` (never eager `Inflate(bytes)`), checking exact size + CRC32.
   Bad icons drop silently.
+
+## Static facts
+
+`lib/src/plugins/domain/facts/` reads a package's own text files without running
+them. No screen shows the result yet.
+
+- `jsTokens` splits a script into comments, strings, regexes and names. It is
+  not a parser and never fails on broken code. Do not replace it with a regex
+  over the source: `'*/*;q=0.8'` in a header reads as the start of a comment.
+- `packageFacts` gives the addresses written in strings (a name without a scheme
+  counts only with a common ending, as `music.search` looks the same), the host
+  API used, size, code that is hard to read, and comments that talk to an AI.
+  It is slow for a large package: call it off the UI isolate.
+- `packageChanges` compares two packages: files, new addresses, new host API.
+
+**The facts say what was seen, never that a package is safe.** A script can build
+an address or a name while it runs (`'ht' + 'tp'`, `globalThis['fe' + 'tch']`).
+An address may also only be named, as in a `User-Agent`; it is listed all the
+same, since a rule that skips some would be a place to hide.
+
+**Keeping it up to date.** New plugins, kinds and script names need nothing. A
+new global in `host_prelude.js` must be added to `PluginApi` and
+`pluginApiNames`; `package_facts_test.dart` fails until it is. A new power given
+another way, such as the `X-Hilody-Session` header, is not caught by that test:
+add it to `packageFacts` by hand.
 
 ## Catalog, network, and SSRF policy
 
