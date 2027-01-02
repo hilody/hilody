@@ -81,6 +81,10 @@ class HeldPackages {
 
   HeldPackage? peek(String token) => _tokens.peek(token);
 
+  /// Holds the package under [token] until it is taken or discarded, for a
+  /// screen that takes long. False when it is already gone.
+  bool keep(String token) => _tokens.keep(token);
+
   /// Drops the package under [token]; the screen calls it when it closes.
   void discard(String token) => _tokens.discard(token);
 

@@ -112,6 +112,13 @@ class FakeInstallOps implements InstallOps {
   @override
   PrepareOperation prepareAfterRefresh(HeldPackage held) =>
       _op('refresh:${held.token}');
+  final kept = <String>[];
+  @override
+  bool keep(String token) {
+    kept.add(token);
+    return true;
+  }
+
   @override
   void discard(String token) => discarded.add(token);
   @override

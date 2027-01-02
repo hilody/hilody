@@ -83,6 +83,10 @@ abstract interface class InstallOps {
   /// entry, then prepares the entry again.
   PrepareOperation prepareAfterRefresh(HeldPackage held);
 
+  /// Holds the package under [token] past its expiry until [discard] or the
+  /// install takes it. False when it is already gone.
+  bool keep(String token);
+
   /// Drops the held package under [token] (every exit of the screen).
   void discard(String token);
 
@@ -147,6 +151,9 @@ class _ServiceInstallOps implements InstallOps {
   @override
   PrepareOperation prepareAfterRefresh(HeldPackage held) =>
       _held.refreshAndRetry(held);
+
+  @override
+  bool keep(String token) => _held.keep(token);
 
   @override
   void discard(String token) => _held.discard(token);
