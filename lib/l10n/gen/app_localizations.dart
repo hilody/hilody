@@ -16424,6 +16424,24 @@ abstract class AppLocalizations {
   /// **'Connects an AI service you can chat with.'**
   String get pluginsKindHelpAiChat;
 
+  /// No description provided for @pluginsKindWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Web search'**
+  String get pluginsKindWeb;
+
+  /// No description provided for @pluginsKindNounWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Web search plugin'**
+  String get pluginsKindNounWeb;
+
+  /// No description provided for @pluginsKindHelpWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects a web search service for the AI assistant.'**
+  String get pluginsKindHelpWeb;
+
   /// No description provided for @pluginsKindMetadata.
   ///
   /// In en, this message translates to:
@@ -17953,6 +17971,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connects an AI service you can chat with'**
   String get pluginsAbilityAiChat;
+
+  /// No description provided for @pluginsAbilityWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Searches the web for the AI assistant'**
+  String get pluginsAbilityWeb;
 
   /// No description provided for @pluginsPageData.
   ///
@@ -20425,6 +20449,12 @@ abstract class AppLocalizations {
   /// **'This changed after you allowed it, so Hilody did not run it.'**
   String get aiChatCardWhyChangedAfterAllow;
 
+  /// No description provided for @aiChatCardWhyNotAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Your message did not ask for this tool.'**
+  String get aiChatCardWhyNotAsked;
+
   /// Reason line of a card refused after the user allowed it.
   ///
   /// In en, this message translates to:
@@ -21990,6 +22020,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search and browse music on sources you installed. Search queries are sent to that source, along with your account if signed in.'**
   String get aiSetToolOnlineSourcesDesc;
+
+  /// No description provided for @aiSetToolWebSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Web search'**
+  String get aiSetToolWebSearch;
+
+  /// No description provided for @aiSetToolWebSearchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the web. Search queries are sent to the web search service you installed.'**
+  String get aiSetToolWebSearchDesc;
 
   /// No description provided for @aiSetToolPlayControl.
   ///

@@ -318,7 +318,10 @@ void main() {
       const damaged =
           '{"v":1,"parts":[{"t":"confirm","callId":"c1","status":"pending",'
           '"askReason":"future_reason"}]}';
-      expect(decodeParts(damaged).single, isA<UnknownPart>());
+      // The card stays a card, with no special reason.
+      final future = decodeParts(damaged).single as ConfirmPart;
+      expect(future.status, ConfirmStatus.pending);
+      expect(future.askReason, isNull);
     });
 
     test('SentPart round-trips all states, handles, equality, and falls back to UnknownPart on bad wire', () {

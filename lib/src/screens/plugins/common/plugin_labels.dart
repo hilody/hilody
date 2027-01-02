@@ -11,7 +11,8 @@ enum StoreKindGroup {
   translate({PluginKind.translate, PluginKind.aiTranslate}),
   streaming({PluginKind.streaming}),
   metadata({PluginKind.metadata}),
-  aiChat({PluginKind.aiChat});
+  aiChat({PluginKind.aiChat}),
+  web({PluginKind.web});
 
   const StoreKindGroup(this.kinds);
 
@@ -32,6 +33,7 @@ String kindGroupLabel(AppLocalizations l10n, StoreKindGroup group) =>
       StoreKindGroup.streaming => l10n.pluginsKindStreaming,
       StoreKindGroup.metadata => l10n.pluginsKindMetadata,
       StoreKindGroup.aiChat => l10n.pluginsKindAiChat,
+      StoreKindGroup.web => l10n.pluginsKindWeb,
     };
 
 /// One line saying what the kind is (the tooltip of its filter chip).
@@ -42,6 +44,7 @@ String kindGroupHelp(AppLocalizations l10n, StoreKindGroup group) =>
       StoreKindGroup.streaming => l10n.pluginsKindHelpStreaming,
       StoreKindGroup.metadata => l10n.pluginsKindHelpMetadata,
       StoreKindGroup.aiChat => l10n.pluginsKindHelpAiChat,
+      StoreKindGroup.web => l10n.pluginsKindHelpWeb,
     };
 
 /// The kind as a "Plugin …" noun phrase (install subtitle, plugin page).
@@ -53,6 +56,7 @@ String? kindPluginLabel(AppLocalizations l10n, PluginKind? kind) {
     StoreKindGroup.streaming => l10n.pluginsKindNounStreaming,
     StoreKindGroup.metadata => l10n.pluginsKindNounMetadata,
     StoreKindGroup.aiChat => l10n.pluginsKindNounAiChat,
+    StoreKindGroup.web => l10n.pluginsKindNounWeb,
     null => null,
   };
 }

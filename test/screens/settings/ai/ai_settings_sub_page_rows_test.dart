@@ -3,7 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/settings/builtin_templates.dart';
 import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
+import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/state/ai_settings_providers.dart';
+import 'package:hilody/src/ai/state/chat_providers.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/ai/ai_prompts_page.dart';
 import 'package:hilody/src/screens/settings/ui/ai/ai_tools_page.dart';
@@ -35,13 +39,54 @@ MemorySettingsStore _store({
 String _top(SettingsHarness h) =>
     h.router.routerDelegate.currentConfiguration.last.matchedLocation;
 
-void main() {
-  final total = AiToolGroup.values.length;
+class _WebSearchTool extends AiTool {
+  const _WebSearchTool();
 
-  for (final (name, off) in [
+  @override
+  String get name => 'web_search';
+
+  @override
+  String get description => 'search';
+
+  @override
+  AiToolGroup get group => AiToolGroup.webSearch;
+
+  @override
+  Map<String, Object?> get parameters => const {'type': 'object'};
+
+  @override
+  Future<ToolOutcome> call(Map<String, Object?> args, ToolEnv env) async =>
+      const ToolOutcome.ok('');
+}
+
+void main() {
+  // The groups the engine has a tool in: every one but web search.
+  final withTools = [
+    for (final g in AiToolGroup.values)
+      if (g != AiToolGroup.webSearch) g,
+  ];
+  final total = withTools.length;
+
+  testWidgets('a group gets its switch once it has a tool', (tester) async {
+    await openAiSettings(
+      tester,
+      location: SettingsPaths.aiTools,
+      overrides: [
+        aiToolRegistryProvider.overrideWithValue(
+          AiToolRegistry(const [
+            BuiltinToolProvider([_WebSearchTool()]),
+          ]),
+        ),
+      ],
+    );
+    expect(find.text('Web search'), findsOneWidget);
+    expect(find.text('Lyrics'), findsNothing);
+  });
+
+  for (final (name, off) in <(String, List<AiToolGroup>)>[
     ('all on', const <AiToolGroup>[]),
     ('some off', [AiToolGroup.lyrics]),
-    ('all off', AiToolGroup.values),
+    ('all off', withTools),
   ]) {
     testWidgets('tools state line: $name', (tester) async {
       await openAiSettings(tester, store: _store(off: off));

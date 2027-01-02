@@ -8,6 +8,7 @@ List<Override> withoutChatEngine() => [
   chatHostOverride,
   askAiEntryOverride,
   chatPluginsUsableOverride,
+  webPluginsUsableOverride,
 ];
 
 /// The two layouts of the app, by window width.

@@ -14,6 +14,7 @@ enum AiToolGroup {
   listeningStats('listening_stats', isWrite: false),
   playlists('playlists', isWrite: false),
   onlineSources('online_sources', isWrite: false),
+  webSearch('web_search', isWrite: false),
   // Writes.
   playControl('play_control', isWrite: true),
   queueEdit('queue_edit', isWrite: true),

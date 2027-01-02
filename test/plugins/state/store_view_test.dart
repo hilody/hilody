@@ -256,6 +256,12 @@ void main() {
           kind: PluginKind.aiChat,
         ),
         itemOf(
+          'w',
+          StoreItemState.notInstalled,
+          name: 'Web',
+          kind: PluginKind.web,
+        ),
+        itemOf(
           'u',
           StoreItemState.needsNewerApp,
           name: 'Unknown kind',
@@ -268,7 +274,7 @@ void main() {
     test('default empty kinds means All and shows every known kind', () async {
       // Every PluginKind value must be represented so hiding any kind under
       // Tất cả turns this test red.
-      expect(PluginKind.values, hasLength(6));
+      expect(PluginKind.values, hasLength(7));
       final c = _container(fixture());
       final filter = c.read(storeFilterProvider);
       expect(filter.kinds, isEmpty);
@@ -281,6 +287,7 @@ void main() {
         'Meta',
         'Stream',
         'Trans',
+        'Web',
       ]);
       expect(view.needsNewerAppCount, 1);
     });
@@ -312,6 +319,7 @@ void main() {
         'Meta',
         'Stream',
         'Trans',
+        'Web',
       ]);
     });
 

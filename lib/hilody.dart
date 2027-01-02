@@ -18,6 +18,7 @@ import 'hilody_ios_start.dart';
 import 'hilody_refused_db_app.dart';
 import 'src/ai/ai_extension.dart';
 import 'src/ai/state/chat_core_provider.dart';
+import 'src/ai/state/chat_providers.dart';
 import 'src/ai/ui/chat_host.dart';
 import 'src/backup/data/backup_copy.dart';
 import 'src/backup/state/backup_pending_provider.dart';
@@ -99,6 +100,7 @@ import 'src/plugins/data/skins/skin_sweeper.dart';
 import 'src/plugins/data/store/plugin_files.dart';
 import 'src/plugins/domain/skins/skin_store_models.dart';
 import 'src/plugins/state/chat_plugins_usable_provider.dart';
+import 'src/plugins/state/web_plugins_usable_provider.dart';
 import 'src/plugins/state/skins/installed_skin_seek_source.dart';
 import 'src/plugins/state/source_lyrics_port_provider.dart';
 import 'src/router/state/router_provider.dart';
@@ -418,6 +420,11 @@ final chatPluginsUsableOverride = chatPluginsUsableProvider.overrideWith(
   (ref) => ref.watch(chatCoreProvider) != null,
 );
 
+/// Web search plugins are offered only where the assistant has the tool.
+final webPluginsUsableOverride = webPluginsUsableProvider.overrideWith(
+  (ref) => ref.watch(aiToolRegistryProvider).byName('web_search') != null,
+);
+
 /// Plugin streams play through the online module's loopback proxy. The player
 /// reads this provider once and keeps the instance (it is app-lifetime).
 final pluginRemotePlaybackOverride = pluginRemotePlaybackProvider.overrideWith(
@@ -674,6 +681,7 @@ Widget buildHilodyRoot({
       chatHostOverride,
       askAiEntryOverride,
       chatPluginsUsableOverride,
+      webPluginsUsableOverride,
       pluginRemotePlaybackOverride,
       ...cloudAppOverrides,
       remotePlaybackOverride,

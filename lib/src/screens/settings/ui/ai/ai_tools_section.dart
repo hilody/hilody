@@ -24,18 +24,18 @@ class AiToolsSection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final historyOn = ref.watch(historyEnabledProvider);
     final bypass = ref.watch(aiVarBypassProvider);
+    final groups = ref.watch(aiShownToolGroupsProvider);
     return AiCaptionedCard(
       caption: l10n.aiSetToolsHint,
       children: [
         _GroupLabel(l10n.aiSetToolsGroupRead),
-        for (final g in AiToolGroup.values.where((g) => !g.isWrite))
+        for (final g in groups.where((g) => !g.isWrite))
           _ToolRow(
             group: g,
             locked: g == AiToolGroup.listeningStats && !historyOn,
           ),
         _GroupLabel(l10n.aiSetToolsGroupWrite),
-        for (final g in AiToolGroup.values.where((g) => g.isWrite))
-          _ToolRow(group: g),
+        for (final g in groups.where((g) => g.isWrite)) _ToolRow(group: g),
         const Divider(indent: KSpace.x4, endIndent: KSpace.x4),
         KSwitchRow(
           leading: const Icon(KIcons.variable),
@@ -203,6 +203,11 @@ AiToolTexts aiToolGroupTexts(AppLocalizations l10n, AiToolGroup group) {
       icon: KIcons.onlineSearch,
       title: l10n.aiSetToolOnlineSources,
       desc: l10n.aiSetToolOnlineSourcesDesc,
+    ),
+    AiToolGroup.webSearch => (
+      icon: KIcons.onlineSearch,
+      title: l10n.aiSetToolWebSearch,
+      desc: l10n.aiSetToolWebSearchDesc,
     ),
     AiToolGroup.playControl => (
       icon: KIcons.playCircle,

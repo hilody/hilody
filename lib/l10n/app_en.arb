@@ -8426,6 +8426,9 @@
   "pluginsKindHelpStreaming": "Searches and plays music from an online service.",
   "pluginsKindAiChat": "AI chat",
   "pluginsKindHelpAiChat": "Connects an AI service you can chat with.",
+  "pluginsKindWeb": "Web search",
+  "pluginsKindNounWeb": "Web search plugin",
+  "pluginsKindHelpWeb": "Connects a web search service for the AI assistant.",
   "pluginsKindMetadata": "Metadata",
   "pluginsKindHelpMetadata": "Finds song info to fill in tags.",
   "pluginsAuthorUnknown": "Unknown author",
@@ -9201,6 +9204,7 @@
   "pluginsAbilityRomanizeAi": "Transliterate lyrics with AI",
   "pluginsAbilityMetadata": "Finds song info to fill in tags",
   "pluginsAbilityAiChat": "Connects an AI service you can chat with",
+  "pluginsAbilityWeb": "Searches the web for the AI assistant",
   "pluginsPageData": "Data",
   "pluginsPageOwnStorage": "Plugin’s own storage",
   "pluginsPageSavedLyrics": "Lyrics saved from this source",
@@ -10981,6 +10985,7 @@
   "@aiChatCardWhyChangedAfterAllow": {
     "description": "Reason line of a card refused after the user allowed it."
   },
+  "aiChatCardWhyNotAsked": "Your message did not ask for this tool.",
   "aiChatCardWhyNotAllowed": "This is no longer allowed to run.",
   "@aiChatCardWhyNotAllowed": {
     "description": "Reason line of a card refused after the user allowed it."
@@ -12042,6 +12047,8 @@
   "aiSetToolPlaylistsDesc": "Names, song counts and the songs in each playlist",
   "aiSetToolOnlineSources": "Online music sources",
   "aiSetToolOnlineSourcesDesc": "Search and browse music on sources you installed. Search queries are sent to that source, along with your account if signed in.",
+  "aiSetToolWebSearch": "Web search",
+  "aiSetToolWebSearchDesc": "Search the web. Search queries are sent to the web search service you installed.",
   "aiSetToolPlayControl": "Playback control",
   "aiSetToolPlayControlDesc": "Play a song",
   "aiSetToolQueueEdit": "Edit queue",

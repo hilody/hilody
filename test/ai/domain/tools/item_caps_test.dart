@@ -177,4 +177,40 @@ void main() {
       );
     });
   });
+
+  group('web searches are counted apart', () {
+    SentPart sent(String script, String install) => SentPart(
+      callId: 'c',
+      state: SentState.finished,
+      installId: install,
+      runs: [SentRun(script: script)],
+    );
+
+    test('three web searches leave the music-source caps untouched', () {
+      final usage = TurnItemUsage.fromParts([
+        for (var i = 0; i < 3; i++) sent('web.search', 'web'),
+      ]);
+      expect(usage.webRuns, 3);
+      expect(usage.canRunWeb, isFalse);
+      expect(usage.sourceRuns, 0);
+      expect(usage.sourceRunsByInstall, isEmpty);
+      expect(usage.canRunSource('web', count: 4), isTrue);
+    });
+
+    test('music-source runs leave the web cap untouched', () {
+      final parts = [for (var i = 0; i < 8; i++) sent('music.search', 'src$i')];
+      final usage = TurnItemUsage.fromParts(parts);
+      expect(usage.webRuns, 0);
+      expect(usage.canRunWeb, isTrue);
+      expect(turnReadWeb(parts), isFalse);
+    });
+
+    test('a folded turn keeps the web count and counts as a read', () {
+      const folded = [SourceUsagePart(webRuns: 2)];
+      expect(folded.single.isEmpty, isFalse);
+      expect(TurnItemUsage.fromParts(folded).webRuns, 2);
+      expect(turnReadWeb(folded), isTrue);
+      expect(turnReadSources(folded), isTrue);
+    });
+  });
 }

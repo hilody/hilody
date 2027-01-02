@@ -336,11 +336,13 @@ no dot. The required scripts of a role are in bold.
 | `translate` | **`translate.lines`** |
 | `romanize` | **`romanize.lines`** |
 | `chat` | **`chat.reply`** |
+| `web` | **`web.search`** |
 
 The app runs these sets of roles: `music`, `lyrics`, `info`, `translate` (each
 alone and without `usesAi`), `translate` with `usesAi` (an AI translator), which
-may add `romanize`, and `chat`. Any other set of known roles is "needs a newer
-Hilody". A role or a verb the app does not know is ignored and the package still
+may add `romanize`, `chat`, and `web` (without `usesAi`). `web` beside other
+roles is ignored: the package is what those roles make it. Any other set of
+known roles is "needs a newer Hilody". A role or a verb the app does not know is ignored and the package still
 installs; a package with no known one needs a newer Hilody. A `script` object
 with no dotted name at all is a broken `plugin.json`.
 
@@ -831,6 +833,47 @@ with a `kind`, so `[]` means the source was asked and has no such song.
 
 This differs from the other kinds: a 429/503 signal never outranks results or
 `[]`.
+
+## Web scripts
+
+A web search plugin declares `web.search`, which searches the web for the AI
+assistant. The store lists it only while the assistant has a web search tool.
+It takes no plan slot.
+
+```json
+{"metadata": {"apiVersion": 1, "name": "Tavily", "version": 1,
+              "author": "hilody", "webPage": "https://tavily.com/"},
+ "script": {"web.search": "search.js"},
+ "config": {"apiKey": {"mode": "input", "title": "API key", "required": true}}}
+```
+
+**Input:** `{"query": "...", "limit": 5}`. `query` is 1-200 characters (code
+points), trimmed; `limit` is 1-10 and the app sends 5.
+
+**Output:** `Response.success({"results": [{"title", "url", "snippet", "date"?}]})`,
+best first; `[]` in `results` when nothing is found.
+
+| Field | Reading rule |
+|---|---|
+| whole answer | at most 256 KiB (UTF-8); larger, not JSON or without a `results` array is a data error |
+| results | the first `limit` readable ones |
+| `title` | required, 1-300 characters after cleaning; longer is cut |
+| `url` | required, at most 2048 characters, `https` or `http` with a host and no user info; else the item is dropped |
+| `snippet` | required text, may be empty; white space collapsed, cut at 1000 |
+| `date` | `YYYY-MM-DD`, a real day, year 1990-2100; else only this field is dropped |
+| repeated `url` | without its `#` part, the first is kept |
+| no readable item | a non-empty array with none is a data error |
+
+Every string is cleaned of control, hidden and bidirectional characters. Unknown
+fields are ignored.
+
+**Errors:** return `Response.error(text, {kind, retryAfterSec})` with `auth` (bad
+key), `quota` (used up), `rateLimited` (too fast) or `server` (anything else).
+The text is never shown and never reaches the AI. Results count even after a
+429; `[]` after one is read as rate limited.
+
+**Run:** a 20 s timeout, no logged input or script text, no `localStorage` kept
+between calls and never a signed-in session.
 
 ## Seek bar skins
 

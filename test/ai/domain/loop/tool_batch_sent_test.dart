@@ -108,6 +108,39 @@ void main() {
       expect(sent.handles, _finalSent.handles);
     });
 
+    test('the pages a search found are stored on its row', () async {
+      const source = WebSource(id: 'w1', title: 'A', url: 'https://a.example/');
+      final tool = FakeTool(
+        'find_pages',
+        group: AiToolGroup.librarySearch,
+        onRun: (args, env) async => const ToolOutcome.ok(
+          '{}',
+          sources: ToolWebSources(provider: 'Tavily', sources: [source]),
+        ),
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [tool],
+        script: [
+          replies('', calls: [toolCall('find_pages')]),
+          replies('done'),
+        ],
+      );
+
+      await rig.send('find');
+
+      final card = (await rig.cards()).single;
+      final part = card.parts.whereType<WebSourcesPart>().single;
+      expect(
+        part,
+        WebSourcesPart(
+          callId: card.parts.whereType<ToolCallPart>().single.id,
+          provider: 'Tavily',
+          sources: const [source],
+        ),
+      );
+    });
+
     test('error with sent stores final SentPart on error row', () async {
       final src = FakeTool(
         'search_source',

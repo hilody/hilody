@@ -331,6 +331,9 @@ message in its place:
   installed, plugin and install screens have no "Ask AI" row, and a repository
   of skills alone is not suggested. A chat plugin can still be installed from a
   file or link, set up and removed; an added skill repository can be removed.
+- `webPluginsUsableProvider` works the same way for web search plugins, but is
+  false whenever `aiToolRegistryProvider` has no `web_search` tool, with or
+  without an engine: no web search chip and no web plugin that is not installed.
 - No session command writes (they throw, `send` fails), so stored chats and
   skills stay as they are.
 

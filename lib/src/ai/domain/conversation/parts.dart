@@ -165,7 +165,10 @@ enum ConfirmStatus {
 /// Why a confirmation card was created instead of running automatically.
 enum ConfirmAskReason {
   /// Destructive write in Auto mode after reading an online source in the turn.
-  autoAfterSource('auto_after_source');
+  autoAfterSource('auto_after_source'),
+
+  /// Destructive write in Auto mode after reading the web in the turn.
+  autoAfterWeb('auto_after_web');
 
   const ConfirmAskReason(this.wire);
 
@@ -434,6 +437,7 @@ class SourceUsagePart extends AiPart {
     this.sourceRuns = 0,
     this.runsByInstall = const {},
     this.rateLimitedInstalls = const {},
+    this.webRuns = 0,
   });
 
   /// Total source script runs counted in this turn (at least the sum of
@@ -446,13 +450,20 @@ class SourceUsagePart extends AiPart {
   /// Source `installId`s that hit a rate limit or pause in this turn.
   final Set<String> rateLimitedInstalls;
 
+  /// Web searches of this turn, counted apart from [sourceRuns].
+  final int webRuns;
+
   bool get isEmpty =>
-      sourceRuns == 0 && runsByInstall.isEmpty && rateLimitedInstalls.isEmpty;
+      sourceRuns == 0 &&
+      runsByInstall.isEmpty &&
+      rateLimitedInstalls.isEmpty &&
+      webRuns == 0;
 
   @override
   bool operator ==(Object other) =>
       other is SourceUsagePart &&
       other.sourceRuns == sourceRuns &&
+      other.webRuns == webRuns &&
       const DeepCollectionEquality().equals(
         other.runsByInstall,
         runsByInstall,
@@ -465,8 +476,81 @@ class SourceUsagePart extends AiPart {
   @override
   int get hashCode => Object.hash(
     sourceRuns,
+    webRuns,
     const DeepCollectionEquality().hash(runsByInstall),
     const DeepCollectionEquality().hash(rateLimitedInstalls),
+  );
+}
+
+/// On a user message: the tools this message asks for by name. A tool that is
+/// offered only when asked for reads this.
+class AskedToolsPart extends AiPart {
+  const AskedToolsPart(this.names);
+
+  final List<String> names;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AskedToolsPart &&
+      const DeepCollectionEquality().equals(other.names, names);
+
+  @override
+  int get hashCode => const DeepCollectionEquality().hash(names);
+}
+
+/// The names of every tool asked for in [parts].
+Set<String> askedTools(Iterable<AiPart> parts) => {
+  for (final p in parts.whereType<AskedToolsPart>()) ...p.names,
+};
+
+/// One web page an answer can cite.
+class WebSource {
+  const WebSource({required this.id, required this.title, required this.url});
+
+  final String id;
+  final String title;
+  final String url;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebSource &&
+      other.id == id &&
+      other.title == title &&
+      other.url == url;
+
+  @override
+  int get hashCode => Object.hash(id, title, url);
+}
+
+/// The pages a web search found, on its tool row. Kept when the turn is
+/// flattened, so the sources stay after the call and its result are gone. The
+/// snippets are not kept.
+class WebSourcesPart extends AiPart {
+  const WebSourcesPart({
+    required this.callId,
+    required this.provider,
+    this.sources = const [],
+  });
+
+  final String callId;
+
+  /// Display name of the search service, so it outlives its plugin.
+  final String provider;
+
+  final List<WebSource> sources;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebSourcesPart &&
+      other.callId == callId &&
+      other.provider == provider &&
+      const DeepCollectionEquality().equals(other.sources, sources);
+
+  @override
+  int get hashCode => Object.hash(
+    callId,
+    provider,
+    const DeepCollectionEquality().hash(sources),
   );
 }
 

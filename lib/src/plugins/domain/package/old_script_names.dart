@@ -29,6 +29,12 @@ const _renames = <PluginKind, Map<String, String>>{
   PluginKind.aiChat: {'chat': 'chat.reply'},
 };
 
+/// The kind [type] named in the old form; null for a kind that never had one.
+PluginKind? oldFormKind(Object? type) {
+  final kind = PluginKind.fromWire(type);
+  return _renames.containsKey(kind) ? kind : null;
+}
+
 /// [scripts] under today's names and the `usesAi` that [type] stood for, or
 /// null when this is not the old form: it has a name this app knows, or [type]
 /// is none of the old ones. Other keys are kept.
@@ -36,7 +42,7 @@ const _renames = <PluginKind, Map<String, String>>{
   Object? type,
   Map<String, String> scripts,
 ) {
-  final kind = PluginKind.fromWire(type);
+  final kind = oldFormKind(type);
   if (kind == null || scripts.keys.any(isRoleScript)) return null;
   final names = _renames[kind]!;
   return (

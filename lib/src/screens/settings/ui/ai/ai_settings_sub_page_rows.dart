@@ -4,7 +4,6 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
-import '../../../../ai/domain/settings/tool_groups.dart';
 import '../../../../ai/state/ai_settings_providers.dart';
 import '../../../../ai/state/ai_skill_providers.dart';
 import '../../settings_routes.dart';
@@ -27,7 +26,7 @@ class AiSettingsSubPageRows extends ConsumerWidget {
           value: Text(
             l10n.aiSetToolsState(
               ref.watch(aiToolsOnCountProvider),
-              AiToolGroup.values.length,
+              ref.watch(aiShownToolGroupsProvider).length,
             ),
           ),
           onTap: () => context.push(SettingsPaths.aiTools),

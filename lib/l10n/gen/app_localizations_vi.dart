@@ -11096,6 +11096,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsKindHelpAiChat => 'Kết nối một dịch vụ AI để trò chuyện.';
 
   @override
+  String get pluginsKindWeb => 'Tìm web';
+
+  @override
+  String get pluginsKindNounWeb => 'Plugin tìm web';
+
+  @override
+  String get pluginsKindHelpWeb => 'Kết nối một dịch vụ tìm web cho Trợ lý AI.';
+
+  @override
   String get pluginsKindMetadata => 'Metadata';
 
   @override
@@ -12062,6 +12071,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsAbilityAiChat => 'Kết nối một dịch vụ AI để trò chuyện';
+
+  @override
+  String get pluginsAbilityWeb => 'Tìm trên web cho Trợ lý AI';
 
   @override
   String get pluginsPageData => 'Dữ liệu';
@@ -13630,6 +13642,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Việc này đã thay đổi sau khi bạn cho phép, nên Hilody không chạy.';
 
   @override
+  String get aiChatCardWhyNotAsked => 'Tin nhắn không gọi công cụ này.';
+
+  @override
   String get aiChatCardWhyNotAllowed => 'Việc này không còn được phép chạy.';
 
   @override
@@ -14682,6 +14697,13 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get aiSetToolOnlineSourcesDesc =>
       'Tìm và xem nhạc trên nguồn bạn đã cài. Chữ tìm được gửi tới nguồn đó; nguồn đã đăng nhập thì tài khoản đi kèm.';
+
+  @override
+  String get aiSetToolWebSearch => 'Tìm web';
+
+  @override
+  String get aiSetToolWebSearchDesc =>
+      'Tìm trên web. Câu tìm được gửi tới dịch vụ tìm web bạn đã cài.';
 
   @override
   String get aiSetToolPlayControl => 'Điều khiển phát';

@@ -134,6 +134,8 @@ const backupOmittedSettings = <String, List<String>>{
     'shell.right_panel',
     'plugins.streamingSlot',
     'ai.last_plugin',
+    // Another person's file must not pick who gets the search text.
+    'ai.web_plugin',
   ],
   'a permission: a file must never give one': [
     'ai.default_permission',

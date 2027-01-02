@@ -16,6 +16,7 @@ import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
 import 'store_filter.dart';
 import 'streaming_slot_preference.dart';
+import 'web_plugins_usable_provider.dart';
 
 export 'store_filter.dart';
 
@@ -62,13 +63,14 @@ class StoreSections {
 }
 
 /// Every entry of every repository against the installed plugins (no filter).
-/// A chat plugin that nothing can run is listed only once installed, to be set
-/// up or removed.
+/// A chat or web search plugin that nothing can run is listed only once
+/// installed, to be set up or removed.
 final storeItemsProvider = Provider<AsyncValue<List<StoreItem>>>((ref) {
   final catalogs = ref.watch(pluginServicesProvider).catalogs;
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
   final recent = ref.watch(streamingSlotPreferenceProvider);
   final chat = ref.watch(chatPluginsUsableProvider);
+  final web = ref.watch(webPluginsUsableProvider);
   final limits = ref.watch(freePluginLimitsProvider);
   final missing =
       ref
@@ -89,9 +91,9 @@ final storeItemsProvider = Provider<AsyncValue<List<StoreItem>>>((ref) {
         recent: recent,
         limits: limits,
       ))
-        if (chat ||
-            item.installed != null ||
-            item.displayKind != PluginKind.aiChat)
+        if (item.installed != null ||
+            ((chat || item.displayKind != PluginKind.aiChat) &&
+                (web || item.displayKind != PluginKind.web)))
           item,
     ],
   );

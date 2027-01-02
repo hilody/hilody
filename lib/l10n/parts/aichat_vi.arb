@@ -1032,6 +1032,7 @@
   "@aiChatCardWhyChangedAfterAllow": {
     "description": "Reason line of a card refused after the user allowed it."
   },
+  "aiChatCardWhyNotAsked": "Tin nhắn không gọi công cụ này.",
   "aiChatCardWhyNotAllowed": "Việc này không còn được phép chạy.",
   "@aiChatCardWhyNotAllowed": {
     "description": "Reason line of a card refused after the user allowed it."

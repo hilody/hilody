@@ -17,6 +17,7 @@ import 'ai_tool.dart';
 import 'item_caps.dart';
 import 'source_port.dart';
 import 'tool_env_write.dart';
+import 'web_search_port.dart';
 
 /// One visible track as a tool answer shows it.
 class TrackRow {
@@ -305,6 +306,7 @@ class ToolEnv {
     required this.playbackWrite,
     required this.playlistsWrite,
     required this.sources,
+    this.web = const NoWebSearch(),
     this.aiFilter = const NoAiSourceFilter(),
     this.playContextLabel = 'AI assistant',
     this.turnUsage = _noUsage,
@@ -324,6 +326,7 @@ class ToolEnv {
   final PlaybackWritePort playbackWrite;
   final PlaylistsWritePort playlistsWrite;
   final SourcePort sources;
+  final WebSearchPort web;
 
   /// What the ports above already leave out, for what has to say so.
   final AiSourceFilter aiFilter;
@@ -374,6 +377,7 @@ class ToolEnv {
 
   ToolEnv copyWith({
     SourcePort? sources,
+    WebSearchPort? web,
     String? playContextLabel,
     Future<TurnItemUsage> Function()? turnUsage,
     bool Function()? cancelled,
@@ -391,6 +395,7 @@ class ToolEnv {
     playbackWrite: playbackWrite,
     playlistsWrite: playlistsWrite,
     sources: sources ?? this.sources,
+    web: web ?? this.web,
     aiFilter: aiFilter,
     playContextLabel: playContextLabel ?? this.playContextLabel,
     turnUsage: turnUsage ?? this.turnUsage,
