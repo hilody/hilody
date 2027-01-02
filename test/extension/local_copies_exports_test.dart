@@ -60,6 +60,30 @@ void main() {
     expect(container.read(trackBytesProvider), same(base));
   });
 
+  test('an extension reaches the search and the rows of plugin songs', () {
+    expect(<Type>[
+      StreamingRunClient,
+      OnlineTrackWriter,
+      OnlineWriteRefused,
+      OnlineCard,
+      OnlineCardKind,
+      CardRef,
+      PageRead,
+      StreamRead,
+      StreamPlayable,
+      StreamUnsupported,
+      StreamAnswer,
+      OnlineResult<void>,
+      OnlineOk<void>,
+      OnlineFailed<void>,
+      OnlineFailure,
+      OnlineFailureKind,
+      RunCancel,
+    ], isNotEmpty);
+    expect(streamingRunClientProvider, isNotNull);
+    expect(onlineTrackWriterProvider, isNotNull);
+  });
+
   test('an extension opens its bytes with the checks of the app', () async {
     var given = 0;
     final opened = await acceptTrackBody(

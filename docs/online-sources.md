@@ -151,6 +151,12 @@ locked/unlisted sources without writing. Current source (`currentOnlineSourcePro
 is derived from `plugins.streamingSlot` and the Free lock rule
 ([plugins.md](plugins.md#free-rule-and-remotesources)). Order in the sources
 sheet: current, pinned (Pro), rest (newest use, then install order).
+**For extensions:** `lib/hilody.dart` exports `streamingRunClientProvider`
+(search and `music.stream`) and `onlineTrackWriterProvider` (the rows of chosen
+cards) with their types. The song menu of a result without a row also asks
+`LocalCopiesUi.menuRows`, with the plugin's `KeepTarget.installId`; the row is
+written only once a choice calls `loadIds`.
+
 **`OnlineTrackWriter` (`lib/src/online/data/tracks/online_track_writer.dart`,
 `online_track_inserts.dart`).** Tracks are created on user actions
 (`upsertCards` 1..200, `addToLibrary` 1..1000, `saveAsNewPlaylist` 1..1000);

@@ -138,6 +138,18 @@ export 'src/playback/domain/track_bytes.dart';
 export 'src/playback/state/playback_data_providers.dart'
     show baseTrackBytesProvider, trackBytesProvider;
 
+// Searching plugin sources and making the rows of their songs, for an
+// extension. test/extension/local_copies_exports_test.dart pins what it gets.
+export 'src/online/data/run/streaming_run_client.dart' show StreamingRunClient;
+export 'src/online/data/tracks/online_track_writer.dart'
+    show OnlineTrackWriter, OnlineWriteRefused;
+export 'src/online/domain/contract/online_card.dart';
+export 'src/online/domain/contract/online_page.dart';
+export 'src/online/domain/contract/stream_answer.dart';
+export 'src/online/domain/failure/online_failure.dart';
+export 'src/online/state/online_data_providers.dart'
+    show onlineTrackWriterProvider, streamingRunClientProvider;
+
 // What the Offline tab, the Home shelf and the Settings block of an extension
 // are built from. Filter field, shelf, cards and notices come from hilody_ui.
 export 'src/foundation/text/text_fold.dart' show foldDiacritics;
