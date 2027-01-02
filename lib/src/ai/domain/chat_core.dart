@@ -4,6 +4,7 @@ import 'loop/driver_results.dart';
 import 'loop/loop_ports.dart';
 import 'loop/loop_state.dart';
 import 'output/chat_outcome.dart';
+import 'review/plugin_review.dart';
 import 'send_result.dart';
 import 'skills/ai_skill.dart';
 import 'tools/ai_tool_registry.dart';
@@ -34,6 +35,9 @@ abstract class ChatCore {
   /// The tools the assistant knows, in the order they are offered. The engine
   /// reads the assembled table from [LoopEnvironment.registry].
   Iterable<AiToolProvider> get toolProviders;
+
+  /// The review of a plugin, when this engine has one.
+  PluginReviewCore? get pluginReview => null;
 
   /// Runs the turns of one conversation. The driver records a Stop it has not
   /// committed yet in [LoopEnvironment.stopDebt] and a write still running in
