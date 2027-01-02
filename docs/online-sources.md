@@ -260,6 +260,9 @@ uses it; a source that plays never does.
 `playViewOnlyCards` for a view-only source: a tapped song goes through
 `MatchController` and the rows after it follow; Play all and shuffle (page and
 card) go to the list feeder. What was playing goes on until a version is there.
+With the player's shuffle on, a tap or Play all keeps its first song and mixes
+the rest, as for a source that plays (turning shuffle off does not bring back
+the list's order).
 
 - **Playing a list** (`state/match/list_feeder.dart`): the queue holds real
   tracks only, so the list (at most 200) is matched one song at a time, keeping
@@ -268,11 +271,15 @@ card) go to the list feeder. What was playing goes on until a version is there.
   starts playback after the first song and never replaces a queue. It stops
   when that queue is replaced, cleared or emptied, and does not go on after a
   restart. It waits while the sleep timer is set to the end of the queue.
+  Before the first song, a pause, Stop or another queue gives the list up (a
+  tap on one song is not given up by a pause).
 - **Songs left out** (unsure, not found, every source failed) are told in one
   notice once a later song plays (`shell/ui/match_notice_listener.dart`); a
   single unsure one offers "Chọn bản". 5 in a row stop the list. A rate limit
-  waits and asks for the same song again; no network stops it. Reaching the end
-  of the queue meanwhile says a version is still being looked for.
+  waits and asks for the same song again, also when another source did answer
+  "not sure" or "not found"; before the first song it ends the press with "could
+  not play" instead. No network stops it. Reaching the end of the queue
+  meanwhile says a version is still being looked for.
 
 - **Newest intent wins:** the controller takes a `PlayRequests` number on the
   tap and checks it, and `PlayerController.overrules`, right before

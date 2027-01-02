@@ -19,6 +19,8 @@ UI imports `state/`, never `data/`.
   end of the queue started with that very `PlayContext` object (identity, not
   `==`), else returns `false`; it never starts or moves playback and keeps a
   sleep fade going.
+- **Play after the queue ran out** goes to what was put behind the finished
+  entry since, local or online; with nothing there it starts the queue over.
 - **`PlayerController.playNow(id, replacing:)`** (not in `PlaybackCommands`):
   plays one song without replacing the queue, in one chain task. With
   `replacing` still queued the new entry takes its place and keys
