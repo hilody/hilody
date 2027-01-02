@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/domain/match/play_result.dart';
 import 'package:hilody/src/online/state/match/list_feeder.dart';
 import 'package:hilody/src/online/state/match/match_states.dart';
@@ -98,6 +99,27 @@ void main() {
     expect(rig.looked, [0, 1, 1, 2]);
     expect(rig.queue, [0, 1, 2]);
     expect(rig.sleep.h.c.intent, PlayIntent.playing);
+    expect(rig.notices, isEmpty);
+  });
+
+  test('a song a resting source may have is asked for again', () async {
+    rig.matcher.scripted[1] = [
+      NotFound(
+        failed: {
+          'yt': OnlineFailure(
+            OnlineFailureKind.rateLimited,
+            until: DateTime.now(),
+          ),
+        },
+      ),
+    ];
+    await rig.playAll(3);
+    expect(rig.looked, [0, 1]);
+    // reuse-ok: test-real-sleep: simulated-latency: the shortest rest is a real second
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    await rig.settle();
+    expect(rig.looked, [0, 1, 1, 2]);
+    expect(rig.queue, [0, 1, 2]);
     expect(rig.notices, isEmpty);
   });
 }
