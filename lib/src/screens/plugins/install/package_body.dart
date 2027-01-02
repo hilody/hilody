@@ -8,6 +8,7 @@ import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/chat_plugins_usable_provider.dart';
 import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../settings/ui/soon_row.dart';
+import '../facts/held_facts.dart';
 import '../plugin_slots.dart';
 import 'package_controller.dart';
 import 'package_band.dart';
@@ -115,29 +116,15 @@ class PackageBody extends ConsumerWidget {
             message: note.message,
           ),
       ],
-      _SoonRows(
-        facts: update ? l10n.pluginsPkgFactsUpdate : l10n.pluginsPkgFacts,
-        ask: update ? l10n.pluginsPkgAskAiUpdate : l10n.pluginsPkgAskAi,
-      ),
+      HeldFacts(held: held),
+      // Comes later, shown dimmed.
+      if (ref.watch(chatPluginsUsableProvider))
+        SoonRow(
+          icon: KIcons.ai,
+          title: Text(
+            update ? l10n.pluginsPkgAskAiUpdate : l10n.pluginsPkgAskAi,
+          ),
+        ),
     ];
-  }
-}
-
-/// The two parts that come later (static facts, ask the AI), shown dimmed.
-class _SoonRows extends ConsumerWidget {
-  const _SoonRows({required this.facts, required this.ask});
-
-  final String facts;
-  final String ask;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
-      children: [
-        SoonRow(icon: KIcons.stats, title: Text(facts)),
-        if (ref.watch(chatPluginsUsableProvider))
-          SoonRow(icon: KIcons.ai, title: Text(ask)),
-      ],
-    );
   }
 }

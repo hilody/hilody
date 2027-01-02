@@ -26,6 +26,7 @@ class SetupRowFrame extends StatefulWidget {
     this.longPressLabel,
     this.titleStyle,
     this.sharedTrailing = false,
+    this.longSubtitle = false,
     this.enabled = true,
     this.comingSoon = false,
     this.soonLabel,
@@ -63,6 +64,10 @@ class SetupRowFrame extends StatefulWidget {
   /// The trailing widget is wide and may shrink (a value text): it takes two
   /// fifths of the free width, right aligned, instead of its natural width.
   final bool sharedTrailing;
+
+  /// The subtitle may run over many lines: [leading] and [trailing] stay beside
+  /// the title instead of the middle of the row.
+  final bool longSubtitle;
 
   /// False dims the row and ignores taps; semantics report it disabled.
   final bool enabled;
@@ -178,6 +183,9 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
               vertical: KSpace.x2,
             ),
         child: Row(
+          crossAxisAlignment: w.longSubtitle
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             if (w.leading != null) ...[
               IconTheme.merge(

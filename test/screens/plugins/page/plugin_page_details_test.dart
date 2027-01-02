@@ -78,7 +78,6 @@ void main() {
   testWidgets('features that are not built are dimmed rows', (tester) async {
     await _pump(tester, pageData());
     for (final title in [
-      'Static facts',
       'Requests at once, spacing',
       'Plugin’s own storage',
       'Lyrics saved from this source',

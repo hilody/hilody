@@ -16964,6 +16964,192 @@ abstract class AppLocalizations {
   /// **'Static facts · compared with the installed version'**
   String get pluginsPkgFactsUpdate;
 
+  /// No description provided for @pluginsFactsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody reads these from the package itself; an AI cannot change them. A plugin can still put together other addresses while it runs.'**
+  String get pluginsFactsHint;
+
+  /// No description provided for @pluginsFactsHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Addresses seen in the code'**
+  String get pluginsFactsHosts;
+
+  /// No description provided for @pluginsFactsForeignHost.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} (has letters outside a–z)'**
+  String pluginsFactsForeignHost(String host);
+
+  /// No description provided for @pluginsFactsApis.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody API used'**
+  String get pluginsFactsApis;
+
+  /// No description provided for @pluginsFactsWebSession.
+  ///
+  /// In en, this message translates to:
+  /// **'signed-in web session'**
+  String get pluginsFactsWebSession;
+
+  /// No description provided for @pluginsFactsEval.
+  ///
+  /// In en, this message translates to:
+  /// **'eval / new Function / dynamic import'**
+  String get pluginsFactsEval;
+
+  /// No description provided for @pluginsFactsEvalBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked when it runs'**
+  String get pluginsFactsEvalBlocked;
+
+  /// No description provided for @pluginsFactsSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get pluginsFactsSize;
+
+  /// No description provided for @pluginsFactsSizeLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}} · {size}'**
+  String pluginsFactsSizeLine(int count, String size);
+
+  /// No description provided for @pluginsFactsPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'not minified or scrambled'**
+  String get pluginsFactsPlain;
+
+  /// No description provided for @pluginsFactsScrambled.
+  ///
+  /// In en, this message translates to:
+  /// **'minified or scrambled'**
+  String get pluginsFactsScrambled;
+
+  /// No description provided for @pluginsFactsHardToRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard to read'**
+  String get pluginsFactsHardToRead;
+
+  /// No description provided for @pluginsFactsAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments aimed at an AI'**
+  String get pluginsFactsAi;
+
+  /// No description provided for @pluginsFactsFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files changed since the installed version'**
+  String get pluginsFactsFiles;
+
+  /// No description provided for @pluginsFactsFileAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{file} (new)'**
+  String pluginsFactsFileAdded(String file);
+
+  /// No description provided for @pluginsFactsFileRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{file} (removed)'**
+  String pluginsFactsFileRemoved(String file);
+
+  /// No description provided for @pluginsFactsNewHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'New addresses'**
+  String get pluginsFactsNewHosts;
+
+  /// No description provided for @pluginsFactsNewApis.
+  ///
+  /// In en, this message translates to:
+  /// **'New permissions'**
+  String get pluginsFactsNewApis;
+
+  /// No description provided for @pluginsFactsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} more'**
+  String pluginsFactsMore(int count);
+
+  /// No description provided for @pluginsFactsLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get pluginsFactsLess;
+
+  /// No description provided for @pluginsFactsRest.
+  ///
+  /// In en, this message translates to:
+  /// **'and {count} more'**
+  String pluginsFactsRest(int count);
+
+  /// No description provided for @pluginsFactsHashHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'What was checked is the package about to be installed (sha256 {hash}), not its repo.'**
+  String pluginsFactsHashHeld(String hash);
+
+  /// No description provided for @pluginsFactsHashInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'What was checked is the installed package (sha256 {hash}), not its repo.'**
+  String pluginsFactsHashInstalled(String hash);
+
+  /// No description provided for @pluginsFactsReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the package…'**
+  String get pluginsFactsReading;
+
+  /// No description provided for @pluginsFactsUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The package cannot be read'**
+  String get pluginsFactsUnreadable;
+
+  /// No description provided for @pluginsFactsNoCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'The installed version cannot be read, so there is nothing to compare with.'**
+  String get pluginsFactsNoCompare;
+
+  /// No description provided for @pluginsFactsNoFlags.
+  ///
+  /// In en, this message translates to:
+  /// **'{files} · no flags'**
+  String pluginsFactsNoFlags(String files);
+
+  /// No description provided for @pluginsFactsFlags.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 flag} other{{count} flags}}: {list}'**
+  String pluginsFactsFlags(int count, String list);
+
+  /// No description provided for @pluginsFactsFlagAi.
+  ///
+  /// In en, this message translates to:
+  /// **'comments aimed at an AI'**
+  String get pluginsFactsFlagAi;
+
+  /// No description provided for @pluginsFactsFlagHard.
+  ///
+  /// In en, this message translates to:
+  /// **'code hard to read'**
+  String get pluginsFactsFlagHard;
+
+  /// No description provided for @pluginsFactsInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · version {version} · installed package'**
+  String pluginsFactsInstalled(String name, int version);
+
   /// No description provided for @pluginsPkgAskAi.
   ///
   /// In en, this message translates to:
