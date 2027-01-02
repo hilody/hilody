@@ -218,7 +218,7 @@ Future<MenuSpec> songMenuSpec(
     container,
     env,
     [info.id],
-    hasCloud: isCloudTrack(info),
+    infos: [info],
     title: info.title,
   );
   // Read once: a late second answer must not undo the first.

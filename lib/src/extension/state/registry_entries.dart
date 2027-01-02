@@ -243,6 +243,7 @@ class KeepTarget {
     this.kind,
     this.key,
     this.title,
+    this.installId,
     this.loadIds,
   });
 
@@ -260,6 +261,10 @@ class KeepTarget {
   /// the server's id of the item.
   final String? key;
   final String? title;
+
+  /// The install of the plugin the songs are from, for an extension to decide
+  /// before it adds a row; null for any other source.
+  final String? installId;
 
   /// Set for something browsed on a server: reads its songs, makes the rows
   /// they lack and gives all their ids. To be called only once the user chose

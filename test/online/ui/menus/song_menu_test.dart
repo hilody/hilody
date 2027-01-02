@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
@@ -1068,4 +1070,40 @@ void main() {
       expect(() => liveFav.addListener(() {}), throwsFlutterError);
     },
   );
+
+  testWidgets('a song with no row yet offers the keep row of its plugin, and '
+      'writes only once it is chosen', (tester) async {
+    final targets = <KeepTarget>[];
+    final rig = MenuRig();
+    await rig.pump(tester, _row(_song()), extra: [_keeping(targets)]);
+    await _openMore(tester);
+    expect(targets.single.installId, sourceId);
+    expect(targets.single.trackIds, isEmpty);
+    expect(rig.writer.written, isEmpty);
+    expect(await targets.single.loadIds!(), hasLength(1));
+    expect(rig.writer.written, [
+      [_cardId],
+    ]);
+  });
+
+  testWidgets('a live station has no keep row', (tester) async {
+    final targets = <KeepTarget>[];
+    await MenuRig().pump(
+      tester,
+      _row(_song(duration: null)),
+      extra: [_keeping(targets)],
+    );
+    await _openMore(tester);
+    expect(targets, isEmpty);
+  });
 }
+
+Override _keeping(List<KeepTarget> targets) =>
+    localCopiesUiProvider.overrideWithValue(
+      LocalCopiesUi(
+        menuRows: (target, locale) async {
+          targets.add(target);
+          return const [];
+        },
+      ),
+    );
