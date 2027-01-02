@@ -228,7 +228,14 @@ class FakeMenuMembership implements LibraryMembership {
   final removed = <Set<TrackId>>[];
   final undone = <RemoteRemoval>[];
   final committed = <RemoteRemoval>[];
+  final added = <List<TrackId>>[];
   Object? failure;
+
+  @override
+  Future<RemoteAdd> addRemote(Iterable<TrackId> ids, int now) async {
+    added.add(ids.toList());
+    return (added: ids.toSet().length, already: 0, notRemote: 0);
+  }
 
   @override
   Future<MembershipImpact> impactOf(Iterable<TrackId> ids) async {

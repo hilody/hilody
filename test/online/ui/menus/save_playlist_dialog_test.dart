@@ -4,6 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/match/play_result.dart';
+import 'package:hilody/src/online/state/match/match_states.dart';
+import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
@@ -17,6 +24,8 @@ import 'package:hilody/src/online/ui/menus/online_save_flow.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
 import 'package:material_ui/material_ui.dart' show TextButton;
 
+import '../../match/match_fakes.dart' show playingRow;
+import '../../match/song_matcher.dart';
 import '../../state/browse/browse_test_support.dart' show testScripts;
 import '../../state/detail/detail_support.dart'
     show albumKey, artistKey, detailOk, song;
@@ -47,10 +56,10 @@ SaveSnapshot _snapshot({
 );
 
 class _Rig {
-  _Rig() : saver = FakeSavePlaylist();
+  _Rig([MenuRig? rig]) : saver = FakeSavePlaylist(), rig = rig ?? MenuRig();
 
   final FakeSavePlaylist saver;
-  final rig = MenuRig();
+  final MenuRig rig;
   int pops = 0;
 
   Future<void> pump(
@@ -58,6 +67,7 @@ class _Rig {
     SaveSnapshot? snapshot,
     double width = 412,
     double textScale = 1.0,
+    List<Override> extra = const [],
   }) async {
     await rig.pump(
       tester,
@@ -75,7 +85,7 @@ class _Rig {
       ),
       width: width,
       textScale: textScale,
-      extra: [onlineSavePlaylistProvider.overrideWithValue(saver)],
+      extra: [onlineSavePlaylistProvider.overrideWithValue(saver), ...extra],
     );
     await tester.tap(find.text('open'));
     await tester.pump();
@@ -96,7 +106,136 @@ Future<void> _answerPage(
   await tester.pump(const Duration(milliseconds: 400));
 }
 
+/// A save of [count] songs of a view-only source, the lookups answered by hand.
+Future<(_Rig, SongMatcher)> _viewOnly(
+  WidgetTester tester, {
+  int count = 20,
+  double width = 412,
+  double textScale = 1.0,
+}) async {
+  final matcher = SongMatcher()..hold = (_) => true;
+  final r = _Rig(
+    MenuRig(capabilities: const OnlineCapabilities(plays: false, album: true)),
+  );
+  await r.pump(
+    tester,
+    snapshot: SaveSnapshot(
+      key: albumKey,
+      title: 'After Hours',
+      sourceName: 'Apple Music',
+      cards: [for (var i = 0; i < count; i++) song('t$i')],
+      next: null,
+      total: count,
+    ),
+    width: width,
+    textScale: textScale,
+    extra: [
+      playMatcherProvider.overrideWithValue(matcher),
+      playingSourcesProvider.overrideWithValue(AsyncData([playingRow('yt')])),
+      remoteSourcesProvider.overrideWithValue(RemoteSources.unknown),
+    ],
+  );
+  return (r, matcher);
+}
+
+/// Answers the lookup that waits.
+Future<void> _found(
+  WidgetTester tester,
+  SongMatcher matcher, [
+  PlayMatchResult? result,
+]) async {
+  matcher.lookups.last.answer(
+    result ?? Matched(SongMatcher.trackOf(matcher.songs.last.id)),
+  );
+  await tester.pump();
+  await tester.pump();
+}
+
 void main() {
+  testWidgets('a view-only list counts the songs looked up, and a screen '
+      'reader hears every tenth', (tester) async {
+    final (_, matcher) = await _viewOnly(tester);
+    expect(find.text(_en.onlineMatchProgress(0, 20)), findsOneWidget);
+    for (var i = 1; i <= 11; i++) {
+      await _found(tester, matcher);
+      expect(find.text(_en.onlineMatchProgress(i, 20)), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(_en.onlineMatchProgress(i < 10 ? 0 : 10, 20)),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('a view-only list is saved as its versions, says how many are '
+      'left out, and undoes', (tester) async {
+    final (r, matcher) = await _viewOnly(tester, count: 5);
+    for (var i = 0; i < 5; i++) {
+      await _found(tester, matcher, i == 1 ? const NotFound() : null);
+    }
+    await tester.pumpAndSettle();
+
+    expect(r.saver.saved, isEmpty);
+    expect(r.saver.savedTracks.single.ids, [
+      for (final i in [0, 2, 3, 4]) SongMatcher.trackOf('$i'),
+    ]);
+    expect(
+      find.text('${_en.onlineMatchSaved(4)} ${_en.onlineMatchSkipped(1)}'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(_en.libraryMenuUndo));
+    await tester.pumpAndSettle();
+    expect(r.saver.undone, hasLength(1));
+  });
+
+  testWidgets('no song has a version: nothing is saved', (tester) async {
+    final (r, matcher) = await _viewOnly(tester, count: 2);
+    await _found(tester, matcher, const NotFound());
+    await _found(tester, matcher, const NotFound());
+    await tester.pumpAndSettle();
+    expect(r.saver.savedTracks, isEmpty);
+    expect(find.text(_en.onlineSaveNothing), findsOneWidget);
+  });
+
+  testWidgets(
+    'Cancel saves nothing and says so; a late answer writes nothing',
+    (tester) async {
+      final (r, matcher) = await _viewOnly(tester, count: 3);
+      await _found(tester, matcher);
+      await tester.tap(find.text(_en.onlineSaveCancel));
+      await tester.pumpAndSettle();
+      expect(matcher.lookups.last.cancelled, isTrue);
+      await _found(tester, matcher);
+      await tester.pumpAndSettle();
+      expect(matcher.songs, hasLength(2));
+      expect(r.saver.savedTracks, isEmpty);
+      expect(find.text(_en.onlineSaveCancelled), findsOneWidget);
+    },
+  );
+
+  testWidgets('a failure shows why, and Try again goes on from that song', (
+    tester,
+  ) async {
+    final (r, matcher) = await _viewOnly(tester, count: 2);
+    await _found(tester, matcher);
+    await _found(tester, matcher, const Offline());
+    expect(find.text(_en.onlineOfflineTitle), findsOneWidget);
+    await tester.tap(find.text(_en.onlineRetry));
+    await tester.pump();
+    await tester.pump();
+    expect(matcher.ids, ['t0', 't1', 't1']);
+    await _found(tester, matcher);
+    await tester.pumpAndSettle();
+    expect(r.saver.savedTracks.single.ids, hasLength(2));
+  });
+
+  testWidgets('the view-only dialog fits a narrow phone at 200 % text', (
+    tester,
+  ) async {
+    final (_, matcher) = await _viewOnly(tester, width: 360, textScale: 2);
+    await _found(tester, matcher, const Offline());
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('progress counts songs against the total', (tester) async {
     final r = _Rig();
     await r.pump(tester);

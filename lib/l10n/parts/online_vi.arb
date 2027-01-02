@@ -797,5 +797,42 @@
   "onlineOtherSource": "Nguồn khác",
   "onlineOtherSourceRead": "Nghe ở nguồn khác",
   "onlineOtherSourceOnce": "Chỉ đổi lần nghe này, bài gốc giữ nguyên.",
-  "onlineOtherSourceNone": "Không thấy ở nguồn khác."
+  "onlineOtherSourceNone": "Không thấy ở nguồn khác.",
+  "onlineMatchProgress": "Đã tìm {done} / {total} bài",
+  "@onlineMatchProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchBarLabel": "Tiến độ tìm bản phát được",
+  "onlineMatchResting": "Nguồn phát đang giới hạn lượt tìm. Thử lại sau.",
+  "onlineMatchSaved": "Đã lưu {count} bài.",
+  "@onlineMatchSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchSkipped": "{count} bài chưa có bản phát được.",
+  "@onlineMatchSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchCapped": "Chỉ lấy {cap} bài đầu.",
+  "@onlineMatchCapped": {
+    "placeholders": {
+      "cap": {
+        "type": "int"
+      }
+    }
+  }
 }

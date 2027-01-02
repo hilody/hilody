@@ -797,5 +797,42 @@
   "onlineOtherSource": "Other source",
   "onlineOtherSourceRead": "Listen on another source",
   "onlineOtherSourceOnce": "Only changes this play. The original stays as it is.",
-  "onlineOtherSourceNone": "Not found on other sources."
+  "onlineOtherSourceNone": "Not found on other sources.",
+  "onlineMatchProgress": "Found {done} of {total} songs",
+  "@onlineMatchProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchBarLabel": "Looking for playable versions",
+  "onlineMatchResting": "The playing source is limiting searches. Try again later.",
+  "onlineMatchSaved": "{count, plural, =1{Saved 1 song.} other{Saved {count} songs.}}",
+  "@onlineMatchSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchSkipped": "{count, plural, =1{1 song has no playable version.} other{{count} songs have no playable version.}}",
+  "@onlineMatchSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineMatchCapped": "Only the first {cap} songs were taken.",
+  "@onlineMatchCapped": {
+    "placeholders": {
+      "cap": {
+        "type": "int"
+      }
+    }
+  }
 }

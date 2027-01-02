@@ -229,10 +229,13 @@ Future<bool> _flow(
       !summary.failed &&
       !summary.nothingNew &&
       await _anyInLibrary(container, remoteOutsideLibrary, limit);
-  showAppSnackBarOn(
-    messenger,
-    addToPlaylistMessage(l10n, summary, addedToLibrary: addedToLibrary),
+  final message = addToPlaylistMessage(
+    l10n,
+    summary,
+    addedToLibrary: addedToLibrary,
   );
+  final note = summary.failed ? null : request.note;
+  showAppSnackBarOn(messenger, note == null ? message : '$message. $note');
   // Songs were added: the selection has done its job. Nothing added (all
   // already there, or every target gone) keeps it, so the user can pick
   // another playlist.

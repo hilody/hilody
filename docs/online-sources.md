@@ -312,8 +312,21 @@ the list's order).
 - **Song menus:** "Chọn bản…" / "Đổi bản…" instead of radio; the Now Playing
   ⋮ adds it to "Advanced" when the playing song is the version last remembered
   for a view-only song (`playingVersionMenu`). A pick there plays at once
-  (`PlayerController.playNow`) in place of the playing version. The menus of a
-  whole album or playlist offer no save, playlist or queue row.
+  (`PlayerController.playNow`) in place of the playing version.
+- **A whole album or playlist** (save as playlist, add to library, play next,
+  add to queue, add to playlist; `matchAll` over `state/match/match_all.dart`):
+  the first 200 songs are looked up one at a time as background lookups that
+  keep what they find (`keep: true`), under a progress dialog ("Đã tìm n / N
+  bài", read out every 10). Nothing asks about a single song: unsure and not
+  found are left out and counted in the toast. Nothing is written for the
+  action until the run ends, so Cancel, Esc and Back add nothing; versions
+  already found stay remembered. No network, or every source resting, stops
+  the run with "Try again", which goes on from that song. A source resting
+  behind a "not found" is waited for (2 min at most) once per song, and never
+  again after a wait that did not help. "Add to library" adds the versions and
+  creates no saved album (its row never turns into "Remove from library"); the
+  playlist is written by `saveTracksAsNewPlaylist` (a repeated version stays,
+  Undo releases only what this save put into the library).
 - **Listen on another source** (songs of sources that play; `open_other_source.dart`,
   `state/match/other_places.dart`). The menu row is `MenuItemId.otherSource`,
   always first in "Advanced" and outside the count of five; `library` gets it

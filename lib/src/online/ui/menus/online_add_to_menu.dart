@@ -162,10 +162,12 @@ Future<void> openOnlineCardAddToMenu(
       title: card.title,
       saved: savedState.saved,
       actions: OnlineAddToActions(
-        queue: (_) =>
-            withCards((cards) => acts.queue(root, runner, cards, next: false)),
-        playNext: (_) =>
-            withCards((cards) => acts.queue(root, runner, cards, next: true)),
+        queue: (_) => withCards(
+          (cards) => acts.queueAll(root, runner, cards, next: false),
+        ),
+        playNext: (_) => withCards(
+          (cards) => acts.queueAll(root, runner, cards, next: true),
+        ),
         library: saveable
             ? (ctx) => savedState.saved && savedRef != null
                   ? unsaveItemAndSay(

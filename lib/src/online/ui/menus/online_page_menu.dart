@@ -22,7 +22,6 @@ import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_queue.dart';
 import '../../state/detail/detail_state.dart';
 import '../../state/online_data_providers.dart';
-import '../match/playable_ids.dart' show isViewOnlySource;
 import '../rows/online_card_cover.dart' show onlineItemCoverRef;
 import 'online_card_menu.dart';
 import 'online_menu_actions.dart';
@@ -127,8 +126,6 @@ Future<void> openOnlinePageMenu(
     ).wait;
     final savedRef = savedState.ref;
     final has = cards.isNotEmpty;
-    // A view-only source's songs cannot be saved or queued as a list.
-    final keeps = has && !isViewOnlySource(container, installId);
     // The page is already open: only its artists are somewhere else to go.
     final artists = menuArtistRefs(
       head.artists,
@@ -137,7 +134,7 @@ Future<void> openOnlinePageMenu(
       ownArtistId: kind == OnlineCardKind.artist ? detailKey.id : null,
     );
     Future<void> queue({required bool next}) =>
-        acts.queue(root, runner, cards, next: next);
+        acts.queueAll(root, runner, cards, next: next);
     final snapshot = SaveSnapshot(
       key: detailKey,
       title: title,
@@ -174,7 +171,7 @@ Future<void> openOnlinePageMenu(
       ),
       sourceName: sourceName,
       saved: savedState.saved,
-      library: saveable && (keeps || savedState.saved)
+      library: saveable && (has || savedState.saved)
           ? (ctx) => savedState.saved && savedRef != null
                 ? unsaveItemAndSay(
                     ctx,
@@ -191,7 +188,7 @@ Future<void> openOnlinePageMenu(
                     alreadyCapped: loaded.capped,
                   )
           : null,
-      save: keeps ? (ctx) => saveAsNewPlaylist(container, ctx, snapshot) : null,
+      save: has ? (ctx) => saveAsNewPlaylist(container, ctx, snapshot) : null,
       radio: onRadio == null
           ? null
           : (
@@ -217,7 +214,7 @@ Future<void> openOnlinePageMenu(
         copyLink: canCopy ? (ctx) => acts.copyLink(ctx, webUrl!) : null,
       ),
       openLink: canCopy ? (ctx) => acts.openLink(ctx, webUrl!) : null,
-      actionBar: keeps
+      actionBar: has
           ? onlineCollectionBar(
               playNext: () => unawaited(queue(next: true)),
               enqueue: () => unawaited(queue(next: false)),

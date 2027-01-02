@@ -17989,6 +17989,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineOtherSourceNone => 'Not found on other sources.';
 
   @override
+  String onlineMatchProgress(int done, int total) {
+    return 'Found $done of $total songs';
+  }
+
+  @override
+  String get onlineMatchBarLabel => 'Looking for playable versions';
+
+  @override
+  String get onlineMatchResting =>
+      'The playing source is limiting searches. Try again later.';
+
+  @override
+  String onlineMatchSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Saved $count songs.',
+      one: 'Saved 1 song.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String onlineMatchSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs have no playable version.',
+      one: '1 song has no playable version.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String onlineMatchCapped(int cap) {
+    return 'Only the first $cap songs were taken.';
+  }
+
+  @override
   String get cloudTitle => 'Cloud';
 
   @override

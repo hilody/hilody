@@ -196,7 +196,7 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
   });
 
-  testWidgets('an album card offers nothing that would save its songs', (
+  testWidgets('an album card offers to save and queue its songs', (
     tester,
   ) async {
     const album = OnlineCard(
@@ -220,9 +220,9 @@ void main() {
     await settleIo(tester, andSettle: true);
 
     expect(find.text(_en.libraryPlay), findsOneWidget);
-    expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
-    expect(find.text(_en.onlineSaveAsPlaylist), findsNothing);
-    expect(find.byTooltip(_en.libraryMenuAddToPlaylist), findsNothing);
-    expect(find.byTooltip(_en.libraryMenuPlayNext), findsNothing);
+    expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+    expect(find.text(_en.onlineSaveAsPlaylist), findsOneWidget);
+    expect(find.byTooltip(_en.libraryMenuAddToPlaylist), findsOneWidget);
+    expect(find.byTooltip(_en.libraryMenuPlayNext), findsOneWidget);
   });
 }
